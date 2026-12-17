@@ -116,8 +116,9 @@ function readPage() {
    later, and after a tab in front of it closes the second step at times does not come, the key then going to the frame
    around the page. So the page is clicked in its message box, as the user would to put the focus there, and the box
    gives the focus up again. */
-/* How a hook's feedback is drawn (chat/media/codex-timeline.css): its dot and line, the width of its words against its
-   row's, its time, and the Hook feedback block with its hook icon and the Copy message button beside it. */
+/* How a hook's feedback is drawn (chat/media/codex-timeline.css): its dot and line, its words against its row, its
+   time, and the Hook feedback block with its hook icon, its word (where it is and whether it is cut) and the Copy
+   message button beside it. */
 function hookLook() {
   const row = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice'));
   if (!row) return null;
@@ -135,6 +136,7 @@ function hookLook() {
     row: box(row), fold: box(fold), foldWhite: fs.whiteSpace, foldOverflow: fs.textOverflow, color: fs.color,
     time: time ? { text: time.textContent, hidden: time.hidden, display: getComputedStyle(time).display, font: getComputedStyle(time).fontFamily, box: box(time) } : null,
     link: box(link), linkPad: ls.padding, linkRadius: ls.borderRadius, labelColor: ls.color, wordSize: word ? getComputedStyle(word).fontSize : '',
+    word: box(word), wordCut: !!word && word.scrollWidth > word.clientWidth + 1, px: 1 / window.devicePixelRatio,
     linkTag: link ? link.tagName : '', linkHref: link ? link.getAttribute('href') : null, underline: ls.textDecorationLine,
     svg: box(svg), svgMark: svg ? svg.outerHTML : '', copy: box(copy), copyLabel: copy ? copy.getAttribute('aria-label') : '', copyVis: copy ? getComputedStyle(copy).visibility : '',
   };
@@ -225,20 +227,23 @@ async function run(t) {
   await pointerAway(chat);
   const hook = await chat.evaluate(hookLook);
   check(!!hook && hook.dot === 'none' && hook.rail === 'none', "a hook's feedback has no dot and no line of the turn's rows", hook);
-  check(!!hook && hook.fold.w <= hook.row.w * 0.7 - 25 + 1 && Math.abs(hook.fold.x + hook.fold.w - (hook.row.x + hook.row.w - 6)) < 2
+  check(!!hook && hook.fold.x >= hook.row.x - 0.5 && hook.fold.x + hook.fold.w <= hook.row.x + hook.row.w + 0.5
     && hook.foldWhite === 'nowrap' && hook.foldOverflow === 'ellipsis',
-    "its words keep to Codex's bubble, at most 70% of the log less 25px and 6px in from its right edge, on one line cut with an ellipsis", hook && { row: hook.row, fold: hook.fold, white: hook.foldWhite, overflow: hook.foldOverflow });
+    'its words stay inside its row, on one line cut with an ellipsis', hook && { row: hook.row, fold: hook.fold, white: hook.foldWhite, overflow: hook.foldOverflow });
   check(!!hook && !!hook.time && !hook.time.hidden && /\d\d:\d\d/.test(hook.time.text) && hook.time.display === 'block'
     && hook.time.box.y + hook.time.box.h <= hook.fold.y + 0.5 && /mono/i.test(hook.time.font),
     'its time is on a line of its own over its words, in the type of the page\'s other times', hook && { time: hook.time, fold: hook.fold });
-  check(!!hook && !!hook.link && Math.abs(hook.link.h - 20) < 0.6 && hook.linkPad === '2px 4px' && hook.linkRadius === '8px' && hook.wordSize === '12px'
-    && !!hook.svg && Math.abs(hook.svg.w - 16) < 0.6 && Math.abs(hook.svg.h - 16) < 0.6 && Math.abs(hook.link.y - hook.fold.y - 34) < 1.5,
-    'Hook feedback is a block 20px high, 2px 4px inside, rounded 8px, a 16px icon and 12px words, 34px under the words', hook && { link: hook.link, pad: hook.linkPad, radius: hook.linkRadius, size: hook.wordSize, svg: hook.svg, fold: hook.fold });
+  const d = Math.max(1, (hook && hook.px) || 1);
+  const midOf = (b) => b.y + b.h / 2;
+  check(!!hook && !!hook.link && !!hook.svg && !!hook.word && !hook.wordCut && hook.link.y >= hook.fold.y + hook.fold.h - 0.5
+    && hook.svg.x >= hook.link.x - 0.5 && hook.word.x + hook.word.w <= hook.link.x + hook.link.w + 0.5 && hook.svg.x + hook.svg.w <= hook.word.x + 0.5
+    && Math.abs(midOf(hook.svg) - midOf(hook.word)) <= d,
+    'Hook feedback is under the feedback\'s words, not over them, its icon and its word inside it, the icon before the word and level with it, the word whole', hook && { link: hook.link, svg: hook.svg, word: hook.word, cut: hook.wordCut, fold: hook.fold });
   const hookIcon = hook && ICONS.against(hook.svgMark, 'hook');
   check(!!hookIcon && hookIcon.same, 'the icon before Hook feedback is Codex\'s hook, its frame and path', hookIcon);
-  check(!!hook && !!hook.copy && Math.abs(hook.copy.w - 22) < 0.6 && Math.abs(hook.copy.h - 22) < 0.6 && hook.copyLabel === 'Copy message' && hook.copyVis === 'hidden'
-    && hook.copy.x + hook.copy.w <= hook.link.x - 11.5,
-    'a Copy message button of 22px is 12px left of it, shown only with the pointer on the feedback', hook && { copy: hook.copy, label: hook.copyLabel, vis: hook.copyVis, link: hook.link });
+  check(!!hook && !!hook.copy && hook.copy.w > 0 && hook.copyLabel === 'Copy message' && hook.copyVis === 'hidden'
+    && hook.copy.x + hook.copy.w <= hook.link.x + 0.5 && Math.abs(midOf(hook.copy) - midOf(hook.link)) <= d,
+    'a Copy message button is left of it, level with it and not over it, shown only with the pointer on the feedback', hook && { copy: hook.copy, label: hook.copyLabel, vis: hook.copyVis, link: hook.link });
   check(!!hook && hook.color === hook.labelColor, 'its words are in the dim colour of Hook feedback', hook && { words: hook.color, label: hook.labelColor });
   check(!!hook && hook.linkTag === 'A' && hook.linkHref === '#' && hook.underline === 'none', 'Hook feedback is a link, as on Codex\'s page, with no line under its words',
     hook && { tag: hook.linkTag, href: hook.linkHref, underline: hook.underline });

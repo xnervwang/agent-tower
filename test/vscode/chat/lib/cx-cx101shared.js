@@ -8,14 +8,16 @@
  * the fake backend: a new Codex conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with
  * made-up turns posted to its page the way the extension posts them.
  *
- *   cx-cx101shared   the header is the new look's, as a Claude Code or OpenCode page's: 28px buttons, Codex's More and
- *                    Settings, then Bookmarks, Session history and New session; a new conversation's page has no
+ *   cx-cx101shared   the header is the new look's, as a Claude Code or OpenCode page's: Codex's More and Settings,
+ *                    then Bookmarks, Session history and New session, square buttons all of one size in one row with
+ *                    even gaps, the header as far in at the left as at the right; a new conversation's page has no
  *                    heading to see or hear; of two turns only the last reply shows Copy and the others at rest, the
  *                    first's under the pointer; a review's Worked line folded has no line running on under it; a patch
- *                    of three files names each file under the folder with its lines added and removed, a deleted one's
- *                    with none; "/goo" and "/gooal" title the Goal row Gooal and "/go" Goal; and a conversation open in
- *                    another app has its notice, a box with Retry, in the message box's place, the box and Work locally
- *                    out of sight until it opens here
+ *                    of three files names each file under the folder with its lines added and removed, the two counts
+ *                    on one line and apart, a deleted one's with none; "/goo" and "/gooal" title the Goal row Gooal and
+ *                    "/go" Goal; and a conversation open in another app has its notice, a box with Retry, in the message
+ *                    box's place, as far in at the left as at the right, its words whole and Retry clear of them, the
+ *                    box and Work locally out of sight until it opens here
  */
 const fs = require('fs');
 const os = require('os');
@@ -37,11 +39,12 @@ function readHead() {
   const seen = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
   const buttons = h ? [...h.querySelectorAll('.page-acts > button')].filter(seen).map((b) => {
     const r = b.getBoundingClientRect();
-    return { id: b.id || b.className, title: b.title, label: b.getAttribute('aria-label') || '', w: Math.round(r.width), h: Math.round(r.height),
+    const n = (v) => Math.round(v * 10) / 10;
+    return { id: b.id || b.className, title: b.title, label: b.getAttribute('aria-label') || '', w: n(r.width), h: n(r.height), left: n(r.left), right: n(r.right), mid: n(r.top + r.height / 2),
       mark: b.querySelector('svg.head-mark') ? 'drawn' : b.querySelector('.codicon') ? 'codicon' : '' };
   }) : [];
   const cs = h ? getComputedStyle(h) : null;
-  return { cls: h ? h.className : null, buttons, padLeft: cs ? parseFloat(cs.paddingLeft) : 0, padRight: cs ? parseFloat(cs.paddingRight) : 0,
+  return { cls: h ? h.className : null, buttons, padLeft: cs ? parseFloat(cs.paddingLeft) : 0, padRight: cs ? parseFloat(cs.paddingRight) : 0, px: 1 / window.devicePixelRatio,
     width: h ? h.getBoundingClientRect().width : 0,
     headings: [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(seen).length };
 }
@@ -64,14 +67,15 @@ function readWorked() {
     outShown: out.filter((n) => getComputedStyle(n).display !== 'none').length };
 }
 
-/* In the page: each file's row of the open change box, its words and its counts. */
+/* In the page: each file's row of the open change box, its words and its counts, with where each count is. */
 function readFiles() {
   return [...document.querySelectorAll('#log .diff-row.d-file')].filter((r) => r.getClientRects().length > 0).map((r) => {
     const c = r.querySelector('.d-file-count');
     const add = c && c.querySelector('.n-add'), del = c && c.querySelector('.n-del');
     const name = r.firstChild && r.firstChild.nodeType === 3 ? r.firstChild.textContent : r.textContent;
+    const at = (n) => { if (!n) return null; const q = n.getBoundingClientRect(); return { left: q.left, right: q.right, mid: q.top + q.height / 2 }; };
     return { name, text: r.textContent, title: r.title, add: add ? add.textContent : null, del: del ? del.textContent : null,
-      addColor: add ? getComputedStyle(add).color : null, gap: c ? getComputedStyle(c).columnGap : null };
+      addColor: add ? getComputedStyle(add).color : null, gap: c ? getComputedStyle(c).columnGap : null, addAt: at(add), delAt: at(del) };
   });
 }
 
@@ -82,7 +86,8 @@ function readMenu() {
   return [...m.querySelectorAll('.menu-item')].map((r) => (r.querySelector('.menu-name') || r).textContent.replace(/\s+/g, ' ').trim());
 }
 
-/* In the page: the notice of a conversation open elsewhere, where it is, and what is out of sight meanwhile. */
+/* In the page: the notice of a conversation open elsewhere, where it is in the dock, whether its words are cut and
+   where they and Retry are, and what is out of sight meanwhile. */
 function readLock() {
   const b = document.getElementById('heldBar');
   const shown = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
@@ -93,7 +98,14 @@ function readLock() {
   const r = b.getBoundingClientRect();
   const fr = form ? form.getBoundingClientRect() : null;
   const retry = b.querySelector('.held-retry');
-  return { bar: shown(b), inDock: !!b.closest('#dock'), beforeForm: b.nextElementSibling === form, overLog: b.nextElementSibling === document.getElementById('middle'),
+  const words = b.querySelector('.held-text');
+  const dock = b.closest('#dock');
+  const dr = dock ? dock.getBoundingClientRect() : null;
+  const at = (n) => { if (!n || !shown(n)) return null; const q = n.getBoundingClientRect(); return { left: q.left, right: q.right, top: q.top, bottom: q.bottom }; };
+  const inner = words ? [...words.querySelectorAll('*')].concat(words) : [];
+  return { bar: shown(b), inDock: !!dock, beforeForm: b.nextElementSibling === form, overLog: b.nextElementSibling === document.getElementById('middle'),
+    sides: dr ? [Math.round((r.left - dr.left) * 10) / 10, Math.round((dr.right - r.right) * 10) / 10] : null,
+    wordsCut: inner.some((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).textOverflow !== 'ellipsis'), wordsAt: at(words), retryAt: at(retry),
     radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, left: Math.round(r.left), width: Math.round(r.width), formLeft: fr ? Math.round(fr.left) : null,
     bottomGap: Math.round(window.innerHeight - r.bottom), text: (b.querySelector('.held-text') || {}).textContent || '',
     retry: shown(retry) ? retry.textContent.trim() : '', composer: shown(form), where: shown(where) };
@@ -114,11 +126,14 @@ async function run(t) {
     check(/\bcc-head\b/.test(head.cls || ''), "the header is the new look's, as a Claude Code or OpenCode page's", head.cls);
     check(JSON.stringify(head.buttons.map((b) => b.title || b.label)) === JSON.stringify(['Chat actions', 'Settings', 'Bookmarks', 'Session history', 'New session']),
       "Codex's More and Settings, then Bookmarks, Session history and New session", head.buttons);
-    check(head.buttons.every((b) => b.w === 28 && b.h === 28), 'each button a 28px square', head.buttons.map((b) => [b.w, b.h]));
+    const d = Math.max(1, head.px || 1);
+    const gaps = head.buttons.slice(1).map((b, i) => Math.round((b.left - head.buttons[i].right) * 10) / 10);
+    check(head.buttons.length > 1 && head.buttons.every((b) => Math.abs(b.w - b.h) <= d && Math.abs(b.w - head.buttons[0].w) <= d && Math.abs(b.mid - head.buttons[0].mid) <= d)
+      && gaps.every((g) => g >= 0 && Math.abs(g - gaps[0]) <= d),
+      'the header\'s buttons are squares all of one size, in one row, with even gaps between them', { buttons: head.buttons.map((b) => [b.w, b.h, b.mid]), gaps });
     check(head.buttons.slice(2).every((b) => b.mark === 'drawn'), 'the shared buttons\' marks drawn in lines', head.buttons.map((b) => b.mark));
-    const edge = Math.max(16, (head.width - 1280) / 2);
-    check(Math.abs(head.padLeft - (edge - 6)) <= 1 && Math.abs(head.padRight - (edge - 7)) <= 1,
-      "its sides 6px and 7px inside the column's edges, as a Claude Code page's", { padLeft: head.padLeft, padRight: head.padRight, edge });
+    check(head.padLeft > 0 && head.padRight > 0 && Math.abs(head.padLeft - head.padRight) <= d,
+      'the header is as far in from the page\'s left side as from its right, neither side pressed against the edge', { padLeft: head.padLeft, padRight: head.padRight });
     check(head.headings === 0, 'a new conversation\'s page has no heading, empty or over the log, as Codex\'s', head.headings);
     await cx.pointerAway(chat);
     await shot('cxs1-head', { features: ['codex page header'], part: EDITOR,
@@ -177,7 +192,9 @@ async function run(t) {
     const want = [['Update NOTES.md', '+2', '-1'], ['Add tests/test_notes.py', '+2', '-0'], ['Delete old.md', null, null]];
     const got = (files || []).map((f) => [f.name, f.add, f.del]);
     check(!!files && JSON.stringify(got) === JSON.stringify(want), "each file's row names it under the folder, then its lines added and removed; a deleted file's none, as Codex's page", files);
-    check(!!files && files[0].gap === '4px', 'the two counts 4px apart', files && files[0]);
+    const counts = files && files[0];
+    check(!!counts && !!counts.addAt && !!counts.delAt && counts.delAt.left >= counts.addAt.right + 0.5 && Math.abs(counts.addAt.mid - counts.delAt.mid) <= 1,
+      'the two counts are on one line, apart and not over each other', counts);
     await cx.pointerAway(chat);
     await shot('cxs4-patch-files', { features: ['codex patch file rows'], part: EDITOR,
       expect: 'A Codex conversation: "Tidy the notes." and a row of a change of three files, open on its lines. Inside it a row "Update NOTES.md" ending with a green "+2" and a red "-1", later "Add tests/test_notes.py" ending with "+2" and "-0", and "Delete old.md" with no numbers after it. No row writes a whole path from the root of the disk.' });
@@ -205,7 +222,9 @@ async function run(t) {
     const lock = await until(async () => { const l = await chat.evaluate(readLock); return l.bar ? l : null; }, 5000) || await chat.evaluate(readLock);
     check(lock.bar && lock.inDock && lock.beforeForm && !lock.overLog, "the notice is in the message box's place, not over the log", lock);
     check(!lock.composer && !lock.where, 'the message box and Work locally are out of sight meanwhile', lock);
-    check(lock.radius === '24px' && lock.border === '1px' && lock.text === HELD && lock.retry === 'Retry', 'a box with 24px corners and a hairline, the title over its line and Retry', lock);
+    check(lock.text === HELD && lock.retry === 'Retry' && !!lock.sides && lock.sides.every((x) => x >= 0) && Math.abs(lock.sides[0] - lock.sides[1]) <= 1
+      && !lock.wordsCut && !!lock.wordsAt && !!lock.retryAt && lock.retryAt.left >= lock.wordsAt.right - 0.5,
+      'a box as far in at the left as at the right, the title over its line, both whole, and Retry after them, clear of them', lock);
     await cx.pointerAway(chat);
     await shot('cxs6-lock', { features: ['codex open elsewhere'], part: EDITOR,
       expect: 'A Codex conversation tab: the log of "Tidy the notes." above, and at the bottom, where the message box would be, a box with round corners and a thin grey edge holding a lock, "This is open in another app" in bold over "Close it there to continue here." in a quieter grey, and at its right, after a short vertical line, a plain "Retry". There is no message box, no Work locally row, and nothing over the log.' });

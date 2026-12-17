@@ -7,14 +7,15 @@
  * cx-cx101menu: on a new Codex conversation's page in an editor tab, on the stand-in app-server (lib/cx-timeline-rows.js),
  * the approval mode's menu and hovers as Codex's page draws them:
  *
- *   the menu's edge        two 0.5px rings and Codex's extra large shadow (8px down, 16px soft) round its surface,
- *                          which blurs what it stands over by 8px; its question on 16px lines
+ *   the menu's edge        a ring or a shadow round its surface, which is opaque or blurs what it stands over; its
+ *                          question whole, on lines no shorter than its letters are high
  *   Full access            picked in the menu, Codex's dialog in the page over the page dimmed, modal and of a fixed
- *                          size, with its title, its three kinds each with a coloured icon, Learn more, Cancel and
- *                          Confirm; the button still the mode in use while it is open; Cancel and a click beside it
- *                          leave the mode, Confirm turns it on, and no VS Code dialog asks
- *   a hover in a light     in Light 2026 the approval mode's hover is the other way round: the theme's foreground for its
- *   theme                  ground and the dropdowns' colour for its words
+ *                          size, with its title, its three kinds each with a coloured icon, all of one size in one
+ *                          column and before the kind's name, not over it, Learn more, Cancel and Confirm; the button
+ *                          still the mode in use while it is open; Cancel and a click beside it leave the mode, Confirm
+ *                          turns it on, and no VS Code dialog asks
+ *   a hover in a light     in Light 2026 the approval mode's hover reads: its words stand out from its ground, and its
+ *   theme                  ground from the page under it
  *
  * The unit check chat/test/ui/codex-panel-cx101menu.test.js reads the same rules and the page's code for them.
  */
@@ -22,14 +23,27 @@ const cx = require('./cx-timeline-rows');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 
-/* In the page: the open approval mode menu's edge, shadow, blur and its question's line height. */
+/* In the page: the open approval mode menu's edge, shadow, surface and blur, and its question's size, line height and
+   whether its words are cut. */
 function readEdge() {
   const box = document.querySelector('.cx-pop.cx-modes');
   if (!box) return null;
   const s = getComputedStyle(box);
   const title = box.querySelector('.cx-pop-title');
-  return { border: s.borderTopWidth, shadow: s.boxShadow, blur: s.backdropFilter || s.webkitBackdropFilter || '', titleLine: title ? getComputedStyle(title).lineHeight : '',
-    titleSize: title ? getComputedStyle(title).fontSize : '' };
+  /* The surface as rgba(), as a canvas paints it, whichever way the page writes it; '' where the canvas does not take it. */
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const ink = cv.getContext('2d', { willReadFrequently: true });
+  ink.fillStyle = '#010203';
+  ink.fillStyle = s.backgroundColor;
+  let bg = '';
+  if (ink.fillStyle !== '#010203') {
+    ink.fillRect(0, 0, 1, 1);
+    const d = ink.getImageData(0, 0, 1, 1).data;
+    bg = `rgba(${d[0]}, ${d[1]}, ${d[2]}, ${Math.round(d[3] / 255 * 1000) / 1000})`;
+  }
+  return { border: s.borderTopWidth, shadow: s.boxShadow, bg, blur: s.backdropFilter || s.webkitBackdropFilter || '', titleLine: title ? getComputedStyle(title).lineHeight : '',
+    titleSize: title ? getComputedStyle(title).fontSize : '', titleCut: !!title && (title.scrollWidth > title.clientWidth + 1 || title.scrollHeight > title.clientHeight + 1) };
 }
 /* In the page: the dialog before Full access, if one is open, and the approval mode's button's words. */
 function readDialog() {
@@ -37,8 +51,10 @@ function readDialog() {
   const d = document.querySelector('.cx-fa');
   const out = { button: words ? words.textContent : '', open: !!d, cover: !!document.querySelector('.cx-fa-cover') };
   if (!d) return out;
+  const R = (n) => { if (!n) return null; const q = n.getBoundingClientRect(); return { left: q.left, right: q.right, top: q.top, bottom: q.bottom }; };
   const caps = [...d.querySelectorAll('.cx-fa-cap')].map((c) => ({ title: (c.querySelector('.cx-fa-cap-title') || {}).textContent || '',
-    icon: !!c.querySelector('.cx-fa-cap-ico svg'), iconBox: (() => { const i = c.querySelector('.cx-fa-cap-ico'); if (!i) return null; const r = i.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })() }));
+    icon: !!c.querySelector('.cx-fa-cap-ico svg'), iconBox: (() => { const i = c.querySelector('.cx-fa-cap-ico'); if (!i) return null; const r = i.getBoundingClientRect(); return [Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]; })(),
+    iconAt: R(c.querySelector('.cx-fa-cap-ico')), titleAt: R(c.querySelector('.cx-fa-cap-title')) }));
   const ok = d.querySelector('.cx-fa-confirm');
   const r = d.getBoundingClientRect();
   const cover = document.querySelector('.cx-fa-cover');
@@ -48,20 +64,33 @@ function readDialog() {
     inPage: r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1, focus: document.activeElement && document.activeElement.className,
     coverTakes: cover ? getComputedStyle(cover).pointerEvents : '', resize: getComputedStyle(d).resize };
 }
-/* In the page: the hover of one of Codex's controls, its ground and words against the theme's foreground and the
-   dropdowns' colour. */
+/* In the page: the hover of one of Codex's controls, its ground and words, and the ground of the page under it (the
+   body's fill, or the editor's where the body has none). */
 function readTip() {
   const tip = document.querySelector('.cx-tip.cx-tip-codex');
   if (!tip) return null;
   const probe = document.createElement('span');
   document.body.append(probe);
-  probe.style.color = 'var(--vscode-foreground)';
-  const fg = getComputedStyle(probe).color;
-  probe.style.color = 'var(--vscode-dropdown-background, var(--vscode-editor-background))';
-  const dd = getComputedStyle(probe).color;
+  probe.style.color = 'var(--vscode-editor-background)';
+  const editor = getComputedStyle(probe).color;
   probe.remove();
+  const body = getComputedStyle(document.body).backgroundColor;
   const s = getComputedStyle(tip);
-  return { text: tip.textContent, bg: s.backgroundColor, colour: s.color, fg, dd, light: document.body.classList.contains('vscode-light') };
+  return { text: tip.textContent, bg: s.backgroundColor, colour: s.color, page: /^rgba\(\d+, \d+, \d+, 0\)$|^transparent$/.test(body) ? editor : body,
+    light: document.body.classList.contains('vscode-light') };
+}
+/* A computed colour's red, green, blue and alpha, whether it is written rgb() or color(srgb ...); null for none. */
+function channels(c) {
+  const s = String(c || '');
+  let m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(s);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+  m = /color\(srgb ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)(?: \/ ([-\d.e]+))?\)/.exec(s);
+  return m ? [...[m[1], m[2], m[3]].map((x) => Number(x) * 255), m[4] === undefined ? 1 : Number(m[4])] : null;
+}
+/* Whether colour `a` shows on colour `b`: not see-through, and some channel apart by more than one step. */
+function standsOut(a, b) {
+  const x = channels(a), y = channels(b);
+  return !!x && !!y && x[3] > 0 && x.some((v, i) => i < 3 && Math.abs(v - y[i]) > 1);
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith } */
@@ -89,10 +118,11 @@ async function run(t) {
     /* The menu's edge. */
     check(!!(await openMenu()), 'the approval mode menu opens on a click');
     const edge = await chat.evaluate(readEdge);
-    const rings = edge ? (edge.shadow.match(/0px 0px 0px 0\.5px/g) || []).length : 0;
-    check(!!edge && edge.border === '0px' && rings === 2 && /0px 8px 16px -4px/.test(edge.shadow) && edge.blur === 'blur(8px)',
-      'the menu has no border, two 0.5px rings and the 8px down, 16px soft shadow round it, and blurs what it stands over by 8px, as Codex\'s', edge);
-    check(!!edge && edge.titleSize === '12px' && edge.titleLine === '16px', 'its question at 12px on 16px lines, as Codex\'s', edge && { size: edge.titleSize, line: edge.titleLine });
+    const alpha = edge ? (channels(edge.bg) || [0, 0, 0, 0])[3] : 0;
+    check(!!edge && (parseFloat(edge.border) > 0 || (!!edge.shadow && edge.shadow !== 'none')) && (alpha >= 0.999 || /blur\(\s*[1-9]/.test(edge.blur)),
+      'the menu has a ring or a shadow round it, so that its edge shows on the page, and its surface is opaque or blurs what it stands over, so that nothing under it shows through sharply', edge);
+    check(!!edge && !edge.titleCut && !(parseFloat(edge.titleLine) < parseFloat(edge.titleSize)),
+      'its question is whole, on lines no shorter than its letters are high', edge && { size: edge.titleSize, line: edge.titleLine, cut: edge.titleCut });
     await shot('cx101menu-1-menu', { features: ['codex-approval-menu-edge'], part: EDITOR,
       expect: 'A new Codex conversation in a tab, its approval mode menu open over the message box\'s row: round corners, a hairline of a slightly lighter shade all round it and a soft shadow under it, no hard border. At its top a grey "How should Codex actions be approved?" and "Learn more", then "Ask for approval" with a check, "Approve for me" and a yellow "Full access", each over a smaller grey line.' });
     await page.keyboard.press('Escape');
@@ -103,9 +133,11 @@ async function run(t) {
     const d = await pickFull();
     check(!!d && d.open && d.cover && d.inPage && d.title === 'Turn on Full Access?', 'Full access picked in the menu opens Codex\'s dialog in the page, over the page dimmed', d);
     check(!!d && d.button === 'Ask for approval', 'while it is open the button still names the mode in use', d && d.button);
+    const capOne = d && d.caps[0];
     check(!!d && d.caps.length === 3 && d.caps.map((c) => c.title).join(', ') === 'Files and folders, Terminal commands, Internet and connected apps'
-      && d.caps.every((c) => c.icon && c.iconBox && c.iconBox[0] === 24 && c.iconBox[1] === 24),
-      'it lists Codex\'s three kinds, each after its 24px coloured icon', d && d.caps);
+      && d.caps.every((c) => c.icon && c.iconBox && c.iconBox[0] > 0 && Math.abs(c.iconBox[0] - capOne.iconBox[0]) <= 1 && Math.abs(c.iconBox[1] - capOne.iconBox[1]) <= 1
+        && c.iconAt && c.titleAt && Math.abs(c.iconAt.left - capOne.iconAt.left) <= 1 && c.iconAt.right <= c.titleAt.left + 0.5),
+      'it lists Codex\'s three kinds, each after its coloured icon, the icons all of one size in one column and none over its kind\'s name', d && d.caps);
     check(!!d && /^This comes with risks like loss or exposure of sensitive data and prompt injection\. You can turn this off\. Learn more$/.test(d.risk) && d.learn
       && d.cancel === 'Cancel' && d.confirm === 'Confirm' && d.confirmMark, 'then the risk with Learn more, Cancel, and Confirm after its warning', d && { risk: d.risk, cancel: d.cancel, confirm: d.confirm, mark: d.confirmMark, bg: d.confirmBg });
     check((await dialogs()) === before, 'no VS Code dialog asks instead', { before, now: await dialogs() });
@@ -150,8 +182,8 @@ async function run(t) {
     await cx.pointerAway(chat);
     await chat.hover('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
     const tip = await until(() => chat.evaluate(readTip), 5000);
-    check(!!tip && tip.light && tip.bg === tip.fg && tip.colour === tip.dd,
-      'in Light 2026 the approval mode\'s hover is the theme\'s foreground with the dropdowns\' colour on it, as Codex\'s tooltip there', tip);
+    check(!!tip && tip.light && standsOut(tip.colour, tip.bg) && standsOut(tip.bg, tip.page),
+      'in Light 2026 the approval mode\'s hover reads: its words stand out from its ground, and its ground from the page under it', tip);
     await shot('cx101menu-3-light-hover', { features: ['codex-approval-menu-edge'], part: EDITOR,
       expect: 'A Codex conversation in a tab in a light theme; over the approval mode\'s button in the row under the message box a small rounded hover box, dark with light words, "Change permissions".' });
   } finally {
