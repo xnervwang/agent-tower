@@ -87,9 +87,9 @@ function page(agent, { kind = 'permission' } = {}) {
   const leave = () => { now += 10; doc.focused = false; doc.activeElement = doc.body; view.fire('blur'); };
   const back = () => { now += 10; doc.focused = true; view.fire('focus', { target: view }); return doc.activeElement; };
   const away = () => { leave(); return back(); };
-  const press = () => { now += 1; view.fire('pointerdown'); };
-  /* A press on the log's empty room, which gives the log the focus. */
-  const pressLog = () => { press(); log.focus(); };
+  const press = (button = 0) => { now += 1; view.fire('pointerdown', { button }); };
+  /* A press on the log's empty room, which gives the log the focus; `button` 2 for the right button. */
+  const pressLog = (button = 0) => { press(button); log.focus(); };
   /* A key pressed where the focus is; the element that has the focus after. */
   const key = (k, ev = {}) => { view.fire('keydown', { key: k, defaultPrevented: false, ...ev }); return doc.activeElement; };
   return { doc, view, input, header, log, card, command, decide, denyBox, placeItem, entry, api, leave, back, away, press, pressLog, key };
@@ -233,6 +233,24 @@ test('Claude Code: a press on the log that brought the focus back counts as noth
   assert.equal(q.doc.activeElement, q.log, 'a press on the log with the page focused leaves the focus on the log');
   q.leave();
   assert.equal(q.back(), q.decide[1], 'and back by the tab, the answer the focus was last on');
+});
+
+test('a right press that brought the focus back leaves it where the press put it, so the words selected under it stay selected for the page menu', () => {
+  for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
+    const p = page(agent);
+    p.entry.item.decision = 'allowOnce';
+    p.input.focus();
+    p.leave();
+    p.pressLog(2);
+    assert.equal(p.back(), p.log, `${agent}: the right press on the log keeps the focus on the log, not in the message box`);
+    p.leave();
+    assert.equal(p.back(), p.input, `${agent}: and the next time back without a press, the message box`);
+  }
+  const q = page('Claude Code');
+  q.decide[1].focus();
+  q.leave();
+  q.pressLog(2);
+  assert.equal(q.back(), q.log, 'with a request waiting too, a right press keeps the focus where it put it');
 });
 
 test('OpenCode: a press on the log that brought the focus back counts as nothing focused too', () => {
