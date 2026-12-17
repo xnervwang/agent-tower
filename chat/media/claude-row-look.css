@@ -314,7 +314,7 @@ body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
   border: 1px solid var(--cc-well-border);
 }
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-row + .tool-row {
-  border-top: 1px solid var(--cc-box-divider);
+  border-top-color: var(--cc-box-divider);
 }
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) .tool.cc-shell:not(.cn-noted) .tool-in.one-row + .tool-row {
   margin-top: -6px;
