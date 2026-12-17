@@ -1,0 +1,76 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/* A Claude Code page's stop button, stopped calls, plan bar, compaction line and background pill as the Claude Code
+   panel's new look draws them: the stop button stays clay in a high contrast theme, a turn whose last call you stopped
+   has no Interrupted row under it, the plan bar sits on the menu background with 8px corners, a compaction draws no
+   line while it runs and waves on either side of its words once done, and the pill has no fill with a three-dot mark. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const BAR = fs.readFileSync(path.join(ROOT, 'media', 'plan-bar.js'), 'utf8');
+
+const rule = (selector) => {
+  const at = CSS.indexOf(`${selector} {\n`);
+  assert.ok(at >= 0, `rule ${selector}`);
+  return CSS.slice(at, CSS.indexOf('}', at) + 1);
+};
+
+test('in a high contrast theme the stop button of a Claude Code page is clay with an ivory mark', () => {
+  const r = rule('body.vscode-high-contrast[data-agent="Claude Code"] #stop');
+  assert.match(r, /--cc-clay: #c6613f;/);
+  assert.match(r, /background: var\(--cc-clay\);/);
+  assert.match(r, /border-color: var\(--cc-clay\);/);
+  assert.match(r, /color: #faf9f5;/);
+});
+
+test('a turn whose last row is a call you stopped has no Interrupted row, on a Claude Code page only', () => {
+  assert.match(PAGE, /if \(item\.reason !== 'aborted' \|\| stoppedCallEnds\(item\.turn\)\) \{/);
+  const at = PAGE.indexOf('function stoppedCallEnds(turn) {');
+  assert.ok(at >= 0);
+  const body = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
+  assert.match(body, /if \(AGENT !== 'Claude Code'\) return false;/);
+  assert.match(body, /last\.item\.kind !== 'tool'/);
+  assert.match(body, /o\.label === 'Stopped' \|\| o\.label === 'Interrupted'/);
+  assert.doesNotMatch(body, /Declined/, 'a declined call keeps the Interrupted row');
+});
+
+test('the plan bar of a Claude Code or OpenCode page is on the menu background with 8px corners; Codex keeps its look', () => {
+  assert.match(BAR, /'body:not\(\[data-agent="Codex"\]\) \[' \+ MARK \+ '\]\{background:var\(--vscode-menu-background, var\(--vscode-input-background, #252526\)\);border-radius:8px\}'/);
+  assert.match(BAR, /background:var\(--vscode-input-background, #252526\);'\n\s*\+ 'border:1px solid [^']*border-radius:6px;'/, 'the base rule, which Codex keeps');
+});
+
+test('while it compacts the new look draws no line; the working line says Compacting…', () => {
+  assert.match(PAGE, /entry\.el\.hidden = NEW_LOOK && item\.status === 'running';/);
+  assert.match(PAGE, /const lead = compacting \? 'Compacting…' :/);
+});
+
+test('a compaction line has wavy lines that give way under 26px, quiet 12/13 words, 34px in all', () => {
+  assert.match(rule('body:not([data-agent="Codex"]) .compaction'), /margin: 0;\n\s*padding: 8px 0;/);
+  const line = rule('body:not([data-agent="Codex"]) .compaction-line');
+  assert.match(line, /margin: -4px 0;\n\s*padding: 4px 0;/);
+  assert.match(line, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);\n\s*line-height: 18px;\n\s*color: var\(--at-ink-quiet\);/);
+  assert.match(rule('body:not([data-agent="Codex"]) .compaction-label'), /text-align: center;\n\s*text-wrap: balance;/);
+  const wave = CSS.slice(CSS.indexOf('body:not([data-agent="Codex"]) .compaction-line::before,\nbody:not([data-agent="Codex"]) .compaction-line::after {'));
+  assert.match(wave.slice(0, 900), /height: 7px;\n\s*border-top: none;\n\s*background-color: var\(--at-hairline-strong\);/);
+  assert.match(wave.slice(0, 900), /clip-path: inset\(0 max\(12px, \(26px - 100%\) \* 99\) 0 0\);/);
+  const after = CSS.slice(CSS.lastIndexOf('\nbody:not([data-agent="Codex"]) .compaction-line::after {\n'));
+  assert.match(after.slice(0, after.indexOf('}')), /clip-path: inset\(0 0 0 max\(8px, \(26px - 100%\) \* 99\)\);/);
+  assert.match(rule('body:not([data-agent="Codex"]) .compaction-summary .md'), /margin-left: 20px;\n\s*padding: 6px 0 6px 10px;\n\s*border-left: 1px solid var\(--rule\);/);
+});
+
+test('the background pill of a Claude Code page has no fill, 6px corners, 26px high and a green three-dot mark', () => {
+  const pill = rule('body[data-agent="Claude Code"] #background.pill');
+  assert.match(pill, /height: 26px;\n\s*line-height: 26px;\n\s*border-radius: 6px;\n\s*background: transparent;\n\s*color: var\(--vscode-foreground\);/);
+  const dot = rule('body[data-agent="Claude Code"] #background[data-dot="working"] > summary::before');
+  assert.match(dot, /width: 10px;\n\s*height: 10px;/);
+  assert.match(dot, /background: #22c55e;/);
+  assert.match(dot, /\n\s*mask: url\("data:image\/svg\+xml,[^"]*circle[^"]*circle[^"]*circle/);
+});

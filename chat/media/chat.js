@@ -6323,11 +6323,21 @@
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
+  /* Whether, on a Claude Code page, the turn's last row is a call you stopped, one whose row already ends in Stopped or
+     Interrupted: the Claude Code panel's new look then draws no Interrupted row under it. */
+  function stoppedCallEnds(turn) {
+    if (AGENT !== 'Claude Code') return false;
+    const last = turnLast.get(turn);
+    if (!last || !last.item || last.item.kind !== 'tool') return false;
+    const o = P.outcomeOf(AGENT, last.item);
+    return !!o && (o.label === 'Stopped' || o.label === 'Interrupted');
+  }
   /* A turn you stopped, or that ended as you declined a request (its figures' reason 'aborted'), ends with an
      Interrupted row after its last row, as the Claude Code panel's new look ends it: a hollow dot and the word; before
-     the turn's figures when they have a row of their own. */
+     the turn's figures when they have a row of their own. A turn whose last row is a call you stopped has none
+     (stoppedCallEnds). */
   function paintInterrupted(entry, item) {
-    if (item.reason !== 'aborted') {
+    if (item.reason !== 'aborted' || stoppedCallEnds(item.turn)) {
       if (entry.stopRow) { entry.stopRow.remove(); entry.stopRow = null; }
       return;
     }
@@ -7472,6 +7482,9 @@
           : item.status === 'completed' ? compactedWords(item.detail)
             : item.status === 'failed' ? `Compacting failed${item.error ? `: ${item.error}` : ''}` : 'Compacting was cancelled';
         entry.details.hidden = !item.summary;
+        /* While it compacts, the new look draws no line: the working line under it says Compacting…, as the Claude Code
+           panel's new look has it. */
+        entry.el.hidden = NEW_LOOK && item.status === 'running';
         /* In the new look the summary shows without the program's own words around it (P.compactShown). */
         const summary = item.summary && NEW_LOOK ? P.compactShown(item.summary) : item.summary;
         if (summary && summary !== entry.text) {

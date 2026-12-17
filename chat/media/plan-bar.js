@@ -182,6 +182,9 @@ var agentTowerPlanBar = (function () {
     + 'body.vscode-high-contrast [' + MARK + '],body.vscode-high-contrast-light [' + MARK + ']{--apb-edge:1px}'
     + 'body.vscode-high-contrast [' + MARK + '] .apb-b,body.vscode-high-contrast-light [' + MARK + '] .apb-b,'
     + 'body.vscode-high-contrast [' + MARK + '] .apb-sup,body.vscode-high-contrast-light [' + MARK + '] .apb-sup{border:var(--apb-edge) solid var(--vscode-contrastBorder, transparent)}'
+    /* On a Claude Code or OpenCode page the bar is the Claude Code panel's: on the theme's menu background, as its
+       secondary input background is, with 8px corners. A Codex page keeps the input's look. */
+    + 'body:not([data-agent="Codex"]) [' + MARK + ']{background:var(--vscode-menu-background, var(--vscode-input-background, #252526));border-radius:8px}'
     + '[' + MARK + ']:hover{border-color:var(--vscode-focusBorder, #007fd4)}'
     + '[' + MARK + ']:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:-1px}'
     + '[' + MARK + '] svg{display:block;flex:none}'
