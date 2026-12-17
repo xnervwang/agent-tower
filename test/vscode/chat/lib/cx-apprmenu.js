@@ -8,10 +8,13 @@
  * permissions dropdown draws it: the input surface at 90% with no border and a 16px radius, its question at 12px,
  * each mode's name at 12px over its description at 11px in the description colour, wrapping where the page is narrow
  * rather than cut short, Full access in Codex's warm yellow, rows about 38px high, and, opened by a click, no row lit
- * and the arrows still moving through the rows. The conversation is a new Codex conversation on the stand-in
- * app-server (lib/cx-timeline-rows.js).
+ * and the arrows still moving through the rows. At 541 pixels it opens again with Agent Tower's plan bar over the
+ * message box, and covers the bar's "to decide" and supervisor label at the bar's right end: the element on top there
+ * the menu's, and its surface, 90% over an 8px blur as Codex's dropdowns, hiding them (lib/menu-over-bar.js). The
+ * conversation is a new Codex conversation on the stand-in app-server (lib/cx-timeline-rows.js).
  */
 const cx = require('./cx-timeline-rows');
+const OB = require('./menu-over-bar');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* Codex's warm yellow for Full access in a dark theme, as its page reads in Dark 2026. */
@@ -107,6 +110,30 @@ async function run(t) {
       await page.keyboard.press('Escape');
       await until(() => chat.evaluate(() => (document.querySelector('.cx-pop.cx-modes') ? null : true)), 3000);
       await sleep(200);
+      if (want !== 541) continue;
+      /* With a plan bar over the message box, as in a conversation with a plan. */
+      const bar = await OB.show(chat, until);
+      if (!check(!!bar, '541 wide: with a plan summary the Codex page draws the plan bar with "to decide"', bar)) continue;
+      await cx.pointerAway(chat);
+      await chat.click('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
+      const over = await until(() => chat.evaluate(() => (document.querySelector('.cx-pop.cx-modes') ? true : null)), 8000);
+      if (check(!!over, '541 wide: the approval mode menu opens again with the plan bar over the message box')) {
+        OB.check(check, await OB.read(chat, '.cx-pop.cx-modes'), 'the 541-pixel page\'s approval mode menu');
+        await cx.pointerAway(chat);
+        await shot('cx-apprmenu-over-bar', { features: ['menus-over-plan-bar'], part: EDITOR,
+          expect: `The Codex conversation about 541 pixels wide on the left of the editor area, a one-line plan bar right over the message box and its "Work locally" row, with bubbles at its left and a solid amber "1 to decide" and a grey label naming Steward at its right. The approval mode menu is open at the message box's right end and stands over the right part of the bar: where it overlaps the bar only a faint, soft-edged tint shows where the amber capsule is, its words and outline blurred away, and the menu's question and the rows' names and descriptions read clearly over it; no capsule, word or border of the bar is drawn sharp over the menu.` });
+        await page.keyboard.press('Escape');
+        await until(() => chat.evaluate(() => (document.querySelector('.cx-pop.cx-modes') ? null : true)), 3000);
+      }
+      /* The approval mode's hover box, over the button, is over the bar too where it reaches it. */
+      await cx.pointerAway(chat);
+      await chat.hover('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
+      const tip = await until(() => chat.evaluate(() => (document.querySelector('.cx-tip') ? true : null)), 5000);
+      if (check(!!tip, '541 wide: the approval mode\'s hover box shows with the plan bar over the message box')) {
+        OB.check(check, await OB.read(chat, '.cx-tip'), 'the 541-pixel page\'s approval mode hover box', { reach: false });
+      }
+      await cx.pointerAway(chat);
+      check(!!(await OB.hide(chat, until)), '541 wide: the Codex page takes the plan bar away when the summary goes');
     }
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});

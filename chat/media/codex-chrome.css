@@ -327,15 +327,17 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-pop-learn:hover {
   color: var(--vscode-foreground);
 }
-/* The approval mode's menu as Codex's permissions dropdown draws it: the theme's input surface at 90% with no border,
-   whatever the theme, and a 16px radius; its question at 12px; the rows one under the other, each mode's name at 12px
-   over its description at 11px in the description colour, both wrapping onto more lines where the menu is narrow
-   rather than cut short; Full access, its description too, in the warm yellow Codex gives warnings, by the kind of
-   theme. */
+/* The approval mode's menu as Codex's permissions dropdown draws it: the theme's input surface at 90% over an 8px blur,
+   so that what it stands over, such as the plan bar's capsules, does not show through sharp, with no border, whatever
+   the theme, and a 16px radius; its question at 12px; the rows one under the other, each mode's name at 12px over its
+   description at 11px in the description colour, both wrapping onto more lines where the menu is narrow rather than
+   cut short; Full access, its description too, in the warm yellow Codex gives warnings, by the kind of theme. */
 .cx-pop.cx-modes {
   border: 0;
   border-radius: 16px;
   background: color-mix(in oklab, var(--vscode-input-background, var(--vscode-dropdown-background)) 90%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
 .cx-pop.cx-modes:focus {
   outline: none;

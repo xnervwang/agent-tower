@@ -12,12 +12,15 @@
  * whose panel has Work locally joined to the top of the box. The pages: a Claude Code conversation on the
  * stand-in claude program after one turn (the claude-look-sizes profile and turn), an OpenCode conversation on the fake
  * backend after one turn, and a Codex conversation with an earlier turn on the stand-in app-server
- * (test/fake-codex/hidden-model.js). Each reading is noted with the page's width. The theme, the layout, the channels
- * and the tabs are put back as they were.
+ * (test/fake-codex/hidden-model.js). Each reading is noted with the page's width. Then, in Dark Modern, with Agent
+ * Tower's plan bar over the message box (lib/menu-over-bar.js): the / list, the model menu and the mode menu (the
+ * approval mode menu on a Codex page) each cover the bar's capsules they overlap, the element on top there theirs and
+ * their surface hiding the capsule. The theme, the layout, the channels and the tabs are put back as they were.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
 const { readFloat, checkFloat } = require('./menu-float');
+const OB = require('./menu-over-bar');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE_CODEX = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -50,6 +53,8 @@ function pictures(shot) {
     'nm-codex-dark-slash': (o) => shot('nm-codex-dark-slash', o), 'nm-codex-dark-model': (o) => shot('nm-codex-dark-model', o),
     'nm-codex-light-slash': (o) => shot('nm-codex-light-slash', o), 'nm-codex-light-model': (o) => shot('nm-codex-light-model', o),
     'nm-codex-hc-slash': (o) => shot('nm-codex-hc-slash', o), 'nm-codex-hc-model': (o) => shot('nm-codex-hc-model', o),
+    'nm-claude-over-bar': (o) => shot('nm-claude-over-bar', o), 'nm-opencode-over-bar': (o) => shot('nm-opencode-over-bar', o),
+    'nm-codex-over-bar': (o) => shot('nm-codex-over-bar', o),
   };
 }
 
@@ -134,6 +139,49 @@ async function run(t) {
     }
   };
 
+  /* The plan bar under each menu of page `p` opened from its message box, in Dark Modern: the / list, the model menu
+     and the mode menu, which on a Codex page is the approval mode menu; the last pictured. */
+  const overBar = async (p) => {
+    const th = THEMES[0];
+    await setTheme(th.id);
+    await until(() => p.f.evaluate((c) => document.body.classList.contains(c) || null, th.body), 10000);
+    await sleep(400);
+    await page.mouse.move(2, 450);
+    const bar = await OB.show(p.f, until);
+    if (!check(!!bar, `with a plan summary the ${p.name} page draws the plan bar with "to decide"`, bar)) return;
+    const shut = (sel) => until(() => p.f.evaluate((q) => { const m = document.querySelector(q); return !m || m.hidden || !m.getClientRects().length ? true : null; }, sel), 5000);
+
+    await p.f.fill('#input', '');
+    await p.f.click('#input');
+    await page.keyboard.type('/', { delay: 30 });
+    const listed = await until(() => p.f.evaluate(() => { const m = document.getElementById('menu'); return m && !m.hidden && m.querySelectorAll('.menu-item').length ? true : null; }), 10000);
+    if (check(!!listed, `"/" opens the ${p.name} page's / list over the plan bar`)) OB.check(check, await OB.read(p.f, '#menu'), `the ${p.name} page's / list`);
+    await p.f.press('#input', 'Escape').catch(() => {});
+    await p.f.fill('#input', '');
+    await shut('#menu');
+
+    await p.f.click('#model', { timeout: 5000 }).catch(() => {});
+    const models = await until(() => p.f.evaluate(() => { const m = document.getElementById('modelMenu'); return m && !m.hidden && m.getClientRects().length ? true : null; }), 10000);
+    if (check(!!models, `the model button opens the ${p.name} page's model menu over the plan bar`)) OB.check(check, await OB.read(p.f, '#modelMenu'), `the ${p.name} page's model menu`);
+    await page.keyboard.press('Escape').catch(() => {});
+    await shut('#modelMenu');
+
+    const mode = p.key === 'codex' ? { button: '#tools .cx-mode', menu: '.cx-pop.cx-modes', name: 'approval mode menu' }
+      : { button: '.mode-pick:has(#mode)', menu: '.mode-menu:not([hidden])', name: 'mode menu' };
+    await page.mouse.move(2, 450);
+    await p.f.click(mode.button, { timeout: 5000 }).catch(() => {});
+    const opened = await until(() => p.f.evaluate((q) => (document.querySelector(q) ? true : null), mode.menu), 8000);
+    if (check(!!opened, `the ${p.name} page's ${mode.name} opens over the plan bar`)) {
+      OB.check(check, await OB.read(p.f, mode.menu), `the ${p.name} page's ${mode.name}`);
+      await page.mouse.move(2, 450);
+      await picture[`nm-${p.key}-over-bar`]({ features: ['menus-over-plan-bar'], part: EDITOR_GROUP,
+        expect: `The same ${p.name} conversation in the narrow chat tab in Dark Modern, a one-line plan bar right over the message box${p.key === 'codex' ? ' and the "Work locally" row' : ''}, with bubbles at its left and a solid amber "1" to decide and a grey "Steward" label at its right. The ${mode.name} is open at the message box's right end and stands over the bar: where the menu overlaps the bar nothing of the bar shows through it${p.key === 'codex' ? ' but a faint, soft-edged tint where the amber capsule is, its number and outline blurred away' : ''}; no capsule, number or border of the bar is drawn over the menu's words, and the parts of the bar beside the menu are drawn as usual.` });
+    }
+    await page.keyboard.press('Escape').catch(() => {});
+    await until(() => p.f.evaluate((q) => (document.querySelector(q) ? null : true), mode.menu), 5000);
+    check(!!(await OB.hide(p.f, until)), `the ${p.name} page takes the plan bar away when the summary goes`);
+  };
+
   try {
     // NM1. A Claude Code conversation after one turn on the stand-in.
     await k.standIn('Stand-in narrow menus', 'claude-look-sizes', log);
@@ -146,6 +194,7 @@ async function run(t) {
       const width = await narrow(c.f);
       check(isWide(width), `the Claude Code page is ${WIDTH}px wide`, width);
       await menus({ key: 'claude', name: 'Claude Code', f: c.f, width, modelGap: 8 });
+      await overBar({ key: 'claude', name: 'Claude Code', f: c.f });
     }
     await single();
     if (c.id) await k.close(c.id);
@@ -164,6 +213,7 @@ async function run(t) {
       const width = await narrow(o);
       check(isWide(width), `the OpenCode page is ${WIDTH}px wide`, width);
       await menus({ key: 'opencode', name: 'OpenCode', f: o, width, modelGap: 8 });
+      await overBar({ key: 'opencode', name: 'OpenCode', f: o });
     }
     await single();
     if (oid) await k.close(oid);
@@ -182,6 +232,7 @@ async function run(t) {
       const width = await narrow(x);
       check(isWide(width), `the Codex page is ${WIDTH}px wide`, width);
       await menus({ key: 'codex', name: 'Codex', f: x, width, modelGap: 4 });
+      await overBar({ key: 'codex', name: 'Codex', f: x });
     }
     await single();
     if (x) await k.close(CODEX_THREAD);
