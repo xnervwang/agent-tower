@@ -4,10 +4,11 @@
 
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-side-box-well]`, for the window test of
-   the fills of a command's box and a code block (lib/claude-side-well.js): the model runs a command with Bash, asks to
-   Write BOX.file, a file that is not there yet, and replies with BOX.reply, which holds a code block. An allow writes
-   the file, as the program would run the call; a deny is the error the program gives a declined call. Each play writes
-   its own file, so that a second turn's Write card is one for a new file too. */
+   the fills of a command's box, a change's box and a code block (lib/claude-side-well.js): the model runs a command with
+   Bash, asks to Write BOX.file, a file that is not there yet, then Edits it, replacing BOX.old with BOX.new, as the
+   program runs an edit it may make without asking, and replies with BOX.reply, which holds a code block. An allow
+   writes the file, as the program would run the call; a deny is the error the program gives a declined call, and no
+   Edit follows. Each play writes its own file, so that a second turn's Write card is one for a new file too. */
 const fs = require('fs');
 const path = require('path');
 const { patchOf } = require('./claude-card-diff');
@@ -19,6 +20,8 @@ const BOX = Object.freeze({
   output: 'README.md',
   file: 'box-well/note.js',
   content: 'const LIMIT = 10;\nconst NAME = "box";\n',
+  old: 'const NAME = "box";',
+  new: 'const NAME = "well";',
   reply: 'The note is written. It reads:\n\n```js\nconst LIMIT = 10;\n```',
 });
 const DECLINE = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
@@ -41,6 +44,13 @@ async function play(ctx) {
     fs.writeFileSync(file, BOX.content);
     ctx.result(toolId, `File created successfully at: ${file}`,
       { type: 'create', filePath: file, content: BOX.content, structuredPatch: patchOf('', BOX.content), originalFile: null });
+    const editId = ctx.id('toolu');
+    const edit = { file_path: file, old_string: BOX.old, new_string: BOX.new, replace_all: false };
+    ctx.answer([{ type: 'tool_use', id: editId, name: 'Edit', input: edit }], 'tool_use');
+    const after = BOX.content.replace(BOX.old, BOX.new);
+    fs.writeFileSync(file, after);
+    ctx.result(editId, `The file ${file} has been updated successfully.`,
+      { filePath: file, oldString: BOX.old, newString: BOX.new, originalFile: BOX.content, structuredPatch: patchOf(BOX.content, after), userModified: false, replaceAll: false });
   }
   ctx.answer([{ type: 'text', text: BOX.reply }], 'end_turn');
   ctx.end(BOX.reply);

@@ -34,6 +34,29 @@ function readDot() {
   const colour = (value) => { const p = document.createElement('span'); p.style.color = value; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };
   const dotOf = (e) => { const s = getComputedStyle(e, '::before'); return { content: s.content, float: s.cssFloat, display: s.display, width: parseFloat(s.width), height: parseFloat(s.height),
     top: parseFloat(s.marginTop), right: parseFloat(s.marginRight), radius: s.borderTopLeftRadius, fill: s.backgroundColor, grow: s.flexGrow, shrink: s.flexShrink }; };
+  /* The line of title `t` as CSS lays it out: each inline box in it is its font's glyph box with half the leading above
+     and half below, and the line runs from the highest of them to the lowest. It is the line height when the fonts in
+     it share their vertical metrics; a name in the editor's font whose glyphs sit lower than the text's makes it taller
+     (Consolas after Segoe UI on Windows). { height, rows: the most rows any of the boxes takes } An element with no box
+     of its own gives a rectangle for each run of its text, several on one row when <wbr>s break up a name or a child
+     in another font sits in it, their tops a pixel or two apart: a rectangle starts another row only when its top is
+     more than half a line under the one before. */
+  const lineOf = (t) => {
+    let top = Infinity, bottom = -Infinity, rows = 0;
+    for (const e of t.querySelectorAll('*')) {
+      const s = getComputedStyle(e);
+      if (s.display !== 'inline' || s.position === 'absolute' || s.position === 'fixed') continue;
+      const rects = [...e.getClientRects()].filter((r) => r.height > 0);
+      if (!rects.length) continue;
+      const lh = parseFloat(s.lineHeight);
+      const tops = rects.map((r) => r.top).sort((a, b) => a - b);
+      rows = Math.max(rows, 1 + tops.filter((y, i) => i > 0 && y - tops[i - 1] > lh / 2).length);
+      const lead = (parseFloat(s.lineHeight) - rects[0].height) / 2;
+      top = Math.min(top, rects[0].top - lead);
+      bottom = Math.max(bottom, rects[0].bottom + lead);
+    }
+    return { height: rows ? r2(bottom - top) : 0, rows };
+  };
   const b = document.body.classList;
   const out = { theme: b.contains('vscode-high-contrast-light') ? 'high-contrast-light' : b.contains('vscode-high-contrast') ? 'high-contrast' : b.contains('vscode-light') ? 'light' : 'dark',
     mark: colour('var(--cc-waiting-mark)'), darkMark: colour('oklch(from #3b82f6 .7 .16 h)'), lightMark: colour('oklab(from #3b82f6 .55 a b)'), request: null, question: null };
@@ -46,7 +69,7 @@ function readDot() {
     out.request = { folded: card.classList.contains('folded'), words: t.textContent.replace(/\s+/g, ' ').trim(), id: (card.querySelector('button[data-decision="allowOnce"]') || {}).dataset?.request || '',
       card: box(card), border: parseFloat(getComputedStyle(card).borderTopWidth), padTop: parseFloat(getComputedStyle(card).paddingTop),
       title: { ...box(t), padTop: parseFloat(ts.paddingTop), padBottom: parseFloat(ts.paddingBottom), padLeft: parseFloat(ts.paddingLeft), lineHeight: parseFloat(ts.lineHeight),
-        whiteSpace: ts.whiteSpace, textOverflow: ts.textOverflow, overflow: ts.overflowX, cut: t.scrollWidth > t.clientWidth + 1, position: ts.position },
+        whiteSpace: ts.whiteSpace, textOverflow: ts.textOverflow, overflow: ts.overflowX, cut: t.scrollWidth > t.clientWidth + 1, position: ts.position, line: lineOf(t) },
       dot: dotOf(t), label: box(t.querySelector('.perm-label')), labelWords: (t.querySelector('.perm-label') || {}).textContent || '',
       name: name ? { words: name.textContent, display: getComputedStyle(name).display, whiteSpace: getComputedStyle(name).whiteSpace } : null,
       fold: fold ? { ...box(fold), font: parseFloat(getComputedStyle(fold).fontSize) } : null };
@@ -75,12 +98,16 @@ async function run(t) {
   const onTheme = (tag, test) => until(async () => { const x = await read(); return x.theme === tag && test(x) ? x : null; }, 20000, 200);
   /* The mark this theme's page draws in: the panel's lighter blue in a dark theme, its darker blue in a light one. */
   const markOf = (x) => (x.theme === 'light' || x.theme === 'high-contrast-light' ? x.lightMark : x.darkMark);
-  /* A folded request's title drawn as the panel's: one line 4px under the card's top padding, with nothing under it;
-     the dot 6px across, round, floated before the words, its top 1px plus half a line under the title's top, the words
-     14px in; the title not positioned and the fold button 8px in from the card's right edge and level with the title. */
+  /* A folded request's title drawn as the panel's: one line 4px under the card's top padding, with nothing under it,
+     the line as high as CSS lays out the words and the name in it (readDot lineOf: the line height where their fonts'
+     metrics agree, as on Linux); the dot 6px across, round, floated before the words, its top 1px plus half a line under
+     the title's top, the words 14px in; the title not positioned and the fold button 8px in from the card's right edge
+     and level with the title. */
   const foldedTitle = (r) => !!r && r.folded && r.title.padTop === 4 && r.title.padBottom === 0 && r.title.padLeft === 0 && r.title.whiteSpace === 'nowrap'
-    && r.title.textOverflow === 'ellipsis' && r.title.overflow === 'hidden' && r.title.position === 'static' && near(r.title.height, 4 + r.title.lineHeight)
-    && near(r.card.height, 2 * r.border + 2 * r.padTop + 4 + r.title.lineHeight + 4)
+    && r.title.textOverflow === 'ellipsis' && r.title.overflow === 'hidden' && r.title.position === 'static'
+    && r.title.line.rows === 1 && r.title.line.height >= r.title.lineHeight - NEAR && r.title.line.height < 1.5 * r.title.lineHeight
+    && near(r.title.height, 4 + r.title.line.height)
+    && near(r.card.height, 2 * r.border + 2 * r.padTop + 4 + r.title.line.height + 4)
     && r.dot.content === '""' && r.dot.float === 'left' && near(r.dot.width, 6) && near(r.dot.height, 6) && r.dot.radius === '50%' && near(r.dot.right, 8)
     && near(r.title.padTop + r.dot.top, 1 + r.title.lineHeight / 2) && !!r.label && near(r.label.left - r.title.left, 14)
     && !!r.fold && near(r.card.right - r.border - 8, r.fold.right) && near(r.fold.top, r.card.top + r.border + 0.75 * r.fold.font - 3.25);

@@ -4,17 +4,19 @@
 
 /* A subagent's and a background task's card on a Claude Code or OpenCode conversation's agent map, laid out as the
    Claude Code panel lays out its rows (chat.js asRow): the dot and the title over the second line at the left, how long
-   it has run over its tokens at the right, and a chevron at the end. The row has no frame; it lights up under the
-   pointer. */
+   it has run over its tokens at the right, ending the mark's size and 10px from the row's edge, and a chevron in that
+   room, 7px from the edge, in the dialog's quiet ink, the row's own under the pointer. The row has no frame; it lights
+   up under the pointer. */
 .map-card.map-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 10px;
   row-gap: 2px;
   width: 440px;
   max-width: 100%;
-  padding: 6px 8px;
+  padding: 6px calc(var(--cc-icon, 16px) + 10px) 6px 8px;
   background: transparent;
   border-color: transparent;
   cursor: pointer;
@@ -48,11 +50,14 @@
   display: none;
 }
 .map-row > .map-go {
-  grid-column: 3;
-  grid-row: 1 / span 2;
+  position: absolute;
+  top: calc(50% - 8px);
+  right: 7px;
   display: flex;
-  align-items: center;
-  color: var(--vscode-descriptionForeground);
+  color: var(--cc-dialog-quiet);
+}
+.map-row:hover > .map-go {
+  color: inherit;
 }
 
 /* A background task's details, which take the list's place in the dialog as a subagent's do: its state, kind and how
@@ -130,7 +135,10 @@
    over the page's, 520px wide; its title in 15px at the usual size on lines 1.5 high, × 28px square and 8px from the
    dialog's edge. What is in it scrolls inside, reaching 8px into its left padding, 13px into its right one, past a lane
    of 8px for the scroll bar (drawn by these rules, which a scroll bar colour set on the page would turn off), and 16px
-   into its foot. A Codex page keeps the map Codex Plus draws (chat.css). */
+   into its foot. It is on the raised surface of a dialog inside its edge, the text colour at 16% (the contrast border
+   in a high contrast theme), with the shadow of a dialog under it; its title in the strong ink; × and the back button
+   in the dialog's quiet ink, in the text colour under the pointer. A Codex page keeps the map Codex Plus draws
+   (chat.css). */
 body:not([data-agent="Codex"]) #background > .bg-list {
   --map-top: 8px;
   align-items: flex-start;
@@ -146,6 +154,9 @@ body:not([data-agent="Codex"]) .map-dialog {
   max-height: calc(100vh - var(--map-top) - 8px);
   margin: var(--map-top) 16px 8px;
   line-height: 1.5;
+  border-color: var(--at-float-border);
+  background-color: var(--at-raised);
+  box-shadow: var(--at-float-shadow);
 }
 body:not([data-agent="Codex"]) .map-top {
   align-items: flex-start;
@@ -157,12 +168,17 @@ body:not([data-agent="Codex"]) .map-top > .map-title {
   padding-top: max(0px, 12px - .5lh);
   font-size: calc(var(--vscode-chat-font-size, 13px) + 2px);
   line-height: 1.5;
+  color: var(--cc-ink-strong);
 }
 body:not([data-agent="Codex"]) .map-top > :is(.map-close, .map-back) {
   width: 28px;
   height: 28px;
   margin: -2px -4px -2px -3px;
   border-radius: 6px;
+  color: var(--cc-dialog-quiet);
+}
+body:not([data-agent="Codex"]) .map-top > :is(.map-close, .map-back):hover {
+  color: var(--cc-primary);
 }
 body:not([data-agent="Codex"]) .map-top > .map-back:first-child {
   margin-left: -10px;
@@ -309,17 +325,20 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .map-tasks > .map-item {
 }
 
 /* A row in the tree or among the background tasks: as wide as its place, 5px over and under its lines on lines 1.4
-   high with no room between them, 8px in at its left and its chevron 7px from its right edge; its dot 7px, 8px before
-   its title, which is in a medium weight, this conversation's in a semibold one; its second line 15px in, in the
-   dialog's quiet ink at 12/13 of the chat's size. This conversation's has no frame and lights up under the pointer, as
-   the others do; its dot grey while it is idle. In a high contrast theme each row is framed by the contrast border. */
+   high with no room between them, 8px in at its left and the mark's size and 10px at its right, where its chevron is
+   7px from its edge; its dot 7px, 8px before its title, which is in a medium weight and the read ink, this
+   conversation's in a semibold one and the strong ink; its second line 15px in, in the dialog's quiet ink at 12/13 of
+   the chat's size. This conversation's has no frame and lights up under the pointer, as the others do; its dot the
+   quiet ink at .75 while its turn does not run (chat.js meDot). In a high contrast theme each row is framed by the
+   contrast border. */
 body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card {
   position: relative;
   width: auto;
   max-width: none;
-  padding: 5px 7px 5px 8px;
+  padding: 5px calc(var(--cc-icon, 16px) + 10px) 5px 8px;
   row-gap: 0;
   line-height: 1.4;
+  color: var(--cc-ink-read);
 }
 body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-line {
   gap: 8px;
@@ -340,9 +359,9 @@ body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card > .map-meta:
 }
 body:not([data-agent="Codex"]) .map-tree > .map-card.map-main {
   gap: 0;
-  padding-right: calc(var(--cc-icon, 16px) + 10px);
   background: transparent;
   border-color: transparent;
+  color: var(--cc-ink-strong);
 }
 body:not([data-agent="Codex"]) .map-tree > .map-card.map-main:hover {
   background: var(--vscode-list-hoverBackground);
@@ -353,13 +372,17 @@ body:not([data-agent="Codex"]) .map-main .map-name {
 body:not([data-agent="Codex"]) .map-main .map-dot.dot-stopped,
 body:not([data-agent="Codex"]) .map-top > .map-dot.dot-stopped {
   background: var(--cc-dialog-quiet);
+  opacity: .75;
 }
 body:not([data-agent="Codex"]) .map-main > .map-go {
   position: absolute;
   top: calc(50% - 8px);
   right: 7px;
   display: flex;
-  color: var(--vscode-descriptionForeground);
+  color: var(--cc-dialog-quiet);
+}
+body:not([data-agent="Codex"]) .map-main:hover > .map-go {
+  color: inherit;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card {
   border-color: var(--vscode-contrastBorder);
@@ -383,13 +406,14 @@ body:not([data-agent="Codex"]) .map-me-detail > .map-me-facts {
 }
 body:not([data-agent="Codex"]) .map-me-detail .map-state {
   font-weight: 600;
-  color: var(--vscode-foreground);
+  color: var(--cc-ink-strong);
 }
 body:not([data-agent="Codex"]) .map-me-detail > .map-counts {
   align-self: stretch;
   margin: 12px 0 2px;
   padding-top: 12px;
   border-top: 1px solid var(--at-hairline);
+  color: var(--cc-ink-strong);
   font-weight: 600;
   line-height: 1.5;
 }
@@ -403,4 +427,31 @@ body:not([data-agent="Codex"]) .map-me-detail > .map-status {
 body:not([data-agent="Codex"]) .map-me-detail > .map-status > .map-dot {
   width: 7px;
   height: 7px;
+}
+
+/* The dot of a row in the tree or among the background tasks, of the title of details and of a count in them, while
+   what it stands for runs, as the panel's new look draws one that runs: three dots in a row, the middle one the larger,
+   12px across (the 7px dot at 12/7 of its size), in the working mark: on a Claude Code page Claude's orange, its clay
+   in a light theme, mixed half and half with the faint light that lifts a middling dark page, and the plain orange or
+   clay in a high contrast theme; on an OpenCode page the theme's colour of a running call's dot. */
+body:not([data-agent="Codex"]) .map-dialog {
+  --map-working-mark: var(--vscode-progressBar-background);
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) .map-dialog {
+  --map-working-mark: rgb(from color-mix(in srgb, var(--cc-edge), var(--cc-lift)) r g b / 1);
+}
+body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog {
+  --map-working-mark: #d97757;
+}
+body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog {
+  --map-working-mark: #c6613f;
+}
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-line > .map-dot.dot-working,
+body:not([data-agent="Codex"]) .map-top > .map-dot.dot-working,
+body:not([data-agent="Codex"]) .map-me-detail > .map-status > .map-dot.dot-working {
+  border: 0;
+  border-radius: 0;
+  background: var(--map-working-mark);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='1.3' cy='6' r='1.2'/%3E%3Ccircle cx='6' cy='6' r='2.5'/%3E%3Ccircle cx='10.7' cy='6' r='1.2'/%3E%3C/svg%3E") center / contain no-repeat;
+  scale: 1.71429;
 }

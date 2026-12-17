@@ -150,7 +150,8 @@ test('the page adds the end class to the row with its other classes, whatever th
 
 test('the marks: a failed command\'s row has the red dot of a failed call, a stopped one\'s a grey hollow ring, on a row whose call ended well', () => {
   const failed = ruleOf('body #log .tool.tl.state-done.bg-failed:not(.bg-runs)::before');
-  assert.match(failed, /background: var\(--fail\);/, 'the colour of a failed call\'s dot');
+  /* The page's red, the panel's error mark on a Claude Code page (claude-fail-dot.test.js). */
+  assert.match(failed, /background: var\(--fail-dot, var\(--fail\)\);/, 'the colour of a failed call\'s dot');
   assert.doesNotMatch(failed, /border/, 'a dot, not a ring');
   const stopped = ruleOf('body #log .tool.tl.state-done.bg-stopped:not(.bg-runs)::before');
   assert.match(stopped, /box-sizing: border-box;/);

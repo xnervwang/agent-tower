@@ -208,7 +208,7 @@ test('picking an answer goes on to the next question 300 ms later; not from the 
 });
 
 test('Enter on the card does what its main button does; over the message box the card is the box\'s width; the question is the panel\'s size', () => {
-  assert.match(PAGE, /const can = ask && \(ask\.ccTabs \? !ask\.submit\.disabled : !!ask\.form\.querySelector\('input:checked'\)\);\n[\s\S]*?const ownButton = AGENT !== 'Codex' && !!ask && !!at && at\.tagName === 'BUTTON' && at !== ask\.submit;\n\s*if \(ask && !typing && !ownButton && \(at === document\.body \|\| ask\.el\.contains\(at\)\) && can\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/);
+  assert.match(PAGE, /const can = ask && \(ask\.ccTabs \? !ask\.submit\.disabled : !!ask\.form\.querySelector\('input:checked'\)\);\n[\s\S]*?const ownButton = AGENT !== 'Codex' && !!ask && !!at && at\.tagName === 'BUTTON' && at !== ask\.submit;\n\s*if \(ask && !typing && !ownButton && \(at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\) && can\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/);
   assert.match(PAGE, /if \(accepting && entry\.ccTabs && entry\.submit\.disabled\) return;/);
   /* The rule that widens a waiting request over the log's padding is body .question:not(.settled); this one names two
      classes more, so it wins wherever it stands in the file. */

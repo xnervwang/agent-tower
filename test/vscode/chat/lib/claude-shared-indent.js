@@ -194,7 +194,9 @@ async function run(t) {
     const one = await copied('unit_price_in_cents', 2, 2);
     check(one.got === INDENT.new, 'the added line copied: its whole text, its 16 spaces of indent first', one);
     const two = await copied('garden_and_patio', 0, 1);
-    check(two.got === `${INDENT.first}\n${INDENT.second}`, 'the Write\'s two lines copied: their whole text, each with its indent', two);
+    /* Chromium puts a copied selection on the clipboard with CRLF line breaks on Windows. */
+    const eol = process.platform === 'win32' ? '\r\n' : '\n';
+    check(two.got === `${INDENT.first}${eol}${INDENT.second}`, 'the Write\'s two lines copied: their whole text, each with its indent', two);
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await call('await vscode.env.clipboard.writeText(arg); return true;', clipWas || '').catch(() => {});

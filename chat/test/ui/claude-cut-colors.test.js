@@ -166,6 +166,23 @@ test('the fold paints each line it shows with the colours of the lines as drawn,
   assert.deepEqual(same, [[1, 'z', []]], 'a fold that shows the first rows as they are is coloured as drawn too');
 });
 
+test('each drawing works the colours out again from the lines it shows, the painter it is given made once', () => {
+  const all = Array.from({ length: 4 }, (_, i) => ({ k: '+', t: `r${i}` }));
+  const asked = [];
+  const made = [];
+  const paint = () => {};
+  paint.colorsOf = (shown) => { asked.push(shown.map((r) => r.t)); return new Map(); };
+  const once = () => { made.push(1); return paint; };
+  const given = (() => { const p = once(); return () => p; })();
+  const first = F.painterOf({ index: [0, 1], change: { rows: all.slice(0, 2) } }, given, all);
+  const wider = F.painterOf({ index: [0, 1, 2], change: { rows: all.slice(0, 3) } }, given, all);
+  first();
+  wider();
+  first();
+  assert.equal(made.length, 1, 'the painter made once');
+  assert.deepEqual(asked, [['r0', 'r1'], ['r0', 'r1', 'r2'], ['r0', 'r1']], 'the colours of the lines drawn, each time');
+});
+
 test('a call row\'s cut line is drawn in its colours, its marks those of the whole change, clipped to what is kept', { skip: NO_HL }, () => {
   const { doc, span, all } = standIn();
   const change = edit();

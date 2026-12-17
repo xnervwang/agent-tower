@@ -118,14 +118,14 @@ async function run(t) {
     const clickedBusy = await clickRow(busy.id);
     const waiting = clickedBusy ? await settled(busy.id, (s) => s.banner && s.log.includes(BUSY_TEXT), 30000) : null;
     const hostNow = await held(busy.id);
-    check(clickedBusy && !!waiting && waiting.s.banner.startsWith(RUNS_THERE) && waiting.s.inert && hostNow.length === 1 && hostNow[0].state === 'working',
-      "clicking Listed busy's row opens its tab with its history under a banner saying it runs in the Agent Tower background process, its message box out of use, and the host goes on with its turn",
+    check(clickedBusy && !!waiting && waiting.s.banner.startsWith(RUNS_THERE) && !waiting.s.inert && hostNow.length === 1 && hostNow[0].state === 'working',
+      "clicking Listed busy's row opens its tab with its history under a banner saying it runs in the Agent Tower background process, its message box in use while the turn runs there, and the host goes on with its turn",
       { clicked: clickedBusy, page: (waiting && waiting.s) || await lookAt(busy.id), host: hostNow });
     const said = (await toasts()).filter((x) => REFUSED.test(x));
     check(!said.length, 'no notice says to close it there first, or that it is open in another VS Code window', said);
     await page.mouse.move(2, 450);
     await shot('hl1-list-held-running', { part: EDITOR, features: ['background conversations', 'runs in the background process', 'session list'],
-      expect: `The chat tab "Listed busy" in front, opened from the session list. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Retry button at its right. Under it the conversation so far: "Reply with only the word listfirst.", the reply "listfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…" and takes no input. No notice says "Close it there first" or "another VS Code window".` });
+      expect: `The chat tab "Listed busy" in front, opened from the session list. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Retry button at its right. Under it the conversation so far: "Reply with only the word listfirst.", the reply "listfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…" and is in use (not dimmed). No notice says "Close it there first" or "another VS Code window".` });
 
     // HL6. Once its turn has run to its end in the host, Listed busy's tab opens it here by itself.
     const done = await settled(busy.id, (s) => !s.banner && !s.inert && s.status === 'idle' && /listlate/.test(s.log.replace(BUSY_TEXT, '')), 90000);

@@ -37,7 +37,8 @@ test("a row that ended well takes its page's green for its dot, the theme's unle
 });
 
 test("a Claude Code page sets Claude's green for it, and no other page sets one", () => {
-  assert.deepEqual(of(CHAT, CC), { '--done-dot': 'var(--cc-success-mark)' }, 'the colour alone, nothing else of the dot');
+  /* With the red of a call that failed (claude-fail-dot.test.js). */
+  assert.deepEqual(of(CHAT, CC), { '--done-dot': 'var(--cc-success-mark)', '--fail-dot': 'var(--cc-error-mark)' }, 'the colours alone, nothing else of the dot');
   const setters = [...CHAT, ...LOOK].filter((r) => '--done-dot' in r.decl).map((r) => r.selector);
   assert.deepEqual(setters, [CC], 'neither a Codex nor an OpenCode page');
   /* Each sheet's rules inside @media blocks set none either. */
@@ -65,11 +66,11 @@ test("the rows that carry the rule's classes: a call's, the focus view's line, a
 });
 
 test('the dots drawn otherwise, and those of the other states, stay as they were', () => {
-  assert.equal(of(CHAT, 'body #log .tool.tl.state-done.bg-failed:not(.bg-runs)::before').background, 'var(--fail)', "a background command that failed: red");
+  assert.equal(of(CHAT, 'body #log .tool.tl.state-done.bg-failed:not(.bg-runs)::before').background, 'var(--fail-dot, var(--fail))', "a background command that failed: red");
   assert.equal(of(CHAT, 'body #log .tool.tl.state-done.bg-stopped:not(.bg-runs)::before').background, 'transparent', 'one that was stopped: a ring');
   assert.equal(of(CHAT, 'body #log .tool.tl.bg-runs::before').background, 'transparent', 'one that runs on: a ring');
   assert.equal(of(CHAT, '.focus-line.tl.goes-on::before').background, 'transparent', "a focus view line whose command runs on: a ring");
-  assert.equal(of(CHAT, '.tl.state-error::before').background, 'var(--fail)', 'a failed call: red');
+  assert.equal(of(CHAT, '.tl.state-error::before').background, 'var(--fail-dot, var(--fail))', 'a failed call: red');
   assert.equal(of(CHAT, '.tl.state-running::before').background, 'var(--vscode-progressBar-background)');
   /* The green rule sets the colour on the dot of every Claude Code row, so it must not draw anything with it. */
   assert.ok(!CHAT.some((r) => r.selector === CC && Object.keys(r.decl).some((k) => !k.startsWith('--'))), 'no drawing in it');
