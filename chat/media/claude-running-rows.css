@@ -192,8 +192,9 @@ body[data-agent="Claude Code"] .tool.agent-row > .agent-times {
 body[data-agent="Claude Code"] .tool.agent-row > .agent-times[hidden] {
   display: none;
 }
-/* No box under the line: the subagent's box shows once the row is opened, under what went in and came out. */
-body[data-agent="Claude Code"] .tool.agent-row:not(.open) > .child {
+/* No box under the line: the subagent's box shows once the row is opened, under what went in and came out. With the
+   subagent filter on one subagent the box shows anyway: it holds what that subagent said, which the filter is for. */
+body[data-agent="Claude Code"]:not(.one-subagent) .tool.agent-row:not(.open) > .child {
   display: none;
 }
 /* The arrow after the title shows only while the row is pointed at or the title has keyboard focus; the page's focus

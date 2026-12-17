@@ -256,7 +256,8 @@ test('the pill, the rings and the times are drawn as the panel draws them', () =
   assert.match(rule('body.vscode-high-contrast-light[data-agent="Claude Code"]'), /--cc-working-mark:\s*#c6613f;/);
   assert.match(rule('body.vscode-high-contrast[data-agent="Claude Code"] #log .tool.tl.bg-runs::before'), /--bg-ring:\s*var\(--cc-working-mark\);/);
   assert.match(rule('body[data-agent="Claude Code"] #log .tool.tl.agent-runs:not(.waiting, .asking)::before'), /box-shadow:\s*inset 0 0 0 1\.5px var\(--cc-working-mark\);/);
-  assert.match(rule('body[data-agent="Claude Code"] .tool.agent-row:not(.open) > .child'), /display:\s*none;/);
+  assert.match(rule('body[data-agent="Claude Code"]:not(.one-subagent) .tool.agent-row:not(.open) > .child'), /display:\s*none;/);
+  assert.doesNotMatch(CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row:not\(\.open\) > \.child/, 'the subagent filter on one subagent shows its box, closed row or not');
   assert.match(rule('body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .tool-lead'), /max-width:\s*calc\(100% - var\(--cc-row-small\) \* 7 - 28px\);/);
   const icon = rule('body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-report');
   assert.match(icon, /width:\s*24px;\s*height:\s*24px;/);
