@@ -7775,6 +7775,25 @@ button.fork.msg-actions.open {
 .ctx-pill.ctx-file #addSelection::before {
   content: '\ea7b';
 }
+/* A file's name in two parts (chat.js renderCtx): where the pill is too narrow for it, the first part is cut short
+   and the extension stays, as the Claude Code panel's new look cuts it. */
+.ctx-pill #addSelection:has(> .ctx-name-start) {
+  display: flex;
+  align-items: center;
+}
+.ctx-pill #addSelection:has(> .ctx-name-start)::before {
+  flex: none;
+}
+.ctx-pill #addSelection > .ctx-name-start {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.ctx-pill #addSelection > .ctx-name-end {
+  flex: none;
+  white-space: pre;
+}
 .ctx-pill.on {
   background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
   color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
@@ -8146,9 +8165,15 @@ body:not([data-agent="Codex"]).vscode-high-contrast #recent .recent-needs {
   text-align: left;
   cursor: pointer;
 }
-#recent .recent-row:hover, #recent .recent-row:focus-visible {
+#recent .recent-row:hover {
   background: var(--vscode-list-hoverBackground);
   outline: none;
+}
+/* A row with the keyboard is ringed in the focus colour, its corners rounded, and not filled, as the Claude Code
+   panel's new look rings its recent sessions. */
+#recent .recent-row:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
 }
 /* A row's agent mark, once another agent's conversation is in the list (chat.js paintRecent); its title's baseline
    stays where it is. */

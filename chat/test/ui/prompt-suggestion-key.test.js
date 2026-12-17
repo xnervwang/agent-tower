@@ -65,7 +65,7 @@ function page(over) {
   const wrap = element('div', 'input-wrap');
   return Object.assign({
     el: element, C, AGENT: 'Claude Code', suggestion: '', inputWrap: wrap,
-    input: { placeholder: 'Ask Claude' }, editorCtx: { selection: null },
+    input: { placeholder: 'Ask Claude' }, editorCtx: { selection: null }, sentOnce: () => false,
     document: { focused: true, hasFocus() { return this.focused; } }, navigator: { platform: 'Linux x86_64' },
   }, over);
 }

@@ -21,6 +21,18 @@ body[data-agent="Claude Code"][data-cl-mode="plan"] #stop.send-btn:hover {
 body[data-agent="Claude Code"][data-cl-mode="plan"] #stop.send-btn:hover {
   filter: brightness(1.1);
 }
+/* In a high contrast theme the panel's stop button in plan mode is in the theme's link colour, with the box's raised
+   background for its square and no edge of Claude's clay (chat.css). */
+body.vscode-high-contrast[data-agent="Claude Code"][data-cl-mode="plan"] #stop.send-btn,
+body.vscode-high-contrast[data-agent="Claude Code"][data-cl-mode="plan"] #stop.send-btn:hover {
+  background: var(--vscode-textLink-foreground);
+  border-color: transparent;
+  color: var(--at-raised);
+}
+/* The working line's three dots are in the theme's accent in plan mode, as the panel's spinner row draws them. */
+body[data-agent="Claude Code"][data-cl-mode="plan"] #status.working {
+  --st-dots: var(--cc-theme-accent);
+}
 
 /* On a Claude Code or OpenCode page the title of a plan call's row, and of the plan's line on its request card, wraps
    to as many lines as it needs, as the panel's does, and is underlined in a high contrast theme, as the panel underlines

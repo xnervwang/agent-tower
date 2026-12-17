@@ -58,7 +58,7 @@ test("a call's row counts no lines, the date goes only where the day changes, an
   assert.ok(!PAGE.includes("`${lines} line${lines === 1 ? '' : 's'}`"), 'on any page');
   assert.match(PAGE, /if \(day !== last && last\) \{/, "not over the conversation's first message, on every agent's page");
   assert.match(CSS, /\nbody \.day-wave \{\n\s*height: 1px;\n\s*mask: none;/, 'between straight lines');
-  assert.match(PAGE, /if \(NEW_LOOK && lineCount\) selBtn\.replaceChildren\(`\$\{lineCount\} line\$\{lineCount === 1 \? '' : 's'\}`, el\('span', 'sel-word', ' selected'\)\);\n\s*else selBtn\.textContent = item\.label;/, '"3 lines selected"');
+  assert.match(PAGE, /if \(NEW_LOOK && lineCount\) selBtn\.replaceChildren\(`\$\{lineCount\} line\$\{lineCount === 1 \? '' : 's'\}`, el\('span', 'sel-word', ' selected'\)\);\n[\s\S]{0,600}?\} else selBtn\.textContent = item\.label;/, '"3 lines selected"');
   const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(PANEL, /\.\.\.\(Number\(x\.startLine\) > 0 \? \{ startLine: Number\(x\.startLine\), endLine: Math\.max\(Number\(x\.startLine\), Number\(x\.endLine\) \|\| 0\) \} : \{\}\)/,
     'the host passes the lines on');

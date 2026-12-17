@@ -10331,11 +10331,16 @@
 
   /* What the user attached to the message: images, PDF and text files, and selections added with their button. */
   const attached = () => images.length > 0 || documents.length > 0 || selections.length > 0 || (!!CM && CM.hasCards());
+  /* The working line's "Esc to stop" (paintStopHint), set once the line's parts are there. */
+  let paintStopHintNow = () => {};
   function paintSend() {
     const busy = running();
     const typed = !!input.value.trim() || attached();
-    stopBtn.hidden = !busy;
+    /* On a Claude Code page a box with words in it while a turn runs has the send button alone, as the Claude Code
+       panel's has, and the working line says Esc stops the turn (paintStopHint). */
+    stopBtn.hidden = !busy || (typed && AGENT === 'Claude Code');
     sendBtn.hidden = busy && !typed;
+    paintStopHintNow();
     sendBtn.classList.toggle('empty', !typed);
     /* While a Codex turn runs, the send button is named for what a message does then, as Codex's own names it: Queue,
        or Steer when messages join the turn in progress; its hover stays. */
@@ -10410,18 +10415,19 @@
     for (const it of rows) {
       const b = el('button', 'recent-row');
       b.type = 'button';
-      b.title = String(it.title || '');
       const title = String(it.title || '(untitled)');
-      /* How long ago, as the Claude Code panel lists its recent sessions; the hover has the time. */
+      /* How long ago, as the Claude Code panel lists its recent sessions. Only the title has a hover, its words, as on
+         the panel: neither the row nor its time has one. */
       const ago = it.at && KIT && typeof KIT.age === 'function' ? KIT.age(it.at, hostNow()) : '';
       const when = ago || (it.at ? stamp(it.at) : '');
       /* One that waits for you says so in place of how long ago, as the Claude Code panel's list does. */
       const meta = el('span', 'recent-meta', it.waiting === true ? '' : when);
-      if (it.at) meta.title = stamp(it.at);
       if (it.waiting === true) meta.append(el('b', 'recent-needs', 'Needs input'));
       const mark = mixed && marks && marks.content ? [...marks.content.children].find((s) => s.getAttribute('data-agent') === it.agent) : null;
       if (mark) b.append(mark.cloneNode(true));
-      b.append(el('span', 'recent-title', title), meta);
+      const titleSpan = el('span', 'recent-title', title);
+      if (it.title) titleSpan.title = String(it.title);
+      b.append(titleSpan, meta);
       const label = (w) => [title, it.agent === AGENT ? '' : it.agent, w].filter(Boolean).join(', ');
       b.setAttribute('aria-label', label(it.waiting === true ? 'needs input' : when));
       if (ago && it.waiting !== true) ages.push({ row: b, meta, at: it.at, label });
@@ -10567,7 +10573,8 @@
         return b;
       };
       acts.append(act('remove', 'trash', 'Remove from queue', 'Remove from queue'));
-      if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));
+      /* A Claude Code page's row has Remove from queue and Send now only, as the Claude Code panel's has. */
+      if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));
       if (h.heldActions.sendNow && it === changeable[changeable.length - 1]) {
         const label = changeable.length > 1 ? 'Send all now' : 'Send now';
         acts.append(act('send', 'arrow-up', label, answering ? 'Answer first, then send.' : `${label}. ${AGENT === 'Claude Code' ? 'Claude' : AGENT} may stop what it’s doing.`, answering));
@@ -12543,6 +12550,7 @@
       paintFocusClock(right);
       /* A retry whose reason the program names says it instead of the word and the time, with the note under it. */
       if (RN) RN.paint(statusEl, r, now);
+      paintStopHint();
     }
   }
   /* What the working line last told a screen reader of a retry (media/retry-note.js speech). */
@@ -12597,6 +12605,38 @@
     const w = workingParts;
     const words = (w.tail.hidden ? (w.time.hidden ? w.word : w.time) : w.tail).getBoundingClientRect();
     FV.fitClock(c.end, c.long, c.short, words.right + 12, statusEl.getBoundingClientRect().right - 8);
+  }
+  /* "Esc to stop" at the working line's right end, Esc drawn as a key, on a Claude Code page while a turn runs and the
+     box holds words and has the keyboard, as the Claude Code panel's new look writes it at its spinner row's end: the
+     send button then stands alone in the stop button's place (paintSend). Not while the conversation is compacted,
+     nor where Esc does not stop the turn (escapeStops), nor while words are being composed in the box. */
+  let stopHint = null;
+  let composingInBox = false;
+  function paintStopHint() {
+    if (AGENT !== 'Claude Code') return;
+    const typed = !!input.value.trim() || attached();
+    const shows = typed && running() && composerSet.escapeStops !== false && !composingInBox
+      && !!workingParts && workingParts.dots.parentNode === statusEl && statusEl.classList.contains('working')
+      && !statusEl.hidden && workingParts.word.textContent !== 'Compacting…'
+      && document.hasFocus() && document.activeElement === input;
+    if (!shows) { if (stopHint) stopHint.hidden = true; return; }
+    if (!stopHint) {
+      stopHint = el('span', 'stop-hint');
+      stopHint.setAttribute('aria-hidden', 'true');
+      const words = el('span');
+      words.append(el('kbd', null, 'Esc'), ' to stop');
+      stopHint.append(words);
+    }
+    if (stopHint.parentNode !== statusEl) statusEl.appendChild(stopHint);
+    stopHint.hidden = false;
+  }
+  if (AGENT === 'Claude Code') {
+    paintStopHintNow = paintStopHint;
+    for (const ev of ['focus', 'blur']) window.addEventListener(ev, paintStopHint);
+    input.addEventListener('focus', paintStopHint);
+    input.addEventListener('blur', paintStopHint);
+    input.addEventListener('compositionstart', () => { composingInBox = true; paintStopHint(); });
+    input.addEventListener('compositionend', () => { composingInBox = false; paintStopHint(); });
   }
   /* A Claude Code turn in progress in the words of Claude Code's panel: one of its verbs, such as "Pontificating…", picked
      anew for each turn and again at each of the turn's slots (P.verbSlot), as the panel's new look picks another as the
@@ -12694,6 +12734,27 @@
      alone by the model the program resolves it to, as the Claude Code panel's pill does (media/claude-model-name.js). */
   const MN = AGENT === 'Claude Code' && window.ClaudeModelName ? window.ClaudeModelName : null;
   const SP = AGENT === 'Claude Code' && window.ClaudeStartPills ? window.ClaudeStartPills : null;
+
+  /* Whether the model's pill has a line of its own over the buttons: in a narrow box (chat.css, @container composer,
+     which draws #tools::before) or where composer-fit.js has the row on lines. The pill's tooltip is written again
+     as the pointer or the keyboard comes to it, as the box's width changes the line it is on. */
+  let pillTipName = null;
+  let pillTipSettings = null;
+  function pillOwnRow() {
+    const composer = $('composer');
+    if (composer && composer.dataset.fit === 'lines') return true;
+    const tools = $('tools');
+    return !!tools && getComputedStyle(tools, '::before').content !== 'none';
+  }
+  function pillTipNow() {
+    if (!CL || pillTipName == null) return;
+    const tip = C.modelPillTip(pillTipName, pillOwnRow());
+    if (modelSel.dataset.tipBase === tip) return;
+    modelSel.dataset.tipBase = tip;
+    CL.paintModel(pillTipSettings);
+  }
+  modelSel.addEventListener('pointerenter', pillTipNow);
+  modelSel.addEventListener('focus', pillTipNow);
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current) || models.list.find((x) => x.id === C.listedCurrent(models.list, current));
@@ -12715,14 +12776,17 @@
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
     /* A Claude Code page's pill says what it does, and how long the prompt cache stays warm, as the Claude Code panel's
-       pill says it. */
+       pill says it; with the model's name after it while the pill has a line of its own over the buttons, as the
+       panel's says it at its footer's last fit stage (pillTipNow). */
     if (CL) {
-      modelSel.dataset.tipBase = loading ? modelSel.title : 'Switch model or effort';
+      pillTipName = loading ? null : name;
+      modelSel.dataset.tipBase = loading ? modelSel.title : C.modelPillTip(name, pillOwnRow());
       /* What the cache's clock is in doubt after: the model, effort and thinking, and a model picked since the newest
          reply (servedOff). */
       const thinking = (lastOptions || []).find((o) => o && o.id === 'thinking');
-      CL.paintModel(loading ? null : { key: [current, effort ? effort.value : '', thinking ? String(thinking.value || '') : ''].join('\n'),
-        picked: !!MN && modelSel.dataset.servedOff !== undefined && modelSel.dataset.servedOff === modelSel.dataset.served });
+      pillTipSettings = loading ? null : { key: [current, effort ? effort.value : '', thinking ? String(thinking.value || '') : ''].join('\n'),
+        picked: !!MN && modelSel.dataset.servedOff !== undefined && modelSel.dataset.servedOff === modelSel.dataset.served };
+      CL.paintModel(pillTipSettings);
     }
     if (window.ResumeFailed) window.ResumeFailed.paintModel(modelSel);
   }
@@ -13599,7 +13663,12 @@
     const lineCount = item.kind === 'selection' && item.startLine > 0 ? item.endLine - item.startLine + 1 : 0;
     /* Its last word apart, which a narrow row leaves out (composer-fit.js). */
     if (NEW_LOOK && lineCount) selBtn.replaceChildren(`${lineCount} line${lineCount === 1 ? '' : 's'}`, el('span', 'sel-word', ' selected'));
-    else selBtn.textContent = item.label;
+    /* A file's name, outside a Codex page, in two parts, as the Claude Code panel's new look writes it: where the pill
+       is too narrow for it the first part is cut short and the extension stays (C.nameParts, chat.css .ctx-name). */
+    else if (item.kind === 'file' && AGENT !== 'Codex') {
+      const [start, end] = C.nameParts(item.label);
+      selBtn.replaceChildren(el('span', 'ctx-name-start', start), ...(end ? [el('span', 'ctx-name-end', end)] : []));
+    } else selBtn.textContent = item.label;
     ctxDrop.hidden = !goes;
     /* While it goes, the tooltip says what the agent is shown, as the Claude Code panel's new look words it
        (C.contextTip), then what a click on the pill does. */
@@ -14714,8 +14783,13 @@
      Code's panel draws its own: a textarea's own placeholder is cut mid-letter in a narrow box. It follows the
      textarea's placeholder, which stays for the screen reader. After the idle placeholder, while the editor has lines
      selected and the page does not have the keyboard, come the keys that bring them into the box, smaller, as the
-     panel's new look writes them (C.focusHint); the page's focus and the editor's selection repaint it. */
+     panel's new look writes them (C.focusHint), and the keys that focus the box once a message has been sent from a
+     page (SENT_KEY, kept in the page's storage as the panel keeps its own); the page's focus and the editor's
+     selection repaint it. */
   let paintInputHint = () => {};
+  const SENT_KEY = 'agentTower.sentOnce';
+  const sentOnce = () => { try { return window.localStorage.getItem(SENT_KEY) === 'true'; } catch (_) { return false; } };
+  const noteSent = () => { try { if (!sentOnce()) window.localStorage.setItem(SENT_KEY, 'true'); } catch (_) { /* no storage */ } };
   if (AGENT !== 'Codex') {
     const inputHint = el('div', 'input-hint');
     inputHint.setAttribute('aria-hidden', 'true');
@@ -14724,7 +14798,7 @@
     let drawn = null;
     const hintNow = () => {
       const keys = input.placeholder === idle
-        ? C.focusHint({ selection: !!editorCtx.selection, pageFocused: document.hasFocus(), platform: navigator.platform }) : '';
+        ? C.focusHint({ selection: !!editorCtx.selection, pageFocused: document.hasFocus(), platform: navigator.platform, sent: sentOnce() }) : '';
       /* A prompt suggestion in the placeholder's place is drawn as the panel's new look draws it, its words followed by
          the Tab key that takes it (claude-suggestion-key.css). */
       const suggested = !keys && !!suggestion && input.placeholder === suggestion;
@@ -14796,6 +14870,7 @@
       if (caps.queue && head && head.status !== 'idle' && agentQueueNow && agentQueueNow.items.length && !agentQueueNow.paused) api.postMessage({ type: 'queueAction', action: 'steer' });
       return;
     }
+    noteSent();
     /* A conversation that takes no message, as one started with no folder: a dialog says so, and the box keeps it all
        (send-blocked.js). */
     if (window.SendBlocked && window.SendBlocked.refuse()) return;

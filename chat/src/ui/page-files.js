@@ -342,6 +342,8 @@ const STYLES = Object.freeze([
      permissions are bypassed, after chat.css, claude-composer-footer.css and claude-plan-states.css, whose rules for
      them it replaces. */
   ['media', 'claude-mode-pill.css'],
+  /* A Claude Code page's send button in Accept edits and Plan, after chat.css, whose rules for the button it replaces. */
+  ['media', 'claude-send-modes.css'],
   /* The name of a slash command you sent in the command font (chat.js userWords). */
   ['media', 'claude-sent-command.css'],
   /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the
@@ -396,6 +398,9 @@ const STYLES = Object.freeze([
      dialog's add button and link on a Claude Code or OpenCode page, after chat.css, claude-extras.css, claude-look.css
      and claude-file-rows.css, whose rules for them it replaces. */
   ['media', 'claude-popup-fit.css'],
+  /* "Esc to stop" at the end of a Claude Code page's working line while the box holds words (chat.js paintStopHint),
+     after chat.css, whose rules for the line it adds to, and claude-look.css, whose inks it uses. */
+  ['media', 'claude-stop-hint.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],

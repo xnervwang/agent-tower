@@ -99,6 +99,10 @@ body.vscode-light .cl-mode-line-more:hover {
 body.vscode-high-contrast .cl-mode-line-more:hover {
   border-color: var(--vscode-focusBorder);
 }
+/* Learn more's focus ring is drawn on its edge, as the panel's, not a pixel clear of it. */
+.cl-mode-line-more:focus-visible {
+  outline-offset: 0;
+}
 .cl-mode-line-link {
   display: inline-block;
   margin-block: -1px -7px;
@@ -131,6 +135,11 @@ body.vscode-high-contrast .cl-mode-line-more:hover {
 .cl-mode-line-close:hover {
   color: var(--at-fg, var(--vscode-foreground));
   background: var(--at-fill-hover, var(--vscode-list-hoverBackground));
+}
+/* In a high contrast theme the hovered × has the dashed outline of the accent the row's other buttons have there. */
+body.vscode-high-contrast .cl-mode-line-close:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
 }
 /* In a high contrast theme the panel draws the line as a box of its own over the message box: the contrast border over
    it and at its sides, out where the message box's edge is, and no edge under it. The message box's edge starts under

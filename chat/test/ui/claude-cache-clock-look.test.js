@@ -27,7 +27,9 @@ test('the clock is marked compacted while the cache is cold for a compaction', (
 
 test('after a compaction the clock keeps the buttons\' colour, on any page but a Codex one', () => {
   assert.match(ruleOf('body:not([data-agent="Codex"]) .cl-cache.cold.compacted'), /color: inherit;/);
-  assert.match(ruleOf('.cl-cache.cold'), /color: var\(--vscode-errorForeground\);/, 'a cache gone cold for being idle keeps the error colour');
+  assert.match(ruleOf('.cl-cache.cold'), /color: var\(--vscode-errorForeground\);/, 'a Codex page keeps the error colour');
+  assert.match(ruleOf('body:not([data-agent="Codex"]) .cl-cache.cold:not(.compacted)'), /color: var\(--at-ink-quiet, var\(--vscode-descriptionForeground\)\);/,
+    'on another page a cache gone cold for being idle is in the quiet ink, as the panel\'s new look draws it');
 });
 
 test('the clock\'s icon is a round face with one hand, drawn in the text colour through a mask 20px square', () => {
