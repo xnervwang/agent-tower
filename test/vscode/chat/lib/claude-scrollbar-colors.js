@@ -154,6 +154,17 @@ async function run(t) {
     id = c.id;
     f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
+    /* The window's pixels in `clip` (page pixels), decoded; or, when the window has no such area, what was asked and the
+       window's size, for the report, so that a thumb not found fails its check and the steps after it still run. */
+    const grab = async (clip) => {
+      try {
+        return pixels.decode(await page.screenshot({ clip }));
+      } catch (e) {
+        const view = await page.evaluate(() => ({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio })).catch(() => null);
+        const inPage = f ? await f.evaluate(() => ({ w: innerWidth, h: innerHeight })).catch(() => null) : null;
+        return { error: String((e && e.message) || e).split('\n')[0], clip, view, inPage };
+      }
+    };
     /* The thumb of part `sel` as drawn: its middle in page pixels, the pixel there and the one without the thumb; found
        false, with the part's box and the strip read, when hiding the thumb changes no pixel there. */
     const thumbOf = async (sel) => {
@@ -164,9 +175,10 @@ async function run(t) {
       const right = outer.x + b.x - b.left + b.w, top = outer.y + b.y - b.top;
       const clip = { x: Math.round(right - 16), y: Math.round(top), width: 16, height: Math.floor(b.h) };
       await f.evaluate(hideThumb, [sel, true]);
-      const bare = pixels.decode(await page.screenshot({ clip }));
+      const bare = await grab(clip);
       await f.evaluate(hideThumb, [sel, false]);
-      const drawn = pixels.decode(await page.screenshot({ clip }));
+      const drawn = await grab(clip);
+      if (bare.error || drawn.error) return { found: false, box: b, outer, ...(bare.error ? bare : drawn) };
       const px = (img, x, y) => { const i = (y * img.width + x) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
       let x0 = Infinity, x1 = -1, y0 = Infinity, y1 = -1;
       for (let y = 0; y < drawn.height; y++) for (let x = 0; x < drawn.width; x++) {
@@ -185,7 +197,8 @@ async function run(t) {
       const outer = await f.locator(LOG).first().boundingBox();
       if (!b || !b.scrolls || !outer) return null;
       const clip = { x: Math.round(outer.x + outer.width - 16), y: Math.round(outer.y), width: 16, height: Math.floor(outer.height) };
-      const img = pixels.decode(await page.screenshot({ clip }));
+      const img = await grab(clip);
+      if (img.error) return { found: false, box: b, outer, ...img };
       const px = (x, y) => { const i = (y * img.width + x) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
       const half = Math.floor(img.height / 2);
       /* The run starts under the few rows the track's margin and the thumb's clear border keep above it. */
@@ -207,7 +220,8 @@ async function run(t) {
     const pixelOnce = async (th, want) => {
       let last = null;
       const ok = await until(async () => {
-        const img = pixels.decode(await page.screenshot({ clip: th.clip }));
+        const img = await grab(th.clip);
+        if (img.error) { last = img; return null; }
         const i = (th.cy * img.width + th.cx) * 4;
         last = [img.data[i], img.data[i + 1], img.data[i + 2]];
         return close(last, over(want, th.ground), 2) || null;
