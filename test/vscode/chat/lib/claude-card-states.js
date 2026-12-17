@@ -18,6 +18,10 @@
  *   the third and fourth at once  the third over the box's unchanged words, a request having been answered since they
  *       changed; folded and opened, then answered, the fourth comes in opened with the focus, and once it is answered
  *       the box is back.
+ *   the fifth, the box emptied  over it; Down and Up in the empty box go into the card's answers from the lit one, Up
+ *       round to the box for other words; Esc in the empty box declines it as Esc on the card does, the box left empty
+ *       and the turn going on to its end.
+ * The first request's card also has Down in the empty box going to its second answer.
  * Every length within half a pixel. The channel setting, the theme and the tab are put back as they were.
  */
 const fs = require('fs');
@@ -45,6 +49,9 @@ function readStates() {
   const fold = card && card.querySelector('button.perm-fold');
   const shut = card && (card.querySelector('[aria-expanded="false"]') || card);
   const r = card && card.getBoundingClientRect();
+  /* The card's answers the arrows go round: its answers shown, then its box for other words. */
+  const answers = () => [...card.querySelectorAll('.perm-actions button[data-decision]'), card.querySelector('.perm-deny, textarea')]
+    .filter((b) => b && !b.hidden && !b.disabled && b.getClientRects().length > 0);
   return {
     page: innerHeight, log: document.getElementById('log').clientHeight, under, chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     card: card ? { state: card.getAttribute('data-card-state'), role: card.getAttribute('role'), label: card.getAttribute('aria-label'),
@@ -56,6 +63,7 @@ function readStates() {
     bar: { covered: bottom.hasAttribute('data-covered'), image: getComputedStyle(bottom).backgroundImage, padTop: parseFloat(getComputedStyle(bottom).paddingTop) },
     active: a === input ? 'box' : card && a === card ? 'card' : fold && a === fold ? 'fold' : card && card.contains(a) ? 'in-card' : a === document.body ? 'body' : (a && a.tagName) || '',
     onShut: !!shut && a === shut, status: document.body.dataset.status || '',
+    answer: card ? answers().indexOf(a) : -1, answers: card ? answers().length : 0, lit: card ? answers().findIndex((b) => b.classList.contains('primary')) : -1,
     dark: document.body.classList.contains('vscode-dark'), light: document.body.classList.contains('vscode-light'),
   };
 }
@@ -109,6 +117,12 @@ async function run(t) {
     await page.keyboard.press('x');
     const typed = await once((y) => y.active === 'box' && y.box.value === 'x');
     check(typed.active === 'box' && typed.box.value === 'x', 'a letter typed on the card goes to the box', typed.box);
+    /* Down in the empty box goes to the answer after the lit one. */
+    await box.fill('');
+    await page.keyboard.press('ArrowDown');
+    const down = await once((y) => y.answer === 1);
+    check(down.answer === 1, 'Down in the empty box goes into the card, to the answer after the lit one', { answer: down.answer, lit: down.lit, active: down.active });
+    await box.click();
     await box.fill(DRAFT);
 
     /* Folded with the pointer: its title, the whole page its view, the focus in the box. */
@@ -206,8 +220,27 @@ async function run(t) {
     await shot('claude-card-states-04-chained-light', { features: ['claude-card-states'], part: EDITOR,
       expect: 'The Claude Code chat tab in Light Modern with the card "Allow this bash command?" for python3 -c "print(4)" standing where the message box stands, its foot about 16 pixels over the tab\'s foot. Not: the message box, or the card for print(3).' });
     await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="allowOnce"]').first().click();
+    const back2 = await once((y) => !y.card && y.box.shown && !y.bar.covered);
+    check(!back2.card && back2.box.shown && !back2.bar.covered && back2.box.value === `${DRAFT} more`, 'once none waits the box is back with its words', back2);
+
+    /* The fifth over the emptied box: the arrows go into it, Esc there declines it. */
+    await box.fill('');
+    fs.writeFileSync(path.join(folder, STATES.last), '');
+    const fifth = await once((y) => !!y.card && y.card.words.includes('print(5)') && y.card.state === 'over', 30000);
+    check(!!fifth.card && fifth.card.state === 'over', 'a request coming in over the emptied box is over', fifth.card);
+    await box.click();
+    await page.keyboard.press('ArrowUp');
+    const up = await once((y) => y.answer >= 0);
+    check(up.answer >= 0 && up.answer === up.answers - 1, 'Up in the empty box goes round to the card\'s last part, its box for other words', { answer: up.answer, of: up.answers, active: up.active });
+    await box.click();
+    await page.keyboard.press('ArrowDown');
+    const down2 = await once((y) => y.answer === 1);
+    check(down2.answer === 1, 'and Down to the answer after the lit one', { answer: down2.answer, active: down2.active });
+    await box.click();
+    await page.keyboard.press('Escape');
     const end = await once((y) => !y.card && y.box.shown && y.status === 'idle', 30000);
-    check(!end.card && end.box.shown && !end.bar.covered && end.box.value === `${DRAFT} more`, 'once none waits the box is back with its words, and the turn ends', end);
+    check(!end.card && end.box.shown && end.box.value === '' && end.status === 'idle',
+      'Esc in the empty box declines the request as Esc on its card does: the box stays empty and the turn goes on to its end', { box: end.box, status: end.status });
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (id) {

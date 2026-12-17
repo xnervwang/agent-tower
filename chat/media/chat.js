@@ -2750,7 +2750,7 @@
   /* On a Claude Code page the request that waits first is over the message box, folded to its title over it, or in its
      place, as on the Claude Code panel (claude-card-states.js). */
   const CS = AGENT === 'Claude Code' && window.ClaudeCardStates ? window.ClaudeCardStates.create({ doc: document, box: input, bar: bottom,
-    first: () => { const e = openPermission(); return e && !e.approvalCard ? e : null; }, holds: () => input.value !== '' || attached(),
+    first: () => { const e = openPermission(); return e && !e.approvalCard ? e : null; }, holds: () => input.value !== '' || attached(), listOpen: () => !!(menu && menu.items && menu.items.length),
     isFolded: (id) => foldedAsks.includes(id), setFolded: (id, on) => setFolded(id, on), say: (w) => sayToReader(w),
     waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
     repaint: (e) => { if (e.item) fill(e, e.item); } }) : null;

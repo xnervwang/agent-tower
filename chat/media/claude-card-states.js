@@ -22,7 +22,9 @@
  * box, a screen reader hears that Shift+Tab goes to it, or, with the focus on the card, that the box is back, the focus
  * then going to the box when the card was folded with the pointer. Opened, the card is no group, and the focus goes to
  * it from the box, from nowhere or from the card answered before it. The box's Enter and number keys leave a folded
- * card alone (keepsKeys), held from the page's own keys here. The card's state is on it (data-card-state), where claude-command-cap.js viewFor reads it:
+ * card alone (keepsKeys), held from the page's own keys here. Over the box, Esc in the empty box is the card's and Up and
+ * Down there go into its answers, Up not once a message was sent under it; on an open card Up and Down go round its
+ * answers and its box for other words from the one lit, as the panel's. The card's state is on it (data-card-state), where claude-command-cap.js viewFor reads it:
  * the view takes off the blocks under the log only while the card is over.
  */
 (function (root, factory) {
@@ -73,7 +75,7 @@
 
   /*
    * The states of a page's request cards. `o`:
-   * - doc, box (the message box), bar (the bar under the log, #bottom);
+   * - doc, box (the message box), bar (the bar under the log, #bottom), listOpen(): whether a list of the box is open;
    * - first(): the entry of the request that waits first ({ el, fold, item }), or null;
    * - holds(): whether the message box holds text or a file;
    * - isFolded(id), setFolded(id, on): the page's own list of folded requests, which it keeps across a reload;
@@ -135,6 +137,7 @@
         if (s === FOLDED) o.setFolded(id, true);
       }
       for (const k of [...states.keys()]) if (k !== id) states.delete(k);
+      for (const k of [...sentUnder]) if (k !== id) sentUnder.delete(k);
       const was = firstEntry;
       first = id;
       firstEntry = entry || null;
@@ -174,9 +177,56 @@
       if (e.key === 'Enter') return !e.shiftKey && e.target === o.box && !String(o.box.value || '').trim();
       return /^[1-9]$/.test(e.key) && (e.target === o.box || !inTextField(e.target));
     };
+    /* The parts of card `entry` Up and Down go round, as the panel's: its answers shown that can be pressed, then its box
+       for other words; and the one lit among them, where they start from. */
+    const shown = (e) => !!e && !e.hidden && !e.disabled && (typeof e.getClientRects !== 'function' || e.getClientRects().length > 0);
+    function answersOf(entry) {
+      const list = [...entry.el.querySelectorAll('.perm-actions button[data-decision]')].filter(shown);
+      if (shown(entry.denyBox)) list.push(entry.denyBox);
+      return list;
+    }
+    function litOf(entry, list) {
+      if (entry.lit === 'reason' && list.includes(entry.denyBox)) return list.indexOf(entry.denyBox);
+      const i = list.findIndex((b) => b.classList && b.classList.contains('primary'));
+      return i >= 0 ? i : 0;
+    }
+    /* Up or Down (`key`) from part `from` of the card's list, or from the one lit: the focus to the next one round. */
+    function step(entry, from, key) {
+      const list = answersOf(entry);
+      if (!list.length) return false;
+      const at = from >= 0 ? from : litOf(entry, list);
+      list[(at + (key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus();
+      return true;
+    }
+    /* The requests a message was sent under while they were over the box: Up in the empty box is then the box's own. */
+    const sentUnder = new Set();
+    const routed = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
     o.doc.addEventListener('keydown', (e) => {
       if (e.defaultPrevented || !firstEntry || !firstEntry.el) return;
       const state = stateOf(first);
+      if (!state) return;
+      const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.isComposing;
+      const arrow = e.key === 'ArrowDown' || e.key === 'ArrowUp';
+      /* Over the box, Esc and the arrows in the empty box are the card's, as the panel gives them to its card. */
+      if (state === OVER && e.target === o.box && plain && !o.holds() && !(o.listOpen && o.listOpen())) {
+        if (e.key === 'Escape' && !e.repeat) {
+          routed(e);
+          firstEntry.el.focus({ preventScroll: true });
+          const K = o.doc.defaultView && o.doc.defaultView.KeyboardEvent;
+          if (K) firstEntry.el.dispatchEvent(new K('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+          return;
+        }
+        if (arrow && !(e.key === 'ArrowUp' && sentUnder.has(first))) { if (step(firstEntry, -1, e.key)) routed(e); return; }
+      }
+      if (state === OVER && e.target === o.box && e.key === 'Enter' && plain && String(o.box.value || '').trim()) sentUnder.add(first);
+      /* On an open card the arrows go round its answers from its fold button, the card itself or an answer. */
+      if ((state === OVER || state === OPENED) && arrow && plain && firstEntry.el.contains(e.target)) {
+        const list = answersOf(firstEntry);
+        const i = list.indexOf(e.target);
+        const own = e.target === firstEntry.el || e.target === firstEntry.fold || (i >= 0 && !inTextField(e.target));
+        if (own && step(firstEntry, i, e.key)) routed(e);
+        return;
+      }
       if (!overBox(state)) return;
       if (state === FOLDED && answers(e)) { if (e.key === 'Enter') e.preventDefault(); e.stopImmediatePropagation(); return; }
       if (shiftTab(e) && e.target === o.box) {

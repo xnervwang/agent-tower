@@ -66,8 +66,9 @@ function page() {
   const said = [];
   const filled = [];
   let files = 0;
+  let list = false;
   const states = S.create({
-    doc, box, bar,
+    doc, box, bar, listOpen: () => list,
     first: () => cards.find((c) => !c.item.decision && !c.sent) || null,
     holds: () => box.value !== '' || files > 0,
     isFolded: (id) => folded.includes(id),
@@ -111,11 +112,11 @@ function page() {
   function key(target, k, more = {}) {
     let prevented = false;
     const e = { key: k, target, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, keyCode: 0, defaultPrevented: false,
-      getModifierState: () => false, preventDefault() { prevented = true; this.defaultPrevented = true; }, ...more };
+      getModifierState: () => false, preventDefault() { prevented = true; this.defaultPrevented = true; }, stopImmediatePropagation() {}, ...more };
     for (const fn of listeners) fn(e);
     return prevented;
   }
-  return { doc, box, bar, cards, folded, said, filled, states, ask, answer, toggle, key, listeners, type: (t) => { box.value = t; states.edited(); }, attach: () => { files++; } };
+  return { doc, box, bar, cards, folded, said, filled, states, ask, answer, toggle, key, listeners, openList: (on) => { list = on; }, type: (t) => { box.value = t; states.edited(); }, attach: () => { files++; } };
 }
 
 test('a request comes in over an empty box, folded over one holding text or a file, and opened after one answered opened', () => {
@@ -241,6 +242,88 @@ test('a folded card is answered by no key from the box or from nowhere: the page
   p.toggle(a, true);
   assert.equal(a.el.getAttribute(S.STATE), S.OPENED);
   assert.deepEqual(stops(p.doc.body, '1'), [false, false]);
+});
+
+/* Card `card` given the panel's answers: three buttons, the first lit, and the box for other words, each shown. */
+function answers(p, card) {
+  const mk = (tag, lit) => { const b = element(p.doc, tag); b.classList = { contains: (c) => c === 'primary' && lit }; b.getClientRects = () => [1]; card.el.append(b); return b; };
+  const buttons = [mk('button', true), mk('button', false), mk('button', false)];
+  card.denyBox = mk('textarea', false);
+  card.el.querySelectorAll = (sel) => (sel === '.perm-actions button[data-decision]' ? buttons : []);
+  return [...buttons, card.denyBox];
+}
+
+test('over the box, Up and Down in the empty box go into the card\'s answers from the lit one and round them, as the panel\'s', () => {
+  const p = page();
+  const a = p.ask('req-a');
+  const list = answers(p, a);
+  p.box.focus();
+  assert.equal(p.key(p.box, 'ArrowDown'), true);
+  assert.equal(p.doc.activeElement, list[1]);
+  assert.equal(p.key(list[1], 'ArrowDown'), true);
+  assert.equal(p.doc.activeElement, list[2]);
+  assert.equal(p.key(list[2], 'ArrowDown'), true);
+  assert.equal(p.doc.activeElement, list[3]);
+  /* The box for other words keeps its own arrows. */
+  assert.equal(p.key(list[3], 'ArrowDown'), false);
+  assert.equal(p.doc.activeElement, list[3]);
+  /* Up from the box goes round to the box for other words, the last of them. */
+  p.box.focus();
+  assert.equal(p.key(p.box, 'ArrowUp'), true);
+  assert.equal(p.doc.activeElement, list[3]);
+  /* From the fold button, Down goes to the one after the lit one. */
+  a.fold.focus();
+  assert.equal(p.key(a.fold, 'ArrowDown'), true);
+  assert.equal(p.doc.activeElement, list[1]);
+  /* With a list of the box open, or with a modifier, the arrows are the box's. */
+  p.box.focus();
+  p.openList(true);
+  assert.equal(p.key(p.box, 'ArrowDown'), false);
+  p.openList(false);
+  assert.equal(p.key(p.box, 'ArrowDown', { shiftKey: true }), false);
+  assert.equal(p.doc.activeElement, p.box);
+  /* Once a message was sent under the card, Up in the empty box is the box's own, Down still the card's. */
+  p.box.value = 'a message';
+  assert.equal(p.key(p.box, 'Enter'), false);
+  p.box.value = '';
+  assert.equal(p.key(p.box, 'ArrowUp'), false);
+  assert.equal(p.doc.activeElement, p.box);
+  assert.equal(p.key(p.box, 'ArrowDown'), true);
+  assert.equal(p.doc.activeElement, list[1]);
+});
+
+test('over the box, Esc in the empty box goes to the card, which declines; with words in the box it is the box\'s', () => {
+  const p = page();
+  const a = p.ask('req-a');
+  const sent = [];
+  p.doc.defaultView = { KeyboardEvent: class { constructor(type, o) { Object.assign(this, o, { type }); } } };
+  a.el.dispatchEvent = (ev) => { sent.push([ev.type, ev.key, p.doc.activeElement === a.el]); return true; };
+  p.box.focus();
+  assert.equal(p.key(p.box, 'Escape', { repeat: true }), false);
+  assert.equal(p.key(p.box, 'Escape'), true);
+  assert.deepEqual(sent, [['keydown', 'Escape', true]]);
+  p.box.value = 'words';
+  p.box.focus();
+  assert.equal(p.key(p.box, 'Escape'), false);
+  assert.equal(sent.length, 1);
+});
+
+test('opened, Up and Down go round the card\'s answers from its fold button; folded, they do nothing to it', () => {
+  const p = page();
+  p.type('draft');
+  const a = p.ask('req-a');
+  const list = answers(p, a);
+  assert.equal(a.el.getAttribute(S.STATE), S.FOLDED);
+  a.fold.focus();
+  assert.equal(p.key(a.fold, 'ArrowDown'), false);
+  assert.equal(p.doc.activeElement, a.fold);
+  p.toggle(a, true);
+  assert.equal(a.el.getAttribute(S.STATE), S.OPENED);
+  a.fold.focus();
+  assert.equal(p.key(a.fold, 'ArrowDown'), true);
+  assert.equal(p.doc.activeElement, list[1]);
+  assert.equal(p.key(list[1], 'ArrowUp'), true);
+  assert.equal(p.doc.activeElement, list[0]);
 });
 
 test('a file in the box folds a request coming in too', () => {
