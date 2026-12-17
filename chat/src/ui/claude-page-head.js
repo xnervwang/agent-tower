@@ -10,7 +10,8 @@
  * The marks are drawn here in lines on a 16px square, as the panel's new look draws its own
  * (media/claude-page-head.css sizes and strokes them). The buttons keep the ids the page wires (media/chat.js).
  *
- * html(): the header's markup.
+ * html(): the header's markup. heading(): the same header with the conversation's title as a heading, which the page
+ * paints (media/chat.js), in place of the title button: an OpenCode conversation's, whose buttons are the panel's too.
  */
 
 const svg = (cls, body) => `<svg class="${cls}" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${body}</svg>`;
@@ -26,11 +27,16 @@ const PENCIL = '<path d="M3.25 12.75l.75-3 6.9-6.9a1.4 1.4 0 0 1 2 0l.25.25a1.4 
 
 const button = (id, mark, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${svg('head-mark', MARKS[mark])}</button>`;
 
+const acts = () => button('headMarks', 'bookmark', 'Bookmarks') + button('headHistory', 'history', 'Session history') + button('headNew', 'add', 'New session');
+
 function html() {
   const title = '<div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session">'
     + `<span class="title-inner">Untitled</span>${svg('title-edit', PENCIL)}</button></div>`;
-  const acts = button('headMarks', 'bookmark', 'Bookmarks') + button('headHistory', 'history', 'Session history') + button('headNew', 'add', 'New session');
-  return `<header id="pageHead" class="cc-head">${title}<div class="page-acts">${acts}</div></header>\n`;
+  return `<header id="pageHead" class="cc-head">${title}<div class="page-acts">${acts()}</div></header>\n`;
 }
 
-module.exports = { html, MARKS };
+function heading() {
+  return `<header id="pageHead" class="cc-head"><h1 class="page-title"></h1><div class="page-acts">${acts()}</div></header>\n`;
+}
+
+module.exports = { html, heading, MARKS };
