@@ -81,8 +81,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.css'), 'utf8');
   eq([/if \(msg\.type === 'usageDialog'\) openUsageDialog\(msg\.view\);/.test(page), /box\.setAttribute\('role', 'dialog'\);/.test(page),
     /\.sl-dialog-title', 'Account and usage'\)/.test(page) || /'sl-dialog-title', 'Account and usage'/.test(page),
-    /if \(ev\.key === 'Escape'\)/.test(page), /close\.addEventListener\('click', closeUsage\)/.test(page), /if \(ev\.target === back\) closeUsage\(\);/.test(page)],
-  [true, true, true, true, true, true], 'the page draws the dialog it is given, titled Account and usage, and Escape, the cross or a click outside closes it');
+    /if \(ev\.key === 'Escape'\)/.test(page), /if \(view\.manage && typeof view\.manageUrl === 'string' && \/\^https:\\\/\\\/\/\.test\(view\.manageUrl\)\)/.test(page), /close\.addEventListener\('click', closeUsage\)/.test(page), /if \(ev\.target === back\) closeUsage\(\);/.test(page)],
+  [true, true, true, true, true, true, true], 'the page draws the dialog it is given, titled Account and usage, with Manage usage on claude.ai when the dialog links it, and Escape, the cross or a click outside closes it');
   eq([/\.sl-dialog \{ width: min\(400px, calc\(100vw - 16px\)\);/.test(css), /\.sl-usage-account \.sl-usage-row \{ grid-template-columns: min\(40%, 6\.5em\) 1fr; \}/.test(css),
     /\.sl-usage-session \.sl-usage-value, \.sl-usage-model \.sl-usage-value, \.sl-usage-bar \.sl-usage-value \{ text-align: end; \}/.test(css)],
   [true, true, true], 'the box is at most 400 pixels wide, the account\'s values start from a column of their own, the session\'s figures sit at the right edge');

@@ -12,7 +12,8 @@
  *   agentTower.chat.claudeAccountUsageView   what that dialog shows of a conversation ({ sessionId }), for the session
  *                                            list to draw it in place, as Claude Code's Sessions view opens it beside
  *                                            the list: { view } (ClaudeExtras.usageView), or null when the engine has
- *                                            not reported the conversation's account
+ *                                            not reported the conversation's account; with `manageUrl`, the page of
+ *                                            Manage usage on claude.ai, while the dialog links it
  *   agentTower.chat.logOutOfClaude           Log out: `claude auth logout` with a channel's program, as Claude Code's
  *                                            Logout runs it, without asking first and with "Signing out of Claude…"
  *                                            while it runs ({ channel?, cwd?, stillSet? }, `cwd` the folder it runs in);
@@ -48,7 +49,11 @@ const engineAccount = () => require('../../../src/engines/claude/account');
 
 const COMMANDS = Object.freeze({ usage: `${brand.prefix}.openClaudeAccountUsage`, usageView: `${brand.prefix}.claudeAccountUsageView`, logOut: `${brand.prefix}.logOutOfClaude` });
 /* The dialog's words and figures, as the chat page lays them out (chat/media/claude-extras.js usageView). */
-const usageView = (details, now) => require('../../media/claude-extras').usageView(details, now);
+const usageView = (details, now) => {
+  const page = require('../../media/claude-extras');
+  const v = page.usageView(details, now);
+  return v.manage ? { ...v, manageUrl: page.MANAGE_USAGE } : v;
+};
 const SHOW_LOGS = 'Show logs';
 const OPEN_PAGE = 'Open page';
 /* How long the program may take to log out, as Claude Code's panel waits for it. */

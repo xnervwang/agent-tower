@@ -161,6 +161,9 @@ test('the session list gets the dialog\'s words and figures of the conversation 
   assert.deepEqual(got.view.account, [['Sign-in', 'Amazon Bedrock']], 'the account\'s lines as the dialog has them');
   assert.equal(got.view.usage.kind, 'session');
   assert.deepEqual(got.view.usage.models.map((m) => m.label), ['Opus 5.5'], 'the models by the panel\'s names');
+  assert.equal(got.view.manageUrl, undefined, 'no Manage usage link without a claude.ai sign-in');
+  const ai = A.createClaudeAccount({ vscode, engines: () => [{ ...engine, accountInfo: () => ({ details: { signIn: { method: 'claudeAi' }, account: { email: 'a@example.com' }, limits: [], at: 5 } }) }], openUsage: async () => true });
+  assert.equal(ai.detailsView({ sessionId: 's1' }).view.manageUrl, 'https://claude.ai/settings/usage', 'a claude.ai sign-in links Manage usage');
   assert.equal(a.detailsView({ sessionId: 's2' }), null, 'none while the engine has no figures for the conversation');
   assert.equal(a.detailsView({}), null, 'none for no conversation');
   assert.deepEqual(asked, ['s1', 's2']);

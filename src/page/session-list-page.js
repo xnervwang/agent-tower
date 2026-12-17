@@ -1388,6 +1388,12 @@ function dimShare(fg, bg, least) {
         }
       }
     } else if (u.text) content.append(el('p', 'sl-usage-note', String(u.text)));
+    /* Manage usage on claude.ai, with a claude.ai sign-in: VS Code opens a web link of the page in the browser. */
+    if (view.manage && typeof view.manageUrl === 'string' && /^https:\/\//.test(view.manageUrl)) {
+      const a = el('a', 'sl-link sl-usage-manage', 'Manage usage on claude.ai');
+      a.href = view.manageUrl;
+      content.append(a);
+    }
     box.append(head, content);
     back.append(box);
     back.addEventListener('mousedown', (ev) => { if (ev.target === back) closeUsage(); });
