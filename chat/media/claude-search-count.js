@@ -23,7 +23,8 @@
  *   then the folder it is in, as the program wrote it, in the quiet ink, cut at its start where the row is too narrow
  *   (claude-search-count.css);
  * - a list of more than SHOWN + 1 files shows its first SHOWN, with "N more files" and its caret under them, which
- *   shows the rest and turns into Show less;
+ *   shows the rest and turns into Show less; the rest is hidden until found, so that the page's find in session shows a
+ *   match in it, the button turning into Show less then;
  * - Open in editor at the right under the list opens the whole result as the words of a count that opens do, and so
  *   does a click on the list anywhere but on a link or a button, or Enter while the list has the focus, which Tab gives
  *   it (HINT tells a screen reader).
@@ -212,7 +213,8 @@
     const rest = [...entry.outPre.children].find((c) => c.classList.contains('search-rest'));
     const more = entry.searchMore;
     if (!rest || !more) return;
-    rest.hidden = !entry.searchAll;
+    if (entry.searchAll) rest.removeAttribute('hidden');
+    else rest.setAttribute('hidden', 'until-found');
     more.classList.toggle('less', !!entry.searchAll);
     more.firstChild.textContent = moreWords(entry.searchCount, !!entry.searchAll);
   }
@@ -243,6 +245,9 @@
       if (folded) {
         const rest = doc.createElement('div');
         rest.className = 'search-rest';
+        /* Hidden until found: the page's find in session shows a match in it, as the panel's find does, and the button
+           says Show less then (claude-find.js reveal). */
+        rest.addEventListener('beforematch', () => { entry.searchAll = true; showRest(entry); });
         rest.append(...rows.slice(SHOWN));
         pre.replaceChildren(...rows.slice(0, SHOWN), rest);
       } else pre.replaceChildren(...rows);

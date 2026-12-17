@@ -173,6 +173,11 @@ test('a list of more than seven files shows six, then "N more files", which show
   assert.ok(more.classList.contains('less'));
   more.click();
   assert.equal(names(entry.outPre).length, SCT.SHOWN);
+  const rest = entry.outPre.querySelector('.search-rest');
+  assert.equal(rest.getAttribute('hidden'), 'until-found', 'the rest is hidden until found, for the page\'s find in session');
+  rest.dispatchEvent(rest.ownerDocument.event('beforematch'));
+  assert.equal(names(entry.outPre).length, 17, 'a match found in it shows the rest');
+  assert.equal(more.textContent, SCT.SHOW_LESS, 'and the button says Show less');
   assert.equal(SCT.moreWords(SCT.SHOWN + 1, false), '1 more file');
   const seven = rowParts().entry;
   SCT.paintList(seven, { words: '7 files', opens: false, list: { folder: CWD, files: files.slice(0, 7) } }, {});
