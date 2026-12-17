@@ -6,7 +6,10 @@
 /* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/t1-menu-mcp.js: mcp_status
    answers with the MCP servers of SERVERS, as Claude Code reports them: one of each of the project, local and user
    scopes, two claude.ai connectors that never connected, and the editor's server the engine gives the program itself
-   (in process, named claude-vscode). Every other request is that of t1-menu-picks.js. */
+   (in process, named claude-vscode). For Customize's dialogs, shaped as Claude Code answers them: get_hooks_listing
+   no hooks, the events PreToolUse and Stop and no policy in the way; list_permission_rules the two allow rules of
+   RULES from the user's settings and the folder the session started in; get_memory_dialog the project's instructions,
+   the auto-memory folder and auto-memory on. Every other request is that of t1-menu-picks.js. */
 const picks = require('./t1-menu-picks');
 
 const SERVERS = Object.freeze([
@@ -24,9 +27,24 @@ const SERVERS = Object.freeze([
     tools: [{ name: 'getDiagnostics', annotations: { readOnly: true } }] },
 ]);
 
+const FOLDER = '/projects/stand-in/demo';
+const RULES = Object.freeze(['Bash(npm test)', 'Read(./docs/**)']);
+
 function control(request, defaults) {
   if (request.subtype === 'mcp_status') return { mcpServers: JSON.parse(JSON.stringify(SERVERS)) };
+  if (request.subtype === 'get_hooks_listing') {
+    return { hooks: [], events: [], policy: { disabledByPolicy: false, managedOnly: false, pluginOnly: false, allDisabled: false, policyHookCount: 0 },
+      eventCatalog: [{ name: 'PreToolUse', summary: 'Before tool execution', supportsMatcher: true }, { name: 'Stop', summary: 'Right before Claude concludes its response', supportsMatcher: false }] };
+  }
+  if (request.subtype === 'list_permission_rules') {
+    return { state: { rules: RULES.map((rule) => ({ behavior: 'allow', source: 'userSettings', rule, editability: 'persistent' })), workspaceDirectories: [], originalCwd: FOLDER, managedOnly: false } };
+  }
+  if (request.subtype === 'get_memory_dialog') {
+    return { files: [{ kind: 'project', path: `${FOLDER}/CLAUDE.md`, label: 'Project instructions', description: 'Saved in ./CLAUDE.md', exists: true }],
+      folders: [{ kind: 'auto', path: '/projects/stand-in/memory/', label: 'Open auto-memory folder', description: '' }],
+      auto_memory: { enabled: true, toggleable: true, status: 'on' }, auto_dream: { shown: false, enabled: false, toggleable: true, status: 'off', detail: '' } };
+  }
   return picks.control(request, defaults);
 }
 
-module.exports = { control, SERVERS };
+module.exports = { control, SERVERS, RULES };
