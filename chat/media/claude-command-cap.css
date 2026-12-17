@@ -244,3 +244,10 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .c
   outline: 1px dashed var(--vscode-focusBorder);
   outline-offset: -1px;
 }
+
+/* The empty page that stays over requests alone on a Claude Code page (chat.js paintAsksRoom) ends at the first one's
+   top, as the Claude Code panel's empty page ends where its message box's stack, with the request at its top, begins:
+   the room over its mark gives way first, then its words, as when the log is short (chat.css #welcome). */
+#welcome.asks-room {
+  bottom: var(--asks-h, 0px);
+}

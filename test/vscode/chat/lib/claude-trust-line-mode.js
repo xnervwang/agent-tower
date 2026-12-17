@@ -26,6 +26,7 @@
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
+const { pointerAway } = require('./pointer-away');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -197,13 +198,13 @@ async function run(t) {
             `with a button in the box focused from the keyboard the box's edge and the line's are their edge at rest again (${name}, ${label})`,
             { button: onBtn.button, box: onBtn.box, line: onBtn.line, want: restWant });
           if (name === 'light' && mode === 'plan') {
-            await page.mouse.move(2, 450);
+            await pointerAway(page, f, until);
             await shot('claude-trust-line-mode-05-light-button-focus', { part: PART, features: ['claude-box-light-focus'],
               expect: `The secondary side bar with the Claude Code page in Light Modern, in plan mode, a button in the message box (${onBtn.button ? onBtn.button.name : 'a button'}) with its keyboard focus ring. The message box's ground is pure white, not the light grey of the side bar around it. The amber-tinted line about the folder not being trusted sits on top of the box as one box with it, and the edge round both is the pale blue of plan mode at rest, not the stronger accent blue of a focused box.` });
           }
           await f.locator('#input').focus();
         }
-        await page.mouse.move(2, 450);
+        await pointerAway(page, f, until);
         if (name === 'dark' && mode === 'plan') {
           await f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
           await until(async () => { const y = await f.evaluate(readEdges); return restOk(y) ? y : null; }, 3000, 100);

@@ -10,10 +10,17 @@
      that the change has an unchanged line between its added and removed ones;
    - to Write WRITE.file, a file that is not there yet, with WRITE.after.
    An allow writes the file with the input the answer gives, as the program would run the call, and the call's result
-   is the program's account of it, which for a file it made has no hunks. The model then replies with DONE. */
+   is the program's account of it, which for a file it made has no hunks. Then, without asking, it Edits PALETTE.file,
+   which the test puts there as PALETTE.before, replacing every PALETTE.old with PALETTE.new: a line near its top and
+   five lines in a row further down, so that the row shows a row of unchanged lines left out, a row in place of removed
+   lines and the buttons under its lines; and LONG.file, held as LONG.before, one line too long for a narrow row but
+   short enough that the program does not cut it itself, in which it replaces LONG.old, near its start, with LONG.new,
+   so that the row cuts the end of that line. Their results are the program's accounts, in hunks.
+   The model then replies with DONE. */
 const fs = require('fs');
 const path = require('path');
 const { patchOf } = require('./claude-card-diff');
+const { hunksOf } = require('./claude-row-context');
 
 const EDIT = Object.freeze({
   file: 'fill/sample.js',
@@ -23,6 +30,20 @@ const EDIT = Object.freeze({
   kept: 'return items.filter((x) => x.ok).length;',
 });
 const WRITE = Object.freeze({ file: 'fill/fresh.js', after: '// Second file.\nconst WORD = "two";\n' });
+const PALETTE = Object.freeze({
+  file: 'fill/palette.py',
+  before: ['import math', 'class Palette:', '    def grow(self, size):', '        self.width = 4',
+    ...Array.from({ length: 15 }, (_, i) => `        self.c${i + 5} = ${i + 5}`),
+    ...Array.from({ length: 5 }, (_, i) => `        self.size_${i + 1} = size * ${i + 1}`), '        return math.floor(self.width)', ''].join('\n'),
+  old: 'size',
+  new: 'extent',
+});
+const LONG = Object.freeze({
+  file: 'fill/long.py',
+  before: `ROW = [${Array.from({ length: 64 }, (_, i) => `"item_${String(i).padStart(3, '0')}"`).join(', ')}]\n`,
+  old: '"item_002"',
+  new: '"entry_002"',
+});
 const DONE = 'The function is now count, and fresh.js is written.';
 
 /* Asks to run `name` with `input` and waits for the answer; an allow runs `apply` with the input it gives, and the
@@ -51,8 +72,18 @@ async function play(ctx) {
   await call(ctx, 'Edit', { file_path: at(EDIT.file), old_string: EDIT.old, new_string: EDIT.new, replace_all: false },
     (i) => fs.writeFileSync(i.file_path, fs.readFileSync(i.file_path, 'utf8').replace(i.old_string, i.new_string)));
   await call(ctx, 'Write', { file_path: at(WRITE.file), content: WRITE.after }, (i) => { fs.mkdirSync(path.dirname(i.file_path), { recursive: true }); fs.writeFileSync(i.file_path, i.content); });
+  for (const [e, all] of [[PALETTE, true], [LONG, false]]) {
+    const id = ctx.id('toolu');
+    const file = at(e.file);
+    ctx.answer([{ type: 'tool_use', id, name: 'Edit', input: { file_path: file, old_string: e.old, new_string: e.new, replace_all: all } }], 'tool_use');
+    const was = fs.readFileSync(file, 'utf8');
+    const now = all ? was.split(e.old).join(e.new) : was.replace(e.old, e.new);
+    fs.writeFileSync(file, now);
+    ctx.result(id, `The file ${file} has been updated${all ? '. All occurrences were successfully replaced' : ' successfully'}.`,
+      { filePath: file, oldString: e.old, newString: e.new, originalFile: was, structuredPatch: hunksOf(was, now), userModified: false, replaceAll: all });
+  }
   ctx.answer([{ type: 'text', text: DONE }], 'end_turn');
   ctx.end(DONE);
 }
 
-module.exports = { play, EDIT, WRITE, DONE };
+module.exports = { play, EDIT, WRITE, PALETTE, LONG, DONE };

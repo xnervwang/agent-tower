@@ -11,8 +11,8 @@
    is drawn in place of the new look's. The bars that do not draw their own take the body's standard scrollbar-color,
    set again from those colours over no track: VS Code sets one on the page's root, worked out there from its own
    colours, which the body's do not change. Without round() the slider colours stay VS Code's, as the panel's do. The
-   log's bar and the model popup's list's take the panel's shapes too (the end of the sheet). A Codex page keeps VS
-   Code's colours and shapes. */
+   log's bar takes the panel's shape too (the end of the sheet; the model popup's list's is in claude-look.css). A Codex
+   page keeps VS Code's colours and shapes. */
 @supports (width: round(1px, 1px)) {
   body:not([data-agent="Codex"]):not(.vscode-high-contrast) {
     --vscode-scrollbarSlider-background: var(--cc-own-thumb-background, color-mix(in srgb, var(--cc-quiet) var(--cc-thumb-share, 72%), transparent));
@@ -55,11 +55,4 @@ body:not([data-agent="Codex"]) #log::-webkit-scrollbar-thumb {
     background-color: CanvasText;
     border-color: Canvas;
   }
-}
-/* The thumb of the model popup's list, which claude-look.css insets 2px in its 9px lane: 3px from the lane's left, as
-   the panel's list of models has it (the 2px and the 1px more its lane has), so that it is drawn 4px wide 2px from the
-   lane's right, its left corners 1px rounder. */
-body:not([data-agent="Codex"]) #modelMenu > .model-list::-webkit-scrollbar-thumb {
-  border-left-width: calc(2px + 1px);
-  border-radius: calc(4px + 1px) 4px 4px calc(4px + 1px) / 4px;
 }

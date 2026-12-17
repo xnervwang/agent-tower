@@ -22,6 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
 
 const PROFILE = 'claude-switch-default';
 const SONNET = 'claude/us.anthropic.claude-sonnet-5-5';
@@ -87,7 +88,7 @@ async function run(t) {
     check(!!(await c.ended('READY')), 'the stand-in answers a first message', await c.state().catch(() => null));
 
     // SL1. Sonnet picked from the menu after the reply: one switch line.
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     await c.f.click('#model');
     const menu = await when((r) => r.menuOpen);
     check(!!menu, 'the model menu opens', menu || await read());
@@ -132,7 +133,7 @@ async function run(t) {
 
     // SL5. Two switches with nothing between them: the second line 4px under the first, as the panel's two lines stand.
     for (const [id, n] of [[HAIKU, 2], [DEFAULT, 3]]) {
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       await c.f.click('#model');
       await when((r) => r.menuOpen);
       const was = moved().length;
@@ -144,7 +145,7 @@ async function run(t) {
     check(!!two && near(two.line.top - two.over.bottom, 4) && near(two.line.height, two.over.height),
       `two switches in a row draw two lines, the second 4px under the first (${two ? (two.line.top - two.over.bottom).toFixed(1) : '?'}px), each as high`, two || await read());
   } finally {
-    await page.mouse.move(2, 2).catch(() => {});
+    await pointerAway(page, c.f, until).catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();
   }

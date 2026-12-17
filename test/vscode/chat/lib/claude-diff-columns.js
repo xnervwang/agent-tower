@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-row-diff] Raise the version, write the total and raise its limit.';
 
@@ -136,7 +137,7 @@ async function run(t) {
     const dark = await until(async () => settled(await three()), 15000, 300) || await three();
     laidOut(check, dark, 'dark');
     await f.evaluate(bringIn, EDIT.new);
-    await t.page.mouse.move(5, 5);
+    await pointerAway(t.page, f, t.until);
     await shot('diff-columns-01-dark', { features: ['claude-diff-columns'], part: C.EDITOR,
       expect: 'A Claude Code conversation in a dark theme, the Edit row of pyproject.toml at the top: lines 2 to 4, each number in grey, a space, then the minus or plus sign, a space, then the text. Under it the Write row of total.js: numbers 1 to 8, no sign, the text a little nearer the numbers than in the Edit. At the bottom the declined Edit row of total.js in smaller words: no numbers, an empty strip where they would be, then its minus and plus signs and its text, as many characters in as the Edit\'s. Not: a sign touching the left edge of the declined row, a wide gap between a number and its sign.' });
 
@@ -150,7 +151,7 @@ async function run(t) {
       check(!!light.edit && light.edit.light, `the page is in the light theme ${themes}`, light.edit && { theme: light.edit.theme, light: light.edit.light });
       laidOut(check, light, 'light');
       await f.evaluate(bringIn, EDIT.new);
-      await t.page.mouse.move(5, 5);
+      await pointerAway(t.page, f, t.until);
       await shot('diff-columns-02-light', { features: ['claude-diff-columns'], part: C.EDITOR,
         expect: 'The same conversation in a light theme: the Edit row of pyproject.toml with its line numbers 2 to 4, a space and the signs; the Write row of total.js numbered 1 to 8 without signs; the declined Edit row at the bottom in smaller words with no numbers, an empty strip before its signs. Not: the declined row\'s minus sign at its left edge, a wide gap between a number and its sign.' });
       await setTheme(themeWas);
