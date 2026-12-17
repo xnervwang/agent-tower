@@ -73,7 +73,13 @@ async function run(t) {
   await shot('sidebar-01-chat', { features: ['sidebar chat'], part,
     expect: 'The side bar holds the chat page of a conversation: its title bar names Agent Tower Chat and shows as many of the view\'s buttons as fit (here its close button), the others under its … menu; the conversation\'s title, which the view\'s description holds, may be left out where VS Code draws the view as a tab, as here; below are the user\'s message "Reply with only the word sidebar." and the reply "sidebar", and the message box with its model pill at the bottom. The page fits the side bar\'s width, with nothing cut off on the right.' });
 
-  // S1b. The sidebar's page has no header, so no Bookmarks panel: a reply bookmarked there is listed with your messages.
+  // S1b. Once the conversation has a title the sidebar's page draws the panel's header there, the title and Bookmarks
+  // (claude-side-head.js): its Bookmarks opens the Bookmarks panel, which lists a reply bookmarked there.
+  const headed = await until(() => f.evaluate(() => {
+    const h = document.getElementById('pageHead');
+    return !!h && h.hasAttribute('data-side-bar') && getComputedStyle(h).display !== 'none' && !!document.getElementById('headMarks') ? h.textContent : null;
+  }), 20000);
+  check(!!headed, "once the conversation has a title the sidebar's page draws its header, with Bookmarks", headed);
   const mark = () => f.evaluate(() => {
     const b = [...document.querySelectorAll('#log .reply-mark')].pop();
     if (!b) return null;
@@ -82,16 +88,16 @@ async function run(t) {
     return tip;
   });
   const tip = await mark();
-  await f.click('#navBtn').catch(() => {});
+  await f.click('#headMarks').catch(() => {});
   const listed = await until(() => f.evaluate(() => {
-    const o = document.getElementById('outline');
-    return o && !o.hidden ? [...o.querySelectorAll('.outline-row')].map((r) => ({ kind: r.classList.contains('outline-bookmark') ? 'bookmark' : r.classList.contains('outline-user') ? 'user' : 'other', text: r.textContent })) : null;
+    const p = document.getElementById('marksPanel');
+    return p && !p.hidden && p.getClientRects().length && p.textContent.includes('sidebar') ? p.textContent : null;
   }), 5000);
-  check(tip === 'Bookmark the reply; your bookmarks are listed with your messages' && !!listed && listed.some((r) => r.kind === 'user') && listed.some((r) => r.kind === 'bookmark' && r.text.includes('sidebar')),
-    "in the sidebar a reply's Bookmark says the bookmarks are listed with your messages, and the list the rail opens has the bookmarked reply after your message", { tip, listed });
+  check(tip === 'Bookmark the reply; your bookmarks are in Bookmarks at the top right' && !!listed,
+    "in the sidebar a reply's Bookmark says the bookmarks are in Bookmarks at the top right, and the header's Bookmarks opens the panel with the bookmarked reply", { tip, listed });
   await shot('sidebar-01b-bookmark-listed', { features: ['sidebar chat'], part,
-    expect: 'The same chat page in the side bar, with the list of your messages open over the top right of the conversation: a "Filter your messages" box, then a row with the time and "Reply with only the word sidebar.", then a row with a time, a bookmark icon and "sidebar", the reply bookmarked; the reply\'s own Bookmark under it, if not covered by the list, is filled in.' });
-  await f.click('#navBtn').catch(() => {});
+    expect: 'The same chat page in the side bar with the Bookmarks panel open from the bookmark at the top right of the page, under the conversation\'s title: the panel lists one bookmarked reply, "sidebar". The bookmark at the top right is filled in. Not: a list of your messages with a "Filter your messages" box.' });
+  await f.click('#headMarks').catch(() => {});
   if (tip !== null) await mark();
 
   // S1c. With a text editor as the tab in front, a reply that lands while the view shows its conversation is read, as one

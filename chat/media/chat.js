@@ -2378,7 +2378,7 @@
   const outlineEl = $('outline');
   const outlineList = outlineEl.querySelector('.outline-list');
   const outlineFilter = outlineEl.querySelector('.outline-filter');
-  /* The header of a Claude Code or OpenCode page in a tab (chat-panel.js), or null. */
+  /* The header of a Claude Code or OpenCode page, or of a Codex page in a tab (chat-panel.js), or null. */
   const pageHead = $('pageHead');
   const headTitle = pageHead ? pageHead.querySelector('.page-title') : null;
   const headMarks = $('headMarks');
@@ -6780,8 +6780,8 @@
   }
 
   /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies; the page's
-     saved state keeps the bookmarks. A page in a tab lists them in its Bookmarks panel, which Bookmarks at the right end
-     of its header opens; a page in the sidebar has no header, so it lists them with your messages. */
+     saved state keeps the bookmarks. A page with a header lists them in its Bookmarks panel, which Bookmarks at the
+     right end of the header opens; a Codex page in the sidebar has none, so it lists them with your messages. */
   let marked = new Set(Array.isArray(kept.bookmarks) ? kept.bookmarks.filter((x) => typeof x === 'string').slice(-200) : []);
   /* A reply's bookmark put on or taken off, by its Bookmark or the Bookmarks panel's Remove bookmark. */
   function toggleMark(entry) {
@@ -6791,7 +6791,8 @@
     paintMark(entry);
     renderSide();
   }
-  /* The header's Bookmarks opens the Bookmarks panel (media/bookmarks-panel.js) on every agent's page in a tab. */
+  /* The header's Bookmarks opens the Bookmarks panel (media/bookmarks-panel.js) on every agent's page in a tab, and on a
+     Claude Code or OpenCode page in the sidebar. */
   const MP = headMarks && window.BookmarksPanel ? window.BookmarksPanel.create({ api, el, icon, button: headMarks, middle: $('middle'), bottom,
     render: (target, text) => renderMarkdown(target, text), items: () => ordered.map((e) => e.item).filter(Boolean),
     marks: () => marked, now: hostNow, jump: (id) => jumpTo(nodes.get(id)),
@@ -9179,7 +9180,7 @@
     const entries = ordered;
     markDays(entries);
     /* Your messages and the compactions, a Codex conversation's as rules timed to the minute, as Claude Code Plus lists
-       them. A page with no Bookmarks panel, one in the sidebar, lists its bookmarked replies here too. */
+       them. A page with no Bookmarks panel, a Codex one in the sidebar, lists its bookmarked replies here too. */
     const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), MP ? null : marked,
       AGENT === 'Codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : undefined);
     const users = rows.filter((r) => r.kind === 'user').length;
@@ -9295,8 +9296,8 @@
   historyBtn.addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'history' }));
   /* The header's buttons: Bookmarks opens the Bookmarks panel (MP), the history button the folder's other conversations
      under the header, its right edge at the buttons', and New conversation runs /new. Without the history list's script
-     the host's /history opens it. */
-  if (pageHead) {
+     the host's /history opens it. A header in the sidebar has Bookmarks alone, the view's title bar the other two. */
+  if (headHistory) {
     headHistory.addEventListener('click', () => {
       const H = window.ChatHistory;
       if (!H) { api.postMessage({ type: 'pageCommand', name: 'history' }); return; }

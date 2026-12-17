@@ -5002,6 +5002,10 @@ async function main() {
     /* The working line of a Claude Code turn whose model call is retried: the reason on the row and "Retrying in 15s ·
        attempt 7 of 15" under it, in a dark and a light theme, on the stand-in claude program (lib/claude-retry-note.js). */
     if (!real && step('claude-retry-note')) await require('./lib/claude-retry-note').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
+    /* The header of a Claude Code conversation in the secondary side bar as the Claude Code panel's new look draws it
+       there: the title and Bookmarks alone, 28px high with no hairline, not drawn before a title; the title renamed in
+       its box, in Dark 2026 and Light 2026, on the stand-in claude program (lib/claude-side-head.js). */
+    if (!real && step('claude-side-head')) await require('./lib/claude-side-head').run({ page, call, ext, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -1077,14 +1077,16 @@ class ChatPanel {
     const place = this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab';
     /* The header over the conversation of a page in a tab, as the Claude Code panel's new look has one: the
        conversation's title (chat.js paintPageHead), and Bookmarks, the folder's other conversations and a new
-       conversation. In the sidebar the view's title bar has those buttons, and a Codex page there draws Codex's own
+       conversation. In the sidebar the view's title bar has the last two, and a Codex page there draws Codex's own
        header (codex-chrome.js). A Codex conversation's header takes Codex's own buttons beside the others
        (codex-chrome.js). */
     const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
     /* A Claude Code conversation's header is the panel's new look's (claude-page-head.js); an OpenCode one's has the
-       same buttons, its title a heading. */
-    const pageHead = engine === 'claude' ? claudePageHead.html() : engine === 'opencode' ? claudePageHead.heading()
-      : `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
+       same buttons, its title a heading. In the sidebar theirs is the panel's there: the title and Bookmarks. */
+    const sideBar = place === 'sidebar';
+    const pageHead = engine === 'claude' ? claudePageHead.html({ sideBar }) : engine === 'opencode' ? claudePageHead.heading({ sideBar })
+      : sideBar ? ''
+        : `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
@@ -1101,7 +1103,7 @@ ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
-${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden></div>
+${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 <div id="welcome"><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
