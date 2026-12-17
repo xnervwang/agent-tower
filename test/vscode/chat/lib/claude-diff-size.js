@@ -36,7 +36,8 @@ const NARROW_PAGE = 420;
    { width, notApplied, coloured, split, rows: { size, line, top, bottom }, lines: [{ k, cell, size, line, height, left,
    right, top, bottom, first, last }], want: { editor, secondary, meta, wide } }: `size` and `line` the font size and
    the line height, `left`, `right`, `top` and `bottom` of a line the space around its words, `first` and `last`
-   whether its top or bottom is the box's, `cell` whether it is a cell of a pair side by side; `want` the editor's size,
+   whether its top or bottom is the box's inside its edge (within one screen pixel where the window is zoomed out),
+   `cell` whether it is a cell of a pair side by side; `want` the editor's size,
    12/13 and 0.85 of the chat's, and the bigger of the first two. Null when no row shows such a change. */
 function readSizes(has) {
   const diff = [...document.querySelectorAll('#log .tool .tool-diff')].find((d) => !d.hidden && [...d.querySelectorAll('.diff-text')].some((t) => t.textContent.includes(has)));
@@ -44,6 +45,12 @@ function readSizes(has) {
   const px = (v) => parseFloat(v) || 0;
   const r2 = (n) => Math.round(n * 100) / 100;
   const box = diff.getBoundingClientRect();
+  /* The box draws its own edge, as the panel's new look does (media/claude-diff-edge.css): its lines start inside it. */
+  const ds = getComputedStyle(diff);
+  const inTop = box.top + px(ds.borderTopWidth);
+  const inBottom = box.bottom - px(ds.borderBottomWidth);
+  const onePx = 1 / window.devicePixelRatio;
+  const by = onePx > 1 ? onePx : 0.5;
   const list = diff.querySelector('.diff-rows');
   const ls = getComputedStyle(list);
   const lines = [...list.querySelectorAll('.diff-row')].filter((r) => !r.classList.contains('d-none')).map((r) => {
@@ -55,7 +62,7 @@ function readSizes(has) {
     const clear = s.borderLeftStyle !== 'none' && s.borderLeftColor === 'rgba(0, 0, 0, 0)' ? px(s.borderLeftWidth) : 0;
     return { k: r.classList.contains('d-add') ? 'add' : r.classList.contains('d-del') ? 'del' : r.classList.contains('d-gap') ? 'gap' : 'ctx', cell: !!r.closest('.diff-split'),
       size: px(t.fontSize), line: px(t.lineHeight), height: r2(b.height), left: clear + px(s.paddingLeft), right: px(s.paddingRight), top: px(s.paddingTop), bottom: px(s.paddingBottom),
-      first: Math.abs(b.top - box.top) <= 0.5, last: Math.abs(b.bottom - box.bottom) <= 0.5 };
+      first: Math.abs(b.top - inTop) <= by, last: Math.abs(b.bottom - inBottom) <= by };
   });
   const root = getComputedStyle(document.body);
   const editor = px(root.getPropertyValue('--vscode-editor-font-size')) || 12;
