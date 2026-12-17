@@ -41,10 +41,10 @@ function decl(css, selector) {
 }
 const C = ':not([data-agent="Codex"])';
 
-test('the sheet loads after the sheets whose inks it uses and whose link colours it replaces, before the last one', () => {
+test('the sheet loads after the sheets whose inks it uses, before the last one', () => {
   const me = at('claude-page-inks.css');
   assert.ok(me > 0);
-  for (const before of ['chat.css', 'claude-look.css', 'claude-reply-prose.css', 'claude-call-marks.css']) {
+  for (const before of ['chat.css', 'claude-look.css']) {
     assert.ok(at(before) >= 0 && at(before) < me, before);
   }
   assert.ok(at('claude-view-under.css') > me, 'claude-view-under.css stays the last sheet');
