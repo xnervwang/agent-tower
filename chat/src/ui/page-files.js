@@ -280,6 +280,9 @@ const STYLES = Object.freeze([
   /* Every call's box with a shell call's edge and 6px under its row, and an MCP call's box as the panel draws it, after
      chat.css, claude-row-look.css and claude-diff-box-edge.css, whose rules for the box it adds to. */
   ['media', 'claude-call-box.css'],
+  /* The room under an open call's box before the next row or a reply's words on a Claude Code or OpenCode page, after
+     chat.css, whose room there it replaces. */
+  ['media', 'claude-box-foot.css'],
   /* A failed command's exit code, edge and output, the underline of the words that open something and a row's file link
      on a Claude Code or OpenCode page, after chat.css, claude-row-look.css and claude-edit-failure.css, whose rules for
      them it replaces and whose error inks it takes. */
@@ -429,6 +432,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-row-tip.js'],
   ['media', 'claude-read-lines.js'],
   ['media', 'claude-read-row.js'],
+  /* The height of a row's time line where anchor-scope is not supported, which chat.css places the row's dot by
+     there; it watches the log as chat.js fills it. */
+  ['media', 'claude-dot-meta.js'],
   ['media', 'claude-status-room.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],

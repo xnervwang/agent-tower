@@ -5201,6 +5201,9 @@ async function main() {
        model's name and the subagent button up with it, nothing past the row's edge, on the stand-in claude program
        (lib/claude-row-pills.js). */
     if (!real && step('claude-row-pills')) await require('./lib/claude-row-pills').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The room under a Claude Code page's call boxes before the next row and before a reply's words, and a declined
+       command's box edge in a high contrast theme, on the stand-in claude program (lib/claude-box-foot.js). */
+    if (!real && step('claude-box-foot')) await require('./lib/claude-box-foot').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
