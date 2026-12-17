@@ -10392,8 +10392,10 @@
   const CMD_HOVER = 500;
   const MAP_WORDS = { detached: 'detached', command: AGENT === 'Codex' ? 'background terminal' : 'background command', run: 'opencode run', codexExec: 'codex exec',
     claudeWorker: 'claude -p', claudeBg: 'claude --bg' };
-  /* The kinds of a Claude Code conversation's background tasks (the map's `taskKind`, a shell when it gives none). */
-  const TASK_WORDS = { shell: 'shell', monitor: 'monitor', workflow: 'workflow', agent: 'subagent', mcp_task: 'MCP task' };
+  /* The kinds of a Claude Code conversation's background tasks (the map's `taskKind`, a shell when it gives none), as the
+     Claude Code panel names them: a Monitor that runs a script ('monitor', the engine's name for it by its tool) is a
+     shell task there, one that watches an MCP server or a socket a monitor. */
+  const TASK_WORDS = { shell: 'shell', monitor: 'shell', monitor_mcp: 'monitor', monitor_ws: 'monitor', workflow: 'workflow', agent: 'subagent', mcp_task: 'MCP task' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
   /* This conversation's card without a title, and the key of its details (meDetail): as on the Claude Code panel, but
      on a Codex page as Codex Plus names it. */
@@ -10483,6 +10485,9 @@
   const MX = window.ChatMapDetail || null;
   /* A Claude Code conversation's states as the Claude Code panel draws them (claude-map-states.js). */
   const MS = AGENT === 'Claude Code' ? window.ClaudeMapStates || null : null;
+  /* A Claude Code or OpenCode conversation's pill, subagent rows and subagent details as the Claude Code panel's new
+     look draws them (claude-map-look.js). */
+  const ML = AGENT !== 'Codex' ? window.ClaudeMapLook || null : null;
   /* The keys of the background tasks whose Stop failed, which their details say until the entry is gone or Stop is
      clicked again; the keys of those whose Output is shut; and whether the output shown was scrolled to its end. */
   const stopFailed = new Set();
@@ -10742,7 +10747,7 @@
       if (!e.ended && !waiting && subStep(e)) c.querySelector('.map-line').append(el('span', 'map-said', 'Working'));
       /* A row, as on the panel: how it is doing at the left, how long it has run and its tokens at the right. One that
          handed back its report while a command of its own runs waits on that work (the map's `parked`). */
-      if (MX) asRow(c, meta, () => MX.subNumbers(e, hostNow(), C.tokenText), !e.ended && !waiting && e.parked === true ? MX.PARKED : '');
+      if (MX) asRow(c, meta, () => MX.subNumbers(e, hostNow(), C.tokenText), ML ? ML.rowWord(e, waiting) : !e.ended && !waiting && e.parked === true ? MX.PARKED : '');
       c.dataset.detail = e.key;
       return c;
     }
@@ -10810,8 +10815,11 @@
   function subDetail(e) {
     const { row, item, child } = subRow(e);
     const out = [];
-    /* Needs input while a request of its own waits, as on its card and the Claude Code panel's details. */
-    const state = () => [e.ended ? SUB_STATE[e.status] || 'Finished' : subWaiting(e) ? 'Needs input' : 'Working',
+    /* Needs input while a request of its own waits, as on its card and the Claude Code panel's details; with
+       claude-map-look.js, Waiting on background work while it waits on a command of its own, and the word in the
+       strong ink and a semibold weight, as the panel's new look writes it there. */
+    const word = () => (e.ended ? SUB_STATE[e.status] || 'Finished' : subWaiting(e) ? 'Needs input' : ML && MX && e.parked === true ? MX.PARKED : 'Working');
+    const state = () => [ML ? el('span', 'map-state', word()) : word(),
       e.startMs > 0 ? seconds((e.ended && e.endMs > e.startMs ? e.endMs : hostNow()) - e.startMs) : '', C.tokenText(e)].filter(Boolean);
     out.push(tickedMeta(state));
     const type = inputField(item, 'subagent_type');
@@ -10829,14 +10837,32 @@
       now.append(el('span', 'map-sub-label', 'Now'), el('span', 'map-sub-step', child.last));
       out.push(now);
     }
-    if (e.ended && e.summary) out.push(el('pre', 'map-full', String(e.summary)));
+    /* With claude-map-look.js, as the panel's new look shows them: the report as the text of a reply, the prompt shut
+       until it is opened, and each tool call after a dot of how it ended, by the name the panel gives it, with that end
+       in words where it is not Done. */
+    if (e.ended && e.summary && ML) {
+      const report = el('div', 'map-report');
+      renderMarkdown(report, String(e.summary));
+      out.push(report);
+    } else if (e.ended && e.summary) out.push(el('pre', 'map-full', String(e.summary)));
     const prompt = item && typeof item.prompt === 'string' ? item.prompt : inputField(item, 'prompt');
-    if (typeof prompt === 'string' && prompt) out.push(subFold(`${e.key}:prompt`, 'Prompt', [el('pre', 'map-full', prompt)], true));
+    if (typeof prompt === 'string' && prompt) out.push(subFold(`${e.key}:prompt`, 'Prompt', [el('pre', 'map-full', prompt)], !ML));
     const tools = child && Array.isArray(child.entries) ? child.entries.filter((x) => x && x.kind === 'tool') : [];
     if (tools.length) {
-      const list = el('ol', 'map-tools');
+      const list = el(ML ? 'ul' : 'ol', `map-tools${ML ? ' map-calls' : ''}`);
       for (const t of tools) {
         const li = el('li', `map-tool state-${t.state || 'done'}`);
+        if (ML) {
+          const end = ML.callEnd(t, !e.ended);
+          li.dataset.end = end;
+          const words = el('span', 'map-tool-words');
+          words.append(el('span', 'map-tool-name', ML.callName(t.name)));
+          if (t.summary) words.append(' ', el('span', 'map-tool-sum', String(t.summary)));
+          li.append(el('span', 'map-tool-dot'), words);
+          if (end && end !== 'Done') li.append(el('b', 'map-tool-end', end));
+          list.append(li);
+          continue;
+        }
         li.append(el('span', 'map-tool-name', String(t.name || 'tool')));
         if (t.summary) li.append(el('span', 'map-tool-sum', String(t.summary)));
         list.append(li);
@@ -11253,6 +11279,24 @@
        where it says something of the work. A Codex page (CT) keeps its words. */
     const tip = AGENT === 'Claude Code' ? C.claudePillTip(m, failures) || (MS && dot === 'idle' ? MS.idleTip(m) : PILL_TITLE[dot]) : PILL_TITLE[dot];
     bgSum.title = `${bgSum.textContent}\n${tip}`;
+    /* With claude-map-look.js, the hover text is the sentence alone, as the Claude Code panel's; and a Claude Code
+       page's words are in parts behind the diagram mark, which a squeezed footer shows with the count alone
+       (claude-map-look.css), while the whole line is the pill's name. */
+    if (ML) {
+      const words = bgSum.textContent;
+      bgSum.title = ML.pillTip(tip);
+      if (AGENT === 'Claude Code') {
+        const p = ML.pillParts(words);
+        const rest = el('span', 'bg-rest', p.rest);
+        rest.dataset.pillRest = '';
+        const line = el('span', 'bg-words');
+        line.append(p.count, rest, p.tail);
+        const mark = el('span', 'bg-mark');
+        mark.setAttribute('aria-hidden', 'true');
+        bgSum.replaceChildren(mark, line);
+        bgSum.setAttribute('aria-label', `${words} · ${tip}`);
+      }
+    }
     if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);
     const was = bgList.querySelector('.map-body');
     /* The list keeps where it was scrolled to while a subagent's details show, and the details start at their top. */

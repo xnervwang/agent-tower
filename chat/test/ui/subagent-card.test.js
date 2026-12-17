@@ -51,7 +51,7 @@ test("the page draws a waiting subagent's dot red and keeps Working for a screen
 
 test("a running subagent's details say Needs input while a request of its own waits, as its card does", () => {
   const detail = /function subDetail\(e\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(detail, /const state = \(\) => \[e\.ended \? SUB_STATE\[e\.status\] \|\| 'Finished' : subWaiting\(e\) \? 'Needs input' : 'Working',/,
+  assert.match(detail, /const word = \(\) => \(e\.ended \? SUB_STATE\[e\.status\] \|\| 'Finished' : subWaiting\(e\) \? 'Needs input' :/,
     'the first words of the details, asked again on each tick');
   assert.match(detail, /out\.push\(tickedMeta\(state\)\);/);
 });

@@ -316,6 +316,10 @@ const STYLES = Object.freeze([
      and the agent map's running marks, after chat.css, agent-map-detail.css and claude-look.css, whose rules for them it
      replaces. */
   ['media', 'claude-map-states.css'],
+  /* The agent map's pill squeezed, this conversation's row and a subagent's details of a Claude Code or OpenCode
+     conversation as the panel's new look draws them, after agent-map-detail.css, chat.css and claude-map-states.css,
+     whose rules for them it replaces. */
+  ['media', 'claude-map-look.css'],
   /* A quote in a reply on a Claude Code or OpenCode page, after chat.css, whose rules for a quote it replaces there,
      and claude-look.css, whose inks it uses. */
   ['media', 'claude-quote.css'],
@@ -486,6 +490,7 @@ const SCRIPTS = Object.freeze([
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
   ['media', 'claude-map-states.js'],
+  ['media', 'claude-map-look.js'],
   ['media', 'kit.js'],
   ['media', 'composer.js'],
   ['media', 'context-ring.js'],
