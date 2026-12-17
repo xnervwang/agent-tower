@@ -45,7 +45,8 @@ function readForm(sel) {
     words: words ? { text: words.textContent, color: getComputedStyle(words).color, ...box(words) } : null,
     read: probe('color', 'var(--cc-ink-read)'), quiet: probe('color', 'var(--cc-quiet)'),
     main: { color: probe('color', 'var(--vscode-button-foreground)'), bg: probe('background-color', 'var(--vscode-button-background)') },
-    second: { color: probe('color', 'var(--at-quiet-button-text)'), bg: probe('background-color', 'var(--at-fill-control)'), edge: probe('color', 'var(--at-quiet-button-border)') },
+    second: { color: probe('color', 'var(--at-quiet-button-text)'), bg: probe('background-color', 'var(--at-fill-control)'), edge: probe('color', 'var(--at-quiet-button-border)'),
+      raised: probe('background-color', 'var(--at-raised)') },
     buttons,
   };
   return out;
@@ -71,7 +72,8 @@ async function run(t) {
     const middle = (b) => !!b.words && near(b.words.left - b.left, b.right - b.words.right);
     return send.text === 'Send' && send.primary && no.text === 'Decline' && near(send.top, no.top) && near(send.left, c.words.left) && near(no.left - send.right, 8)
       && c.buttons.every((b) => b.width >= 91 - NEAR && near(b.height, 28) && b.weight === 400 && middle(b))
-      && send.color === c.main.color && send.bg === c.main.bg && no.color === c.second.color && no.bg === c.second.bg && no.border === c.second.edge;
+      /* In a light theme Decline is on the card's raised ground, as b407 measured every MCP card's other answers there. */
+      && send.color === c.main.color && send.bg === c.main.bg && no.color === c.second.color && no.bg === (x.theme === 'light' ? c.second.raised : c.second.bg) && no.border === c.second.edge;
   };
   const readInk = (x) => !!x.card && !!x.card.words && x.card.words.color === x.card.read && (x.theme.startsWith('high-contrast') || x.card.read !== x.card.quiet);
   let changedTheme = false;

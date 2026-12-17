@@ -203,7 +203,7 @@ async function run(t) {
         check(b.map((e) => e.text).join('|') === want.join('|'), `${key} ${kind}: its answers`, b.map((e) => e.text));
         check(b.length === want.length && b.every((e) => near(e.rect.y, b[0].rect.y) && near(e.rect.h, 28) && e.rect.w >= 7 * e.size - 0.5 && e.rect.w < d.row.w / 2)
           && b.slice(1).every((e, i) => near(e.rect.x - b[i].rect.r, 8)), `${key} ${kind}: side by side, 28px high, 7em wide at least, 8px apart`, b.map((e) => e.rect));
-        check(b.length > 0 && near(b[0].rect.x, d.words ? d.words.x : b[0].rect.x) && b.every((e) => e.radius === '4px' && e.padding === '4px 12px'), `${key} ${kind}: from the words' left, corners of 4px, 4px by 12px in`, b.map((e) => [e.rect.x, e.radius, e.padding]));
+        check(b.length > 0 && near(b[0].rect.x, d.words ? d.words.x : b[0].rect.x) && b.every((e) => e.radius === '4px' && e.padding === (kind === 'form' ? '0px 14px' : '4px 12px')), `${key} ${kind}: from the words' left, corners of 4px, ${kind === 'form' ? '14px in at its sides, as b445 measured a form\'s' : '4px by 12px in'}`, b.map((e) => [e.rect.x, e.radius, e.padding]));
         const ground = key === 'light' ? x.vars.raised : x.vars.fill;
         check(b.length > 0 && b[0].bg === x.vars.mainFill && b[0].color === x.vars.mainText && b.slice(1).every((e) => e.bg === ground && e.border === x.vars.hairline && e.color === x.vars.fg),
           `${key} ${kind}: the first in the main button's colours, the others ${key === 'light' ? "on the card's raised ground" : 'on the control fill'} in the strong hairline, in the text colour`, { buttons: b, vars: x.vars });
