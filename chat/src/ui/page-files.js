@@ -335,6 +335,9 @@ const STYLES = Object.freeze([
   /* The header of a Claude Code or OpenCode conversation in the sidebar, after claude-page-head.css, whose header it
      changes there. */
   ['media', 'claude-side-head.css'],
+  /* An MCP server's form on a Claude Code page, its words and its Send and Decline side by side, after claude-look.css
+     and claude-extras.css, whose rules for a request card's note and answers it replaces on that card. */
+  ['media', 'claude-mcp-form-card.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
