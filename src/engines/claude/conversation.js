@@ -36,7 +36,9 @@
  * yet, `held`, and again, with the same messageId and no `held`, once the program takes it up: at its command_lifecycle
  * `started` or its replay, whichever comes first, together with every message written before it that still waited, in
  * the order written, and at the time the replay gives when the replay comes first (takeUp()); the program's word that
- * it completed or refused one it had not started takes it up too. A message that begins a turn is the program's only
+ * it completed or refused one it had not started takes it up too. A replay that gives another time than the one a
+ * message was given without `held` gives it that time, the one the transcript keeps, in a userMessageTime (recorded()).
+ * A message that begins a turn is the program's only
  * once it takes it up so, too, or a model request names it, or, from a program whose init does not name the lifecycle,
  * once it replies in the main thread: until then it is in the turn begun for it, given and not taken. A message that does not reach the model is withdrawn instead (userMessageWithdrawn, withdraw()): `takenBack`
  * when the program cancels it (takeBack(), or its own command_lifecycle `cancelled`), `discarded` when the program drops
@@ -1127,8 +1129,18 @@ function createConversation(opts) {
      turn, which is given once too. */
   const shownMessage = (e, at, held = false) => {
     const ev = messageEvent(e, at || now(), held);
-    if (held) { e.held = true; e.heldAt = ev.at; heldNow.set(e.uuid, e); } else { e.shown = true; heldNow.delete(e.uuid); }
+    if (held) { e.held = true; e.heldAt = ev.at; heldNow.set(e.uuid, e); } else { e.shown = true; e.shownAt = ev.at; heldNow.delete(e.uuid); }
     return ev;
+  };
+  /* The program's replay of message `e`, shown here, says when the program recorded it (`timestamp`), the time its
+     transcript keeps: the message's time from then on, given once it differs from the one shown (userMessageTime), as
+     Claude Code's panel takes the replay's time for the message it showed as it sent it. A replay without a time
+     changes nothing. */
+  const recorded = (e, msg) => {
+    const at = Date.parse((msg && msg.timestamp) || '');
+    if (!(at > 0) || !e || !e.shown || e.withdrawn || e.shownAt === at) return;
+    e.shownAt = at;
+    emit({ type: 'userMessageTime', messageId: e.uuid, at });
   };
   /* Message `e` does not reach the model (`reason`, as userMessageWithdrawn says it): withdrawn once, then the queue
      without it; its send() resolves with nothing, unless `finish` is false (the turn begun for it ends it). Once the
@@ -1525,6 +1537,7 @@ function createConversation(opts) {
         const echo = evs.find((ev) => ev.type === 'userMessage');
         begun(mine);
         takeUp(mine, echo && echo.at);
+        recorded(mine, msg);
         for (const ev of evs) if (ev.type !== 'userMessage') emit(ev);
       },
     });

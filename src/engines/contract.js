@@ -758,6 +758,11 @@
  *                    (src/delivery-receipt.js): once, after its userMessage, from the process that takes it; none when
  *                    every process the engine wrote it to exited before taking it. A held message has its userMessage
  *                    without `held` instead. The page draws nothing for it. Live only.
+ *   userMessageTime  (Claude Code) { messageId, at }: the program recorded the message `messageId`, given already
+ *                    without `held`, at `at`, as its replay of the message says, which differs from the `at` it was
+ *                    given; the time its transcript keeps, so a replay of the transcript gives the message that time.
+ *                    The page gives the message's row that time, and measures the delays of its turn's rows from it,
+ *                    as the Claude Code panel takes the time of the message's replay.
  *   userMessageRecorded   (Codex) { clientId, messageId }: Codex recorded the message sent under `clientId` as
  *                    `messageId`, once for each. The page gives that id to the message's row (bookmarks and rewinding
  *                    go by it) and adds no row. Live only.
@@ -992,6 +997,7 @@
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event', from?: string, fromSession?: string, agentId?: string,
  *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, held?: true, goal?: true } |
  *   { type: 'userMessageTaken', messageId: string } |
+ *   { type: 'userMessageTime', messageId: string, at: number } |
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
