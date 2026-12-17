@@ -219,11 +219,11 @@ const STYLES = Object.freeze([
   /* The message box out of the page while a Claude Code request is opened in its place, after chat.css and
      claude-row-look.css, whose rules for the bar under the log it replaces there. */
   ['media', 'claude-card-states.css'],
+  /* The name of a slash command you sent in the command font (chat.js userWords). */
+  ['media', 'claude-sent-command.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
-  /* The name of a slash command you sent in the command font (chat.js userWords). */
-  ['media', 'claude-sent-command.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
