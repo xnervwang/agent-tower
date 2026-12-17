@@ -87,6 +87,26 @@ test('a card does not rise on a view of 360 or more, within its room, folded, in
   assert.ok(!p.card.hasAttribute('data-rises'), 'answered');
 });
 
+test('a card rises only while what is over its answers can give way to the least the panel keeps of it', () => {
+  const p = page({ view: 224, natural: 308, room: 176, bottom: 246 });
+  /* A title one line high with 4px under it, and a long command's box of 16.9px lines. */
+  const title = { offsetHeight: 21 };
+  const box = { hidden: false, scrollHeight: 620 };
+  p.card.querySelector = (q) => (q === ':scope > .perm-actions' ? p.actions : q === ':scope > .perm-title' ? title : q === ':scope > .perm-what.mono' ? box : null);
+  const styles = new Map([[title, { marginBottom: '4px' }], [box, { paddingTop: '1px', lineHeight: '16.9px' }], [p.actions, { marginTop: '8px' }]]);
+  p.doc.defaultView.getComputedStyle = (e) => styles.get(e) || { fontSize: '13px', paddingTop: '8px', paddingBottom: '8px' };
+  const lowest = R.lowestOf(p.card, p.doc.defaultView);
+  assert.ok(Math.abs(lowest - (25 + Math.max(1.8 * 13, Math.min(4 * 16.9 + 6, 3.85 * 13)))) < 0.01, `the title and its room, and the command's first rows: ${lowest}`);
+  R.paint(p.card);
+  assert.ok(!p.card.hasAttribute('data-rises'), 'within a room of 176px, its answers 136px with the margin over them, 16px of padding leave 24px: too little');
+  const q = page({ view: 317, natural: 308, room: 266, bottom: 321 });
+  q.card.querySelector = (x) => (x === ':scope > .perm-actions' ? q.actions : x === ':scope > .perm-title' ? title : x === ':scope > .perm-what.mono' ? box : null);
+  styles.set(q.actions, { marginTop: '8px' });
+  q.doc.defaultView.getComputedStyle = (e) => styles.get(e) || { fontSize: '13px', paddingTop: '8px', paddingBottom: '8px' };
+  R.paint(q.card);
+  assert.ok(q.card.hasAttribute('data-rises'), 'within a room of 266px the 114px left take the least, and the card rises');
+});
+
 test('with the chat\'s text larger the step a card rises under grows with it, up to 600', () => {
   assert.equal(R.lowView(400, 16 / 13), true, '360 at 16px is 443');
   assert.equal(R.lowView(450, 16 / 13), false);
@@ -137,9 +157,9 @@ test('a risen card is at most --risen high, its answers 4px under what is over t
   assert.equal(risen['max-height'], 'var(--risen)');
   const answers = of(rules, `${CARD}:not(.folded)[data-rises] > .perm-actions`);
   assert.deepEqual([answers.position, answers.bottom, answers['margin-top'], answers['margin-bottom'], answers['padding-bottom'], answers.background],
-    ['sticky', '0', '4px', '-8px', '8px', 'inherit'], 'over the card\'s 8px padding under 360, in its fill');
+    ['sticky', '-8px', '4px', '-8px', '8px', 'inherit'], 'over the card\'s 8px padding under 360, in its fill, which a sticky box is held inside of');
   const row = of(rules, `${CARD}:not(.folded)[data-rises] > .cmd-row`);
-  assert.deepEqual([row.position, row.bottom], ['sticky', 'var(--answers, 0px)']);
+  assert.deepEqual([row.position, row.bottom], ['sticky', 'calc(var(--answers, 0px) - 8px)']);
   /* Over the 360 step's own height and margin. */
   const low = `${CARD}:not(.folded)[data-view-under~="360"]`;
   assert.ok(of(rules, low)['max-height'], 'the 360 step holds the card to its room');

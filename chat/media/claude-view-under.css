@@ -99,14 +99,15 @@ body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="480"]
 
 /* A card risen on a view under 360 (claude-card-rise.js data-rises), as the panel's card rises over its messages there:
    at most --risen high, up to 2px under the top of the log, rather than its room; its answers 4px under what is over
-   them and kept at its foot, over its 8px padding there, while what is over them scrolls; the row under a command's box
-   stopping over them (--answers) once the rest of the box is scrolled under it. */
+   them and kept at its foot while what is over them scrolls, reaching over its 8px padding there, which a sticky box
+   in a scrolling box is held inside of; the row under a command's box stopping over them (--answers, the answers and
+   the margin over them) once the rest of the box is scrolled under it. */
 body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises] {
   max-height: var(--risen);
 }
 body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises] > .perm-actions {
   position: sticky;
-  bottom: 0;
+  bottom: -8px;
   z-index: 1;
   margin-top: 4px;
   margin-bottom: -8px;
@@ -115,7 +116,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises
 }
 body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises] > .cmd-row {
   position: sticky;
-  bottom: var(--answers, 0px);
+  bottom: calc(var(--answers, 0px) - 8px);
   z-index: 1;
 }
 
