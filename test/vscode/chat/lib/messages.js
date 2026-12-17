@@ -292,9 +292,9 @@ async function run(t) {
 
   // M10. With the log scrolled past a message from another conversation, the copy pinned over the log has its
   // sender's bar and fill.
-  //      A message is pinned only with a line of its turn showing under the pin, and the other messages here have a
-  //      one-line reply, so Release work sends one more, answered with the long demo turn. It starts Release work's
-  //      count again, which is why M9 reads the counts first.
+  //      The other messages here have a one-line reply, at the end of the log, so Release work sends one more, answered
+  //      with the long demo turn, which leaves room below to scroll it out of sight. It starts Release work's count
+  //      again, which is why M9 reads the counts first.
   const longAsk = await request('claude-code', CC, 'The release notes have a plan.\nDemo: page-long');
   const longTurn = await until(async () => { const x = await look(yf); return x.rows.length >= 7 && x.status === 'idle'
     && (await yf.evaluate(() => document.getElementById('log').textContent.includes('Step 40 of the plan'))) ? x : null; }, 30000);
@@ -324,6 +324,43 @@ async function run(t) {
     "scrolled past Release work's message, the copy pinned over the log has a bar in its mark's red and its grey fill over the page's background", { past, pinned });
   await picture('mc6-message-pinned', { features: ['message from another conversation', 'pinned prompt'],
     expect: 'Fix CI scrolled so that Release work\'s last message has just gone above the top of the log. Pinned over the top of the log is a copy of it: its time and "The release notes have a plan." with "Demo: page-long" after it, on one or two lines. The copy has a faint grey background and a red bar on its left, in Release work\'s colour, not the blue of the user\'s own messages; nothing of the rows under it shows through it. Below it the reply\'s paragraphs go on ("Step 2 of the plan: …" and on); the first of them may be under the copy.' });
+
+  // M11. A message answered in one line is pinned too once it has scrolled up past where the pin stands, as in the
+  //      Claude Code panel's new look: the next message, its row coming up 60 px from the top, pushes the pin up rather
+  //      than taking it away, its bottom 24px over that row, whose sender's name is over its box.
+  const short = await yf.evaluate(() => new Promise((done) => {
+    const log = document.getElementById('log');
+    const lt = log.getBoundingClientRect().top;
+    const ms = [...log.querySelectorAll('.msg.user:not(.queued-msg)')];
+    for (let i = ms.length - 2; i >= 0; i--) {
+      if (!ms[i].classList.contains('peer')) continue;
+      const box = ms[i].querySelector('.user-box').getBoundingClientRect();
+      const next = ms[i + 1].querySelector('.user-box').getBoundingClientRect().top;
+      const want = log.scrollTop + ms[i + 1].getBoundingClientRect().top - lt - 60;
+      if (next - box.bottom >= 120 || want < 0 || want > log.scrollHeight - log.clientHeight) continue;
+      const text = ms[i].querySelector('.bubble').textContent;
+      /* The page places the pin in the frame its scroll event asks for, before a frame asked for from this listener. */
+      const read = () => ({ text, next: ms[i + 1].querySelector('.user-box').getBoundingClientRect().top - lt, row: ms[i + 1].getBoundingClientRect().top - lt,
+        bottom: ms[i].querySelector('.user-box').getBoundingClientRect().bottom - lt });
+      const before = log.scrollTop;
+      const on = () => requestAnimationFrame(() => done(read()));
+      log.addEventListener('scroll', on, { once: true });
+      log.scrollTop = want;
+      if (log.scrollTop === before) { log.removeEventListener('scroll', on); done(read()); }
+      return;
+    }
+    done(null);
+  }));
+  const shortPin = await yf.evaluate(() => {
+    const p = document.getElementById('pinned');
+    const lt = document.getElementById('log').getBoundingClientRect().top;
+    const r = p.getBoundingClientRect();
+    return !p.hidden && p.getClientRects().length ? { text: p.querySelector('.pinned-text').textContent, top: r.top - lt, bottom: r.bottom - lt, height: r.height } : null;
+  });
+  check(!!short && !!shortPin && shortPin.text === short.text && Math.abs(shortPin.bottom - Math.min(10 + shortPin.height, Math.min(short.row, short.next) - 24)) <= 0.5,
+    "a message with a one-line reply stays pinned once scrolled past, pushed up by the next message coming up, its bottom 24px over that message's row", { short, shortPin });
+  await picture('mc7-message-pinned-short-reply', { features: ['pinned prompt after a short reply'],
+    expect: 'Fix CI scrolled so that a message from another conversation, answered with a one-line reply, has gone above the top of the log while the next message comes up close under it. Pinned at the top is the copy of that earlier message, with its sender\'s bar, pushed partly up and cut off cleanly at the top edge of the log; a gap a little more than a line high below it, the next message\'s sender name and box show whole. Nothing of the rows shows between the top edge and the copy.' });
 
   await call(DISPOSE);
   fs.rmSync(colours, { force: true });

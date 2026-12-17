@@ -6,7 +6,8 @@
 /*
  * The states of the Claude Code request that waits first, as the Claude Code panel's new look shows its card, for
  * test/vscode/chat/run.js on the stand-in claude program (the turn of helper/stand-in-turns/claude-card-states.js):
- *   the first request, the box empty   over the box: a group, the box saying Shift+Tab goes to it, which it does, its
+ *   the first request, the box empty   over the box: a group, the box saying Shift+Tab goes to it, which it does, to
+ *       its answer lit, 1 Yes, and on to its command box, its fold button and out of the card; its
  *       view the page less the blocks under the log and the panel's 26px; folded with the pointer, the card is its
  *       title, 39px high, its view the whole page, and the focus goes to the box; opened with the keys, the card stands
  *       in the box's place, its foot 16px over the page's, no group but its details, its view the whole page, the box
@@ -26,11 +27,13 @@
  *       the box out of the page, the button Collapse; answered, the box is back with its words.
  * The first request's card also has Down in the empty box going to its second answer; under the second, folded, the
  * command's row shows its command, as the panel's Bash row does.
- * Every length within half a pixel. The channel setting, the theme and the tab are put back as they were.
+ * Every length within half a pixel, or a screen pixel in a zoomed-out window, where the edges and the blocks are laid on
+ * whole screen pixels (lib/screen-px.js). The channel setting, the theme and the tab are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
+const SP = require('./screen-px');
 const { STATES } = require('../helper/stand-in-turns/claude-card-states');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -70,7 +73,7 @@ function readStates() {
       description: input.getAttribute('aria-description'), underFold: input.getAttribute('data-under-fold') },
     bar: { covered: bottom.hasAttribute('data-covered'), image: getComputedStyle(bottom).backgroundImage, padTop: parseFloat(getComputedStyle(bottom).paddingTop) },
     active: a === input ? 'box' : card && a === card ? 'card' : fold && a === fold ? 'fold' : card && card.contains(a) ? 'in-card' : a === document.body ? 'body' : (a && a.tagName) || '',
-    onShut: !!shut && a === shut, status: document.body.dataset.status || '',
+    onShut: !!shut && a === shut, onWhat: !!card && !!a && a === card.querySelector('.perm-what'), status: document.body.dataset.status || '',
     answer: card ? answers().indexOf(a) : -1, answers: card ? answers().length : 0, lit: card ? answers().findIndex((b) => b.classList.contains('primary')) : -1,
     dark: document.body.classList.contains('vscode-dark'), light: document.body.classList.contains('vscode-light'),
     question: q ? { state: q.getAttribute('data-card-state'), role: q.getAttribute('role'), label: q.getAttribute('aria-label'), folded: q.classList.contains('q-folded'),
@@ -79,7 +82,8 @@ function readStates() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* The view the panel gives a card over its message box, and one folded or in the box's place, on page `x`. */
 const overView = (x) => Math.max(0, Math.min(x.log + 35, x.page) - x.under - PANEL_JUMP);
 const wholeView = (x) => Math.max(0, Math.min(x.log + 35, x.page));
@@ -88,6 +92,7 @@ const round = (v) => Math.round(v * 100) / 100;
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, folder, root } = t;
+  PX = await SP.screenPx(page);
   const k = kit(t);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -123,11 +128,27 @@ async function run(t) {
       { view: over.card.view, page: over.page, log: over.log, under: over.under });
     await box.click();
     await page.keyboard.press('Shift+Tab');
-    const toCard = await once((y) => y.onShut);
-    check(toCard.onShut, 'Shift+Tab in the box goes to the card\'s first part that is shut, or the card itself', toCard.active);
+    const toCard = await once((y) => y.answer >= 0);
+    check(toCard.answer === 0 && toCard.lit === 0 && !toCard.onShut,
+      'Shift+Tab in the box goes to the card\'s answer lit, 1 Yes, as the panel\'s, not to the card itself', { active: toCard.active, answer: toCard.answer, lit: toCard.lit });
     await page.keyboard.press('x');
     const typed = await once((y) => y.active === 'box' && y.box.value === 'x');
     check(typed.active === 'box' && typed.box.value === 'x', 'a letter typed on the card goes to the box', typed.box);
+    /* From the answer lit, Shift+Tab goes on through the card's command box and its fold button, then out of the card. */
+    await box.fill('');
+    await page.keyboard.press('Shift+Tab');
+    await once((y) => y.answer === 0);
+    await page.keyboard.press('Shift+Tab');
+    const onWhat = await once((y) => y.onWhat);
+    check(onWhat.onWhat, 'Shift+Tab from the answer lit goes to the card\'s command box', onWhat.active);
+    await page.keyboard.press('Shift+Tab');
+    const onFold = await once((y) => y.active === 'fold');
+    check(onFold.active === 'fold' && !!onFold.card.fold && onFold.card.fold.label === 'Collapse', 'then to the card\'s fold button, Collapse', { active: onFold.active, fold: onFold.card && onFold.card.fold });
+    await shot('claude-card-states-07-shift-tab-fold', { features: ['claude-card-states'], part: EDITOR,
+      expect: 'A Claude Code chat tab in Dark Modern: the card "Allow this bash command?" over the empty message box, python3 -c "print(1)" in its box, the answers 1 Yes highlighted, 2 and 3 No under it; the arrow button at the card\'s top right has a focus ring and its hover "Collapse" may show. Not: a focus ring around the whole card or on an answer, or the card folded.' });
+    await page.keyboard.press('Shift+Tab');
+    const out = await once((y) => !['fold', 'card', 'in-card', 'box'].includes(y.active) && y.answer < 0);
+    check(!['fold', 'card', 'in-card', 'box'].includes(out.active) && out.answer < 0 && !out.onWhat, 'and then out of the card, which is no stop of its own', out.active);
     /* Down in the empty box goes to the answer after the lit one. */
     await box.fill('');
     await page.keyboard.press('ArrowDown');

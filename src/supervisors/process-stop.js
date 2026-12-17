@@ -17,12 +17,16 @@
  *   available(sourceId?)   whether a way to stop one is offered and can stop one now, of a conversation of `sourceId`
  *                          when that is given
  *   stop(sessionId, proc, sourceId?)
- *                          -> Promise<{ stopped, reason, work }>; the offered fn returns true, or { stopped, work } with
- *                          `work` the background work [{ id, type, description, command }] that ran in the process
+ *                          -> Promise<{ stopped, reason, work, inbox? }>; the offered fn returns true, or { stopped, work,
+ *                          inbox? } with `work` the background work [{ id, type, description, command }] that ran in the
+ *                          process and `inbox` the inbox socket of a process that still has the conversation open and that
+ *                          its engine does not run (src/engines/claude/process-stop.js inboxOf)
  *   describe(p, windows, key)  "pid 4242, started 2026-03-01 09:12 UTC, in an extension host whose window is gone"
  *   tellAbout(how, ctx)    after a stop: tells the lead of the conversation and, when background work stopped with the
  *                          process, the conversation itself. how 'auto' or 'button'; ctx { key, title, proc, windows,
- *                          work, leadOf(key) -> lead key or '', tell(lead, text), send(key, text) }
+ *                          work, inbox, leadOf(key) -> lead key or '', tell(lead, text), send(key, text) -> what the
+ *                          service's send answers ({ outcome, reason }), post? (post()'s stand-in for the checks) }
+ *   post(address, text, opts?)  -> Promise<boolean>: `text` written to inbox socket `address` as one line
  *   oldOne(procs, windows, key)  the process the button stops: when the processes run copies of the transcript in
  *                          different folders (a row's `copy`), the one on the old copy, and none while no copy is old,
  *                          as Claude Code Plus does; else the first whose extension host has no window (no live entry
@@ -55,7 +59,9 @@ const available = (sourceId) => {
   try { return typeof offered === 'function' && (!sourceId || !only || sourceId === only) && (!can || can() === true); } catch (_) { return false; }
 };
 
-const MAX_WORK = 20, WORK_TEXT = 200;
+const net = require('net');
+
+const MAX_WORK = 20, WORK_TEXT = 200, MAX_ADDRESS = 1024;
 const clip = (s, n = WORK_TEXT) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 3) + '...' : t; };
 
 /* What a way to stop a process answered (true, or { stopped, reason, work }), as stop() gives it; never throws. */
@@ -64,7 +70,8 @@ async function outcomeOf(answer) {
     const r = await answer;
     const stopped = r === true || (!!r && r.stopped === true);
     const work = stopped && r && Array.isArray(r.work) ? r.work.filter((w) => w && typeof w === 'object').slice(0, MAX_WORK) : [];
-    return stopped ? { stopped: true, reason: '', work } : { stopped: false, reason: 'the process was not stopped', work: [] };
+    const inbox = stopped && r && typeof r.inbox === 'string' && r.inbox && r.inbox.length <= MAX_ADDRESS ? r.inbox : '';
+    return stopped ? { stopped: true, reason: '', work, ...(inbox ? { inbox } : {}) } : { stopped: false, reason: 'the process was not stopped', work: [] };
   } catch (e) { return { stopped: false, reason: String((e && e.message) || e).slice(0, 200), work: [] }; }
 }
 
@@ -81,8 +88,38 @@ function describe(p, windows = [], key = '') {
   return `pid ${p && p.pid}, started ${at}, ${where}`;
 }
 
+/*
+ * Writes `text` to the inbox socket `address` (a path, or 'uds:' and a path, as a session record's messagingSocketPath
+ * gives it) as one line, as Claude Code Plus does (its src/stewards.js post()): Claude Code documents the socket for
+ * scripts posting into a session, not the line it reads; this is the shape Claude Code takes, and an idle session starts
+ * a turn with it. Not on native Windows, where a connection first has to give a token only the session itself holds.
+ * Promise of whether the socket took the line; never rejects.
+ */
+const POST_MS = 3000;
+function post(address, text, { from = 'agent-tower', timeoutMs = POST_MS, platform = process.platform, connect = (p) => net.connect(p) } = {}) {
+  return new Promise((resolve) => {
+    if (platform === 'win32' || typeof address !== 'string' || !address) { resolve(false); return; }
+    const where = address.startsWith('uds:') ? address.slice(4) : address;
+    let done = false, sock = null;
+    const finish = (ok) => { if (!done) { done = true; clearTimeout(timer); resolve(ok); } };
+    const timer = setTimeout(() => { try { if (sock) sock.destroy(); } catch (_) { /* gone */ } finish(false); }, timeoutMs);
+    try { sock = connect(where); } catch (_) { finish(false); return; }
+    sock.on('error', () => finish(false));
+    sock.on('connect', () => { sock.end(JSON.stringify({ type: 'user', message: { content: String(text) }, from }) + '\n', () => finish(true)); });
+  });
+}
+
+/* Whether what the service's send() answered leaves the message delivered: only an answer that says it was not (an
+   outcome other than 'submitted', as deliver() gives one) counts as not delivered, so that a send that answers
+   nothing is not taken for a refusal and the message is not written a second time. */
+const took = (r) => !(r === false || (!!r && typeof r === 'object' && typeof r.outcome === 'string' && r.outcome !== 'submitted'));
+
 /* As Claude Code Plus says it: the lead learns which process was stopped and why; the conversation learns which of
-   its background work stopped with the old process, so that it starts again what it still needs. */
+   its background work stopped with the old process, so that it starts again what it still needs. That goes through
+   the service's send(), which reaches a conversation whose program Agent Tower runs; where another program runs it,
+   as claude in a terminal, which Agent Tower does not send to, it goes to the inbox socket of the process that still
+   runs it (ctx.inbox), as Claude Code Plus posts into a conversation's inbox. When it reaches neither, the lead is told
+   that it did not. */
 async function tellAbout(how, ctx = {}) {
   const p = ctx.proc || {}, name = ctx.title ? `"${ctx.title}"` : 'a conversation';
   const lead = typeof ctx.leadOf === 'function' ? ctx.leadOf(ctx.key) : '';
@@ -98,9 +135,19 @@ async function tellAbout(how, ctx = {}) {
     lines.push(`- ${w.type || 'task'} ${w.id || ''}${what ? ' - ' + what : ''}`.replace(/ +-/, ' -'));
   }
   /* Its last line says where it ends (withEnd), as a notice the program may join with words the user typed meanwhile. */
-  await Promise.resolve(ctx.send(ctx.key, withEnd('Agent Tower notice, not a message from the user: another process was also running this '
+  const text = withEnd('Agent Tower notice, not a message from the user: another process was also running this '
     + 'conversation and has been stopped. The background work below was running in it and stopped with it; this process '
-    + `does not have it. Start again whatever is still needed.\n${lines.join('\n')}`))).catch(() => {});
+    + `does not have it. Start again whatever is still needed.\n${lines.join('\n')}`);
+  const sent = await Promise.resolve().then(() => ctx.send(ctx.key, text)).catch((e) => ({ outcome: 'notReceived', reason: String((e && e.message) || e) }));
+  if (took(sent)) return;
+  const inbox = typeof ctx.inbox === 'string' ? ctx.inbox : '';
+  const posting = typeof ctx.post === 'function' ? ctx.post : post;
+  if (inbox && await Promise.resolve().then(() => posting(inbox, text)).catch(() => false) === true) return;
+  if (!lead || typeof ctx.tell !== 'function') return;
+  const why = process.platform === 'win32' && inbox && posting === post ? 'Agent Tower does not post into a conversation\'s inbox on Windows'
+    : inbox ? 'its inbox did not take it' : (sent && typeof sent.reason === 'string' && sent.reason.trim()) || 'it could not be delivered';
+  await Promise.resolve(ctx.tell(lead, `- ${name} (${ctx.key}): the message listing the background work that stopped with its old process `
+    + `${p.pid} did not reach it (${clip(why)}). It may not know that work stopped:\n${lines.join('\n')}`)).catch(() => {});
 }
 
 /* A process runs where its window is gone when the extension host it names has no live entry. The engine's own process
@@ -214,11 +261,11 @@ function autoStop(opts = {}) {
         if (not) { log(`supervisors: the old process ${p.pid} of ${c.key} is not stopped here: ${not}`); continue; }
         const r = await outcomeOf(Promise.resolve().then(() => opts.stop(c, p)));
         log(`supervisors: the old process ${p.pid} of ${c.key} ${r.stopped ? 'was stopped' : `was not stopped: ${r.reason}`}`);
-        if (r.stopped) await tellAbout('auto', { key: c.key, title: c.title, proc: p, windows, work: r.work, leadOf: svc.leadOf, tell: svc.tell, send: svc.send });
+        if (r.stopped) await tellAbout('auto', { key: c.key, title: c.title, proc: p, windows, work: r.work, inbox: r.inbox, leadOf: svc.leadOf, tell: svc.tell, send: svc.send });
       }
     } finally { busy = false; }
   }
   return { run };
 }
 
-module.exports = { offer, available, stop, oldOne, windowless, idleWindowless, describe, tellAbout, autoStop, CLAIMS };
+module.exports = { offer, available, stop, oldOne, windowless, idleWindowless, describe, tellAbout, post, autoStop, CLAIMS };

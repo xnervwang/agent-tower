@@ -265,7 +265,14 @@ async function run(t) {
       // The log's thumb at rest.
       const long = (await f.evaluate(longLog, true)) && !!(await until(async () => (await f.evaluate(logAtTop)) || null, 15000, 100));
       await pointerAway(page, f, until);
-      const lt = long ? await logThumb() : null;
+      /* Read with the log at its top all through: the page follows what grew in the log to its foot, and the room just
+         put in it can take it back there after the two frames logAtTop waits for. */
+      const lt = long ? (await until(async () => {
+        const th = await logThumb();
+        if (await f.evaluate(() => document.getElementById('log').scrollTop === 0)) return th;
+        await f.evaluate(logAtTop);
+        return null;
+      }, 15000, 100)) || await logThumb() : null;
       const lr = drawnIn(lt, col.rest);
       check(lr.ok, `(${name}) the log's thumb is drawn in the colour at rest over its ground`, lr.detail);
 

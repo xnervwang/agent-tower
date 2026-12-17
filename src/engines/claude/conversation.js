@@ -129,8 +129,11 @@
  * Bypass permissions is offered, and passed to the program, only while the window's settings allow it
  * (ctx.claudeSettings().allowDangerouslySkipPermissions, as Claude Code's own claudeCode.allowDangerouslySkipPermissions):
  * the program then starts with --allow-dangerously-skip-permissions, without which it refuses the switch. A
- * conversation set to it while that is off starts in the default mode; one switched to it whose program started
- * without the flag starts the program again.
+ * conversation set to it while that is off starts in the default mode. A running program is asked to switch to it
+ * however it was started, as Claude Code's panel asks it; when it refuses, as one started without the flag does, the
+ * mode stays, the conversation says so in the panel's words (BYPASS_REFUSED_LINE), and the mode option says that this
+ * program refused it (`bypassRefused`), so that Shift+Tab goes on from it to the default mode, as the panel's does,
+ * until the program starts again.
  *
  * A message the program keeps waiting while a turn runs is queued, as its command_lifecycle says (`queued`, from a
  * program whose init names lifecycle_idle_v1): a `queue` event lists the ids (uuid) of the messages queued, in the order
@@ -214,6 +217,10 @@ const { createProtocol } = require('./protocol');
    wrapper. */
 const launchKey = (c) => JSON.stringify([String((c && c.program) || '').trim(), Array.isArray(c && c.args) ? c.args : [], (c && c.env) || {}, !!(c && c.wrapper)]);
 const RELAUNCH = 'the program its channel starts changed';
+/* How long a process that is to go (launchChanged) is kept once the work it left running in the background has ended:
+   its program may begin a turn of its own for that end, as Claude Code tells the model that a background command or a
+   subagent ended, and that turn ends first. */
+const RELAUNCH_SETTLE_MS = 5000;
 const { versionOf, startFailure } = require('./program');
 const { userSetting } = require('./choices');
 const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, syntheticOrigin, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
@@ -320,6 +327,8 @@ const LOGGED_LINE = 2000;
 const MODE_NAMES = Object.freeze({
   default: 'Ask before edits', acceptEdits: 'Edit automatically', plan: 'Plan mode', auto: 'Auto mode', dontAsk: 'Don’t ask', bypassPermissions: 'Bypass permissions',
 });
+/* The line Claude Code's panel adds to the conversation when the running program refuses to switch to Bypass permissions. */
+const BYPASS_REFUSED_LINE = 'Couldn’t switch to bypass permissions · if you just allowed it, start a new session';
 
 /*
  * Why `command`, a path, cannot be started: 'does not exist', 'is a folder' or 'is not executable'; '' when it can be,
@@ -669,12 +678,15 @@ function homeShown(folder, { home = os.homedir(), platform = process.platform, r
  *   exitWaitMs       for checks: how long a process stop() stops has to exit before it is killed, else EXIT_WAIT_MS
  *   idleStopMs       for checks: how long the program of a conversation no window shows, with nothing to do, goes on
  *                    before it is stopped (setShown), else IDLE_STOP_MS
+ *   relaunchSettleMs for checks: how long a process that is to go (launchChanged) is kept once its background work has
+ *                    ended, else RELAUNCH_SETTLE_MS
  */
 function createConversation(opts) {
   const { ctx = {}, cwd, now = Date.now, program = async () => '', onChange = () => {} } = opts;
   const spawn = opts.spawn || (typeof ctx.spawn === 'function' ? ctx.spawn : childProcess.spawn);
   const exitWait = opts.exitWaitMs > 0 ? opts.exitWaitMs : EXIT_WAIT_MS;
   const idleStopMs = opts.idleStopMs > 0 ? opts.idleStopMs : IDLE_STOP_MS;
+  const relaunchSettleMs = opts.relaunchSettleMs > 0 ? opts.relaunchSettleMs : RELAUNCH_SETTLE_MS;
   const toldProcess = () => { try { if (typeof opts.onProcess === 'function') opts.onProcess(); } catch (_) { /* the engine's own */ } };
   const env = ctx.env || process.env;
   const channelsOf = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
@@ -699,6 +711,8 @@ function createConversation(opts) {
   let mode = MODES.includes(opts.permissionMode) ? opts.permissionMode : '';
   /* The permission mode the program's init message gives, for runsUnasked() while none was asked for here. */
   let initMode = '';
+  /* Whether the mode the program starts in is still the engine's to decide (holdMode()), until a mode is picked. */
+  let modeHeld = false;
   /* The model and effort the running program applies as its settings stand (get_settings), '' when it has not said:
      what a turn runs with when none was chosen here. */
   let applied = { model: '', effort: '', ultracode: false, ultracodeAvailable: false, switchModelsOnFlag: true };
@@ -732,8 +746,8 @@ function createConversation(opts) {
   const allowBypass = () => {
     try { const s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; return !!(s && s.allowDangerouslySkipPermissions === true); } catch (_) { return false; }
   };
-  /* Whether the program that runs was started allowing Bypass permissions. */
-  let launchedAllowing = false;
+  /* The control channel of the program that refused to switch to Bypass permissions, while that program runs. */
+  let bypassRefusedBy = null;
   let proc = null, proto = null, starting = null, info = null, commands = [];
   /* Whether the process running now is let go for another window that takes the conversation over (handOver()). */
   let handedOver = false;
@@ -869,8 +883,8 @@ function createConversation(opts) {
      its turnEnd; a turn begun here for a message has that message as its `opener`, and is `begun` once the program has
      started on a message of it (ownResult()); `again` is its message while that goes to the next process (resume()). */
   let current = null;
-  /* What started the running process (launchKey), and whether it is to go once its turn ends (launchChanged); and the
-     channel it was started on. */
+  /* What started the running process (launchKey), and whether it is to go once its turn and its background work have
+     ended (launchChanged); and the channel it was started on. */
   let ranLaunch = '';
   let relaunch = false;
   let ranChannel = null;
@@ -1084,13 +1098,15 @@ function createConversation(opts) {
     if (!muted) for (const l of [...listeners]) { try { l(ev); } catch (_) { /* one listener's error does not stop the others */ } }
     if (ev.type === 'userMessage' && linesAfter.length) lineUp();
     if (ev.type === 'turnEnd' && !muted) { try { titleOfTranscript(); } catch (_) { /* the title stays */ } }
-    if (ev.type === 'turnEnd' && !muted && relaunch && !current) { relaunch = false; conv.stop(RELAUNCH); }
+    if (ev.type === 'turnEnd' && !muted && relaunch && !current && !pendingList.length) { relaunch = false; conv.stop(RELAUNCH); }
+    reviewRelaunch();
     reviewIdle();
   };
 
   /* Ends the turn the program was running when it stopped; send() ends a turn whose message never reached the
-     program. */
-  const failTurn = (message) => {
+     program. `ended`, given when the program exited: its exit code or signal, and its error output, which is then the
+     message; an exited error carries the three, as its words alone no longer say how the program ended. */
+  const failTurn = (message, ended = null) => {
     const turnId = mapper.turnId;
     if (!turnId || (current && !current.sent)) return;
     for (const [rid, ask] of pendingAsks) { pendingAsks.delete(rid); emit(ask.settled(ask.isQuestion ? 'cancel' : 'deny')); }
@@ -1102,7 +1118,10 @@ function createConversation(opts) {
     /* The program stopping while a turn runs is said as such (exited), unless what it said names a cause such as
        signing in. */
     const said = errorOf({ result: message });
-    const error = said.kind === 'unavailable' ? { kind: 'exited', message } : said;
+    const how = ended && ended.stderr ? {
+      ...(Number.isInteger(ended.code) ? { exitCode: ended.code } : {}), ...(ended.signal ? { signal: String(ended.signal) } : {}), stderr: ended.stderr,
+    } : {};
+    const error = said.kind === 'unavailable' ? { kind: 'exited', message, ...how } : said;
     emit({ type: 'turnEnd', turnId, reason: aborting ? 'aborted' : 'error', at: now(), ...(aborting ? {} : { error }) });
   };
 
@@ -1386,7 +1405,8 @@ function createConversation(opts) {
   };
 
   const onExit = (code, signal) => {
-    const message = stderrTail() || `Claude Code exited${code !== null && code !== undefined ? ` with code ${code}` : ` on ${signal}`}.`;
+    const tail = stderrTail();
+    const message = tail || `Claude Code exited${code !== null && code !== undefined ? ` with code ${code}` : ` on ${signal}`}.`;
     const pid = proc ? proc.pid : 0;
     proc = null;
     if (proto) proto.close();
@@ -1401,7 +1421,7 @@ function createConversation(opts) {
     for (const e of untaken) e.lost = (e.lost || 0) + 1;
     const c = current;
     const own = c && c.sent && !c.aborting ? untaken.find((e) => e.turn === c) : null;
-    if (own && own.lost < 2 && !disposed && !suspended) { c.sent = false; c.again = own; } else failTurn(message);
+    if (own && own.lost < 2 && !disposed && !suspended) { c.sent = false; c.again = own; } else failTurn(message, { code, signal, stderr: tail });
     for (const ev of mapper.processEnded()) emit(ev);
     /* Told directly: the listeners went with dispose() before the process exited. */
     if (handedOver) {
@@ -1637,6 +1657,7 @@ function createConversation(opts) {
     const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk, settingSources: trust ? trust.sources : '', thinking: thinkingOff ? 'off' : 'on' });
     const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id, ...((trust && trust.env) || {}) } });
     ranLaunch = launchKey(ch);
+    relaunch = false;
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
     /* A program that is not there is said before a start (a spawn given in opts, for checks, starts what it is given). */
     const missing = opts.spawn ? '' : unusable(l.command);
@@ -1652,7 +1673,6 @@ function createConversation(opts) {
     proc = child;
     toldProcess();
     { const f = ownTranscript(); procKnows = f ? sizeOf(f) : -1; }
-    launchedAllowing = bypassOk;
     /* Recorded once the process has its pid, which a runner's child gets only after it started. */
     let recorded = false;
     const record = () => { if (!recorded && opts.processes && Number.isInteger(child.pid)) { recorded = true; opts.processes.started(child.pid, id); } };
@@ -1696,7 +1716,9 @@ function createConversation(opts) {
         const flags = ultracodeWanted === null ? Promise.resolve() : proto.request('apply_flag_settings', { settings: { ultracode: ultracodeWanted ? true : null } }).catch(() => {});
         return flags.then(() => readApplied()).then(() => {
           emit({ type: 'options', options: conv.options() });
-          /* The first list of what it waits for, empty or with the durable timers it keeps. */
+          /* The first list of what it waits for, empty or with the durable timers it keeps, which it took up as it
+             started, before any init message. */
+          mapper.programStarted(id, cwd);
           emit(mapper.pendingNow());
           resolve();
         });
@@ -1763,6 +1785,22 @@ function createConversation(opts) {
   };
   /* Whether a window shows the conversation now, as the conversation host tells it. */
   conv.setShown = (on) => { shown = !!on; reviewIdle(); };
+  /* A process that is to go (launchChanged) while it has work running in the background (its latest `pending` list:
+     a command, a monitor, a subagent, a timer, which would end with it) goes once that list is empty and no turn runs,
+     after relaunchSettleMs for a turn its program may begin for the work that ended; such a turn ends first (the
+     turnEnd in emit()). */
+  let relaunchTimer = null;
+  const relaunchNow = () => relaunch && !disposed && !muted && !!proc && proc !== ending && !current && !pendingList.length;
+  const reviewRelaunch = () => {
+    if (relaunchNow()) {
+      if (relaunchTimer) return;
+      relaunchTimer = setTimeout(() => { relaunchTimer = null; if (relaunchNow()) { relaunch = false; conv.stop(RELAUNCH); } }, relaunchSettleMs);
+      if (relaunchTimer.unref) relaunchTimer.unref();
+    } else if (relaunchTimer) {
+      clearTimeout(relaunchTimer);
+      relaunchTimer = null;
+    }
+  };
 
   conv.start = () => {
     if (proc && !starting && proc !== ending) return Promise.resolve();
@@ -2093,16 +2131,24 @@ function createConversation(opts) {
     /* A folder Claude Code does not trust has its own settings left unread, as its program will not read them. */
     let projectOk = true;
     try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
-    const shown = mode || initMode || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
+    const named = mode || initMode;
+    const shown = named || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
     /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
        mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
-       `unavailable` with the reason its menu gives, and Bypass permissions while the settings allow it. */
+       `unavailable` with the reason its menu gives, and Bypass permissions while the settings allow it, marked
+       `bypassRefused` while the program that runs has refused it. */
     let auto = null;
     try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
     const autoOff = !!auto && (auto.available === 'settings' || auto.available === 'model') && shown !== 'auto';
     const offered = MODES.filter((m) => (m !== 'bypassPermissions' || shown === m || allowBypass()) && (m !== 'dontAsk' || shown === m) && (m !== 'auto' || !autoOff));
+    const refused = !!proto && !proto.closed && bypassRefusedBy === proto;
+    /* `pending` until a mode is picked (the window's initial mode among them) or the program says, and while the engine
+       is still to decide it (holdMode()), as Claude Code's panel shows "Mode" until then: a settings file's mode is
+       the value meanwhile, but the program may run in another (auto mode where the model cannot run it). */
     out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })),
-      ...(autoOff ? { unavailable: [{ value: 'auto', name: MODE_NAMES.auto, reason: auto.unavailable || (auto.available === 'settings' ? 'Turned off in Claude Code settings' : 'Not available for the selected model') }] } : {}) });
+      ...(named && !modeHeld ? {} : { pending: true }),
+      ...(autoOff ? { unavailable: [{ value: 'auto', name: MODE_NAMES.auto, reason: auto.unavailable || (auto.available === 'settings' ? 'Turned off in Claude Code settings' : 'Not available for the selected model') }] } : {}),
+      ...(refused ? { bypassRefused: true } : {}) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
     if (applied.ultracodeAvailable) out.push(toggle('ultracode', ultracodeWanted === null ? applied.ultracode : ultracodeWanted));
     if (now_ && now_.supportsThinkingOff === true) out.push(toggle('thinking', !thinkingOff));
@@ -2141,15 +2187,24 @@ function createConversation(opts) {
     } else if (optionId === 'mode') {
       if (!MODES.includes(value)) throw new Error(`Unknown permission mode: ${value}`);
       if (value === 'bypassPermissions' && !allowBypass()) throw new Error('Bypass permissions is not allowed: turn on the setting that allows it (Allow Dangerously Skip Permissions) first.');
-      if (value === 'bypassPermissions' && proto && !proto.closed && !launchedAllowing) {
-        /* The program was started without the flag: the next message starts it again with it. */
-        if (current) throw new Error('Wait for the turn to end before switching to Bypass permissions.');
-        mode = value;
-        conv.stop('Bypass permissions needs a start that allows it');
-      } else {
-        if (proto && !proto.closed) await proto.request('set_permission_mode', { mode: value });
-        mode = value;
+      let took = true;
+      if (proto && !proto.closed) {
+        const asked = proto;
+        try { await asked.request('set_permission_mode', { mode: value }); } catch (e) {
+          if (value !== 'bypassPermissions') throw e;
+          /* Refused, as by a program started without allowing it: the mode stays, and unless "Switch to bypass
+             permissions?" is on offer the conversation says so, as Claude Code's panel does. */
+          took = false;
+          let offer = null;
+          try { const a = typeof conv.autoMode === 'function' ? conv.autoMode() : null; offer = a && a.bypassSwitch; } catch (_) { offer = null; }
+          if (!offer) {
+            bypassRefusedBy = asked;
+            emit({ type: 'other', kind: 'localCommand', id: `bypass-refused:${crypto.randomUUID()}`, title: BYPASS_REFUSED_LINE, text: BYPASS_REFUSED_LINE, status: 'done', at: now() });
+          }
+        }
       }
+      /* A mode picked ends the engine's hold on it (holdMode()). */
+      if (took) { mode = value; modeHeld = false; }
     } else if (optionId === 'ultracode' || optionId === 'thinking' || optionId === 'switchModelsOnFlag') {
       if (value !== 'on' && value !== 'off') throw new Error(`${SWITCHES[optionId].name} is on or off, not ${value}`);
       const on = value === 'on';
@@ -2187,6 +2242,13 @@ function createConversation(opts) {
 
   /* The permission mode the conversation is in, '' before it is known. */
   conv.permissionMode = () => mode || initMode || '';
+  /* With `on`, the mode option stays pending (options()) while the engine decides which mode the program is to run in
+     once it has started (index.js startInAuto); a mode picked meanwhile ends it. Ended, the options are sent again. */
+  conv.holdMode = (on) => {
+    const was = modeHeld;
+    modeHeld = on === true;
+    if (was && !modeHeld) emit({ type: 'options', options: conv.options() });
+  };
   /* Whether "Switch to bypass permissions?" was answered by switching back (answerBypassSwitch()): it is not asked
      again in this conversation. */
   let switchAnswered = false;
@@ -2196,10 +2258,10 @@ function createConversation(opts) {
    * permissions is chosen while the program started in another mode in place of the one the settings ask for) with one
    * of its choices' ids: bypass_now and bypass_always switch the program back to Bypass permissions and tell it which
    * (answers_bypass_switch_back: for the offer's days, or whenever the settings ask for it); auto, plan and manual
-   * switch to that mode; stay keeps the mode. A program started without allowing Bypass permissions is started again
-   * with it, as setOption() does, and is not told which. Resolves to { outcome, line }: 'applied', 'unchanged' or
-   * 'refused', and what Claude Code's panel says then, which shows as a line of the conversation too. Rejects for an
-   * answer that is not one of the choices.
+   * switch to that mode; stay keeps the mode. A running program is told which however it was started, as the panel
+   * tells it, and one started without allowing Bypass permissions refuses it. Resolves to { outcome, line }:
+   * 'applied', 'unchanged' or 'refused', and what Claude Code's panel says then, which shows as a line of the
+   * conversation too. Rejects for an answer that is not one of the choices.
    */
   conv.answerBypassSwitch = async (answer) => {
     let auto = null;
@@ -2214,7 +2276,7 @@ function createConversation(opts) {
     if (to !== from) {
       try {
         if (back && !allowBypass()) throw new Error('Bypass permissions is not allowed.');
-        if (back && proto && !proto.closed && launchedAllowing) {
+        if (back && proto && !proto.closed) {
           await proto.request('set_permission_mode', { mode: 'bypassPermissions', answers_bypass_switch_back: answer });
           mode = 'bypassPermissions';
         } else await conv.setOption('mode', to);
@@ -2671,12 +2733,13 @@ function createConversation(opts) {
    * The window's channels or Claude Code's process wrapper changed (index.js): a process its channel would now start
    * otherwise (another program, arguments or variables, or through the wrapper or not) is let go once no turn runs, so
    * that the next message starts the program as the settings now say rather than going on in one that, say, cannot sign
-   * in; a turn running now ends first. A conversation that keeps its channel is not moved by channels added, removed or
+   * in; a turn running now ends first, and so does the work it left running in the background, which would end with
+   * the process (reviewRelaunch()). A conversation that keeps its channel is not moved by channels added, removed or
    * reordered around it (channel-pin.js). True when the process is to go.
    */
   conv.launchChanged = () => {
     if (!proc || !ranLaunch || ranLaunch === launchKey(mine())) return false;
-    if (current) { relaunch = true; return true; }
+    if (current || pendingList.length) { relaunch = true; reviewRelaunch(); return true; }
     conv.stop(RELAUNCH);
     return true;
   };
@@ -2755,6 +2818,7 @@ function createConversation(opts) {
     /* A message not written to the program yet is not written: withdrawn while the conversation still has listeners. */
     for (const e of [...unwritten]) withdraw(e, 'unsent');
     relaunch = false;
+    if (relaunchTimer) { clearTimeout(relaunchTimer); relaunchTimer = null; }
     if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
     if (proc && proc !== finishing && proc !== ending) {
       if (turnGoesOn()) { const child = proc; endInput(closedWhy, false); noteLetGo(child, true); } else conv.stop(closedWhy);
@@ -2846,7 +2910,7 @@ function createConversation(opts) {
     queued: [...queuedIds],
     info, applied, appliedName, ranOn, queueKnown, canSendNow, fastState, reply, costHere, costAtStart,
     titled, titleAsks, ideSent, ideCarrier: ideCarrier ? ideCarrier.uuid : '', relaunch: relaunching, goesOnFromRewind,
-    procKnows, known, wrote: [...wrote], launch: ranLaunch, launchedAllowing, started,
+    procKnows, known, wrote: [...wrote], launch: ranLaunch, started,
   });
   /* liveState() `st` taken on, once the output has been read again up to where the host before had read it. */
   const restore = (st) => {
@@ -2899,7 +2963,6 @@ function createConversation(opts) {
     if (Number.isFinite(st.known)) known = Math.max(known, st.known);
     for (const u of Array.isArray(st.wrote) ? st.wrote : []) if (typeof u === 'string') wrote.add(u);
     ranLaunch = str(st.launch);
-    launchedAllowing = st.launchedAllowing === true;
     started = str(st.started, started);
     filed = true;
     if (pendingAsks.size) stillWaiting(); else setStatus(current ? 'working' : 'idle');

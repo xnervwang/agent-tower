@@ -3723,6 +3723,11 @@ button.rewind .codicon {
 .md img.zoomable {
   cursor: zoom-in;
 }
+/* Tab stops on it with the focus ring of the page's other controls (chat.js zoomKeys). */
+.md img.zoomable:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: 1px;
+}
 #imageView {
   position: fixed;
   inset: 0;
@@ -8483,6 +8488,26 @@ body.read-only #welcome {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* An ordinary error's output (chat.js applyExit, `failed`), open 6px under its words as the panel's is, each line a row
+   that goes on under its own start once it is too long for the box. */
+.exit-failed .exit-detail {
+  margin-top: 6px;
+}
+/* On a page at least 400px high an open output reaches 20px further right, under the column of ×, as the panel's does. */
+@media (min-height: 400px) {
+  .exit-detail {
+    margin-right: -20px;
+  }
+}
+/* In a dark theme the output's well is the panel's for an error's output, a little fainter than other wells. */
+body.vscode-dark .exit-detail {
+  --at-well: rgb(0 0 0 / 0.24);
+}
+.exit-line {
+  display: block;
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
 .exit-acts {
   margin-top: 4px;
 }
@@ -9209,6 +9234,18 @@ body .notice.level-error.turn-error.tl > .meta {
 .turn-error .error-way:hover {
   color: var(--at-ink-strong, var(--vscode-foreground));
   background: var(--at-fill-hover);
+}
+/* On a Claude Code or OpenCode page, as the Claude Code panel's new look offers them under the latest reply only: under
+   a failed row other than the latest (.last-fail, chat.js markLines) Copy shows while the pointer or the focus is on
+   the row, keeping its place, and the way on not at all. */
+body:not([data-agent="Codex"]) .turn-error:not(.last-fail) .error-way {
+  display: none;
+}
+body:not([data-agent="Codex"]) .turn-error:not(.last-fail) .error-copy {
+  opacity: 0;
+}
+body:not([data-agent="Codex"]) .turn-error:not(.last-fail):is(:hover, :focus-within) .error-copy {
+  opacity: 1;
 }
 
 /* ---------- the rest of the new look, on every page ---------- */
@@ -10599,6 +10636,10 @@ body[data-agent="Codex"] {
   --cx-accent-fill: var(--cx-green);
   --cx-on-accent: #07210f;
   --cx-accent-hover: color-mix(in srgb, var(--cx-accent-fill) 88%, black);
+  /* The accent the shared rules take for the message box's edge with the focus in it and for focus rings. A dark theme
+     works it out on the root, from the theme's own focus colour, which would leave those blue there; so a Codex page
+     gives it its own here, in every theme (--cx-accent is the theme's focus colour in a high contrast one). */
+  --at-accent: var(--cx-accent);
 }
 body.vscode-light[data-agent="Codex"] {
   --cx-accent: var(--cx-green-deep);

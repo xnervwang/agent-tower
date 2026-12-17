@@ -71,6 +71,12 @@ function readReview() {
   };
 }
 
+/* Whether the Worked line, from `top` to `bottom`, lies between the prompt's box ending at `prompt` and the reply starting
+   at `reply`, to within 0.5px: the page lays them edge to edge, and in a window zoomed out (lib/screen-px.js) the line's
+   bottom and the reply's top it reads come out a rounding error apart, the line's the larger by some millionths. */
+const lineBetween = (prompt, top, bottom, reply) => [prompt, top, bottom, reply].every((n) => typeof n === 'number')
+  && top >= prompt - 0.5 && bottom <= reply + 0.5;
+
 /* The checks on a page `chat` the review was posted to, `where` naming it ("in a tab", "in the side bar"); its look `look`
    and the screen part shown, `part`. */
 async function measure(t, chat, where, look, part) {
@@ -85,7 +91,7 @@ async function measure(t, chat, where, look, part) {
   check(/\d\d:\d\d:\d\d$/.test(rv.time) && rv.timeFirst, `${where}: its time is on its first line, as your message has it`, { time: rv.time, first: rv.timeFirst });
   const w = seen.worked;
   check(/\bcx-worked\b/.test(w.cls) && w.text === 'Worked' && w.chev, `${where}: under it one line, Worked, with a chevron, as a turn’s Worked for is drawn`, w);
-  check(w.top >= rv.bottom && seen.replyTop != null && w.bottom <= seen.replyTop, `${where}: the line lies between the prompt and the review’s reply`, { prompt: rv.bottom, line: [w.top, w.bottom], reply: seen.replyTop });
+  check(lineBetween(rv.bottom, w.top, w.bottom, seen.replyTop), `${where}: the line lies between the prompt and the review’s reply`, { prompt: rv.bottom, line: [w.top, w.bottom], reply: seen.replyTop });
   check(w.expanded === 'false' && seen.work >= 1 && seen.workShown === 0, `${where}: it folds the review’s work away`, { expanded: w.expanded, work: seen.work, shown: seen.workShown });
   /* The pictures are named where they are taken, as the feature list looks for them. */
   const pic = { features: ['codex review prompt'], part,
@@ -157,4 +163,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, viewOf, readReview };
+module.exports = { run, viewOf, readReview, lineBetween };

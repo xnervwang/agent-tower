@@ -21,13 +21,15 @@
  *                 height over .24s, then its hand goes down a cell and back twice, .36s each, starting .36s later
  *   not drawn     in Default High Contrast; under a view of 600px; on a card that takes the room at the top
  *   with motion reduced (VS Code's setting) it shows whole without moving; answered, it goes
- * in Dark 2026 and Light 2026. Lengths within half a pixel, or a screen pixel where the window is zoomed out; colours
- * within one step. The animations are read by seeking them, not by waiting on a clock. The theme and the window's size
+ * in Dark 2026 and Light 2026. Lengths within half a pixel, or a screen pixel where the window is zoomed out, where the
+ * pictures are cut out of a picture of the whole window and the view of 600px is reached by whole screen pixels from
+ * above; colours within one step. The animations are read by seeking them, not by waiting on a clock. The theme and the window's size
  * are put back as they were.
  */
 const pixels = require('../../lib/pixels');
 const SP = require('./screen-px');
 const C = require('./t2-cards');
+const { cutOut } = require('./claude-answer-arrow');
 const { FIGURE } = require('../../../../chat/media/claude-perch.js');
 
 const MESSAGE = '[turn:claude-perch] Run the command, then ask.';
@@ -102,15 +104,16 @@ function toEnd() {
 }
 
 const sameRgb = (a, b, d = 1) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= d);
-/* Each cell of the picture of the stage `img` (`cell` CSS pixels a cell, `scale` image pixels a CSS pixel) read at its
-   middle: 'o' orange, 'e' an eye, '.' anything else, as lines of the figure. */
-function cellsOf(img, cell, scale) {
+/* Each cell of the picture of the stage `img` (`cell` CSS pixels a cell, `scale` image pixels a CSS pixel, the stage's
+   top left `dx` and `dy` CSS pixels in from the picture's) read at its middle: 'o' orange, 'e' an eye, '.' anything
+   else, as lines of the figure. */
+function cellsOf(img, cell, scale, dx = 0, dy = 0) {
   const lines = [];
   for (let y = 0; y < 9; y++) {
     let line = '';
     for (let x = 0; x < 12; x++) {
-      const px = Math.min(img.width - 1, Math.floor((x + 0.5) * cell * scale));
-      const py = Math.min(img.height - 1, Math.floor((y + 0.5) * cell * scale));
+      const px = Math.min(img.width - 1, Math.floor((dx + (x + 0.5) * cell) * scale));
+      const py = Math.min(img.height - 1, Math.floor((dy + (y + 0.5) * cell) * scale));
       const i = (py * img.width + px) * 4;
       const c = [img.data[i], img.data[i + 1], img.data[i + 2]];
       line += sameRgb(c, ORANGE, 20) ? 'o' : sameRgb(c, EYE, 12) ? 'e' : '.';
@@ -131,6 +134,18 @@ async function run(t) {
   const setTheme = (id) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;',
     id === undefined ? null : id);
   const dots = (v) => (PX > 1 ? Math.round(v / PX) : v);
+  /* A picture of the page's element `sel`: in a zoomed-out window a picture of the element alone is taken from
+     somewhere else, and it is cut out of the picture of the whole window, one screen pixel to its pixel
+     (lib/claude-answer-arrow.js). { img, scale, dx, dy }: image pixels to a CSS pixel, the element's top left in it. */
+  const pictureOf = async (sel) => {
+    const at = f.locator(sel);
+    if (PX > 1) {
+      const img = cutOut(pixels.decode(await page.screenshot()), await at.boundingBox(), PX);
+      return { img, scale: 1 / PX, dx: img.dx, dy: img.dy };
+    }
+    const img = pixels.decode(await at.screenshot());
+    return { img, scale: 0, dx: 0, dy: 0 };
+  };
   const sized = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
   let resized = false;
   let changedTheme = false;
@@ -179,8 +194,8 @@ async function run(t) {
         `${w}: the strip it stands on is as wide as the card and 31px high, fading in over 8px into the page's background (${p.bg})`, { strip: p.strip, card: p.card, bg: p.bg });
       check(p.above !== null && under(p.card.top - p.above, 35) && near(p.room, 35), `${w}: the card is 35px under the row above it, the figure's room`, { above: p.above, card: p.card.top, room: p.room });
       check(sameRgb(p.fill, ORANGE) && sameRgb(p.eyes, EYE), `${w}: the figure is in Claude's orange (#d97757), its eyes #20110a`, { fill: p.fill, eyes: p.eyes });
-      const img = pixels.decode(await f.locator('.cc-perch-stage').screenshot());
-      const seen = cellsOf(img, cell, img.width / (12 * cell));
+      const pic = await pictureOf('.cc-perch-stage');
+      const seen = cellsOf(pic.img, cell, pic.scale || pic.img.width / (12 * cell), pic.dx, pic.dy);
       check(seen.join('\n') === figureOf(FIGURE).join('\n'), `${w}: in the picture each cell of the body and the hand is orange, the two eyes dark, the rest neither`,
         { seen, want: figureOf(FIGURE) });
       const look = { features: ['claude-perch'], part: C.EDITOR };
@@ -194,7 +209,7 @@ async function run(t) {
     const hc = await once((v) => !!v.perch && v.theme.includes('vscode-high-contrast'));
     check(!hc.perch.seen && !hc.perch.strip.seen && under(hc.perch.card.top - hc.perch.above, 28),
       'Default High Contrast: the figure and its strip are not drawn, the card 28px under the row above', hc.perch);
-    const hcImg = pixels.decode(await f.locator('.cc-perch').screenshot());
+    const hcImg = (await pictureOf('.cc-perch')).img;
     let orange = 0;
     for (let i = 0; i < hcImg.data.length; i += 4) if (sameRgb([hcImg.data[i], hcImg.data[i + 1], hcImg.data[i + 2]], ORANGE, 20)) orange++;
     check(orange === 0, 'Default High Contrast: no orange in the room over the card', { orange });
@@ -214,7 +229,8 @@ async function run(t) {
     await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1] - (view - 590)) });
     const short = await once((v) => !!v.perch && v.perch.view > 0 && v.perch.view < 600 && v.perch.off === 'view');
     check(short.perch.off === 'view' && !short.perch.seen && near(short.perch.room, 28), `under a view of 600px (${short.perch.view}px) no figure is drawn, its room 28px`, short.perch);
-    await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1] - (view - 600)) });
+    /* A zoomed-out window's height is whole screen pixels: one more of them keeps the view from falling short of 600. */
+    await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1] - (view - 600) + (PX > 1 ? PX : 0)) });
     const tall600 = await once((v) => !!v.perch && v.perch.view >= 600 && !v.perch.off);
     check(!tall600.perch.off && tall600.perch.seen, `on a view of ${tall600.perch.view}px the figure is drawn`, tall600.perch);
     await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) });

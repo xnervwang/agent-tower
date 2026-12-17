@@ -16,6 +16,7 @@
 const common = require('./t3-replies-common');
 const { GAP, DONE } = require('../helper/stand-in-turns/claude-shell-box-gap');
 const { pointerAway } = require('./pointer-away');
+const { widthTo } = require('./editor-room');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -61,19 +62,9 @@ async function run(t) {
   const c = await common.open(t, 'shell-box-gap');
   if (!c) return;
   try {
-    /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it; each
-       time it waits for the page to take its new width. */
-    const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-    const widthNow = () => c.f.evaluate(() => innerWidth).catch(() => 0);
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
-    for (let i = 0; i < 4; i++) {
-      const was = await widthNow();
-      await layout(share);
-      const w = await until(async () => { const n = await widthNow(); return n && (n !== was || Math.abs(n - WIDTH) <= 1) ? n : null; }, 10000, 100) || await widthNow();
-      if (!w || Math.abs(w - WIDTH) <= 1) break;
-      share = Math.min(0.8, Math.max(0.15, share * WIDTH / w));
-    }
+    /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it, once
+       the layout under the page is done (lib/editor-room.js). */
+    await widthTo(t, c.f, WIDTH, { most: 0.8 });
     await c.again();
     await c.send('[turn:claude-shell-box-gap]');
     const ended = await c.ended(DONE);

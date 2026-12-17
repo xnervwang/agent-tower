@@ -149,7 +149,7 @@ function createWindowOpen({ dir = path.join(sharedHome(), OPEN_DIR), windowId, h
     const text = (v) => (typeof v === 'string' ? v : '');
     const by = target.by && typeof target.by === 'object' ? { key: text(target.by.key), title: text(target.by.title) } : { key: '', title: '' };
     return ask('model', { sourceId: target.sourceId, sessionId: target.sessionId, model: text(target.model), effort: text(target.effort), by }, modelMs,
-      (d) => ({ taken: true, outcome: typeof d.outcome === 'string' ? d.outcome : 'failed', reason: reasonIn(d), model: text(d.model),
+      (d) => ({ taken: true, outcome: typeof d.outcome === 'string' ? d.outcome : 'failed', reason: text(d.reason), model: text(d.model),
         effort: text(d.effort), label: text(d.label), from: d.from && typeof d.from === 'object' ? { model: text(d.from.model), effort: text(d.from.effort) } : { model: '', effort: '' } }),
       (gone) => ({ taken: true, outcome: 'failed', reason: gone ? 'this window closed before the window that took the request answered'
         : `the window that took it did not answer within ${Math.round(modelMs / 1000)} seconds; the model may have changed` }));
