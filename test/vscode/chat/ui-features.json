@@ -1301,4 +1301,7 @@
 ,{ "id": "claude-worktree-follow", "what": "The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, as the Claude Code panel follows it: once the turn that entered it ends, the bar at the top reads In worktree and its name, with Open (Open worktree for a screen reader, its tip Open <name> in a new window), for a worktree Claude Code made inside the folder too; a turn that left it takes the bar away",
   "steps": ["claude-worktree-follow"], "looks": ["claude-worktree-follow-01-entered"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-filter-commands", "what": "The / button under a Claude Code page's message box opens the command menu with a Filter commands... field at its top, as the Claude Code panel's new look opens it from its button: the field has the keyboard and the box stays as it was; with nothing typed no Slash commands section and no row lit, a word lights the first row, a slash typed first brings the Slash commands section; Up and Down move the light, Enter and Tab take the lit row, Esc closes the menu and the keyboard goes back to the box; the button looks pressed while the menu is open and pressed again closes it",
+  "steps": ["claude-filter-commands"], "looks": ["claude-filter-commands-01-dark", "claude-filter-commands-02-light", "claude-filter-commands-03-hc"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
