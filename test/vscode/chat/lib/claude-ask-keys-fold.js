@@ -22,6 +22,7 @@
  */
 const common = require('./t3-replies-common');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-three');
+const { pointerAway } = require('./pointer-away');
 
 const CARD = '.question.cc-ask.docked:not(.settled)';
 const [DRINK, SIDES, COLOR] = ASK.questions;
@@ -132,7 +133,7 @@ async function run(t) {
       'folded, the card has no ×, says "Waiting for your answer…" in the quiet ink at 12px beside its fold button, and is 38.4px high', folded);
       check(!!(await when((r) => r.said === 'Waiting for your answer. The message box is back.')), 'a screen reader is told the message box is back', await now());
     }
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     await shot('claude-ask-keys-fold-01-folded-dark', { features: ['claude-ask-keys-fold'], part: EDITOR,
       expect: 'A Claude Code tab in Dark Modern. Right above the message box the question card folded to one thin row: a small blue dot, the headers "Drink", "Sides" (underlined) and "Color", then at the right end "Waiting for your answer…" in grey and the fold arrow. The message box under it has the focus. Not: a × at the right end, the card\'s edge in the focus colour, a question or its answers under the row.' });
     await tab(SIDES.header).focus();

@@ -14,6 +14,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = 'Reply with the single word ready.';
@@ -79,7 +80,7 @@ async function run(t) {
     for (const [name, idOf, kind] of THEMES) {
       await theme(idOf);
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       await f.click('#ring');
       const u = await until(async () => { const y = await f.evaluate(readUsage); return y.open && y.drawn ? y : null; }, 15000, 200);
       if (!check(!!u, `a click on the ring opens Context usage with its count and its bar (${name})`, await f.evaluate(readUsage))) continue;
