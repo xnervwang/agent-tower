@@ -5010,6 +5010,10 @@ async function main() {
        keyboard and filters the list, the box left as it was and the button drawn pressed, in a dark, a light and a high
        contrast theme, with its keys, on the stand-in claude program (lib/claude-filter-commands.js). */
     if (!real && step('claude-filter-commands')) await require('./lib/claude-filter-commands').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The keys the message box hands to a Claude Code question's card over it: the next question after one answered over
+       the box's unchanged draft, Up and Down in the empty box into its answers or to Submit answer, Esc there cancelling
+       it, on the stand-in claude program (lib/claude-ask-over-keys.js). */
+    if (!real && step('claude-ask-over-keys')) await require('./lib/claude-ask-over-keys').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

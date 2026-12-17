@@ -406,6 +406,7 @@ const NEEDS = {
   'claude-retry-note': [],
   'claude-side-head': [],
   'claude-filter-commands': [],
+  'claude-ask-over-keys': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
