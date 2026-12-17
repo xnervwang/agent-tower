@@ -1022,7 +1022,7 @@
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event' } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string,
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event', from?: string, fromSession?: string, agentId?: string,
- *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, held?: true, goal?: true, command?: true } |
+ *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, held?: true, command?: true, goal?: true } |
  *   { type: 'userMessageTaken', messageId: string } |
  *   { type: 'userMessageTaken', clientId: string } |
  *   { type: 'userMessageTime', messageId: string, at: number } |

@@ -67,6 +67,6 @@ test("a call's row counts no lines, the date goes only where the day changes, an
 test('a turn that only compacted, or whose message a hook blocked, has no figures line, on every agent\'s page', () => {
   const only = /function notesOnly\(turn\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(only, /if \(turn == null\) return false;/, 'a Codex page\'s too');
-  assert.match(only, /if \(it\.kind !== 'compaction' && !\(it\.kind === 'other' && it\.otherKind === 'promptBlocked'\)\) return false;/);
+  assert.match(only, /if \(it\.kind !== 'compaction' && !\(it\.kind === 'other' && \(it\.otherKind === 'promptBlocked' \|\| \(it\.otherKind === 'localCommand' && !!it\.noteForm\)\)\)\) return false;/);
   assert.match(PAGE, /entry\.row\.classList\.toggle\('quiet', item\.quiet === true \|\| notesOnly\(item\.turn\)\);/);
 });

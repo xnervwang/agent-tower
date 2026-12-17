@@ -128,7 +128,7 @@ test('with words in the box the / button still opens the commands', () => {
 });
 
 test("the line once the code went back: no time, a dash, or a warning sign and its first words standing out", () => {
-  assert.match(PAGE, /const rewound = NEW_LOOK && item\.otherKind === 'codeRewind';\n\s*entry\.lineTime\.hidden = rewound;\n\s*if \(!rewound\) stampIn\(entry\.lineTime, item\);/);
+  assert.match(PAGE, /const rewound = NEW_LOOK && item\.otherKind === 'codeRewind';[\s\S]{0,900}?entry\.lineTime\.hidden = rewound \|\| noted;\n\s*if \(noted\) \{[^\n]*\}\n\s*else if \(!rewound\) stampIn\(entry\.lineTime, item\);/);
   assert.match(PAGE, /const skipped = \/\^Code rewind completed\/\.exec\(said\);/);
   assert.match(PAGE, /entry\.el\.replaceChildren\(entry\.lineTime, skipped \? icon\('warning'\) : el\('span', 'cr-dash', '–'\), words\);/);
 });

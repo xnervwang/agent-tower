@@ -26,9 +26,9 @@ function rule(selector) {
 }
 
 test("the caret is the panel's: a right-pointing chevron in a 16-unit box, drawn with the text's colour", () => {
-  const fn = PAGE.slice(PAGE.indexOf('function thoughtCaret()'), PAGE.indexOf('function thoughtCaret()') + 800);
-  assert.ok(fn.startsWith('function thoughtCaret()'), 'the page draws it');
-  assert.match(fn, /svg\.setAttribute\('class', 'thought-caret'\);/);
+  const fn = PAGE.slice(PAGE.indexOf("function thoughtCaret(cls = 'thought-caret')"), PAGE.indexOf("function thoughtCaret(cls = 'thought-caret')") + 800);
+  assert.ok(fn.startsWith("function thoughtCaret(cls = 'thought-caret')"), 'the page draws it');
+  assert.match(fn, /svg\.setAttribute\('class', cls\);/, 'of class thought-caret unless another is asked for');
   assert.match(fn, /svg\.setAttribute\('viewBox', '0 0 16 16'\);/);
   assert.match(fn, /svg\.setAttribute\('aria-hidden', 'true'\);/);
   assert.match(fn, /line\.setAttribute\('d', 'M6 4l4 4-4 4'\);/, "the panel's caret's shape, through (6,4), (10,8) and (6,12)");
