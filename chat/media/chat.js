@@ -11536,19 +11536,18 @@
     entry.denyBox.disabled = !open || !!entry.sent;
     if (entry.denyRow) entry.denyRow.hidden = entry.denyBox.hidden;
     /* The new look writes the key that leaves the request at the right of No, where Esc declines it: on a Claude Code
-       or OpenCode page, whose card takes Esc on its answers, and a Claude Code card in its box for other words too
-       (escapeFromDeny()); on a Codex page, whose Esc declines its request as Codex's own does (codex-timeline.js), at
+       or OpenCode page, whose card takes Esc on its answers and in its box for other words too (escapeFromDeny());
+       on a Codex page, whose Esc declines its request as Codex's own does (codex-timeline.js), at
        the right of Codex's Deny. */
     const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny')
       || (AGENT === 'Codex' ? (entry.decide || []).find((b) => b.dataset.decision === 'decline') : null);
     if (no && (NEW_LOOK || AGENT === 'Codex')) no.dataset.esc = 'Esc';
   }
-  /* Esc in the deny box of Claude Code's card, whose No then says "Esc to cancel" (claude-look.css), or on a Claude Code
-     or OpenCode card itself (CESC.cardEscape): as on the Claude Code panel, the request is declined as its No declines
-     it with the box empty, which ends the turn, so that its row says Declined and not Interrupted; the box's words go
-     to the message box instead, on a line of their own after what it holds, with the focus at their end
-     (CESC.escapeWords). An OpenCode card has no box, its agent taking no words with a denial. False on a Codex page,
-     where Esc only leaves the box. */
+  /* Esc in the deny box of a Claude Code or OpenCode card, whose No then says "Esc to cancel" (claude-look.css), or on
+     such a card itself (CESC.cardEscape): as on the Claude Code panel, the request is declined as its No declines it
+     with the box empty, which ends the turn, so that its row says Declined and not Interrupted; the box's words go to
+     the message box instead, on a line of their own after what it holds, with the focus at their end
+     (CESC.escapeWords). False on a Codex page, where Esc only leaves the box. */
   function escapeFromDeny(entry) {
     const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny');
     if (!CESC || !NEW_LOOK || !no || no.dataset.esc !== 'Esc' || !entry.item || entry.item.decision || entry.sent) return false;
@@ -11674,8 +11673,8 @@
       /* Once the second answer went, on a request that offers none or for a changed command (CE.answerKeys), the box
          for what to do instead is 3, and 4 answers nothing. */
       if (entry && entry.denyKey === '3' && (e.key === '3' || e.key === '4')) { if (e.key === '3' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); } return; }
-      /* Claude Code's fourth answer: the box for what to do instead, after the three. */
-      if (entry && AGENT === 'Claude Code' && !entry.choiceKey && e.key === '4' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); return; }
+      /* Claude Code's fourth answer: the box for what to do instead, after the three, on an OpenCode card too. */
+      if (entry && AGENT !== 'Codex' && !entry.choiceKey && e.key === '4' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); return; }
       /* The answer a key names on Claude Code's question card of one question. */
       const ask = entry ? null : dockedAsk();
       const scope = !ask ? null : ask.el.classList.contains('q-one') ? ask.form : ask.el.classList.contains('q-paged') ? ask.form.querySelector('.q-field:not([hidden])') : null;
@@ -14166,15 +14165,15 @@
   /*
    * Stops the turn. OpenCode drops the messages queued behind it, so the user's own queued messages go back into the
    * message box, before the text already there; Claude Code and Codex keep theirs. Those OpenCode held already come
-   * back from the panel, as it withdraws them (userMessageWithdrawn); these are the ones it had not held yet. On
-   * Claude Code's page the words in the deny box of a request left waiting go to the message box, as Esc in that box
-   * gives them (escapeFromDeny()), and as the panel's Stop does.
+   * back from the panel, as it withdraws them (userMessageWithdrawn); these are the ones it had not held yet. On a
+   * Claude Code or OpenCode page the words in the deny box of a request left waiting go to the message box, as Esc in
+   * that box gives them (escapeFromDeny()), and as the panel's Stop does.
    */
   function stopTurn() {
     const mine = AGENT === 'OpenCode' ? queuedNow.filter((q) => !q.supervisor && !q.sender && String(q.text || '').trim()).map((q) => String(q.text).trim()) : [];
-    const asked = RC && NEW_LOOK ? openPermission() : null;
+    const asked = CESC && NEW_LOOK ? openPermission() : null;
     if (asked && !asked.approvalCard && asked.denyBox && !asked.denyBox.hidden && asked.denyBox.value.trim()) {
-      input.value = RC.escapeWords(input.value, asked.denyBox.value);
+      input.value = CESC.escapeWords(input.value, asked.denyBox.value);
       input.dispatchEvent(new Event('input'));
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);

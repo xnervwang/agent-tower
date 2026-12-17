@@ -283,7 +283,7 @@ test('the box\'s rules: "Enter" or "Enter to send" while it has the focus and wo
     "in a high contrast theme the theme's text colour at .7, its selector as heavy as the one it overrides");
   assert.deepEqual(one('body:not(.vscode-high-contrast):not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within)'), { 'border-color': 'var(--cc-control-border)' }, 'lit, its edge in the control border');
   assert.deepEqual(one('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within)'), { 'border-color': 'var(--vscode-focusBorder)' }, 'in the focus colour in a high contrast theme');
-  assert.deepEqual(one('body[data-agent="Claude Code"]:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"]::after'), { content: '"Esc to cancel"' },
-    'on a Claude Code page alone, where the card has the box and Esc in it cancels');
+  assert.deepEqual(one('body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"]::after'), { content: '"Esc to cancel"' },
+    'on a Claude Code or OpenCode page, where the card has the box and Esc in it cancels');
   for (const r of LOOK_RULES.filter((x) => /perm-deny-row/.test(x.selector))) assert.ok(!/^body(?:\.[\w-]+)*(?:\[data-agent="Codex"\]|:not\(\[data-agent="Claude Code"\]\))/.test(r.selector) && r.selector.includes(':not([data-agent="Codex"])'), `${r.selector} leaves a Codex page out`);
 });
