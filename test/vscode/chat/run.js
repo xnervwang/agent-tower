@@ -4701,6 +4701,10 @@ async function main() {
        once it is answered, the next request opened after one answered there, with their views, groups, focus and keys, in
        a dark and a light theme, on the stand-in claude program (lib/claude-card-states.js). */
     if (!real && step('claude-card-states')) await require('./lib/claude-card-states').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The marks of the row under a new Claude Code conversation's message box drawn in lines, the empty send arrow's
+       colour, the box's ground in a light theme and the row's focus ring with the box's edge at rest, in a dark and a
+       light theme, on the stand-in claude program (lib/claude-footer-marks.js). */
+    if (!real && step('claude-footer-marks')) await require('./lib/claude-footer-marks').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
