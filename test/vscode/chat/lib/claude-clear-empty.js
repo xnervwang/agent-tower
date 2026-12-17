@@ -5,12 +5,13 @@
 'use strict';
 /*
  * /clear with words in a Claude Code conversation that has had no reply, for test/vscode/chat/run.js, on the stand-in
- * claude program (helper/claude-stand-in.js) of a channel of agentTower.chat.claude.channels, in Dark Modern and in
- * Light Modern: a new conversation takes the tab's place, none of the words is sent, and its page shows the /clear as
- * your message and under it, in the conversation, only "The text after /clear wasn’t sent.", as the Claude Code panel
- * does when there is no earlier session to tell of (src/host/claude-clear.js, view-model ui.cleared): a note, a short
- * dash and its words at twelve thirteenths of the chat's size on lines half as tall again in the quiet ink, 20px in,
- * with no time; nothing over the message box. The /clear message offers no Fork or rewind. The channel setting, the theme and the
+ * claude program (helper/claude-stand-in.js), set as a channel in agentTower.chat.claude.channels, in Dark Modern and
+ * in Light Modern: a new conversation takes the tab's place, none of the words is sent, and its page shows the /clear
+ * as your message and under it, in the conversation, only "The text after /clear wasn’t sent.", as the Claude Code
+ * panel does when there is no earlier session to tell of (src/host/claude-clear.js, view-model ui.cleared): a note, a
+ * short
+ * dash and its words at 12/13 of the chat's size, with a line height of 1.5, in the quiet ink, 20px in, with no time;
+ * nothing over the message box. The /clear message offers no Fork or rewind. The channel setting, the theme and the
  * tabs are put back.
  */
 const path = require('path');
@@ -78,7 +79,7 @@ async function run(t) {
       check(!!look && look.users.length === 1 && look.users[0] === `/clear ${words}` && look.cmd === '/clear' && look.after,
         `${theme}: over the note the page shows the /clear you typed as your message, its name in the command font`, look);
       check(!!look && near(look.font, look.chat * 12 / 13) && near(look.line, look.font * 1.5) && look.weight === '400' && look.color === look.quiet && look.color !== look.warning && near(look.padLeft, 20) && near(look.padTop, 5),
-        `${theme}: the note's words are ${look ? (look.chat * 12 / 13).toFixed(1) : 12}px on lines half as tall again, weight 400, in the quiet ink, 20px in with 5px over them`, look);
+        `${theme}: the note's words are ${look ? (look.chat * 12 / 13).toFixed(1) : 12}px with a line height of 1.5, weight 400, in the quiet ink, 20px in with 5px over them`, look);
       check(!!look && !!look.dash && near(look.dash.width, 7) && near(look.dash.left, 3) && look.dash.line > 0 && !look.timeShown, `${theme}: a short dash 7px long 3px in is before them, and no time`, look);
       check(!!look && near(look.gap, 14.5), `${theme}: the note starts 14.5px under the box of the /clear message, as the panel's line there`, look && look.gap);
       check(!!look && look.over === '' && !look.menu, `${theme}: nothing over the message box, and the /clear message offers no Fork or rewind`, look);

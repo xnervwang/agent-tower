@@ -6,9 +6,9 @@
 /*
  * The cards over a Claude Code conversation's message box stay on one row, as the Claude Code panel's row of pills
  * (chat/media/chat.css #attachments): two texts an editor command attached, a notebook's cell and a failed test, as the
- * extension posts them to the page ('attachText'), in a row 350px wide, as the panel's box is in a narrow side bar.
- * Both cards sit on the same row; the one that does not fit is narrowed, its name cut short while its icon and its ×
- * keep their size; the row does not wrap. The cards go when the step ends. Lengths within NEAR.
+ * extension posts them to the page ('attachText'), in a 350px row, the width of the panel's box in a narrow side bar.
+ * The one that does not fit is narrowed, its name cut short while its icon and its × keep their size; the row does not
+ * wrap. The cards go when the step ends. Lengths within NEAR.
  */
 const { openClaude, EDITOR } = require('./t4-context');
 
@@ -19,7 +19,8 @@ const CARDS = [
   { name: 'Failed test: test_attach_row_totals_add_up_for_every_region', text: 'AssertionError: 44 != 45\n' },
 ];
 
-/* In the page: the row's box and each card's box, its name's own width and the width it shows, its icon's and its ×'s. */
+/* In the page: the row's box and each card's box, the full and shown widths of its name, and the widths of its icon and
+   ×. */
 function readRow(width) {
   const row = document.getElementById('attachments');
   if (!row) return null;
@@ -59,13 +60,13 @@ async function run(t) {
     if (!check(!!v && v.cards.length === 2, 'claude-attach-row: the two texts an editor command attached are two cards over the box', v)) return;
     const [a, b] = v.cards;
     check(v.wrap === 'nowrap' && Math.abs(a.top - b.top) <= NEAR,
-      `claude-attach-row: in a row ${ROW}px wide both cards sit on one row, as the Claude Code panel's pills`, v);
+      `claude-attach-row: in a row ${ROW}px wide both cards fit side by side, as the Claude Code panel's pills do`, v);
     check(b.right <= v.right - v.padRight + NEAR,
-      'claude-attach-row: the second card ends inside the row rather than running past its edge', { row: v, second: b });
+      'claude-attach-row: the second card ends inside the row', { row: v, second: b });
     check(b.full > b.shown + 1 && b.ellipsis === 'ellipsis',
       'claude-attach-row: the card that does not fit is narrowed, its name cut short with an ellipsis', b);
     check(!!wide && v.cards.every((c, i) => c.icon > 0 && Math.abs(c.icon - wide.cards[i].icon) <= NEAR && Math.abs(c.remove - 24) <= NEAR),
-      'claude-attach-row: each card keeps its file icon as wide as in a wide row, and its 24px × whole', { narrow: v.cards, wide: wide && wide.cards });
+      'claude-attach-row: each card\'s file icon is as wide as in a wide row, and its × stays 24px', { narrow: v.cards, wide: wide && wide.cards });
     await shot('claude-attach-row-01-dark', { features: ['claude-attach-row'], part: EDITOR,
       expect: `A Claude Code chat tab in Dark Modern. Over the message box, on one row in a strip ${ROW}px wide at its left, two grey cards each with a file icon, a name and an ×: "${CARDS[0].name}" and after it "Failed test: test_attach_row…", its name cut short with "…" before its ×. Not: the second card on a row of its own under the first, a card running past the row's right end, an × cut off.` });
   } finally {

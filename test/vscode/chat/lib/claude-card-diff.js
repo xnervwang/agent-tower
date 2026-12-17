@@ -158,7 +158,7 @@ async function run(t) {
     const noted = barShown ? await until(async () => { const c = (await f.evaluate(C.readCards)).cards.find((x) => x.request === w.request); return c && c.version === 'Show Claude’s version' ? c : null; }, 15000, 300) : null;
     check(!!noted, 'one change rejected, the card offers Show Claude’s version', noted);
     if (noted) {
-      /* The note in the panel's look for notes on its card, its button as their buttons. */
+      /* The note drawn as the panel draws notes on its card, its button drawn like theirs. */
       const look = await f.evaluate(() => {
         const note = document.querySelector('#log .permission:not(.settled) .cc-file-note:not(.cc-cut-note)');
         const button = note && note.querySelector('.cc-file-version');
@@ -170,7 +170,7 @@ async function run(t) {
       });
       check(!!look && Math.abs(look.size - look.chat * 12 / 13) <= 0.05 && look.top === '2px' && look.bottom === '2px' && look.buttonSize === look.size
         && look.weight === '500' && look.padding === '6px 6px' && look.border === 'none' && /inset/.test(look.ring) && look.radius === '4px',
-      'the note is at 12/13 of the chat\'s text, 2px over and under it, its button in the same size and a medium weight, 6px in, ringed inside rather than framed', look);
+      'the note is at 12/13 of the chat\'s text, 2px over and under it, its button in the same size and a medium weight, 6px in, ringed inside its edge', look);
     }
     if (noted) await C.tap(f, '#log .permission:not(.settled) .cc-file-version');
     const d5 = noted ? await until(async () => { const d = await diffOf(w.request); return d && d.plain ? d : null; }, 10000, 300) : null;

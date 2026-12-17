@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A Claude Code page's reply's time line at the start of the reply's first line, for test/vscode/chat/run.js on the
+ * The time line of a Claude Code reply at the start of the reply's first line, for test/vscode/chat/run.js on the
  * stand-in claude program (lib/t3-replies-common.js, helper/stand-in-turns/claude-time-line-prefix.js;
  * chat/media/claude-time-line.css), as Claude Code Plus writes its stamp before the first words of a reply, in Dark 2026
  * and Light 2026:
@@ -88,11 +88,11 @@ async function run(t) {
     const ok = (v) => v.theme === theme && v.tag === tag && v.lines && v.lines.length > 0 && v.glyph && ready(v);
     return await until(async () => { const v = await c.f.evaluate(readPrefix); return ok(v) ? v : null; }, 20000, 200) || await c.f.evaluate(readPrefix);
   };
-  /* The first block's first word on the time line's line, 0.7 of the time line's type after its words. */
+  /* The first block's first word sits on the time line's line, 0.7 of the time line's type size after its words. */
   const prefixed = (what, got) => {
     const gap = got.glyph && got.stampEnd !== null ? got.glyph.left - got.stampEnd : null;
     check(!!got.glyph && got.glyph.top < got.stampBottom && got.glyph.bottom > got.stampTop,
-      `${what}: the first word is on the time line's line`, { glyph: got.glyph, stampTop: got.stampTop, stampBottom: got.stampBottom, words: got.words });
+      `${what}: the first word is on the same line as the time line`, { glyph: got.glyph, stampTop: got.stampTop, stampBottom: got.stampBottom, words: got.words });
     check(near(gap, got.size * 0.7), `${what}: the first word is 0.7 of the time line's type after its last figure, as Claude Code Plus leaves after its stamp`,
       { gap, size: got.size, stampEnd: got.stampEnd, glyph: got.glyph });
   };
@@ -125,7 +125,7 @@ async function run(t) {
     check(narrow.lines.length >= 2 && narrow.lines[0].left > narrow.stampEnd && narrow.glyph.top < narrow.stampBottom,
       `${THEMES[0][0]}, a narrow reply: the heading's first line is beside the time line`, narrow);
     check(narrow.lines.length >= 2 && near(narrow.lines[1].left, narrow.mdLeft),
-      `${THEMES[0][0]}, a narrow reply: the heading's second line starts at the column's edge, under the time line, as Claude Code Plus wraps a heading its stamp starts`,
+      `${THEMES[0][0]}, a narrow reply: the heading's second line starts at the column's edge, under the time line, as Claude Code Plus wraps a heading that starts with its stamp`,
       { lines: narrow.lines, mdLeft: narrow.mdLeft, stampEnd: narrow.stampEnd });
     await shot('claude-time-line-prefix-03-narrow-heading-dark', { features: ['claude-time-line-prefix'], part: common.EDITOR,
       expect: `A Claude Code conversation in ${THEMES[0][0]} whose last reply is narrow: its small faded time and figures first, the heading's first word "Spending" after them on that line, and the rest of the heading on the lines under it, starting at the reply's left edge, under the time. Not: the heading's later lines indented to start where the time line ends, a word broken in its middle, or a heading line over the time line.` });

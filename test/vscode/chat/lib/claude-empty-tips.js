@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The line under the wordmark of a new Claude Code conversation's empty page once a message has been sent from a
- * Claude Code page, as the Claude Code panel picks its own (chat/media/claude-empty-tips.js): before the first message
- * "What to do first? …", and a new conversation opened after one has been sent shows one of the panel's tips instead.
- * The keys a tip names are key caps: in the line's colour, 2px under the chat's text size, framed 1px of that colour
- * and 2px at the foot, 6px apart. In Dark Modern. Lengths within NEAR.
+ * The line under the wordmark of a new Claude Code conversation's empty page once a message has been sent from a Claude
+ * Code page, chosen the way the panel picks its own (chat/media/claude-empty-tips.js): before the first message "What
+ * to do first? …", and a new conversation opened after one has been sent shows one of the panel's tips instead. The
+ * keys a tip names are key caps: in the line's colour, 2px under the chat's text size, framed 1px of that colour and
+ * 2px at the foot, 6px apart. In Dark Modern. Lengths within NEAR.
  */
 const { openClaude, EDITOR } = require('./t4-context');
 const TIPS = require('../../../../chat/media/claude-empty-tips.js');
@@ -25,8 +25,8 @@ const SHIFT_TAB = TIPS.TIPS.findIndex((t) => t[0] === 'Press ');
 function readTip({ mode, key, pick, count }) {
   const p = document.querySelector('#welcome .welcome-words > p');
   if (!p) return null;
-  /* A folder with conversations shows Recent sessions in place of the line, as the panel does; the line is shown for
-     the reading while the step runs, and Recent sessions put back with `back`. */
+  /* A folder with conversations shows Recent sessions in place of the line, as the panel does; the step shows the line
+     while it reads it, and `back` puts Recent sessions back. */
   const words = p.parentElement;
   if (mode === 'back') { if (words.dataset.testRecent) { delete words.dataset.testRecent; words.classList.add('has-recent'); } return true; }
   if (words.classList.contains('has-recent')) { words.dataset.testRecent = '1'; words.classList.remove('has-recent'); }
@@ -56,7 +56,7 @@ async function run(t) {
     const r = await first.send('hello from claude-empty-tips');
     check(!!r, 'claude-empty-tips: a message sent from the page gets its reply', r);
     const sent = await first.f.evaluate((k) => localStorage.getItem(k), KEY).catch(() => null);
-    check(sent === 'true', 'claude-empty-tips: sending it marks in the page\'s storage that a message has been sent', sent);
+    check(sent === 'true', 'claude-empty-tips: sending it records in the page\'s storage that a message was sent', sent);
     await first.f.evaluate(readTip, { mode: 'back', key: KEY }).catch(() => {});
     await first.close();
     second = await openClaude(t, { CLAUDE_STAND_IN_PROFILE: 't4-context-models' }, 'claude-empty-tips');

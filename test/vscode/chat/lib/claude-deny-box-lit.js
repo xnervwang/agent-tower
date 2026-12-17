@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The box for other words on Claude Code's request card once it has the focus or holds words, as the Claude Code panel's
- * new look treats it (media/claude-request-card.js, media/chat.js, media/claude-look.css), for test/vscode/chat/run.js on
- * the stand-in claude program (helper/stand-in-turns/claude-deny-box-lit.js), in Dark Modern, Light Modern and Default
- * High Contrast:
+ * The box for another answer on Claude Code's request card, once it has the focus or holds words, as the Claude Code
+ * panel's new look treats it (media/claude-request-card.js, media/chat.js, media/claude-look.css), for
+ * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-deny-box-lit.js), in Dark
+ * Modern, Light Modern and Default High Contrast:
  *   lit     the focus on the second answer lights it; the focus in the box, empty or holding words, lights the box and
  *           none of the three answers. Holding words, the box shows "Enter" at its right, or "Enter to send" on a page
  *           wider than 35em, in the quiet ink at .85 of the words, 7px in and 4px up, its words kept clear of it, and No
@@ -198,7 +198,7 @@ async function run(t) {
         await c.f.locator(YES).first().hover();
         const hovered = await until(async () => { const p = await paint(); return p.over ? p : null; }, 5000, 100);
         check(!!hovered && still.lit && !still.over && hovered.bg === still.bg && hovered.ring === still.ring,
-          `${name}: the pointer over the lit Yes leaves its fill and its ring as they are`, { still, hovered });
+          `${name}: with the pointer over it, the lit Yes keeps its fill and its ring`, { still, hovered });
         if (name === 'dark') {
           await shot('claude-deny-box-lit-04-lit-hover-dark', { features: ['claude-lit-hover'], part: EDITOR,
             expect: 'A Claude Code chat tab in Dark Modern, its request card for getDiagnostics: the pointer over "1 Yes", which is filled blue with a thin brighter blue ring inside its edge, the same blue as without the pointer. Not: Yes a lighter or darker blue under the pointer, or its ring gone.' });

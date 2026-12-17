@@ -25,8 +25,8 @@ const WIDTH = 541;
 
 /* In the page: the open card's fold button and whether the card is folded, and the Bash row named `what` (its
    description, as its head says it; a shut row has no command written in its box yet): whether it is open, its
-   command's --rows, the rows it shows (each row's text, from the characters drawn inside the box), its
-   line height, and the buttons under it that show. */
+   command's --rows, the rows it shows (the text of each, read from the characters drawn inside the box), its line
+   height, and the buttons under it that show. */
 function readRow(what) {
   const card = document.querySelector('.permission:not(.settled)');
   const fold = card && card.querySelector('button.perm-fold');
@@ -81,7 +81,7 @@ async function run(t) {
 
     // CL1. The card asks; the row of its command is shut.
     const asked = await until(async () => { const x = await read(); return x && x.card && x.fold === 'Collapse' && x.row ? x : null; }, 30000, 200) || await read();
-    if (!check(!!asked && asked.card && asked.row && asked.shell && asked.waiting && !asked.open, 'the Bash command asks with its card, its row shut while the card is open', asked)) return;
+    if (!check(!!asked && asked.card && asked.row && asked.shell && asked.waiting && !asked.open, 'the Bash command asks for permission with its card, its row shut while the card is open', asked)) return;
 
     // CL2. The card folded to its title: the row shows the command again, held to one row with Show more under it.
     await C.tap(f, '.permission:not(.settled) button.perm-fold');
@@ -94,7 +94,7 @@ async function run(t) {
         expect: 'A Claude Code chat tab in a dark theme about 541 pixels wide: the row "Bash Print two test lines" with its box of one row "$ python3 -c" ending in "…", under it "Show more" with a small down caret and "Open in editor" at the right; at the bottom the card folded to its title "Allow this bash command?". Not: the command on four rows or more, the row shut with no box, the card open.' });
     }
 
-    // CL3. Show more shows all of it.
+    // CL3. Show more shows the whole command.
     await C.tap(f, '#log .tool.cc-shell .cmd-foot button.cmd-more:not(.cmd-less)');
     const all = await until(async () => { const x = await read(); return x && x.rows && x.rows.length > 1 && x.buttons.includes('Show less') ? x : null; }, 10000, 100) || await read();
     check(!!all && all.rows.length > 1 && all.rows.join('') === CMD, 'Show more shows all of the command\'s rows, under Show less', all);

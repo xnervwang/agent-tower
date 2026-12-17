@@ -4,15 +4,14 @@
 
 'use strict';
 /*
- * A message a UserPromptSubmit hook blocked, drawn on a Claude Code page as the Claude Code panel's new look draws it,
+ * A message a UserPromptSubmit hook blocked, drawn on a Claude Code page as in the Claude Code panel's new look,
  * for test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-hook-blocked.js;
  * media/chat.js, chat.css): three lines, the title "A hook blocked the prompt:" in the strong ink at weight 500, the
  * hook's reason on a line of its own under it in the chat's ink, and the hook's event and script under that in the
- * quiet ink at the chat's size, the three starting at the same left; its warning sign in the panel's warning colour,
- * 15px across on the title's line, the title 21px from the sign's left and 6px after it.
- * In Dark Modern, Light Modern and Default High Contrast. Each colour is the one the page's own variable resolves to in
- * the line, compared a channel off by one at most; each length within half a pixel. The theme, the channels and the tab
- * are put back as they were.
+ * quiet ink at the chat's size, all three left-aligned; its warning sign in the panel's warning colour, 15px across on
+ * the title's line, the title 21px from the sign's left and 6px after it. In Dark Modern, Light Modern and Default High
+ * Contrast. Each colour is the one the page's own variable resolves to in the line, within one per channel; each length
+ * within half a pixel. The theme, the channels and the tab are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');

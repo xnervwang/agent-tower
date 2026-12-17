@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * A Claude Code reply's link mark, code in a line, code block words, wide table, first paragraph, images that cannot
- * be shown and the hover of its Copy, as the Claude Code panel's new look draws them (media/claude-reply-body.css,
+ * A Claude Code reply's link mark, inline code, code block text, wide table, first paragraph, images that cannot be
+ * shown and the hover of its Copy, as in the Claude Code panel's new look (media/claude-reply-body.css,
  * media/claude-reply-tail.css, src/host/reply-images.js), for test/vscode/chat/run.js on the stand-in claude program
  * (the turn of helper/stand-in-turns/claude-reply-text.js), in Dark Modern, Light Modern, Default High Contrast and
  * Default High Contrast Light:
@@ -97,7 +97,7 @@ async function run(t) {
   const c = await common.open(t, 'body');
   if (!c) return;
   const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
-  /* The look's picture, its name written out for each theme. */
+  /* The screenshot, its name spelled out for each theme. */
   const take = (key, opts) => (key === 'dark' ? shot('claude-reply-text-dark', opts)
     : key === 'light' ? shot('claude-reply-text-light', opts) : key === 'hc' ? shot('claude-reply-text-hc', opts) : shot('claude-reply-text-hcl', opts));
   try {
@@ -119,8 +119,8 @@ async function run(t) {
       }
       check(!!r.link && !/codicon/.test(r.link.font) && /svg/.test(r.link.mask) && r.link.pad === '12px' && r.link.ml === '2px' && r.link.mr === '1px',
         `${name}: a web link ends in the panel's arrow out of a box, a 12px mask 2px after the word, not a codicon`, r.link);
-      check(!!r.code && r.code.space === 'pre-wrap', `${name}: code in a line keeps its spaces`, r.code);
-      if (r.hc) check(!!r.code && r.code.color === r.codeWant.color && r.code.fill === r.codeWant.fill, `${name}: code in a line has the theme's preformatted colours (${r.code && r.code.color} on ${r.code && r.code.fill})`, { code: r.code, want: r.codeWant });
+      check(!!r.code && r.code.space === 'pre-wrap', `${name}: inline code keeps its spaces`, r.code);
+      if (r.hc) check(!!r.code && r.code.color === r.codeWant.color && r.code.fill === r.codeWant.fill, `${name}: inline code has the theme's preformatted colours (${r.code && r.code.color} on ${r.code && r.code.fill})`, { code: r.code, want: r.codeWant });
       check(r.pre === r.primary, `${name}: a code block's plain words are in the panel's text colour (${r.pre})`, { pre: r.pre, primary: r.primary });
       check(!!r.table && r.table.more && /36px/.test(r.table.mask), `${name}: a table wider than the reply fades over 36px at its right`, r.table);
       check(r.firstWords === 'BODY-FIRST' && near(r.firstWidth, r.mdWidth - 20), `${name}: the first paragraph is 20px narrower than the reply (${r.firstWidth && r.firstWidth.toFixed(1)} of ${r.mdWidth.toFixed(1)})`, { first: r.firstWidth, md: r.mdWidth });
@@ -138,7 +138,7 @@ async function run(t) {
         expect: `A Claude Code chat tab in ${name} with one reply, the pointer on its Copy button: a first paragraph starting "BODY-FIRST" over two or more lines; "See the docs and run inline code in it." with "the docs" in the link colour followed by a small arrow out of a rounded box, and "inline code" in a small rounded fill${key === 'hcl' ? ' of dark blue with white letters' : ''}; a wide table in a rounded box, its right side fading out; a code block with "plain words in a block"; three dashed boxes saying "The file is not a PNG, JPEG, GIF, WebP or SVG image.", "The file is 9.0 MB; images up to 8 MB are shown." and "This is not a PNG, JPEG, GIF, WebP or SVG image file.", each with its path under the words; then "${LAST_LINE}" and under it Copy (two rounded squares, the front one at the top left) with a faint fill${key === 'hc' || key === 'hcl' ? ' and a dashed frame' : ''}, and Bookmark. Not: the words "over the 8 MB limit" or "does not end in", a square codicon arrow, a red error card.` });
       await pointerAway(t.page, c.f, t.until);
     }
-    /* The page narrowed beside an empty group, laid out once the layout under it is done (lib/editor-room.js). */
+    /* The page narrowed beside an empty group, read once the layout under it settles (lib/editor-room.js). */
     await theme('Default Dark Modern');
     await t.until(async () => (await c.f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
     const w = (await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), NARROW, { most: 0.8 })).width;
@@ -146,7 +146,7 @@ async function run(t) {
     check(Math.abs(w - NARROW) <= 1, `the chat's page is ${NARROW} pixels wide`, w);
     await c.f.evaluate(() => { const x = [...document.querySelectorAll('#log .msg.reply')].pop(); if (x) x.scrollIntoView({ block: 'end' }); });
     const a = await c.f.evaluate(readActs);
-    check(actsAre(a, 20, 3), `${NARROW} pixels wide: Copy and Bookmark under the reply are 20px wide, the row 3px left of the words, as under the panel's 380px size step`, a);
+    check(actsAre(a, 20, 3), `${NARROW} pixels wide: Copy and Bookmark under the reply are 20px wide, the row 3px left of the words, as under the panel's 380px breakpoint`, a);
     await shot('claude-reply-text-narrow', { features: ['claude-reply-text'], part: common.EDITOR,
       expect: `The Claude Code chat about ${NARROW} pixels wide in Default Dark Modern beside an empty group, the end of the reply in sight: "${LAST_LINE}" and under it Copy (two rounded squares) and Bookmark close together, Copy's left edge a little left of the words. Not: the two buttons as far apart as on the wide page, a scrollbar under the log.` });
   } finally {

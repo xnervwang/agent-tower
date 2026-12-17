@@ -47,7 +47,7 @@ function readRow(labelInk) {
   const select = document.getElementById('mode');
   if (!pick || !select || !pick.getClientRects().length) return null;
   const box = (e) => { if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return { x: r.left, right: r.right, w: r.width }; };
-  /* A colour resolved where the send button is, so that it sees the box's variables. */
+  /* Resolves a colour in an element placed where the send button is, so that the box's variables apply to it. */
   const ink = (value) => { const p = document.createElement('span'); p.style.color = value; tools.append(p); const c = getComputedStyle(p).color; p.remove(); return rgba(c); };
   const icon = pick.firstElementChild;
   const s = getComputedStyle(select);
@@ -112,13 +112,13 @@ async function run(t) {
       await setMode('plan');
       const p = await read((r) => r.clMode === 'plan' && !!r.room);
       check(!!p && near(p.words.w, p.auto) && near(p.pick.w, 5 + 16 + 4 + p.auto + 6) && /^calc\([\d.]+ \* 1em\)$/.test(p.room),
-        `${name}: in plan mode the words take the room "Auto" takes (${p ? round(p.auto) : '?'}px), the button as wide as in auto mode`, p && at(p, { wordsWidth: round(p.words.w), auto: round(p.auto), room: p.room }));
+        `${name}: in plan mode the words take as much room as "Auto" (${p ? round(p.auto) : '?'}px), the button as wide as in auto mode`, p && at(p, { wordsWidth: round(p.words.w), auto: round(p.auto), room: p.room }));
       if (name === 'dark') {
         await shot('claude-mode-pill-01-plan-dark', { features: ['mode button'], part: '#workbench\\.parts\\.editor',
           expect: 'An empty Claude Code chat tab in Dark Modern. At the right end of the row under the message box the mode button reads "Plan" after a page icon with a bar down its left side, in the light text colour, a small gap after the word before the button ends, then the send button. Not: the word cut short, or a grey word.' });
       }
 
-      // Bypass permissions: nothing to send, then words to send.
+      // Bypass permissions: with the box empty, then with words to send.
       await setMode('bypassPermissions');
       await c.fill('#input', '');
       const b = await read((r) => r.mode === 'bypassPermissions' && r.send.empty && !!r.icon && r.icon.mode === 'bypassPermissions');

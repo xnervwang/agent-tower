@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * What a Claude Code reply is drawn in beyond its markdown, as the Claude Code panel's new look draws it, for
- * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-reply-body.js, with its profile):
+ * How a Claude Code reply is drawn beyond its markdown, as in the Claude Code panel's new look, for
+ * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-reply-body.js, with its
+ * profile):
  *   selected words   a reply's selected words, and the message box's, in the colours the panel works out from the
  *                    theme (media/claude-page-inks.css), in Dark Modern, Light Modern and Default High Contrast;
  *   links            in Monokai, whose editor ground is a middling dark one, a reply's link and the page's link
  *                    colour lifted once: the theme's link colour mixed half and half with the white the ground's
- *                    lightness gives, its see-through doubled; in Dark Modern, too dark for a lift, the theme's own;
+ *                    lightness gives, with its alpha doubled; in Dark Modern, too dark for a lift, the theme's own;
  *   time line        a reply's first word where it is in the same reply with its time line put at the start of its
  *                    first paragraph as a box of the same lines, as Claude Code Plus puts it: as far under the reply's
  *                    top with the time line on one line and wrapped, and 0.7 of the stamp's type after it on one line;
@@ -77,7 +78,7 @@ function readLinks() {
   probe.remove();
   const theme = getComputedStyle(document.documentElement).getPropertyValue('--vscode-textLink-foreground').trim();
   const ground = paintIn(getComputedStyle(document.body).backgroundColor);
-  /* The ground's lightness in Oklab, and the white the panel lifts a middling dark one with. */
+  /* The ground's lightness in Oklab, and the white the panel mixes into a middling dark ground to lift it. */
   const lin = (c) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   const [r, g, b] = ground.slice(0, 3).map(lin);
   const L = 0.2104542553 * Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) + 0.7936177850 * Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
@@ -133,9 +134,9 @@ function readTimeLine([first, width]) {
   return out;
 }
 
-/* In the page: the last two replies of turns that were stopped, each with its Copy and Bookmark row, the room the page
-   gives it, whether its buttons show, the row's height and margins, and where the row after it starts under the
-   reply's words. */
+/* In the page: the last two replies of stopped turns: for each, its Copy and Bookmark row, the room the page gives the
+   row, whether its buttons show, the row's height and margins, and where the next row starts under the reply's
+   words. */
 function readStopped(words) {
   const log = document.getElementById('log');
   return [...log.querySelectorAll(':scope > .msg.reply')].filter((r) => r.textContent.includes(words)).slice(-2).map((r) => {
@@ -201,11 +202,11 @@ async function run(t) {
       await c.f.fill('#input', '');
     }
 
-    // RB2. Links: lifted once on a middling dark ground, the theme's own on a darker one.
+    // RB2. Links: lifted once on a middling dark ground, and in the theme's own colour on a darker one.
     for (const name of ['Monokai', 'Default Dark Modern']) {
       check(await wear(name), `${name}: the page wears the theme`);
       const l = await c.f.evaluate(readLinks);
-      if (name === 'Monokai') check(l.lift > 0.05, 'Monokai: its editor ground is a middling dark one the panel lifts its links on', l);
+      if (name === 'Monokai') check(l.lift > 0.05, 'Monokai: its editor ground is middling dark, so the panel lifts its links on it', l);
       else check(l.lift === 0, 'Dark Modern: its editor ground is too dark for a lift', l);
       check(!!l.link && same(l.link, l.want), `${name}: a reply's link is in the theme's link colour lifted once by the ground's white`, l);
       check(same(l.page, l.want), `${name}: the page's link colour, which its other links are drawn in, is the same`, l);
@@ -231,7 +232,7 @@ async function run(t) {
     }
     check(!!wrapped, 'the time line wraps on a narrow log', wrapped);
 
-    // RB4. A turn stopped while its reply was written, twice.
+    // RB4. Twice, a turn is stopped while its reply is being written.
     for (const round of [1, 2]) {
       const before = await c.f.evaluate(() => document.querySelectorAll('#log .interrupted-row').length);
       await c.send('[turn:claude-reply-body] stop');

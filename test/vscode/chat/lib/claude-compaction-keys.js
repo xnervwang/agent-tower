@@ -9,9 +9,9 @@
  * Tab from the page's title reaches the line, which is a button whose aria-expanded says whether its summary is open;
  * focused from the keyboard it has the page's focus ring 1px outside it with 4px corners round the whole line and its
  * two wavy lines; Enter opens the summary and Space closes it. In Dark Modern, Light Modern and Default High Contrast,
- * the ring's colour the one the page's --at-accent resolves to, compared a channel off by one at most, its width 1px
- * (2px in high contrast). The step gives the page a finished compaction (api.test.dispatchTo); the theme is put back
- * and the conversation closed.
+ * the ring's colour is what the page's --at-accent resolves to, within one per channel, and its width is 1px (2px in
+ * high contrast). The step gives the page a finished compaction (api.test.dispatchTo); the theme is put back and the
+ * conversation closed.
  */
 const { open } = require('./t6-asks-claude');
 
@@ -57,8 +57,8 @@ async function run(t) {
     await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'compaction', status: 'completed', trigger: 'manual', preTokens: 21000, summary: SUMMARY } });
     const first = await until(() => c.evaluate(readLine), 15000, 200);
     if (!check(!!first, 'the finished compaction shows its line with its summary to open')) return;
-    check(first.role === 'button' && first.tabIndex === 0 && first.expanded === 'false', 'the line is a button that takes the focus, its summary said to be shut', first);
-    /* Tab from the page's title, the first thing of the page that takes the focus, until the line has it. */
+    check(first.role === 'button' && first.tabIndex === 0 && first.expanded === 'false', 'the line is a button that takes the focus, its summary marked collapsed (aria-expanded)', first);
+    /* Presses Tab from the page's title, the page's first focusable element, until the line has the focus. */
     await c.evaluate(() => { const h = document.querySelector('#pageHead .page-title button, #pageHead .title-text, #pageHead button'); if (h) h.focus(); });
     let reached = null;
     for (let i = 0; i < 30 && !reached; i++) {
@@ -87,7 +87,7 @@ async function run(t) {
     await theme('Default Dark Modern');
     await page.keyboard.press('Enter');
     const opened = await until(async () => { const x = await c.evaluate(readLine); return x && x.open && x.openClass && x.expanded === 'true' ? x : null; }, 5000, 100);
-    check(!!opened && opened.expanded === 'true' && opened.focused, 'Enter on the line opens its summary, said to be open, the focus kept on the line', opened || await c.evaluate(readLine));
+    check(!!opened && opened.expanded === 'true' && opened.focused, 'Enter on the line opens its summary, marked expanded, the focus kept on the line', opened || await c.evaluate(readLine));
     check(await c.evaluate((w) => document.querySelector('#log .compaction-summary .md').textContent.includes(w), SUMMARY.slice(0, 30)), 'the summary\'s words show under the line');
     await page.keyboard.press(' ');
     const shut = await until(async () => { const x = await c.evaluate(readLine); return x && !x.open && !x.openClass && x.expanded === 'false' ? x : null; }, 5000, 100);

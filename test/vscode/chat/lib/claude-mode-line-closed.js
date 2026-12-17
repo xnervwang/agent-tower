@@ -63,7 +63,7 @@ function readStore({ keys, clear }) {
   return out;
 }
 
-/* In the page: the keys holding `values` again, removed where a value is null. */
+/* In the page: puts `values` back into the keys, removing a key whose value is null. */
 function putStore(values) {
   for (const [k, v] of Object.entries(values)) {
     if (v === null) localStorage.removeItem(k);

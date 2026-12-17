@@ -4,16 +4,17 @@
 
 'use strict';
 /*
- * Command outputs on a Claude Code page that the Claude Code panel's new look draws in ways of their own, for
+ * Command outputs that the Claude Code panel's new look draws each in its own way, on a Claude Code page, for
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-call-outputs.js;
  * chat/media/claude-out-hints.js, claude-out-hints.css), in Dark Modern, in an editor tab:
  *   OC1 a git add and commit that first warns of five files' line endings: one line over the rest, "5 line ending
- *       warnings" at the box's left where the box's first line is, 2px lower than a first line of output (1.5px either
- *       way, as the button's font sits in it), its next line 20.5px under the top of a first line, Open in
- *       editor at its right, the commit's two lines under it; pressed, it reads Show less over the five warnings and
- *       the commit's lines, and pressed again folds them.
+ *       warnings" at the left of the box's first line, 2px lower than a first line of output (1.5px either way, as the
+ *       button's font sits in it), its next line 20.5px under the top of a first line, Open in editor at its right, the
+ *       commit's two lines under it; pressed, it reads Show less over the five warnings and the commit's lines, and
+ *       pressed again folds them.
  *   OC2 git status of fourteen lines: seven of git's own lines show, its advice and blank lines among them left out,
- *       over "7 more lines", a tab two characters wide; pressed, all fourteen show, the tab as wide.
+ *       over "7 more lines", a tab two characters wide; when it is pressed, all fourteen lines show and the tab stays
+ *       two characters wide.
  *   OC3 git diff of one hunk: its first line, then "4 more lines" 17.6px under it (1.5px either way) with Open in
  *       editor at its right, then the hunk from 36.1px under the first line, a line each 16.575px, the lines about
  *       the file in the quiet ink; a line of the hunk from one edge of the box to the other, its sign 3 characters
@@ -37,8 +38,8 @@ const path = require('path');
 const EDITOR = '#workbench\\.parts\\.editor';
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 
-/* In the page: the turn's four command rows, each box's lines in sight with their tops from the box's top, the line of
-   warnings and the box's foot. Null until the four are drawn and the turn has ended. */
+/* In the page: the turn's four command rows, for each box the lines in sight and how far their tops are from the box's
+   top, the line of warnings and the box's foot. Null until the four are drawn and the turn has ended. */
 function readOutputs() {
   const rows = [...document.querySelectorAll('#log .tool.cc-shell')].filter((r) => r.getClientRects().length);
   if (rows.length < 4 || document.body.dataset.status !== 'idle') return null;
@@ -71,8 +72,8 @@ function readOutputs() {
   });
 }
 
-/* In the page: the diff's box (the third of the turn's rows), its lines in sight with their kinds, tops from the
-   top of the first, their edges, their fill and their sign's colour, its count and the buttons in sight. */
+/* In the page: the diff's box (the third of the turn's rows), the lines in sight with their kinds, their tops from the
+   first line's top, and their edges, fill and sign colour; the box's count and the buttons in sight. */
 function readDiff() {
   const row = [...document.querySelectorAll('#log .tool.cc-shell')].filter((r) => r.getClientRects().length).slice(-4)[2];
   if (!row) return null;
@@ -197,7 +198,7 @@ async function run(t) {
     check(tab === 2, 'its tab is two characters wide', tab);
     await f.evaluate(() => [...document.querySelectorAll('#log .tool.cc-shell')][1].querySelector('.out-foot .out-more').click());
     const all = await until(async () => { const x = await f.evaluate(readOutputs); return x && x[1].lines.length === 14 ? x[1] : null; }, 5000, 100);
-    check(!!all, 'pressed, all fourteen of its lines show', all && all.lines);
+    check(!!all, 'once it is pressed, all fourteen of its lines show', all && all.lines);
     const tabAll = await f.evaluate(statusTab);
     check(tabAll === 2, 'its tab as wide once it shows them all', tabAll);
     // OC3. The diff.

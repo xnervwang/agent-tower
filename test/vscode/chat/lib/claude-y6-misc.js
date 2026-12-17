@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A few things of a Claude Code page as the Claude Code panel's new look has them, for test/vscode/chat/run.js, on the
+ * A few parts of a Claude Code page, as in the Claude Code panel's new look, for test/vscode/chat/run.js, on the
  * stand-in claude program (helper/claude-stand-in.js) of a channel of agentTower.chat.claude.channels:
  *   /reset lights Clear session; /copy is described "Copy the last response to clipboard (/copy 2 for the one before)";
  *   a table of long snake_case words, once the page's word breaks are in it, is no wider than the reply (media/
@@ -125,11 +125,11 @@ async function run(t) {
     const next = await until(async () => { const x = ((await k.tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
     const nf = next ? await until(() => k.pageOf(next), 30000) : null;
     if (next) ids.push(next);
-    /* The /clear and its note in the new page's conversation (view-model ui.cleared): the message, then the note. */
+    /* The /clear message and its note in the new page's conversation (view-model ui.cleared), in that order. */
     const cleared = () => { const n = document.querySelector('#log .notice.cleared-note'); const u = document.querySelector('#log .msg.user .bubble');
       return { note: n ? (n.querySelector('.notice-text') || n).textContent : '', message: u ? u.textContent : '', over: (document.getElementById('note') || {}).hidden === false ? document.getElementById('note').textContent : '' }; };
     const said = nf ? await until(async () => { const x = await nf.evaluate(cleared); return x.note === NOTE ? x : null; }, 15000) : null;
-    check(!!said && said.message === '/clear hello there' && !said.over, `/clear hello there opens a new conversation in the tab's place whose page shows the /clear as your message and under it "${NOTE}"`, nf ? await nf.evaluate(cleared) : next);
+    check(!!said && said.message === '/clear hello there' && !said.over, `/clear hello there opens a new conversation in the tab's place, and its page shows the /clear as your message and under it "${NOTE}"`, nf ? await nf.evaluate(cleared) : next);
     check(!sentIn(log).some((m) => /hello there/.test(JSON.stringify(m))), 'and the words after /clear are not sent to the program', sentIn(log));
     if (said) {
       await shot('claude-y6-misc-03-clear-words', { features: ['claude-y6-misc'], part: EDITOR,

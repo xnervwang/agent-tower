@@ -6,22 +6,22 @@
 /*
  * The keyboard's focus on a Claude Code page's call rows, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t3-replies-common.js, helper/stand-in-turns/claude-call-focus.js; chat/media/claude-row-look.css,
- * claude-file-name-link.css), as the Claude Code panel's new look rings what takes it, in Dark 2026 and Light 2026,
- * each ring compared with the page's focus ring (--at-focus-outline) as the theme's variables give it:
+ * claude-file-name-link.css), with the ring the Claude Code panel's new look draws round whatever has the keyboard's
+ * focus, in Dark 2026 and Light 2026, each ring compared with the page's focus ring (--at-focus-outline) as the theme's
+ * variables give it:
  *   an MCP row's head       the page's ring 1px outside it with 6px corners, not the browser's own ring
- *   No problems reported    the page's ring 4px past its words at either side, at least 24px high, 6px corners, the
- *                           words keeping their quiet ink; the browser's own ring gone
+ *   No problems reported the page's ring 4px past its words at either side, at least 24px high, 6px corners, its words
+ *   still in the quiet ink; the browser's own ring gone
  *   a Read's file name      the link reaching 2px past its words at either side, the words where they were
  *   an open MCP row's Request
  *                           its words keeping their quiet ink, underlined
  *   an Edit's count that folds its box
  *                           the row's Open diff not shown, with the pointer away from the row
- * and an Edit row's Open diff drawn with the panel's own icon; then, as the panel lays them out (claude-call-box.css), the
- * editor's problems' row that lists a problem, 200px wide, its head no higher than its wrapped words with the arrow at
- * the end of its first line, and its problem breaking before its source and code; and the MCP row's result in the page's
- * font, 1.5 high, on no fill, with its Request open; in Default High Contrast, No problems reported underlined in its
- * colour at 75%, as the panel draws it there.
- * Lengths are allowed half a pixel. The theme is put back as it was.
+ * and an Edit row's Open diff drawn with the panel's own icon. Then, as the panel lays them out (claude-call-box.css),
+ * the editor's problems' row that lists a problem, 200px wide, its head no higher than its wrapped words with the arrow
+ * at the end of its first line, and its problem breaking before its source and code; and the MCP row's result in the
+ * page's font, 1.5 high, on no fill, with its Request open; in Default High Contrast, No problems reported underlined
+ * in its colour at 75%, as the panel draws it there. Lengths are allowed half a pixel. The theme is put back as it was.
  */
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
@@ -31,7 +31,7 @@ const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
 /* How far two lengths may be apart and still be the same. */
 const NEAR = 0.5;
 
-/* In the page: the row of the call named `tool`'s head, or one of its parts. */
+/* In the page: the head of the row of the call named `tool`, or one of its parts. */
 const PARTS = Object.freeze({
   head: (tool) => `#log .tool[data-tool="${tool}"] > .tool-head`,
   state: (tool) => `#log .tool[data-tool="${tool}"] > .tool-head > .tool-state`,
@@ -40,10 +40,10 @@ const PARTS = Object.freeze({
 });
 
 /* Gives the focus to what `sel` finds, as the keyboard would (from the message box, which holds the keyboard's focus,
-   so that the focus a script moves on from it is the keyboard's too), and reads it then: whether it shows the keyboard's focus,
-   its outline, corners, colour and box, its ::after's, the box of its words, their decoration, and the row's Open diff;
-   with what the page's focus ring is (--at-focus-outline) and the theme. `focus` false reads it without the focus,
-   'keep' with the focus where it is. */
+   so that the page treats the focus the script moves as the keyboard's), and reads it then: whether it shows the
+   keyboard's focus; its outline, corners, colour and box, and those of its ::after; the box and decoration of its
+   words; and the row's Open diff; with what the page's focus ring is (--at-focus-outline) and the theme. `focus` false
+   reads it without the focus, 'keep' with the focus where it is. */
 function readFocus({ sel, focus }) {
   const cls = document.body.classList;
   const theme = cls.contains('vscode-light') ? 'light' : 'dark';
@@ -153,17 +153,17 @@ async function run(t) {
       await until(() => c.f.evaluate((x) => (document.body.classList.contains('vscode-light') ? 'light' : 'dark') === x || null, tag), 20000, 200);
       await pointerAway(page, c.f, until);
 
-      /* An MCP row's head, a stop of the keyboard's (a Read row's is not: its file name is). */
+      /* An MCP row's head, which the keyboard stops on (a Read row's head is not a stop; its file name is). */
       const head = await read(PARTS.head(FOCUS.mcp));
       check(head.visible && ringed(head.outline, head.ring) && near(head.outline.offset, 1) && head.radius === '6px',
-        `${name}: an MCP row's head held by the keyboard has the page's focus ring 1px outside it with 6px corners`, head);
+        `${name}: an MCP row's head with the keyboard's focus has the page's focus ring 1px outside it with 6px corners`, head);
 
       const restState = await read(PARTS.state(FOCUS.diag), false);
       const state = await read(PARTS.state(FOCUS.diag));
       check(!!state.visible && state.outline.style === 'none' && ringed(state.after, state.ring) && state.after.radius === '6px'
         && near(state.after.left, -4) && near(state.after.right, -4) && state.after.height >= 24 - NEAR,
-        `${name}: "No problems reported" held by the keyboard has the page's focus ring 4px past its words at either side, at least 24px high, with 6px corners, not the browser's own`, state);
-      check(!!restState.color && state.color === restState.color, `${name}: "No problems reported" keeps its quiet ink while it holds the focus`, { rest: restState.color, focused: state.color });
+        `${name}: "No problems reported" with the keyboard's focus has the page's focus ring 4px past its words at either side, at least 24px high, with 6px corners, not the browser's own`, state);
+      check(!!restState.color && state.color === restState.color, `${name}: "No problems reported" stays in the quiet ink while it has the focus`, { rest: restState.color, focused: state.color });
       if (tag === 'dark') {
         await shot('claude-call-focus-01-no-problems-dark', { features: ['claude-call-focus'], part: common.EDITOR,
           expect: `A Claude Code conversation in ${name}: a Read row, an MCP row opened to its box with "Request" at the end of its head, the editor's diagnostics row with "No problems reported" at its end, an Edit row, and "${FOCUS.done}". "No problems reported" is framed by a thin blue line with rounded corners, a little wider than its words and about 24px high, the words still grey. Not: an orange ring, a ring tight round the words with square corners, or the words turned white.` });
@@ -172,17 +172,17 @@ async function run(t) {
       const restFile = await read(PARTS.file('Read'), false);
       const file = await read(PARTS.file('Read'));
       check(file.visible && near(file.box.width, file.words.width + 4) && near(file.box.left, file.words.left - 2) && near(file.words.left, restFile.words.left),
-        `${name}: a Read row's file name held by the keyboard reaches 2px past its words at either side, its words where they were`, { rest: restFile, focused: file });
+        `${name}: a Read row's file name with the keyboard's focus reaches 2px past its words at either side, its words where they were`, { rest: restFile, focused: file });
 
       const restRequest = await read(PARTS.request(FOCUS.mcp), false);
       const request = await read(PARTS.request(FOCUS.mcp));
       check(!request.missing && request.visible && request.color === restRequest.color && /underline/.test(request.decoration),
-        `${name}: an open MCP row's Request held by the keyboard keeps its quiet ink and is underlined`, { rest: restRequest, focused: request });
+        `${name}: an open MCP row's Request with the keyboard's focus keeps its quiet ink and is underlined`, { rest: restRequest, focused: request });
 
       const fold = await read(PARTS.state('Edit'));
       check(!fold.missing && fold.visible && !!fold.diff && fold.diff.opacity === '0',
         `${name}: with the focus on an Edit row's count that folds its box and the pointer away, the row shows no Open diff`, fold);
-      /* The panel's own ChangesPlusMinus icon: its square's first stroke and its plus over its minus. */
+      /* The panel's own ChangesPlusMinus icon: the first stroke of its square, and its plus above its minus. */
       check(!!fold.diff && fold.diff.mark.includes('M11.475 2.125L4.525 2.125') && fold.diff.mark.includes('M6.625 6.625L9.375 6.625M8 5.25L8 8M6.625 10.375L9.375 10.375'),
         `${name}: an Edit row's Open diff is drawn with the panel's own icon`, fold.diff && fold.diff.mark.slice(0, 160));
       await c.f.evaluate(() => document.activeElement && document.activeElement.blur());
@@ -199,7 +199,8 @@ async function run(t) {
     const cut = probs && probs.cut;
     check(!!cut && cut.wideLines === 1 && cut.msgLines === 1 && cut.srcTop !== null && cut.srcTop > cut.msgTop + 1 && cut.srcWords === `${FOCUS.problem.source} ${FOCUS.problem.code}`,
       `a problem with no room for "${FOCUS.problem.source} ${FOCUS.problem.code}" after its message breaks before it, the message whole on its line`, cut);
-    /* The MCP row's Request open: what the call got keeps the page's font at the chat's size, 1.5 high, on no fill. */
+    /* With the MCP row's Request open, the call's input is in the page's font at the chat's size, with a line height of
+       1.5 and no fill. */
     await c.f.locator(PARTS.request(FOCUS.mcp)).first().click({ timeout: 10000 }).catch(() => {});
     const result = await until(() => c.f.evaluate(readResult, FOCUS.mcp), 10000, 200);
     check(!!result && result.font === result.pageFont && near(result.size, result.chatSize) && near(result.line, result.chatSize * 1.5) && result.fill === 'rgba(0, 0, 0, 0)',
@@ -207,7 +208,7 @@ async function run(t) {
     await pointerAway(page, c.f, until);
     await shot('claude-call-focus-02-request-open-light', { features: ['claude-call-focus'], part: common.EDITOR,
       expect: `The same conversation in Light 2026, the MCP row's Request opened: its box shows IN with "category: groceries" and OUT with "category: groceries" and "rate: 0.07" in the same proportional type as the replies, on the box's own background. Below it two diagnostics rows; the second lists one problem, "Type 'string' is not assignable to type 'number'." then "ts 2322" in grey. Not: the result in a monospaced type or on a darker band of its own.` });
-    /* A high contrast theme: No problems reported's underline lets a quarter through. */
+    /* A high contrast theme: the underline of "No problems reported" lets a quarter through. */
     await setting('workbench.colorTheme', 'Default High Contrast');
     await c.again();
     await until(() => c.f.evaluate(() => document.body.classList.contains('vscode-high-contrast') || null), 20000, 200);

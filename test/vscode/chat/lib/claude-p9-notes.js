@@ -8,15 +8,16 @@
  * test/vscode/chat/run.js on the stand-in claude program (turn stand-in-turns/claude-p9-notes.js, which plays a command
  * the program ran by itself and writes its transcript as Claude Code 2.1.347 does), in Dark Modern and Light Modern
  * (chat/media/claude-command-note.css, chat.js fillOther and notesOnly, src/engines/claude/mapper.js localCommandOf):
- *   N1 live, the answer the program gives as a note is a short dash 7px long 3px in, then its words 20px in at twelve
- *      thirteenths of the chat's size on lines half as tall again, weight 400, in the quiet ink, 11.5px under the box
+ *   N1 live, the answer the program gives as a note is a short dash 7px long 3px in, then its words 20px in at 12/13 of
+ *   the chat's size, line height 1.5, weight 400, in the quiet ink, 11.5px under the box
  *      of the message before it; with no delay before them, and no figures under the turn;
  *   N2 in a copy of the conversation (/fork), read from its transcript before its program starts: the same note, and
  *      the command the transcript records (a name no list of commands has) with its name in the command font;
  *   N3 the note's time, as the panel stamps a reply ("10:33 AM"), at the right of a 24px row 3px under its words, and
  *      its one button, Copy message, at the row's start 5px left of the words: shown at rest while the note is the
- *      conversation's last reply, and with a turn after it only on pointing at it.
- *   N4 a command's answer in no form of a note is a reply of its own: after the same dash, its words in a reply's size,
+ *      conversation's last reply, and with a turn after it only while the pointer is over it.
+ *   N4 a command's answer in none of the note forms is a reply of its own: after the same dash, its words in a reply's
+ *   size,
  *      on its lines and in its reading ink, 20px in and 22.5px under your message, its turn with no figures, and its
  *      time and Copy message as a note's.
  *   N5 a note in the form note_and_more draws the words before its first " · " with the "· " in the quiet ink and the
@@ -42,7 +43,7 @@ function readNote({ words, command }) {
   const rows = [...document.querySelectorAll('#log .figures-row')].filter((r) => r.getClientRects().length > 0 && getComputedStyle(r).display !== 'none');
   const after = n ? rows.filter((r) => n.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING).map((r) => r.textContent.trim()) : [];
   const user = [...document.querySelectorAll('#log .msg.user')].find((u) => ((u.querySelector('.bubble') || u).textContent || '').startsWith(`/${command}`)) || null;
-  /* How far under the box of the message before it the note starts. */
+  /* How far the note starts under the box of the message before it. */
   const above = n ? [...document.querySelectorAll('#log .msg.user .user-box')].filter((u) => u.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING).pop() : null;
   const gap = above ? n.getBoundingClientRect().top - above.getBoundingClientRect().bottom : null;
   const name = user ? user.querySelector('.sent-cmd[data-command-name]') : null;
@@ -79,11 +80,11 @@ async function run(t) {
   const log = path.join(root, 'claude-p9-notes.jsonl');
   const want = { words: P9_NOTES.printed, command: P9_NOTES.command };
   const opened = [];
-  /* The checks N1 makes of a note read by readNote, in theme `tag`, `where` naming the page. */
+  /* N1's checks on a note read by readNote, in theme `tag`; `where` names the page. */
   const noteChecks = (r, tag, where) => {
     check(r.found && r.note && r.form === 'note', `${where} (${tag}): what the command printed, "${want.words}", is a note`, r);
     check(near(r.font, r.chat * 12 / 13) && near(r.line, r.font * 1.5) && r.weight === '400' && r.color === r.quiet && near(r.padLeft, 20),
-      `${where} (${tag}): its words are ${(r.chat * 12 / 13).toFixed(1)}px on lines half as tall again, weight 400, in the quiet ink ${r.quiet}, 20px in`, r);
+      `${where} (${tag}): its words are ${(r.chat * 12 / 13).toFixed(1)}px with a line height of 1.5, weight 400, in the quiet ink ${r.quiet}, 20px in`, r);
     check(!!r.dash && r.dash.content === '""' && near(r.dash.width, 7) && near(r.dash.left, 3) && r.dash.line > 0 && r.dash.color === r.quiet
       && near(r.dash.top, r.font * 0.75 - 0.75), `${where} (${tag}): a short dash 7px long 3px in, in the same ink, level with the middle of its line`, r.dash);
     check(!!r.time && !r.time.hidden && /^\d{1,2}:\d{2} (AM|PM)$/.test(r.time.text) && !!r.time.title && !!r.copy,
@@ -117,7 +118,7 @@ async function run(t) {
       else await shot('claude-p9-notes-02-live-light', look);
     }
 
-    // N3. Its time and Copy: shown under the conversation's last reply; on another, only on pointing at it.
+    // N3. Its time and Copy: shown under the conversation's last reply; on another, only while the pointer is over it.
     await theme(THEMES[0][1]);
     const lastOne = await until(async () => { const x = await f.evaluate(readNote, want); return x.theme === 'dark' ? x : null; }, 15000, 200) || await f.evaluate(readNote, want);
     check(lastOne.last && lastOne.time.opacity === 1 && lastOne.copy.opacity === 1, 'the note is the conversation\'s last reply: its time and Copy show at rest, as the panel shows them under the last one', lastOne);
@@ -131,7 +132,7 @@ async function run(t) {
     const cp = on.copy, tm = on.time;
     check(!!cp && cp.opacity === 1 && cp.buttons === 1 && cp.title === 'Copy message' && cp.name === 'Copy message to clipboard' && near(cp.width, 24) && near(cp.height, 24)
       && near(cp.left, on.wordsLeft - 5) && near(cp.top, on.noteBox.top + on.line + 3),
-      'pointed at, its one button, Copy message (Copy message to clipboard for a screen reader), 24px square, shows under its words, 5px left of them and 3px under them', { copy: cp, wordsLeft: on.wordsLeft, noteBox: on.noteBox, line: on.line });
+      'with the pointer over it, its one button, Copy message (Copy message to clipboard for a screen reader), 24px square, shows under its words, 5px left of them and 3px under them', { copy: cp, wordsLeft: on.wordsLeft, noteBox: on.noteBox, line: on.line });
     check(!!tm && tm.opacity === 1 && near(tm.right, on.noteBox.right) && near(tm.size, on.chat * 0.85) && tm.color === on.quiet && near((tm.top + tm.bottom) / 2, (cp.top + cp.bottom) / 2, 1),
       `and its time at the right of that row, ${(on.chat * 0.85).toFixed(2)}px in the quiet ink`, { time: tm, noteBox: on.noteBox, copy: cp });
     await shot('claude-p9-notes-04-pointed-dark', { features: ['claude-p9-notes'], part: EDITOR,
@@ -139,7 +140,7 @@ async function run(t) {
       avoid: 'No time before the grey line\'s words, no bookmark button, and no line of figures under it.' });
     await pointerAway(page, f, until);
 
-    // N4. A command's answer in no form of a note: a reply of its own after the dash.
+    // N4. A command's answer in none of the note forms: a reply of its own after the dash.
     const ans = { words: P9_NOTES.answer.printed, command: P9_NOTES.answer.command };
     check(await k.send(f, log, '[turn:claude-p9-notes] answer'), 'a message for a command answered in no form goes to the stand-in program', sentIn(log));
     const a1 = await until(async () => { const x = await f.evaluate(readNote, ans); return x.found && (await f.evaluate(() => document.body.dataset.status)) === 'idle' ? x : null; }, 30000, 300)

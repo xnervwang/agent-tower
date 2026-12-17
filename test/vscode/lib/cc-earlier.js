@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * The stand-in data of ui.js's step cc-earlier-lists: seven Claude Code conversations of a project folder of their own,
+ * The stand-in data of ui.js's step cc-earlier-lists: seven Claude Code conversations in a project folder of their own,
  * their transcripts in the window's Claude Code folder (<home>/.claude), and what an earlier session list kept for them
  * where it keeps it in the window's User folder: Claude Code Plus's title colours and pins in its global storage folder
- * (session-colors.json, session-pins.json), and Claude Code's archive, the project's groups, one of them folded, and its
- * unread marks in its global state in the default profile's state database (src/engines/claude/earlier-lists.js). The
- * ids are made up.
+ * (session-colors.json, session-pins.json), and Claude Code's archive, the project's groups, one of them folded, and
+ * its unread marks in its global state in the default profile's state database (src/engines/claude/earlier-lists.js).
+ * The ids are made up.
  *
  *   seed({ home, user, folder })   writes them before the window opens: { ids, titles, group, folded, by, files }, `by` naming
  *                                  what wrote the state database ('' when nothing here could), `files` the sha256 of
  *                                  each of Claude Code Plus's files, for unchanged()
- *   unchanged(files)               the files of `files` whose bytes are no longer those written
+ *   unchanged(files)               the files in `files` whose bytes have changed since they were written
  */
 const crypto = require('crypto');
 const fs = require('fs');

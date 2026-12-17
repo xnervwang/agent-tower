@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The Context usage dialog of a Claude Code page as the Claude Code panel's new look sizes it, for
- * test/vscode/chat/run.js on the stand-in claude program, in Dark Modern and Light Modern (media/context-usage.css):
- * at most 466px wide and the page less 32px, in the chat's font size with the count of tokens 1px larger in the strong
+ * The Context usage dialog of a Claude Code page, sized as in the Claude Code panel's new look, for
+ * test/vscode/chat/run.js on the stand-in claude program, in Dark Modern and Light Modern (media/context-usage.css): at
+ * most 466px wide and the page less 32px, in the chat's font size with the count of tokens 1px larger in the strong
  * ink, Compact 26px high, 4px under the top of what is in the dialog with corners of 4px and its fill kept under the
  * pointer, the close button on the panel's hover fill under the pointer, and a bar 10px high on the stronger hairline;
  * its table, from the breakdown the stand-in's profile (helper/stand-in-profiles/claude-usage-dialogs.js) gives, each
@@ -54,8 +54,8 @@ function readUsage() {
     figSize: parseFloat(getComputedStyle(fig).fontSize), figInk: rgba(getComputedStyle(fig).color), strong: rgba(resolve('color', 'var(--at-ink-strong)')),
     trackH: track.getBoundingClientRect().height, trackBg: rgba(getComputedStyle(track).backgroundColor), hairline: rgba(resolve('background-color', 'var(--at-hairline-strong)')),
     compactH: compact ? compact.getBoundingClientRect().height : 0,
-    /* Compact's place and corners, its fill, and the close button's, each with whether the pointer is over it and
-       whether a transition of it is still running. */
+    /* The place, corners and fill of Compact and of the close button, each with whether the pointer is over it and
+       whether a transition on it is still running. */
     compactPos: compact ? getComputedStyle(compact).position : '',
     compactTop: compact ? compact.getBoundingClientRect().top - box.querySelector('.cu-body').getBoundingClientRect().top : 0,
     compactRadius: compact ? parseFloat(getComputedStyle(compact).borderTopLeftRadius) : 0,
@@ -157,7 +157,7 @@ async function run(t) {
       check(same(u.figInk, u.strong), `the count of tokens is in the strong ink (${name})`, { fig: u.figInk, strong: u.strong });
       check(near(u.trackH, 10) && same(u.trackBg, u.hairline), `the bar is 10px high on the stronger hairline (${name})`, { h: u.trackH, bg: u.trackBg, want: u.hairline });
       check(near(u.compactH, 26), `Compact is 26px high (${name})`, u.compactH);
-      if (u.compactPos === 'absolute') check(near(u.compactTop, 4), `Compact stands 4px under the top of what is in the dialog, as the panel's new look sets it beside the count (${name})`, u.compactTop);
+      if (u.compactPos === 'absolute') check(near(u.compactTop, 4), `Compact is 4px under the top of the dialog's contents, as the panel's new look sets it beside the count (${name})`, u.compactTop);
       check(near(u.compactRadius, 4), `Compact has corners of 4px (${name})`, u.compactRadius);
       const kinds = u.rows.filter((r) => r.name);
       check(JSON.stringify(kinds.map((r) => r.name).sort()) === JSON.stringify(['Autocompact buffer', 'Free space', 'Messages', 'System prompt']),

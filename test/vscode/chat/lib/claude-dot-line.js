@@ -9,8 +9,8 @@
  * Claude Code panel's new look puts a row's dot half a line below the row's top padding, on the middle of the row's
  * first line, in Dark 2026 and Light 2026:
  *   two Read calls one after the other, then an answered question, each with its time and figures over its name
- *                        each dot's middle on the middle of the time line's first line, the row's first, above the
- *                        name's line, and the line down the three rows 7px clear of each dot's middle on either side
+ *                        each dot centred on the time line's first line (the row's first line), above the name's line,
+ *                        and the line down the three rows 7px clear of each dot's middle on either side
  *   agentTower.chat.timestamps off
  *                        the same, on the line of the figures left on the time line
  *   agentTower.chat.turnFigures off too
@@ -88,7 +88,7 @@ async function run(t) {
       const label = `${what}: the ${r.question ? 'answered question' : `Read call ${i + 1}`}`;
       check(near(r.dot.mid, r.pad + r.lh / 2), `${label}'s dot is half a line below the row's top padding, on the middle of its first line`, { dot: r.dot, pad: r.pad, lh: r.lh, stamp: r.stamp });
       if (withLine === true) check(r.stamp > 0 && near(r.metaTop, r.pad) && near(r.dot.mid, r.metaTop + r.lh / 2) && r.dot.mid < r.nameMid - r.lh / 2,
-        `${label}'s dot is on the middle of the first line of its time line, which shows, above its name's line`, { dot: r.dot, metaTop: r.metaTop, stamp: r.stamp, text: r.stampText, nameMid: r.nameMid, lh: r.lh });
+        `${label}'s dot is on the middle of the first line of its time line, which is shown above its name's line`, { dot: r.dot, metaTop: r.metaTop, stamp: r.stamp, text: r.stampText, nameMid: r.nameMid, lh: r.lh });
       if (withLine === false) check(r.stamp === 0 && near(r.dot.mid, r.nameMid), `${label}'s time line shows nothing and its dot is on the middle of its name's line`, { dot: r.dot, stamp: r.stamp, nameMid: r.nameMid, lh: r.lh });
       check(near(r.dot.width, 7) && near(r.dot.height, 7) && r.dot.left < r.nameLeft && r.dot.shown, `${label}'s dot is a 7px dot left of its name, with nothing over it`, { dot: r.dot, nameLeft: r.nameLeft });
     }
@@ -127,7 +127,7 @@ async function run(t) {
       else await shot('claude-dot-line-02-light', opts);
     }
 
-    // DL2. The times off: the figures stay on the line over the calls' names, and the dots are on that line.
+    // DL2. The times off: the figures stay on the line over the calls' names, with the dots on it.
     await setting('workbench.colorTheme', THEMES[0][0]);
     await setting('agentTower.chat.timestamps', false);
     const noTime = await settled('dark', 'timestamps', () => true);

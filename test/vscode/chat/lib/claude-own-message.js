@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Your message on a Claude Code page as the Claude Code panel's new look draws it (chat/media/claude-own-message.css),
+ * Your message on a Claude Code page, drawn as in the Claude Code panel's new look (chat/media/claude-own-message.css),
  * for test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js). A one-line message and a long
  * one with code in it, in a dark and a light theme:
  *   OM1 the box: 7px above and below its words and 11px after them inside a 1px edge, the bar 3px wide and the words
@@ -15,15 +15,15 @@
  *       caret in lines turned down; opened, the words are at most two fifths of the window high and the box 16px more
  *       with its padding and edge, its words scrolling in it by a bar 8px wide with a 4px rounded thumb clear of the
  *       corners by 30px and 8px, Show less at its foot with the caret turned up; folded again it is as it was;
- *   OM3 the code in it is in the strong ink at nine tenths of the words' size;
- *   OM4 pointed at, the one-line message shows Fork or rewind as a 24px square inside the box at its right, on the
+ *   OM3 the code in it is in the strong ink at 9/10 of the words' size; OM4 pointed at, the one-line message shows Fork
+ *   or rewind as a 24px square inside the box at its right, on the
  *       message's fill;
  *   OM5 the pinned copy keeps 35px at its right for its 24px arrow, and closed runs its words on as one paragraph;
  *   OM6 in a high contrast theme the folded message's last lines do not fade and Show more's underline is under its
  *       words alone, its arrow drawn without a character; on a screen of one device pixel to the CSS pixel the plus of
  *       the message box sits half a pixel right of and below the middle of its button.
  * Colours are compared as the page resolves the theme's variables, sizes to 0.5px; the box's height, which a zoomed-out
- * window lays on whole screen pixels with its edges, from the edges as drawn and to a screen pixel there
+ * window lays on whole screen pixels with its edges, measured from the edges as drawn, to a screen pixel in that case
  * (lib/screen-px.js). The theme is put back.
  */
 const common = require('./t3-replies-common');
@@ -61,7 +61,7 @@ function readOwn() {
       focused: document.activeElement === b, ring: getComputedStyle(b).outlineStyle, ringOffset: getComputedStyle(b).outlineOffset,
       arrowSides: b.querySelector(':scope > svg.fold-caret') ? [getComputedStyle(b.querySelector(':scope > svg.fold-caret')).marginLeft, getComputedStyle(b.querySelector(':scope > svg.fold-caret')).marginRight] : [],
       shadow: getComputedStyle(b).boxShadow, clipPath: getComputedStyle(b).clipPath, deco: getComputedStyle(b).textDecorationLine,
-      /* The arrow drawn in lines (chat.js thoughtCaret), no character of the icon font beside it. */
+      /* The arrow is drawn with lines (chat.js thoughtCaret), with no icon-font character beside it. */
       arrowCut: !!b.querySelector(':scope > svg.fold-caret') && !b.querySelector('.codicon') } : null);
     const bar = getComputedStyle(box, '::-webkit-scrollbar'), thumb = getComputedStyle(box, '::-webkit-scrollbar-thumb'), track = getComputedStyle(box, '::-webkit-scrollbar-track');
     return {
@@ -127,7 +127,7 @@ async function run(t) {
       check(near(s.pad[0], 7) && near(s.pad[1], 11) && near(s.pad[2], 7) && near(s.pad[3], 9), `${tag}: the box is 7px above and below its words, 11px after them, 9px after the bar (${s.pad.join('/')})`, s);
       check(near(s.edge[0], 1) && near(s.edge[1], 1) && near(s.edge[2], 1) && near(s.edge[3], 3), `${tag}: its edge is 1px, the bar 3px (${s.edge.join('/')})`, s);
       check(SP.near(s.box.height, s.edge[0] + 7 + s.line + 7 + s.edge[2], PX), `${tag}: a one-line message's box is its line and 16px high (${s.box.height.toFixed(1)}px)`, s);
-      check(near(r.firstTop, 30), `${tag}: the one-line message, the log's first row, has its box 30px under the log's top, as the panel's first message (${r.firstTop}px)`, { firstTop: r.firstTop });
+      check(near(r.firstTop, 30), `${tag}: the box of the one-line message, the log's first row, is 30px under the log's top, as is the panel's first message (${r.firstTop}px)`, { firstTop: r.firstTop });
       check(s.bg === s.want.tint && s.bg === s.want.bg, `${tag}: it is filled with the bar's blue over the text colour ${tag === 'light' ? '7%' : 'a tenth'} of the way into the page's colour, ${s.want.tint}`, { bg: s.bg, want: s.want });
       // OM2. Folded.
       check(!!l.more.arrow && l.more.position === 'static', `${tag}: Show more has its arrow, on a row of its own`, l.more);
@@ -150,7 +150,7 @@ async function run(t) {
       if (check(!!o, `${tag}: Show more opens the long message, Show less taking its place`, o || await read())) {
         const ol = o.long;
         const room = Math.max(o.height * 0.4, 224) + 16;
-        check(SP.near(ol.box.height, room, PX) && ol.scrolls && ol.overflowY === 'auto', `${tag}: opened, the box is two fifths of the window and its 16px of padding and edge high (${ol.box.height.toFixed(1)}px, ${room.toFixed(1)}px for ${o.height}px), its words scrolling in it`, ol);
+        check(SP.near(ol.box.height, room, PX) && ol.scrolls && ol.overflowY === 'auto', `${tag}: opened, the box is as high as two fifths of the window plus its 16px of padding and edge (${ol.box.height.toFixed(1)}px, ${room.toFixed(1)}px for ${o.height}px), its words scrolling in it`, ol);
         check(ol.bar.width === '8px' && SP.isEdge(ol.bar.thumb[0], 2, PX) && ol.bar.thumb.slice(1).join() === 'solid,4px,padding-box,24px' && ol.bar.track.join() === '30px,8px',
           `${tag}: it scrolls by a bar 8px wide, its thumb 4px between 2px clear edges, rounded 4px, at least 24px long, the track clear of the box's corners by 30px at its top and 8px at its foot`, ol.bar);
         check(!!ol.less.arrow && ol.less.rect.bottom <= ol.box.bottom + 0.5 && ol.less.rect.top >= ol.box.top, `${tag}: Show less has its arrow and is in the box, at its foot`, { less: ol.less, box: ol.box });
@@ -163,14 +163,15 @@ async function run(t) {
           await shot('claude-own-message-03-opened-dark', { features: ['claude-own-message'], part: common.EDITOR,
             expect: 'The same tab with the long message opened: its box is about two fifths of the window high with a scrollbar at its right, its lines scrolling inside it, and a "Show less" button with an up arrow held at the foot of the box. The box does not run the whole message down the page.' });
         }
-        /* After a click of the pointer the focus does not go on to the button that takes the clicked one's place, so no
-           focus ring shows, as on the Claude Code panel's fold button. */
+        /* After a pointer click the focus does not move to the button that replaces the clicked one, so no focus ring
+           shows, as on the Claude Code panel's fold button. */
         check(!ol.less.focused, `${tag}: after the click Show less does not take the focus, and draws no focus ring`, ol.less);
         await c.f.locator('#log > .msg.user').nth(1).locator('.fold-less').click();
         const back = await when((x) => x.long && x.long.more && !x.long.less);
         check(!!back && near(back.long.box.height, l.box.height), `${tag}: Show less folds it back as it was`, back && back.long);
         check(!!back && !back.long.more.focused, `${tag}: nor does Show more after the click on Show less`, back && back.long.more);
-        /* From the keys the button that takes the focus draws the ring, 2px inside its edge as the panel's. */
+        /* With the keyboard, the button that takes the focus draws the ring 2px inside its edge, as the panel's
+           does. */
         await c.f.locator('#log > .msg.user').nth(1).locator('.fold-more').press('Enter');
         const keyed = await when((x) => x.long && x.long.less && x.long.less.focused);
         check(!!keyed && keyed.long.less.ring !== 'none' && SP.isEdge(-parseFloat(keyed.long.less.ringOffset), 2, PX),

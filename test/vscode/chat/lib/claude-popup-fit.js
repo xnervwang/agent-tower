@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * Menus and dialogs over a Claude Code page in the secondary side bar fitted as the Claude Code panel's new look fits
- * its own (media/claude-popup-fit.css, media/claude-context-hues.css), for test/vscode/chat/run.js on the stand-in
- * claude program with the profile helper/stand-in-profiles/claude-popup-fit.js:
+ * Menus and dialogs over a Claude Code page in the secondary side bar sized to fit as in the Claude Code panel's new
+ * look (media/claude-popup-fit.css, media/claude-context-hues.css), for test/vscode/chat/run.js on the stand-in claude
+ * program with the profile helper/stand-in-profiles/claude-popup-fit.js:
  *
  *   line       a new conversation's auto mode line docked on top of the message box, outside it: the / list ends 7px
  *              over the box's top and the model menu 8px over its inside, both over the line, which they hide while
  *              open, the box then with its own round top corners
- *   menus      the view the page measures for its menus is the box's foot under the top of the page's part below its
- *              header, and 51px more; the / list is half of it and the model menu 60%, within 24em to 32em and 34em to
- *              44em and the room over the box: that view less the box's padding box and 70px
+ *   menus      the view the page measures for its menus is the distance from the top of the page's part below its
+ *              header down to the box's foot, plus 51px; the / list is half of it and the model menu 60%, within 24em
+ *              to 32em and 34em to 44em and the room over the box: that view less the box's padding box and 70px
  *   @ list     its rows end 5px from its right edge while nothing scrolls and run up to its bar while it scrolls
  *   colours    in Dark Modern, Light Modern and Default High Contrast each category of the Context usage dialog Claude
  *              Code names has the colour of its id, worked out from Claude's orange as the panel's are, the one it
@@ -21,10 +21,10 @@
  *              the text colour 55% into the page), free space the stronger hairline
  *   Status     240 pixels wide, Environment's labels take "Organization", wider than 40% of the rows, whole
  *   MCP        262 pixels wide, Add server is its mark alone, 28px square, its words for a screen reader and its title,
- *              and the title stays on one line; 400 pixels wide its words show, 500 heavy; the link in the panel's link
- *              colour, underlined with the words of Add server in high contrast; with no server the panel's empty
- *              state, its words 24px over and under, a hairline 12px down and the link 12px under it, a run of its
- *              own words
+ *              and the title stays on one line; at 400 pixels wide its words show, at weight 500; the link in the
+ *              panel's link colour, underlined with the words of Add server in high contrast; with no server the
+ *              panel's empty state, its words 24px over and under, a hairline 12px down and the link 12px under it, a
+ *              run of its own words
  *
  * Lengths within half a pixel; colours a channel off by one at most. The side bar's width, the theme, the engine for
  * new conversations and the channel setting are put back as they were.
@@ -51,8 +51,8 @@ const HUES = Object.freeze({ prompt: ['pale', 0.12, 50], tools: ['deep', 0.15, 2
   agents: ['deep', 0.07, 25], memory: ['mid', 0.14, 95], skills: ['mid', 0.15, 315], messages: ['mid', 0.12, 210] });
 
 /* In the page: the auto mode line docked on top of the message box, the box's top and corners, where the model menu
-   stands on the inside of the box, and the open / list's and model menu's feet, each with whether it lies over the
-   line. */
+   stands on the inside of the box, and the bottom edges of the open / list and the model menu, each with whether it
+   lies over the line. */
 function readLine() {
   const line = document.querySelector('#dock > .cl-mode-line');
   const box = document.getElementById('composer');
@@ -71,7 +71,7 @@ function readLine() {
     menu: menuAt('menu'), model: menuAt('modelMenu') };
 }
 
-/* In the page: the open / list's or model menu's height and the one the panel's rule gives it here. */
+/* In the page: the height of the open / list or the model menu, and the height the panel's rule gives it here. */
 function readMenus() {
   const box = document.getElementById('composer');
   const mid = document.getElementById('middle');
@@ -228,7 +228,7 @@ async function run(t) {
     }
     return null;
   }, ms);
-  /* The side bar dragged by its left edge until it is `want` pixels wide. */
+  /* Drags the side bar by its left edge until it is `want` pixels wide. */
   const widthTo = async (want) => {
     for (let i = 0; i < 4; i++) {
       const edge = await page.evaluate(() => {
@@ -275,8 +275,8 @@ async function run(t) {
       const id = await until(async () => { const s = (await ext('return api.test.sidebar();')) || {}; return s.current && s.current !== before ? s.current : null; }, 30000);
       return { id, f: id ? await inSide(id, 30000) : null };
     };
-    /* An auto mode line an earlier step closed is cleared, in the extension's record and on a first page, the line
-       looked at on a second one, and the record put back after. */
+    /* An auto mode line an earlier step closed is cleared in the extension's record and on a first page, the line is
+       looked at on a second page, and the record is put back afterwards. */
     putBack = await clearKept(call);
     const first = await newInSide();
     if (first.f) {
@@ -337,12 +337,12 @@ async function run(t) {
     const idle = await until(async () => (await f.evaluate(() => document.body.dataset.status === 'idle' && !!document.getElementById('ring') && document.getElementById('ring').getClientRects().length > 0)) || null, 30000, 300);
     if (!check(!!idle, 'the stand-in answers, the turn ends and the context ring is shown', await f.evaluate(() => document.body.innerText.slice(-300)))) return;
 
-    // PF1. The / list and the model menu as high as the panel's rule makes them in the side bar's view.
+    // PF1. The / list and the model menu are as high as the panel's rule makes them in the side bar's view.
     await kindOf(f, 'vscode-dark');
     await f.fill('#input', '/');
     const slash = await until(async () => { const x = await f.evaluate(readMenus); return x.menu && x.menu.kind === 'slash' ? x : null; }, 15000, 200);
     if (check(!!slash, 'typing / opens the command list', await f.evaluate(readMenus))) {
-      check(slash.said === `${slash.view}px`, `the page says its menus' view is ${slash.view}px: the box's foot under the top of the page's part, and 51px more`, { said: slash.said, view: slash.view, ih: slash.ih });
+      check(slash.said === `${slash.view}px`, `the page says its menus' view is ${slash.view}px: from the top of the page's part down to the box's foot, plus 51px`, { said: slash.said, view: slash.view, ih: slash.ih });
       check(near(slash.menu.max, slash.menu.want), `the / list is at most ${slash.menu.want.toFixed(1)}px high: half that view, from 24em to 32em, within the room over the box`, slash.menu);
       check(!slash.menu.scrolls || near(slash.menu.height, slash.menu.want), 'the commands fill it, scrolling inside it', slash.menu);
       await pointerAway(page, f, until);
@@ -364,7 +364,7 @@ async function run(t) {
     const at = await until(async () => { const x = await f.evaluate(readAt); return x.open && x.rows.length === FILES.length ? x : null; }, 20000, 200);
     if (check(!!at, `"@pf-" lists the ${FILES.length} files made for the step`, await f.evaluate(readAt))) {
       check(!at.scrolls && at.rows.every((r) => near(at.edge - r.right, 5)), 'while the list does not scroll, each row ends 5px from its right edge', at);
-      /* The list held lower than its rows, as a short view holds it. */
+      /* The list held shorter than its rows, as in a short view. */
       await f.evaluate(() => { document.getElementById('menu').style.maxHeight = '60px'; });
       const low = await until(async () => { const x = await f.evaluate(readAt); return x.scrolls ? x : null; }, 5000, 100);
       if (check(!!low && low.bar > 0, 'held lower than its rows, the list scrolls and shows its bar', low || await f.evaluate(readAt))) {
@@ -413,7 +413,7 @@ async function run(t) {
     await theme('Default Dark Modern');
     await kindOf(f, 'vscode-dark');
 
-    // PF4. Status in a narrow side bar: Environment's labels take their widest word whole.
+    // PF4. Status in a narrow side bar: Environment's labels are wide enough for their widest word.
     check(Math.abs((await widthTo(NARROWEST)) - NARROWEST) <= 1, `the secondary side bar is ${NARROWEST} pixels wide`, null);
     await command(f, '/status');
     const st = await until(async () => { const x = await f.evaluate(readStatus); return x.open && x.sections.length >= 2 ? x : null; }, 20000, 200);
@@ -449,7 +449,7 @@ async function run(t) {
         await shot('claude-popup-fit-06-mcp-narrow', { features: ['claude-popup-fit'], part: SIDE,
           expect: 'The narrow secondary side bar in Dark Modern with the MCP servers dialog: the title "MCP servers" on one line, at its right a "+" mark alone with no words, then the close "×"; under them "No MCP servers configured" and "Learn more about MCP" in a light blue.' });
       } else {
-        check(!!m.words && m.words.width > 20 && m.addWeight === '500', `wider, Add server shows its words, 500 heavy (${name})`, m);
+        check(!!m.words && m.words.width > 20 && m.addWeight === '500', `wider, Add server shows its words, at weight 500 (${name})`, m);
         check(!!m.close && near(m.close.left - m.add.right, 3), `Add server ends 3px before the close button (${name})`, { add: m.add, close: m.close });
       }
       check(same(m.link, m.linkWant), `the link is in the panel's link colour (${name})`, { link: m.link, want: m.linkWant });

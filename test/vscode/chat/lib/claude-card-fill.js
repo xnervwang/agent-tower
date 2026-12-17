@@ -4,23 +4,23 @@
 
 'use strict';
 /*
- * The colour a request card's command lines and boxes are drawn in, as the Claude Code panel's new look draws them, for
+ * The colours of a request card's command lines and boxes, as the Claude Code panel's new look draws them, for
  * test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js, helper/stand-in-turns/claude-card-fill.js;
  * chat/media/claude-card-fill.css). Each piece of text is drawn from its own colour:
  *
- *   dark theme       each line of a Bash command and the text of the box of a WebFetch's address and of a WebSearch's
- *                    query at a lightness of at least .76 and a chroma of at most .15; the box's "$", the command's
+ *   dark theme       each line of a Bash command and the text in a WebFetch's address box and a WebSearch's query box
+ *                    at a lightness of at least .76 and a chroma of at most .15; the box's "$", the command's
  *                    description and the sites a search keeps to as they are; no name drawn over a box, which is a
  *                    group read out by its name
  *   light theme      as it is
  *   high contrast    as it is
  *
- * Every piece's drawn colour is compared with the one the formula gives from that piece's own colour, worked out in the
- * page apart from the page's CSS (want): a channel off by two at most, an alpha by .01. Dark Modern's own text is in
- * that range already, so the lift is read with the dark theme's text colour set to RED, which it is not (a lightness
- * under .76 and a chroma over .15), and the checks ask that some piece be one the formula changes, so that they do not
- * pass on colours that were already in range. Read in Dark Modern with and without RED, and in Light Modern and High
- * Contrast; the theme, the colour customizations and the tabs are put back.
+ * Each piece's drawn colour is compared with what the formula gives for the piece's own colour, worked out in the page
+ * apart from the page's CSS (want): a channel off by two at most, an alpha by .01. Dark Modern's own text is in that
+ * range already, so the lift is read with the dark theme's text colour set to RED, which it is not (a lightness under
+ * .76 and a chroma over .15), and at least one piece must be one the formula changes, so that the checks cannot pass on
+ * colours that were already in range. Read in Dark Modern with and without RED, and in Light Modern and High Contrast;
+ * the theme, the colour customizations and the tabs are put back.
  */
 const C = require('./t2-cards');
 const { pointerAway } = require('./pointer-away');

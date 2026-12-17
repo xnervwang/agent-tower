@@ -4,26 +4,25 @@
 
 'use strict';
 /*
- * Claude Code's command card on a low view, narrowed as the Claude Code panel's new look narrows its card under each step
- * of its view, for test/vscode/chat/run.js on the stand-in claude program (the turn of
+ * Claude Code's command card on a low view, narrowed under each step of its view as in the Claude Code panel's new
+ * look, for test/vscode/chat/run.js on the stand-in claude program (the turn of
  * helper/stand-in-turns/claude-command-cap.js), its page 346 pixels wide. The chat's group is made lower step by step
  * until the card's view is over 600 and then under 600, 480, 400, 360, 330 and 300 in turn; at each the card lists the
  * steps its view is under (data-view-under) as worked out here from its view and its text size, with 360 for a view
- * under 400 alone, as its long command is held and scrolls; the margin its room leaves (118px, then 90px, 82px, 74px and
- * 64px under 300), its height at most from that room, its padding over and under (8px under 360), its command box 1px
- * over and under its lines and 2px higher under 360, the row under the box 2px over what follows it under 400 and the
- * description under it, the last block before the answers, with no margin under it there, and the fold button 2px
+ * under 400 alone, as its long command is held and scrolls; the margin its room leaves (118px, then 90px, 82px, 74px
+ * and 64px under 300), its height at most from that room, its padding over and under (8px under 360), its command box
+ * 1px over and under its lines and 2px higher under 360, the row under the box 2px over what follows it under 400 and
+ * the description under it, the last block before the answers, with no margin under it there, and the fold button 2px
  * higher under 360. Under 360 itself the card, over its room, rises (claude-card-rise.js) while what is over its
  * answers has room to give way to the least the panel keeps of it: up to 2px under the log's top, its answers 4px under
  * what is over them and all in view at its foot, ending at its padding, the row under the box standing over them; under
- * 300 it reaches 6px less 16px nearer the message box. The same in Dark Modern and Light Modern. Then a write's
- * card (the turn of
- * helper/stand-in-turns/claude-card-diffbox.js) over 400 and under it: its folder over the change at most four lines
- * and then two, its change keeping 5.25 em of the panel's box over 400 and 3.4 under it, and no margin under the change, its last block,
- * there. Then a WebFetch's card (the turn of helper/stand-in-turns/claude-request-view.js) on the whole group and under
- * 400: its address box 2px under what is over it and 5px over and under its words, the boxes with nothing over them and
- * 6px under them, none as the last block under 400. Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they
- * were.
+ * 300 it reaches 6px less 16px nearer the message box. The same in Dark Modern and Light Modern. Then a write's card
+ * (the turn of helper/stand-in-turns/claude-card-diffbox.js) over 400 and under it: its folder over the change at most
+ * four lines and then two, its change keeping 5.25 em of the panel's box over 400 and 3.4 under it, and no margin under
+ * the change, its last block, there. Then a WebFetch's card (the turn of helper/stand-in-turns/claude-request-view.js)
+ * on the whole group and under 400: its address box 2px under what is over it and 5px over and under its words, the
+ * boxes with nothing over them and 6px under them, none as the last block under 400. Every length within half a pixel.
+ * The channel setting, the theme, the layout and the tab are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
@@ -65,8 +64,8 @@ function readCard() {
   const row = card.querySelector(':scope > .cmd-row:not([hidden])');
   const desc = card.querySelector(':scope > .perm-desc:not([hidden])');
   const fold = card.querySelector('.perm-fold');
-  /* How the card stands risen (claude-card-rise.js): whether it is, the height it may take then, its edges and its
-     answers' and its row's, and the message box's top edge, each top and bottom in the page's pixels. Inside this
+  /* How the card stands risen (claude-card-rise.js): whether it has risen, the height it may take then, its edges and
+     its answers' and its row's, and the message box's top edge, each top and bottom in the page's pixels. Inside this
      function, which the page runs as it is. */
   const riseOf = () => {
     const px = (v) => parseFloat(v) || 0;
@@ -88,10 +87,10 @@ function readCard() {
       why: (() => { const w = card.querySelector(':scope > .perm-reason'); return w && w.getClientRects().length ? w.offsetHeight + px(getComputedStyle(w).marginTop) + px(getComputedStyle(w).marginBottom) : 0; })(),
       scrolls: card.scrollHeight - card.clientHeight > 1, hold: holdOf(answers) };
   };
-  /* How the row stands held over the answers, as the panel holds its row: all of it kept while a line and a half of the
-     box shows over it from the box's top unscrolled, else its button's line with as much room over it as under it,
-     else none, the rest sunk under the answers; over the box's end while that is under where it is held. With what
-     the page marks on the row and draws under it. */
+  /* How the row is held over the answers, as the panel holds its row: all of it kept while a line and a half of the box
+     shows over it from the box's top unscrolled, else its button's line with as much room over it as under it, else
+     none, the rest sunk under the answers; over the box's end while that is under where it is held. With what the page
+     marks on the row and draws under it. */
   function holdOf(answers) {
     const row = card.querySelector(':scope > .cmd-row:not([hidden])');
     const more = row && row.querySelector('.cmd-more');
@@ -249,7 +248,8 @@ async function run(t) {
     };
     let gapOver = null;
     const risenSeen = [];
-    /* The views at which the row was held over the box's end, and whether the wheel was stepped over it at one. */
+    /* The views at which the row was held over the box's end, and whether the wheel was turned over it at any of
+       them. */
     const heldSeen = [];
     let wheeled = false;
     /* The wheel over the box of the card risen with its row held over the box's end, as the panel steps it: down, the
@@ -328,7 +328,7 @@ async function run(t) {
       } else {
         check(!e.on, `${name} the card does not rise${y.view < 360 ? ', what is over its answers having too little room to give way' : ''}`, { on: e.on, lowest: e.lowest, room: round(room), answers: e.answersBase, why: e.why });
       }
-      /* The gap between the card and the message box, which under 300 is 6px less 16px less, as the panel's. */
+      /* The gap between the card and the message box, which under 300 is smaller by 16px less 6px, as the panel's. */
       const gap = e.card && e.box ? e.box.top - e.card.bottom : null;
       if (!s.includes(300) && gap !== null && gapOver === null) gapOver = gap;
       if (s.includes(300)) {
@@ -383,7 +383,7 @@ async function run(t) {
       }
     }
     check(risenSeen.length > 0, 'under 360 the card rose at some view', risenSeen);
-    check(heldSeen.length > 0 && wheeled, 'risen, the row was held over the box\'s end at some view, and the wheel stepped there', heldSeen);
+    check(heldSeen.length > 0 && wheeled, 'risen, the row was held over the box\'s end at some view, and the wheel was turned there', heldSeen);
     for (const want of ['', '600', '600 480', '600 480 400 360', '600 480 400 360 330', '600 480 400 360 330 300']) {
       check(!!seen[want], `the card was laid out under the steps "${want || 'none'}"`, Object.keys(seen));
     }

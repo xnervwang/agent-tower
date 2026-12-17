@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * A subagent's parts on a Claude Code page once the subagent has ended, as the Claude Code panel's new look draws them,
- * for test/vscode/chat/run.js, on the stand-in claude program's turn claude-ended-subagents (helper/stand-in-turns/
+ * A subagent's parts on a Claude Code page once the subagent has ended, as in the Claude Code panel's new look, for
+ * test/vscode/chat/run.js, on the stand-in claude program's turn claude-ended-subagents (helper/stand-in-turns/
  * claude-ended-subagents.js, on the background profile of lib/t7-bg-kit.js), in a dark and a light theme:
  *   - the subagent filter's button "All · 1" with no fill and as tall as its row, 26px, its focus ring 1px outside it;
- *   - the Agent call's row, a click on it opening one box: the prompt the subagent was given after the quiet word
+ *   - the Agent call's row, which a click opens into one box: the prompt the subagent was given after the quiet word
  *     Prompt, the box's IN label kept for a screen reader only, no box of the call's result (its agent id and usage),
  *     and a caret right after the row's description in place of the arrow at the row's end;
  *   - in the agent map this conversation's row, while only the command it left in the background runs, ringed in a
- *     ring 3px wide, and the subagent's second line on one line, not broken inside a word.
+ *     ring 3px wide, and the subagent's second line kept on one line, not broken inside a word.
  * The theme is put back as it was.
  */
 const kit = require('./t7-bg-kit');
@@ -54,7 +54,7 @@ function read() {
     row: row ? { open: row.classList.contains('open'), caret: !!caret, caretStroke: caret ? getComputedStyle(caret).stroke : '', chev: box(chev),
       inShown: !!box(inBox) && box(inBox).shown, prompt: pre ? pre.textContent : '', label: box(inBox && inBox.querySelector('.tool-row-label')),
       before: pre ? getComputedStyle(pre, '::before').content : '', font: pre ? getComputedStyle(pre).fontFamily : '', outShown: !!box(outBox) && box(outBox).shown,
-      /* What the open row shows, as drawn: a box that is hidden adds nothing. */
+      /* What the open row shows as drawn; a hidden box adds nothing. */
       words: (row.querySelector(':scope > .tool-body') || { innerText: '' }).innerText.replace(/\s+/g, ' ').trim() } : null,
     map: dlg && bg.open ? { mainCls: main ? main.className : '', ring: ms ? ms.boxShadow : '', scale: ms ? ms.scale : '',
       meta: meta ? { text: text(meta), h: meta.getBoundingClientRect().height, line: parseFloat(getComputedStyle(meta).lineHeight) || parseFloat(getComputedStyle(meta).fontSize) * 1.4,
@@ -78,7 +78,7 @@ async function run(t) {
   try {
     check(await c.send('[turn:claude-ended-subagents] List the expense files, then wait in the background.'), 'the message goes to the stand-in program', await now());
     const left = await when((r) => r.status === 'idle' && r.log.includes(RUN.closing) && r.pill === '1 task' && !!r.button && !!r.row, 60000);
-    check(!!left, 'the turn ends with its subagent finished and a command left in the background, its Agent call drawn as the panel draws one', left || await now());
+    check(!!left, 'the turn ends with its subagent finished and a command left in the background, its Agent call drawn as on the panel', left || await now());
     if (!left) return;
     for (const [tag, name] of THEMES) {
       await theme(name);

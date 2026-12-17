@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * Review changes in the header of a Claude Code conversation in a tab, as the Claude Code panel's new look puts its
- * own after the title (chat/media/claude-extras.js, chat/media/claude-page-head.css): with the session's changes as the
+ * Review changes in the header of a Claude Code conversation in a tab, as the Claude Code panel's new look puts its own
+ * after the title (chat/media/claude-extras.js, chat/media/claude-page-head.css): with the session's changes as the
  * extension posts them to the page ('claudeChanges'), the button is the first of the header's buttons, not in the row
  * under the message box; it is at least 24px high in the middle of the header, 5px either side of its figures inside a
  * 1px edge, and ends 4px before Bookmarks; it shows +3 and −2 in the secondary size with figures of one width, 4px
  * apart, and not the Changes mark, which stands in for them only on a page at most 360px wide; once the session has no
- * changes it is gone. In Dark Modern; lengths within NEAR, the edge as the screen draws a 1px one (lib/screen-px.js).
- * The changes are taken back when the step ends.
+ * changes it is gone. In Dark Modern; lengths within NEAR, and the edge as the screen draws a 1px edge
+ * (lib/screen-px.js). The changes are taken back when the step ends.
  */
 const { openClaude, EDITOR } = require('./t4-context');
 const SP = require('./screen-px');
@@ -19,7 +19,7 @@ const SP = require('./screen-px');
 const NEAR = 0.5;
 const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
 
-/* In the page: the button, where it is, its box, its figures and its mark, and the header and its first button. */
+/* In the page: the button's position, box, figures and mark, and the header and its first button. */
 function readReview() {
   const head = document.getElementById('pageHead');
   const acts = head && head.querySelector('.page-acts');
@@ -58,7 +58,7 @@ async function run(t) {
       return null;
     }, 15000);
     console.log(`  note  claude-review-head: ${JSON.stringify(v)}`);
-    if (!check(!!v, 'claude-review-head: with the session\'s changes, Review changes shows', await f.evaluate(readReview).catch(() => null))) return;
+    if (!check(!!v, 'claude-review-head: when the session has changes, Review changes shows', await f.evaluate(readReview).catch(() => null))) return;
     check(v.inHead && v.firstOfActs && !v.inTools, 'claude-review-head: it is the first of the header\'s buttons, not in the row under the message box', v);
     check(near(v.rect.height, Math.max(24, v.chatSize + 8)) && near(v.rect.top + v.rect.height / 2, v.head.top + v.head.height / 2 - 0.5),
       `claude-review-head: it is ${Math.max(24, v.chatSize + 8)}px high, in the middle of the header's buttons`, { rect: v.rect, head: v.head });

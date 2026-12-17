@@ -15,10 +15,10 @@
  *   words       on words selected in a reply: Cut, Copy and Paste, then Quote Reply Text (and Ask Side Question About
  *               Reply Text where the engine asks side questions), then the conversation's items
  *
- * and the terminal Open Claude Code in Terminal opens, on a channel whose program waits, with Claude Code's logo on its
- * tab, as the panel's terminal has (src/host/claude-terminal.js): in Dark Modern and the two high contrast themes, and
- * in Light Modern where VS Code's style sheet of the file icon theme comes before its sheet of terminals' icons, as on
- * the panel's terminal (the first start of a new profile has them the other way round, see sheetOrder). The menu is
+ * and the terminal that Open Claude Code in Terminal starts, on a channel whose program waits, with Claude Code's logo
+ * on its tab as on the panel's terminal (src/host/claude-terminal.js): in Dark Modern and the two high contrast themes,
+ * and in Light Modern where VS Code's style sheet of the file icon theme comes before its sheet of terminals' icons, as
+ * on the panel's terminal (the first start of a new profile has them the other way round, see sheetOrder). The menu is
  * read where VS Code draws it, with the lines between its groups. The theme, the channel setting, the file the reply
  * names and the terminal are put back.
  */
@@ -30,7 +30,8 @@ const { FILE, WEB, REPLY } = require('../helper/stand-in-turns/claude-page-menu'
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-page-menu] Where are the notes?';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']]);
-/* The themes the terminal's tab is looked at in after Dark Modern: each its name, its id and the workbench's class. */
+/* The themes in which the terminal's tab is checked after Dark Modern, each with its name, its id and the workbench's
+   class. */
 const OTHER_THEMES = Object.freeze([['Light Modern', 'Default Light Modern', 'vs'], ['High Contrast', 'Default High Contrast', 'hc-black'],
   ['High Contrast Light', 'Default High Contrast Light', 'hc-light']]);
 const CLIPBOARD = ['Cut', 'Copy', 'Paste'];
@@ -57,8 +58,9 @@ function groupsOf(items) {
   return groups.filter((g) => g.length);
 }
 
-/* In the workbench: the editor tabs of terminals, each whether it is shown and the image its icon draws (VS Code draws a
-   terminal's own icon on its label's ::before, as for Claude Code's panel's terminal), with that image's width and size. */
+/* In the workbench: the editor tabs of terminals: for each, whether it is shown and the image its icon draws (VS Code
+   draws a terminal's own icon on its label's ::before, as for Claude Code's panel's terminal), with that image's width
+   and size. */
 function terminalTabs() {
   return [...document.querySelectorAll('.tabs-container .tab')].map((tab) => tab.querySelector('.monaco-icon-label.terminal-tab')).filter(Boolean).map((l) => {
     const b = getComputedStyle(l, '::before');
@@ -132,8 +134,8 @@ async function run(t) {
       await page.locator(`${MENU} .action-label`, { hasText: item }).first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
       return page.locator(`${MENU} .actions-container > li`).evaluateAll(groupsOf);
     };
-    /* Closes the menu and waits until VS Code has taken away both the menu and the layer it lays over the window to catch
-       the pointer while a menu is open: a right click that lands on that layer only closes what is left of the menu. */
+    /* Closes the menu and waits until VS Code has removed both the menu and its overlay on the window to catch the
+       pointer while a menu is open: a right click that lands on that layer only closes what is left of the menu. */
     const closeMenu = async () => {
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => ![...document.querySelectorAll('.context-view .monaco-menu, .context-view-block')].some((e) => e.getClientRects().length > 0),
@@ -197,7 +199,7 @@ async function run(t) {
       const onWords = await page.locator(`${MENU} .actions-container > li`).evaluateAll(groupsOf);
       check(!!at && at.words === WORDS && onWords.length === 3 && onWords[0].join('|') === CLIPBOARD.join('|') && onWords[1][0] === 'Quote Reply Text'
         && onWords[1].every((w) => REPLY_ITEMS.includes(w)) && onWords[2].join('|') === SESSION.join('|'),
-      `${tag}: a right click on words selected in a reply shows Cut, Copy and Paste, then after a line Quote Reply Text, then after another the conversation's items, as Claude Code's panel has its reply items between them`, { at, onWords });
+      `${tag}: a right click on words selected in a reply shows Cut, Copy and Paste, then, after a separator, Quote Reply Text, then after another separator the conversation's items, as Claude Code's panel has its reply items between them`, { at, onWords });
       if (name === 'dark') {
         await shot('claude-page-menu-05-words-dark', { features: ['claude-page-menu-words'], part: EDITOR,
           expect: `The same tab in ${tag} with the words "${WORDS}" of the reply selected and VS Code's context menu open on them: Cut, Copy and Paste; under a line, Quote Reply Text (and Ask Side Question About Reply Text when it is there); under another line, Mark Session as Unread, Rename Session Tab, Add Session Tab to Group and Fork Conversation. Not: Quote Reply Text above Cut.` });
@@ -224,7 +226,7 @@ async function run(t) {
     check(Array.isArray(opened) && opened.length === 1 && opened[0].name === 'Claude Code' && same(opened[0].icon, logo) && fs.existsSync(logo),
       'Open Claude Code in Terminal opens one terminal named Claude Code whose icon is Claude Code\'s logo packed with the extension', { opened, logo });
     const icon = await until(async () => (await page.evaluate(terminalTabs)).find((x) => x.shown && /claude\.svg/.test(x.image)) || null, 15000, 200);
-    check(!!icon && icon.uri && sixteen(icon.width) && sixteen(icon.size), 'Dark Modern: the terminal\'s tab draws that logo 16px wide, as the tab of Claude Code\'s panel\'s terminal does',
+    check(!!icon && icon.uri && sixteen(icon.width) && sixteen(icon.size), 'Dark Modern: the terminal\'s tab draws that logo 16px wide, as the tab of the terminal of Claude Code\'s panel does',
       icon || { tabs: await page.evaluate(terminalTabs), rules: await page.evaluate(iconRules) });
     await shot('claude-page-menu-04-terminal-icon', { features: ['claude-terminal-icon'], part: EDITOR,
       expect: 'In Dark Modern, an editor tab beside the chat tab, holding a terminal: its icon is Claude Code\'s orange logo, the same as on the chat tab, not VS Code\'s terminal icon (a prompt sign in a square).' });

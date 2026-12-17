@@ -28,7 +28,7 @@ const { RUN } = require('../helper/stand-in-turns/claude-map-look');
 
 const WIDTHS = Object.freeze([346, 400, 262]);
 
-/* In the page: the row's shown parts by id, each { left, right, mid }, the buttons' line's middle, the row's inner
+/* In the page: the row's shown parts by id, each { left, right, mid }, the middle of the buttons' line, the row's inner
    right edge and its fitting. */
 function readRow() {
   const tools = document.getElementById('tools');
@@ -63,8 +63,8 @@ async function run(t) {
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   const now = () => c.f.evaluate(readRow);
   const when = async (ok, ms = 20000) => (await until(async () => { const r = await now().catch(() => null); return r && ok(r) ? r : null; }, ms, 200)) || null;
-  /* The chat's group the share of the editor area that leaves its page about `px` wide, an empty group beside it, read
-     once the layout under the page is done (lib/editor-room.js). */
+  /* Sets the chat's group to the share of the editor area that leaves its page about `px` wide, with an empty group
+     beside it, and reads once the layout under the page settles (lib/editor-room.js). */
   const sizeTo = async (px) => (await widthTo({ page, call, until }, () => c.f, px, { most: 0.8, least: 0.1, tries: 6,
     hit: (w) => Math.abs(w - px) <= 2 })).width;
   try {
@@ -73,7 +73,7 @@ async function run(t) {
     const hasPlan = await c.f.evaluate(() => { const s = document.getElementById('mode'); if (![...s.options].some((o) => o.value === 'plan')) return false; s.value = 'plan'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; });
     if (check(hasPlan, 'the mode list has Plan')) {
       const w = await sizeTo(262);
-      /* The row settled: its fitting's steps no longer change. */
+      /* The row has settled: the fitting's steps no longer change. */
       let last = '';
       const plan = await until(async () => { const x = await now(); const k = x && x.width === w ? x.lowered : null; if (k !== null && k === last) return x; last = k; return null; }, 15000, 400) || await now();
       const words = await c.f.evaluate(() => { const s = document.getElementById('mode'), cs = getComputedStyle(s); const x = document.createElement('canvas').getContext('2d');

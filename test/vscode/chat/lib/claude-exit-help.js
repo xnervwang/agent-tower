@@ -5,17 +5,17 @@
 'use strict';
 /*
  * The box over the log of a Claude Code page once the claude program quits while a turn runs, for
- * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-exit-help.js): as the Claude Code
- * panel's new look draws it, "Claude Code stopped unexpectedly.", "Send a message to continue this session.",
- * Details · and what ended the program, and under them Show logs and Troubleshooting 10px apart, Troubleshooting a link
- * to Claude Code's troubleshooting page that a click asks VS Code to open (its prompt for an outside website, which is
- * then cancelled). The program wrote nothing to its error output, so Details is folded at first, and a click opens it
- * to the panel's sentence for the exit alone (EXIT_SENTENCE). The box is laid out as the panel's error banner: the error
- * mark 16px across, level with the words' first line; × 6px in from the right edge and 4.4px under the top; the links
- * at the panel's secondary size and in its quiet ink on a notice, 3px under Details; the box BOX_H high. The tab is put
- * back. What ended it is named as the panel names it, by the signal the program got or
- * else by its exit code ("exit code 1"): the stand-in kills itself with SIGKILL, which Windows has no signals for, so
- * there it ends with exit code 1 and no signal (SIGNAL_OF).
+ * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-exit-help.js): as the Claude
+ * Code panel's new look draws it, "Claude Code stopped unexpectedly.", "Send a message to continue this session.",
+ * Details · and what ended the program, and under them Show logs and Troubleshooting 10px apart; Troubleshooting is a
+ * link to Claude Code's troubleshooting page that a click asks VS Code to open (its prompt for an outside website,
+ * which is then cancelled). The program wrote nothing to its error output, so Details is folded at first, and a click
+ * opens it to the panel's sentence for the exit alone (EXIT_SENTENCE). The box is laid out as the panel's error banner:
+ * the error mark 16px across, level with the words' first line; × 6px in from the right edge and 4.4px under the top;
+ * the links at the panel's secondary size and in its quiet ink on a notice, 3px under Details; the box BOX_H high. The
+ * tab is put back. The box names what ended it as the panel does: by the signal the program got, or else by its exit
+ * code ("exit code 1"): the stand-in kills itself with SIGKILL, which Windows has no signals for, so there it ends with
+ * exit code 1 and no signal (SIGNAL_OF).
  */
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
@@ -26,8 +26,8 @@ const near = SP.near;
    reading ink, each channel of the grey that gives, of 255. */
 const THEME = 'Default Dark Modern';
 const QUIET_ON_FILL = 184.5;
-/* The box's height while Details is folded, as the panel's: its 1px edges, its 8px padding over and under, two lines
-   of 13px words 1.4 high, Details's 24px row, 3px, and a line of 12px links 1.4 high. */
+/* The box's height while Details is folded, as the panel's: its 1px edges, its 8px padding over and under, two lines of
+   13px words 1.4 high, the 24px Details row, a 3px gap, and a line of 12px links 1.4 high. */
 const BOX_H = 1 + 8 + 2 * 18.2 + 24 + 3 + 16.8 + 8 + 1;
 
 const HELP = 'https://code.claude.com/docs/en/vs-code#troubleshooting';
@@ -56,9 +56,9 @@ function readBox() {
 }
 
 /* Where the box's parts are, in pixels from the box's own edges (its border included), and its links' inks, or null
-   while it is hidden: the error mark's size and corner; where the words' first line starts; ×'s button's size and its
-   top right corner; how far the line of links is under Details and over the box's bottom; the box's height; the links'
-   colour and their underline's, each [r, g, b, a] with r, g and b from 0 to 255, and how far under the words the
+   while it is hidden: the error mark's size and corner; where the first line of words starts; the size and top right
+   corner of the × button; how far the line of links is under Details and over the box's bottom; the box's height; the
+   links' colour and their underline's, each [r, g, b, a] with r, g and b from 0 to 255, and how far under the words the
    underline is. */
 function readLook() {
   const b = document.getElementById('exitBox');
@@ -82,8 +82,8 @@ function readLook() {
     ink: { color: parse(s.color), line: parse(s.textDecorationColor), offset: s.textUnderlineOffset } };
 }
 
-/* The panel's quiet ink on a notice in the page's theme, its quiet ink 65% over its reading ink, as [r, g, b] of 255.
-   Run in the page. */
+/* The panel's quiet ink on a notice in the page's theme (65% quiet ink over the reading ink), as [r, g, b] of 255. Run
+   in the page. */
 function quietOnFill() {
   const probe = document.createElement('span');
   probe.style.color = 'color-mix(in srgb, var(--cc-quiet) 65%, var(--cc-ink-read))';
@@ -124,12 +124,12 @@ async function run(t) {
       '× in a 24px button 6px in from the box\'s right edge and 4.4px under its top, as the panel\'s', look && g.close);
     check(!!look && near(g.acts.underFold, 3, px) && near(g.acts.overEdge, 9, px) && near(g.h, BOX_H, px),
       `the line of links 3px under Details and 8px over the box's padding edge, the box ${BOX_H}px high, as the panel's`, look && { acts: g.acts, h: g.h });
-    /* In another theme, left by a step before, the ink is checked against the panel's formula worked out in the page. */
+    /* In a theme an earlier step left on, the ink is checked against the panel's formula worked out in the page. */
     const theme = await t.call('return vscode.workspace.getConfiguration().get("workbench.colorTheme");').catch(() => null);
     const want = theme === THEME ? [QUIET_ON_FILL, QUIET_ON_FILL, QUIET_ON_FILL] : await c.f.evaluate(quietOnFill).catch(() => [NaN, NaN, NaN]);
     check(!!look && g.ink.color.slice(0, 3).every((v, i) => near(v, want[i], 1, 1.5)) && g.ink.color[3] === 1
       && g.ink.line.slice(0, 3).every((v, i) => near(v, g.ink.color[i], 1, 0.5)) && near(g.ink.line[3], 0.75, 1, 0.02) && g.ink.offset === '2px',
-      `the links in the panel's quiet ink on a notice (${QUIET_ON_FILL} of 255 in ${THEME}), underlined 2px under the words in 75% of it`, look && g.ink);
+      `the links in the panel's quiet ink on a notice (${QUIET_ON_FILL} of 255 in ${THEME}), underlined 2px under the words at 75% of that colour`, look && g.ink);
     if (box) {
       await pointerAway(page, c.f, until);
       await shot('claude-exit-help-01-box', { features: ['claude-exit-help'], part: common.EDITOR, settle: 0,

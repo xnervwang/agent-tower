@@ -7,9 +7,8 @@
  * The auto mode line at the top of a Claude Code page's message box, as Claude Code's panel draws it in its new look,
  * measured in the window (getComputedStyle and the parts' boxes), for test/vscode/chat/run.js on the stand-in claude
  * program with the profile whose model runs auto mode (lib/t2-cards.js, stand-in-profiles/t2-cards-auto.js), the focus
- * in the message box. Every colour is compared with the colour the panel's formula gives from the theme's colours,
- * worked out in the page (lib/claude-styleset.js inks()), a channel off by one at most; every length within half a
- * pixel.
+ * in the message box. Each colour is compared with what the panel's formula gives for the theme's colours, worked out
+ * in the page (lib/claude-styleset.js inks()), within one per channel; every length within half a pixel.
  *
  * In a page as wide as the tab, Learn more sits at the right end of the words' one line, 36px from the box's right
  * edge and 10px under its top. Then, the page 393px wide, in Dark Modern, Light Modern and Default High Contrast:
@@ -38,8 +37,8 @@
  *
  * The line's closed state that an earlier step leaves on this computer is cleared first, both the pages' storage of it
  * and the extension's file (lib/claude-mode-line-closed.js), and put back after the step, as are the theme, the layout
- * and the channel setting. A mode used last other than Auto that an earlier step leaves is changed to Auto on a first
- * page and picked again at the end.
+ * and the channel setting. If an earlier step left a mode other than Auto as the last used, a first page changes it to
+ * Auto, and that mode is picked again at the end.
  */
 const C = require('./t2-cards');
 const LC = require('./claude-mode-line-closed');
@@ -149,8 +148,8 @@ async function look(t) {
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
-  /* A closed line stays closed on this computer: one an earlier step closed is cleared, in the extension's record and
-     on a first page, the line looked at on a second one, and the record put back after. */
+  /* A closed line stays closed on this computer: so a line an earlier step closed is cleared in the extension's record
+     and on a first page, the line is looked at on a second page, and the record is put back afterwards. */
   const putBack = await clearKept(call);
   const first = await C.open(t, { channel: 'Stand-in mode look', profile: 't2-cards-auto' });
   if (!first) { await putBack(); return; }
@@ -158,10 +157,10 @@ async function look(t) {
   /* The pages' own storage of a closed line too, put back at the end (lib/claude-mode-line-closed.js). */
   const putPage = await LC.keepPage(first.f, { clear: true });
   /* A new conversation starts in the mode used last in this window (chat/src/host/claude-settings.js), which an earlier
-     step may leave other than Auto (narrow-sidebar picks Manual), and the line shows in auto mode alone: the first
-     page then picks Auto, as the user would, once the program has said its mode (till then the page's value is ''),
-     and the mode it started in is picked again at the end, for the mode used last to be as it was. The first page's
-     own line showing says the extension has taken the pick, before the second page asks it for its mode. */
+     step may leave other than Auto (narrow-sidebar picks Manual), and the line shows in auto mode alone: the first page
+     then picks Auto, as the user would, once the program has said its mode (till then the page's value is ''), and the
+     mode it started in is picked again at the end, so that the mode used last is as it was. The first page showing its
+     own line tells the test that the extension has taken the pick, before the second page asks for its mode. */
   const modeOf = (g) => g.evaluate(() => { const s = document.getElementById('mode'); return s ? s.value : ''; });
   const modeWas = await until(async () => (await modeOf(first.f)) || null, 30000, 200) || '';
   if (modeWas && modeWas !== 'auto') {
@@ -260,7 +259,7 @@ async function look(t) {
         { line: at(v.line), docked: v.docked, widths: v.line.widths, edges: v.line.edges, boxTop: round(v.boxTop - o.y), boxTopEdge: v.boxTopEdge, corners: [v.lineCorners, v.boxCorners], want: [lineEdge, want.hairline] });
       if (name === 'hc') {
         check(v.boxOutline === 'solid' && !v.ring && same(o.edges.bottom, want.focus),
-          "high contrast: with the focus in the box the box is ringed itself, in the focus colour, and the line has no ring", { boxOutline: v.boxOutline, ring: v.ring, boxEdge: o.edges.bottom, want: want.focus });
+          "high contrast: with the focus in the box, the box itself is ringed in the focus colour and the line has no ring", { boxOutline: v.boxOutline, ring: v.ring, boxEdge: o.edges.bottom, want: want.focus });
       } else {
         check(v.boxOutline === 'none' && !v.ring, `${name}: no ring round the box or under the line`, { boxOutline: v.boxOutline, ring: v.ring });
       }

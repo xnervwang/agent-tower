@@ -33,12 +33,13 @@ const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default 
 const SLACK = 0.5;
 let PX = 1;
 const near = (a, b, d = SLACK) => SP.near(a, b, PX, d);
-/* Whether a computed length such as '11.99px' is `px` pixels, as near() holds it. */
+/* Whether a computed length such as '11.99px' is `px` pixels within near()'s tolerance. */
 const len = (v, px) => near(parseFloat(v), px);
 const command = (key) => OUT.calls.find((c) => c.key === key).command;
 
-/* In the page: for each command (by its words), its row's width, the box's lines, its foot's buttons and the caret of
-   its count, the fold row's buttons, and the command's rows with its ↳; `marks` has every row a data-of-key. */
+/* In the page: for each command (found by its words): the row's width, the box's lines, the buttons in its foot and the
+   caret of its count, the fold row's buttons, and the command's rows with their ↳; `marks` gives every row a
+   data-of-key. */
 function readFoot() {
   const r2 = (n) => Math.round(n * 100) / 100;
   const box = (e) => { if (!e || e.hidden || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { top: r2(b.top), bottom: r2(b.bottom), left: r2(b.left), right: r2(b.right), h: r2(b.height), w: r2(b.width) }; };
@@ -136,8 +137,8 @@ async function run(t) {
     await theme('Default Dark Modern');
     await until(async () => { const x = await read(); return x && x.classes.includes('vscode-dark') ? x : null; }, 20000, 200);
 
-    // OFT3. Under the listing's box: the count's button 4px over and under Open in editor's line, 8px before the
-    // lines; Open in editor 3px under the last line, at the lines' right.
+    // OFT3. Under the listing's box: the count's button 4px over and under Open in editor's line, 8px before the lines;
+    // Open in editor 3px under the last line, right-aligned with the lines.
     await c.f.evaluate(() => document.querySelector('#log .tool.cc-shell[data-of-key="list"]').scrollIntoView({ block: 'start' }));
     await pointerAway(page, c.f, until);
     const wide = await read();
@@ -159,7 +160,7 @@ async function run(t) {
     const narrow = await until(async () => { const x = await read(); return x && x.rows.list.foot && x.rows.list.foot.open && x.rows.list.foot.open.top > x.rows.list.foot.more.top + 8 ? x : null; }, 5000, 100) || await read();
     const N = narrow.rows.list.foot;
     check(!!N && near(N.open.top, N.more.bottom - 4) && near(N.open.right, narrow.rows.list.linesRight),
-      'in a box 160px wide the listing\'s Open in editor goes onto the next line at the lines\' right, straight under the count\'s line', { foot: N, right: narrow.rows.list.linesRight });
+      'in a box 160px wide the listing\'s Open in editor goes onto the next line right-aligned with the lines, straight under the count\'s line', { foot: N, right: narrow.rows.list.linesRight });
     const NF = narrow.rows.rows.fold;
     check(!!NF && !!NF.open && NF.open.top > NF.more.top + 8 && near(NF.open.right, NF.box.right),
       'so does Open in editor in the script\'s fold row, at the row\'s right', NF);
@@ -189,8 +190,9 @@ async function run(t) {
     }
     await width('rows', 0);
 
-    // OFT6. The long command in a narrow box: its rows after the first start where the first one's words do, the ↳
-    // 2.25ch before them, level with the second row; the command of two lines has its second under the first's words.
+    // OFT6. The long command in a narrow box: its rows after the first start where the first row's words start, with
+    // the ↳ 2.25ch before them, level with the second row; the command of two lines has its second under the first's
+    // words.
     await width('wrap', 260);
     const w = await until(async () => { const x = await read(); const m = x && x.rows.wrap && x.rows.wrap.cmd; return m && m.starts.length >= 2 ? x : null; }, 5000, 100) || await read();
     const M = w.rows.wrap.cmd;
@@ -202,7 +204,7 @@ async function run(t) {
 
     // OFT7. The same command's words as the panel writes them: each word with a hyphen one piece of at most 12
     // characters either side of a hyphen, every piece on one row; a <wbr> after each slash with three characters on
-    // either side of it; the text as it was.
+    // either side of it; the text itself is unchanged.
     const want = SW.breaks(command('wrap'));
     const got = await c.f.evaluate(() => {
       const pre = document.querySelector('#log .tool.cc-shell[data-of-key="wrap"] .tool-in pre');
@@ -215,7 +217,7 @@ async function run(t) {
       check(JSON.stringify(got.words.map((x) => x.text)) === JSON.stringify(want.filter((x) => x.word).map((x) => x.text)),
         'its words with a hyphen are the pieces the panel keeps whole', { got: got.words, want: want.filter((x) => x.word) });
       check(got.words.every((x) => x.rows === 1 && x.ws === 'pre'), 'each piece on one row, not wrapped at its hyphen', got.words);
-      check(got.wbr === want.filter((x) => x.wbr).length && got.wbr > 0, 'a row may break after the slash the panel lets it', { got: got.wbr, want: want.filter((x) => x.wbr).length });
+      check(got.wbr === want.filter((x) => x.wbr).length && got.wbr > 0, 'a row may break after a slash where the panel allows it', { got: got.wbr, want: want.filter((x) => x.wbr).length });
     }
     await c.f.evaluate(() => document.querySelector('#log .tool.cc-shell[data-of-key="wrap"]').scrollIntoView({ block: 'start' }));
     await pointerAway(page, c.f, until);

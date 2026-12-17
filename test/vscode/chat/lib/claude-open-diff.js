@@ -88,7 +88,7 @@ function drawsAt(r) {
 }
 
 /* The tip the page draws for Open diff of the Edit row of file name `name` (chat/media/claude-page-tip.js): whether it
-   shows, its words, its box and the button's, the button's title and data-tip, and its colours with the ones the
+   shows; its words; its box and the button's box; the button's title and data-tip; and its colours with the ones the
    panel's variables resolve to. */
 function readTip(name) {
   const r2 = (n) => Math.round(n * 100) / 100;

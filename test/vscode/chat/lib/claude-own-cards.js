@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The request cards Claude Code's panel draws in words of their own, as its new look draws them, for
+ * The request cards that Claude Code's panel words in its own way, drawn as in its new look, for
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-own-cards.js), each answered
  * before the next:
  *   grep, glob   "Allow grep in <folder>?" and "Allow glob search in <folder>?", the folder in the editor's font in bold,
@@ -12,13 +12,13 @@
  *   skill        "Use skill /tidy?", what the skill may use and its description in the quiet ink at the chat's size, the
  *                description a line and a half high at least, then the box of its Arguments
  *   note         an MCP tool's call whose note is 60 lines: the box held to its room with the row under it, "N more
- *                lines" and its arrow, "End of text" at its right and the note's last line under them in the box's
- *                font and the text colour; the box's foot without corners, the row edged in the box edge's colour
+ *                lines" and its arrow, "End of text" at its right and the note's last line under them in the box's font
+ *                and the text colour; the box's foot without corners, the row with an edge in the box edge's colour
  *   bare         a command whose call has no row of its own: once answered, nothing of it is left in the log
  *   plan         a plan's card: "Yes, and manually approve edits" keeps 4px at its right end, as the second answer does
  *   link, form   an MCP server's request to open a link or fill a form: its answers side by side, each as wide as its
  *                words and 7em at least, 28px high, 8px apart, the first in the main button's colours and the others on
- *                the control fill (the card's raised ground in a light theme) in the strong hairline in the text
+ *                the control fill (the card's raised surface in a light theme) in the strong hairline in the text
  *                colour; once answered the card leaves no row
  * Read from getComputedStyle and the boxes of the parts; each colour against the variable the page resolves it from,
  * every length within half a pixel; in Dark Modern and Light Modern, the row of the note also in Default High Contrast.
@@ -104,15 +104,15 @@ async function run(t) {
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   fs.mkdirSync(require('path').join(require('path').dirname(folder), OUTSIDE), { recursive: true });
   await theme(THEMES.dark[0]);
-  /* The cards as wide as the editor area makes them: the secondary side bar a step before this one may leave shown
-     (cx-chrome-signin opens the chat view there) is closed while they are read, and shown again after. */
+  /* The cards as wide as the editor area makes them: an earlier step may leave the secondary side bar shown
+     (cx-chrome-signin opens the chat view there); it is closed while they are read and shown again after. */
   const putSide = await sideBarAway(t);
   const c = await common.open(t, 'own-cards');
   if (!c) { await putSide().catch(() => {}); await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   try {
     const inTheme = (key) => theme(THEMES[key][0]).then(() => until(() => c.f.evaluate((x) => document.body.classList.contains(x) || null, THEMES[key][1]), 15000, 100));
     const read = () => c.f.evaluate(readCards).catch(() => null);
-    /* What the page shows once `ok(x)` holds of it (readCards). */
+    /* What the page shows once `ok(x)` is true of it (readCards). */
     const when = async (ok) => (await until(async () => { const x = await read(); return x && ok(x) ? x : null; }, 20000, 200)) || read();
     const ask = async (name, ok) => { await c.send(`${TAG} ${name}`); return when(ok); };
     const answer = async (decision) => {
@@ -129,7 +129,7 @@ async function run(t) {
       check(!!card && squash(card.title) === squash(`Allow grep in ${outside}?`) && !!card.file && card.file.text === outside, `${key}: a grep outside the folder reads "Allow grep in <folder>?"`, card && { title: card.title, file: card.file });
       check(!!card && card.file.font === x.vars.mono && card.file.weight === '700' && card.file.breaks > 0, `${key}: the folder in the editor's font in bold, with places to wrap`, card && { file: card.file, mono: x.vars.mono });
       check(!!card && card.box.rows.map((r) => r.join('=')).join('|') === 'Pattern=^total|Glob=*.txt|Type=txt' && !card.path && !card.what,
-        `${key}: the box of what it searches with, Pattern, Glob and Type, and no folder line or JSON`, card && { rows: card.box.rows, path: card.path, what: card.what });
+        `${key}: the box with its search terms, Pattern, Glob and Type, and no folder line or JSON`, card && { rows: card.box.rows, path: card.path, what: card.what });
       if (key === 'dark') {
         await shot('claude-own-cards-01-grep-dark', { features: ['claude-own-cards'], part: common.EDITOR,
           expect: `A Claude Code chat tab in Dark Modern with the card "Allow grep in ${OUTSIDE}?"-style title, the folder in bold monospace, and under it a dark box of three rows: grey "Pattern" and "^total", grey "Glob" and "*.txt", grey "Type" and "txt". Not wanted: "Allow Grep?", a JSON line, or a grey folder line under the title.` });
@@ -198,7 +198,7 @@ async function run(t) {
       await inTheme(key);
       for (const kind of ['link', 'form']) {
         await ask(kind, (y) => !!y.dialog);
-        /* The pointer off the card, which may stand where the last card's answer was. */
+        /* Moves the pointer off the card; it may still be where the last card's answer was. */
         check(!!(await pointerAway(page, c.f, until)), `${key} ${kind}: the pointer is off the card`);
         x = await when((y) => !!y.dialog);
         const d = x && x.dialog;

@@ -8,12 +8,12 @@
  * (media/claude-card-states.css), for test/vscode/chat/run.js on the stand-in claude program (the turn of
  * helper/stand-in-turns/claude-answer-arrow-places.js), in Dark Modern, Default High Contrast and Default High Contrast
  * Light:
- *   the fold button with the keys' focus   ringed 2px inside its edge by the focus outline (1px, 2px in a high
+ *   the fold button with the keyboard's focus ringed 2px inside its edge by the focus outline (1px, 2px in a high
  *       contrast theme) in the focus colour, in the primary ink, on the faint fill over the raised surface (the raised
  *       surface alone in a high contrast theme)
  *   the fold button under the pointer      in a high contrast theme framed 1px inside its edge by a dashed line of the
  *       focus colour on the raised surface, no fill of its own; no line in Dark Modern
- *   the answer with the keys' focus        in a high contrast theme filled as the main button is there, the text colour
+ *   the answer with the keyboard's focus in a high contrast theme filled as the main button is there, the text colour
  *       in the dark one and the button colour in the light one, in the main button's own ink, framed inside its edge by
  *       the contrast border
  *   the pointer over where the second answer is kept   the answer itself unlit and the arrow's strip at its end lit, at
@@ -41,8 +41,8 @@ const THEMES = Object.freeze([
   ['high contrast light', 'Default High Contrast Light', 'vscode-high-contrast-light', true],
 ]);
 
-/* In the page: the open request card's fold button and first two answers as drawn, the theme's colours they are drawn
-   from as the card resolves them, and which of them has the focus or the pointer; colours as sRGB bytes and alpha. */
+/* In the page: the open request card's fold button and first two answers as drawn, the theme colours the card resolves
+   for them, and which of them has the focus or the pointer; colours as sRGB bytes and alpha. */
 function readControls() {
   const vis = (e) => !!e && e.getClientRects().length > 0;
   const card = [...document.querySelectorAll('#log .permission:not(.settled)')].find(vis);
@@ -84,7 +84,7 @@ function readControls() {
 }
 
 /* In the page: the question card's button of class `cls` (q-card-fold or q-card-close) as drawn, whether it has the
-   pointer or the keys' focus, and the focus colour as the card resolves it; colours as sRGB bytes and alpha. */
+   pointer or the keyboard's focus, and the focus colour as the card resolves it; colours as sRGB bytes and alpha. */
 function readAskButton({ card, cls }) {
   const host = document.querySelector(card);
   const b = host && host.querySelector(`.${cls}`);
@@ -128,22 +128,24 @@ async function run(t) {
   const log = path.join(root, 'claude-card-controls.jsonl');
   let id = '', f = null;
   const frames = () => f.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  /* The theme `idOf` in, its colours drawn: the page's body has class `kind`, then two frames. */
+  /* Switches to the theme `idOf` and waits until its colours are drawn: the page's body has class `kind`, then two
+     frames pass. */
   const inTheme = async (idOf, kind) => {
     await theme(idOf);
     await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
     await frames();
   };
-  /* The pointer off the card, on the page's left margin once the page has it there, and the page drawn after it. */
+  /* Moves the pointer off the card onto the page's left margin, waits until the page has it there, then waits for the
+     next frame. */
   const away = async () => { await pointerAway(page, f, until); await frames(); };
-  /* The keys' focus put on `sel` as a key would put it: a key pressed first, so that the page shows the focus ring. */
+  /* Puts the keyboard's focus on `sel`; a key is pressed first so that the page shows the focus ring. */
   const keyFocus = async (sel) => {
     await page.keyboard.press('Shift');
     await f.locator(sel).first().focus();
     await frames();
   };
   const read = () => f.evaluate(readControls);
-  /* Yes on the open card, and the card gone. */
+  /* Presses Yes on the open card and waits until the card is gone. */
   const allow = async () => {
     await f.locator(ANSWERS).first().click();
     await until(async () => !(await f.evaluate(() => !!document.querySelector('#log .permission:not(.settled)'))) || null, 15000, 200);
@@ -164,11 +166,11 @@ async function run(t) {
     for (const [name, idOf, kind, hc] of THEMES) {
       await inTheme(idOf, kind);
 
-      // CC1. The fold button with the keys' focus.
+      // CC1. The fold button with the keyboard's focus.
       await away();
       await keyFocus(`${CARD} button.perm-fold`);
       let x = await read();
-      if (check(!!x && x.fold.focusVisible, `${name}: the keys' focus is on the card's fold button, showing its ring`, x && x.fold)) {
+      if (check(!!x && x.fold.focusVisible, `${name}: the keyboard's focus is on the card's fold button, showing its ring`, x && x.fold)) {
         check(x.fold.outlineStyle === 'solid' && drawn(x.fold.outlineWidth, hc ? 2 : 1, x.dpr) && drawn(x.fold.outlineOffset, -2, x.dpr) && same(x.fold.outlineColor, x.v.accent),
           `${name}: the focused fold button is ringed ${hc ? 2 : 1}px of the focus colour 2px inside its edge, not outside it`, { fold: x.fold, accent: x.v.accent, dpr: x.dpr });
         check(same(x.fold.color, x.v.primary), `${name}: the focused fold button is in the primary ink`, { color: x.fold.color, primary: x.v.primary });
@@ -180,12 +182,12 @@ async function run(t) {
         }
       }
 
-      // CC2. The fold button under the pointer, the keys' focus on the first answer.
+      // CC2. The fold button under the pointer, the keyboard's focus on the first answer.
       await keyFocus(ANSWERS);
       await f.locator(`${CARD} button.perm-fold`).hover();
       await frames();
       x = await read();
-      if (check(!!x && x.fold.hover && !x.fold.focusVisible, `${name}: the pointer is over the fold button, the keys' focus elsewhere`, x && x.fold)) {
+      if (check(!!x && x.fold.hover && !x.fold.focusVisible, `${name}: the pointer is over the fold button, the keyboard's focus elsewhere`, x && x.fold)) {
         if (hc) {
           check(x.fold.outlineStyle === 'dashed' && drawn(x.fold.outlineWidth, 1, x.dpr) && drawn(x.fold.outlineOffset, -1, x.dpr) && same(x.fold.outlineColor, x.v.accent),
             `${name}: the fold button under the pointer is framed by a 1px dashed line of the focus colour 1px inside its edge`, { fold: x.fold, accent: x.v.accent });
@@ -199,11 +201,11 @@ async function run(t) {
         }
       }
 
-      // CC3. The answer with the keys' focus.
+      // CC3. The answer with the keyboard's focus.
       await away();
       await keyFocus(ANSWERS);
       x = await read();
-      if (check(!!x && x.first.focus, `${name}: the keys' focus is on the first answer`, x && x.first) && hc) {
+      if (check(!!x && x.first.focus, `${name}: the keyboard's focus is on the first answer`, x && x.first) && hc) {
         check(same(x.first.bg, x.v.mainFill) && same(x.first.color, x.v.mainText),
           `${name}: the focused answer is filled as the main button is in this theme, in its ink`, { bg: x.first.bg, color: x.first.color, fill: x.v.mainFill, text: x.v.mainText });
         check(same(x.shadowRgb, x.v.contrast), `${name}: the focused answer is framed inside its edge by the contrast border`, { shadow: x.first.shadow, contrast: x.v.contrast });
@@ -218,7 +220,7 @@ async function run(t) {
       await frames();
       x = await read();
       if (check(!!x && x.second.hover && !x.second.focus && !x.second.primary && !!x.strip, `${name}: the pointer is over the place in the second answer, which has neither the focus nor the light`, x && x.second)) {
-        check(x.second.bg[3] === 0, `${name}: under the pointer on its place the second answer itself is not lit`, x.second.bg);
+        check(x.second.bg[3] === 0, `${name}: with the pointer on its place, the second answer itself is not lit`, x.second.bg);
         check(near(x.strip.bg[3], 0.12, 0.02) && same([...x.strip.bg.slice(0, 3), 0], [...x.second.color.slice(0, 3), 0]),
           `${name}: the arrow's strip at the answer's end is lit at 12% of the answer's ink`, { strip: x.strip.bg, ink: x.second.color });
         if (name === 'dark') {
@@ -244,7 +246,7 @@ async function run(t) {
     const asked = await k.send(f, log, ASK_MESSAGE);
     check(asked && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-ask-count]'))), 'the second message goes to the stand-in program', sentIn(log));
     const docked = await until(async () => (await f.evaluate((s) => !!document.querySelector(`${s} .q-card-close`), ASKED)) || null, 30000, 200);
-    if (check(!!docked, 'the turn asks its two questions on a question card over the message box, headed by their headers', await f.evaluate(() => document.body.innerText.slice(-300)))) {
+    if (check(!!docked, 'the turn asks its two questions on a question card over the message box, each under its header', await f.evaluate(() => document.body.innerText.slice(-300)))) {
       for (const [name, idOf, kind, hc] of THEMES) {
         if (!hc) continue;
         await inTheme(idOf, kind);
@@ -253,7 +255,7 @@ async function run(t) {
           await f.locator(`${ASKED} .${cls}`).first().hover();
           await frames();
           const y = await f.evaluate(readAskButton, { card: ASKED, cls });
-          if (check(!!y && y.hover && !y.focusVisible, `${name}: the pointer is over the question card's ${what} button, the keys' focus elsewhere`, y)) {
+          if (check(!!y && y.hover && !y.focusVisible, `${name}: the pointer is over the question card's ${what} button, the keyboard's focus elsewhere`, y)) {
             check(y.outlineStyle === 'dashed' && drawn(y.outlineWidth, 1, y.dpr) && drawn(y.outlineOffset, -1, y.dpr) && same(y.outlineColor, y.accent),
               `${name}: the question card's ${what} button under the pointer is framed by a 1px dashed line of the focus colour 1px inside its edge`, y);
             check(y.bg[3] === 0 && y.image === 'none', `${name}: under the pointer the question card's ${what} button has no fill`, { bg: y.bg, image: y.image });

@@ -13,10 +13,11 @@
  *                          command wraps to, the panel's hooked arrow; the fold button's caret down, and up once the
  *                          card is folded, 16px in the button's colour
  *   an MCP tool's card     (claude-mcp-wrap.js) the second answer's small caret in the answer's colour
- *   a new file's card      (claude-diff-cap.js) "N more lines" with the small arrow down, placed as "More"'s is
- *   a question's card      (claude-ask-long.js) "N more options" with the small arrow, placed as "More"'s is; the fold
+ *   a new file's card (claude-diff-cap.js) "N more lines" with the small arrow down, placed as the arrow of "More" is a
+ *   question's card (claude-ask-long.js) "N more options" with the small arrow, placed as the arrow of "More" is; the
+ *   fold
  *                          button's caret down, and up once the card is folded, and the cancel button's cross, 16px in
- *                          the buttons' colour, the icon font's glyphs not drawn; Cancel then cancels the question
+ *                          the buttons' colour, with no glyph of the icon font drawn; Cancel then cancels the question
  * Each mark's mask is the panel's drawing, compared as SVG text; colours as the theme's tokens come to on the page;
  * lengths within half a pixel, or a screen pixel where the window is zoomed out. DRAWN is also what the steps of the
  * trust line and of a command's unusual characters compare their warning with. The theme, the channel setting, the
@@ -217,7 +218,8 @@ async function run(t) {
         placed(x.arrow, small(x), `"N more lines"'s arrow (${name})`);
       });
     }
-    /* Each request denied in turn: the next card, or the turn's end, once the one denied has gone. */
+    /* Each request is denied in turn; the test waits for the next card, or the turn's end, once the denied one has
+       gone. */
     const DENY = `${CARD} .perm-actions > button[data-decision="deny"]`;
     for (let n = 0; n < 3; n++) {
       const asking = await c.f.evaluate((s) => { const b = document.querySelector(s); return b ? b.dataset.request || '' : null; }, DENY);
@@ -225,7 +227,7 @@ async function run(t) {
       await deny();
       await until(() => c.f.evaluate(([s, id]) => { const b = document.querySelector(s); return document.body.dataset.status === 'idle' || (!!b && b.dataset.request !== id) || null; }, [DENY, asking]), 15000, 100);
     }
-    check(!!(await c.ended(DIFF.DONE)), 'its three requests denied, the turn ends', await c.state());
+    check(!!(await c.ended(DIFF.DONE)), 'once its three requests are denied, the turn ends', await c.state());
 
     // PI4. A question's card: "N more options" with the small arrow, the fold caret and the cancel cross.
     await c.send('[turn:claude-ask-long] Ask two long questions.');

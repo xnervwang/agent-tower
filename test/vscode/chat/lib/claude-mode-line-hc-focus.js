@@ -6,7 +6,7 @@
 /*
  * The focus ring of a high contrast theme round a Claude Code page's message box while it shows the auto mode line, as
  * Claude Code's panel rings its input under a notice, measured in the window for test/vscode/chat/run.js on the
- * stand-in claude program with the profile whose model runs auto mode (lib/t2-cards.js, stand-in-profiles/
+ * stand-in claude program with the profile whose model runs in auto mode (lib/t2-cards.js, stand-in-profiles/
  * t2-cards-auto.js), the page 393px wide, in Default High Contrast and Default High Contrast Light. The line is docked
  * on top of the message box, outside it, as the panel docks its notice. With the focus in the message box:
  *   the line      keeps its own edge: 1px of the contrast border at its top and sides, nothing of the focus colour
@@ -171,8 +171,8 @@ async function ringed(t) {
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
-  /* A closed line stays closed on this computer: one an earlier step closed is cleared, in the extension's record and
-     on a first page, the line looked at on a second one, and the record put back after. */
+  /* A closed line stays closed on this computer, so a line an earlier step closed is cleared in the extension's record
+     and on a first page, the line is looked at on a second page, and the record is put back afterwards. */
   const putBack = await clearKept(call);
   const first = await C.open(t, { channel: 'Stand-in mode ring', profile: 't2-cards-auto' });
   if (!first) { await putBack(); return; }
@@ -254,7 +254,7 @@ async function ringed(t) {
     if (check(!!m && m.inLine, 'with the focus on the line\'s Learn more the focus is in the line', m && { inLine: m.inLine, focused: m.focused })) {
       const want = await f.evaluate(inks, FORMULAS);
       check(m.ring.content === 'none' && m.boxOutline === 'none' && ['top', 'left', 'right', 'bottom'].every((k) => same(m.boxEdges[k], want.hairline)),
-        'with the focus on Learn more the box has no ring and its edges, the one under the line too, are the contrast border at rest', { ring: m.ring.content, outline: m.boxOutline, edges: m.boxEdges, want: want.hairline });
+        'with the focus on Learn more the box has no ring, and all its edges, including the one under the line, are the contrast border at rest', { ring: m.ring.content, outline: m.boxOutline, edges: m.boxEdges, want: want.hairline });
       const px = await grab(page, f, m);
       if (px && PX > 1) {
         /* One screen pixel of the contrast border at the box's side, and nothing of the focus colour outside it. */

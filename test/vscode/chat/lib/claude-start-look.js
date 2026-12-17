@@ -5,14 +5,14 @@
 'use strict';
 /*
  * A new Claude Code conversation before anything is sent, for test/vscode/chat/run.js on the fake backend (step
- * claude-start-look), as the Claude Code panel's new look draws its own, in Dark Modern, Light Modern and Default High
- * Contrast:
+ * claude-start-look), as in the Claude Code panel's new look, in Dark Modern, Light Modern and Default High Contrast:
  *
  *   - The line under the empty page's wordmark is in the panel's quiet ink: worked out here from the theme's
  *     foreground and the page's background with the panel's formula, apart from the page's CSS, and the theme's
  *     description colour in a high contrast theme. When the folder has conversations the page shows Recent sessions
  *     instead; the line is read as it stands without them (claude-empty-line.js readLine) and the list put back.
- *   - The box over the context ring wraps both its lines pretty, as the panel's box wraps its words, so that a first
+ *   - The box over the context ring wraps both its lines with text-wrap: pretty, as the panel's box does, so that a
+ *   first
  *     line too long for the box breaks before "auto-compact." and never at its hyphen; the line under it is the quiet
  *     ink .03 lighter in a dark theme, the quiet ink in a light one and the text colour in a high contrast one.
  *   - The sign-in page's heading is Claude Code's drawn wordmark: read as "Sign in to Claude Code", the drawing hidden
@@ -55,7 +55,7 @@ function inks(what) {
   const colourOf = (css) => { probe.style.color = ''; probe.style.color = css; return getComputedStyle(probe).color; };
   const fg = parse(colourOf('var(--vscode-foreground)'));
   const desc = parse(colourOf('var(--vscode-descriptionForeground)'));
-  /* The colour the page is drawn on, the one the empty page shows under its words. */
+  /* The page's background colour, which the empty page shows under its words. */
   const ground = parse(colourOf('var(--page-bg)'));
   probe.remove();
   const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -99,7 +99,8 @@ function inks(what) {
       strong = fromOk([Math.max(f[0], Math.min(f[0] + 0.13, 0.95)), f[1], f[2]]);
     }
   }
-  /* The line under the box's first: the quiet ink .03 lighter in a dark theme, the text colour in a high contrast one. */
+  /* The line under the box's first line: the quiet ink .03 lighter in a dark theme, the text colour in a high contrast
+     one. */
   const hint = theme === 'dark' && quiet ? (() => { const q = toOk(quiet); return fromOk([q[0] + 0.03, q[1], q[2]]); })() : theme === 'hc' ? fg : quiet;
   const out = { theme, fg, ground, quiet, strong, hint };
   if (what === 'line') {
@@ -179,12 +180,12 @@ async function run(t) {
       }
       await f.evaluate(readLine, 'back').catch(() => {});
 
-      // SL2. The box over the ring: its lines wrapped pretty, the second in its ink.
+      // SL2. The box over the ring: its lines wrap with text-wrap: pretty, the second in its own ink.
       const box = await hoverRing(t, f, (b) => b.remaining.length >= 2);
       if (check(!!box, `claude-start-look, ${name}: hovered, the ring's box shows its two lines`, box)) {
         const b = await f.evaluate(inks, 'box');
         console.log(`  note  claude-start-look, ${name}: the box's lines ${JSON.stringify(b.box.map((x) => ({ wrap: x.wrap, rows: x.rows, colour: round(x.colour) })))}, the line under the first should be ${JSON.stringify(round(b.hint))}`);
-        check(b.box.length === 2 && b.box.every((x) => x.wrap === 'pretty'), `claude-start-look, ${name}: both lines of the box are wrapped pretty, as the panel's box wraps its words`, b.box);
+        check(b.box.length === 2 && b.box.every((x) => x.wrap === 'pretty'), `claude-start-look, ${name}: both lines of the box wrap with text-wrap: pretty, as the panel's box does`, b.box);
         const first = b.box[0] ? b.box[0].rows : [];
         check(first.length >= 1 && first.join(' ') === '100% of context remaining until auto-compact.' && !first.some((r) => /-$/.test(r)),
           `claude-start-look, ${name}: the first line reads "100% of context remaining until auto-compact." and does not break at the hyphen of "auto-compact."`, first);
