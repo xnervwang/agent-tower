@@ -14,6 +14,7 @@
  *             in the menu's ink and the words beside it in the menu's quiet ink at full strength (the theme's text
  *             colour in a high contrast theme); a row's words starting min(8.6em, 30vw) + 10px after its name's left
  *             where the name is shorter than that, their lines 2px higher than the font's size
+ *   "/co"     the lit command's words shown whole, on lines under its name when they do not fit beside it
  *   ArrowDown the lit row on the menu's light fill inside a 1px ring of the focus colour, its name in the menu's ink
  *             and its words in the quiet ink (outside a high contrast theme)
  *   "@zzzq"   the list of files with corners of 8px and the menu shadow, saying No files found
@@ -60,7 +61,10 @@ function readLook() {
     shadow: cs.boxShadow, rows, vw: innerWidth / 100, chatSize: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     lit: lit ? { name: ((lit.querySelector('.menu-name') || lit).textContent || '').trim(), bg: rgba(lc.backgroundColor), outline: [parseFloat(lc.outlineWidth), lc.outlineStyle, rgba(lc.outlineColor)],
       offset: parseFloat(lc.outlineOffset), nameColor: rgba(getComputedStyle(lit.querySelector('.menu-name') || lit).color),
-      descColor: lit.querySelector('.menu-desc') ? rgba(getComputedStyle(lit.querySelector('.menu-desc')).color) : null } : null,
+      descColor: lit.querySelector('.menu-desc') ? rgba(getComputedStyle(lit.querySelector('.menu-desc')).color) : null,
+      words: (() => { const d = lit.querySelector(':scope > .menu-desc'), n = lit.querySelector(':scope > .menu-name'); if (!d || !n || !d.textContent.trim()) return null;
+        return { hint: lit.dataset.noted === 'hint', text: d.textContent.trim(), white: getComputedStyle(d).whiteSpace, cut: d.scrollHeight > d.clientHeight + 1 || d.scrollWidth > d.clientWidth + 1,
+          under: d.getBoundingClientRect().top >= n.getBoundingClientRect().bottom - 0.5 }; })() } : null,
     empty: empty ? empty.textContent : null,
     expect: { shadow: probe('boxShadow', 'var(--cc-menu-shadow)'), ink: resolve('var(--cc-menu-ink)'), quiet: resolve('var(--cc-menu-quiet)'),
       fill: rgba(probe('backgroundColor', 'var(--at-fill)')), accent: resolve('var(--at-accent)'), fg: resolve('var(--vscode-foreground)') },
@@ -91,7 +95,8 @@ async function run(t) {
       const x = await f.evaluate(readLook);
       return x.open && ok(x) ? x : null;
     }, 20000, 200));
-    const pictures = { dark: (o) => shot('menu-look-01-dark', o), light: (o) => shot('menu-look-02-light', o), hc: (o) => shot('menu-look-03-hc', o) };
+    const pictures = { dark: (o) => shot('menu-look-01-dark', o), light: (o) => shot('menu-look-02-light', o), hc: (o) => shot('menu-look-03-hc', o),
+      darkTyped: (o) => shot('menu-look-04-typed-dark', o), lightTyped: (o) => shot('menu-look-05-typed-light', o), hcTyped: (o) => shot('menu-look-06-typed-hc', o) };
 
     for (const [name, idOf, kind] of THEMES) {
       await theme(idOf);
@@ -126,6 +131,21 @@ async function run(t) {
       }
       await pictures[name]({ features: ['claude-menu-look'], part: EDITOR,
         expect: `The command menu open over the message box in ${idOf} with rounded corners of 8px${contrast ? ' and no shadow' : ' and a soft shadow round it, darker under it'}. Each row's name in the menu's text colour and the words beside it in a quieter colour, all of them starting in one column a little right of the names; long names wrap rather than end in an ellipsis. One row lit${contrast ? ' with the theme\'s ring' : ' on a light fill inside a thin ring of the focus colour, its words no brighter than the others\''}. No row filled with the list's selection colour.` });
+
+      // ML2b. Words typed: the lit command's words shown whole, under its name when they do not fit beside it.
+      /* The keys move the light down to the first command with words beside it: an action's words keep their own rule. */
+      let typed = await listFor('/co', (x) => x.kind === 'slash' && !!x.lit);
+      for (let i = 0; typed && i < 20 && !(typed.lit.words && !typed.lit.words.hint); i++) {
+        const before = typed.lit.name;
+        await f.press('#input', 'ArrowDown');
+        typed = await until(async () => { const x = await f.evaluate(readLook); return x.open && x.lit && x.lit.name !== before ? x : null; }, 5000, 100);
+      }
+      if (check(!!typed && !!typed.lit.words && !typed.lit.words.hint, `(${name}) "/co" lists a command with words beside it, lit by the keys`, typed || await f.evaluate(readLook))) {
+        const w = typed.lit.words;
+        check(w.white === 'normal' && !w.cut, `(${name}) the lit command's words are shown whole${w.under ? ', on lines under its name' : ''}`, { name: typed.lit.name, words: w });
+      }
+      await pictures[name + 'Typed']({ features: ['claude-menu-look'], part: EDITOR,
+        expect: `The command menu for "/co" in ${idOf}: the first row lit, its words shown whole; words too long for the row's line go on a line of their own under the name, not cut with an ellipsis. The other rows each one line.` });
 
       // ML3. The list of files, with nothing matching.
       const none = await listFor('@zzzq', (x) => x.kind === 'at' && x.empty !== null && !/Looking/.test(x.empty));

@@ -66,3 +66,13 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel[data-no
   flex-basis: auto;
   margin-bottom: -2em;
 }
+/* The lit row's words shown whole, as the panel shows its lit command's: on the name's line while they fit there,
+   otherwise on lines of their own under the name, at most five. */
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.active:not(.menu-switch):not([data-noted="hint"]) > .menu-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  flex-basis: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
