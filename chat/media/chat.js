@@ -2763,8 +2763,9 @@
   /* The lines a Claude Code Read reads, after its file's name and at its row's right, as the panel's new look writes
      them (claude-read-lines.js). */
   const RL = AGENT === 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
-  /* A Claude Code Read's row, a line that opens nothing, as the panel's new look draws it (claude-read-row.js). */
-  const RR = AGENT === 'Claude Code' && window.ClaudeReadRow ? window.ClaudeReadRow : null;
+  /* A Claude Code Read's row or an OpenCode read's, a line that opens nothing, as the panel's new look draws a Read's
+     (claude-read-row.js). */
+  const RR = AGENT !== 'Codex' && window.ClaudeReadRow ? window.ClaudeReadRow : null;
   /* The room a Claude Code or OpenCode row's words keep at the end of a whole folder's first line
      (claude-status-room.js). */
   const SRM = AGENT !== 'Codex' && window.ClaudeStatusRoom ? window.ClaudeStatusRoom : null;
