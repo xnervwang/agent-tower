@@ -1231,7 +1231,7 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-rewind-box > .cl-di
   outline: none;
 }
 .cl-rewind-row:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .cl-rewind-text {

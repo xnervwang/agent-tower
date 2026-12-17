@@ -195,7 +195,7 @@ test('a claude.ai sign-in\'s bars show the percent used and when they reset, and
   assert.deepEqual(p.links, ['https://claude.ai/settings/usage']);
 });
 
-/* The dialog's look on a Claude Code page (media/claude-look.css), as the panel's new look: a box 425px wide, the
+/* The dialog's look on a Claude Code page (media/claude-look.css), as the panel's new look: a box 426px wide, the
    headings Account and Usage clipped away for the eye, the sign-in's value 6.5em from its label, the session's figures
    at the right, Usage by model a heading. */
 test('the Account and usage dialog is laid out as the panel\'s new look', () => {
@@ -207,11 +207,11 @@ test('the Account and usage dialog is laid out as the panel\'s new look', () => 
     return m[1];
   };
   const P = 'body:not([data-agent="Codex"]) ';
-  assert.match(rule(`${P}.cl-cover > .cl-dialog-box.cl-usage-box`), /width: min\(425px, calc\(100vw - 32px\)\);/);
+  assert.match(rule(`${P}.cl-cover > .cl-dialog-box.cl-usage-box`), /width: min\(426px, calc\(100vw - 32px\)\);/);
   const spoken = rule(`${P}.cl-usage-box .cl-section-title.cl-spoken`);
   for (const d of ['position: absolute;', 'overflow: hidden;', 'clip-path: inset(50%);', 'width: 1px;', 'height: 1px;']) assert.ok(spoken.includes(d), d);
   assert.match(rule(`${P}.cl-usage-box .cl-rows.cl-usage-account`), /grid-template-columns: min\(40%, 6\.5em\) 1fr;/);
-  assert.match(rule(`${P}.cl-usage-box .cl-rows.cl-usage-session`), /grid-template-columns: minmax\(0, 1fr\) auto;/);
+  assert.match(rule(`${P}.cl-usage-box .cl-rows.cl-usage-session`), /grid-template-columns: max-content minmax\(0, 1fr\);/);
   assert.match(rule(`${P}.cl-usage-box .cl-usage-session > .cl-value`), /text-align: end;/);
   assert.match(rule(`${P}.cl-usage-box .cl-usage-models-title`), /font-weight: 600;/);
 });
