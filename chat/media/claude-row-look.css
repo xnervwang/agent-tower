@@ -208,9 +208,9 @@ body:not([data-agent="Codex"]).vscode-high-contrast .tool-head > .tool-state:is(
   color: var(--cc-primary, var(--vscode-foreground));
 }
 /* With keyboard focus, those words keep their colour and get the page's focus ring (--at-focus-outline, chat.css: the
-   panel's accent) with the panel's medium corners, 4px past the words at either side and at least 24px high, as the
-   panel rings its row's secondary line and as a fold's button here is ringed (claude-ended-fold.css), rather than the
-   browser's own ring. */
+   panel's accent) with the panel's medium corners, 4px past the words at either side and at least 24px high, matching
+   the panel's ring on its row's secondary line and the ring of a fold's button here (claude-ended-fold.css), rather
+   than the browser's own ring. */
 body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]):not(.ended-fold):focus-visible {
   outline: none;
 }
@@ -342,10 +342,10 @@ body:not([data-agent="Codex"]) .tool-head:not(:hover, :focus-visible):where(:not
 }
 /* Where anchor-scope is not supported (older VS Code releases) the rows name no anchors, so the button is placed among
    the row's parts instead, without them: just before the state's words, or before the arrow where they are empty,
-   pushed there as they would be, with the room after it the other rules give it as before (2px, or 6px before a
-   change's counts). The content after it is pulled back over it by the button's width plus the row's gap, and the
-   button is moved back by its own width, so it ends that room before them as it does with the anchor, over the end of
-   the folder or the words, which come before it and are drawn under it. Its middle is on the row's first line. */
+   placed as they would be, keeping the room after it that the other rules give (2px, or 6px before a change's counts).
+   The content after it is pulled back over it by the button's width plus the row's gap, and the button is moved back by
+   its own width, so it ends that room before them as it does with the anchor, over the end of the folder or the words,
+   which come before it and are drawn under it. Its middle is on the row's first line. */
 @supports not (anchor-scope: all) {
   body:not([data-agent="Codex"]) .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]) {
     position: relative;
@@ -524,9 +524,9 @@ body:not([data-agent="Codex"]) .cc-live-box > .cc-live-note {
 }
 /* On a Claude Code or OpenCode page Request is pressed anywhere in a block 24px tall, or its line's height when that is
    more, and 4px past its words at either side, with its words and caret centred in it, as on the panel's new look; the
-   row is laid out as with its words alone. Under the pointer its words take the text's colour; in the focus they keep
-   their quiet ink and are underlined, as under the pointer, the focus ring 1px inside the block with the panel's round
-   corners. */
+   row is laid out as with its words alone. Under the pointer its words take the text's colour; with keyboard focus they
+   keep their quiet ink and are underlined, as under the pointer, and the focus ring sits 1px inside the block with the
+   panel's round corners. */
 body:not([data-agent="Codex"]) .tool-head > .tool-request {
   display: inline-flex;
   align-items: center;

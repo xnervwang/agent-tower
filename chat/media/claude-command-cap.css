@@ -182,9 +182,9 @@ body[data-agent] .permission:not(.settled) .cmd-more[aria-disabled] {
   font-weight: 400;
   pointer-events: none;
 }
-/* The arrow: 1px less than the chat's size rounded down to an even size, 12px at its 13px, 3px after the words and 1px
-   into the button's padding, its middle .3em over their baseline and 1px higher; in the button text colour with forced
-   colours. */
+/* The arrow: 1px less than the chat's text size, rounded down to an even number (12px at the default 13px), 3px after
+   the words and 1px into the button's padding, its middle .3em over their baseline and 1px higher; in the button text
+   colour with forced colours. */
 body[data-agent] .permission:not(.settled) .cmd-more > .cmd-more-arrow:is(.cc-arrow-down, .cc-arrow-up) {
   --cc-arrow: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
   display: inline-block;

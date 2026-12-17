@@ -171,7 +171,7 @@
     const mcp = (Array.isArray(d.mcpServers) ? d.mcpServers : []).filter((m) => m && m.name);
     /* The MCP servers are not listed again where the program's own sections already list them: a section of them, or a
        row of them in another section (Environment's "MCP servers 1 connected · /mcp"), which is all Claude Code's panel
-       shows of them in Status; what is done to a server is on /mcp's pages. */
+       shows of them in Status; the actions for a server are on /mcp's pages. */
     if (mcp.length && !out.some((x) => /^MCP\b/i.test(x.title) || x.rows.some((r) => /^MCP\b/i.test(r.label)))) {
       out.push({ title: 'MCP servers', rows: mcp.map((m) => ({
         label: str(m.name),
@@ -2040,8 +2040,8 @@
       deps.input.focus();
     }
     /* An MCP server's form or link, as Claude Code's panel draws them. A form's fields are checked before it is sent;
-       Esc goes back to the message box. Once answered, or no longer asked, the card goes and leaves no row in the log,
-       as the panel's does. */
+       Esc goes back to the message box. Once the request is answered or withdrawn, the card goes and leaves no row in
+       the log, as the panel's does. */
     function fillMcp(entry, item) {
       const settled = !!item.decision;
       entry.el.classList.add('cl-mcp-card');

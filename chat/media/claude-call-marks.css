@@ -4,11 +4,11 @@
 
 /* Marks on a call's row on a Claude Code or OpenCode page, as the Claude Code panel's new look draws them. After
    chat.css, claude-row-look.css and claude-edit-failure.css, whose rules for these parts it replaces and whose error
-   inks it takes. A Codex page has them drawn the same way: a shell call's exit code (its shell call's row takes the
-   error inks, claude-error-ink.css, claude-edit-failure.css), the edge of its box when it failed and the arrows of a
-   wrapped command, what a failed command printed, the words that open something, a file's link in a dark theme (its
-   rows work out the lift of claude-look.css --cc-lift in place, which a Codex page gives only to its shell call's row
-   and request card), the space after a shell call's name and the words under a long output. */
+   inks it takes. A Codex page has them drawn the same way: a shell call's exit code (the row takes the error inks,
+   claude-error-ink.css, claude-edit-failure.css), the edge of its box when it failed and the arrows of a wrapped
+   command, what a failed command printed, the words that open something, a file's link in a dark theme (its rows work
+   out the lift of claude-look.css --cc-lift in place, which a Codex page gives only to its shell call's row and request
+   card), the space after a shell call's name and the words under a long output. */
 
 /* A failed command's exit code at the right of its row is the pill the panel draws for a failed command: the error
    mark (claude-edit-failure.css --ef-error-mark) at 24% over the page, 15% in a light theme, its word in the error
@@ -104,16 +104,16 @@ body[data-agent] .tool.cc-shell .tool-in.one-line pre::after {
   mask: var(--wrap-mark) 0 0 / 100% 1lh repeat-y;
   pointer-events: none;
 }
-/* A word with a hyphen in it that the page wrote as one piece (claude-shell-words.js breaks) stays on one row, as the
-   panel keeps it, so that the command wraps before it or after a slash rather than at its hyphen, on a Codex page's
-   shell call too, whose command's box is drawn as here. */
+/* A hyphenated word that the page wrote as one piece (claude-shell-words.js breaks) stays on one row, as the panel
+   keeps it, so that the command wraps before it or after a slash rather than at its hyphen, on a Codex page's shell
+   call too, whose command box is drawn by these rules. */
 body[data-agent] .tool.cc-shell .tool-in pre .cmd-word {
   white-space: pre;
 }
 
-/* A shell call's name is followed by 3px and a space in the page's font (on a Claude Code or OpenCode page the chat's)
-   before what it does, as the panel's "Bash" is, rather than the row's 6px gap: what it does starts 3px into that
-   gap, after the space. */
+/* A shell call's name is followed by 3px and a space in the page's font (the chat's on a Claude Code or OpenCode page)
+   before what it does, as the panel's "Bash" is, rather than the row's 6px gap: what it does starts 3px into that gap,
+   after the space. */
 body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty) {
   margin-left: -3px;
 }
@@ -124,8 +124,8 @@ body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before {
 }
 /* The name and what the call does are one run of words that wraps from the row's start, under the name, as the panel
    writes a Bash row, the row's state and buttons staying at its right on its first line; the description starts 3px and
-   a space after the name, where the row's gap put it before. The 3px is the name's margin and the space can end the
-   line, so a description that does not fit on the name's line starts right under the name. */
+   a space after the name, where the row's gap put it before. The space can end the line, so a description that does not
+   fit on the name's line starts right under the name. */
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead {
   display: block;
   flex: 1 1 auto;

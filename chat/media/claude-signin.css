@@ -51,11 +51,11 @@ body.vscode-high-contrast .cl-signin .signin-method.main:hover, body.vscode-high
 .cl-signin .signin-button:focus-visible, .cl-signin .signin-link:focus-visible { outline: var(--signin-focus-outline); }
 .cl-signin .signin-signing .signin-busy::before { border-color: var(--signin-working-mark); border-top-color: transparent; }
 
-/* The welcome art over the heading (claude-signin.js), as the Claude Code panel's new look lays out its own: as wide as
-   the column with a 440:189 aspect ratio, at least 5.2 times the text size tall (at most 16.8% of the page's width less
-   5px), 8px over the heading; the picture fills it, cut from the top where it is wider in shape than the picture, and
-   shows nothing until its file is set. On a page at most 600px high it is a strip 440 by 74 in shape, cut to the figure
-   at its left and the ground; on one at most 400px high it is gone. A light theme's ground is a little higher. */
+/* The welcome art over the heading (claude-signin.js), as on the Claude Code panel's new look: as wide as the column
+   with a 440:189 aspect ratio, at least 5.2 times the text size tall (at most 16.8% of the page's width less 5px), 8px
+   over the heading; the picture fills it, cut from the top where it is wider in shape than the picture, and shows
+   nothing until its file is set. On a page at most 600px high it is a strip 440 by 74 in shape, cut to the figure at
+   its left and the ground; on one at most 400px high it is gone. A light theme's ground is a little higher. */
 .cl-signin .signin-art {
   container-type: size;
   aspect-ratio: 440 / 189;

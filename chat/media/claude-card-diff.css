@@ -192,12 +192,11 @@ body.vscode-high-contrast :is(.perm-diff.cc-card, .tool-diff.cc-row).not-applied
 }
 
 /* The left edge of a change's lines on a Claude Code or OpenCode page, in a call's row and on a request card, and on a
-   Codex page's request card, as the Claude Code panel's new look draws it. Every line's text starts 10px in, so a
-   card's lines start there too. A line added or removed has a clear 2px edge in those 10px, which a high contrast
-   theme draws as a 3px bar in the green of an added line or the red of a removed one when the change is applied. In
-   one column, that theme also rules a 1px red line over the first of a run of removed lines and under the last of it,
-   where they are not the box's own edge, and leaves 2px more under the last. A whole file's text and a change not
-   applied have none of this. */
+   Codex page's request card, as the Claude Code panel's new look draws it. Every line's text starts 10px in, a card's
+   lines too. A line added or removed has a clear 2px edge in those 10px, which a high contrast theme draws as a 3px bar
+   in the green of an added line or the red of a removed one when the change is applied. In one column, that theme also
+   rules a 1px red line over the first of a run of removed lines and under the last of it, where they are not the box's
+   own edge, and leaves 2px more under the last. A whole file's text and a change not applied have none of this. */
 body[data-agent] .perm-diff > .diff-rows > .diff-row:is(.d-add, .d-del, .d-ctx) {
   padding-left: 10px;
 }

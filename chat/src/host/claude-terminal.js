@@ -20,12 +20,11 @@
  * reports its shell integration, or typed into it after `sendAfterMs` when it never does. When that command line ends
  * with exit code 0 the terminal closes, as it does after another `claude ...` run there that ends so; ended any other
  * way the shell stays, with what the program printed, and exit code 127 (the shell could not start it) also says so in
- * a notice. A shell that reports no shell integration never says how the command ended, and its terminal stays.
- * The command line is quoted for the shell: POSIX quoting outside Windows; on Windows by the default shell VS Code
- * gives (vscode.env.shell): PowerShell's & '...' for a program that needs quoting, cmd's "...", POSIX quoting for
- * bash-like shells.
- * The terminal's tab shows Claude Code's logo, as the panel's terminal does (its resources/claude-logo.svg, packed here
- * as images/logos/claude.svg).
+ * a notice. A shell that reports no shell integration never says how the command ended, and its terminal stays. The
+ * command line is quoted for the shell: POSIX quoting outside Windows; on Windows by the default shell VS Code gives
+ * (vscode.env.shell): PowerShell's & '...' for a program that needs quoting, cmd's "...", POSIX quoting for bash-like
+ * shells. The terminal tab shows Claude Code's logo, like the panel's terminal (its resources/claude-logo.svg, packed
+ * here as images/logos/claude.svg).
  *
  *   vscode
  *   engine()      the Claude Code engine as src/engines/index.js engines() lists it: { id, label, channels(), program() },
@@ -79,7 +78,7 @@ function commandLine(kind, command, args = []) {
    claude run, that ended with exit code 0. */
 const closesOn = (ran, line, code) => code === 0 && (ran === line || ran.startsWith('claude '));
 
-/* The tab's icon under the chat pages' folder. */
+/* The tab icon's path, under the chat pages' folder. */
 const ICON = ['images', 'logos', 'claude.svg'];
 
 function createClaudeTerminal({ vscode, engine, extensionPath = '', log = () => {}, isFolder = folderOf, platform = process.platform, sendAfterMs = SEND_AFTER_MS }) {

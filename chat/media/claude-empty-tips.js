@@ -7,8 +7,8 @@
  * The line under the wordmark on an empty Claude Code page, as the Claude Code panel picks its own: "What to do first?
  * …" until the first message has been sent from a page of this kind, and after that one of the panel's tips, picked at
  * random each time an empty page is drawn. Keys a tip names are drawn as key caps (claude-empty-page.css .empty-key).
- * The page keeps whether a message has been sent in its local storage, which the pages of a kind share, as the panel
- * keeps its own. OpenCode and Codex pages keep the line their host writes.
+ * Whether a message has been sent is kept in the page's local storage, which all pages of one kind share, as the panel
+ * keeps it. OpenCode and Codex pages keep the line their host writes.
  *
  *   sent(store)                    marks in `store` that a message has been sent
  *   hasSent(store)                 whether one has been

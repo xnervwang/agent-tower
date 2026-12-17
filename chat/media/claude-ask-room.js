@@ -20,8 +20,8 @@
  * - Under a view of 330px a card at least 868px wide has its answers' words beside their names (`data-notes-beside`),
  *   gains the room the chat's lines leave unused (`data-takes-room`), and with more than one question keeps its
  *   questions' box at one height (`data-holds-height`); besideMarks sets the three.
- * - Under a view of 330px a box that scrolls takes the place of the card's hint (`data-no-hint`, quietHint), which the
- *   card leaves out while that makes the box taller.
+ * - In the same view, a box that scrolls takes the place of the card's hint (`data-no-hint`, quietHint), which the card
+ *   leaves out while that makes the box taller.
  * - The page's body is marked while it holds a card (`cc-ask-held`, HOLDS), for the sheet to keep the page itself from
  *   scrolling: as the window shrinks, the log keeps the bar's old height as its bottom padding until the page lays the
  *   bar out again, and a scroll bar the page showed for that frame would change the width of all it holds.
@@ -43,7 +43,6 @@
   const VIEW_STEP = 1.5;
   /* The card's mark while its hint is left out for its questions' box. */
   const NO_HINT = 'data-no-hint';
-  /* The marks besideMarks puts on a card at least WIDE px wide in a view under BESIDE_VIEW px. */
   const BESIDE = 'data-notes-beside';
   const TAKES = 'data-takes-room';
   const HOLDS_HEIGHT = 'data-holds-height';
@@ -207,9 +206,8 @@
     paintEdges(s);
     paintMore(s);
   }
-  /* In a view under 330px, on a card at least WIDE px wide, as on the panel: the answers' words beside their names
-     (BESIDE), the card gaining the room the chat's lines leave unused (TAKES), and with more than one question the
-     questions' box holding its height from one question to the next (HOLDS_HEIGHT). */
+  /* Sets BESIDE, TAKES and HOLDS_HEIGHT (see the file's head) in a view under BESIDE_VIEW px on a card at least WIDE px
+     wide, as on the panel. */
   function besideMarks(s, view) {
     const { card } = s;
     const tabs = card.querySelectorAll('.q-card-head .q-tab').length;

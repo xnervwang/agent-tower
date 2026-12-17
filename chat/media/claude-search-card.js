@@ -39,7 +39,7 @@
   const UNSAFE = /^\/\/|\\|^\/[a-z]\/[^]*\.\./i;
 
   const text = (v) => (typeof v === 'string' ? v : '');
-  /* `s` with the characters that do not show written by their codes in angle brackets. */
+  /* `s` with its invisible characters written as their codes in angle brackets. */
   function marked(s) {
     const t = String(s);
     return words && typeof words.marked === 'function' ? words.marked(t).replace(/\u00ab(U\+[0-9A-F]+)\u00bb/g, '<$1>') : t;
@@ -122,8 +122,8 @@
     return null;
   }
 
-  /* The path `place` of a card's title as its nodes, with a place to break where a name on the card breaks; a skill's
-     name (`whole`) as it is. */
+  /* The path `place` of a card's title as its nodes, with a break opportunity wherever a name on the card may break; a
+     skill's name (`whole`) as it is. */
   function placeNodes(doc, place, whole = false) {
     return !whole && NB && typeof NB.nameNodes === 'function' ? NB.nameNodes(doc, NB.pieces(place)) : [doc.createTextNode(place)];
   }

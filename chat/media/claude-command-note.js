@@ -10,7 +10,7 @@
  *   kindOf(item)           'note' for an answer the program gives as a note (`noteForm`), 'answer' for one in no form of
  *                          a note (`commandAnswer`), drawn as a reply of its own, 'cleared' for the line under a /clear
  *                          whose words were not sent (`cleared`), '' for any other line (one that failed, a warning, a
- *                          line of the program's that is no command's answer)
+ *                          program line that is not a command's answer)
  *   paint(entry, item, kind, d)
  *                          marks the line's row (entry.el) for `kind`: its classes and form; for a note or an answer
  *                          its time (entry.lineTime) as the panel stamps a reply, the full one in its title, with no
@@ -18,7 +18,7 @@
  *                          while the pointer or the focus is on it, or under the conversation's last reply; for the
  *                          line under a /clear no time and no row. `d`: { el, actButton, stamp } of chat.js. A line of no
  *                          kind loses what an earlier paint gave it. The Copy button keeps its own words in data-words
- *                          and data-name, which chat.js gives back to it once it has shown that it copied.
+ *                          and data-name, which chat.js restores after the button has shown that it copied.
  *
  *   shown(kind, said)      the words a line of `kind` shows of what the command said: an answer's lines without the
  *                          spaces they start with, as the panel's Markdown draws a paragraph
@@ -32,8 +32,8 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ClaudeCommandNote = api;
 }(typeof self !== 'undefined' ? self : this, (X) => {
-  /* The Copy button's label under a command's answer, as on the panel: its hover text and its name for a screen reader.
-     */
+  /* The Copy button's label under a command's answer, as on the panel: its hover text and its name for a screen
+     reader. */
   const COPY = 'Copy message';
   const COPY_NAME = 'Copy message to clipboard';
 
@@ -90,9 +90,9 @@
     return kind === 'answer' ? s.replace(/^[ \t]+/gm, '') : s;
   }
 
-  /* The nodes a line of `kind` draws for `said`, what the command said: those of shown() as `spans(text)` of chat.js
-     gives them, inline code and all; a note the program gives in the form note_and_more with the rest of its first
-     paragraph (page-extras.js noteMoreParts) in a span of its own, as the panel draws it. */
+  /* The nodes a line of `kind` draws for `said`: those of shown() as `spans(text)` of chat.js gives them, inline code
+     and all; a note the program gives in the form note_and_more with the rest of its first paragraph (page-extras.js
+     noteMoreParts) in a span of its own, as the panel draws it. */
   function words(kind, item, said, spans, el) {
     const text = shown(kind, said);
     const parts = kind === 'note' && item && item.noteForm === 'note_and_more' && X ? X.noteMoreParts(text) : null;

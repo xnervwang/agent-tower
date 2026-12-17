@@ -116,8 +116,8 @@
 
   /*
    * What a folded one-line command that wraps to `rows` rows shows: { spare, more, less }. `presses` over 0 means Show
-   * more was pressed, and `least` is how many rows show before a press (ROWS, or LIFTED_ROWS over a folded card). One
-   * row past what it shows is shown with it (`spare`); more rows than that hidden give Show more; once pressed, Show
+   * more was pressed, and `least` is how many rows show before a press (ROWS, or LIFTED_ROWS over a folded card). If
+   * only one row would be left over, it is shown too (`spare`); more hidden rows give Show more; once pressed, Show
    * less. `rows` 0 is a box not laid out, which shows nothing under it.
    */
   function footOf(rows, presses, least = ROWS) {
@@ -477,7 +477,7 @@
     if ('wordsFirst' in pre) pre.wordsFirst = pre.firstChild;
   }
 
-  /* Folds `entry`'s command of one line, `text`, to `least` rows before a press of Show more. */
+  /* Folds the one-line command `text` of `entry` to `least` rows until Show more is pressed. */
   function paintOne(entry, text, w, open, least = ROWS) {
     const box = entry.inBox;
     const pre = entry.inPre;

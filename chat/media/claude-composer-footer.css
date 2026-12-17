@@ -279,8 +279,8 @@ body[data-agent="OpenCode"] #ctxBox .ctx-model {
 }
 
 /* Both lines wrap as in the panel's box, with text-wrap pretty, so that a line too long for the box breaks before
-   "auto-compact." rather than at its hyphen. In a dark theme the line under the first is the quiet ink .03 lighter, as
-   the panel's box has its secondary ink. */
+   "auto-compact." rather than at its hyphen. In a dark theme the second line is in the quiet ink made .03 lighter, as
+   the panel's box uses its secondary ink there. */
 body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining {
   text-wrap-style: pretty;
 }
@@ -357,7 +357,7 @@ body:not([data-agent="Codex"]) #tools .mode-pick select:focus-visible {
 }
 /* The mode's button spaced as the panel's: 5px before its icon, 4px between the icon and its words and 6px after them.
    In Plan its words take the room Auto's would, a hidden "Auto" laid in the same place, so that the button keeps its
-   width as Shift+Tab goes between the two, as the panel's does. */
+   width when Shift+Tab switches between the two, like the panel's. */
 body:not([data-agent="Codex"]) #tools .send-group > .mode-pick {
   padding: 0 6px 0 5px;
 }

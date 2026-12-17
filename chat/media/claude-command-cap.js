@@ -310,10 +310,9 @@
    * the box goes on, the card back first. Each step is at most what shows of the box over the row less half a line, in
    * whole lines, ending at the start of a line. `up` and `inBox` (the wheel over the box), the wheel's `dy`, `dx` and
    * `mode` (pixels, lines or pages) and the page's `dpr`; `line` the box's line height and `offsetAt(y)` how far into
-   * its line point y is and that line's height; `box` the box on the page, `rowTop`, `top` where what shows of the
-   * card's content starts, inside its padding; `floor` and `kept` as rowHold gives them; `cardScroll` and `boxScroll`
-   * how far each is scrolled and `boxEnd` that the box is at its end. Gives { card, box }, how far to scroll each, or
-   * null to leave the wheel be.
+   * its line point y is and that line's height; `top` where what shows of the card's content starts, inside its
+   * padding; `floor` and `kept` as rowHold gives them; `cardScroll` and `boxScroll` how far each is scrolled and
+   * `boxEnd` that the box is at its end. Gives { card, box }, how far to scroll each, or null to leave the wheel be.
    */
   function wheelStep({ up, inBox, dy, dx, mode, dpr, line, offsetAt: at, box, rowTop, top, floor, kept, cardScroll, boxScroll, boxEnd }) {
     const over = top + 1;
@@ -425,8 +424,8 @@
     const top = r.top + s.card.clientTop;
     return { top, bottom: top + s.card.clientHeight };
   }
-  /* One pixel below the row's foot while the row is held (sticky): the foot of what shows of the card less its padding
-     and the row's offset from there, the part it has sunk (--sunk) left out; null while the row is not held. */
+  /* One pixel below the row's foot while the row is held (sticky): the bottom of the card's visible part less its
+     padding and the row's offset from there, the part it has sunk (--sunk) left out; null while the row is not held. */
   function floorOf(s, area) {
     const r = styleOf(s, s.row);
     if (r.position !== 'sticky') return null;
@@ -626,8 +625,8 @@
     }
     return false;
   }
-  /* The wheel over a low card but its answers, stepped between the box and the card (wheelStep); a wheel that only
-     goes sideways a little does nothing. */
+  /* Over a low card, except over its answers, the wheel is stepped between the box and the card (wheelStep); a wheel
+     that only goes sideways a little does nothing. */
   function wheel(s, e) {
     const h = s.state && s.state.hold;
     if (!s.low || !h || s.row.hidden || !e.cancelable || e.ctrlKey || e.shiftKey) return;

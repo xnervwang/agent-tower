@@ -61,9 +61,10 @@
     return m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
   }
 
-  /* The words at the right of the row of the call that started subagent `child`: { words, pill, failed, tip }, `pill`
-     for words the panel draws as a pill there, `tip` the hover of what it is at; null for none. `waits` is whether a
-     request of the subagent's waits for an answer, `parked` whether it handed back and waits on work of its own. */
+  /* The words at the right of the call row that started subagent `child`: { words, pill, failed, tip }, `pill` for
+     words the panel draws as a pill there, `tip` the hover text for its current activity; null for none. `waits` is
+     whether a request of the subagent's waits for an answer, `parked` whether it handed back and waits on work of its
+     own. */
   function agentEnd(child, waits, parked) {
     if (!child || typeof child !== 'object') return null;
     const status = child.status;
@@ -139,9 +140,9 @@
 
   /*
    * Draws call row `entry` of `item` as a subagent's call when the call started a subagent (`item.child`): `waits`
-   * whether a request of the subagent's waits, `parked` whether it waits on work of its own, `times` its start and end
-   * times as the row writes them, `show` what its icon does, null where the agent map does not list it. The title takes
-   * over the row's button from its head, along with whether the row is open.
+   * whether one of the subagent's requests waits for an answer, `parked` whether it waits on work of its own, `times`
+   * its start and end times as the row writes them, `show` what its icon does, null where the agent map does not list
+   * it. The title takes over the row's button from its head, along with whether the row is open.
    */
   function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null } = {}) {
     if (!entry || !entry.el || !entry.head || !entry.summary) return false;

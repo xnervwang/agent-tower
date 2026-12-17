@@ -81,9 +81,9 @@ body:not([data-agent="Codex"]) .notice.said-note:is(:hover, :focus-within, .last
   opacity: 1;
 }
 
-/* The answer of a command in no form of a note (`command-answer`), as the panel draws it, a reply of its own: its words
-   20px in, in the chat's size on its lines and the reading ink of a reply, as far under your message as a reply's
-   (the room over a reply's words), and after the same short dash, in the quiet ink, level with the middle of its first
+/* A command's answer that is in no note form (`command-answer`), as the panel draws it, a reply of its own: its words
+   20px in, in the chat's size on its lines and the reading ink of a reply, as far under your message as a reply's (the
+   room over a reply's words), and after the same short dash, in the quiet ink, level with the middle of its first
    line. */
 body:not([data-agent="Codex"]) .notice.level-local.command-answer {
   position: relative;
@@ -104,7 +104,7 @@ body:not([data-agent="Codex"]) .notice.level-local.command-answer::before {
 }
 
 /* A note the program gives in the form note_and_more: the rest of its first paragraph, after the " · " that ends the
-   note's words, in the reading ink of a reply, as the panel draws it (claude-command-note.js words). */
+   note's words, in the reading ink of a reply (claude-command-note.js words). */
 body:not([data-agent="Codex"]) .notice.note-form[data-note-form="note_and_more"] .note-more {
   color: var(--at-ink-read);
 }

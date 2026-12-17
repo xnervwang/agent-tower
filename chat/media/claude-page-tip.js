@@ -14,7 +14,7 @@
  *   when      half a second after the pointer last moved on it, or 60ms for one with no words of its own when another
  *             tip went within the last 300ms; none while a button of the pointer is down, nor after a press until the
  *             pointer comes to another title. It hides on a key, a press, a scroll that moves its element, the focus
- *             leaving, the window losing the focus, and ten seconds after it showed while the page had no focus.
+ *             leaving, the window losing focus, and, if it appeared while the page had no focus, after ten seconds.
  *   none      where the element's own words already say it and show whole; where it has no place, the element gets its
  *             title back for the browser.
  *   keys      Tab onto a button with no words of its own, or none that show whole, shows its tip the same way, without
@@ -52,7 +52,7 @@
   const WIDE = 120;
   const SLIDER_END = 44;
   const SLIDER_ROOM = 100;
-  /* The room beside a menu that takes a tip, or the tip's width where that is less. */
+  /* The space a tip needs beside a menu to stand there: this, or the tip's width if that is less. */
   const SIDE_ROOM = 150;
   /* No tip is drawn for a button lower than this in the message box, measured from the box's top. */
   const BOX_REACH = 140;
@@ -97,7 +97,7 @@
     return (all.length > 1 && all.find(isFree)) || (asked.length > 0 ? all : places)[0];
   }
 
-  /* The side of a menu at `m` that has room for a tip `width` wide, { side, room }, or undefined. */
+  /* Which side of a menu at `m` has room for a tip `width` wide: { side, room }, or undefined. */
   function besideMenu(m, width, view) {
     return [{ side: 'right', room: view.width - EDGE - GAP - m.right }, { side: 'left', room: m.left - GAP - EDGE }]
       .find(({ room }) => room >= Math.min(width, SIDE_ROOM));
@@ -148,7 +148,8 @@
     return true;
   }
 
-  /* Whether `el`'s own words, or those of a span in it, say `words` and show whole, so that a tip would repeat them. */
+  /* Whether `el`'s own words, or those of a span in it, are `words` and are fully visible, so that a tip would repeat
+     them. */
   function repeats(el, words, doc, win) {
     const want = String(words).trim();
     const parts = [el, ...(typeof el.querySelectorAll === 'function' ? el.querySelectorAll('span') : [])];
@@ -203,7 +204,7 @@
     let linger = 0;
     let check = 0;
     let warmUntil = 0;
-    /* Where the element of the tip was when it was asked for, which a scroll may move. */
+    /* Where the tip's element was when the tip was requested; a scroll may move it. */
     let top = 0;
     let pointerX;
     let pressed = false;
@@ -318,8 +319,8 @@
       timer = win.setTimeout(() => show(el, byKeys), quick ? QUICK : SLOW);
     };
     const Observer = win.MutationObserver || Unwatched;
-    /* A title the page puts on the element meanwhile: taken in place of the one it had, its tip showing or waiting
-       again with the new words; one the page takes away goes with the tip. */
+    /* A title the page sets on the element meanwhile replaces the one it had, and its tip shows or waits again with the
+       new words; one the page takes away goes with the tip. */
     const watch = new Observer((records) => {
       const el = owner;
       if (!el) return;

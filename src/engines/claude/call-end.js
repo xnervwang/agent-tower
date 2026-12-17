@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * How a call of a Claude Code subagent ended, in the word Claude Code's panel writes after it among the subagent's tool
- * calls: Done, Not delivered, Withheld, Declined, Stopped, Interrupted, Not run, Blocked or Failed. It is read from what
- * the program says of the call in its messages (2.1.347): whether the result is an error, the result's words, the
+ * How a Claude Code subagent's call ended, in the word the Claude Code panel writes after it among the subagent's tool
+ * calls: Done, Not delivered, Withheld, Declined, Stopped, Interrupted, Not run, Blocked or Failed. It is read from
+ * what the program says of the call in its messages (2.1.347): whether the result is an error, the result's words, the
  * tool's name, and the program's entry for the result in tool_result_meta:
  *   non_execution_kind   why the call did not run: 'user-rejected', 'interrupted', 'cancelled', 'unanswered', 'cut',
  *                        'blocked', 'permission-rule', 'automode-blocked', 'automode-unavailable',
@@ -22,7 +22,6 @@
 const DECLINED_HEAD = 'The user doesn\'t want to proceed with this tool use.';
 const STOP_HEAD = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing';
 const INTERRUPTED_HEAD = '[Request interrupted by user';
-/* The tools whose result a plugin can withhold, and the words the result has then. */
 const WITHHELD_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode', 'Edit', 'Read', 'Write', 'Glob', 'Grep', 'NotebookEdit', 'TodoWrite', 'WebFetch', 'WebSearch']);
 const withheldHead = (tool) => `${tool} ran, and a plugin withheld its result: `;
 /* The program's refusals in the result's words alone: a long wait it blocked, a file the settings deny, and a call

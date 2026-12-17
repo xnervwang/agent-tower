@@ -5,9 +5,9 @@
 'use strict';
 /*
  * How a Claude Code or OpenCode request card in a view under 360px rises over the log, as the card does on the Claude
- * Code panel's new look, for the chat page (media/claude-command-cap.js calls paint each time it marks a card's last
- * block, for a card with a command or without one; the look is media/claude-view-under.css). The tests require this
- * file; the page loads it as window.ClaudeCardRise before claude-command-cap.js.
+ * Code panel's new look, for the chat page (media/claude-command-cap.js calls paint each time it marks any card's last
+ * block; the look is media/claude-view-under.css). The tests require this file; the page loads it as
+ * window.ClaudeCardRise before claude-command-cap.js.
  *
  * - A card rises (`data-rises`) while its view itself is under 360 (not the 360 a card under 400 is given while it is
  *   over its room), it is open and over the message box (not folded to its title, not in the box's place), the focus is
@@ -16,8 +16,8 @@
  *   shrinking that part, which gives way first, would absorb the whole excess. Risen, its height may reach up to 2px
  *   under the top of the log (`--risen`, worked out from its foot), as the panel's card reaches over its messages up to
  *   2px under its head.
- * - The card is given the height its answers take at its foot with the margin over them (`--answers`), for the row
- *   under a command's box to stop over them while what is over the answers scrolls.
+ * - The card is given the height its answers take at its foot with the margin over them (`--answers`), so the row under
+ *   a command's box can stop just above them while the part above the answers scrolls.
  * - The focus going to a row of the log takes the rise off, as the panel's card stops rising once the focus is in its
  *   messages.
  */

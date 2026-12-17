@@ -6,8 +6,8 @@
    - the second answer drops its hover fill while the pointer is on the place it saves the rule to or on the arrow at
      its end, unless it has the focus or is the highlighted one; while the pointer is on the place, the arrow gets the
      fill it has under the pointer itself (claude-look.css), so only the part a click would open looks lit;
-   - in a high contrast theme, which has no fills, the fold button in the card's corner gets, under the pointer, the
-     dashed accent outline the panel gives a hovered button there.
+   - in a high contrast theme, which has no fills, the fold button in the card's corner gets the dashed accent outline
+     the panel gives a hovered button there.
    The sheet comes after claude-look.css and claude-place-menu.css, whose rules for the answers and the arrow these
    follow. A Codex page draws its cards its own way. */
 
