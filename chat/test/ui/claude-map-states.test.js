@@ -5,8 +5,8 @@
 'use strict';
 /*
  * A Claude Code conversation's states as the Claude Code panel draws them (media/claude-map-states.js and its sheet):
- * a slash command's name in a message, the pill's hover once nothing runs, the dot of the conversation's own row, and
- * the rules for the compaction line and the plan bar under the pointer and for the map's running marks.
+ * the pill's hover once nothing runs, the dot of the conversation's own row, and the rules for a slash command's name
+ * in a message, for the compaction line and the plan bar under the pointer and for the map's running marks.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,17 +22,6 @@ const rule = (sel) => {
   assert.ok(i >= 0, `no rule for ${sel}`);
   return CSS.slice(CSS.indexOf('{', i) + 1, CSS.indexOf('}', i));
 };
-
-test('a message that runs a listed slash command splits into its name and the rest', () => {
-  const names = [{ name: 'compact' }, { name: 'review' }];
-  assert.deepEqual(S.commandParts('/compact', names), { name: '/compact', rest: '' });
-  assert.deepEqual(S.commandParts('/compact keep the plan', names), { name: '/compact', rest: ' keep the plan' });
-  assert.deepEqual(S.commandParts('/review\nnow', ['/review']), { name: '/review', rest: '\nnow' });
-  assert.equal(S.commandParts('/compacted', names), null);
-  assert.equal(S.commandParts('please /compact', names), null);
-  assert.equal(S.commandParts('/', names), null);
-  assert.equal(S.commandParts('/compact', []), null);
-});
 
 test('the pill says no agent works once nothing of the map runs', () => {
   assert.equal(S.idleTip({ shown: true, subagents: [] }), 'No agents are working · Click to open the agent map');
@@ -88,5 +77,7 @@ test('the page loads the sheet and the script where their rules and calls apply'
   assert.ok(at('claude-map-states.js') >= 0 && at('claude-map-states.js') < at('chat.js'));
   assert.match(CHAT, /MS\.meDot\(me, entriesOf\(m\), m \? listOf\(m\.subagents\) : \[\]\)/);
   assert.match(CHAT, /MS && dot === 'idle' \? MS\.idleTip\(m\)/);
-  assert.match(CHAT, /MS\.commandParts\(item\.text, commands\)/);
+  /* A sent slash command's name is drawn once, by userWords (claude-sent-command.test.js), not drawn over again. */
+  assert.equal(S.commandParts, undefined);
+  assert.doesNotMatch(CHAT, /commandParts/);
 });

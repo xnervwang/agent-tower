@@ -7382,15 +7382,9 @@
           entry.body.replaceChildren(...P.supervisorParts(item.text).map((part) => (part.own ? el('span', 'sup-own', part.text) : document.createTextNode(part.text))));
         } else {
           if (entry.sup) { entry.sup.box.remove(); entry.sup = null; }
-          /* Its words as the user's are drawn, with a long one folded as theirs is (paintFold). */
+          /* Its words as the user's are drawn, with a long one folded as theirs is (paintFold); a slash command's name
+             in the command font (userWords). */
           entry.body.replaceChildren(...userWords(item.text));
-          /* A slash command's name in the command style, as the Claude Code panel draws a message that runs one. */
-          const cmd = MS ? MS.commandParts(item.text, commands) : null;
-          if (cmd) {
-            const name = el('span', null, cmd.name);
-            name.dataset.commandName = '';
-            entry.body.replaceChildren(name, ...userWords(cmd.rest, false));
-          }
         }
         if (item.sender) paintSender(entry);
         else if (entry.peer) {
