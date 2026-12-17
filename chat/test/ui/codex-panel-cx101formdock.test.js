@@ -6,10 +6,11 @@
 /*
  * An MCP server's form on a Codex page stands in the message box's place while it waits, as Codex's own page draws
  * its requests there (codex-timeline.js settleForms):
- *  - a plain form goes under Work locally, right over the box, as the settings card does, with its line in the log, and
- *    back in the log once answered;
- *  - one request at a time: when several forms wait, the latest is over the box and the others are out of the page,
- *    each with its line in the log, until their turn comes; an approval or a question of Codex's that waits goes first;
+ *  - a form from any server but codex_settings goes under Work locally, right over the box, as the settings card does,
+ *    leaving its line in the log, and back in the log once answered;
+ *  - one request at a time: when several forms wait, each keeps its line in the log, the latest is over the box, and
+ *    the others are out of the page (hidden in the log) until their turn comes; an approval or a question of Codex's
+ *    that waits goes first;
  *  - the dock is as wide, and the box's row of buttons the same, as with the settings card (codex-timeline.css).
  */
 const test = require('node:test');
@@ -130,7 +131,7 @@ test('the dock and the message box under a waiting form look as they do under th
   const dockRule = all.find(([sels]) => sels.includes('body.cx-tl #dock > .question.cx-settings.docked'));
   assert.ok(dockRule && dockRule[0].includes('body.cx-tl #dock > .question.cx-form.docked'), 'as wide as the box in the dock, like the settings card');
   assert.ok(selectorsWith(TL, 'display: none !important').includes('body.cx-tl #log .question.cx-form-queued'), 'a form waiting its turn is out of the page');
-  /* No rule picks an element out by its neighbour. */
+  /* No rule selects an element by a sibling (no + or ~ combinator). */
   for (const [sels] of all) for (const s of sels) if (/cx-form|cx-settings/.test(s)) assert.ok(!/[+~]/.test(s.replace(/:not\([^)]*\)/g, '')), s);
 });
 
@@ -158,7 +159,7 @@ test('two forms waiting at once: the latest is over the box, the other is out of
     p.paint(e2, b2);
     assert.deepEqual(p.cards(), [e2.el], 'drawn again, the same');
     assert.equal(p.log.children.filter((n) => /\bq-slot\b/.test(n.className)).length, 2, 'one place kept for each');
-    /* The latest answered: the other one's turn. */
+    /* Once the latest is answered, it is the other one's turn. */
     const [c1, c2] = itemsOf([first, second, settled(second.requestId)]);
     p.paint(e2, c2);
     p.paint(e1, c1);
@@ -173,7 +174,7 @@ test('two forms waiting at once: the latest is over the box, the other is out of
   }
 });
 
-test('an approval or a question of Codex\'s that waits goes first; the form takes the box\'s place once it is answered', () => {
+test('an approval or a question of Codex\'s that waits goes first; the form takes the box\'s place once that one is answered', () => {
   for (const kind of ['approval', 'question']) {
     const p = page();
     const other = kind === 'approval'

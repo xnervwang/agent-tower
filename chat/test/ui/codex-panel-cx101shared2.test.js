@@ -46,7 +46,7 @@ test('a Codex page\'s patch row draws its change side by side only where the sha
   assert.doesNotMatch(JS, /const SIDES = AGENT !== 'Codex'/);
   assert.doesNotMatch(JS, /change\.rows\.some\(\(r\) => r\.k === '-'\)/, 'no page splits a change because it removes a line');
   assert.match(JS, /const split = SIDES \? \(\) => SIDES\.of\(entry\.diffBox, change\) : \(\) => false;/);
-  /* The shared rule: a box narrower than its width keeps one column, a change that only removes lines too. */
+  /* The shared rule: a box narrower than its width keeps one column, and so does a change that only removes lines. */
   const fakeWin = (w) => ({ innerWidth: w, document: { body: {} }, getComputedStyle: () => ({ getPropertyValue: () => '' }) });
   const box = {};
   assert.equal(Sides.sides(fakeWin(500)).of(box, { added: 1, removed: 1 }), false, 'about 390px wide: one column');

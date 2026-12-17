@@ -176,7 +176,7 @@ async function run(t) {
     }
     const want = [['Update NOTES.md', '+2', '-1'], ['Add tests/test_notes.py', '+2', '-0'], ['Delete old.md', null, null]];
     const got = (files || []).map((f) => [f.name, f.add, f.del]);
-    check(!!files && JSON.stringify(got) === JSON.stringify(want), "each file's row names it under the folder, then its lines added and removed; a deleted file's none, as Codex's page", files);
+    check(!!files && JSON.stringify(got) === JSON.stringify(want), "each file's row names it under the folder, then its lines added and removed; a deleted file's row has no counts, as on Codex's page", files);
     check(!!files && files[0].gap === '4px', 'the two counts 4px apart', files && files[0]);
     await cx.pointerAway(chat);
     await shot('cxs4-patch-files', { features: ['codex patch file rows'], part: EDITOR,

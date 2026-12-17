@@ -4,19 +4,22 @@
 
 'use strict';
 /*
- * The rest of a Codex page's icons, drawn with the same paths in the same frames as on Codex's own page:
+ * The rest of a Codex page's icons (the others are in codex-panel-cx101icon.test.js), drawn with the same paths in the
+ * same frames (the SVG viewBox) as on Codex's own page:
  *
- *   the approval mode's button   its name alone where the row has room for it; where it has not (a row no wider than
- *                                440px, or one that drops the name), Codex's 16px icon for the mode instead: a hand for
- *                                Ask for approval, and for each other mode the icon its menu row has, a gear for Custom
- *                                and a named profile (media/codex-chrome.js paintMode and modeButtonMark,
- *                                media/codex-chrome.css); the sidebar's home page the same icons at the width where it
- *                                shows no words (media/codex-home.js, src/host/chat-sidebar.js)
+ *   the approval mode's button   its name alone where the row under the message box has room for it; where it has not
+ *                                (a row no wider than 440px, or one that drops the name), Codex's 16px icon for the
+ *                                mode instead: a hand for Ask for approval, and for each other mode the icon its menu
+ *                                row has, a gear for Custom and a named profile (media/codex-chrome.js paintMode and
+ *                                modeButtonMark, media/codex-chrome.css); the sidebar's home page the same icons at the
+ *                                width where the home page shows no words (media/codex-home.js,
+ *                                src/host/chat-sidebar.js)
  *   the approval mode's menu     the mode in use checked with Codex's 16px checkmark at the row's right end, at
  *                                three-quarter opacity until its row is under the pointer or has the focus; a named
  *                                profile's row led by the gear, as in Codex's menu
- *   the change card              the arrow up and out after View changes in the counts' place while the pointer is on
- *                                the card's head, 14px (media/codex-timeline.css, over the codicon it is made with)
+ *   the change card              the arrow up and out after View changes, in place of the head's line counts while the
+ *                                pointer is on the card's head, 14px (media/codex-timeline.css, over the codicon it is
+ *                                made with)
  *
  * Each icon is recorded as Codex's frame, the number of its paths and a digest of them
  * (test/vscode/chat/lib/cx-icons.js, which the window steps read the page against too).
@@ -46,7 +49,7 @@ function isOfficial(svg, key, what) {
   assert.ok(d.paths.every(([p]) => typeof p === 'string' && p.length > 20), `${what}: each path has its data`);
   assert.equal(digest(d.paths), want.digest, `${what}: the paths Codex's page draws`);
   assert.equal(against(svg, key).same, true);
-  assert.ok(!/stroke=/.test(svg), `${what}: filled, as Codex's`);
+  assert.ok(!/stroke=/.test(svg), `${what}: filled, as on Codex's page`);
   assert.match(svg, /^<svg [^>]*aria-hidden="true"/, `${what}: hidden from a screen reader`);
   return d;
 }
@@ -68,7 +71,7 @@ const blocks = (css, open) => {
   return out;
 };
 
-/* ---- a page of elements enough for create() ---- */
+/* ---- a stand-in page with the elements codex-chrome.js create() needs ---- */
 
 function matchOne(e, sel) {
   const m = /^([a-z]+)?(#[\w-]+)?((?:\.[\w-]+)*)(:not\(:disabled\))?$/i.exec(sel.trim());

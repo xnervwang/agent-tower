@@ -43,7 +43,7 @@ function px(v, w, vars) {
   return Function(`return ${js};`)();
 }
 
-/* The first of the space-separated values `v`, a calc() whole. */
+/* The first of the space-separated values in `v`, a calc() counted as one value. */
 function first(v) {
   let depth = 0;
   let out = '';
@@ -181,7 +181,7 @@ test('the bar keeps its width with the request in the log, or the rail hidden', 
 test("the settings card's input box is 7rem wide at most, and narrower in a card without room for 7rem", () => {
   const TL = read('media', 'codex-timeline.css');
   assert.equal(value(rule(TL, '.cx-settings-row'), 'grid-template-columns'), 'minmax(0, 1fr) auto auto minmax(0, 7rem)',
-    'the last column, the box, shrinks with the card rather than running past its side and under the rail');
+    'the last column, the box, shrinks with the card and does not run past its side and under the rail');
   const boxRule = rule(TL, '.cx-settings-effort, .cx-settings-limit');
   assert.equal(value(boxRule, 'width'), '100%', 'the box fills its column');
   assert.equal(value(boxRule, 'min-width'), '0', 'and a select or number box drops its own minimum width');

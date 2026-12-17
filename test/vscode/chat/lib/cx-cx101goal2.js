@@ -136,7 +136,7 @@ async function run(t) {
       'Work locally runs on 13px under the message box\'s top (the box\'s 12px corners and the 1px it joins the box\'s edge by), and the box is drawn over it', rail);
 
     /* ── Goal achieved ── */
-    /* The goal as Codex would have counted it by then, as another process would write it. */
+    /* The goal's time as Codex would have counted it by then, written into the goals file as another process would. */
     try {
       const all = JSON.parse(fs.readFileSync(goals, 'utf8'));
       for (const k of Object.keys(all)) all[k] = { ...all[k], timeUsedSeconds: USED };

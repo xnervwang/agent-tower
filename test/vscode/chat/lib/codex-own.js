@@ -12,9 +12,9 @@
  * Codex's own rows (a warning; a whole turn's change card; the image it looked at; a command automatic review let run,
  * with no row of the review's own), its proposed plan as the row "Codex's plan <title>" whose title opens the plan's
  * tab, a review as a line across the log, the warning the turn's hooks gave above the message box with the turn's Hook
- * stats, the folded hook feedback, whose Hook feedback opens the Codex settings at its hook's layer, and Agent Tower
- * notice, the wake-up badge, a plan update's explanation, and a permission request with Codex's answers in its order,
- * which a number key answers.
+ * stats, the folded hook feedback, whose Hook feedback link opens the Codex settings at its hook's layer, and Agent
+ * Tower notice, the wake-up badge, a plan update's explanation, and a permission request with Codex's answers in its
+ * order, which a number key answers.
  */
 const fs = require('fs');
 const os = require('os');

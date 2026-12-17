@@ -761,9 +761,9 @@ async function sideFoot(t) {
           expect: `The secondary side bar, ${SIDE_NARROW} pixels wide, with a new Codex conversation. Under the message box's field two lines, not three: on top the model's name with its effort, then the context ring, moved up there, and IDE context as its icon alone; under it one line of buttons, + at the left, then / and the other buttons that have room, and the round send button at the right end with the approval mode right before it as a small hand icon alone, no words after it. No button stands on a line of its own over the model's name, and the send button is whole inside the box's rounded border.` });
       }
     }
-    /* Wider, the widths at which the official footer has its approval mode and IDE context give their words up or
-       write them whole, and the information and sound buttons on the line under its row, as far as the window lets the
-       side bar go. */
+    /* Wider, the widths at which the official footer shows its approval mode and IDE context as their icons alone or
+       with their whole words, and the information and sound buttons on the line under its row, as far as the window
+       lets the side bar go. */
     for (const want of ROW_WIDTHS) {
       const got = await widthTo(want);
       if (Math.abs(got - want) > 2) { check(true, `the secondary side bar does not go to ${want} pixels in this window (${got})`); continue; }
@@ -772,7 +772,7 @@ async function sideFoot(t) {
       const r = (await until(async () => { const x = await f.evaluate(readWords); return good(x) ? x : null; }, 8000)) || await f.evaluate(readWords);
       check(!!r && wordsWhole(r) && officialWords(r),
         `the side bar's new Codex conversation ${want} pixels wide: the model's name whole, the approval mode ${want <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${want <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as the official footer`, r);
-      check(!!r && officialLayout(r), `and its row laid out as the official footer's there (${layoutAt(r ? r.page : want)})`, r);
+      check(!!r && officialLayout(r), `and its row laid out as the official footer lays it out there (${layoutAt(r ? r.page : want)})`, r);
       check(officialButton(r), "and its approval mode's button has the size of Codex's permissions button: 28px tall and round, 6px in from a 1px clear edge, its words 12px, 30px wide as its icon alone", r && { modeBox: r.modeBox, words: r.mode && r.mode.words });
       if (r && r.layout === 'row') check(r.room >= ROW_KEEP, `and on its one line at least ${ROW_KEEP}px between the row's two groups`, { room: r.room, widths: r.widths });
       if (r) console.log(`  note  side bar ${r.page}px (row ${r.tools}px): ${r.layout}, lines ${JSON.stringify(r.lines)}, model "${r.model ? r.model.words : ''}", approval "${r.mode ? r.mode.words : ''}", IDE context "${r.ide ? r.ide.words : ''}", room ${r.room}, approval button ${JSON.stringify(r.modeBox)}, widths ${JSON.stringify(r.widths)}`);
@@ -1148,8 +1148,8 @@ async function oneFileCard(t, chat, now) {
   await viewChangesRing(t, chat);
 }
 
-/* View changes as it is drawn now: its fill and edge, any tooltip over it, its title and words, and the theme's list
-   hover colour (VS Code's list.hoverBackground), which Codex's panel fills it with. */
+/* View changes as it is drawn now, and the theme's list hover colour (VS Code's list.hoverBackground), which Codex's
+   panel fills it with. */
 function readViewLit() {
   const v = document.querySelector('#log .changes-card .changes-view');
   const s = getComputedStyle(v);
@@ -1165,7 +1165,7 @@ function readViewLit() {
 
 /* Undo's icon while a press is under way: the codicon codex-undo.js puts in the button then (codicon-loading marked
    to spin, chat/test/ui/codex-undo.test.js), drawn as Codex's spinner, 14px, turning once in 2 s in 60 steps. The host
-   answers a press at once, so the reading puts such a codicon in the card's Undo and reads the spinner off it. */
+   answers a press at once. */
 async function undoSpinner(t, chat) {
   const { check } = t;
   const r = await chat.evaluate(() => {
@@ -1190,7 +1190,7 @@ async function undoSpinner(t, chat) {
 }
 
 /* In a light theme View changes under the pointer has that theme's list hover colour, as Codex's panel takes it in VS
-   Code: 8% black in Light 2026, #F2F2F2 in Light Modern. The theme it had goes back after. */
+   Code: 8% black in Light 2026, #F2F2F2 in Light Modern. The previous theme is set again afterwards. */
 async function viewChangesLight(t, chat) {
   const { call, check, until, sleep } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -1199,7 +1199,7 @@ async function viewChangesLight(t, chat) {
     for (const [id, want] of [['Light 2026', 'rgba(0, 0, 0, 0.08)'], ['Light Modern', 'rgb(242, 242, 242)']]) {
       await theme(id);
       const on = await until(() => chat.evaluate(readViewLit).then((r) => (r.light && r.listHover === want ? r : null)), 15000);
-      if (!check(!!on, `the page takes ${id}`, await chat.evaluate(readViewLit))) continue;
+      if (!check(!!on, `the page switches to ${id}`, await chat.evaluate(readViewLit))) continue;
       await pointerAway(chat);
       await sleep(200);
       await hoverOn(chat, '#log .changes-card .changes-view');
@@ -1214,7 +1214,7 @@ async function viewChangesLight(t, chat) {
 }
 
 /* The ring round View changes is the keyboard's focus, as on Codex's page: none while the pointer alone is on it, the
-   theme's 1px focus ring once the keys have brought the focus to it (from the card's head, with Tab). */
+   theme's 1px focus ring once Tab from the card's head has moved the focus to it. */
 async function viewChangesRing(t, chat) {
   const { page, check, sleep } = t;
   const ring = () => chat.evaluate(() => {
@@ -1241,7 +1241,7 @@ async function viewChangesRing(t, chat) {
     keyed = await ring();
   }
   check(keyed.focused && keyed.visible && keyed.style === 'solid' && keyed.width === '1px' && keyed.colour === keyed.focus,
-    'with the keys\' focus on it, the 1px ring of the theme\'s focus colour: the ring is the keyboard\'s focus, not the pointer\'s', keyed);
+    'with the keys\' focus on it, the 1px ring of the theme\'s focus colour', keyed);
   await chat.evaluate(() => { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); });
 }
 
