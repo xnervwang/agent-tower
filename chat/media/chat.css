@@ -648,6 +648,22 @@ body.vscode-light .msg.user, body.vscode-light #pinned {
 body.vscode-high-contrast .msg.user, body.vscode-high-contrast #pinned {
   --own-bg: var(--page-bg);
 }
+/* On a Claude Code or OpenCode page your messages lie on the fill the Claude Code panel's new look gives them, the
+   panel's text colour a tenth of the way into the page (7% in a light theme, none in a high contrast one), with Claude
+   Code Plus's blue 18% over it (12% in a light theme, none in a high contrast one). */
+body:where(:not([data-agent="Codex"])) .msg.user, body:where(:not([data-agent="Codex"])) #pinned {
+  --own-fill: color-mix(in srgb, oklab(from var(--vscode-foreground) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 10%, var(--page-bg));
+  --own-bg: color-mix(in srgb, var(--own) 18%, var(--own-fill));
+}
+body.vscode-light:where(:not([data-agent="Codex"])) .msg.user, body.vscode-light:where(:not([data-agent="Codex"])) #pinned {
+  --own-fill: color-mix(in srgb, oklab(from var(--vscode-foreground) min(l, max(0.5, (l - 0.73) * 1000)) a b) 7%, var(--page-bg));
+  --own-bg: color-mix(in srgb, var(--own) 12%, var(--own-fill));
+}
+body.vscode-high-contrast:where(:not([data-agent="Codex"])) .msg.user, body.vscode-high-contrast:where(:not([data-agent="Codex"])) #pinned,
+body.vscode-high-contrast-light:where(:not([data-agent="Codex"])) .msg.user, body.vscode-high-contrast-light:where(:not([data-agent="Codex"])) #pinned {
+  --own-fill: var(--page-bg);
+  --own-bg: var(--page-bg);
+}
 .msg.user .user-box {
   display: flow-root;
   padding: 4px 6px 4px 8px;
@@ -728,6 +744,33 @@ body:not([data-agent="Codex"]) .msg.user:not(.peer) .bubble, body:not([data-agen
    and the second line of a message then sits beside the time instead of under it. */
 .msg.user .meta .time {
   line-height: 1;
+}
+/* On a Claude Code or OpenCode page your message's first line is as tall as Claude Code Plus makes it, where the time is
+   a box of the time's type on the words' baseline, a little taller than the other lines: a box of no width in that
+   type, at the start of the time and of the words, makes both of their lines so and keeps them on one baseline.
+   Without the times there is none. */
+body:not([data-agent="Codex"]):not([data-off~="timestamps"]) #log .msg.user :is(.meta, .bubble)::before {
+  content: "\200b";
+  display: inline-block;
+  width: 0;
+  font-family: var(--mono);
+  font-size: var(--at-stamp-size);
+  line-height: 1.5;
+  vertical-align: baseline;
+}
+/* A folded message on a Claude Code or OpenCode page fades out over its last 1.2em, and Show more is under it at its
+   right, 24px high or the chat's line and 3px, a pixel over the words and 3px out at the right and the bottom, as the
+   Claude Code panel's new look draws its fold. */
+body:not([data-agent="Codex"]) .msg.user .fold-clip.folded {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
+}
+body:not([data-agent="Codex"]) .msg.user .fold-more {
+  position: static;
+  box-sizing: border-box;
+  min-height: max(24px, calc(var(--vscode-chat-font-size, 13px) * 1.5 + 3px));
+  margin: -1px -3px -3px auto;
+  padding: 0 4px 0 7px;
 }
 
 /* A message a supervisor passed on for you is yours, drawn as your own are, with small grey words under it naming the
@@ -7910,6 +7953,11 @@ body:not([data-agent="Codex"]) .code > .copy:not(.copied):hover {
 body.vscode-high-contrast:not([data-agent="Codex"]) .code > .copy:hover {
   border-color: var(--at-accent);
 }
+/* Its icon is the panel's 16px one, over the button's padding as the panel's is drawn at that size (chat.js
+   copySquares). */
+body:not([data-agent="Codex"]) .code > .copy > .copy-squares {
+  flex: none;
+}
 .code .code-lang {
   position: absolute;
   top: 8px;
@@ -8359,6 +8407,11 @@ body .msg.user .user-box {
 .msg.user .user-box {
   border-radius: var(--at-radius);
   padding: 6px 12px 6px 10px;
+}
+/* On a Claude Code or OpenCode page, the room the panel's new look leaves around your message's words, 7px over and
+   under them and 11px after them, and the 8px Claude Code Plus leaves after its bar. */
+body:where(:not([data-agent="Codex"])) .msg.user .user-box {
+  padding: 7px 11px 7px 8px;
 }
 body[data-off~="userMessageEdge"] .msg.user,
 body[data-off~="userMessageEdge"] #pinned {
@@ -9546,6 +9599,17 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
   }
   body[data-agent] #tools[data-lowered~="word"] #addSelection .sel-word {
     display: none;
+  }
+  /* On a Claude Code or OpenCode page the lines have no room between them at the chat's usual type size, the room
+     growing by two thirds of what the pills' height grows over 20px, and the break before the buttons' line is 4px
+     tall, as the Claude Code panel's new look draws its footer at fit stage 2. */
+  body[data-agent]:not([data-agent="Codex"]) #tools {
+    --tools-row-gap: calc((clamp(20px, var(--vscode-chat-font-size, 13px) * 1.5, 26px) - 20px) * 2 / 3);
+    row-gap: var(--tools-row-gap);
+  }
+  body[data-agent]:not([data-agent="Codex"]) #tools::before {
+    height: 4px;
+    margin-bottom: calc(-1 * var(--tools-row-gap));
   }
 }
 @container tools (max-width: 290px) {

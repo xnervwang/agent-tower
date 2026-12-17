@@ -10,7 +10,12 @@
  * size. The Claude Code conversation runs on the stand-in claude program (helper/stand-in-turns/code-block-ink.js),
  * the OpenCode one on the fake backend's page-code turn (chat/test/vscode/fake-backend.js). Each is read in the Dark
  * 2026, Light 2026 and both high contrast themes; Dark 2026 gives the editor's text a colour of its own beside the
- * page's, so there the two differ. The theme the window had is put back at the end.
+ * page's, so there the two differ. Then, in Dark 2026, on each page: the code block's copy button holds the panel's
+ * copy icon, two squares in lines 1.25 wide, 16px, and takes it back after its tick; your one-line message's box has
+ * 7px over and under its words, 11px after them and 8px after its bar, so it is its line, as tall as a line with a box
+ * of the time's type on its baseline (taller than the others in some fonts), and 14px tall, on the panel's fill under
+ * the blue; and with the page 262px wide the row under the message box has no room between its lines and a 4px break
+ * before the buttons' line. The theme the window had is put back at the end.
  */
 const C = require('./t2-cards');
 
@@ -39,6 +44,95 @@ function readInk() {
   });
   return { blocks, editor: probe('var(--vscode-editor-foreground)'), page: probe('var(--vscode-foreground)'), agent: document.body.dataset.agent || '',
     theme: document.body.dataset.vscodeThemeId || '', given: !!document.body.style.getPropertyValue('--cc-code-declaration').trim(), status: document.body.dataset.status || '' };
+}
+
+/* The parts of a page the Claude Code panel's new look gives shapes of their own: the copy button of the reply's first
+   code block (the panel's icon of two squares, or a codicon), your last one-line message's box (its padding, height,
+   line and fill, beside the fill the panel's rule gives it as the page resolves it), and the row under the message
+   box (the room between its lines, its break before the buttons' line and the tops of its lines). */
+function readShapes() {
+  const btn = document.querySelector('#log .msg.reply .code > .copy');
+  const svg = btn && btn.querySelector('svg.copy-squares');
+  const rect = svg && svg.querySelector('rect'), shape = svg && svg.querySelector('path');
+  const sb = svg && svg.getBoundingClientRect();
+  const box = [...document.querySelectorAll('#log .msg.user:not(.peer):not(.supervisor) .user-box')].pop();
+  const cs = box && getComputedStyle(box);
+  const words = box && (box.querySelector('.bubble') || box);
+  const probe = (v) => { const d = document.createElement('div'); d.style.background = v; (box ? box.parentElement : document.body).append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; };
+  const tools = document.getElementById('tools');
+  const tc = getComputedStyle(tools), bc = getComputedStyle(tools, '::before');
+  const tb = tools.getBoundingClientRect();
+  const tops = [...tools.children].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height > 0).map((e) => Math.round(e.getBoundingClientRect().top - tb.top));
+  return {
+    copy: btn ? { squares: !!svg, codicon: !!btn.querySelector('.codicon'), check: !!btn.querySelector('.codicon-check'), w: sb ? Math.round(sb.width) : 0, h: sb ? Math.round(sb.height) : 0,
+      stroke: svg ? svg.getAttribute('stroke-width') : '', caps: svg ? `${svg.getAttribute('stroke-linecap')} ${svg.getAttribute('stroke-linejoin')}` : '',
+      rect: rect ? ['x', 'y', 'width', 'height', 'rx'].map((k) => rect.getAttribute(k)).join(' ') : '', path: shape ? shape.getAttribute('d') : '', title: btn.title } : null,
+    box: box ? { pad: cs.padding, h: Math.round(box.getBoundingClientRect().height * 2) / 2, line: parseFloat(getComputedStyle(words).lineHeight), bg: cs.backgroundColor,
+      first: Math.round(((box.querySelector('.meta') || box).getBoundingClientRect().height) * 2) / 2,
+      /* How tall a line of the words is with a box of the time's type on its baseline, as Claude Code Plus draws the time,
+         in this window's fonts: a line of the words with such a box, laid out out of sight beside them. */
+      stamped: (() => {
+        if (!words) return 0;
+        const d = document.createElement('div');
+        d.style.cssText = `position: absolute; visibility: hidden; left: 0; top: 0; white-space: nowrap; line-height: ${getComputedStyle(words).lineHeight};`;
+        const s = document.createElement('span');
+        s.style.cssText = 'display: inline-block; font-family: var(--mono); font-size: var(--at-stamp-size); line-height: 1.5; vertical-align: baseline;';
+        s.textContent = '00:00:00';
+        d.append(s, document.createTextNode(' Hg'));
+        words.parentElement.append(d);
+        const h = d.getBoundingClientRect().height;
+        d.remove();
+        return Math.round(h * 2) / 2;
+      })(),
+      want: probe('color-mix(in srgb, var(--own) 18%, color-mix(in srgb, oklab(from var(--vscode-foreground) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 10%, var(--page-bg)))'),
+      was: probe('color-mix(in srgb, var(--own) 18%, var(--vscode-input-background, var(--page-bg)))') } : null,
+    tools: { width: Math.round(tb.width), rowGap: tc.rowGap, pad: [parseFloat(tc.paddingTop), parseFloat(tc.paddingBottom)], brk: bc.content !== 'none' ? bc.height : '', pull: bc.marginBottom,
+      lines: [...new Set(tops)].sort((a, b) => a - b), h: Math.round(tb.height * 2) / 2 },
+    theme: document.body.dataset.vscodeThemeId || '',
+  };
+}
+/* The tops of the row's lines `lines` step by a button's 26px between lines of a part and by 30px, the 4px break with
+   it, once, across the break before the buttons' line, the row as tall as its lines, the break and its padding. */
+const footerLines = (x) => x.lines.length >= 2 && x.lines.slice(1).map((v, i) => v - x.lines[i]).every((d) => d === 26 || d === 30)
+  && x.lines.slice(1).filter((v, i) => v - x.lines[i] === 30).length === 1 && Math.abs(x.h - (x.lines.length * 26 + 4 + x.pad[0] + x.pad[1])) <= 0.5;
+
+/* The checks of readShapes() on page `f` (`who` names it, `tag` its shots), in Dark 2026, its theme picked already. */
+async function checkShapes(t, f, who, tag) {
+  const { check, shot, until, sleep } = t;
+  await f.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply pre')][0]; if (b) b.scrollIntoView({ block: 'center' }); });
+  let x = await f.evaluate(readShapes);
+  check(!!x.copy && x.copy.squares && !x.copy.codicon && x.copy.w === 16 && x.copy.h === 16 && x.copy.stroke === '1.25' && x.copy.caps === 'round round'
+    && x.copy.rect === '2.625 2.625 7.75 7.75 1.6' && /^M10\.375 5\.625h1\.4/.test(x.copy.path) && x.copy.title === 'Copy code',
+  `${who}: a code block's copy button holds the panel's icon, two squares in lines 1.25 wide with round ends, 16px`, x.copy);
+  const pre = await f.evaluate(() => { const b = document.querySelector('#log .msg.reply .code'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 8 }; });
+  if (pre) {
+    await f.hover('#log .msg.reply .code').catch(() => {});
+    await shot(`${tag}-copy-squares`, { features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
+      expect: `The Dark 2026 theme, a ${who} reply's code block with the pointer on it: at its top right a small square button whose icon is two squares with round corners drawn in thin lines, the front one over the top left of the one behind, in a grey a little lighter than the code; not a single sheet of paper with a folded corner.` });
+  }
+  await f.evaluate(() => { const b = document.querySelector('#log .msg.reply .code > .copy'); if (b) b.click(); });
+  const ticked = await f.evaluate(readShapes);
+  check(!!ticked.copy && ticked.copy.check && !ticked.copy.squares, `${who}: pressed, it shows its tick`, ticked.copy);
+  const back = await until(async () => { const y = await f.evaluate(readShapes); return y.copy && y.copy.squares && !y.copy.check ? y : null; }, 6000, 200);
+  check(!!back, `${who}: and after a moment the two squares again`, back ? back.copy : (await f.evaluate(readShapes)).copy);
+  x = await f.evaluate(readShapes);
+  const b = x.box;
+  check(!!b && b.pad === '7px 11px 7px 8px' && b.first >= b.line && Math.abs(b.first - b.stamped) <= 0.5 && Math.abs(b.h - (b.first + 14)) <= 0.5,
+    `${who}: your one-line message's box has 7px over and under its words, 11px after them and 8px after its bar, its line as tall as a line with the time's box on its baseline and 14px more`, b);
+  check(!!b && b.bg === b.want, `${who}: and lies on the panel's fill, the text colour a tenth of the way into the page, under the blue at 18%`, b && { bg: b.bg, want: b.want, was: b.was });
+  await f.evaluate(() => { const m = [...document.querySelectorAll('#log .msg.user .user-box')].pop(); if (m) m.scrollIntoView({ block: 'center' }); });
+  await shot(`${tag}-user-box`, { features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
+    expect: `The Dark 2026 theme, a ${who} conversation: your one-line message in a box with large round corners, a blue bar down its left edge and a dark slate blue fill a shade lighter than a plain blue-grey, its time and words on one line with a little more room over and under them than a tight fit.` });
+  /* The page 262px wide, as in a narrow side bar: its message box is then under 400px, the narrow box's lines. */
+  await f.evaluate(() => { document.documentElement.style.width = '262px'; document.body.style.width = '262px'; });
+  const narrow = await until(async () => { const y = await f.evaluate(readShapes); return y.tools.width <= 262 && y.tools.lines.length >= 2 ? y : null; }, 8000, 200);
+  await sleep(300);
+  const n = narrow ? await f.evaluate(readShapes) : await f.evaluate(readShapes);
+  check(n.tools.width <= 262 && n.tools.rowGap === '0px' && n.tools.brk === '4px' && n.tools.pull === '0px' && footerLines(n.tools),
+    `${who}: in a 262px page the row under the message box has no room between its lines and a 4px break before the buttons' line`, n.tools);
+  await shot(`${tag}-narrow-footer`, { features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
+    expect: `The Dark 2026 theme, a ${who} page squeezed to a narrow column: under the message box its buttons on two or three lines, the lowest holding the + button and the mode with the send button at the right; the lines above it touch each other with no gap between them, and a thin gap of a few pixels separates them from the lowest line.` });
+  await f.evaluate(() => { document.documentElement.style.width = ''; document.body.style.width = ''; });
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -101,6 +195,9 @@ async function run(t) {
               expect: 'The dark high contrast theme. The same reply on black: in the JavaScript block the plain code white, the comment green, function and const blue, return pink-purple, the strings orange, the numbers pale green, the function names pale yellow; "total 0" white. Not: grey plain code.' });
           }
         }
+        // CB3. The copy button, your message's box and the narrow row under the message box, in Dark 2026.
+        await inTheme(f, 'Dark 2026');
+        await checkShapes(t, f, 'Claude Code', 'code-ink-06-claude');
       } finally {
         await conv.close();
       }
@@ -133,6 +230,9 @@ async function run(t) {
             expect: 'The Light 2026 theme, the same OpenCode reply: function, const and def red, return magenta, strings dark navy, numbers dark green, the rest near black. Not: the dark theme\'s pale colours.' });
         }
       }
+      // CB4. The same on the OpenCode page.
+      await inTheme(o, 'Dark 2026');
+      await checkShapes(t, o, 'OpenCode', 'code-ink-07-opencode');
     }
   } finally {
     if (changedTheme) await setTheme(themeWas).catch(() => {});
@@ -141,4 +241,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readInk, THEMES };
+module.exports = { run, readInk, readShapes, footerLines, THEMES };
