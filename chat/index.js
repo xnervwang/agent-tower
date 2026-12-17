@@ -3011,6 +3011,11 @@ function start(context, log, gate, channel, core) {
       else if (r === 'refused') tell('Groups change only in a trusted workspace.');
       return r === 'done';
     }),
+    /* The Claude Code and OpenCode pages' own menu names these three as the Claude Code panel's menu does (Mark Session
+       as Unread, Rename Session Tab, Add Session Tab to Group, package.json webview/context); each does what its
+       command of the conversation does. */
+    ...[['markSessionUnread', 'markUnread'], ['renameSessionTab', 'renameConversation'], ['addSessionTabToGroup', 'addToGroup']].map(([as, to]) =>
+      vscode.commands.registerCommand(`${brand.prefix}.${as}`, (...args) => vscode.commands.executeCommand(`${brand.prefix}.${to}`, ...args))),
     vscode.commands.registerCommand(`${brand.prefix}.markUnread`, async (arg, selected) => {
       const ids = unreading.chosen(arg, selected, conversationOf);
       if (!ids.length) return false;

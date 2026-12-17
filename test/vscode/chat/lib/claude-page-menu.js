@@ -7,8 +7,8 @@
  * The right-click menu of a Claude Code page as Claude Code's panel has it, for test/vscode/chat/run.js on the stand-in
  * claude program (helper/stand-in-turns/claude-page-menu.js), in Dark Modern and in Light Modern:
  *
- *   page        on the conversation: VS Code's Cut, Copy and Paste, then, after the line between groups, Mark as Unread,
- *               Rename Conversation, Add to Group... and Fork Conversation, in that order
+ *   page        on the conversation: VS Code's Cut, Copy and Paste, then, after the line between groups, Mark Session as
+ *               Unread, Rename Session Tab, Add Session Tab to Group and Fork Conversation, in that order
  *   web link    on a link to a web page: Open in Integrated Browser and Copy Link, and nothing else (no Cut, Copy and
  *               Paste, no item of the conversation's)
  *   file link   on a link to a file: Reveal in Explorer View and Copy Link, and nothing else
@@ -34,7 +34,7 @@ const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Defaul
 const OTHER_THEMES = Object.freeze([['Light Modern', 'Default Light Modern', 'vs'], ['High Contrast', 'Default High Contrast', 'hc-black'],
   ['High Contrast Light', 'Default High Contrast Light', 'hc-light']]);
 const CLIPBOARD = ['Cut', 'Copy', 'Paste'];
-const SESSION = ['Mark as Unread', 'Rename Conversation', 'Add to Group...', 'Fork Conversation'];
+const SESSION = ['Mark Session as Unread', 'Rename Session Tab', 'Add Session Tab to Group', 'Fork Conversation'];
 /* The items for words selected in a reply, and the reply's last paragraph, words with no link in them, to select. */
 const REPLY_ITEMS = ['Quote Reply Text', 'Ask Side Question About Reply Text'];
 const WORDS = REPLY.split('\n').pop();
@@ -148,11 +148,11 @@ async function run(t) {
 
       // PM1. On the conversation: Cut, Copy and Paste first, then the conversation's items in the panel's order.
       const box = await f.locator('#log').boundingBox();
-      const onPage = await menuOn(f.locator('#log'), { x: 30, y: Math.max(10, Math.round((box ? box.height : 60) - 12)) }, 'Mark as Unread');
+      const onPage = await menuOn(f.locator('#log'), { x: 30, y: Math.max(10, Math.round((box ? box.height : 60) - 12)) }, 'Mark Session as Unread');
       check(onPage.length === 2 && onPage[0].join('|') === CLIPBOARD.join('|') && onPage[1].join('|') === SESSION.join('|'),
-        `${tag}: a right click on the conversation shows Cut, Copy and Paste, then after a line Mark as Unread, Rename Conversation, Add to Group... and Fork Conversation, as Claude Code's panel has its session items under them`, onPage);
+        `${tag}: a right click on the conversation shows Cut, Copy and Paste, then after a line Mark Session as Unread, Rename Session Tab, Add Session Tab to Group and Fork Conversation, as Claude Code's panel has its session items under them`, onPage);
       const pageLook = { features: ['claude-page-menu-order'], part: EDITOR,
-        expect: `A Claude Code chat tab in ${tag} with VS Code's context menu open over the conversation: Cut, Copy and Paste in the first group; under a line, Mark as Unread, Rename Conversation, Add to Group... and Fork Conversation, in that order. No group above Cut, and no item of the conversation's above the line.` };
+        expect: `A Claude Code chat tab in ${tag} with VS Code's context menu open over the conversation: Cut, Copy and Paste in the first group; under a line, Mark Session as Unread, Rename Session Tab, Add Session Tab to Group and Fork Conversation, in that order. No group above Cut, and no item of the conversation's above the line.` };
       if (name === 'dark') await shot('claude-page-menu-01-page-dark', pageLook);
       else await shot('claude-page-menu-01-page-light', pageLook);
       await closeMenu();
@@ -163,7 +163,7 @@ async function run(t) {
         `${tag}: a right click on a link to a web page shows Open in Integrated Browser and Copy Link and nothing else, as Claude Code's panel has it`, onWeb);
       if (name === 'dark') {
         await shot('claude-page-menu-02-web-link-dark', { features: ['claude-page-menu-order'], part: EDITOR,
-          expect: `The same tab in ${tag} with VS Code's context menu open on the link "notes" in the reply: two items, Open in Integrated Browser and Copy Link. No Cut, Copy or Paste, no Fork Conversation, Rename Conversation or Mark as Unread, and no line between groups.` });
+          expect: `The same tab in ${tag} with VS Code's context menu open on the link "notes" in the reply: two items, Open in Integrated Browser and Copy Link. No Cut, Copy or Paste, no Fork Conversation, Rename Session Tab or Mark Session as Unread, and no line between groups.` });
       }
       await closeMenu();
 
@@ -200,7 +200,7 @@ async function run(t) {
       `${tag}: a right click on words selected in a reply shows Cut, Copy and Paste, then after a line Quote Reply Text, then after another the conversation's items, as Claude Code's panel has its reply items between them`, { at, onWords });
       if (name === 'dark') {
         await shot('claude-page-menu-05-words-dark', { features: ['claude-page-menu-words'], part: EDITOR,
-          expect: `The same tab in ${tag} with the words "${WORDS}" of the reply selected and VS Code's context menu open on them: Cut, Copy and Paste; under a line, Quote Reply Text (and Ask Side Question About Reply Text when it is there); under another line, Mark as Unread, Rename Conversation, Add to Group... and Fork Conversation. Not: Quote Reply Text above Cut.` });
+          expect: `The same tab in ${tag} with the words "${WORDS}" of the reply selected and VS Code's context menu open on them: Cut, Copy and Paste; under a line, Quote Reply Text (and Ask Side Question About Reply Text when it is there); under another line, Mark Session as Unread, Rename Session Tab, Add Session Tab to Group and Fork Conversation. Not: Quote Reply Text above Cut.` });
       }
       await closeMenu();
       await f.evaluate(() => { const s = window.getSelection(); if (s) s.removeAllRanges(); });

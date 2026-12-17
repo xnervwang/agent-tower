@@ -133,6 +133,10 @@ async function run(t) {
       .flatMap((m) => [...m.querySelectorAll('.action-label')].map((x) => (x.innerText || x.getAttribute('aria-label') || '').trim()).filter(Boolean)));
     return { hit, items };
   };
+  /* Until VS Code's menu and the layer it puts over the window to take the mouse while the menu is up are both gone, as
+     claude-page-menu.js waits: a right-click before then lands on that layer and opens no menu. */
+  const menuGone = () => page.waitForFunction(() => ![...document.querySelectorAll('.context-view .monaco-menu, .context-view-block')].some((e) => e.getClientRects().length > 0),
+    null, { timeout: 5000 }).catch(() => {});
 
   // PT1. A new conversation: its header has no heading until it has a title, its buttons stay at the right end, and the
   // send button is Send message.
@@ -352,6 +356,8 @@ async function run(t) {
     await shot('pt06-link-menu', { features: ['page menu'],
       expect: 'Over the chat tab, VS Code\'s context menu next to the README.md link in the last reply, with Reveal in Explorer View and Copy Link among its items.' });
     if (await onLink.hit.count()) await viaUi('agentTower.chat.revealLink', () => onLink.hit.click());
+    else await page.keyboard.press('Escape');
+    await menuGone();
     const shown = await until(() => page.evaluate(() => {
       const view = document.querySelector('.explorer-folders-view');
       const rows = [...document.querySelectorAll('.explorer-folders-view .monaco-list-row')].filter((r) => r.classList.contains('selected') || r.classList.contains('focused'));
@@ -421,6 +427,7 @@ async function run(t) {
        nothing. */
     if (await onWords.hit.count()) await viaUi('agentTower.chat.quoteSelection', async () => { await sleep(300); await onWords.hit.click(); });
     else await page.keyboard.press('Escape');
+    await menuGone();
     const quoted = await until(() => f.evaluate(() => { const v = document.getElementById('input').value; return /^> describes the project/.test(v) ? v : null; }), 10000);
     let straight = null;
     if (!quoted) {
