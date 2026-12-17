@@ -30,8 +30,9 @@
  * left out and Open in editor at its right, then its last TAIL_SHOWN lines, the last of them wrapping onto two rows
  * at most; past HEAD_SHOWN + HEAD_SPARE lines, while more than HEAD_SPARE would be left out, and with no blank lines
  * at the edges of what is left out. The page's count and Open in editor stand in that row while it shows (dock); the
- * lines it leaves out stay in the box, hidden, and a copy of the box's words takes them (copiesRest). Each press of the
- * count shows some more of them after those over it, 40 the first time and twice as many again each time after (unfold).
+ * lines it leaves out stay in the box, hidden, and a copy of the box's words takes them (copiesRest). Each press of a
+ * listing's count shows some more of its lines, 40 the first time and twice as many again each time after (unfold); a
+ * pressed fold over the middle is claude-out-tail.js's to draw.
  *
  * Its functions but paint, clear and the box's foot have no DOM, so the tests can require it. The pages load it as
  * window.ClaudeOutLines.

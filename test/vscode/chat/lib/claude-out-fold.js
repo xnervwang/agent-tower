@@ -18,6 +18,7 @@
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-fold');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default Light Modern', 'vscode-light'], ['Default High Contrast', 'vscode-high-contrast']]);
 /* How far a measured size may be from the expected one. */
@@ -140,7 +141,7 @@ async function run(t) {
         `${tag}: a script's 1234 lines show three, "1,226 more lines" and the last five`, many && { text: many.text, fold: many.fold && many.fold.more });
 
       await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.scrollIntoView({ block: 'start' }); }, call('long').command);
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const expect = `A Claude Code conversation in ${tag}. The row "Bash Run the long script" and its box: "$ sh long.sh", then "line 1 of 12 prints a few words" to "line 3 of 12 …", then a row with "4 more lines" and a small down arrow at the left, a faint line across, and "Open in editor" underlined at the right, then "line 8 of 12 …" to "line 11 of 12 …" and "line 12 of 12: the quick brown fox…" on two rows, the second set in by two characters. Under it "Bash Run the eleven script" with eleven lines and no count. Not: lines 4 to 7, a count or Open in editor under the script's box, the row's words in the lines' font.`;
       if (cls === 'vscode-dark') await shot('claude-out-fold-01-dark', { features: ['claude-out-fold'], part: common.EDITOR, expect });
       else if (cls === 'vscode-light') await shot('claude-out-fold-02-light', { features: ['claude-out-fold'], part: common.EDITOR, expect });
@@ -179,11 +180,11 @@ async function run(t) {
     check(!!shownLong && shownLong.text.join('\n') === long.join('\n'), 'going to it shows the script\'s twelve lines', shownLong && shownLong.text);
     await page.keyboard.press('Escape');
     await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.scrollIntoView({ block: 'start' }); }, call('long').command);
-    await page.mouse.move(2, 450);
+    await pointerAway(page, c.f, until);
     await shot('claude-out-fold-04-shown', { features: ['claude-out-fold'], part: common.EDITOR,
       expect: 'The Dark Modern conversation after Find in session went to "line 5 of 12": the long script\'s box shows its twelve lines, "line 1 of 12 prints a few words" to "line 12 of 12: the quick brown fox…" wrapping onto more rows, with no row of a fold and no count in it, Open in editor under the box. Not: "4 more lines", lines 4 to 7 left out.' });
 
-    // OF8. A press of the count shows 40 more lines and opens no editor. The page's requests to the extension cannot
+    // OF8. A press of the count shows more lines and opens no editor. The page's requests to the extension cannot
     // be watched from here, so the editors it opens are: a press of the listing's Open in editor after it opens one, and
     // the page's requests are handled in order, so by then any the count's press had made would have opened too.
     const opened = () => api('return vscode.workspace.textDocuments.filter((d) => d.uri.scheme === "agent-tower-content").map((d) => d.getText().split("\\n")[0]);');
@@ -197,10 +198,10 @@ async function run(t) {
       return true;
     }, call('many').command);
     check(pressed, 'the count is there to press in the row of the 1234 lines', pressed);
-    /* A press shows 40 more of the lines left out, as the panel shows them, over the row with the count of the rest. */
-    const stepped = await until(async () => { const b = boxOf(await c.f.evaluate(readFold).catch(() => null), 'many'); return b && b.text.length === 48 && b.fold ? b : null; }, 10000, 100);
-    check(!!stepped && stepped.fold.more.text === '1,186 more lines' && stepped.text[42] === 'n 43' && stepped.text[43] === 'n 1230',
-      'pressed, the box shows 40 more lines over "1,186 more lines" and the last five', stepped && { n: stepped.text.length, more: stepped.fold && stepped.fold.more });
+    /* A press shows more of the lines left out, not all of them (claude-out-tail.js; its own step measures how many). */
+    const stepped = await until(async () => { const b = boxOf(await c.f.evaluate(readFold).catch(() => null), 'many'); return b && b.text.length > 8 && b.text.length < 1234 ? b : null; }, 10000, 100);
+    check(!!stepped && stepped.text[3] === 'n 4' && stepped.foot.some((w) => /^[\d,]+ more lines$/.test(w)),
+      'pressed, the box shows more of its lines, the rest still counted', stepped && { n: stepped.text.length, foot: stepped.foot });
     await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.querySelector('.out-foot .out-open').click(); }, call('listing').command);
     const after = await until(async () => { const x = await opened(); return x.length > before.length && x.includes(linesOf('listing')[0]) ? x : null; }, 10000, 100) || await opened();
     check(after.includes(linesOf('listing')[0]), 'the listing\'s Open in editor opens its output in an editor', after);

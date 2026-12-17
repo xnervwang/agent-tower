@@ -70,8 +70,8 @@ test('Esc declines a waiting permission request and cancels a waiting question w
   assert.match(PAGE, /request: !!waiting, ask: !!asked \}\);/);
   assert.match(PAGE, /else if \(act === 'deny'\) \{ e\.preventDefault\(\); answer\(waiting, 'deny'\); \}/);
   assert.match(PAGE, /else if \(act === 'cancelAsk'\) \{ e\.preventDefault\(\); answerAsk\(asked, false\); \}/);
-  assert.match(PAGE, /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = AGENT === 'Claude Code' \|\| AGENT === 'Codex' \|\| composerSet\.escapeStops === false \? 'Esc' : '';/,
-    'No names Esc on a Claude Code page, where stopping the turn declines it too, on a Codex page, whose Esc declines it, and on the others only while Esc does not stop the turn');
+  assert.match(PAGE, /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/,
+    'No names Esc on a Claude Code or OpenCode page, whose card takes Esc in its box and on its answers, and on a Codex page, whose Esc declines it');
   assert.match(PAGE, /\|\| \(AGENT === 'Codex' \? \(entry\.decide \|\| \[\]\)\.find\(\(b\) => b\.dataset\.decision === 'decline'\) : null\);/, "on a Codex page the answer that declines is Codex's own Deny");
   const props = Object.assign({}, ...[].concat(PKG.contributes.configuration).map((c) => c.properties || {}));
   assert.match(props['agentTower.chat.escapeStops'].description, /declines permission requests and questions/);

@@ -186,8 +186,10 @@ test('each press of the count shows 40, then 120, 280 in all of the lines left o
 test('a Claude Code page counts the presses of a fold\'s count, and a Show more or another page\'s count shows the whole output', () => {
   const i = PAGE.indexOf('function showOutput(');
   const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
-  assert.match(body, /entry\.outSteps = !!CF;\n\s*if \(fold && CF && entry\.outPresses\) \{ fold = CF\.unfold\(fold, entry\.outPresses\); if \(!fold\) entry\.outAll = true; \}/);
-  assert.match(PAGE, /const whole = 'whole' in more\.dataset;\n\s*delete more\.dataset\.whole;\n\s*if \(entry\.outSteps && !whole && more\.textContent !== window\.ClaudeOutLines\.SHOW_MORE\) entry\.outPresses = \(entry\.outPresses \|\| 0\) \+ 1;\n\s*else entry\.outAll = true;/);
+  assert.match(body, /entry\.outSteps = !!CF;\n\s*if \(fold && CF && entry\.outPresses && !fold\.tail\) \{ fold = CF\.unfold\(fold, entry\.outPresses\); if \(!fold\) entry\.outAll = true; \}/,
+    'a listing\'s fold; a fold over the middle is ClaudeOutTail\'s once pressed');
+  assert.match(body, /const tailed = !!TF && !OL\.listsOnly\(command, true, ps \? CF\.linesOf\(result\) : undefined\);/, 'a PowerShell listing is not a fold over the middle');
+  assert.match(PAGE, /const whole = 'whole' in more\.dataset;\n\s*delete more\.dataset\.whole;\n\s*if \(whole\) entry\.outPresses = 0;\n\s*if \(whole \|\| !\(window\.ClaudeOutTail && window\.ClaudeOutTail\.press\(entry\)\)\) \{\n\s*if \(entry\.outSteps && !whole && more\.textContent !== window\.ClaudeOutLines\.SHOW_MORE\) entry\.outPresses = \(entry\.outPresses \|\| 0\) \+ 1;\n\s*else entry\.outAll = true;/);
   assert.match(FIND, /if \(m\.from\.more\) \{ if \(has\(m\.from\.box, 'out-more'\)\) m\.from\.box\.dataset\.whole = ''; m\.from\.box\.click\(\); return true; \}/,
     'Find in session going to a line left out has the whole output shown');
 });
