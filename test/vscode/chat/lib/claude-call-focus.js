@@ -16,7 +16,8 @@
  *                           its words keeping their quiet ink, underlined
  *   an Edit's count that folds its box
  *                           the row's Open diff not shown, with the pointer away from the row
- * and in Default High Contrast, No problems reported underlined in its colour at 75%, as the panel draws it there.
+ * and an Edit row's Open diff drawn with the panel's own icon; in Default High Contrast, No problems reported underlined
+ * in its colour at 75%, as the panel draws it there.
  * Lengths are allowed half a pixel. The theme is put back as it was.
  */
 const common = require('./t3-replies-common');
@@ -63,7 +64,7 @@ function readFocus({ sel, focus }) {
     radius: s.borderTopLeftRadius, box: { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height },
     after: { content: a.content, style: a.outlineStyle, width: parseFloat(a.outlineWidth), color: a.outlineColor, radius: a.borderTopLeftRadius, left: parseFloat(a.left), right: parseFloat(a.right), height: parseFloat(a.height) },
     words: { left: words.left, right: words.right, width: words.width }, decoration: getComputedStyle(words2 || el).textDecorationLine, decorationColor: s.textDecorationColor,
-    diff: diff ? { opacity: getComputedStyle(diff).opacity } : null };
+    diff: diff ? { opacity: getComputedStyle(diff).opacity, mark: (() => { const i = diff.querySelector('.codicon'); return i ? getComputedStyle(i).maskImage || getComputedStyle(i).webkitMaskImage || '' : ''; })() } : null };
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -120,6 +121,9 @@ async function run(t) {
       const fold = await read(PARTS.state('Edit'));
       check(!fold.missing && fold.visible && !!fold.diff && fold.diff.opacity === '0',
         `${name}: with the focus on an Edit row's count that folds its box and the pointer away, the row shows no Open diff`, fold);
+      /* The panel's own ChangesPlusMinus icon: its square's first stroke and its plus over its minus. */
+      check(!!fold.diff && fold.diff.mark.includes('M11.475 2.125L4.525 2.125') && fold.diff.mark.includes('M6.625 6.625L9.375 6.625M8 5.25L8 8M6.625 10.375L9.375 10.375'),
+        `${name}: an Edit row's Open diff is drawn with the panel's own icon`, fold.diff && fold.diff.mark.slice(0, 160));
       await c.f.evaluate(() => document.activeElement && document.activeElement.blur());
     }
     /* A high contrast theme: No problems reported's underline lets a quarter through. */

@@ -37,6 +37,12 @@ its paths unchanged, its orange given as the colour the extension names for it (
 currentColor where the extension uses its foreground colour. Claude, Claude Code and the Claude logo are trademarks
 of Anthropic, PBC; the wordmark is shown to mark Claude Code conversations as Claude Code's own panel does.
 
+Claude Code's Open diff icon
+
+The mark of Open diff on an edit's row of a Claude Code page (--cc-open-diff-sign in chat/media/claude-open-diff.css)
+is the ChangesPlusMinus icon of the same extension (anthropic.claude-code, version 2.1.347, webview/index.js), its
+16-unit paths unchanged, drawn as a mask in the row's colour.
+
 Codicons
 
 node_modules/@vscode/codicons/dist/codicon.ttf and codicon.css are Codicons 0.0.45, the icons of Visual Studio Code,
