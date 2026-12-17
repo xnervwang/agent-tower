@@ -169,7 +169,7 @@ async function run(t) {
         const back = await until(async () => { const v = await c.f.evaluate(readRows); const r = v.rows.find((x) => x.summary === name(DECLINED)); return r && r.open ? r : null; }, 5000, 100);
         check(!!back && back.expanded === 'true' && back.body && back.turn === '90deg', 'Enter on it shows the change again, the caret pointing down', back);
         const ring = await c.f.evaluate(readRing, name(DECLINED));
-        check(!!ring && ring.focused && ring.visible && ring.content === '""' && ring.outline === got.ring && /^solid 1px /.test(ring.outline) && ring.offset === '-1px' && ring.radius === '6px',
+        check(!!ring && ring.focused && ring.visible && ring.content === '""' && ring.outline === got.ring && ring.outline.startsWith('solid ') && SP.isEdge(ring.outline.split(' ')[1], 1, PX) && SP.isEdge(-parseFloat(ring.offset), 1, PX) && ring.radius === '6px',
           `Dark 2026: held by the keyboard, it has the page's focus ring, 1px of the panel's accent (${got.ring}), inside a box with 6px corners`, { ring, page: got.ring });
         check(!!ring && near(ring.left, ring.pill.left - 4) && near(ring.right, ring.caretRight + 2) && near(ring.height, 24) && near(ring.top, ring.pill.top + ring.pill.height / 2 - 12),
           'that edge round the pill and the caret, 4px past their ends, 24px high on their middle', ring);

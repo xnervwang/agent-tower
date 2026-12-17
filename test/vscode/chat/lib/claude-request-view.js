@@ -134,7 +134,10 @@ async function run(t) {
     const isLower = (z) => isFetch(z) && z.page < y.page - 20;
     const lower = await until(async () => (isLower(await f.evaluate(readView)) ? true : null), 15000, 200);
     const low = lower ? await settled(isLower) : null;
-    check(!!low && near(low.viewSet, panelView(low)) && near(y.viewSet - low.viewSet, y.page - low.page) && near(low.address.max, capOf(low, low.address)),
+    /* The view comes from the log's and the bar's heights, each laid on whole screen pixels in a zoomed-out window: there
+       it may be off the panel's sum by a screen pixel for each. */
+    const nearSum = (a, b) => (PX > 1 ? typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 2 * PX : near(a, b));
+    check(!!low && nearSum(low.viewSet, panelView(low)) && near(y.viewSet - low.viewSet, y.page - low.page) && near(low.address.max, capOf(low, low.address)),
       `on a page about ${LOWER * 100}% as high the card's view is less by what the page is less, and its address's box follows it`,
       low ? { page: [y.page, low.page], view: [y.viewSet, low.viewSet], blocks: low.blocks, address: low.address } : await f.evaluate(readView));
     await layout(share, 1);

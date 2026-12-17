@@ -102,7 +102,19 @@ async function run(t) {
       const img = pixels.decode(await page.screenshot());
       const at = (x, y) => { const i = (Math.floor(y / PX) * img.width + Math.floor(x / PX)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
       const midX = bb.x + bb.width / 2, midY = bb.y + bb.height / 2, half = PX / 2, in2 = deep + half;
-      return { outside: [at(bb.x - half, midY), at(midX, bb.y - half)], on: [at(bb.x + half, midY), at(midX, bb.y + half)], inside: [at(bb.x + in2, midY), at(midX, bb.y + in2)] };
+      if (PX <= 1) return { outside: [at(bb.x - half, midY), at(midX, bb.y - half)], on: [at(bb.x + half, midY), at(midX, bb.y + half)], inside: [at(bb.x + in2, midY), at(midX, bb.y + in2)] };
+      /* A zoomed-out window lays the edge on the screen pixel nearest the box's side, which can be the one after the
+         pixel the side falls in: there the edge is the first screen pixel from one before the side to one after it that
+         is not the ground just outside, the pixel before it outside and the one past all drawn inward from it inside. */
+      const step = (x, y, dx, dy) => [x + dx * PX, y + dy * PX];
+      const side = (x, y, dx, dy) => {
+        const ground = at(...step(x, y, -2 * dx, -2 * dy));
+        let p = [x + dx * half, y + dy * half];
+        for (let i = -1; i <= 1; i++) { const q = step(p[0], p[1], i * dx, i * dy); if (!same(at(...q), ground, 24)) { p = q; break; } }
+        return { outside: at(...step(p[0], p[1], -dx, -dy)), on: at(...p), inside: at(p[0] + dx * deep, p[1] + dy * deep) };
+      };
+      const l = side(bb.x, midY, 1, 0), t2 = side(midX, bb.y, 0, 1);
+      return { outside: [l.outside, t2.outside], on: [l.on, t2.on], inside: [l.inside, t2.inside] };
     };
     /* Checks the box `sel` at rest and with the focus in it, `what` naming it, `focus()` putting the focus in it,
        `fill(words)` writing in it; `look` a screenshot to take with words in it. */
