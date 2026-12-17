@@ -12,10 +12,10 @@
  * 2026, Light 2026 and both high contrast themes; Dark 2026 gives the editor's text a colour of its own beside the
  * page's, so there the two differ. Then, in Dark 2026, on each page: the code block's copy button holds the panel's
  * copy icon, two squares in lines 1.25 wide, 16px, and takes it back after its tick; your one-line message's box has
- * 7px over and under its words, 11px after them and 8px after its bar, so it is its line, as tall as a line with a box
- * of the time's type on its baseline (taller than the others in some fonts), and 14px tall, on the panel's fill under
- * the blue; and with the page 262px wide the row under the message box has no room between its lines and a 4px break
- * before the buttons' line. The theme the window had is put back at the end.
+ * 7px over and under its words, 11px after them and 9px after its bar, so it is its line, as tall as a line with a box
+ * of the time's type on its baseline (taller than the others in some fonts), and 14px more inside its edges, on the
+ * panel's fill under the blue; and with the page 262px wide the row under the message box has no room between its
+ * lines and a 4px break before the buttons' line. The theme the window had is put back at the end.
  */
 const C = require('./t2-cards');
 
@@ -78,7 +78,8 @@ function readShapes() {
     copy: btn ? { squares: !!svg, codicon: !!btn.querySelector('.codicon'), check: !!btn.querySelector('.codicon-check'), w: sb ? Math.round(sb.width) : 0, h: sb ? Math.round(sb.height) : 0,
       stroke: svg ? svg.getAttribute('stroke-width') : '', caps: svg ? `${svg.getAttribute('stroke-linecap')} ${svg.getAttribute('stroke-linejoin')}` : '',
       rect: rect ? ['x', 'y', 'width', 'height', 'rx'].map((k) => rect.getAttribute(k)).join(' ') : '', path: shape ? shape.getAttribute('d') : '', title: btn.title } : null,
-    box: box ? { pad: cs.padding, h: Math.round(box.getBoundingClientRect().height * 2) / 2, line: parseFloat(getComputedStyle(words).lineHeight), bg: cs.backgroundColor,
+    box: box ? { pad: cs.padding, h: Math.round(box.getBoundingClientRect().height * 2) / 2, edges: parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth),
+      line: parseFloat(getComputedStyle(words).lineHeight), bg: cs.backgroundColor,
       first: Math.round(((box.querySelector('.meta') || box).getBoundingClientRect().height) * 2) / 2,
       /* How tall a line of the words is with a box of the time's type on its baseline, as Claude Code Plus draws the time,
          in this window's fonts: a line of the words with such a box, laid out out of sight beside them. */
@@ -95,7 +96,7 @@ function readShapes() {
         d.remove();
         return Math.round(h * 2) / 2;
       })(),
-      want: probe('color-mix(in srgb, var(--own) 18%, color-mix(in srgb, oklab(from var(--vscode-foreground) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 10%, var(--page-bg)))'),
+      want: probe('color-mix(in srgb, var(--own) 18%, color-mix(in srgb, var(--at-fg) 10%, var(--page-bg)))'),
       was: probe('color-mix(in srgb, var(--own) 18%, var(--vscode-input-background, var(--page-bg)))') } : null,
     tools: { width: Math.round(tb.width), rowGap: tc.rowGap, pad: [parseFloat(tc.paddingTop), parseFloat(tc.paddingBottom)], brk: bc.content !== 'none' ? bc.height : '', four, pull: bc.marginBottom,
       lines: [...new Set(tops)].sort((a, b) => a - b), h: Math.round(tb.height * 2) / 2 },
@@ -129,8 +130,8 @@ async function checkShapes(t, f, who, pics) {
   check(!!back, `${who}: and after a moment the two squares again`, back ? back.copy : (await f.evaluate(readShapes)).copy);
   x = await f.evaluate(readShapes);
   const b = x.box;
-  check(!!b && b.pad === '7px 11px 7px 8px' && b.first >= b.line && Math.abs(b.first - b.stamped) <= 0.5 && Math.abs(b.h - (b.first + 14)) <= 0.5,
-    `${who}: your one-line message's box has 7px over and under its words, 11px after them and 8px after its bar, its line as tall as a line with the time's box on its baseline and 14px more`, b);
+  check(!!b && b.pad === '7px 11px 7px 9px' && b.first >= b.line && Math.abs(b.first - b.stamped) <= 0.5 && Math.abs(b.h - (b.first + 14 + b.edges)) <= 0.5,
+    `${who}: your one-line message's box has 7px over and under its words, 11px after them and 9px after its bar, its line as tall as a line with the time's box on its baseline and 14px more inside its edges`, b);
   check(!!b && b.bg === b.want, `${who}: and lies on the panel's fill, the text colour a tenth of the way into the page, under the blue at 18%`, b && { bg: b.bg, want: b.want, was: b.was });
   await f.evaluate(() => { const m = [...document.querySelectorAll('#log .msg.user .user-box')].pop(); if (m) m.scrollIntoView({ block: 'center' }); });
   await pics.box({ features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
