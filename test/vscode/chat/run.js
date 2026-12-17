@@ -4785,6 +4785,10 @@ async function main() {
        lines, every line hung 2 columns past its indent, as the Claude Code panel's new look draws them, in a dark, a light
        and a high contrast theme, on the stand-in claude program (lib/claude-card-long-lines.js). */
     if (!real && step('claude-card-long-lines')) await require('./lib/claude-card-long-lines').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A quote in a Claude Code reply as the Claude Code panel's new look draws one: no fill, a 2px bar in the control
+       edge colour, the words 10px in and one quoted line one line high, in a dark, a light and a high contrast theme, on
+       the stand-in claude program (lib/claude-reply-quote.js). */
+    if (!real && step('claude-reply-quote')) await require('./lib/claude-reply-quote').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

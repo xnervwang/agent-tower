@@ -230,6 +230,9 @@ const STYLES = Object.freeze([
   /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the
      header it replaces there. */
   ['media', 'claude-page-head.css'],
+  /* A quote in a reply on a Claude Code or OpenCode page, after chat.css, whose rules for a quote it replaces there,
+     and claude-look.css, whose inks it uses. */
+  ['media', 'claude-quote.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
