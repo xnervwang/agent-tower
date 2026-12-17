@@ -138,9 +138,9 @@ test("the caret is the panel's small icon 3px after the pill, its right edge 2px
 
   const caret = of(SHEET, `${FOLD} > .ended-caret`);
   assert.deepEqual(caret, {
-    position: 'absolute', top: '50%', left: 'calc(100% + var(--cc-fold-gap))', width: 'var(--cc-fold-icon)', height: 'var(--cc-fold-icon)', translate: '0 -50%',
+    position: 'absolute', top: 'calc(50% - var(--cc-fold-icon) / 2)', left: 'calc(100% + var(--cc-fold-gap))', width: 'var(--cc-fold-icon)', height: 'var(--cc-fold-icon)',
     fill: 'none', stroke: 'var(--cc-quiet, var(--at-ink-quiet))', 'stroke-width': '1.67', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none',
-  }, 'outside the pill, so that its fill and its edge are round the words alone, at the middle of their line');
+  }, 'outside the pill, so that its fill and its edge are round the words alone, at the middle of their line, placed by its top and not by a translation');
   assert.equal(of(LOOK, `${PG} .tool-head > .tool-state`).color, caret.stroke, "the quiet ink of the row's words at its end");
   assert.deepEqual(of(SHEET, `${PG} .tool.open > .tool-head > .tool-state.ended-fold > .ended-caret`), { rotate: '90deg' }, 'down while the change shows');
 });

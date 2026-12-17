@@ -11,6 +11,8 @@
  * dark theme and again in the light one.
  */
 
+const SP = require('./screen-px');
+
 const DARK = 'Default Dark Modern';
 const LIGHT = 'Default Light Modern';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -31,6 +33,8 @@ async function run(t) {
   let chat = await frameWith(page, '#input', 30000);
   check(!!chat, 'a new chat page opens for the page checks');
   if (!chat) return;
+  /* One screen pixel in page pixels, more than one in a zoomed-out window. */
+  const PX = await SP.screenPx(chat);
   const idle = (ms = real ? 240000 : 30000) => until(() => chat.evaluate(() => document.body.dataset.status === 'idle' || null), ms);
   const users = () => chat.evaluate(() => document.querySelectorAll('#log .msg.user').length);
   /* Sends `text` and waits until the turn it starts has ended, answering a permission request with Allow once. */
@@ -110,22 +114,27 @@ async function run(t) {
     /* The first turn's reply follows your message; in the edit turn the open boxes are followed by a call, and the
        last one by the reply. */
     /* A reply has no dot in the Claude Code panel's new look: its first line is measured, its words with its time
-       before them, or in a narrow log its time on a line of its own above them. */
+       before them, or in a narrow log its time on a line of its own above them. A call's dot is level with its name,
+       under the line of times and figures written over the name: the panel's 24.25px is to a dot on the row's first
+       line, so that line's height comes on top of it. */
     const gaps = await chat.evaluate(() => {
       const dot = (e) => e.getBoundingClientRect().top + (parseFloat(getComputedStyle(e, '::before').top) || 0) + 3.5;
       const box = (e) => e.querySelector('.tool-body').getBoundingClientRect().bottom;
       const words = (e) => { const m = e.querySelector(':scope > .meta'); const top = e.querySelector(':scope > .md').getBoundingClientRect().top;
         return m && m.getClientRects().length ? Math.min(top, m.getBoundingClientRect().top) : top; };
+      const stamp = (e) => { const m = e.querySelector(':scope > .meta'); return m && m.getClientRects().length ? m.getBoundingClientRect().height : 0; };
+      const name = (e) => { const n = e.querySelector(':scope > .tool-head .tool-name'); if (!n) return null; const r = n.getBoundingClientRect(); return r.top + r.height / 2; };
       const u = document.querySelector('#log .msg.user'), first = u && u.nextElementSibling;
       const open = [...document.querySelectorAll('#log .tool.open:not(.has-prompt)')].filter((e) => !e.querySelector('.tool-diff').hidden);
       const a = open[0], b = a && a.nextElementSibling, z = open[open.length - 1], after = z && z.nextElementSibling;
+      const call = !!b && b.matches('.tool.tl');
       return { userToWords: first && first.matches('.msg.reply.tl') ? words(first) - u.querySelector('.user-box').getBoundingClientRect().bottom : null,
-        boxToCall: b && b.matches('.tool.tl') ? dot(b) - box(a) : null, boxToWords: after && after.matches('.msg.reply.tl') ? words(after) - box(z) : null,
-        replyDot: first ? getComputedStyle(first, '::before').display : null };
+        boxToCall: call ? dot(b) - box(a) - stamp(b) : null, callStamp: call ? stamp(b) : null, callToName: call && name(b) !== null ? dot(b) - name(b) : null,
+        boxToWords: after && after.matches('.msg.reply.tl') ? words(after) - box(z) : null, replyDot: first ? getComputedStyle(first, '::before').display : null };
     });
     const near = (v, want, by = 1.5) => v !== null && Math.abs(v - want) <= by;
-    check(near(gaps.userToWords, 18, 2) && near(gaps.boxToCall, 26.5) && near(gaps.boxToWords, 30, 2) && gaps.replyDot === 'none',
-      "as in the Claude Code panel's new look, a reply's first line, without a dot, is 18px below your message's box and 30px below an open call's box, and a call's dot is 26.5px below an open call's box", gaps);
+    check(near(gaps.userToWords, 18, 2) && SP.near(gaps.boxToCall, 24.25, PX) && SP.near(gaps.callToName, 0, PX) && near(gaps.boxToWords, 30, 2) && gaps.replyDot === 'none',
+      "as in the Claude Code panel's new look, a reply's first line, without a dot, is 18px below your message's box and 30px below an open call's box, and a call's dot is 24.25px below an open call's box with the time line written over the call's name between them, level with the name", gaps);
   }
   const diffBtn = await chat.evaluate(() => document.querySelectorAll('#log .permission button.diff:not([hidden])').length);
   if (real) check(diffBtn >= 1, 'the answered permission request keeps its View diff button', diffBtn);
@@ -354,8 +363,8 @@ async function run(t) {
   check(!!eight && eight.lines === 8 && !eight.folded && !eight.more && eight.full >= 8 * eight.line - 1 && eight.full <= 8.5 * eight.line,
     'one of exactly eight lines among them, its first line as tall as its time makes it', eight);
   /* On a Claude Code or OpenCode page, as the Claude Code panel's new look draws its fold: the last 1.2em fading out,
-     Show more under the words at the right, a pixel over them, 3px out into the box's room at the right and the bottom
-     (11px and 7px), at least 24px high. */
+     Show more under the words at the right, a pixel over them, 3px out into the box's room inside its 1px edge at the
+     right and the bottom (11px and 7px), so 9px and 5px from the box's outer edge, at least 24px high. */
   const foot = await chat.evaluate(() => {
     const u = [...document.querySelectorAll('#log .msg.user')].pop();
     const c = u.querySelector('.fold-clip'), m = u.querySelector('.fold-more'), b = u.querySelector('.user-box');
@@ -364,7 +373,7 @@ async function run(t) {
     return { agent: document.body.dataset.agent, under: r(mr.top - cr.bottom), right: r(br.right - mr.right), bottom: r(br.bottom - mr.bottom), height: r(mr.height),
       mask: cs.maskImage || cs.webkitMaskImage || '' };
   });
-  check(foot.agent === 'Codex' || (Math.abs(foot.under + 1) <= 0.5 && Math.abs(foot.right - 8) <= 0.5 && Math.abs(foot.bottom - 4) <= 0.5 && foot.height >= 24
+  check(foot.agent === 'Codex' || (SP.near(foot.under, -1, PX) && SP.near(foot.right, 9, PX) && SP.near(foot.bottom, 5, PX) && foot.height >= 24
     && /calc\(100% - (1\.2em|15\.6px)\)/.test(foot.mask)),
   'the folded message fades out over its last 1.2em and Show more is under its words at the right, as the Claude Code panel draws its fold', foot);
   await lastUser().scrollIntoViewIfNeeded();

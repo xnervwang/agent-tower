@@ -8973,6 +8973,13 @@ body:not([data-agent="Codex"]) :is(.tool.open:not(.has-prompt), .tool.has-prompt
   body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"]:has(+ details.reasoning.tl, + [hidden] + details.reasoning.tl) {
   padding-bottom: 9.6px;
 }
+/* Under an open call's box or an answered question's form the next call starts where the Claude Code panel's new look
+   starts any row there, with the room it gives a thinking row: its dot 24px below the box when nothing is written
+   over its name, and lower by the height of the time line Claude Code Plus writes there. A Codex page keeps its room. */
+body:not([data-agent="Codex"]) :is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),
+  body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"] {
+  padding-bottom: 9.6px;
+}
 body:not([data-agent="Codex"]) .msg.reply:not(.remark) + details.reasoning.tl {
   margin-top: 7.8px;
 }

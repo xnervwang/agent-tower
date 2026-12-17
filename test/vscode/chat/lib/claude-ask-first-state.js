@@ -153,7 +153,11 @@ async function run(t) {
     check(!!x.desc && !!x.desc.quiet && x.desc.color === x.desc.quiet, 'in the card\'s quiet ink, as the theme works it out', x.desc);
     check(idle(x), 'the conversation does not run: the box says "Ask Claude" beside the send button, no stop button and no working line',
       { placeholder: x.placeholder, send: x.send, stop: x.stop, status: x.status });
-    check(await needsYou(), 'the status bar says a conversation needs the user');
+    /* The status bar's entry is the extension host's, which counts the conversations that need the user on its own
+       pass over them (src/views.js paintConversations), after the page has drawn the card: it is waited for. */
+    const told = await until(async () => ((await needsYou()) ? true : null), 15000, 200);
+    check(!!told, 'the status bar says a conversation needs the user',
+      await page.evaluate(() => [...document.querySelectorAll('.statusbar-item')].map((e) => e.textContent.trim()).filter((s) => /conversation/i.test(s))));
     check(overCard(x), 'the empty page, its mark and its words, stays over the card and ends at the card\'s top', { welcome: x.welcome, card: x.card });
     check(x.line, 'the auto mode line stays at the top of the message box');
     await shot('claude-ask-first-state-01-dark', { features: ['claude-ask-first-state'], part: T2.EDITOR,

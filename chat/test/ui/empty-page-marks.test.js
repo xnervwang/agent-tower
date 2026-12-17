@@ -65,8 +65,9 @@ test('a conversation in another working tree has the bar, and Open opens that fo
   assert.deepEqual([own.posted, own.opened.length], [[{ type: 'worktree' }], 0], 'none for the window\'s own tree');
   assert.match(PAGE, /bar\.append\(icon\('repo-forked'\), el\('span', 'worktree-words', 'In worktree'\), el\('span', 'worktree-name', m\.name\), open\);/);
   /* The innermost linked worktree that holds the folder and not the window's own folder, a worktree made inside the
-     folder (Claude Code's .claude/worktrees/<name>) included; the list read again once on a miss. */
-  assert.match(INDEX, /const pick = \(trees\) => trees\.filter\(\(t\) => holds\(real\(t\.dir\), at\) && !holds\(real\(t\.dir\), own\)\)\n\s*\.sort\(\(a, b\) => real\(b\.dir\)\.length - real\(a\.dir\)\.length\)\[0\] \|\| null;/);
+     folder (Claude Code's .claude/worktrees/<name>) included (chat/src/host/worktree-in.js, its own test in
+     chat/test/host/worktree-in.test.js); the list read again once on a miss. */
+  assert.match(INDEX, /const pick = \(trees\) => worktreeIn\(trees, cwd, home, \{ real \}\);/);
   assert.match(INDEX, /if \(hit\) return hit;\n\s*worktreeGit\.forget\(\);\n\s*return pick\(await worktreeGit\.worktreesOf\(home\)\);/);
   assert.doesNotMatch(INDEX, /if \(at === own \|\| at\.startsWith\(own \+ path\.sep\)\) return null;/, 'a folder inside the window folder may be a worktree');
 });
