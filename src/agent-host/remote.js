@@ -534,6 +534,12 @@ function connectHost(options = {}) {
         const r = await p.ask('runInBackground', { toolId: String(toolId || '') }).catch(() => 'failed');
         return typeof r === 'string' ? r : 'failed';
       },
+      /* What a command running in the foreground has printed so far, or null; the page asks it by itself, so that it
+         does not count as the user's doing (live()). */
+      async commandOutput(toolId) {
+        try { await p.live(true); } catch (_) { return null; }
+        return p.ask('commandOutput', { toolId: String(toolId || '') }).catch(() => null);
+      },
       /* The context window's use by category from the engine's conversation, or null. */
       async contextUsage(o) {
         try { await p.live(true); } catch (e) { if (e && e.code === 'notRunning') return null; throw e; }

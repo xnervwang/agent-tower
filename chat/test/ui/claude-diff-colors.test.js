@@ -9,9 +9,10 @@
  * and changeLabel in media/chat.js): an added line on the theme's inserted fill turned towards green, a removed line on
  * its removed fill, each with the panel's alpha, a light theme's from its line fills and a high contrast theme's none;
  * the marks of the lines and the counts in the panel's green and red, a removed line's mark lifted in a dark theme and
- * every mark held dark in a light one, a change not applied marked in the quiet ink, on a request card held to a
- * lightness that reads on the card and, not applied, in the text colour, semibold in a high contrast theme; and the
- * counts written "+1 −1" with a minus sign and the thousands grouped. A Codex page keeps its own.
+ * every mark held dark in a light one (by the box of the change's lines), a change not applied marked in the quiet
+ * ink, on a request card held to a lightness that reads on the card and, not applied, in the text colour, semibold in
+ * a high contrast theme; and the counts written "+1 −1" with a minus sign and the thousands grouped. A Codex page
+ * keeps its own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -150,9 +151,12 @@ test("the marks of a change's lines and a row's counts are in the panel's green 
 test("in a dark theme a removed line's mark is drawn lighter and less vivid, and in a light theme every mark darker", () => {
   const dark = setBy(RULES, 'body.vscode-dark:not([data-agent="Codex"]) .tool-diff:not(.not-applied) .d-del .diff-sign', FILL);
   assert.equal(flat(dark['-webkit-text-fill-color']), flat('oklab(from currentColor max(l, .78) calc(a * min(1, .15 / hypot(a, b))) calc(b * min(1, .15 / hypot(a, b))) / alpha)'));
-  const light = setBy(RULES, 'body.vscode-light:not([data-agent="Codex"]) .tool-diff .diff-sign', FILL);
-  assert.equal(flat(light['-webkit-text-fill-color']), flat('oklab(from currentColor min(l, .48) a b / alpha)'));
-  assert.equal(RULES.filter((r) => r.decl['-webkit-text-fill-color']).length, 2, 'only those two marks are drawn so');
+  /* In a light theme the marks are in the change's lines, whose box draws all it holds darker, as the panel's one rule
+     for them does (claude-card-diff.css); the marks inherit it and have no rule of their own. */
+  const box = setBy(rulesOf(read('claude-card-diff.css')), 'body.vscode-light:not([data-agent="Codex"]) .tool-diff .diff-rows', FILL);
+  assert.equal(flat(box['-webkit-text-fill-color']), flat('oklab(from currentColor min(l, .48) a b / alpha)'));
+  assert.ok(!RULES.some((r) => /vscode-light/.test(r.selector) && r.decl['-webkit-text-fill-color']), 'no light rule of the marks\' own');
+  assert.equal(RULES.filter((r) => r.decl['-webkit-text-fill-color']).length, 1, 'only the removed line\'s mark in a dark theme is drawn so');
   assert.ok(RULES.filter((r) => r.decl['-webkit-text-fill-color']).every((r) => r.at === FILL), 'only where forced colours are off and the colour can be worked out');
 });
 

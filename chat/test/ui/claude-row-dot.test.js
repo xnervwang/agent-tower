@@ -51,7 +51,7 @@ test('the dot of a row that ended so is a ring 1.5px wide in the quiet ink, with
 });
 
 test("the ring wins over the page's red dot of a failed call and its grey one of a call that stopped, and the line stays out of it", () => {
-  assert.equal(of(CHAT, '.tl.state-error::before').background, 'var(--fail)', 'a failed call keeps its red dot');
+  assert.equal(of(CHAT, '.tl.state-error::before').background, 'var(--fail-dot, var(--fail))', 'a failed call keeps its red dot');
   for (const s of RING) {
     for (const theirs of ['.tl::before', 'body .tl::before', '.tl.state-error::before'])
       assert.ok(beats(s, theirs), `${s} over ${theirs}`);

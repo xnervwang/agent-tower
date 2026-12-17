@@ -258,7 +258,9 @@ function madeRequestOf(source, { ms = VERIFY_MS, later = setTimeout, cancel = cl
 /*
  * What one window does with the requests. `deliver(target)` is deliver() with
  * the record marked as a message; `index()` gives every conversation this window knows of, on this machine, as
- * [{ sourceId, sessionId, title, label, open, running, lastActiveAt, lastUserAt }]; `showsSender(sourceId, sessionId)`
+ * [{ sourceId, sessionId, title, label, open, running, lastActiveAt, lastUserAt }]: `open` while a window shows it,
+ * `background` (optional) while the conversation host runs it with no window showing it, so that a message reaches it,
+ * and `unstarted` (optional) for one that takes no message yet, which the list leaves out; `showsSender(sourceId, sessionId)`
  * whether this window shows that conversation; `claiming()` whether this window may take requests now (not in
  * Restricted Mode, not closing); `domain` this machine's pid domain.
  */
@@ -323,10 +325,11 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     const from = party(list, r.from.sourceId, r.from.sessionId);
     const out = [];
     for (const c of list) {
-      if ((c.sourceId === from.sourceId && c.sessionId === from.sessionId) || !(c.open || c.running)) continue;
+      if ((c.sourceId === from.sourceId && c.sessionId === from.sessionId) || !(c.open || c.running) || c.unstarted) continue;
       const to = party(list, c.sourceId, c.sessionId);
       const way = route(from, to);
       out.push(Object.assign({ key: keyOf(c.sourceId, c.sessionId), title: to.title, agent: to.label, open: !!c.open, running: !!c.running,
+        background: !c.open && !!c.background,
         lastActiveAt: c.lastActiveAt || 0, channel: way.channel }, way.instruction ? { instruction: way.instruction } : {}, way.reason ? { reason: way.reason } : {}));
     }
     out.sort((x, y) => (x.open === y.open ? y.lastActiveAt - x.lastActiveAt : x.open ? -1 : 1));

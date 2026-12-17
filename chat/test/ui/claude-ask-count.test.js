@@ -139,11 +139,10 @@ test('a layer over the button inside its padding: a hidden copy of the words fir
   assert.equal(of(CHAT_RULES, '.question.cc-ask .q-count:empty').display, 'none');
 });
 
-test("the button's words 30px in and the count 8px from its right edge, its 1px border among them", () => {
-  const border = of(CHAT_RULES, '.perm-actions button').border;
-  assert.match(border, /^1px solid /, "the page's buttons have a 1px border");
+test("the button's words 30px in and the count 8px from its right edge, the button having no border", () => {
+  assert.equal(of(CHAT_RULES, '.question.cc-ask.cc-tabs .perm-actions button.q-submit')['border-width'], '0', "the card's main button has no border, its edge a ring inside it");
   const [left, right] = of(LOOK_RULES, BUTTON)['padding-inline'].split(' ').map(parseFloat);
-  assert.deepEqual([left + 1, right + 1], [30, 8]);
+  assert.deepEqual([left, right], [30, 8]);
 });
 
 test('the rules are read after the page sheet, over its count rules, and none reaches a Codex page', () => {

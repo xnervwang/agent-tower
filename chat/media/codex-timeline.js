@@ -585,6 +585,11 @@
   const SIGNAL_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round">'
     + '<path d="M6.16 11.66A2.6 2.6 0 0 1 9.84 11.66M4.32 9.82A5.2 5.2 0 0 1 11.68 9.82M2.48 7.98A7.8 7.8 0 0 1 13.52 7.98"/>'
     + '<circle cx="8" cy="13.5" r="0.9" fill="currentColor" stroke="none"/></g></svg>';
+  /* The anchor before Hook feedback under a hook's feedback, drawn in lines in a 16px frame: a ring, the shank with its
+     stock across it, and the arms curving up on either side. */
+  const ANCHOR_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">'
+    + '<circle cx="8" cy="3.2" r="1.45"/><path d="M8 4.65V14.2M5.4 7.1H10.6M3 9.4A5 5 0 0 0 13 9.4M3 9.4L2.2 10.6M3 9.4L4.3 9.9M13 9.4L13.8 10.6M13 9.4L11.7 9.9"/>'
+    + '</g></svg>';
   /* Whether a notice is the line Codex's page draws across the log when the account's usage limit stops a turn (the view
      model gives it errorKind usageLimit): centred words after an ⓘ, a rule on either side. */
   const usageLimitNotice = (item) => !!item && item.kind === 'notice' && item.errorKind === 'usageLimit';
@@ -2427,8 +2432,9 @@
     }
     /* A hook's feedback, which made the turn go on, and a notice Agent Tower sent the agent: their words on the right, as
        Codex's page draws a message from the user's side, folded to one dim line (asideFold) that a click opens on all of
-       them and folds again, a click that selects words aside; a hook's feedback has Hook feedback with its anchor under
-       it. */
+       them and folds again, a click that selects words aside. A hook's feedback has its time on a line over its words,
+       as Codex Plus stamps a message from the user's side, and under them Hook feedback with its anchor in a small
+       block, a Copy message button beside it while the pointer is on the feedback, as Codex's page draws it. */
     function paintAside(entry) {
       const item = entry.item || {};
       const line = asideFold(item);
@@ -2450,9 +2456,33 @@
       }
       put(entry.cxFoldLine, line);
       entry.el.classList.toggle('cx-folded', entry.cxFolded !== false);
+      if (hook && !entry.cxHookTime) {
+        entry.cxHookTime = el('div', 'time cx-hook-time');
+        entry.cxFoldLine.before(entry.cxHookTime);
+      }
+      if (entry.cxHookTime) {
+        entry.cxHookTime.hidden = !hook;
+        put(entry.cxHookTime, hook && entry.time ? entry.time.textContent : '');
+      }
       if (hook && !entry.cxHookLabel) {
         entry.cxHookLabel = el('div', 'cx-hook-label');
-        entry.cxHookLabel.append(el('span', 'cx-hook-anchor', '\u2693'), el('span', null, 'Hook feedback'));
+        const copy = el('button', 'cx-hook-copy');
+        copy.type = 'button';
+        copy.setAttribute('aria-label', 'Copy message');
+        copy.append(icon('copy'));
+        tip(copy, 'Copy message');
+        copy.addEventListener('click', (e) => {
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          if (deps.api) deps.api.postMessage({ type: 'copy', text: String((entry.item && entry.item.text) || '') });
+          copy.replaceChildren(icon('check'));
+          setTimeout(() => copy.replaceChildren(icon('copy')), 1500);
+        });
+        const anchor = el('span', 'cx-hook-anchor');
+        anchor.setAttribute('aria-hidden', 'true');
+        anchor.innerHTML = ANCHOR_SVG;
+        const link = el('span', 'cx-hook-link');
+        link.append(anchor, el('span', null, 'Hook feedback'));
+        entry.cxHookLabel.append(copy, link);
         entry.el.append(entry.cxHookLabel);
       }
       if (entry.cxHookLabel) entry.cxHookLabel.hidden = !hook;

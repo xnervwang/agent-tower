@@ -28,7 +28,9 @@
   /* The size the words are measured at. */
   const AT = 11;
   const LINES = /^lines? \d+(?:-\d+)?$/;
-  const CHANGES = /^(?:Edit|MultiEdit|Write|NotebookEdit)$/;
+  /* A Claude Code tool's name or an OpenCode one's, which is in lower case. */
+  const READ = /^Read$/i;
+  const CHANGES = /^(?:Edit|MultiEdit|Write|NotebookEdit)$/i;
 
   /* Width `em` written as the panel writes it: two decimals. */
   const ems = (em) => `${(Math.max(0, Number(em) || 0)).toFixed(2)}em`;
@@ -38,7 +40,7 @@
   function roomOf(o = {}) {
     const words = typeof o.words === 'string' ? o.words.trim() : '';
     if (!words) return '';
-    if (o.tool === 'Read' && LINES.test(words)) return `max(6em, ${ems(o.em)} + 4px)`;
+    if (READ.test(String(o.tool || '')) && LINES.test(words)) return `max(6em, ${ems(o.em)} + 4px)`;
     if (CHANGES.test(String(o.tool || ''))) return `calc(${ems(Math.max(o.said || 0, o.em || 0))} + ${o.pill ? 1 : 0}em + ${o.arrow ? ICON : '0px'} + 12px)`;
     return `max(6em, ${ems(o.em)} + ${o.pill ? 1 : 0}em + 4px)`;
   }

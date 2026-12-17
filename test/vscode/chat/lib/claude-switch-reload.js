@@ -21,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const PROFILE = 'claude-switch-reload';
@@ -92,7 +93,7 @@ async function run(t) {
 
     // SR1. Sonnet 5.5 picked, then Default.
     const pick = async (id, n) => {
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       await c.f.click('#model');
       await when((r) => r.open && r.rows.includes(DEFAULT) && r.rows.includes(SONNET));
       const before = moved().length;

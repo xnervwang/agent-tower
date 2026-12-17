@@ -73,7 +73,7 @@ function page(agent) {
     el: mk, icon: (n) => mk('span', `codicon codicon-${n}`), put: (node, text) => { if (node.textContent !== text) node.textContent = text; },
     AGENT: agent, NEW_LOOK: true, dock, form: composer, nodes, api: { postMessage: (m) => posted.push(m) }, noteAsks: () => {},
     A: { approvalChoices: () => null, selfAnswered: () => '', answeredInput: () => ({}) }, DECISION_WORDS: { answered: 'Answered', cancelled: 'Cancelled' },
-    CX: null, CG: null, stampIn: () => {}, stamp: () => '10:00:00', clock: () => '10:00:05', fromSubagent: () => {}, answerText: () => 'picked', paintSelfAnswer: () => {},
+    CX: null, CG: null, PERCH: null, stampIn: () => {}, stamp: () => '10:00:00', clock: () => '10:00:05', fromSubagent: () => {}, answerText: () => 'picked', paintSelfAnswer: () => {},
     fillApproval: () => {}, metaRow: () => { const meta = mk('div', 'meta'); const time = mk('span', 'time'); meta.append(time); return { meta, time }; },
     setTimeout: later, clearTimeout: cancel,
   };
@@ -159,7 +159,7 @@ test('Next question cannot be pressed until the question shown is answered, nor 
   p.answerAsk(card, true);
   assert.deepEqual([p.posted.length, shownPage(card)], [0, [true, false]], 'a press while it cannot be pressed does nothing');
   pick(card, option(card, 0, 'Tea'));
-  assert.deepEqual([btn(), card.submit.disabled, card.hint.textContent], ['Next question1 of 2 answered', false, 'Enter to continue · Esc to cancel'], 'the question shown answered');
+  assert.deepEqual([btn(), card.submit.disabled, card.hint.textContent], ['Next question1 of 2 answered', true, 'Enter to continue · Esc to cancel'], 'the question shown answered, Next question waiting with the card for the 300 ms before it goes on');
   p.runTimers();
   assert.deepEqual(shownPage(card), [false, true], 'on to Color');
   assert.deepEqual([btn(), card.submit.disabled, card.hint.textContent], ['Submit answers1 of 2 answered', true, 'Esc to cancel'], 'one of two answered: nothing to send yet');
