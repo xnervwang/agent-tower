@@ -48,7 +48,7 @@ function readAsk() {
   card.appendChild(probe);
   const resolve = (prop, v) => { probe.style[prop] = v; const out = getComputedStyle(probe)[prop]; probe.style[prop] = ''; return out; };
   const vars = { well: resolve('backgroundColor', 'var(--cc-card-well)'), quiet: resolve('color', 'var(--cc-quiet)'), read: resolve('color', 'var(--cc-ink-read)'),
-    mono: resolve('fontFamily', 'var(--mono)'), chat: resolve('fontFamily', 'var(--vscode-chat-font-family, var(--vscode-font-family))'),
+    mono: resolve('fontFamily', 'var(--mono)'), chat: resolve('fontFamily', 'var(--at-page-font)'),
     border: resolve('borderTopColor', 'var(--at-box-border)'), size: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13 };
   probe.remove();
   const cr = card.getBoundingClientRect();

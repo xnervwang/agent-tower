@@ -37,7 +37,7 @@
   background: var(--vscode-editor-background);
   box-shadow: var(--at-float-shadow);
   color: var(--vscode-foreground);
-  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-family: var(--at-page-font);
   font-size: var(--vscode-chat-font-size, 13px);
 }
 .cc-preview-head {

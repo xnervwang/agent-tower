@@ -49,7 +49,7 @@ body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-row {
 body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-name {
   margin: 0;
   color: var(--cc-quiet);
-  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-family: var(--at-page-font);
 }
 body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-row > .cc-input-name {
   padding-left: 1.5ch;
@@ -91,7 +91,7 @@ body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-line[data-goes-o
 }
 body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-blanks {
   color: var(--cc-quiet);
-  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-family: var(--at-page-font);
   font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
 }
 body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-word {

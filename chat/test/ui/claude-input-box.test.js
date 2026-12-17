@@ -167,7 +167,7 @@ test("a folder's character written by its code is boxed on its line", () => {
 test("the box's look and its place in the page's files", () => {
   assert.match(CSS, /\.perm-detail\.cc-inputs \{\s*box-sizing: border-box;\s*margin: 2px 0 6px;\s*padding: 5px 0 5px 8px;\s*border: 1px solid transparent;\s*border-radius: 8px;\s*background: var\(--cc-card-well\) border-box;\s*font-family: var\(--mono\);\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* \.9\);\s*line-height: 1\.5;\s*color: var\(--cc-ink-read\);/);
   assert.match(CSS, /\.cc-inputs-list \{\s*display: grid;\s*grid-template-columns: fit-content\(44%\) minmax\(0, 1fr\);\s*gap: 3px 12px;/);
-  assert.match(CSS, /\.cc-input-name \{\s*margin: 0;\s*color: var\(--cc-quiet\);\s*font-family: var\(--vscode-chat-font-family, var\(--vscode-font-family\)\);/);
+  assert.match(CSS, /\.cc-input-name \{\s*margin: 0;\s*color: var\(--cc-quiet\);\s*font-family: var\(--at-page-font\);/);
   assert.ok(at('claude-input-box.js') > at('claude-grant-words.js') && at('claude-input-box.js') < at('chat.js'));
   assert.ok(at('claude-input-box.css') > at('claude-box-cap.css') && at('claude-input-box.css') > at('command-odd.css'));
   assert.ok(at('claude-folder-odd.css') > at('command-odd.css'));
