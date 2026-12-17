@@ -58,3 +58,9 @@ body:not([data-agent="Codex"]) .turn-error .error-copy > .codicon-copy::before {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1' stroke-linejoin='round'%3E%3Crect x='5.5' y='5.5' width='7.5' height='7.5' rx='1.5'/%3E%3Cpath d='M3 10.5V4.5A1.5 1.5 0 0 1 4.5 3h6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1' stroke-linejoin='round'%3E%3Crect x='5.5' y='5.5' width='7.5' height='7.5' rx='1.5'/%3E%3Cpath d='M3 10.5V4.5A1.5 1.5 0 0 1 4.5 3h6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
 }
+/* Its time stays at the start of its first line in any width, the words going on after it and wrapping back under it,
+   as the panel draws a failed reply; in a narrow log the other rows' times take a line of their own (chat.css). */
+body:not([data-agent="Codex"]) .notice.level-error.turn-error.tl > .meta {
+  float: left;
+  margin-right: 6px;
+}
