@@ -863,13 +863,20 @@ async function main() {
     let chat = await frameWith(page, '#input', 30000);
     check(!!chat, 'the chat page loaded in the tab');
     if (chat) {
-      const sendLook = () => chat.evaluate(() => { const s = document.getElementById('send'); return { empty: s.classList.contains('empty'), opacity: Number(getComputedStyle(s).opacity) }; });
+      /* Dimmed is the button faded, or, as a Claude Code or OpenCode page dims it, its mark see-through over a faint fill. */
+      const sendLook = () => chat.evaluate(() => {
+        const s = document.getElementById('send'), cs = getComputedStyle(s);
+        const slash = /\/\s*([\d.]+)(%?)\s*\)\s*$/.exec(cs.color), comma = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/.exec(cs.color);
+        const ink = slash ? Number(slash[1]) / (slash[2] ? 100 : 1) : comma ? Number(comma[1]) : 1;
+        return { empty: s.classList.contains('empty'), opacity: Number(cs.opacity), ink, color: cs.color };
+      });
+      const dim = (v) => v.opacity < 1 || v.ink < 1;
       const dimmed = await sendLook();
       await chat.fill('#input', 'x');
       const lit = await until(async () => { const v = await sendLook(); return v.empty ? null : v; }, 5000);
       await chat.fill('#input', '');
       const dimAgain = await until(async () => { const v = await sendLook(); return v.empty ? v : null; }, 5000);
-      check(dimmed.empty && dimmed.opacity < 1 && !!lit && lit.opacity === 1 && !!dimAgain && dimAgain.opacity < 1,
+      check(dimmed.empty && dim(dimmed) && !!lit && lit.opacity === 1 && lit.ink === 1 && !!dimAgain && dim(dimAgain),
         'the send button starts dimmed, lights up once something is typed and dims again when the box is emptied', { dimmed, lit, dimAgain });
       const welcome = await chat.evaluate(() => {
         const w = document.getElementById('welcome'), mark = w.querySelector('.wordmark-mark'), name = w.querySelector('.wordmark-name'), q = document.getElementById('queued');

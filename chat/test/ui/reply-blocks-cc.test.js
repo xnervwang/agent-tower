@@ -95,13 +95,21 @@ test("a narrow message box on every agent's page puts the model over its buttons
   assert.doesNotMatch(wide, /#tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'Codex\'s approval mode keeps its words too, but in a row no wider than 440px, where it shows only its icon as Codex does (codex-panel-apprw.test.js), and where the row has no room for them whole (codex-panel-idewidth.test.js)');
 });
 
-test("a Claude Code page's send and stop buttons and its focused message box are in Claude's orange; an OpenCode page and high contrast keep the theme's", () => {
+test("a Claude Code page's send and stop buttons and its focused message box are in Claude's orange, an OpenCode page's in OpenCode's blue; high contrast keeps the theme's", () => {
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \{\n\s*--cc-orange: #d97757;\n\s*--cc-clay: #c6613f;\n\s*--cc-ivory: #faf9f5;/);
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) \.send-btn \{\n\s*background: var\(--cc-clay\);\n\s*color: var\(--cc-ivory\);\n\}/);
   assert.match(CSS, /body\[data-agent="Claude Code"\]:not\(\.vscode-high-contrast\) #send\.empty \{\n\s*opacity: 1;\n\s*background: var\(--cc-tint\);/);
   assert.match(CSS, /\n#composer \{\n(\s*--[\w-]+: [^\n]+;\n)*\s*--box-mode: var\(--cc-edge, var\(--at-accent\)\);/, 'the focused box\'s edge is the page\'s Claude edge, else the theme\'s accent');
   assert.match(CSS, /\n#composer:focus-within \{\n\s*border-color: var\(--box-mode\);\n\}/);
-  assert.doesNotMatch(CSS, /body\[data-agent="OpenCode"\][^{]*\.send-btn \{/, 'an OpenCode page keeps the theme\'s button');
+  assert.match(CSS, /\nbody\[data-agent="OpenCode"\]:not\(\.vscode-high-contrast\) \{\n\s*--oc-blue: #5aa9ff;\n\s*--oc-deep: #3f94ed;\n\s*--cc-edge: var\(--oc-blue\);/,
+    'an OpenCode page\'s edge is the blue of Agent Tower\'s mark');
+  assert.match(CSS, /\nbody\.vscode-light\[data-agent="OpenCode"\] \{\n\s*--cc-edge: var\(--oc-deep\);/);
+  assert.match(CSS, /\nbody\[data-agent="OpenCode"\]:not\(\.vscode-high-contrast\) \.send-btn \{\n\s*background: var\(--oc-deep\);\n\s*color: #ffffff;\n\}/);
+  assert.match(CSS, /\nbody\[data-agent="OpenCode"\]:not\(\.vscode-high-contrast\) #send\.empty \{\n\s*opacity: 1;\n\s*background: var\(--cc-tint\);/);
+  assert.match(CSS, /\nbody\.vscode-high-contrast\[data-agent="OpenCode"\] #stop \{\n\s*--oc-deep: #3f94ed;\n\s*background: var\(--oc-deep\);/);
+  assert.match(CSS, /\nbody\[data-agent="OpenCode"\]:not\(\.vscode-high-contrast\) \.tool\.tl\.state-running:not\(\.waiting, \.asking\)::before \{\n\s*background: #5aa9ff;/);
+  assert.match(CSS, /\nbody\[data-agent="OpenCode"\] #status\.working \{\n\s*--st-dots: #5aa9ff;\n\}/);
+  assert.doesNotMatch(CSS, /body\[data-agent="Codex"\][^{]*(\.send-btn|#stop) \{/, 'a Codex page keeps its own button');
 });
 
 test("an empty page of every agent lists three of the latest conversations in place of its line, each with only how long ago at its right, with now and Needs input as the Claude Code panel writes them", () => {

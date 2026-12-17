@@ -73,5 +73,5 @@ test('the share is drawn in hundredths of the circle, at least 6 of them, also b
 
 test('the sheet comes after chat.css and claude-look.css, whose rules and inks it uses, and nothing in it reaches a Codex page', () => {
   assert.ok(at('claude-composer-footer.css') > at('chat.css') && at('claude-composer-footer.css') > at('claude-look.css'));
-  for (const r of RULES) assert.match(r.selector, /^body(\.[\w-]+)*(:not\(\[data-agent="Codex"\]\)|\[data-agent="Claude Code"\])/, r.selector);
+  for (const r of RULES) assert.match(r.selector, /^body(\.[\w-]+)*(:not\(\[data-agent="Codex"\]\)|\[data-agent="(Claude Code|OpenCode)"\])/, r.selector);
 });
