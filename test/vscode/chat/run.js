@@ -5168,6 +5168,11 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* Where Tab stops and where the focus stays on a Claude Code page, as on the Claude Code panel: on the empty page no
+       stop on the log or on the send button with nothing to send, the log a stop once there is a reply, Learn more on
+       the auto mode line keeping the focus once pressed, and Add server in the MCP servers dialog opening its form with
+       the focus in the Name box, on the stand-in claude program (lib/claude-keyboard-stops.js). */
+    if (!real && step('claude-keyboard-stops')) await require('./lib/claude-keyboard-stops').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

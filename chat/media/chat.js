@@ -2436,8 +2436,16 @@
     asksNow = rows && !!ASKS_CAP && ASKS_CAP.asksOnly(log);
     if (asksNow) rows = false;
     if (welcomeEl.classList.contains('log-has-rows') !== rows) welcomeEl.classList.toggle('log-has-rows', rows);
+    paintLogStop();
     paintAsksRoom();
     watchAsks();
+  }
+  /* The log is a stop of Tab only while the conversation has a row, on a Claude Code or OpenCode page: the Claude Code
+     panel draws its list of messages once the conversation has one, so that on its empty page Tab goes from the head
+     on to the message box. Codex's page keeps it a stop throughout. */
+  function paintLogStop() {
+    const stop = AGENT === 'Codex' || !welcomeEl || welcomeEl.classList.contains('log-has-rows') ? 0 : -1;
+    if (log.tabIndex !== stop) log.tabIndex = stop;
   }
   /* The empty page over requests alone ends at the first one's top (`--asks-h`, its distance from the foot of the log's
      part of the page, which the empty page is placed in), as the Claude Code panel's empty page ends where its message
@@ -9676,12 +9684,13 @@
      press on the page that brought the focus back leaves it where the press put it on Codex's page. Nothing moves
      while a dialog of the page's is open, which keeps its own focus.
      The log is the panels' list of messages: a region named for the session (Conversation on Codex's page) that a
-     click on its empty room, or Tab, gives the focus to, with no ring (chat.css). A press on it that brings the focus
-     back counts as nothing focused on a Claude Code or OpenCode page, as on Claude Code's panel, and keeps it there on
-     Codex's, as on Codex's panel. */
+     click on its empty room, or Tab once the conversation has a row (paintLogStop), gives the focus to, with no ring
+     (chat.css). A press on it that brings the focus back counts as nothing focused on a Claude Code or OpenCode page,
+     as on Claude Code's panel, and keeps it there on Codex's, as on Codex's panel. */
   log.tabIndex = 0;
   log.setAttribute('role', 'region');
   log.setAttribute('aria-label', AGENT === 'Codex' ? 'Conversation' : `${AGENT} session`);
+  paintLogStop();
   const lastFocus = { place: '', el: null };
   let pressedAt = -1, leftAt = 0;
   document.addEventListener('focusin', (e) => {
@@ -9980,6 +9989,9 @@
     stopBtn.hidden = !busy;
     sendBtn.hidden = busy && !typed;
     sendBtn.classList.toggle('empty', !typed);
+    /* With nothing to send, a Claude Code or OpenCode page's send button is disabled, as the Claude Code panel's is, so
+       that Tab goes past it; Enter in the box sends as before (submit()). */
+    if (AGENT !== 'Codex' && sendBtn.disabled !== !typed) sendBtn.disabled = !typed;
     /* While a Codex turn runs, the send button is named for what a message does then, as Codex's own names it: Queue,
        or Steer when messages join the turn in progress; its hover stays. */
     if (AGENT === 'Codex' && caps.queue) sendBtn.setAttribute('aria-label', busy && typed ? (composerSet.followUp === 'steer' ? 'Steer' : 'Queue') : 'Send');
