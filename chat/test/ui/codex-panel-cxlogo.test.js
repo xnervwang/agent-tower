@@ -66,6 +66,23 @@ test("the wordmark's name on a Codex page is in the page's own font, the Claude 
   assert.match(chat, /\n#welcome \.wordmark-name \{\n\s*font-family: Georgia, "Times New Roman", Times, serif;/, "the other pages' serif name stays");
 });
 
+test("the Codex plugin's icon has the braces with a dot in its ring, where OpenAI's logo was", () => {
+  const crypto = require('crypto');
+  const file = path.join(ROOT, 'codex-plugin', 'agent-work-plan', 'assets', 'icon.png');
+  const bytes = fs.readFileSync(file);
+  assert.notEqual(crypto.createHash('sha256').update(bytes).digest('hex'), 'dc9bba9daec56bcee49f5e26e58bd104435aa641b21d8193dcd56f92f19e47b3',
+    'not the icon with OpenAI\'s logo in its ring');
+  const { decode } = require(path.join(REPO, 'test', 'vscode', 'lib', 'pixels.js'));
+  const img = decode(bytes);
+  const at = (x, y) => Array.from(img.data.subarray((y * img.width + x) * 4, (y * img.width + x) * 4 + 4));
+  const light = (p) => p[0] + p[1] + p[2] > 600, dark = (p) => p[0] + p[1] + p[2] < 150;
+  assert.equal(img.width, 64);
+  assert.ok(light(at(15, 32)), `the dot in the middle of the ring: ${at(15, 32)}`);
+  assert.ok(dark(at(12, 32)) && dark(at(18, 32)), 'dark either side of the dot');
+  assert.ok(light(at(10, 32)) && light(at(20, 32)), 'a brace either side of it');
+  assert.ok(dark(at(15, 27)) && dark(at(15, 37)), 'nothing over or under the dot, where the logo had its loops');
+});
+
 test('no file of the repository holds a piece of OpenAI\'s logo', () => {
   const files = execFileSync('git', ['-C', REPO, 'ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean)
     .filter((f) => /\.(svg|js|css|html|md|json|ts)$/.test(f) && f !== 'chat/test/ui/codex-panel-cxlogo.test.js');
