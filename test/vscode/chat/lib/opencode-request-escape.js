@@ -113,7 +113,7 @@ async function run(t) {
     const typed = await read();
     check(typed.inBox && typed.after === 'Esc to cancel', 'OE4: with the focus and words in the box, Deny says "Esc to cancel"', { after: typed.after, inBox: typed.inBox });
     await shot('opencode-request-escape-03-words', { features: ['opencode-request-escape'], part: C.EDITOR,
-      expect: `An OpenCode chat tab with a request card asking to run "echo oe4": its answers 1 Allow once, 2 Allow in this project and 3 Deny, Deny followed by "Esc to cancel" in a quieter ink, and in the fourth row, after 4, the box with the focus holding "${INSTEAD}".` });
+      expect: `An OpenCode chat tab with a request card asking to run "echo oe4": its answers 1 Allow once, 2 Allow in this project and 3 Deny, Deny followed by "Esc to cancel" in a quieter ink, and in the fourth row the box with the focus, its 4 hidden while it has it, holding "${INSTEAD}" with "Enter to send" in a quieter ink at its right end.` });
     await page.keyboard.press('Enter');
     const said = await over(4, (v) => {
       const at = v.log.lastIndexOf(NOT_RUN), words = v.log.lastIndexOf(INSTEAD);

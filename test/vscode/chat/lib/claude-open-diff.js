@@ -210,11 +210,14 @@ async function run(t) {
     checkButton('allowed', 'the Edit allowed', allowed, { drawn: false });
     await away();
 
-    /* The Edit that failed has Open diff, which opens what it asked to change, as the panel's row of it does. */
+    /* The Edit that failed has Open diff, which opens what it asked to change, as the panel's row of it does: on the
+       page about WIDTH wide again, where the button is drawn over the row's words. */
+    const narrow = await sizeTo(WIDTH);
+    check(Math.abs(narrow - WIDTH) <= 2, `the chat's page is about ${WIDTH} pixels wide again`, narrow);
     const failedRow = await pointAt(failedName);
     const fb = failedRow && failedRow.button;
-    check(!!failedRow && failedRow.open && !failedRow.waiting && !!fb && !fb.hidden && fb.display !== 'none' && fb.opacity === '1' && fb.title === 'Open diff',
-      'pointed at, the open row of the Edit that failed shows Open diff', failedRow && { open: failedRow.open, state: failedRow.state, button: fb });
+    check(!!failedRow && failedRow.open && !failedRow.waiting && !!fb && !fb.hidden && fb.display !== 'none' && fb.opacity === '1' && fb.title === 'Open diff' && fb.onTop,
+      'pointed at, the open row of the Edit that failed shows Open diff, which the pointer finds', failedRow && { open: failedRow.open, state: failedRow.state, button: fb });
     const diffLabel = `${failedName} (Claude\u2019s edit, changed parts)`;
     const sidesOf = () => call(`for (const g of vscode.window.tabGroups.all) for (const x of g.tabs) {
         if (x.label !== arg || !(x.input instanceof vscode.TabInputTextDiff)) continue;
