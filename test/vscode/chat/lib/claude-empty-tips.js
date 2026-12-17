@@ -33,7 +33,7 @@ function readTip({ mode, key, pick, count }) {
     return { text: k.textContent, left: r.left, right: r.right, width: r.width, size: parseFloat(s.fontSize), weight: s.fontWeight, colour: s.color,
       edge: b.borderTopColor, top: parseFloat(b.borderTopWidth), bottom: parseFloat(b.borderBottomWidth), radius: parseFloat(b.borderTopLeftRadius), inset: parseFloat(b.top) };
   });
-  return { text: p.textContent.replace(/\s+/g, ' ').trim(), tip: p.classList.contains('empty-tip'), colour: ps.color, shown: p.getBoundingClientRect().width > 0,
+  return { text: p.textContent.replace(/\s+/g, ' ').trim(), tip: p.classList.contains('empty-tip'), colour: ps.color, shown: p.getBoundingClientRect().width > 0, caps,
     sent: localStorage.getItem(key), chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13 };
 }
 
