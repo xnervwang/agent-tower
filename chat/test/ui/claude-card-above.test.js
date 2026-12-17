@@ -150,5 +150,5 @@ test("a Write's card, numbered, whose first line kept closes a docstring is colo
 
 test('the page colours a file card with the painter of stretches, the one a call\'s row has', () => {
   assert.match(fnOf('  function cardPainter('), /return CD\.changePainter\(HL, \{ path \}, document\);/);
-  assert.match(PAGE, /drawChange\(entry\.cardDiff, shown, false, file \? RC\.signOf : null, file \? cardPainter\(req\.path\) : null\)/);
+  assert.match(PAGE, /drawChange\(entry\.cardDiff, shown, false, file \? RC\.signOf : null, file \? cardPainter\(req\.path\) : null, CARD_CUT\)/);
 });

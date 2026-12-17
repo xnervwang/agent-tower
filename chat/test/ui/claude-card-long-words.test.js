@@ -69,7 +69,7 @@ test('a card too narrow to reckon, or not laid out, breaks none', () => {
 });
 
 test('the page dresses a card\'s lines only where the fold does not hold the box', () => {
-  assert.match(PAGE, /\n    if \(!kept && typeof DF !== 'undefined' && DF && DF\.cardDressOf && box\.classList && box\.classList\.contains\('cc-card'\)\)\n\s+painter = DF\.cardDressOf\(box, change, painter, box\.classList\.contains\('not-applied'\), !!whole\);\n\s+else if \(capped\) painter = DF\.cutWordsOf\(capped, painter\);/,
+  assert.match(PAGE, /\n    if \(!kept && typeof DF !== 'undefined' && DF && DF\.cardDressOf && box\.classList && box\.classList\.contains\('cc-card'\)\)\n\s+painter = DF\.cardDressOf\(box, change, painter, box\.classList\.contains\('not-applied'\), !!whole\);\n\s+else if \(capped\) painter = cuts\.cutWordsOf\(capped, painter\);/,
     'a card\'s lines, cut or not, dressed once: with their cut\'s words and their long words\' breaks');
   assert.match(PAGE, /entry\.cardDiff\.classList\.toggle\('not-applied', !!file && file\.notApplied\);\n\s+entry\.cardDiff\.classList\.toggle\('cc-card', !!file\);\n\s+if \(entry\.change !== shown\)/,
     'a card says whether its change is applied before it is drawn');

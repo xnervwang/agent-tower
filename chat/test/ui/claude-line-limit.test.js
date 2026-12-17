@@ -157,7 +157,7 @@ test('Open diff does not take a line given in part for a whole one', () => {
 
 test('the request card\'s cut words have the row\'s look, in a sheet after the row\'s', () => {
   const css = fs.readFileSync(path.join(MEDIA, 'claude-card-cut.css'), 'utf8');
-  assert.match(css, /body:not\(\[data-agent="Codex"\]\) \.tool-diff\.perm-diff \.diff-cut \{[^}]*color: var\(--cc-quiet\);[^}]*white-space: nowrap;/);
+  assert.match(css, /body\[data-agent\] \.tool-diff\.perm-diff \.diff-cut \{[^}]*color: var\(--cc-quiet\);[^}]*white-space: nowrap;/);
   assert.match(css, /\.tool-diff\.perm-diff \.diff-cut-end \{[^}]*display: inline-block;/);
   assert.ok(pageFiles.STYLES.some((e) => e[1] === 'claude-card-cut.css'));
   assert.ok(at('claude-card-cut.css') > at('claude-line-cut.css'));
@@ -165,11 +165,12 @@ test('the request card\'s cut words have the row\'s look, in a sheet after the r
 
 test('the page draws a box it does not fold with those cuts, and a row it folds with them first', () => {
   const page = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
-  assert.ok(page.includes("const capped = !kept && typeof DF !== 'undefined' && DF && DF.capOf ? DF.capOf(change, !!whole) : null;"));
-  assert.ok(page.includes('if (capped) { painter = DF.painterOf(capped, painter, change.rows); change = capped.change; }'));
+  assert.ok(page.includes("const cuts = typeof DF !== 'undefined' && DF ? DF : cut;"), 'DF, else what the page gives a box of its own (a Codex page\'s request card)');
+  assert.ok(page.includes("const capped = !kept && cuts && cuts.capOf ? cuts.capOf(change, !!whole) : null;"));
+  assert.ok(page.includes('if (capped) { painter = cuts.painterOf(capped, painter, change.rows); change = capped.change; }'));
   /* A request card's lines get the cut's words with their long words' breaks (cardDressOf, which dresses them bare too);
      any other box it does not fold the cut's words alone. */
-  assert.ok(page.includes("painter = DF.cardDressOf(box, change, painter, box.classList.contains('not-applied'), !!whole);\n    else if (capped) painter = DF.cutWordsOf(capped, painter);"));
+  assert.ok(page.includes("painter = DF.cardDressOf(box, change, painter, box.classList.contains('not-applied'), !!whole);\n    else if (capped) painter = cuts.cutWordsOf(capped, painter);"));
   const fold = fs.readFileSync(path.join(MEDIA, 'claude-diff-fold.js'), 'utf8');
   assert.ok(fold.includes('const base = LC ? LC.capped(given).rows : given;'));
 });
