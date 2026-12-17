@@ -346,6 +346,8 @@ const NEEDS = {
   'claude-card-folder-climbs': [],
   'claude-card-gap': [],
   'claude-ask-first-state': [],
+  'claude-start-scroll': [],
+  'claude-floating-bars': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
