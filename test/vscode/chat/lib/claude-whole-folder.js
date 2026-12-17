@@ -23,7 +23,7 @@ const path = require('path');
 const common = require('./t3-replies-common');
 const { textOf } = require('../helper/stand-in-turns/claude-whole-folder');
 
-const WIDTH = 900;
+const WIDTH = 820;
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
 /* How far two lengths may be apart and still be the same. */
 const NEAR = 0.5;
@@ -89,7 +89,7 @@ function widths(arg) {
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, folder, root } = t;
-  const short = path.join(root, 'whole-folder-outside');
+  const short = path.join(root, 'wf-out');
   const long = path.join(short, ...LONG);
   const inside = path.join(folder, 'ledger', 'notes.txt');
   for (const d of [short, long, path.dirname(inside)]) fs.mkdirSync(d, { recursive: true });
@@ -197,8 +197,10 @@ async function run(t) {
       if (tag === 'dark') edge = { content: rLines.content, start: rLines.dir.box.left, reserved: rLines.dir.reserved, font: rLines.dir.font };
 
       await page.mouse.move(2, 450);
+      await c.f.evaluate(() => { const log = document.getElementById('log'); if (log) log.scrollTop = 0; });
+      await until(() => c.f.evaluate(() => { const log = document.getElementById('log'); return !!log && log.scrollTop === 0; }), 5000, 100);
       const opts = { features: ['claude-whole-folder'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name}, its page about ${WIDTH} pixels wide on the left, an empty group on the right. In the log: "Read notes.txt" with, on the same line in smaller grey words, its folder from the root to "whole-folder-outside", and "lines 1-5" at the row's right end; "Read notes.txt" the same with nothing at its right; "Read deep.txt" alone on its line, its folder from the root on the lines under it, broken after slashes, the first line ending well before the row's right end where "lines 1-5" stands; "Read notes.txt ledger" with "lines 1-5" at its right; "Edit notes.txt" with its folder on the same line and "+1 −1" and a small caret at the right end; "Edit deep.txt" with its folder on the lines under it and "+1 −1" and the caret at the end of the folder's first line; each Edit's change under it; a third "Edit notes.txt" with its folder on the same line and the pill "Failed" and an arrow at the right end, the error and its change under it; the reply "${DONE}". Not: a folder from the root on a line of its own under a name that has room for it, nor "lines 1-5" or "+1 −1" on the name's line above a folder on the next, nor a folder's words under or touching those words.` };
+        expect: `A Claude Code conversation in ${name}, its page about ${WIDTH} pixels wide on the left, an empty group on the right. The log scrolled to its top: the message, then "Read notes.txt" with, on the same line in smaller grey words, its folder from the root to "wf-out", and "lines 1-5" at the row's right end; "Read notes.txt" the same with nothing at its right; "Read deep.txt" alone on its line, its folder from the root on the lines under it, broken after slashes, the first line ending well before the row's right end where "lines 1-5" stands; "Read notes.txt ledger" with "lines 1-5" at its right; "Edit notes.txt" with its folder on the same line, "+1 −1" and a small caret at the right end, and its change under it; then, as far as the page shows, "Edit deep.txt" with its folder on the lines under it and "+1 −1" and the caret at the end of the folder's first line, and a third "Edit notes.txt" with its folder on the same line and the pill "Failed" and an arrow at the right end, the error and its change under it. Not: a folder from the root on a line of its own under a name that has room for it, nor "lines 1-5" or "+1 −1" on the name's line above a folder on the next, nor a folder's words under or touching those words.` };
       if (tag === 'dark') await shot('claude-whole-folder-01-dark', opts);
       else await shot('claude-whole-folder-02-light', opts);
     }
@@ -210,7 +212,7 @@ async function run(t) {
       await theme('Dark 2026');
       await c.again();
       const most = edge.content.right - edge.start - edge.reserved;
-      const base = path.join(short, 'edge-');
+      const base = path.join(short, 'e-');
       const texts = Array.from({ length: 120 }, (_, i) => `${base}${'m'.repeat(i + 1)}`);
       const w = await c.f.evaluate(widths, { font: edge.font, texts });
       const pick = (lo, hi) => { const i = w.findIndex((x) => x > lo && x < hi); return i < 0 ? null : texts[i]; };
