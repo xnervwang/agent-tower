@@ -8,7 +8,8 @@
  * no program has started (media/claude-start-pills.js and .css), for test/vscode/chat/run.js on the stand-in claude
  * program (helper/claude-stand-in.js) with the profile stand-in-profiles/claude-fresh-first-send.js, whose model runs
  * auto mode. The channel names a new Claude Code folder (CLAUDE_CONFIG_DIR) and a name no conversation used before, so
- * no list of models is known for it and nothing names the mode. As the Claude Code panel's new look draws them then:
+ * no list of models is known for it and nothing names the mode; the window is reloaded first, so that it holds no
+ * answer about the folder. As the Claude Code panel's new look draws them then:
  *   SP1  the model button reads "Model" in the quiet ink, with no effort after it
  *   SP2  the mode button reads "Mode" in the quiet ink, Manual's icon hidden in its room and the word moved back by
  *        half of it, its tooltip "The mode shows when Claude Code is ready"; it waits 3 seconds before it shows
@@ -71,9 +72,9 @@ function watchMode() {
   return true;
 }
 
-/* t: { page, call, check, shot, until, frameWith, root } */
+/* t: { page, call, ext, check, shot, until, reload, frameWith, root } */
 async function run(t) {
-  const { page, call, check, shot, until, frameWith, root } = t;
+  const { page, call, ext, check, shot, until, reload, frameWith, root } = t;
   const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const was = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;');
@@ -87,6 +88,9 @@ async function run(t) {
   await setting('agentTower.chat.claude.channels', [{ name: CHANNEL, program: process.execPath, args: [STAND_IN],
     env: { CLAUDE_CONFIG_DIR: home, CLAUDE_STAND_IN_LOG: log, CLAUDE_STAND_IN_PROFILE: PROFILE, CLAUDE_STAND_IN_START_MS: String(START_MS) } }]);
   try {
+    /* A window that holds no answer about the folder: a step before may have answered the box in this one. */
+    await reload();
+    await until(() => ext('return !!(api && api.test);').catch(() => false), 60000);
     const known = ((await tabs()) || []).map((x) => x.id);
     await call('return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");').catch(() => {});
     const id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';

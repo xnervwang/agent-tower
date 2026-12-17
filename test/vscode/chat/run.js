@@ -5170,7 +5170,7 @@ async function main() {
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
     /* A Claude Code page's model and mode buttons while the folder's trust is asked and no program has started, and the
        mode button once the program is switched to auto mode (lib/claude-start-pills.js). */
-    if (!real && step('claude-start-pills')) await require('./lib/claude-start-pills').run({ page, call, check, shot, until, frameWith, root });
+    if (!real && step('claude-start-pills')) await require('./lib/claude-start-pills').run({ page, call, ext, check, shot, until, reload: w.reload, frameWith, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
