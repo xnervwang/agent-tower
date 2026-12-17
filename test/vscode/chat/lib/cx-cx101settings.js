@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Codex's suggestion of settings on a Codex page, for test/vscode/chat/run.js on the fake backend: a new Codex
- * conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with a turn that asks it posted to its
- * page the way the extension posts one, then the same turn with it answered.
+ * conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with a turn that asks for settings
+ * posted to its page the way the extension posts one, then the same turn with the question answered.
  *
  *   cx-cx101settings  the card waits under Work locally, in the message box's place: the box's words out of the page,
  *                     the information and sound buttons and the context ring under the card at its left edge, as tall
@@ -42,7 +42,8 @@ function readSettings() {
   const kept = ['infoBtn', 'sound', 'ring'].map(inRow);
   const others = tools ? [...tools.children].filter((n) => !['infoBtn', 'sound', 'ring'].includes(n.id) && !n.hidden).map((n) => ({ id: n.id || n.className, shown: box(n).shown })) : [];
   const lines = [...document.querySelectorAll('#log .cx-form-wait, #log .cx-form-line')].filter((n) => box(n).shown).map((n) => n.textContent.trim());
-  /* Where the line's words start against the reply's, and whether its row has a timeline dot. */
+  /* Where the line's text starts compared with the text of Codex's reply, and whether the line's row has a timeline
+     dot. */
   const lineAt = (() => { const n = [...document.querySelectorAll('#log .cx-form-wait .cx-line-label, #log .cx-form-line .cx-line-label')].find((x) => box(x).shown); return n ? Math.round(n.getBoundingClientRect().left) : null; })();
   const replyAt = (() => { const n = [...document.querySelectorAll('#log .msg.reply .md')].pop(); return n ? Math.round(n.getBoundingClientRect().left) : null; })();
   const done = document.querySelector('#log .question.cx-form-done');
@@ -54,17 +55,16 @@ function readSettings() {
     order: dock ? [...dock.children].filter((n) => n === card || n === where || n === composer).map((n) => (n === card ? 'card' : n === where ? 'where' : 'box')) : [],
     kept, others, lines,
     title: title ? title.textContent : null, sub: sub ? sub.textContent : null,
-    /* Where the card is: the dock's children and the card's ancestors, for a reading that finds it elsewhere. */
+    /* Where the card is: the dock's children and the card's ancestors. */
     dockKids: dock ? [...dock.children].map((n) => `${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}.${String(n.className).trim().replace(/\s+/g, '.')}${n.hidden ? '[hidden]' : ''}`) : [],
     cardPath: (() => { const c = document.querySelector('.cx-settings-card'); const out = []; for (let n = c; n && n !== document.body; n = n.parentElement) out.push(`${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}.${String(n.className).trim().replace(/\s+/g, '.')}`); return out; })(),
     slots: [...document.querySelectorAll('#log .q-slot')].map((n) => ({ hidden: n.hidden, cls: n.className, text: n.textContent.trim() })),
-    /* The page scrolls sideways when something is wider than it. */
     lineAt, replyAt, dot,
     sideways: document.scrollingElement ? document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth : 0,
   };
 }
 
-/* The turn that asks for the settings, and once answered (`action`) the same turn with its answer. */
+/* The events of the turn that asks for the settings; with `action`, the same turn after the answer. */
 function events(at, action) {
   const fields = { scope: { type: 'string', title: 'Scope', oneOf: [{ const: 'now', title: 'Now' }, { const: 'save', title: 'Save' }, { const: 'no', title: 'No' }] },
     max_concurrent_subagents: { type: 'integer', title: 'Subagent limit', default: 3, minimum: 1, maximum: 12 } };
@@ -102,8 +102,8 @@ function readForms() {
   };
 }
 
-/* A turn that asks with an MCP server's form (docs); `two`, with Codex's suggestion of settings asked before it;
-   `answered`, the form answered. */
+/* A turn that asks with an MCP server's form (docs). With `two`, Codex's suggestion of settings is asked first; with
+   `answered`, the form has been answered. */
 function formEvents(at, { two = false, answered = false } = {}) {
   const fields = { scope: { type: 'string', title: 'Scope', oneOf: [{ const: 'now', title: 'Now' }, { const: 'save', title: 'Save' }, { const: 'no', title: 'No' }] },
     max_concurrent_subagents: { type: 'integer', title: 'Subagent limit', default: 3, minimum: 1, maximum: 12 } };
@@ -119,8 +119,8 @@ function formEvents(at, { two = false, answered = false } = {}) {
   return out;
 }
 
-/* In the page: the requests that wait and are shown (in the dock or in the log), those held back in the log, the
-   rows of the log, and the box's words. */
+/* In the page: the waiting requests that are shown (in the dock or in the log), those held back in the log, the
+   log's rows, and the text in the message box. */
 function readAsks() {
   const shown = (n) => { if (!n) return false; const r = n.getBoundingClientRect(); const s = getComputedStyle(n); return s.display !== 'none' && s.visibility !== 'hidden' && r.height > 0 && !n.hidden; };
   const dock = document.getElementById('dock');
@@ -162,8 +162,8 @@ const ASK = 'Which date format should the report use?';
 const ASK_SCHEMA = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: ASK,
   oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2024-03-09' }, { const: 'US', title: 'US', description: 'Dates like 03/09/2024' }] } } };
 const CHOICES = [{ id: 'accept', label: 'Allow once' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }];
-/* A turn that asks to run a command, then asks Codex's own question (request_user_input); `answered`, the question
-   answered. */
+/* A turn that asks to run a command, then asks Codex's own question (request_user_input). With `answered`, the
+   question has been answered. */
 function askEvents(at, { answered = false } = {}) {
   const out = [
     { type: 'userMessage', text: 'Write the monthly report.', at: at(1) }, { type: 'turnStart', turnId: 'q1', at: at(1) },
@@ -313,18 +313,18 @@ async function run(t) {
     await post(cx.viewOf(events(at, null), now));
 
     const w = await until(async () => { const s = await chat.evaluate(readSettings); return s && s.card && s.card.shown ? s : null; }, 8000) || await chat.evaluate(readSettings);
-    /* Work locally and the box are one panel, the box over Work locally's foot (codex-chrome.css .cx-where): the card
-       stands on it as the box does, and is as wide as the box is once it is back. */
+    /* Work locally and the box form one panel, the box over the bottom edge of Work locally (codex-chrome.css
+       .cx-where). The card sits on Work locally the same way and is as wide as the box once the box is back. */
     check(!!w.card && w.card.shown && w.order.join(' ') === 'where card box' && !!w.where && w.card.top > w.where.top + w.where.height / 2 && w.card.top <= w.where.bottom + 1,
       'the settings card waits under Work locally, in the message box\'s place', { order: w.order, card: w.card, where: w.where });
     check(!!w.input && !w.input.shown && w.others.every((o) => !o.shown),
-      'the message box\'s words and the rest of its row are out of the page while the card waits', { input: w.input, others: w.others });
+      'the message box\'s input and the rest of its row are hidden while the card waits', { input: w.input, others: w.others });
     const shown = w.kept.filter((k) => k && !k.hidden);
     check(shown.some((k) => k.id === 'ring') && shown.every((k) => k.shown && k.top >= w.card.bottom - 1 && k.left >= w.card.left - 1 && k.right <= w.card.left + 140)
       && shown.every((k, i) => i === 0 || k.left >= shown[i - 1].right - 1) && level(shown),
       'under the card stay the information and sound buttons and the context ring, in that order at its left edge, as tall as each other and level, none over another or over the card', w.kept);
     check(w.title === 'Update settings for better results?' && w.sub === 'ChatGPT suggested these changes based on your request.',
-      'the card says Update settings for better results? and ChatGPT suggested these changes based on your request., as Codex\'s page words it', { title: w.title, sub: w.sub });
+      'the card says "Update settings for better results?" over "ChatGPT suggested these changes based on your request.", as on Codex\'s page', { title: w.title, sub: w.sub });
     check(w.lines.includes('codex_settings requests information') && !w.lines.includes('codex_settings requested information'),
       'while it waits the log says codex_settings requests information', w.lines);
     console.log(`  note  Codex settings card waiting ${JSON.stringify(w)}`);
@@ -337,18 +337,18 @@ async function run(t) {
     check(a.lines.includes('codex_settings requested information') && !a.lines.includes('codex_settings requests information'),
       'once answered the log says codex_settings requested information', a.lines);
     check(a.dot === 'none' && w.lineAt != null && a.lineAt != null && Math.abs(w.lineAt - a.lineAt) <= 1 && (w.replyAt == null || Math.abs(w.lineAt - w.replyAt) <= 2),
-      'the line has no timeline dot and starts where the reply\'s words do, waiting and answered alike', { dot: a.dot, waiting: w.lineAt, answered: a.lineAt, reply: w.replyAt });
-    check(!(a.card && a.card.shown) && !!a.input && a.input.shown, 'answered, the card is gone from over the box and the message box is back', { card: a.card, input: a.input });
+      'the line has no timeline dot and starts where the reply\'s words do, both while it waits and once it is answered', { dot: a.dot, waiting: w.lineAt, answered: a.lineAt, reply: w.replyAt });
+    check(!(a.card && a.card.shown) && !!a.input && a.input.shown, 'once answered, the card leaves the box\'s place and the message box comes back', { card: a.card, input: a.input });
     check(!!w.card && !!a.composer && Math.abs(w.card.left - a.composer.left) <= 1 && Math.abs(w.card.right - a.composer.right) <= 1 && w.sideways <= 0
       && Math.abs((w.card.top - w.where.bottom) - (a.composer.top - a.where.bottom)) <= 1,
-      'the card stood where the box stands, as wide as it and over Work locally\'s foot as it is, the page not scrolling sideways',
+      'the card was where the box is now, as wide as the box and over the bottom edge of Work locally like it, and the page did not scroll sideways',
       { card: w.card, box: a.composer, sideways: w.sideways, whereThen: w.where, whereNow: a.where });
     console.log(`  note  Codex settings card answered ${JSON.stringify(a)}`);
     await cx.pointerAway(chat);
     await shot('cxst-2-settings-answered', { features: ['codex settings card'], part: EDITOR,
       expect: 'The same conversation: under the reply line a grey row "codex_settings requested information"; the card is gone and the message box is back under Work locally with its row of buttons. Not there: the line "codex_settings requests information".' });
 
-    /* An MCP server's own form: the same place over the box, the same row under it. */
+    /* An MCP server's own form. */
     await post(cx.viewOf(formEvents(at), now));
     const f = await until(async () => { const s = await chat.evaluate(readForms); return s && s.card && s.card.shown && s.lines.includes('docs requests information') ? s : null; }, 8000) || await chat.evaluate(readForms);
     check(f.cards.length === 1 && /\bcx-form\b/.test(f.cards[0].cls) && f.order.join(' ') === 'where card box' && !!f.where && f.card.top > f.where.top + f.where.height / 2 && f.card.top <= f.where.bottom + 1,
@@ -359,13 +359,13 @@ async function run(t) {
       && fk.every((k) => k.shown && k.top >= f.card.bottom - 1 && k.left >= f.card.left - 1 && k.right <= f.card.left + 140) && level(fk),
       'under the form only the information and sound buttons and the context ring, at its left edge, level with each other and clear of the form, the box\'s words out of the page', { input: f.input, others: f.others, kept: f.kept });
     check(!!w.card && Math.abs(f.card.left - w.card.left) <= 1 && Math.abs(f.card.right - w.card.right) <= 1 && f.sideways <= 0,
-      'the form is as wide as the settings card was, the page not scrolling sideways', { form: f.card, settings: w.card, sideways: f.sideways });
+      'the form is as wide as the settings card was, and the page does not scroll sideways', { form: f.card, settings: w.card, sideways: f.sideways });
     console.log(`  note  MCP form waiting ${JSON.stringify(f)}`);
     await cx.pointerAway(chat);
     await shot('cxst-3-form-waiting', { features: ['codex settings card'], part: EDITOR,
       expect: 'A Codex conversation: your message, "I’ll ask the docs server.", then a grey line "docs requests information". At the foot: Work locally, under it the form card headed MCP server “docs” asks for your input with "Which page should I open?", a Page box, Send and Decline; under the card at its left edge only the ℹ and ♪ buttons and the context ring. Not there: the message box\'s text area, its + and / buttons, the model pill and the send button, and any form card in the log.' });
 
-    /* Two waiting at once: one card over the box, the latest; the other's line in the log; the next once it is answered. */
+    /* Two forms waiting at once. */
     await post(cx.viewOf(formEvents(at, { two: true }), now));
     const two = await until(async () => { const s = await chat.evaluate(readForms); return s && s.lines.includes('codex_settings requests information') && s.lines.includes('docs requests information') ? s : null; }, 8000) || await chat.evaluate(readForms);
     check(two.cards.length === 1 && /\bcx-form\b/.test(two.cards[0].cls) && !/\bcx-settings\b/.test(two.cards[0].cls) && two.inLog === 0,
@@ -381,15 +381,14 @@ async function run(t) {
     check(next.cards.length === 1 && /\bcx-settings\b/.test(next.cards[0].cls) && next.heading === 'Update settings for better results?' && next.order.join(' ') === 'where card box',
       'the docs form answered: the settings card takes the box\'s place', { cards: next.cards, heading: next.heading, order: next.order });
     check(next.lines.includes('docs requested information') && next.lines.includes('codex_settings requests information') && !next.lines.includes('docs requests information') && next.inLog === 0,
-      'the log says docs requested information, and codex_settings requests information still', { lines: next.lines, inLog: next.inLog });
+      'the log says docs requested information, and still says codex_settings requests information', { lines: next.lines, inLog: next.inLog });
     console.log(`  note  next form over the box ${JSON.stringify(next)}`);
 
-    /* A question of Codex's own and an approval waiting at once: one card at a time, the question first, as Codex's
-       page gives a turn's question before its approval; the approval once the question is answered. */
+    /* Codex's page shows a turn's question before its approval. */
     await post(cx.viewOf(askEvents(at), now));
     const both = await until(async () => { const s = await chat.evaluate(readAsks); return s && s.open.some((o) => o.inDock && o.words.includes(ASK)) ? s : null; }, 8000) || await chat.evaluate(readAsks);
     check(both.open.length === 1 && both.open[0].inDock && both.open[0].words.includes(ASK) && both.held === 1,
-      'a question of Codex\'s own and an approval waiting at once: the question alone over the box, the approval held back', both);
+      'a question of Codex\'s own and an approval waiting at once: only the question is over the box and the approval is held back', both);
     check(both.rows.includes('Question'), 'the log keeps the question\'s Question row while it waits', both.rows);
     console.log(`  note  question and approval waiting ${JSON.stringify(both)}`);
     await cx.pointerAway(chat);

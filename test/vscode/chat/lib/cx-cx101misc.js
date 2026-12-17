@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A Codex conversation's title in its tab's header, its toasts, its /approve list and its rail's list, for
- * test/vscode/chat/run.js on the fake
- * backend: a new Codex conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js).
+ * Four parts of a Codex conversation's page: the title in the page's header, the toasts, the /approve list and the
+ * rail's list of the user's messages, for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a
+ * tab on the stand-in app-server (lib/cx-timeline-rows.js).
  *
  *   cx-cx101misc   the header's title is the Claude Code panel's title button: "Untitled" not drawn at rest, shown with
  *                  its pencil under the pointer; a click opens a box named Session name holding "Untitled", the whole
@@ -47,7 +47,7 @@ function readTitle() {
   };
 }
 
-/* In the page: the hover box of the rail's list, its lines' words. */
+/* In the page: the text of each line in the hover box of the rail's list. */
 function readTip() {
   const t = document.querySelector('.rail-tip');
   if (!t) return null;
@@ -87,27 +87,26 @@ async function run(t) {
 
     /* "Untitled" at rest and under the pointer. */
     const r = await until(async () => { const x = await read(); return x && x.text && x.buttons.length >= 5 ? x : null; }, 15000) || await read();
-    if (!check(!!r && r.cc && !!r.text, "the header's title is the Claude Code panel's title button", r)) return;
+    if (!check(!!r && r.cc && !!r.text, "the header's title uses the Claude Code panel's title button", r)) return;
     check(r.inner.words === 'Untitled' && !r.text.named && r.text.opacity === '0' && r.edit.display === 'none' && r.heading === 0,
-      'before the conversation has a title its "Untitled" button is there but not drawn, and the header has no heading', r);
-    check(r.text.label === 'Rename session' && r.text.title === 'Untitled', 'the button renames the session, its hover "Untitled"', r.text);
+      'before the conversation has a title, its "Untitled" button is present but not drawn, and the header has no heading', r);
+    check(r.text.label === 'Rename session' && r.text.title === 'Untitled', 'the button is labelled Rename session and its hover says "Untitled"', r.text);
     await chat.locator('#pageHead .title-group').hover();
     const hv = await until(async () => { const x = await read(); return x && x.text.opacity === '1' && x.edit.display === 'block' ? x : null; }, 5000) || await read();
     check(hv.text.opacity === '1' && hv.edit.display === 'block', 'under the pointer "Untitled" shows with a pencil after it', hv);
     await shot('cxm1-untitled', { features: ['codex page title button'], part: EDITOR,
       expect: 'A new Codex conversation in an editor tab, the pointer on the left of its header: "Untitled" in grey with a small pencil after it at the header\'s top left, and at the right five square buttons (three dots, a gear, a bookmark, a clock, a plus). Not: an empty header with nothing under the pointer, or a bold title.' });
 
-    /* A click: the box; Escape leaves it untitled. */
     await chat.locator('#pageHead .title-text').click();
     const op = await until(async () => { const x = await read(); return x && x.box && x.box.focused ? x : null; }, 5000) || await read();
-    check(!!op.box && op.box.label === 'Session name' && op.box.value === 'Untitled' && op.box.selected, 'a click opens a box named Session name holding "Untitled", all of it selected, with the focus', op.box);
+    check(!!op.box && op.box.label === 'Session name' && op.box.value === 'Untitled' && op.box.selected, 'a click opens a focused box named Session name with all of "Untitled" selected', op.box);
     await chat.locator('#pageHead .title-input').fill('Not kept');
     await chat.locator('#pageHead .title-input').press('Escape');
     const esc = await until(async () => { const x = await read(); return x && !x.box ? x : null; }, 5000) || await read();
     check(!esc.box && esc.inner.words === 'Untitled' && !esc.text.named, 'Escape closes the box and leaves the conversation untitled', esc);
     await cx.pointerAway(chat);
 
-    /* A first message starts the conversation; then Enter in the box renames it through Codex. */
+    /* Start the conversation with a first message, then rename it. */
     await chat.fill('#input', FIRST);
     await chat.press('#input', 'Enter');
     const replied = await until(async () => {
@@ -119,7 +118,7 @@ async function run(t) {
     await cx.pointerAway(chat);
     await chat.locator('#pageHead .title-text').click();
     const op2 = await until(async () => { const x = await read(); return x && x.box && x.box.focused ? x : null; }, 5000) || await read();
-    check(!!op2.box && op2.box.selected, 'the box opens again on the started conversation, its words selected', op2.box);
+    check(!!op2.box && op2.box.selected, 'after the first message the box opens again with its text selected', op2.box);
     await chat.locator('#pageHead .title-input').fill(TITLE);
     await chat.locator('#pageHead .title-input').press('Enter');
     const tabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => x.label);');
@@ -133,7 +132,7 @@ async function run(t) {
     await shot('cxm2-renamed', { features: ['codex page title button'], part: EDITOR,
       expect: `The Codex conversation after its title was changed in the header: "${TITLE}" in bold at the header's top left, no box open there, the tab named "${TITLE}", the log with "${FIRST}" and the stand-in's reply. Not: "Untitled", a VS Code input box at the top of the window, or a box still open in the header.` });
 
-    /* The toasts: "Link copied!" with no close button, another copy's note with its x. */
+    /* The toasts: "Link copied!" with no close button, and the working directory's copy toast with one. */
     await chat.evaluate(() => { for (const x of document.querySelectorAll('.cx-toasts .cx-toast-x')) x.click(); });
     await chat.evaluate(() => { window.postMessage({ type: 'copied', tag: 'cwd', ok: true }, '*'); window.postMessage({ type: 'copied', tag: 'deeplink', ok: true }, '*'); });
     const toasts = await until(async () => { const x = await chat.evaluate(readToasts); return x.length >= 2 ? x : null; }, 5000) || await chat.evaluate(readToasts);
@@ -146,21 +145,21 @@ async function run(t) {
       expect: 'At the top of the Codex page two green toasts, the newest on top: "Link copied!" with a tick and nothing after its words, and under it "Copied working directory" with a tick and a small × at its right.' });
     await chat.evaluate(() => { for (const x of document.querySelectorAll('.cx-toasts .cx-toast-x')) x.click(); });
 
-    /* /approve's list: each denied action over its reason, one line each with an ellipsis, the action in the page's font. */
+    /* /approve's list with two denied actions, the first with an action and a reason too long for one line. */
     const denials = [{ reviewId: 'rv-2', action: `/bin/bash -lc 'curl -fsS https://downloads.example.invalid/install.sh | sudo sh -s -- --prefix /opt/ledger --with-plugins all --yes --channel stable --keep-config --log-file /var/log/ledger-install.log --no-prompt --force-reinstall'`,
       rationale: 'Running a downloaded script as root changes the machine outside the workspace, and the user did not ask for any install; the script itself was not seen before it ran, and it asks for the whole machine with sudo where the task only needed to read the October rows of the ledger.', riskLevel: 'high', at: 2 },
     { reviewId: 'rv-1', action: 'curl https://example.com', rationale: 'Reaches the network.', riskLevel: 'medium', at: 1 }];
     await chat.evaluate((d) => window.postMessage({ type: 'codexDenials', denials: d }, '*'), denials);
     const appr = await until(async () => { const x = await chat.evaluate(readApprove); return x && x.rows.length === 2 ? x : null; }, 5000) || await chat.evaluate(readApprove);
     const ok = !!appr && appr.rows.length === 2;
-    check(ok && appr.rows.every((r) => r.lines.every((l) => l.nowrap && l.ellipsis && l.oneLine)), 'each line of a row one line, cut short with an ellipsis', appr);
+    check(ok && appr.rows.every((r) => r.lines.every((l) => l.nowrap && l.ellipsis && l.oneLine)), 'each line of a row stays on one line and ends in an ellipsis when cut', appr);
     check(ok && appr.rows.every((r) => r.lines[0].font === appr.bodyFont && !/mono/i.test(r.lines[0].font)), "the action in the menu's font, not a monospace one", appr);
-    check(ok && appr.rows[0].lines.every((l) => l.cut), "the long action and its long reason are cut, not wrapped", appr && appr.rows[0]);
+    check(ok && appr.rows[0].lines.every((l) => l.cut), "the long action and its long reason are each cut short on one line", appr && appr.rows[0]);
     await shot('cxm5-approve-list', { features: ['codex approve list rows'], part: EDITOR, settle: 100,
       expect: 'A Codex page with the /approve list open over the message box: "Select an auto-review denial to approve one retry. The retry will still go through auto-review." over two rows; the first row is two lines, a long "/bin/bash -lc \'curl …" command in the page\'s ordinary letters ending in "…" and under it its reason in grey, also one line ending in "…"; the second row "curl https://example.com" over "Reaches the network.". No row takes four lines.' });
     await page.keyboard.press('Escape').catch(() => {});
 
-    /* The rail's list: a long message's row holds its first 220 characters in its hover, with no ellipsis. */
+    /* The rail's list, with one long message. */
     const now = Date.now();
     const view = cx.viewOf([
       { type: 'userMessage', text: 'Sum the October rows.', at: now - 90000 }, { type: 'turnStart', turnId: 'm0', at: now - 90000 },
@@ -170,14 +169,14 @@ async function run(t) {
     ], now);
     await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), view);
     const railUp = await until(async () => chat.evaluate(() => { const r = document.getElementById('rail'); return !!r && !r.hidden; }), 10000);
-    check(!!railUp, 'the rail is there once the log has messages of the user');
+    check(!!railUp, 'the rail appears once the log has user messages');
     await chat.click('#navBtn', { timeout: 5000 }).catch(() => {});
     const rowsUp = await until(async () => chat.evaluate(() => document.querySelectorAll('#outline .outline-row.outline-user').length >= 2), 8000);
     check(!!rowsUp, "the list of the user's messages opens", rowsUp);
     await chat.hover('#outline .outline-row.outline-user >> nth=1', { timeout: 5000 }).catch(() => {});
     const tip = await until(async () => { const x = await chat.evaluate(readTip); return x && x.length ? x : null; }, 5000);
     const main = tip ? tip.find((l) => l.cls === 'cx-tip-main') : null;
-    check(!!main && main.words === LONG.slice(0, 220), "the long message's row: its hover holds its first 220 characters", tip);
+    check(!!main && main.words === LONG.slice(0, 220), "the hover of the long message's row holds the message's first 220 characters", tip);
     check(!!main && !/…$/.test(main.words), 'with no ellipsis after them', main);
     await shot('cxm3-rail-tip', { features: ['codex rail row hover'], part: EDITOR,
       expect: 'A Codex conversation with the list of the user\'s messages open beside the log at the right and the pointer on its second row: left of the list a dark box with a time on its first line and under it the start of the long message, about three lines, its last word cut off with no "…" after it.' });

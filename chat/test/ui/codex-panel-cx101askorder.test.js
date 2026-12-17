@@ -4,15 +4,13 @@
 
 'use strict';
 /*
- * A Codex page shows one request at a time, as Codex's own page draws the one its pending requests give
- * (codex-timeline.js settleForms):
+ * A Codex page shows one request at a time, as Codex's own page does (codex-timeline.js settleForms):
  *  - of a turn, a question of Codex's own (request_user_input) comes before an approval, and an approval before an
- *    MCP server's form; of each the latest;
- *  - the others wait their turn out of the page: an approval hidden in its place in the log, a question's card hidden
- *    back in its place in the log rather than in the dock where chat.js puts it, so that no key answers one that is
- *    not shown;
- *  - once the one shown is answered the next comes; one answered while it waited its turn is left as chat.js leaves
- *    it.
+ *    MCP server's form, the latest of each kind first;
+ *  - the others wait out of sight in the log: an approval hidden where it was asked, and a question's card moved from
+ *    the dock over the message box (where chat.js puts it) back to its hidden place (its askSlot) in the log, so that
+ *    no key answers a request that is not shown;
+ *  - once the one shown is answered, the next appears; a request answered while it waited is left to chat.js.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,10 +32,9 @@ const formDone = (requestId) => ({ type: 'questionSettled', requestId, action: '
 const itemsOf = (events) => vm.reduceAll([{ type: 'userMessage', text: 'Go.', at: 1 }, { type: 'turnStart', turnId: 't', at: 1 }, ...events], start(), 1000).items
   .filter((it) => it.kind === 'question' || it.kind === 'permission');
 
-/* The page as chat.js leaves its requests on a Codex page: an approval's card in the log, a question of Codex's own
-   docked under Work locally over the box while it waits (chat.js dockAsk, its place in the log kept by a hidden
-   askSlot) and back in that place once answered, an MCP server's form's card in the log; and after chat.js has
-   filled each, codex-timeline.js's paintItem. */
+/* A Codex page with its requests where chat.js leaves them: an approval's card in the log; a question of Codex's
+   own docked under Work locally, over the box, while it waits (chat.js dockAsk, with a hidden askSlot keeping its
+   place in the log), and moved back to that place once answered; the card of an MCP server's form in the log. */
 function page() {
   const log = el('main');
   log.id = 'log';
@@ -96,7 +93,7 @@ function page() {
     entries.push(entry);
     return entry;
   };
-  /* chat.js's fill of `entry` with `item`, then codex-timeline.js's paintItem. */
+  /* Fills `entry` with `item` as chat.js does, then runs codex-timeline.js's paintItem. */
   const fill = (entry, item) => {
     entry.item = item;
     const decided = !!item.decision;
@@ -109,7 +106,7 @@ function page() {
     }
     pg.paintItem(entry, item);
   };
-  /* Each request as `events` leaves it, a card made for one not yet on the page. */
+  /* Fills each request with its state after `events`, making a card for one not yet on the page. */
   const show = (events) => {
     for (const it of itemsOf(events)) {
       const entry = entries.find((e) => e.item.requestId === it.requestId) || add(it);
@@ -117,15 +114,16 @@ function page() {
     }
   };
   const byId = (id) => entries.find((e) => e.item.requestId === id);
-  /* The requests the page shows: in the dock, and in the log not hidden and not waiting their turn. */
+  /* The requests the page shows: those in the dock, and those in the log that are neither hidden nor waiting
+     their turn. */
   const shown = () => entries.filter((e) => !e.item.decision && !e.el.hidden && !e.el.classList.contains('cx-form-queued') && (e.el.parent === dock || e.el.parent === log))
     .map((e) => e.item.requestId);
-  /* Esc, as the page's keys get it. */
+  /* Sends Esc to the page's keydown listeners. */
   const escape = () => { const ev = { key: 'Escape', defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } }; for (const fn of keys) fn(ev); return ev; };
   return { log, dock, where, box, entries, show, fill, byId, shown, escape, posted, declined, keys };
 }
 
-test('a question of Codex\'s own and an approval waiting in one turn: the question alone, then the approval once it is answered', () => {
+test('a question of Codex\'s own and an approval waiting in one turn: the question alone, then the approval once the question is answered', () => {
   for (const order of [['a1', 'p1'], ['p1', 'a1']]) {
     const p = page();
     const ev = order.map((id, i) => (id === 'a1' ? ask(id, 2 + i) : approval(id, 2 + i)));
@@ -137,10 +135,9 @@ test('a question of Codex\'s own and an approval waiting in one turn: the questi
     const a = p.byId('p1');
     assert.equal(q.el.parent, p.dock, 'the question over the box');
     assert.deepEqual(p.dock.children, [q.el, p.where, p.box]);
-    assert.ok(a.el.hidden && p.log.children.includes(a.el), 'the approval waits its turn in its place in the log, out of the page');
+    assert.ok(a.el.hidden && p.log.children.includes(a.el), 'the approval waits, hidden in its place in the log');
     p.show(ev);
     assert.deepEqual(p.shown(), ['a1'], 'drawn again, the same');
-    /* Answered: the approval's turn. */
     p.show([...ev, askDone('a1')]);
     assert.deepEqual(p.shown(), ['p1'], 'the question answered: the approval');
     assert.ok(!a.el.hidden && p.log.children.includes(a.el));
@@ -150,7 +147,7 @@ test('a question of Codex\'s own and an approval waiting in one turn: the questi
   }
 });
 
-test('two approvals waiting: the latest, then the other once it is answered', () => {
+test('two approvals waiting: the latest, then the other once the latest is answered', () => {
   const p = page();
   const ev = [approval('p1', 2), approval('p2', 3)];
   p.show(ev);
@@ -160,7 +157,7 @@ test('two approvals waiting: the latest, then the other once it is answered', ()
   assert.deepEqual(p.shown(), ['p1'], 'the latest answered: the other');
 });
 
-test('two questions of Codex\'s own waiting: the latest over the box, the other\'s card back in its place in the log until its turn', () => {
+test('two questions of Codex\'s own waiting: the latest over the box, the other hidden in the log until the latest is answered', () => {
   const p = page();
   const ev = [ask('a1', 2), ask('a2', 3)];
   p.show(ev);
@@ -180,8 +177,7 @@ test('two questions of Codex\'s own waiting: the latest over the box, the other\
   assert.ok(!p.log.children.includes(q1.askSlot) && !p.log.children.includes(q2.askSlot), 'no place kept in the log');
 });
 
-test('answered while it waited its turn: left as chat.js leaves it', () => {
-  /* An approval: chat.js hides it once answered. */
+test('a request answered while it waited its turn: left to chat.js', () => {
   const p = page();
   const ev = [approval('p1', 2), ask('a1', 3)];
   p.show(ev);
@@ -191,18 +187,17 @@ test('answered while it waited its turn: left as chat.js leaves it', () => {
   assert.deepEqual(p.shown(), ['a1'], 'the question still over the box');
   p.show([...ev, approvalDone('p1'), askDone('a1')]);
   assert.deepEqual(p.shown(), []);
-  /* A question: once answered its card is in its place in the log, shown, its kept place gone. */
   const r = page();
   const ev2 = [ask('a1', 2), ask('a2', 3)];
   r.show(ev2);
   const q1 = r.byId('a1');
   r.show([...ev2, askDone('a1')]);
-  assert.ok(!q1.el.hidden && q1.el.parent === r.log, 'answered, its card in the log');
-  assert.ok(!r.log.children.includes(q1.askSlot), 'its kept place gone');
+  assert.ok(!q1.el.hidden && q1.el.parent === r.log, 'once answered, its card is back in the log');
+  assert.ok(!r.log.children.includes(q1.askSlot), 'its askSlot removed from the log');
   assert.deepEqual(r.shown(), ['a2']);
 });
 
-test('an MCP server\'s form waits for both, then takes the box\'s place', () => {
+test('an MCP server\'s form waits for the question and the approval, then takes the box\'s place', () => {
   const p = page();
   const ev = [form('f1', 'docs', 2), approval('p1', 3), ask('a1', 4)];
   p.show(ev);
@@ -216,18 +211,18 @@ test('an MCP server\'s form waits for both, then takes the box\'s place', () => 
   assert.deepEqual(p.dock.children, [p.where, p.byId('f1').el, p.box], 'the form over the box');
 });
 
-test('one answered stays until its answer is in: a request that comes meanwhile waits', () => {
+test('an answered request stays shown until it is settled; a request that arrives meanwhile waits', () => {
   const p = page();
   p.show([approval('p1', 2)]);
   p.byId('p1').sent = true;
   p.show([approval('p1', 2), ask('a1', 3)]);
-  assert.deepEqual(p.shown(), ['p1'], 'the approval answered, its answer not in yet: still shown');
+  assert.deepEqual(p.shown(), ['p1'], 'the approval answered but not yet settled: still shown');
   assert.ok(p.byId('a1').el.hidden && p.byId('a1').el.parent === p.log, 'the question waits');
   p.show([approval('p1', 2), ask('a1', 3), approvalDone('p1')]);
   assert.deepEqual(p.shown(), ['a1']);
 });
 
-test('Esc goes to the request shown, not to a form waiting its turn', () => {
+test('Esc goes to the request shown, not to a queued form', () => {
   const p = page();
   p.show([approval('p1', 2), form('f1', 'docs', 3)]);
   assert.deepEqual(p.shown(), ['p1']);

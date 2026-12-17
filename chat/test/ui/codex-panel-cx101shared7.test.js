@@ -4,21 +4,23 @@
 
 'use strict';
 /*
- * A Codex page's request card for a change of files drawn as the other pages draw theirs, after the Claude Code panel's
- * new look:
+ * A Codex page's request card for a file change, drawn the way the other pages draw theirs with the Claude Code
+ * panel's new look:
  *
  *   - the change's box on the card (claude-look.css .perm-diff, the left edges and text fills of its lines in
- *     claude-card-diff.css), held in the card with the row under it (claude-box-cap.css, chat.js ClaudeBoxCap.paint),
- *     with the panel's green and red given to the card there (claude-look.css --cc-diff-*, claude-error-ink.css);
- *   - the line under the question with the file's folder and the lines added and removed, for a change of one file
- *     (chat.js OCFILE and paintOcFileLine, claude-look.css .cc-file-line and .cc-file-effect, claude-file-named.css);
- *   - the marks and numbers of its change's lines (claude-diff-colors.css), by items of its own beside the rules a
- *     call's row shares with the card;
+ *     claude-card-diff.css), held in the card together with the row under the box (claude-box-cap.css, chat.js
+ *     ClaudeBoxCap.paint), and the panel's green and red set on the card for the box (claude-look.css --cc-diff-*,
+ *     claude-error-ink.css);
+ *   - for a change of one file, the line under the question with the file's folder and the counts of lines added and
+ *     removed (chat.js OCFILE and paintOcFileLine, claude-look.css .cc-file-line and .cc-file-effect,
+ *     claude-file-named.css);
+ *   - the marks and line numbers of its change (claude-diff-colors.css), through selector items for the Codex card
+ *     added to the rules that the other pages' cards share with their call rows (.tool-diff.cc-row);
  *   - the card narrowed on a low view (claude-view-under.css).
  *
- * Claude Code and OpenCode pages keep each rule as it was: a `:not([data-agent="Codex"])` becomes `[data-agent]`, of the
- * same weight, and the items added for a Codex page are new items in a selector list, of the same weight as the item
- * they sit beside. A call's row on a Codex page (.tool-diff.cc-row) is left as it was.
+ * On Claude Code and OpenCode pages each rule keeps its specificity: `[data-agent]` weighs the same as
+ * `:not([data-agent="Codex"])`, and each item for a Codex page is an extra entry in a selector list, of the same weight
+ * as the item beside it. A call's row on a Codex page (.tool-diff.cc-row) keeps its own rules.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -47,7 +49,7 @@ function split(head) {
   return out.map((x) => x.replace(/\s+/g, ' ').trim());
 }
 
-/* Every style rule of a sheet, those inside @media and @supports too: its selectors and its declarations. */
+/* Every style rule in a sheet, including those inside @media and @supports, as its selectors and its declarations. */
 function rules(css) {
   const out = [];
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -97,7 +99,7 @@ function weight(sel) {
   return w;
 }
 
-test('the file line, its counts and the change box in claude-look.css reach every page', () => {
+test('claude-look.css applies the file line, its counts and the change box on every page', () => {
   const look = read('claude-look.css');
   const parts = rules(look).flatMap((r) => r.sels).filter((s) => /\.cc-file-(line|effect)|\.perm-diff/.test(s));
   assert.ok(parts.length >= 13, 'the rules are there');
@@ -111,7 +113,7 @@ test('the file line, its counts and the change box in claude-look.css reach ever
   assert.ok(ruleOf(look, 'body.vscode-dark[data-agent] .permission:not(.settled) .cc-file-effect .n-del'), 'the counts lifted in a dark theme');
 });
 
-test('a Codex page\'s request card is given the panel\'s green and red, as heavy against each other as on the other pages', () => {
+test('a Codex page\'s request card gets the panel\'s green and red, with the rules ranked against each other as on the other pages', () => {
   const look = read('claude-look.css');
   const pairs = [
     ['body[data-agent="Codex"] .permission', 'body:not([data-agent="Codex"])', '--cc-added-text'],
@@ -140,24 +142,25 @@ test('a Codex page\'s request card is given the panel\'s green and red, as heavy
   assert.ok(!rules(ink).some((r) => r.sels.some((s) => codexItem(s) && s.includes('.turn-error'))), 'a Codex page\'s failed turn keeps its own');
 });
 
-test('the lines of a request card\'s change box reach a Codex page in claude-card-diff.css, its call rows left as they were', () => {
+test('claude-card-diff.css draws the lines of a request card\'s change box on a Codex page, but not its call rows', () => {
   const css = read('claude-card-diff.css');
   const codex = rules(css).flatMap((r) => r.sels.filter(codexItem).map((s) => ({ s, r })));
   assert.ok(codex.length >= 10, 'the Codex items are there');
   for (const { s, r } of codex) {
     assert.ok(s.includes('.perm-diff'), `${s} is a request card's`);
     assert.ok(!s.includes('.cc-row') && !/\.tool-diff\b/.test(s), `${s} is not a call row's`);
-    /* Of the weight of the other pages' item it stands for in the same rule, the two lists in the same order. */
+    /* This Codex item weighs the same as the other pages' item it pairs with in the same rule; the Codex items and the
+       other pages' items are in the same order. */
     const other = r.sels.filter((x) => x.includes(NOT_CODEX))[r.sels.filter(codexItem).indexOf(s)];
     assert.ok(other, `${s} sits beside the other pages' item`);
     assert.deepEqual(weight(s), weight(other), s);
   }
   assert.ok(ruleOf(css, 'body[data-agent] .perm-diff > .diff-rows > .diff-row:is(.d-add, .d-del, .d-ctx)'), 'the lines 10px in');
   assert.ok(ruleOf(css, 'body.vscode-dark[data-agent] .permission .perm-diff .diff-row:is(.d-add, .d-del, .d-ctx)'), 'the lines lifted in a dark theme');
-  assert.ok(ruleOf(css, 'body:not([data-agent="Codex"]) .md pre code'), 'a Codex page\'s reply code keeps its own');
+  assert.ok(ruleOf(css, 'body:not([data-agent="Codex"]) .md pre code'), 'the rule for reply code leaves a Codex page out');
 });
 
-test('the marks and numbers of a request card\'s change in claude-diff-colors.css reach a Codex page, its call rows left as they were', () => {
+test('claude-diff-colors.css draws the marks and line numbers of a request card\'s change on a Codex page, but not its call rows', () => {
   const css = read('claude-diff-colors.css');
   const all = rules(css);
   const codex = all.flatMap((r) => r.sels.filter((x) => x.includes(CODEX) && !x.includes(NOT_CODEX)).map((s) => ({ s, r })));
@@ -172,10 +175,10 @@ test('the marks and numbers of a request card\'s change in claude-diff-colors.cs
     'body[data-agent] .permission .perm-diff.not-applied :is(.d-add, .d-del) .diff-sign', 'body[data-agent] .permission .perm-diff :is(.d-add, .d-del) .diff-n']) {
     assert.ok(ruleOf(css, sel), `${sel} on every page's card`);
   }
-  assert.ok(!all.some((r) => r.sels.some((x) => x.includes(CODEX) && !x.includes(NOT_CODEX) && /\.tool-state|\.focus-line/.test(x))), 'a Codex page\'s rows keep their own counts');
+  assert.ok(!all.some((r) => r.sels.some((x) => x.includes(CODEX) && !x.includes(NOT_CODEX) && /\.tool-state|\.focus-line/.test(x))), 'no Codex item touches a call row\'s .tool-state or .focus-line');
 });
 
-test('claude-box-cap.css, claude-view-under.css and claude-file-named.css reach every page', () => {
+test('claude-box-cap.css, claude-view-under.css and claude-file-named.css apply on every page', () => {
   for (const sheet of ['claude-box-cap.css', 'claude-view-under.css', 'claude-file-named.css']) {
     const all = rules(read(sheet)).flatMap((r) => r.sels);
     assert.ok(all.length > 0, sheet);
@@ -190,17 +193,17 @@ test('claude-box-cap.css, claude-view-under.css and claude-file-named.css reach 
   assert.ok(ruleOf(under, 'body[data-agent] .permission:not(.settled)[data-view-under~="400"] > .perm-diff'), 'its change box under 400');
 });
 
-test('chat.js holds a Codex page\'s change box in its card and draws the file line there', () => {
-  assert.match(PAGE, /\n\s*if \(window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint\(entry\.el, document\);/, 'the box held on every page');
+test('chat.js holds a Codex page\'s change box in its card and draws the card\'s file line', () => {
+  assert.match(PAGE, /\n\s*if \(window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint\(entry\.el, document\);/, 'the box is held in its card on every page');
   assert.doesNotMatch(PAGE, /AGENT !== 'Codex' && window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint/);
   assert.match(PAGE, /const OCFILE = \(AGENT === 'OpenCode' \|\| AGENT === 'Codex'\) && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
   assert.match(PAGE, /if \(OCFILE\) paintOcFileLine\(entry, \(NEW_LOOK \|\| AGENT === 'Codex'\) && !decided \? req : \{\}, change\);\n\s*else paintFileCard\(entry, file\);/,
-    'a Codex page has no new look of its own (NEW_LOOK is off there), but its card takes the line');
-  /* A Claude Code page keeps its own painter (RC.fileCard). */
+    'NEW_LOOK is off on a Codex page, yet its card gets the file line');
+  /* A Claude Code page uses its own painter (RC.fileCard). */
   assert.match(PAGE, /const RC = AGENT === 'Claude Code' && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
 });
 
-/* chat.js paintOcFileLine, run on the page's own source with stand-in elements, in a conversation in /w. */
+/* Runs chat.js paintOcFileLine from the page's own source with stand-in elements, for a conversation in /w. */
 function painter() {
   const a = PAGE.indexOf('  function paintOcFileLine(entry, req, change) {');
   const b = PAGE.indexOf('\n  }\n', a) + 4;
@@ -210,7 +213,7 @@ function painter() {
   return new Function('el', 'document', 'OCFILE', 'inFolder', 'winCwds', `${PAGE.slice(a, b)}\nreturn paintOcFileLine;`)(el, document, RC, inFolder, []);
 }
 
-test('a Codex change of one file has the folder line with its lines added and removed; one of several files has none', () => {
+test('a Codex change of one file has the folder line with the counts of lines added and removed; a change of several files has none', () => {
   const paint = painter();
   const card = () => { const entry = { cardDiff: el('div') }; el('div').append(entry.cardDiff); return entry; };
   const change = { rows: [{ k: '-', t: 'a', o: 1 }, { k: '+', t: 'b', n: 1 }, { k: '+', t: 'c', n: 2 }], added: 2, removed: 1 };
@@ -231,21 +234,21 @@ test('a Codex change of one file has the folder line with its lines added and re
   assert.equal(command.fileLine, undefined, 'a command has no such line');
 });
 
-test('a change box Codex hides in the everyday detail mode lets go of the row under it, held a moment before', () => {
+test('a change box that Codex hides in the everyday detail mode releases the row it held under it', () => {
   const timeline = read('codex-timeline.js');
   const at = timeline.indexOf('    function paintPermission(entry, item) {');
   const body = timeline.slice(at, timeline.indexOf('\n    }\n', at));
   assert.match(body, /if \(entry\.cardDiff && asks\.edit\) \{\n\s*entry\.cardDiff\.hidden = true;[\s\S]*?if \(cap && entry\.el\.ownerDocument\) cap\.paint\(entry\.el, entry\.el\.ownerDocument\);\n\s*\}/);
-  /* That paint lets the hidden box go: its row is removed (claude-box-cap.js paint, releaseBox). */
+  /* That paint releases the hidden box and removes its row (claude-box-cap.js paint, releaseBox). */
   const cap = read('claude-box-cap.js');
-  /* A box of fields is held so too on the other pages (1.0.1, b407). */
+  /* The other pages hold a box of fields the same way as the change box. */
   assert.match(cap, /const list = box && !box\.hidden \? box\.querySelector\(':scope > \.diff-rows'\) : null;\n[\s\S]{0,300}?const shown = list \? box : [^;\n]+;\n\s*if \(shown !== s\.box\) \{ releaseBox\(s\);/);
   assert.match(cap, /function releaseBox\(s\) \{[\s\S]*?s\.row\.remove\(\);/);
-  /* chat.js paints the request with Codex's painter after it held the box. */
+  /* chat.js holds the box (ClaudeBoxCap.paint) before Codex's painter paints the request (CT.paintItem). */
   assert.ok(PAGE.indexOf('if (window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);') < PAGE.indexOf('    if (CT) CT.paintItem(entry, item);'));
 });
 
-test('Codex\'s own sheets and timeline draw no change box of their own on the request card', () => {
+test('Codex\'s sheets and timeline draw no change box on the request card', () => {
   for (const sheet of fs.readdirSync(MEDIA).filter((f) => /^codex-.*\.css$/.test(f))) {
     const css = read(sheet).replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(css, /\.perm-diff|\.cc-file-(line|effect|dir)|\.box-row|data-view-under/, `${sheet} leaves the card's box to the shared rules`);

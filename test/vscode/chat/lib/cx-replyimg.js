@@ -4,14 +4,13 @@
 
 'use strict';
 /*
- * A reply's local images on a Codex conversation's page, for test/vscode/chat/run.js, held to the 8 MB of the Claude
- * Code and OpenCode pages: one within 8 MB is drawn, and in place of a file over 8 MB, a real PNG or bytes that are no
- * image at all, the page says it is over the 8 MB limit in the OpenCode page's words, the size judged before the
- * contents; an image at a relative path is a
- * link that opens the file (reply-image-path.js); and a code block's copy button puts its code on the clipboard without
- * the line break that ends it, as Codex's own page takes a block's code. The conversation is a new Codex
- * conversation on the stand-in app-server (lib/cx-timeline-rows.js), with a made-up turn posted to its page the way the
- * extension posts one.
+ * A reply's local images on a Codex conversation's page, for test/vscode/chat/run.js, with the 8 MB limit of the Claude
+ * Code and OpenCode pages. An image within 8 MB is drawn. In place of a file over 8 MB, whether a real PNG or bytes
+ * that are no image at all, the page says in the OpenCode page's words that it is over the 8 MB limit; the size is
+ * checked before the contents. An image at a relative path is a link that opens the file (reply-image-path.js); and a
+ * code block's copy button puts its code on the clipboard without the line break that ends it, as Codex's own page
+ * takes a block's code. The conversation is a new Codex conversation on the stand-in app-server
+ * (lib/cx-timeline-rows.js), with a made-up turn posted to its page the way the extension posts one.
  */
 const fs = require('fs');
 const path = require('path');
@@ -100,7 +99,7 @@ async function run(t) {
     check(!!small && small.drawn && small.w === 8, "a Codex reply's local image within 8 MB is drawn", got);
     const big = got && (got[shownPath(files.big)] || got['big picture']);
     check(!!big && !big.drawn && big.text === 'The file is 8.8 MB, over the 8 MB limit for images.',
-      "in place of an 8.8 MB PNG in a Codex reply the page says it is over the 8 MB limit, as the OpenCode page does", got);
+      "an 8.8 MB PNG in a Codex reply is not drawn; the page says it is over the 8 MB limit", got);
     const noise = got && (got[shownPath(files.noise)] || got.noise);
     check(!!noise && !noise.drawn && noise.text === 'The file is 8.6 MB, over the 8 MB limit for images.',
       'in place of 8.6 MB of bytes that are no image the page says it is over the 8 MB limit, the size judged before the contents', got);

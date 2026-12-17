@@ -118,7 +118,7 @@ function readRecourse() {
     : r.classList.contains('cx-recourse') ? 'suggestions' : r.className.split(/\s+/).slice(0, 3).join('.')));
   const line = box && box.querySelector('.cx-recourse-loading');
   const b = document.querySelector('.cx-stop');
-  /* An icon of the suggestions: its drawing, its size, and whether a codicon is there too. */
+  /* The SVG in `holder`, its size on the page, and whether `holder` has a codicon too. */
   const iconOf = (holder) => {
     const svg = holder && holder.querySelector('svg');
     if (!svg) return null;
