@@ -865,13 +865,14 @@ async function cards(t) {
   await dropStandIn(call);
 }
 
-/* A turn that changed one file, with the diff of it: once the pointer has stayed on the card's head its diff is over
-   the page above the card, 64px narrower than it, as on Codex's page; under the pointer View changes has no tip and a
-   fill of 8% white in the edge it has at rest. */
+/* A turn that added one file, with the diff of it as Codex's replay gives it (git's new file mode line before its
+   name): once the pointer has stayed on the card's head the file's diff is over the page above the card, 64px narrower
+   than it edge to edge, rounded 12px, on the drop-downs' colour, as on Codex's page; under the pointer View changes has
+   no tip and a fill of 8% white in the edge it has at rest. */
 async function oneFileCard(t, chat, now) {
   const { check, sleep, until } = t;
   const at = (sec) => now - 30000 + sec * 1000;
-  const diff = 'diff --git a/budget.py b/budget.py\n--- a/budget.py\n+++ b/budget.py\n@@ -1 +1,3 @@\n LIMIT = 100\n+def over_budget(total):\n+    return total > LIMIT\n';
+  const diff = 'diff --git a/budget.py b/budget.py\nnew file mode 100644\n--- /dev/null\n+++ b/budget.py\n@@ -0,0 +1,2 @@\n+def over_budget(total):\n+    return total > 100\n';
   await post(chat, viewOf([
     { type: 'userMessage', text: 'Add a budget check.', at: at(1) },
     { type: 'turnStart', turnId: 'cd2', at: at(1) },
@@ -897,12 +898,20 @@ async function oneFileCard(t, chat, now) {
     const c = document.querySelector('#log .changes-card');
     const box = document.querySelector('.cx-diff-preview');
     const r = (n) => { const b = n.getBoundingClientRect(); return { left: Math.round(b.left), top: Math.round(b.top), bottom: Math.round(b.bottom), width: Math.round(b.width), height: Math.round(b.height) }; };
+    const probe = document.createElement('div');
+    probe.style.background = 'var(--vscode-dropdown-background)';
+    document.body.append(probe);
+    const dropDown = getComputedStyle(probe).backgroundColor;
+    probe.remove();
     return { entered: window.cxEnter, hovered: c.matches(':hover'), box: !!box, hidden: box ? box.hidden : null, card: r(c), at: box && !box.hidden ? r(box) : null,
+      radius: box ? getComputedStyle(box).borderTopLeftRadius : null, fill: box ? getComputedStyle(box).backgroundColor : null, dropDown,
       name: box ? [...box.querySelectorAll('.cx-diff-name')].map((n) => n.textContent.trim()) : null, label: box ? box.getAttribute('aria-label') : null,
       text: box ? (box.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 120) : null };
   });
   check(!!shown.at && shown.name && shown.name.join() === 'budget.py' && Math.abs(shown.at.bottom - shown.card.top) <= 2 && Math.abs(shown.at.width - (shown.card.width - 64)) <= 2,
     "after a second on the card's head its file's diff is over the page, right above the card and 64px narrower than it", shown);
+  check(!!shown.at && shown.radius === '12px' && shown.fill === shown.dropDown && /\+2/.test(shown.text || '') && /-0/.test(shown.text || '') && !/new file mode/.test(shown.text || ''),
+    'the box is rounded 12px on the drop-downs\' colour, its file +2 -0, git\'s new file mode line not among its lines', shown);
   await pointerAway(chat);
   await sleep(300);
   const gone = await chat.evaluate(() => { const box = document.querySelector('.cx-diff-preview'); return !box || box.hidden; });
