@@ -11,7 +11,7 @@
 
 /* --cc-goes-on-sign   the hooked arrow that marks a line going on from the one above, as a mask */
 body:not([data-agent="Codex"]) {
-  --cc-goes-on-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -4 16 26' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3.5V6.5A3 3 0 0 0 6 9.5H13.5M10.5 6.5L13.5 9.5L10.5 12.5'/%3E%3C/svg%3E");
+  --cc-goes-on-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -4 16 26' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath transform='matrix(-1 0 0 1 16 0)' d='M13.375 3.625L13.375 6.575C13.375 7.555 13.375 8.045 13.184 8.419C13.016 8.749 12.749 9.016 12.419 9.184C12.045 9.375 11.555 9.375 10.575 9.375L2.625 9.375M5.625 12.375L2.625 9.375L5.625 6.375'/%3E%3C/svg%3E");
 }
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono {
   position: relative;

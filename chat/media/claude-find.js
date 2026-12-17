@@ -366,7 +366,9 @@
       const foot = el.parentElement;
       if (has(foot, 'out-fold')) return [String(foot.outRest || '')];
       const pre = foot && foot.previousElementSibling;
-      return [restOf(it, pre ? pre.textContent : '')];
+      /* A listing's box holds the lines it leaves out hidden after those it shows, for a copy; they are not shown. */
+      const drawn = pre ? [...pre.childNodes].filter((c) => !has(c, 'out-rest')).map((c) => c.textContent).join('').replace(/\n$/, '') : '';
+      return [restOf(it, drawn)];
     }
     const env = { kind: partKind, shown, undrawn };
     const read = (row) => {
@@ -506,7 +508,8 @@
         did = true;
       }
       if (!m.drawn) {
-        if (m.from.more) { m.from.box.click(); return true; }
+        /* An output's count, pressed for a match, shows the whole output, not the next lines of it (chat.js). */
+        if (m.from.more) { if (has(m.from.box, 'out-more')) m.from.box.dataset.whole = ''; m.from.box.click(); return true; }
         const tool = m.from.box.parentElement;
         const head = tool && !has(tool, 'open') ? kid(tool, (c) => has(c, 'tool-head')) : null;
         if (head) { head.click(); return true; }

@@ -1230,7 +1230,7 @@ body.vscode-high-contrast .md pre code .code-line::after {
   background: var(--vscode-foreground);
 }
 :root {
-  --wrap-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 22' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5v4.5a3 3 0 0 0 3 3h6M10 9.5l3 3-3 3'/%3E%3C/svg%3E");
+  --wrap-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -4 16 26' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath transform='matrix(-1 0 0 1 16 0)' d='M13.375 3.625L13.375 6.575C13.375 7.555 13.375 8.045 13.184 8.419C13.016 8.749 12.749 9.016 12.419 9.184C12.045 9.375 11.555 9.375 10.575 9.375L2.625 9.375M5.625 12.375L2.625 9.375L5.625 6.375'/%3E%3C/svg%3E");
 }
 .md blockquote {
   margin: 6px 0;
@@ -2881,6 +2881,24 @@ body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit
   color: var(--muted);
   font-size: var(--small);
   overflow-wrap: anywhere;
+}
+/* On a Claude Code or OpenCode page, as the Claude Code panel draws it: the title in the strong ink at weight 500, the
+   reason on a line of its own in the chat's ink, the hook under them in the quiet ink at the chat's size, and the sign
+   in the panel's warning colour. */
+body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon {
+  color: var(--cc-warning-mark, var(--vscode-editorWarning-foreground));
+}
+body:not([data-agent="Codex"]) .notice.level-warning .blocked-title {
+  color: var(--at-ink-strong);
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .notice.level-warning .blocked-reason {
+  display: block;
+  color: var(--at-fg);
+}
+body:not([data-agent="Codex"]) .notice.level-warning .blocked-source {
+  color: var(--at-ink-quiet);
+  font-size: 1em;
 }
 .notice.level-error {
   padding: 4px 10px;
@@ -6718,8 +6736,9 @@ button.map-card {
   overflow-wrap: anywhere;
 }
 /* A Codex conversation's map as Codex Plus draws it: green and red of their own on the pill and the cards' dots, corners
-   of 4px on the cards and their buttons, and a card's whole text a step in under it. */
-body[data-agent="Codex"] #background > summary::before,
+   of 4px on the cards and their buttons, and a card's whole text a step in under it. The pill's green is only for work
+   that runs; a wake-up alone keeps the shared orange and nothing left the shared grey. */
+body[data-agent="Codex"] #background[data-dot="working"] > summary::before,
 body[data-agent="Codex"] .map-dot.dot-working {
   background: #22c55e;
 }

@@ -744,8 +744,34 @@
    * it has, the new file's for an added or kept line and the old file's for a removed one, counted from each hunk's
    * start. A change that names no file is one file at `path`.
    */
-  function diffFiles(change) {
+  /*
+   * A change's rows without the lines git writes between a file's `diff --git` line and its name (new file mode, index,
+   * rename from and the like), which the view model keeps as kept lines before the file's row: the file's row then says
+   * what was done to it ("Add budget.py" after new file mode, "Delete" after deleted file mode), as a patch's row does.
+   * Left in, they would start a file of their own before the first file's row, or end the file before it.
+   */
+  const GIT_HEAD = /^(?:(?:new|deleted) file mode \d+|(?:old|new) mode \d+|index [0-9a-f]+\.\.[0-9a-f]+(?: \d+)?|(?:dis)?similarity index \d+%|(?:rename|copy) (?:from|to) .+)$/;
+  function ownRows(change) {
     const rows = change && Array.isArray(change.rows) ? change.rows : [];
+    const head = (r) => !!r && r.k === ' ' && GIT_HEAD.test(String(r.t || ''));
+    const out = [];
+    for (let i = 0; i < rows.length; i++) {
+      let j = i;
+      while (head(rows[j])) j++;
+      const file = rows[j];
+      if (j > i && file && file.k === 'f' && !/^(?:Add|Update|Delete|Move to) /.test(String(file.t || ''))) {
+        const said = rows.slice(i, j).map((r) => String(r.t));
+        const verb = said.some((t) => /^new file mode /.test(t)) ? 'Add' : said.some((t) => /^deleted file mode /.test(t)) ? 'Delete' : '';
+        out.push(verb ? { ...file, t: `${verb} ${file.t}` } : file);
+        i = j;
+        continue;
+      }
+      out.push(rows[i]);
+    }
+    return out;
+  }
+  function diffFiles(change) {
+    const rows = ownRows(change);
     const out = [];
     let cur = null;
     let o = 1;
@@ -783,7 +809,7 @@
    * before, which has none.
    */
   function fileChange(change, file, n) {
-    const rows = change && Array.isArray(change.rows) ? change.rows : [];
+    const rows = ownRows(change);
     const heads = [];
     rows.forEach((r, i) => { if (r && r.k === 'f' && !/^Move to /.test(String(r.t || ''))) heads.push(i); });
     if (!heads.length) return change;
