@@ -35,6 +35,7 @@
  * empty one, so that only the changed lines are marked; on the first Write's row, whose change was partly rejected,
  * it shows what was written, as Claude Code's panel shows the change a call made.
  */
+const path = require('path');
 const C = require('./t2-cards');
 
 const MESSAGE = '[turn:t2-cards-file] Update the settings, the list and the notes.';
@@ -74,6 +75,84 @@ function readFolderLine(request) {
     lineEnds: all.map((top) => { const on = drawn.filter((x) => x.top === top); return on.length ? on[on.length - 1].c : ''; }),
     effectTop: Math.round(e.top - d.top), effectRight: Math.round(l.right - e.right), dirRight: Math.round(d.right), effectLeft: Math.round(e.left),
   };
+}
+
+/* In the page: whether the message box has the focus, the page having it, and what the box holds. */
+function readFocus() {
+  const input = document.getElementById('input');
+  return { box: document.activeElement === input, page: document.hasFocus(), value: input ? input.value : null, active: document.activeElement ? document.activeElement.tagName : '' };
+}
+
+/*
+ * The diffs of a conversation in the secondary side bar on the stand-in's claude-card-diff turn, an Edit then a Write
+ * of the folder's files, each answered No with 3 in the message box: each opens by itself in the active editor group,
+ * its title bar having Accept Proposed Changes and Reject Proposed Changes, the focus left in the page's message box,
+ * where a letter typed goes. The engine for new conversations and the channels are put back as they were.
+ */
+async function sideBar(t) {
+  const { page, call, check, shot, until, sleep, folder, root } = t;
+  const { setting } = require('./window').helpers(call);
+  const { EDIT, WRITE } = C.turnOf('claude-card-diff');
+  C.putFiles(folder, { [EDIT.file]: EDIT.before, [WRITE.file]: WRITE.before });
+  const engineWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("engine").globalValue;');
+  const channelsWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;');
+  const log = path.join(root, 't2-cards-side-bar.jsonl');
+  /* The frame of the Claude Code page whose webview lies over the secondary side bar. */
+  const inSide = () => until(async () => {
+    const area = await page.locator('#workbench\\.parts\\.auxiliarybar').first().boundingBox().catch(() => null);
+    if (!area) return null;
+    for (const fr of page.frames()) {
+      try {
+        if (!(await fr.$('#input')) || (await fr.evaluate(() => document.body.dataset.agent || '')) !== 'Claude Code') continue;
+        let top = fr;
+        while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+        const el = top.parentFrame() ? await top.frameElement() : null;
+        const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
+        if (b && b.x + b.width / 2 >= area.x && b.x + b.width / 2 <= area.x + area.width) return fr;
+      } catch (_) { /* detached */ }
+    }
+    return null;
+  }, 30000);
+  try {
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+    await setting('agentTower.chat.engine', 'claude');
+    await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in side bar cards', program: process.execPath, args: [C.STAND_IN], env: { CLAUDE_STAND_IN_LOG: log } }]);
+    await call('await vscode.commands.executeCommand("agentTower.chat.sidebarSecondary.focus"); return true;').catch(() => {});
+    await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");');
+    const f = await inSide();
+    if (!check(!!f, 'New Conversation in Side Bar shows a Claude Code conversation in the secondary side bar', !!f)) return;
+    await C.send(f, '[turn:claude-card-diff] Raise the version and count the items.');
+    /* Each request in turn: its diff open by itself, where it is, the focus and the title bar. */
+    for (const [file, name] of [[EDIT.file, 'Edit'], [WRITE.file, 'Write']]) {
+      const label = `${path.basename(file)}${C.CLAUDE_TAB}`;
+      const opened = await until(async () => { const d = await C.diffTabs(call); return d && d.some((x) => x.label === label) ? d : null; }, 30000, 300);
+      const diff = (opened || []).find((x) => x.label === label);
+      const kept = await f.evaluate(readFocus);
+      check(!!diff && diff.active && kept.box && kept.page, `in the side bar, the ${name}'s diff opens by itself in the active editor group, the focus left in the message box`, { diffs: opened || await C.diffTabs(call), focus: kept });
+      const buttons = diff ? await until(async () => { const b = await C.titleButtons(page); return b.includes('Accept Proposed Changes') ? b : null; }, 10000) : null;
+      check(!!buttons && buttons.includes('Accept Proposed Changes') && buttons.includes('Reject Proposed Changes'), `the ${name}'s diff has Accept Proposed Changes and Reject Proposed Changes in its title bar`, buttons || await C.titleButtons(page));
+      await page.keyboard.type('z');
+      const typed = await until(async () => { const x = await f.evaluate(readFocus); return x.value === 'z' ? x : null; }, 5000, 100);
+      check(!!typed && typed.box, `a letter typed while the ${name}'s card waits goes into the message box`, typed || await f.evaluate(readFocus));
+      if (name === 'Edit') {
+        await shot('cards-file-10-side-bar-edit', { features: ['claude-diff-focus'],
+          expect: 'The secondary side bar holds a Claude Code conversation whose card "Make this edit to pyproject.toml?" waits over the message box, which holds "z" with its caret and has the focus ring; in the editor area the diff tab "pyproject.toml · Claude Code" is in front, a check and a reverting arrow among the buttons at the right end of its tab row. Not: the message box without its focus ring, or no diff open.' });
+      }
+      await page.keyboard.press('Backspace');
+      await until(async () => ((await f.evaluate(readFocus)).value === '' ? true : null), 5000, 100);
+      /* 3 in the empty box answers No, the focus staying in the box. */
+      await page.keyboard.press('3');
+      await until(async () => (((await C.diffTabs(call)) || []).some((x) => x.label === label) ? null : true), 15000, 300);
+    }
+    const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && !r.cards.length ? r : null; }, 20000, 300);
+    check(!!ended && C.fileText(folder, EDIT.file) === EDIT.before && C.fileText(folder, WRITE.file) === WRITE.before, 'both answered No, the turn ends with the two files as they were', { ended: !!ended, edit: C.fileText(folder, EDIT.file) === EDIT.before, write: C.fileText(folder, WRITE.file) === WRITE.before });
+  } finally {
+    await call(`await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputTextDiff && x.input.modified.scheme === "agenttowerchat-diff")); return true;`).catch(() => false);
+    await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+    await setting('agentTower.chat.claude.channels', channelsWas === undefined ? null : channelsWas).catch(() => {});
+    await setting('agentTower.chat.engine', engineWas === undefined ? null : engineWas).catch(() => {});
+    await sleep(300);
+  }
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -118,6 +197,14 @@ async function run(t) {
     const buttons = opened ? await until(async () => { const b = await C.titleButtons(page); return b.includes('Accept Proposed Changes') ? b : null; }, 10000) : null;
     check(!!buttons && buttons.includes('Accept Proposed Changes') && buttons.includes('Reject Proposed Changes') && !buttons.includes('Allow Once') && !buttons.includes('Deny'),
       "its title bar has Accept Proposed Changes and Reject Proposed Changes, and not the other agents' Allow Once and Deny", buttons || await C.titleButtons(page));
+    /* As Claude Code's panel opens it, the diff leaves the focus in the message box the message was sent from, its
+       group the active one all the same: a letter typed then goes into the box. */
+    const kept = await f.evaluate(readFocus);
+    check(!!opened && opened[0].active && kept.box && kept.page, 'the diff opening by itself makes its group the active one and leaves the focus in the message box', { diff: opened, focus: kept });
+    await page.keyboard.type('z');
+    const typed = await until(async () => { const x = await f.evaluate(readFocus); return x.value === 'z' ? x : null; }, 5000, 100);
+    check(!!typed && typed.box, 'a letter typed while the card waits goes into the message box', typed || await f.evaluate(readFocus));
+    await f.fill('#input', '').catch(() => {});
     await shot('cards-file-01-write', { features: ['claude-file-cards', 'claude-diff-queue'],
       expect: 'Left, the Claude Code chat tab; over its message box a card headed "Allow write to settings.ini?", "settings.ini?" in a bold monospace font; under it a grey line "cards" and, on the same line, "Overwrites the file. +2 −2" with +2 in green and −2 in red; then a box whose first row "host = localhost   # the address the server listens on; …" is one row cut off with "…" at the card\'s right edge, then "port = 8080" on red with a − sign, "port = 9090" on green, "timeout = 30", a grey row "2 unchanged lines", "cache = on", "mode = dev" on red with a − sign and "mode = prod" on green, no "[server]" line; under it the answers "1 Yes" filled in blue, "2 Yes, allow all edits and deletes this session", "3 No" and a box "4 Tell Claude what to do instead". Right, in a second editor group, a diff tab named "settings.ini · Claude Code", among the buttons at the right end of its tab row a check and a reverting arrow, and under the first change of the right side a bar "Accept or reject change 1 of 2".' });
 
@@ -291,6 +378,7 @@ async function run(t) {
     await conv.close();
     await sleep(300);
   }
+  await sideBar(t);
 }
 
 module.exports = { run };

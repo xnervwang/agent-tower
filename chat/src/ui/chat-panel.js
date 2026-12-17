@@ -351,6 +351,7 @@ const mentionRules = require('../host/mentions');
 const { toolDiffSides } = require('../host/tool-diff');
 const { writeText, readsFile } = require('../host/write-text');
 const diffGroup = require('../host/diff-group');
+const requestDiff = require('../host/claude-request-diff');
 const claudeOpenColumn = require('../host/claude-open-column');
 const codexFiles = require('../host/codex-files');
 const missingFile = require('../host/claude-missing-file');
@@ -3683,8 +3684,9 @@ ${files.scripts}
   }
 
   /*
-   * A Claude Code request to change a file opens its diff by itself, in the group Claude Code's panel picks, in front
-   * and with the focus, so that its title bar's answers show at once, or behind while the conversation is (openDiff());
+   * A Claude Code request to change a file opens its diff by itself, in the group Claude Code's panel picks, in front,
+   * its group the active one so that its title bar's answers show at once, and the focus left where it is, or behind
+   * while the conversation is (openDiff());
    * View diff opens that of any request. As there, only the request at the head of the conversation's queue opens by
    * itself: one that comes while another waits opens once those before it are answered, allowed, denied or cancelled,
    * NEXT_DIFF_MS later and only if it is at the head still. `before` is the head before event `ev`. Not during a replay:
@@ -3760,18 +3762,22 @@ ${files.scripts}
     /* Opening in front, with the conversation in front, in another group, whose tab in front has no unsaved changes, or
        beside the conversation alone: the user goes through the diffs from here (watchReview()). */
     const target = tabGroups && Number.isInteger(column) && column > 0 ? (tabGroups.all || []).find((g) => g.viewColumn === column) : null;
-    if (picks && !shown && !behind && column !== undefined && !!chat && this.panel.active === true && column !== chat.viewColumn
-      && (column > 0 ? !(target && target.activeTab && target.activeTab.isDirty) : column === beside && (tabGroups.all || []).length === 1)) {
-      watchReview(this.vscode, this, right, { untilFront: true });
-    }
+    const ahead = picks && !shown && !behind && column !== undefined && !!chat && this.panel.active === true && column !== chat.viewColumn
+      && (column > 0 ? !(target && target.activeTab && target.activeTab.isDirty) : column === beside && (tabGroups.all || []).length === 1);
+    if (ahead) watchReview(this.vscode, this, right, { untilFront: true });
     const title = claude ? `${name} \u00b7 ${AGENT_NAMES.claude}` : `${name} (proposed change)`;
     const tab = picks ? { preview: false, override: true } : { preview: true };
-    const run = Promise.resolve(commands.executeCommand('vscode.diff', left, right, title,
-      { ...tab, preserveFocus: behind || !focus, ...(behind ? { background: true } : {}), ...(column !== undefined ? { viewColumn: column } : {}) }));
+    /* A Claude Code request's diff that opens by itself keeps the focus where it is, as Claude Code's panel opens it;
+       in front in another group, that group is made the active one all the same (claude-request-diff.js). */
+    const keeps = claude && byItself;
+    const opts = { ...tab, preserveFocus: keeps || behind || !focus, ...(behind ? { background: true } : {}), ...(column !== undefined ? { viewColumn: column } : {}) };
+    const run = Promise.resolve(keeps && ahead ? requestDiff.openActive(this.vscode, left, right, title, opts)
+      : commands.executeCommand('vscode.diff', left, right, title, opts));
     const done = run.then(() => {}, () => {});
     diffsOpening.set(right.path, done);
+    let activated;
     try {
-      await run;
+      activated = await run;
     } finally {
       if (diffsOpening.get(right.path) === done) diffsOpening.delete(right.path);
     }
@@ -3779,8 +3785,9 @@ ${files.scripts}
        bar has no answers now, goes again. */
     if (open && !openDiffs.has(right.path)) { closeDiffTabs([right.path], this); return; }
     /* Focus from a webview leaves its editor group the active one, and VS Code draws editor actions only in the
-       active group: the diff's group is made the active one. */
-    if (focus && !behind) await focusGroupOf(this.vscode, right);
+       active group: the diff's group is made the active one, by moving the focus to it unless the diff opened with
+       its group made the active one and the focus kept. */
+    if (keeps ? ahead && activated !== true : focus && !behind) await focusGroupOf(this.vscode, right);
   }
 
   /* The conversation come to the front: the diff of the request at the head of its queue that opened behind another
