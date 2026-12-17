@@ -510,6 +510,9 @@
   /* Whether a notice is the error a turn ended with because the server was busy (the view model's errorKind
      serverBusy), under which Codex's page offers to retry the turn while it is the conversation's last. */
   const busyNotice = (item) => !!item && item.kind === 'notice' && item.errorKind === 'serverBusy';
+  /* The error a turn ended with because Codex is not signed in (the view model's errorKind auth). */
+  const authNotice = (item) => !!item && item.kind === 'notice' && item.errorKind === 'auth';
+  const AUTH_WORDS = 'Codex is not signed in.';
 
   /*
    * What a folded aside says on its one line, as Codex's page folds a hook's feedback and a notice Agent Tower sent
@@ -2030,6 +2033,24 @@
       if (entry.cxRetry.parentNode !== entry.el) entry.el.append(entry.cxRetry);
       entry.cxRetry.hidden = false;
     }
+    /* Under the error a turn ended with because Codex is not signed in (authNotice), while that turn is the
+       conversation's last: a line that says so and Sign in, which asks the host to sign in to Codex ('cxSignIn'). */
+    function paintSignIn(entry, on) {
+      if (!on) { if (entry.cxAuth) entry.cxAuth.hidden = true; return; }
+      if (!entry.cxAuth) {
+        const box = el('div', 'cx-auth-note');
+        const b = el('button', 'cx-retry cx-auth-signin', 'Sign in');
+        b.type = 'button';
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (deps.api) deps.api.postMessage({ type: 'cxSignIn' });
+        });
+        box.append(el('span', 'cx-auth-words', AUTH_WORDS), b);
+        entry.cxAuth = box;
+      }
+      if (entry.cxAuth.parentNode !== entry.el) entry.el.append(entry.cxAuth);
+      entry.cxAuth.hidden = false;
+    }
     /*
      * The lines a turn draws while Codex reconnects to the model (reconnectWords), from the head's retry, after the
      * signal Codex's page puts before them: one for each run of reconnects, which the next reconnect takes over while
@@ -2619,6 +2640,7 @@
       const lastTurn = ([...items].reverse().find((it) => it.turn != null) || {}).turn;
       const idle = !h || h.status === 'idle';
       for (const e of entries) if (busyNotice(e.item) || e.cxRetry) paintRetry(e, busyNotice(e.item) && idle && e.item.turn === lastTurn && !items.slice(items.indexOf(e.item) + 1).some((it) => it.kind === 'user'));
+      for (const e of entries) if (authNotice(e.item) || e.cxAuth) paintSignIn(e, authNotice(e.item) && e.item.turn === lastTurn && !items.slice(items.indexOf(e.item) + 1).some((it) => it.kind === 'user'));
       const stopped = stoppedNow;
       const calls = callIds(items);
       /* A turn Codex refused and has safer suggestions for shows your message and the suggestions alone. */

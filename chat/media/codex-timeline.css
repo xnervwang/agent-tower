@@ -1144,6 +1144,13 @@ body.cx-tl #log .tool.cc-shell .tool-out {
 .cx-retry[hidden] {
   display: none;
 }
+/* The line under a turn that failed because Codex is not signed in, and its Sign in. */
+.cx-auth-note {
+  margin-top: 6px;
+}
+.cx-auth-note[hidden] {
+  display: none;
+}
 
 /* A file change's card, as Codex's page draws it: a head with the file's name, its counts and a copy button, then its
    lines numbered in a gutter, the added ones on green with a bar at their left, the removed ones on red. Its IN and
