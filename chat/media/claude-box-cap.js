@@ -20,11 +20,22 @@
  * - The box takes the focus once it has its row or the change is long, and Down and Up there scroll it by a line too.
  * - The card's other words (an address, a query, a host, its detail) are at most 40% of the view and 1.85 lines more,
  *   and once they are over that, held to the 40% (`data-full`) and scrolling.
+ *
+ * The long lines of a file's change on Claude Code's card (lines; media/chat.js calls it for each file card it fills,
+ * after the change is drawn): a removed line of more than CUT_OVER characters that has a line across from it is cut to
+ * CUT_TO of them as a call's row cuts its long lines (claude-line-cut.js cutTo), with "… N more characters" after it,
+ * and a note over the box says "Long lines are cut here." with Open diff. While no line is cut yet, the change has at
+ * most LONG lines and all of them, wrapped at the width the panel reckons for the view, fit in a box of FIT.box of the
+ * chat's lines and in the card's room (fits), none is cut and the box holds up to FIT.box lines (`data-preview`), as
+ * the panel's new look does; that is worked out again as the window's size changes. Every line of the change is laid
+ * out as a call's row lays out its lines (claude-line-cut.js dress): the rows it wraps onto 2 columns past its indent,
+ * the indent the lines share taking no room.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./claude-command-cap.js'));
-  else root.ClaudeBoxCap = factory(root.ClaudeCommandCap);
-}(typeof self !== 'undefined' ? self : this, (C) => {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('./claude-command-cap.js'), require('./claude-line-cut.js'), require('./claude-card-diff.js'));
+  } else root.ClaudeBoxCap = factory(root.ClaudeCommandCap, root.ClaudeLineCut, root.ClaudeCardDiff);
+}(typeof self !== 'undefined' ? self : this, (C, LC, CD) => {
   /* A change of more lines than this is long: its box holds fewer of them. */
   const LONG = 9;
   /* The box's own line, which its steps are reckoned in: 1.5 of .99 of the chat's size, as the panel's box has it. */
@@ -57,6 +68,72 @@
     return [line > 0 ? Math.max(0, y - top) % line : 0, line];
   }
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+  /* ---------- a file's long lines on the card ---------- */
+
+  /* A removed line longer than CUT_OVER characters, with a line across from it, is cut to CUT_TO of them. */
+  const CUT_OVER = 200;
+  const CUT_TO = 120;
+  /*
+   * When the lines all fit, as the panel reckons it: wrapped at the characters a row of the code holds in the view's
+   * width less `side`, the column's width (1280px, its widest) less `column`, `widest` at most, each line that is added
+   * or removed taking its wrapped rows and any other row one, every row 1.5 of the code's size high, `pad` more, they fit
+   * in the box of `box` of the chat's lines or 40% of the view when that is less and `spare` lines more, and in the
+   * larger of `share` of the view and `least` lines less the card's `other` lines; the view `tall` lines high at least.
+   * The code's size is the size the user chose for it, else `code` of the chat's.
+   */
+  const FIT = Object.freeze({ box: 20, spare: 1.85, share: 0.7, least: 36, other: 19, tall: 600 / 13, pad: 14, side: 60, column: 1280 - 28,
+    widest: 932, room: 98, em: 0.6, code: 0.85 });
+  /* Characters of the scripts that take two columns. */
+  const WIDE_CHARS = /[\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]/g;
+  const isLine = (r) => !!r && (r.k === '+' || r.k === '-' || r.k === ' ');
+  const textOf = (r) => String(r && r.t != null ? r.t : '');
+  const pairsOf = (rows) => (CD && typeof CD.partners === 'function' ? CD.partners(rows) : new Map());
+  /* Whether row `i` of `rows` (pairs `pair`, partners') is a removed line long enough to be cut. */
+  const cuttable = (rows, pair, i) => !!rows[i] && rows[i].k === '-' && pair.has(i) && textOf(rows[i]).length > CUT_OVER;
+
+  /* `rows` ({ k, t }) with each removed line longer than CUT_OVER characters that has a line across from it cut to
+     CUT_TO as claude-line-cut.js cutTo cuts against that line: { rows, shortened }, `rows` a copy with those lines copied
+     and their `cut` set, or `rows` itself when none is cut. */
+  function cutRemoved(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    const pair = pairsOf(list);
+    const cut = new Map();
+    list.forEach((r, i) => {
+      if (!cuttable(list, pair, i) || !LC) return;
+      const copy = { ...r };
+      LC.cutTo([copy], () => list[pair.get(i)], CUT_TO);
+      if (copy.cut) cut.set(i, copy);
+    });
+    if (!cut.size) return { rows: list, shortened: false };
+    return { rows: list.map((r, i) => cut.get(i) || r), shortened: true };
+  }
+
+  /* Whether the lines `rows` all fit on the card uncut, in a view of measures `m` ({ width, height, chat, code }: the
+     view's size, the chat's font size and the size chosen for the code, 0 for none), as the panel works it out (FIT):
+     only for a change that has a line cutRemoved would cut, no line cut yet and LONG lines at most. */
+  function fits(rows, m) {
+    const list = Array.isArray(rows) ? rows : [];
+    const pair = pairsOf(list);
+    if (!list.some((r, i) => cuttable(list, pair, i)) || list.some((r) => r && r.cut) || list.filter(isLine).length > LONG) return false;
+    const chat = m && m.chat > 0 ? m.chat : 13;
+    const code = m && m.code > 0 ? m.code : chat * FIT.code;
+    const width = Math.min((m && m.width) - FIT.side, FIT.column, FIT.widest);
+    const per = Math.max((width - FIT.room) / (code * FIT.em), 1);
+    const rowsOf = (r) => (isLine(r) && r.k !== ' ' ? Math.ceil((textOf(r).replace(WIDE_CHARS, '..').length || 1) / per) : 1);
+    const wrapped = list.reduce((n, r) => n + rowsOf(r), 0);
+    const view = (m && m.height) || 0;
+    const room = Math.min(Math.min(view * 0.4, FIT.box * chat) + FIT.spare * chat, Math.max(view * FIT.share, FIT.least * chat) - FIT.other * chat);
+    return view >= FIT.tall * chat && wrapped * 1.5 * code + FIT.pad <= room;
+  }
+
+  /* How the card shows change `change`'s lines in a view of measures `m` (fits'): { rows, shortened, fit }, `fit` whether
+     they all fit uncut, else `rows` those of cutRemoved. */
+  function cardLines(change, m) {
+    const rows = change && Array.isArray(change.rows) ? change.rows : [];
+    const fit = fits(rows, m);
+    return fit ? { rows, shortened: false, fit } : { ...cutRemoved(rows), fit };
+  }
 
   /* ---------- the page ---------- */
 
@@ -273,7 +350,7 @@
   function paint(card, doc) {
     if (!card || !doc) return;
     let s = held.get(card);
-    if (card.classList.contains('settled')) { if (s) stop(s); return; }
+    if (card.classList.contains('settled')) { if (s) stop(s); dropLines(card); return; }
     if (!s) s = start(card, doc);
     const box = card.querySelector(':scope > .perm-diff');
     const list = box && !box.hidden ? box.querySelector(':scope > .diff-rows') : null;
@@ -290,5 +367,114 @@
     } else soon(s);
   }
 
-  return { LONG, BOX_FONT, BOX_LINE, lineKind, markLines, offsetIn, paint };
+  /* ---------- a file's long lines on the card, on the page ---------- */
+
+  const lined = new WeakMap();
+  /* Each line's text as the change drew it, before it was dressed, by its span. */
+  const asDrawn = new WeakMap();
+  const NOTE_WORDS = 'Long lines are cut here. ';
+  const OPEN_WORDS = 'Open diff';
+  function measuresOf(doc) {
+    const win = doc.defaultView;
+    const body = doc.body ? win.getComputedStyle(doc.body) : null;
+    const px = (name) => (body ? parseFloat(body.getPropertyValue(name)) || 0 : 0);
+    return { width: win.innerWidth, height: win.innerHeight, chat: px('--vscode-chat-font-size') || 13, code: px('--cc-chosen-code-size') };
+  }
+  /* Gives span `span` back its text as the change drew it, keeping a copy of that the first time. */
+  function undress(span) {
+    const was = asDrawn.get(span);
+    if (!was) { asDrawn.set(span, span.cloneNode(true)); return; }
+    const copy = was.cloneNode(true);
+    span.replaceChildren(...Array.from(copy.childNodes));
+    span.className = was.className;
+    const style = was.getAttribute('style');
+    if (style === null) span.removeAttribute('style'); else span.setAttribute('style', style);
+  }
+  /* Lays out each line of the drawn change as its call row does, its long lines cut where they are (cardLines). */
+  function dressLines(st) {
+    const out = cardLines(st.change, measuresOf(st.doc));
+    const kids = Array.from(st.list.children);
+    /* Each row drawn is a row of the change, in its order (media/chat.js drawChange). */
+    const drawn = !!LC && kids.length === out.rows.length;
+    st.fit = out.fit;
+    st.shortened = drawn && out.shortened;
+    if (drawn) {
+      const shared = LC.sharedIndent(out.rows);
+      const whole = st.list.classList.contains('whole-file');
+      kids.forEach((row, i) => {
+        const span = isLine(out.rows[i]) ? row.querySelector(':scope > .diff-text') : null;
+        if (!span) return;
+        undress(span);
+        LC.dress(st.doc, span, out.rows[i], shared, whole);
+      });
+    }
+    if (st.fit) st.box.setAttribute('data-preview', 'long lines');
+    else st.box.removeAttribute('data-preview');
+  }
+  /* The note over the box while a line is cut: its words and, while the change can be opened, Open diff. */
+  function paintNote(st) {
+    if (!st.shortened) { if (st.note) st.note.hidden = true; return; }
+    if (!st.note) {
+      st.note = st.doc.createElement('div');
+      st.note.className = 'cc-file-note cc-cut-note';
+      st.noteOpen = st.doc.createElement('button');
+      st.noteOpen.type = 'button';
+      st.noteOpen.className = 'cc-file-version cc-cut-open';
+      st.noteOpen.textContent = OPEN_WORDS;
+      st.noteOpen.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const run = st.open ? st.open() : null;
+        if (run) run();
+      });
+      st.note.append(st.doc.createTextNode(NOTE_WORDS), st.noteOpen);
+    }
+    if (st.note.nextElementSibling !== st.box) st.box.before(st.note);
+    st.note.hidden = false;
+    st.noteOpen.hidden = !(st.open && st.open());
+  }
+  function dropLines(card) {
+    const st = lined.get(card);
+    if (!st) return;
+    st.doc.defaultView.removeEventListener('resize', st.onResize);
+    if (st.note) st.note.remove();
+    if (st.box) st.box.removeAttribute('data-preview');
+    lined.delete(card);
+  }
+  /*
+   * The long lines of change `change` on file request card `card` (a page's document `o.doc`), once the change is drawn
+   * in the card's box: each line laid out and, unless all of them fit, the long removed lines cut, with the note over
+   * the box; `o.open()` gives what opens the change in a diff, or null while it cannot be opened. Called with no change,
+   * or for a card whose box shows none, the card lets go of them. Worked out again for a new drawing of the change and
+   * as the window's size changes.
+   */
+  function lines(card, change, o = {}) {
+    if (!card) return;
+    const box = card.querySelector(':scope > .perm-diff');
+    const list = change && box && !box.hidden ? box.querySelector(':scope > .diff-rows') : null;
+    let st = lined.get(card);
+    if (!list) { dropLines(card); return; }
+    if (!st) {
+      const doc = o.doc || card.ownerDocument;
+      st = { card, doc, box: null, list: null, change: null, fit: false, shortened: false, note: null, noteOpen: null, open: null };
+      st.onResize = () => {
+        if (!st.card.isConnected) { dropLines(st.card); return; }
+        if (cardLines(st.change, measuresOf(st.doc)).fit === st.fit) return;
+        dressLines(st);
+        paintNote(st);
+      };
+      doc.defaultView.addEventListener('resize', st.onResize);
+      lined.set(card, st);
+    }
+    st.open = typeof o.open === 'function' ? o.open : null;
+    const fit = cardLines(change, measuresOf(st.doc)).fit;
+    if (list !== st.list || change !== st.change || box !== st.box || fit !== st.fit) {
+      st.box = box;
+      st.list = list;
+      st.change = change;
+      dressLines(st);
+    }
+    paintNote(st);
+  }
+
+  return { LONG, BOX_FONT, BOX_LINE, CUT_OVER, CUT_TO, FIT, lineKind, markLines, offsetIn, cutRemoved, fits, cardLines, paint, lines };
 }));

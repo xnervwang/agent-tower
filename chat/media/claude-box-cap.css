@@ -22,6 +22,10 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff {
 body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff[data-long] {
   --cap: 11;
 }
+/* A change of a few lines that would be cut but all fit (claude-box-cap.js fits): 20 of the chat's lines. */
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff[data-preview="long lines"] {
+  --cap: 20;
+}
 body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff[data-full] {
   --spare: 0px;
 }
@@ -214,4 +218,43 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .b
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .box-more:hover:not(:focus-visible) {
   outline: 1px dashed var(--vscode-focusBorder);
   outline-offset: -1px;
+}
+
+/* The lines of a file's change on Claude Code's card laid out as its call row lays out its own (claude-line-cut.css,
+   claude-box-cap.js lines): the rows a line wraps onto 2 columns past its indent (--hang), a whole number of columns
+   wide and half a column more, a tab two columns; the indent the lines share and a line's indent drawn as room take
+   none; what a removed line has cut off its end in the chat's font at the meta size and the quiet ink, never broken,
+   going on a row of its own when it does not fit after the line. */
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff.cc-card > .diff-rows {
+  tab-size: 2;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff.cc-card .diff-text {
+  flex: none;
+  box-sizing: border-box;
+  width: calc(round(down, 100% - (var(--digits) + 3) * 1ch, 1ch) + .5ch);
+  padding-left: calc((var(--hang, 0) + 2) * 1ch);
+  text-indent: calc((var(--hang, 0) + 2) * -1ch);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff.cc-card > .diff-rows.whole-file .diff-text {
+  width: calc(round(down, 100% - (var(--digits) + 1.5) * 1ch, 1ch) + .5ch);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff.cc-card .diff-indent {
+  tab-size: 0;
+  white-space: pre;
+  font-size: 0;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff.cc-card .diff-text.diff-padded {
+  text-indent: -2ch;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff.cc-card .diff-cut {
+  color: var(--cc-quiet);
+  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  white-space: nowrap;
+  user-select: none;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff.cc-card .diff-cut-end {
+  display: inline-block;
+  text-indent: 0;
+  white-space: normal;
 }
