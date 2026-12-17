@@ -1712,7 +1712,9 @@ function createConversation(opts) {
         const flags = ultracodeWanted === null ? Promise.resolve() : proto.request('apply_flag_settings', { settings: { ultracode: ultracodeWanted ? true : null } }).catch(() => {});
         return flags.then(() => readApplied()).then(() => {
           emit({ type: 'options', options: conv.options() });
-          /* The first list of what it waits for, empty or with the durable timers it keeps. */
+          /* The first list of what it waits for, empty or with the durable timers it keeps, which it took up as it
+             started, before any init message. */
+          mapper.programStarted(id, cwd);
           emit(mapper.pendingNow());
           resolve();
         });

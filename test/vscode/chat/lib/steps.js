@@ -443,6 +443,7 @@ const NEEDS = {
   'cx-judge': [],
   'cx-elsewhere-idle': [],
   'claude-bypass-refused': [],
+  'claude-durable-reload': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

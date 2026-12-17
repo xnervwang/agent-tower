@@ -1509,6 +1509,16 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     out.push({ type: 'permissionMode', mode: m });
   };
 
+  /* The program of conversation `sessionId` in folder `cwd` runs: the durable prompts it takes up again from the
+     project's file, once. */
+  const seed = (cwd, sessionId) => {
+    if (seeded || !cwd || !sessionId || typeof durable !== 'function') return;
+    seeded = true;
+    let list = [];
+    try { list = durable(cwd, sessionId) || []; work.scheduled(list); } catch (_) { /* none read */ }
+    for (const j of Array.isArray(list) ? list : []) if (j && typeof j.prompt === 'string' && j.prompt) prompts.push({ kind: 'cron', prompt: j.prompt, label: promptLine(j.prompt) });
+  };
+
   const onSystem = (msg, out, at) => {
     const s = msg.subtype;
     if (s === 'init' || s === 'status') noteMode(msg.permissionMode, out);
@@ -1525,12 +1535,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (typeof msg.model === 'string') { state.model = msg.model; switched = ''; }
       if (Array.isArray(msg.tools)) state.tools = msg.tools.slice();
       if (typeof msg.cwd === 'string') state.cwd = msg.cwd;
-      if (!seeded && state.cwd && state.sessionId && typeof durable === 'function') {
-        seeded = true;
-        let list = [];
-        try { list = durable(state.cwd, state.sessionId) || []; work.scheduled(list); } catch (_) { /* none read */ }
-        for (const j of Array.isArray(list) ? list : []) if (j && typeof j.prompt === 'string' && j.prompt) prompts.push({ kind: 'cron', prompt: j.prompt, label: promptLine(j.prompt) });
-      }
+      seed(state.cwd, state.sessionId);
     } else if (s === 'task_started' || s === 'task_updated' || s === 'task_notification' || s === 'background_tasks_changed') {
       /* A command or a subagent that has run in the foreground for a few seconds becomes a task the program can move
          to the background (the conversation's runInBackground()). */
@@ -1672,6 +1677,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     watching: () => work.watching(),
     /* What stopping item `id` stops: background.js stoppable(), for stop.js. */
     stoppable: (id) => work.stoppable(id),
+    /* The program of conversation `sessionId` in folder `cwd` has started and answered initialize. It took up the
+       durable prompts of the project's file then, and holds its scheduler lock, though it says so in its init message
+       only once a turn begins (a program resumed for a page that opens the conversation, or by a conversation host
+       that starts again, may run none for a long time). The conversation sends its pending list next (pendingNow()). */
+    programStarted(sessionId, cwd) { seed(String(cwd || ''), String(sessionId || '')); },
     /* The program has exited: what ran in its process ended with it, and its prompts other than durable ones. */
     processEnded() {
       const out = [];

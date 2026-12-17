@@ -5247,6 +5247,9 @@ async function main() {
        program refuses, the mode stays, the conversation gets Claude Code's line and the program keeps running
        (lib/claude-bypass-refused.js). */
     if (!real && step('claude-bypass-refused')) await require('./lib/claude-bypass-refused').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A durable prompt a Claude Code conversation scheduled, still on the Agent map after a window reload that starts its
+       program again with no turn, in a dark and a light theme, on the stand-in claude program (lib/claude-durable-reload.js). */
+    if (!real && step('claude-durable-reload')) await require('./lib/claude-durable-reload').run({ page, call, ext, check, shot, until, reload: w.reload, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
