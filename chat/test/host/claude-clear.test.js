@@ -71,6 +71,6 @@ test('a new conversation that did not open leaves the tab as it is', async () =>
 
 test('the extension gives a Claude Code page alone its /clear, standing in for the program\'s', () => {
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(index, /if \(engine === 'claude'\) list\.push\(\{ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true \}\);/);
+  assert.match(index, /if \(engine === 'claude'\) list\.push\(\{ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true, aliases: \['reset'\] \}\);/);
   assert.match(index, /if \(name === 'clear' && conv\.engine === 'claude'\) return claudeClear\.clear\(conv, panel\);/);
 });
