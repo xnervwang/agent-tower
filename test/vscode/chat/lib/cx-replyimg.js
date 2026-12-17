@@ -99,7 +99,7 @@ async function run(t) {
     check(!!small && small.drawn && small.w === 8, "a Codex reply's local image within 8 MB is drawn", got);
     const big = got && (got[shownPath(files.big)] || got['big picture']);
     check(!!big && !big.drawn && big.text === 'The file is 8.8 MB, over the 8 MB limit for images.',
-      "in place of an 8.8 MB PNG in a Codex reply the page says it is over the 8 MB limit, as the Claude Code page does", got);
+      "in place of an 8.8 MB PNG in a Codex reply the page says it is over the 8 MB limit", got);
     const noise = got && (got[shownPath(files.noise)] || got.noise);
     check(!!noise && !noise.drawn && noise.text === 'The file is 8.6 MB, over the 8 MB limit for images.',
       'in place of 8.6 MB of bytes that are no image the page says it is over the 8 MB limit, the size judged before the contents', got);
