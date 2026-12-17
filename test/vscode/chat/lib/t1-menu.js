@@ -146,11 +146,14 @@ function kit(t) {
     trust: (folder) => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
       return { trusted: t.trusted, key: t.key, file: t.file };`, folder),
+    /* Claude Code's record is started empty when the run's home has none yet: no earlier step has trusted a folder. */
     untrust: (folder) => call(`const fs = require("fs");
       const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       const trust = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js"));
       const t = trust.folderTrust(arg);
-      const data = JSON.parse(fs.readFileSync(t.file, "utf8"));
+      let data = {};
+      try { data = JSON.parse(fs.readFileSync(t.file, "utf8")); } catch (err) { if (!err || err.code !== "ENOENT") throw err; }
+      fs.mkdirSync(require("path").dirname(t.file), { recursive: true });
       const projects = data.projects && typeof data.projects === "object" ? data.projects : {};
       projects[t.key] = { ...(projects[t.key] || {}), [trust.KEY]: false };
       fs.writeFileSync(t.file, JSON.stringify({ ...data, projects }, null, 2) + "\\n");
