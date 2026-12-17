@@ -45,7 +45,7 @@ function makeRepo(folder) {
 }
 
 /* The editor's tabs: each one's label and whether it is the active one of the active group. */
-const TABS = 'return vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t, i) => ({ label: t.label, index: i, active: t.isActive && g.isActive, web: !!(t.input && t.input.viewType) })));';
+const TABS = 'return vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t, i) => ({ label: t.label, index: i, active: t.isActive && g.isActive, web: !!(t.input && t.input.viewType), uri: t.input && t.input.uri ? String(t.input.uri) : "" })));';
 /* Closes the webview tabs after the first `keep` of them. */
 const CLOSE_AFTER = 'const web = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input && t.input.viewType); await vscode.window.tabGroups.close(web.slice(arg[0])); return true;';
 
@@ -62,8 +62,10 @@ function readRow(words) {
   if (!row) return null;
   const head = row.querySelector('.tool-head');
   const chev = row.querySelector('.chev');
-  return { chat: row.classList.contains('cx-review-chat'), chevShown: !!chev && !chev.hidden && getComputedStyle(chev).display !== 'none',
-    detail: (row.querySelector('.other-detail') || {}).textContent || '', label: head ? head.getAttribute('aria-label') || '' : '', open: row.classList.contains('open') };
+  const box = row.querySelector('.other-detail');
+  const shown = (n) => !!n && !n.hidden && n.getClientRects().length > 0;
+  return { chat: row.classList.contains('cx-review-chat'), chevShown: shown(chev), detailShown: shown(box),
+    named: /sessionId|"cwd"/.test(row.textContent), label: head ? head.getAttribute('aria-label') || '' : '', open: row.classList.contains('open') };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder } */
@@ -108,9 +110,11 @@ async function run(t) {
     const opened = await until(async () => {
       const tabs = await call(TABS).catch(() => []);
       const web = tabs.filter((x) => x.web);
-      return web.length === before.filter((x) => x.web).length + 1 && web.findIndex((x) => x.active) === web.length - 1 ? tabs : null;
+      const front = web.find((x) => x.active);
+      return web.length === before.filter((x) => x.web).length + 1 && front && !before.some((x) => x.uri === front.uri) ? tabs : null;
     }, 20000);
     check(!!opened, "the review's conversation opens in a tab of its own at once, the tab in front", { before, after: await call(TABS).catch(() => []) });
+    const reviewUri = opened ? (opened.find((x) => x.web && x.active) || {}).uri : '';
     await shot('cxro1-review-tab', { features: ['codex detached review'], part: EDITOR,
       expect: 'A second Codex tab is in front: the conversation the review runs in, opened by itself right after Review uncommitted changes was picked; its tab is the active one beside the tab /review was typed in.' });
 
@@ -121,7 +125,7 @@ async function run(t) {
       return f && (await f.evaluate(readRow, STARTED).catch(() => null)) ? f : null;
     }, 15000);
     const row = back ? await back.evaluate(readRow, STARTED) : null;
-    check(!!row && row.chat && !row.chevShown && !row.detail.trim() && row.label === 'Open the review chat',
+    check(!!row && row.chat && !row.chevShown && !row.detailShown && !row.named && row.label === 'Open the review chat',
       `the conversation /review was typed in keeps the row ${STARTED}, which opens the review's conversation, with no details of the session to show`, row);
     await shot('cxro2-review-row', { features: ['codex detached review'], part: EDITOR,
       expect: `The conversation /review was typed in, in front again: its log ends with the row "${STARTED}" and an open-in-a-tab mark at its right, with no chevron; nothing under it shows a sessionId or cwd.` });
@@ -131,10 +135,10 @@ async function run(t) {
     const again = await until(async () => {
       const tabs = (await call(TABS).catch(() => [])).filter((x) => x.web);
       const i = tabs.findIndex((x) => x.active);
-      return i >= 0 && i !== wasActive ? tabs : null;
+      return i >= 0 && i !== wasActive && (!reviewUri || tabs[i].uri === reviewUri) ? tabs : null;
     }, 10000);
     const still = back ? await back.evaluate(readRow, STARTED).catch(() => null) : null;
-    check(!!again && !!still && !still.open && !still.detail.trim(), "a click on the row brings the review's tab to the front, and opens no details", { again, still });
+    check(!!again && !!still && !still.open && !still.detailShown && !still.named, "a click on the row brings the review's tab to the front, and opens no details", { again, still });
   } finally {
     if (typeof kept === 'number') await call(CLOSE_AFTER, [kept]).catch(() => {});
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
