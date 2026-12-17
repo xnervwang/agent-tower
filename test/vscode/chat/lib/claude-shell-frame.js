@@ -88,7 +88,10 @@ function readFrame() {
       edge: ['Top', 'Right', 'Left'].map((s) => edgeOf(c, s)), bottom: edgeOf(c, 'Bottom'), bottomRadius: [c.borderBottomLeftRadius, c.borderBottomRightRadius], marginBottom: parseFloat(c.marginBottom),
       rows: rows.map((r) => ({ top: r2(r.getBoundingClientRect().top - b.top), h: r2(r.getBoundingClientRect().height), padding: getComputedStyle(r).padding, line: edgeOf(getComputedStyle(r), 'Top') })),
       line: rows[1] ? parseFloat(getComputedStyle(rows[1].querySelector('pre') || rows[1]).lineHeight) : parseFloat(getComputedStyle(rows[0].querySelector('pre')).lineHeight),
-      prePadding: rows[0] ? getComputedStyle(rows[0].querySelector('pre')).padding : '',
+      /* The command's box: its padding at the top, right and bottom, and how far in its first row starts, its padding
+         at the left and its indent together, as a wrapped command's later rows hang further in (claude-call-marks.css). */
+      pre: rows[0] && rows[0].querySelector('pre') ? (() => { const s = getComputedStyle(rows[0].querySelector('pre'));
+        return { sides: [s.paddingTop, s.paddingRight, s.paddingBottom], start: r2(parseFloat(s.paddingLeft) + parseFloat(s.textIndent)) }; })() : null,
       lastLine: last ? r2(last.bottom - b.top) : null, lines: lines.length,
       more: at(row.querySelector('.out-more:not([hidden])')), open: at(row.querySelector('.out-open:not([hidden])')),
       moreText: (row.querySelector('.out-more:not([hidden])') || {}).textContent || '',
@@ -198,7 +201,8 @@ async function run(t) {
       const hc = tag.startsWith('high-contrast');
       for (const b of v.boxes) {
         check(same(b.fill, v.want.well), `${name}: the box of "${b.command.replace(/\n/g, '\\n')}" is filled with the page's well`, { fill: b.fill, want: v.want.well });
-        check(b.rows.every((r) => r.padding === '6px') && b.prePadding === '0px 4px', `${name}: its rows are 6px in from its edge, what is in them 4px in at the sides only`, { rows: b.rows, pre: b.prePadding });
+        check(b.rows.every((r) => r.padding === '6px') && !!b.pre && b.pre.sides.join(' ') === '0px 4px 0px' && Math.abs(b.pre.start - 4) <= SLACK,
+          `${name}: its rows are 6px in from its edge, what is in them 4px in at the sides only, its first row too`, { rows: b.rows, pre: b.pre });
         check(near(b.rows[0].h, b.line + 12), `${name}: the command's row of "${b.command}" is its line and 12px`, { row: b.rows[0].h, line: b.line });
       }
       const long = v.boxes.find((b) => b.command === FRAME.long.command);
