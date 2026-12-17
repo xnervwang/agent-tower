@@ -10,8 +10,8 @@
  * its row shut; the card folded to its title, the row shows the command again held to one row, "python3 -c " alone on
  * it as the panel's words wrap it, with Show more and Open in editor under it; Show more shows all its rows and Show
  * less one again. The card
- * unfolded, the row is shut again. Declined, the command shows its four rows and Show more, its first row again
- * "python3 -c ". The width and the layout are put back.
+ * unfolded, the row is shut again. Declined, the command is held to four rows again, which it takes whole at this
+ * width, its first row again "python3 -c ". The width and the layout are put back.
  */
 const C = require('./t2-cards');
 const { widthTo } = require('./editor-room');
@@ -103,13 +103,14 @@ async function run(t) {
     const held = await until(async () => { const x = await read(); return x && x.fold === 'Collapse' && !x.open ? x : null; }, 10000, 100) || await read();
     check(!!held && held.fold === 'Collapse' && !held.open, 'the card unfolded, the row is shut again', held);
 
-    // CL5. Declined: the command shows four rows and Show more, its first row "python3 -c " as the panel wraps it.
+    // CL5. Declined: the command is held to four rows again, its first row "python3 -c " as the panel wraps it; this
+    // one takes four rows at this width, so no row is hidden and nothing is under it.
     await C.tap(f, '.permission:not(.settled) button[data-decision="deny"]');
     const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes(DONE) ? r : null; }, 30000, 200);
     check(!!ended && !ended.cards.length && !ended.errors.length, 'declined, the card goes and the turn ends with its reply, the page logging no error', ended && { cards: ended.cards.length, errors: ended.errors });
     const after = await until(async () => { const x = await read(); return x && x.open && x.rows && x.rows.length && !x.waiting ? x : null; }, 10000, 100) || await read();
-    check(!!after && after.rowsVar === '4' && after.rows.length <= 5 && after.rows[0] === 'python3 -c ' && after.buttons.includes('Show more'),
-      'the declined command shows its first four rows, "python3 -c " alone on the first, and Show more', after);
+    check(!!after && after.rowsVar === '4' && after.rows.length === 4 && after.rows[0] === 'python3 -c ' && after.rows.join('') === CMD && !after.buttons.includes('Show more'),
+      'the declined command is held to four rows again, "python3 -c " alone on the first, all of it in them with no Show more', after);
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await t.page.mouse.move(5, 5).catch(() => {});
