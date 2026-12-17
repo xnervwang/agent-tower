@@ -11,7 +11,7 @@
  *       columns in from their first; the Write's line indented 4 spaces wraps 6 columns in; each line's text a whole
  *       number of columns wide and half a column more; the unchanged line under the edit, longer than the row, on one
  *       row cut with an ellipsis; no buttons under the lines.
- *   the page 346px wide   the long lines cut, each "… N more characters" after it, on a row of its own where it does not fit, in the quiet ink, N
+ *   the page 320px wide   the long lines cut, each "… N more characters" after it, on a row of its own where it does not fit, in the quiet ink, N
  *       what was cut; under the lines "Show more" and, at the right, "Open diff" underlined in the quiet ink, the row's own
  *       Open diff not shown; a click on "… N more characters" opens the change in a diff; Show more draws the lines
  *       whole and says Show less, which cuts them again; in a light and a high contrast theme the words in the quiet ink
@@ -24,7 +24,9 @@ const common = require('./t3-replies-common');
 const { LONG, BEFORE, DONE } = require('../helper/stand-in-turns/claude-long-lines');
 
 const WIDE = 393;
-const NARROW = 346;
+/* A page on which the call row holds fewer than LONG.new.length / 5 characters a row (claude-line-cut.js LONG), so that
+   both lines of the Edit are cut, as on the panel at that width; a page some 25px wider cuts them on neither. */
+const NARROW = 320;
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
 const NEAR = 0.5;
 const near = (a, b, d = NEAR) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
@@ -176,7 +178,7 @@ async function run(t) {
     await shot('claude-long-lines-01-wrap-393', { features: ['claude-long-lines'], part: common.EDITOR,
       expect: 'A Claude Code conversation in a dark theme, its page about 393 pixels wide. The row "Edit long_line.py" open: the removed line "SUMMARY = "monthly grocery and…" in a red band over four rows, then the added "SUMMARY = "weekly…" in a green band over four rows, each row after the first starting two characters to the right of where the line\'s text starts; under them the grey comment line "# the totals below…" on a single row ending in "…". No "more characters" words and no buttons under the lines. Not: the wrapped rows starting right under the line\'s first character, or the comment wrapping onto a second row.' });
 
-    // LL2. 346px: the long lines cut, the button Show more and Open diff under them, the row's own Open diff hidden.
+    // LL2. 320px: the long lines cut, the button Show more and Open diff under them, the row's own Open diff hidden.
     got = await sizeTo(NARROW);
     check(Math.abs(got - NARROW) <= 2, `the chat's page is about ${NARROW} pixels wide`, got);
     await c.f.evaluate(bringIn, 'SUMMARY');
@@ -185,7 +187,7 @@ async function run(t) {
     for (const [l, whole, what] of [[e && e.lines[0], LONG.old, 'removed'], [e && e.lines[1], LONG.new, 'added']]) {
       const n = cutOf(l);
       check(n > 0 && whole.startsWith(l.text) && l.text.length + n === whole.length && !l.front,
-        `at 346px the ${what} line is cut, "… ${n} more characters" after what is left of it, N what was cut`, l && { text: l.text, end: l.end, whole: whole.length });
+        `at ${NARROW}px the ${what} line is cut, "… ${n} more characters" after what is left of it, N what was cut`, l && { text: l.text, end: l.end, whole: whole.length });
       check(!!l && l.rows.length >= 2 && l.rows.length <= 4 && l.end.display === 'inline-block' && l.end.color === e.quiet && l.end.cursor === 'pointer',
         `the ${what} line takes at most 3 rows and its words, in the quiet ink`, l && { rows: l.rows.length, end: l.end, quiet: e.quiet });
     }
@@ -205,14 +207,20 @@ async function run(t) {
       'the Write\'s indented line, any line of a new file, is cut the same way, Show more and Open diff under it', w && { line: wl, buttons: w.buttons, open: w.open });
     await c.f.evaluate(bringIn, 'SUMMARY');
     await away();
-    await shot('claude-long-lines-02-cut-346', { features: ['claude-long-lines'], part: common.EDITOR,
-      expect: 'The page about 346 pixels wide in a dark theme. The row "Edit long_line.py" open: the removed line "SUMMARY = "monthly grocery and household expense summary for the december" over three rows in its red band, its wrapped rows two characters in, then, smaller and grey, "… 52 more characters" after "december" or on a row of its own where it does not fit there (the number may differ by a few); the added "weekly" line the same way in green; the grey comment line on one row ending in "…"; under the lines, small and grey, "Show more" with a chevron down at the left and "Open diff" underlined at the right. Not: the long lines drawn whole, no words after them, or a second Open diff icon at the row\'s top right.' });
+    await shot('claude-long-lines-02-cut-320', { features: ['claude-long-lines'], part: common.EDITOR,
+      expect: 'The page about 320 pixels wide in a dark theme. The row "Edit long_line.py" open: the removed line "SUMMARY = "monthly grocery and household expense summary for the december" over three rows in its red band, its wrapped rows two characters in, then, smaller and grey, "… 52 more characters" after "december" or on a row of its own where it does not fit there (the number may differ by a few); the added "weekly" line the same way in green; the grey comment line on one row ending in "…"; under the lines, small and grey, "Show more" with a chevron down at the left and "Open diff" underlined at the right. Not: the long lines drawn whole, no words after them, or a second Open diff icon at the row\'s top right.' });
 
-    /* A click on the words after a cut opens the change in a diff, as a click in the panel's lines does. */
-    const tabsWas = await diffTabs();
-    await c.f.locator('[data-test-long="edit"] .diff-cut-end').first().click();
-    const opened = await until(async () => { const n = await diffTabs(); return n > tabsWas ? n : null; }, 15000, 200);
-    check(!!opened, 'a click on "… N more characters" opens the change in a diff', { before: tabsWas, after: opened || await diffTabs() });
+    /* A click on the words after a cut opens the change in a diff, as a click in the panel's lines does; with no cut
+       there is nothing to click, which the checks above have said. */
+    const words = c.f.locator('[data-test-long="edit"] .diff-cut-end');
+    if (await words.count() > 0) {
+      const tabsWas = await diffTabs();
+      await words.first().click();
+      const opened = await until(async () => { const n = await diffTabs(); return n > tabsWas ? n : null; }, 15000, 200);
+      check(!!opened, 'a click on "… N more characters" opens the change in a diff', { before: tabsWas, after: opened || await diffTabs() });
+    } else {
+      console.log(`  note  no line is cut at ${NARROW}px, so no "… N more characters" is clicked`);
+    }
     await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputTextDiff && x.input.modified.path.endsWith(arg))); return true;', `/edit-after/${path.basename(LONG.edit)}`).catch(() => {});
     /* The page shows again once the diff's tab is closed, the editor groups laid out anew: the page is sized again and
        its row found and marked again. */
@@ -244,8 +252,8 @@ async function run(t) {
       if (tag === 'high-contrast') {
         await c.f.evaluate(bringIn, 'SUMMARY');
         await away();
-        await shot('claude-long-lines-03-cut-346-hc', { features: ['claude-long-lines'], part: common.EDITOR,
-          expect: 'The page about 346 pixels wide in the high contrast theme, black with white edges. The row "Edit long_line.py": each long line over three rows, then "… N more characters" in grey after it or on a row of its own; under the lines "Show more" underlined at the left and "Open diff" underlined in white at the right. Not: the long lines drawn whole, or Open diff in grey.' });
+        await shot('claude-long-lines-03-cut-320-hc', { features: ['claude-long-lines'], part: common.EDITOR,
+          expect: 'The page about 320 pixels wide in the high contrast theme, black with white edges. The row "Edit long_line.py": each long line over three rows, then "… N more characters" in grey after it or on a row of its own; under the lines "Show more" underlined at the left and "Open diff" underlined in white at the right. Not: the long lines drawn whole, or Open diff in grey.' });
       }
     }
   } finally {
