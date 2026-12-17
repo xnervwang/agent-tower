@@ -89,9 +89,9 @@ test('without the page\'s fork, or when the engine cannot fork, no row offers it
 test('/fork is offered with words, sends them in the copy, and the rewind says the conversation alone for Claude Code and Codex', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
   assert.match(src, /list\.push\(\{ name: 'fork', description: 'Continue this session in a copy of it', icon: 'repo-forked', args: true \}\)/);
-  assert.match(src, /if \(name === 'fork'\) return forkThenSend\(entry\.id, typeof text === 'string' \? text : ''\);/);
+  assert.match(src, /if \(name === 'fork'\) return forkThenSend\(entry\.id, typeof text === 'string' \? text : '', panel\.inSidebar === true && conv\.engine !== 'codex' \? 'sidebar' : 'tab'\);/);
   const send = src.slice(src.indexOf('async function forkThenSend'), src.indexOf('function engineLabel'));
-  assert.match(send, /const f = await forkWhole\(id\);/);
+  assert.match(send, /const f = await forkWhole\(id, where\);/);
   assert.match(send, /if \(!f \|\| !f\.opened \|\| !text\) return/);
   assert.match(send, /deliverHere\(f\.id, text\);/, 'the words go to the copy as its first message');
   assert.match(send, /chat\.compose\(\{ draft: text \}\)/, 'a copy whose page is late gets them in its box');

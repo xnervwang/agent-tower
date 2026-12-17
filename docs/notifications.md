@@ -73,7 +73,7 @@ A window shows no notifications during its first 10 seconds. If a conversation i
 
 For an unread reply, you get a notification only if the turn counts as yours. Turns started by timers, such as a scheduled prompt or a Codex wake-up, don't count as yours. Neither do turns started by a message from another conversation or an event from outside the conversation.
 
-A sub-agent's report or a message it sends while running can also start a turn. That turn doesn't count as yours either.
+In Claude Code and Codex conversations, a sub-agent's report or a message it sends while running can also start a turn. That turn doesn't count as yours either.
 
 When a background task ends, Claude Code tells the agent. A turn started this way counts as yours because it continues work you asked for. You don't get a notification when background work ends more than 10 minutes after the reply.
 

@@ -10,7 +10,8 @@
      message box is as the test left it when the request comes in;
    - STATES.third and STATES.fourth at once, once the second is answered and the test has made STATES.again, the fourth
      waiting behind the third;
-   - STATES.fifth, once both are answered and the test has made STATES.last.
+   - with AskUserQuestion, STATES.question, once both are answered and the test has made STATES.ask;
+   - STATES.fifth, once the question is answered and the test has made STATES.last.
    An allowed call gives an empty result, a denied one the error the program gives a declined call; then the model
    replies STATES.done. */
 const fs = require('fs');
@@ -25,6 +26,9 @@ const STATES = Object.freeze({
   go: 'notes/card-states-go',
   again: 'notes/card-states-again',
   last: 'notes/card-states-last',
+  ask: 'notes/card-states-ask',
+  question: Object.freeze([{ question: 'Which list goes first?', header: 'Lists', multiSelect: false,
+    options: [{ label: 'Short list', description: 'The one with three rows' }, { label: 'Long list', description: 'The one with ten rows' }] }]),
   done: 'Asked to run five commands.',
 });
 /* What Claude Code answers a call the user declined. */
@@ -49,6 +53,17 @@ async function asks(ctx, command) {
   else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINE, is_error: true }] }, parent_tool_use_id: null, ...ctx.base() });
 }
 
+/* Asks STATES.question with AskUserQuestion and settles its call with the answer. */
+async function question(ctx) {
+  const id = ctx.id('toolu');
+  const input = { questions: STATES.question };
+  ctx.answer([{ type: 'tool_use', id, name: 'AskUserQuestion', input }], 'tool_use');
+  const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input, tool_use_id: id });
+  const answers = answer && answer.behavior === 'allow' && answer.updatedInput && answer.updatedInput.answers && typeof answer.updatedInput.answers === 'object' ? answer.updatedInput.answers : null;
+  if (answers) ctx.result(id, `User has answered your questions: ${Object.entries(answers).map(([q, a]) => `"${q}"="${a}"`).join(', ')}.`, { questions: STATES.question, answers });
+  else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: DECLINE, is_error: true }] }, parent_tool_use_id: null, ...ctx.base() });
+}
+
 async function play(ctx) {
   ctx.answer([{ type: 'text', text: 'I will run five commands.' }], 'tool_use');
   await asks(ctx, STATES.first);
@@ -56,6 +71,8 @@ async function play(ctx) {
   await asks(ctx, STATES.second);
   await made(path.join(ctx.cwd, STATES.again));
   await Promise.all([asks(ctx, STATES.third), asks(ctx, STATES.fourth)]);
+  await made(path.join(ctx.cwd, STATES.ask));
+  await question(ctx);
   await made(path.join(ctx.cwd, STATES.last));
   await asks(ctx, STATES.fifth);
   ctx.answer([{ type: 'text', text: STATES.done }], 'end_turn');

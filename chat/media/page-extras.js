@@ -96,5 +96,24 @@
     return `${base}. The next turn runs with ${parts.join(', ')}`;
   }
 
-  return { codeWrapTitle, codeLangName, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle };
+  /* Whether the slash menu's row `it`, picked with Enter or a click on the page of agent `agent`, runs at once though
+     its command takes words: the page's /fork, which Claude Code's panel registers as an action that forks the whole
+     session when picked, its optional prompt typed after the command instead. Codex's page has a fork menu of its own. */
+  function runsWhenPicked(it, agent) {
+    return !!it && it.page === true && it.name === 'fork' && typeof it.run === 'function' && agent !== 'Codex';
+  }
+
+  /* The "/name" a message of yours starts with when `name` is one of the commands in `lists` (the agent's and the
+     page's, each [{ name }]) and a space or the end follows it, as Claude Code's panel draws that name of a sent slash
+     command in its command font; '' for any other message. */
+  function sentCommandName(text, lists) {
+    const m = /^\/([A-Za-z][\w:.-]*)(?=\s|$)/.exec(String(text == null ? '' : text));
+    if (!m) return '';
+    const name = m[1].toLowerCase();
+    const known = (Array.isArray(lists) ? lists : []).some((list) => (Array.isArray(list) ? list : [])
+      .some((c) => c && typeof c.name === 'string' && c.name.toLowerCase() === name));
+    return known ? m[0] : '';
+  }
+
+  return { codeWrapTitle, codeLangName, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle, runsWhenPicked, sentCommandName };
 }));

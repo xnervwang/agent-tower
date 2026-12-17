@@ -198,6 +198,8 @@ function detailMode(vscode) {
 /* How a turn the busy server failed is started again when its Retry is clicked, as Codex's page starts it: a turn with
    nothing typed, that says what started it. */
 const CAPACITY_RETRY = 'capacity_retry_manual';
+/* Sign In to Claude Code or Codex (src/host/sign-in.js), which Sign in under a turn Codex refused for want of a sign-in runs. */
+const SIGN_IN = 'agentTower.chat.signIn';
 
 /* The name of a plan's tab when the plan's first line is no title of one #, as a Claude Code page's tab is named
    Claude’s Plan (src/host/plan-preview.js titleOf). */
@@ -312,6 +314,13 @@ function detailPage(part, { vscode, post = () => {}, conversation = null, planTa
       return true;
     }
     if (msg && msg.type === 'cxShowPlan') { openPlanTab(msg.text, msg.beside === true); return true; }
+    /* Sign in under a turn Codex refused for want of a sign-in: the sign-in Codex's Account & usage offers. */
+    if (msg && msg.type === 'cxSignIn') {
+      if (vscode.commands && typeof vscode.commands.executeCommand === 'function') {
+        Promise.resolve(vscode.commands.executeCommand(SIGN_IN, 'codex')).catch(() => { /* the sign-in says why */ });
+      }
+      return true;
+    }
     return typeof inner.onMessage === 'function' ? inner.onMessage.call(part, msg) : false;
   };
   part.dispose = () => {

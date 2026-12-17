@@ -616,16 +616,16 @@ function unmarkShown(s, to) {
   return out;
 }
 /* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
-   replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
-   geography after it, then the effort level as the agent gives it and `fast` when the reply came in fast mode,
-   "opus-5-5 medium fast". */
+   replies, the cost to three places below a dollar. In a Claude Code or OpenCode conversation the model as that panel
+   names it, without the claude- in front of its name or the geography after it, then the effort level as the agent
+   gives it and `fast` when the reply came in fast mode, "opus-5-5 medium fast". */
 function figuresText(f, engine) {
   const cc = engine === 'claude';
   const parts = [showsDuration(f, engine) ? fmtDuration(f.durationMs) : ''];
   if (f.contextUsed > 0 && f.contextPct != null) parts.push(`ctx ${f.contextPct}%`);
   else if (f.contextUsed > 0) parts.push(`ctx ${fmtTokens(f.contextUsed)}`);
   if (f.costUsd != null) parts.push(`cost ${cc && f.costUsd > 0 && f.costUsd < 1 ? `$${f.costUsd.toFixed(3)}` : fmtCost(f.costUsd)}`);
-  const model = cc ? String(f.model || '').replace(/ \([^)]*\)$/, '').replace(/^claude-/, '') : f.model;
+  const model = engine !== 'codex' ? String(f.model || '').replace(/ \([^)]*\)$/, '').replace(/^claude-/, '') : f.model;
   if (model) parts.push([model, f.effort, f.fast === true ? 'fast' : ''].filter(Boolean).join(' '));
   return parts.filter(Boolean).join(' · ');
 }
@@ -669,20 +669,22 @@ function rowModel(s) {
   return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
 }
 
-/* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a Claude Code page
-   they are those of a call (callFigures), kept in `rowModel` with `callFacts` while the window is not known, as Claude
-   Code Plus writes the context share, the cost and the model over each row of its panel, a row of words between two
-   calls of the turn included: the official panel draws each block of a reply as a message of its own. Elsewhere the
-   model with its effort (rowModel). */
+/* The engines whose pages write a call's figures over each row of words and thinking (rowFigures). */
+const ROW_FIGURES = new Set(['claude', 'opencode']);
+/* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a Claude Code or
+   OpenCode page they are those of a call (callFigures), kept in `rowModel` with `callFacts` while a Claude Code turn's
+   window is not known, as Claude Code Plus writes the context share, the cost and the model over each row of its panel,
+   a row of words between two calls of the turn included: the official panel draws each block of a reply as a message
+   of its own. Elsewhere the model with its effort (rowModel). */
 function rowFigures(s) {
-  if (s.engine !== 'claude') return { rowModel: rowModel(s) };
+  if (!ROW_FIGURES.has(s.engine)) return { rowModel: rowModel(s) };
   const f = callFigures(s);
   return { rowModel: f.callFigures, ...(f.callFacts ? { callFacts: f.callFacts } : {}) };
 }
 /* Row `id`, given `fields` by rowFigures(), taking the figures of the reply it came from with the calls made since the
-   last usage (case 'usage'), on a Claude Code page. */
+   last usage (case 'usage'), on a Claude Code or OpenCode page. */
 function awaitsUsage(s, id, fields) {
-  if (s.engine !== 'claude' || !s.turn) return s;
+  if (!ROW_FIGURES.has(s.engine) || !s.turn) return s;
   return { ...s, turn: { ...s.turn, sinceUsage: [...(s.turn.sinceUsage || []), id], ...(fields.callFacts ? { unwindowed: true } : {}) } };
 }
 /* The patch that gives row `id` the figures `figures` of callFigures(): a call's in its callFigures, a row of words or
@@ -873,6 +875,8 @@ const END_NOTICES = {
 /* The outcomes a toolResult may carry (src/engines/contract.js): the user declined the call, stopped it, approved a plan
    or kept the agent planning. */
 const TOOL_OUTCOMES = Object.freeze(['declined', 'interrupted', 'approved', 'kept']);
+/* What can refuse a call without asking the user, as Claude Code's engine names it (toolResult `refusedBy`). */
+const REFUSERS = Object.freeze(['rule', 'hook', 'auto_mode', 'dont_ask']);
 
 /* ---------- state helpers ---------- */
 
@@ -1200,8 +1204,11 @@ function endTurn(s, ev, at) {
     /* `cause`: the error's kind on a Claude Code or OpenCode conversation, by which its page offers Switch model or Try
        again under the error, as the Claude Code panel's new look does (chat.js P.errorWays). */
     const cause = s.engine !== 'codex' && ev.error && typeof ev.error.kind === 'string' ? { cause: ev.error.kind } : {};
+    /* A Codex turn refused for want of a sign-in (Codex's `unauthorized`) is of kind auth, under which Codex's page
+       says so and offers Sign in. */
+    const auth = !limit && !busy && s.engine === 'codex' && !!ev.error && ev.error.kind === 'auth';
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
-      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : {}), ...cause }) }).s;
+      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : auth ? { errorKind: 'auth' } : {}), ...cause }) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && STOP_ROW_ENGINES.has(s.engine))) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
@@ -2028,6 +2035,12 @@ function onOther(s, ev, at) {
   const run = ev.detail && typeof ev.detail === 'object' ? ev.detail : null;
   /* The new problems the editor reported after Claude Code changed a file (its Editor problems line): how many. */
   if (otherKind === 'ideDiagnostics' && run && Array.isArray(run.problems)) patch.problemCount = run.problems.length;
+  /* A Codex review started in a conversation of its own (reviewDelivery 'detached'): the row opens that conversation
+     (`reviewChat`, its session id) rather than showing what names it. */
+  if (otherKind === 'review' && run && typeof run.sessionId === 'string' && run.sessionId) {
+    patch.reviewChat = run.sessionId.slice(0, 200);
+    patch.detail = '';
+  }
   if (otherKind === 'localCommand' && !s.turn && run && run.command === 'model' && typeof run.args === 'string' && oneLine(run.args.trim(), 200)) {
     patch.switchedTo = oneLine(run.args.trim(), 200);
   }
@@ -2391,6 +2404,9 @@ function reduce(s, ev, now) {
         if (typeof refusal.suggestion === 'string') patch.fileRefusal.suggestion = clip(refusal.suggestion, 1000);
       }
       if (ev.inputChanged === true) patch.inputChanged = true;
+      /* What refused the call without asking the user, when the engine says (Claude Code's `refusedBy`: a hook, a rule,
+         Don't ask mode or auto mode), whose row keeps the line over the reason (media/claude-shell-box.js). */
+      if (REFUSERS.includes(ev.refusedBy)) patch.refusedBy = ev.refusedBy;
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
         const found = lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
@@ -2555,7 +2571,12 @@ function reduce(s, ev, now) {
         const r = append(s, { kind: 'compaction', turn: s.turn ? s.turn.id : null, ...patch });
         s = { ...r.s, compaction: r.id };
       }
-      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}) };
+      /* `ringReset`: a Claude Code conversation's ring stands at 0% from a finished compaction until a call counts the
+         context again, as the Claude Code panel zeroes its ring's count at a compact boundary; the counts it held then
+         (`stale`: the head's and the last call's, `callContext`), which the turn's own end may report again, do not
+         count. */
+      const reset = status === 'completed' && s.engine === 'claude' ? { ringReset: { stale: [s.contextUsed, s.callContext] } } : {};
+      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}), ...reset };
     }
 
     /* The account counts the context as it is when it answers, as a call's usage does when it comes: the head takes
@@ -2626,7 +2647,8 @@ function reduce(s, ev, now) {
          Claude Code conversation the reported window replaces the list's too: Claude Code's list says 200,000 for a model
          it knows no window of, which may have a million (reportedFirst). */
       const win = typeof ev.contextWindow === 'number' && isFinite(ev.contextWindow) && ev.contextWindow > 0 ? ev.contextWindow : 0;
-      s = { ...s, contextUsed: used, retry: null };
+      s = { ...s, contextUsed: used, retry: null, ...(typeof ev.contextUsed === 'number' ? { callContext: ev.contextUsed } : {}) };
+      if (s.ringReset && used > 0 && !s.ringReset.stale.includes(used)) s = { ...s, ringReset: null };
       const parts = usageParts(ev);
       if (parts) s = { ...s, usage: parts };
       const meter = meterOf(s.meter, ev);
@@ -2666,9 +2688,14 @@ function reduce(s, ev, now) {
         /* The calls made since the last usage came from the reply this usage is of, and take its figures, as on a
            Claude Code page do its rows of words and thinking (awaitsUsage). A cost that comes after that reply's own
            usage, the program's count read as a request was answered or the turn's result, goes on the calls of the
-           newest reply (newestCalls()). */
+           newest reply (newestCalls()); on a Claude Code page only on the newest of them, as Claude Code Plus writes
+           it on the newest row alone. */
+        const replayed = ev.replayed === true && s.engine === 'claude';
+        /* A reopened Claude Code turn's usage (`replayed`) leaves its rows with the model alone, as Claude Code Plus
+           writes only the delay and the model over the rows of a reopened conversation. */
+        if (replayed) s = { ...s, turn: { ...s.turn, sinceUsage: [] } };
         const since = s.turn.sinceUsage || [];
-        const calls = since.length ? since : cost != null ? newestCalls(s) : [];
+        const calls = since.length ? since : cost != null && !replayed ? newestCalls(s).slice(s.engine === 'claude' ? -1 : 0) : [];
         if (calls.length) {
           const figures = callFigures(s);
           for (const id of calls) s = replace(s, id, figuresPatch(s, id, figures));
@@ -2991,6 +3018,7 @@ function head(s) {
     contextText: s.contextUsed ? `${fmtTokens(s.contextUsed)}${window ? ` of ${fmtTokens(window)}` : ''} tokens` : '',
     contextBreakdown: breakdownText(s.usage, s.contextUsed),
     contextDetail: s.contextDetail || null,
+    ...(s.ringReset ? { contextReset: true } : {}),
     compactAt: s.meter ? s.meter.compactAt : null,
     compactSource: s.meter ? s.meter.compactSource : '',
     windowFrom: s.meter ? s.meter.windowFrom || null : null,

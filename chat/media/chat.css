@@ -800,14 +800,17 @@ a.relay-name:focus-visible {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
-/* The colours of the sentences the supervisor added of its own, as Claude Code Plus marks them. */
+/* The colours of the sentences the supervisor added of its own, as Claude Code Plus marks them: its highlight's words, and
+   the fill it shows, which is its highlight (24% purple) over its message's purple fill (10%, 6% in a light theme) over
+   the page, so here one fill of the page with 31.6% of that purple (18.2% in a light theme) on top of your message's
+   own fill. */
 .msg.user.supervisor, .chip.chip-sup, #pinned.supervisor {
-  --sup-own-bg: color-mix(in srgb, #a855f7 21%, var(--page-bg));
-  --sup-own-fg: #d8b4fe;
+  --sup-own-bg: color-mix(in srgb, #c084fc 31.6%, var(--page-bg));
+  --sup-own-fg: #e9d5ff;
 }
 body.vscode-light .msg.user.supervisor, body.vscode-light .chip.chip-sup, body.vscode-light #pinned.supervisor {
-  --sup-own-bg: color-mix(in srgb, #7c3aed 13%, var(--page-bg));
-  --sup-own-fg: #5b21b6;
+  --sup-own-bg: color-mix(in srgb, #7c3aed 18.2%, var(--page-bg));
+  --sup-own-fg: #4c1d95;
 }
 /* In a high contrast theme the supervisor's sentences keep a purple fill, as Claude Code Plus highlights them there; a
    high contrast light theme takes the fill and words of a light one. */
@@ -1087,10 +1090,10 @@ body[data-agent="Codex"] .tl.state-running.waiting::before, body[data-agent="Cod
   background: var(--vscode-focusBorder);
   box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--vscode-focusBorder);
 }
-/* In a Claude Code conversation it has the dot the Claude Code panel's new look gives a call that needs input: the
-   panel's waiting mark (claude-look.css --cc-waiting-mark), with a ring of the same blue 1px wide, 1.5px off the dot,
-   the page showing between. */
-body[data-agent="Claude Code"] .tl.state-running.waiting::before, body[data-agent="Claude Code"] .tool.asking::before {
+/* In a Claude Code or an OpenCode conversation it has the dot the Claude Code panel's new look gives a call that needs
+   input: the panel's waiting mark (claude-look.css --cc-waiting-mark), with a ring of the same blue 1px wide, 1.5px off
+   the dot, the page showing between. */
+body:not([data-agent="Codex"]) .tl.state-running.waiting::before, body:not([data-agent="Codex"]) .tool.asking::before {
   background: var(--cc-waiting-mark);
   box-shadow: 0 0 0 1.5px var(--at-bg), 0 0 0 2.5px var(--cc-waiting-mark);
 }
@@ -1301,8 +1304,7 @@ body.vscode-high-contrast .md table {
   line-height: 1;
   vertical-align: -1px;
 }
-/* A reply's table on Codex's page (chat.js wrapTables): the table scrolling sideways in its box, faded at a side that
-   has more. */
+/* A reply's table (chat.js wrapTables): the table scrolling sideways in its box, faded at a side that has more. */
 .md-table {
   display: flex;
   flex-direction: column;
@@ -1327,9 +1329,9 @@ body.vscode-high-contrast .md table {
 .md-table > .table-scroll.more-left.more-right {
   mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
 }
-/* On a Claude Code page the box is what has the table's edge, rounded corners and fill, as the Claude Code panel's new
-   look's data-table-box does: no wider than its table, it stays in place while the table scrolls inside it, which has
-   none of them. */
+/* On a Claude Code or OpenCode page the box is what has the table's edge, rounded corners and fill, as the Claude Code
+   panel's new look's data-table-box does: no wider than its table, it stays in place while the table scrolls inside it,
+   which has none of them. */
 body .md .md-table.boxed {
   display: block;
   box-sizing: border-box;
@@ -1453,22 +1455,22 @@ body.vscode-high-contrast .md .md-table.boxed {
 }
 
 /* Copy and Bookmark under a turn's reply, small and grey as the Claude Code panel draws them, shown whether or not the
-   pointer is on the reply on a Codex or OpenCode page (a Claude Code page's below); a Codex reply has its … and Branch
+   pointer is on the reply on a Codex page (a Claude Code or OpenCode page's below); a Codex reply has its … and Branch
    in new chat after them. */
 .reply-acts {
   display: flex;
   gap: 4px;
   margin-top: 8px;
 }
-/* On a Claude Code page they show as the Claude Code panel's new look shows them: under the last reply of the
-   conversation's last turn while no turn follows it (.last-reply, chat.js markLines), under another while the pointer
-   or the focus is on it or it is bookmarked, and else not, keeping their place. */
-body[data-agent="Claude Code"] .msg.reply > .reply-acts > .reply-act {
+/* On a Claude Code or OpenCode page they show as the Claude Code panel's new look shows them: under the last reply of
+   the conversation's last turn while no turn follows it (.last-reply, chat.js markLines), under another while the
+   pointer or the focus is on it or it is bookmarked, and else not, keeping their place. */
+body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act {
   opacity: 0;
 }
-body[data-agent="Claude Code"] .msg.reply.last-reply > .reply-acts > .reply-act,
-body[data-agent="Claude Code"] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
-body[data-agent="Claude Code"] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
+body:not([data-agent="Codex"]) .msg.reply.last-reply > .reply-acts > .reply-act,
+body:not([data-agent="Codex"]) .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
+body:not([data-agent="Codex"]) .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
   opacity: 1;
 }
 .reply-act {
@@ -2928,6 +2930,60 @@ body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit
   margin-top: 4px;
   padding: 6px 10px;
   border-left: 2px solid var(--rule);
+}
+/* On a Claude Code or OpenCode page a compaction's line is the Claude Code panel's: 8px over and under, its words in
+   the quiet ink at 12/13 of the chat's size on 18px lines, centred and balanced where they wrap, between two wavy lines
+   7px high in the strong hairline, each clipped away where it would be under 26px, 12px left before the words and 8px
+   after them. Its summary opens 20px in, after a 1px rule and 10px, at the chat's size. */
+body:not([data-agent="Codex"]) .compaction {
+  margin: 0;
+  padding: 8px 0;
+}
+body:not([data-agent="Codex"]) .compaction-line {
+  gap: 0;
+  margin: -4px 0;
+  padding: 4px 0;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 18px;
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .compaction-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  text-align: center;
+  text-wrap: balance;
+}
+/* The arrow after the words stays inside their 18px line. */
+body:not([data-agent="Codex"]) .compaction.has-summary .compaction-label::after {
+  line-height: 1;
+}
+body:not([data-agent="Codex"]) .compaction-line::before,
+body:not([data-agent="Codex"]) .compaction-line::after {
+  flex: 1 1 0;
+  height: 7px;
+  border-top: none;
+  background-color: var(--at-hairline-strong);
+  mask: url("data:image/svg+xml,%3Csvg width='14' height='7' viewBox='0 0 14 7' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 3.5 Q 3.5 0, 7 3.5 T 14 3.5' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E") left center / auto 7px round no-repeat;
+  clip-path: inset(0 max(12px, (26px - 100%) * 99) 0 0);
+}
+body:not([data-agent="Codex"]) .compaction-line::after {
+  clip-path: inset(0 0 0 max(8px, (26px - 100%) * 99));
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .compaction-line::before,
+  body:not([data-agent="Codex"]) .compaction-line::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
+body:not([data-agent="Codex"]) .compaction-summary {
+  margin-top: 0;
+  font-size: var(--vscode-chat-font-size, 13px);
+}
+body:not([data-agent="Codex"]) .compaction-summary .md {
+  margin-left: 20px;
+  padding: 6px 0 6px 10px;
+  border-left: 1px solid var(--rule);
 }
 
 /* A plan Codex proposes: a card of its Markdown under the row's time, cut at about twenty lines until Expand plan. */
@@ -5518,6 +5574,14 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty {
   background: var(--cc-tint);
   color: color-mix(in srgb, var(--cc-orange) 64%, transparent);
 }
+/* In a high contrast theme, dark or light, the Claude Code panel's stop button stays in Claude's clay with an ivory
+   mark, edge included. */
+body.vscode-high-contrast[data-agent="Claude Code"] #stop {
+  --cc-clay: #c6613f;
+  background: var(--cc-clay);
+  border-color: var(--cc-clay);
+  color: #faf9f5;
+}
 .stop-mark {
   width: 10px;
   height: 10px;
@@ -6275,6 +6339,28 @@ button.ctx-compact {
 #background[data-dot="idle"] > summary::before {
   background: var(--vscode-descriptionForeground);
   opacity: 0.4;
+}
+/* On a Claude Code page the pill is the Claude Code panel's: no fill and 6px corners until hovered, as tall as the
+   buttons beside it in the foreground's ink, and while work runs its dot is a 10px mark of three dots, the middle one
+   the largest, in the panel's green in every theme. */
+body[data-agent="Claude Code"] #background.pill {
+  height: 26px;
+  line-height: 26px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vscode-foreground);
+}
+body[data-agent="Claude Code"] #background.pill:hover {
+  background: var(--pill-hover);
+}
+body[data-agent="Claude Code"] #background[data-dot="working"] > summary::before {
+  width: 10px;
+  height: 10px;
+  vertical-align: -1px;
+  border-radius: 0;
+  background: #22c55e;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='1.2' cy='5' r='1.1'/%3E%3Ccircle cx='5' cy='5' r='2.1'/%3E%3Ccircle cx='8.8' cy='5' r='1.1'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='1.2' cy='5' r='1.1'/%3E%3Ccircle cx='5' cy='5' r='2.1'/%3E%3Ccircle cx='8.8' cy='5' r='1.1'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 #background > .bg-list {
   --edge: var(--vscode-inlineChatInput-border, var(--vscode-input-border, var(--vscode-widget-border, #7f7f7f66)));
@@ -7628,6 +7714,22 @@ button.fork.msg-actions.open {
   display: inline-block;
   max-width: 100%;
 }
+/* Claude Code Plus keeps each "·" with the part before it, so that a wrapped line never begins with one: on a Claude
+   Code or OpenCode page the figures break only at a break that shows nothing after each "·", as a thinking row's do. */
+body:not([data-agent="Codex"]) .meta > .call-figures {
+  white-space: nowrap;
+}
+body:not([data-agent="Codex"]) .meta > .call-figures::before,
+body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig, .dur) {
+  white-space: normal;
+}
+body:not([data-agent="Codex"]):not([data-off~="timestamps"]) .meta > .elapsed + .call-figures::before {
+  content: '\00a0\00b7\00a0\200b';
+}
+body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::after {
+  content: '\200b';
+  white-space: normal;
+}
 /* Under a reply the time takes a line of its own, so neither the reply's last words nor its headings, tables and
    lists wrap around it. */
 .tl > .meta.with-figures {
@@ -8794,35 +8896,34 @@ body .tl[data-steps="last"]::after {
   bottom: auto;
   height: calc(var(--dot-mid) - 7px);
 }
-/* On a Claude Code page the dot of a call and of an answered question is level with the row's name, as the Claude Code
-   panel's new look puts a row's dot on the middle of the row's first line: under the line of the row's time and figures
-   that Claude Code Plus writes over the name, however high the fonts make that line or however many lines it takes,
-   and on the first line where the settings leave it nothing to show. The row's own name is the anchor the dot is
+/* On a Claude Code or OpenCode page the dot of a call and of an answered question is level with the row's name, as the
+   Claude Code panel's new look puts a row's dot on the middle of the row's first line: under the line of the row's
+   time and figures written over the name, however high the fonts make that line or however many lines it takes, and
+   on the first line where the settings leave it nothing to show. The row's own name is the anchor the dot is
    placed by (anchor-scope keeps each row to its own), and the line down the rows by it, 7px clear of the dot's middle
    on either side; on a step between two others the part under the dot is drawn by the time line's box, the row's
    other box, which a gradient cannot do, since a gradient's stops cannot be placed by an anchor. */
 @supports (anchor-scope: all) {
-  body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl {
+  body:not([data-agent="Codex"]) :is(.tool:not(.subagent), .question.settled).tl {
     anchor-scope: --cc-row-name;
   }
-  body[data-agent="Claude Code"] .tool.tl:not(.subagent) > .tool-head .tool-name,
-  body[data-agent="Claude Code"] .question.settled.tl > .perm-title > .perm-label {
+  body:not([data-agent="Codex"]) :is(.tool.tl:not(.subagent) > .tool-head .tool-name, .question.settled.tl > .perm-title > .perm-label) {
     anchor-name: --cc-row-name;
   }
 }
-body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl::before {
+body:not([data-agent="Codex"]) :is(.tool:not(.subagent), .question.settled).tl::before {
   top: calc(anchor(--cc-row-name center, 14.5px) - 3.5px);
 }
-body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl[data-steps="first"]::after {
+body:not([data-agent="Codex"]) :is(.tool:not(.subagent), .question.settled).tl[data-steps="first"]::after {
   top: calc(anchor(--cc-row-name center, 14.5px) + 7px);
 }
-body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl:is([data-steps="mid"], [data-steps="last"])::after {
+body:not([data-agent="Codex"]) :is(.tool:not(.subagent), .question.settled).tl:is([data-steps="mid"], [data-steps="last"])::after {
   top: 0;
   bottom: calc(anchor(--cc-row-name center, calc(100% - 14.5px)) + 7px);
   height: auto;
   background: var(--line);
 }
-body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl[data-steps="mid"] > .meta::after {
+body:not([data-agent="Codex"]) :is(.tool:not(.subagent), .question.settled).tl[data-steps="mid"] > .meta::after {
   content: '';
   position: absolute;
   left: 6px;
@@ -8893,9 +8994,10 @@ body .msg.reply.tl > .reply-acts {
     height: auto;
     margin: 0;
   }
-  /* On a Claude Code page a row of words' line has the context share and the cost before the model (view-model
-     rowFigures) and may wrap there: its lines are as far apart as a call's, as Claude Code Plus spaces its stamp's. */
-  body[data-agent="Claude Code"] .msg.reply.tl > .meta:not(.with-figures) {
+  /* On a Claude Code or OpenCode page a row of words' line has the context share and the cost before the model
+     (view-model rowFigures) and may wrap there: its lines are as far apart as a call's, as Claude Code Plus spaces its
+     stamp's. */
+  body:is([data-agent="Claude Code"], [data-agent="OpenCode"]) .msg.reply.tl > .meta:not(.with-figures) {
     line-height: 16px;
   }
 }

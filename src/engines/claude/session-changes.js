@@ -118,8 +118,14 @@ function createSessionChanges(opts) {
   /* Keeps candidate `b` for `file` when it is earlier than the one kept: a checkpoint before any other record, and of
      two checkpoints the lower version, but a Write that created the file before a checkpoint past the first version
      (madeBefore); of two other records the earlier, and of two as early the one with the text. */
+  /* The plan a conversation writes in plan mode, <Claude Code folder>/plans/<name>.md, is not one of its changes: Claude
+     Code's panel leaves it out of the session's changes. */
+  const isPlanFile = (file) => {
+    const dir = configDir ? configDir() : '';
+    return !!dir && path.extname(file) === '.md' && path.dirname(file) === path.join(dir, 'plans');
+  };
   const offer = (file, b) => {
-    if (!file) return;
+    if (!file || isPlanFile(file)) return;
     const had = known.get(file);
     if (!had) { if (known.size < MAX_FILES) known.set(file, b); return; }
     if (isCheckpoint(had) || isCheckpoint(b)) {

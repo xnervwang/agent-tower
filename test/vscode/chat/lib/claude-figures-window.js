@@ -37,8 +37,8 @@ const PROFILE = 'claude-figures-window';
 function readLines() {
   const rows = [...document.querySelectorAll('#log .tool.tl')].filter((r) => ((r.querySelector(':scope > .tool-head .tool-name') || {}).textContent || '') === 'Read');
   const row = rows[rows.length - 1];
-  const figs = row && row.querySelector(':scope > .meta > .call-figures');
-  const time = row && row.querySelector(':scope > .meta > .time');
+  const figs = row && row.querySelector(':scope > .meta .call-figures');
+  const time = row && row.querySelector(':scope > .meta .time');
   const replies = [...document.querySelectorAll('#log .meta.with-figures .figures')];
   const reply = replies[replies.length - 1];
   const probe = (prop, value) => { const p = document.createElement('span'); p.style[prop] = value; row.append(p); const v = getComputedStyle(p)[prop]; p.remove(); return v; };
@@ -119,8 +119,8 @@ async function run(t) {
     const one = await lines();
     check(one.call === 'ctx 2% · stand-in-1', "the first turn's Read: \"ctx 2% · stand-in-1\", 21,146 tokens of the model's million and the model without the [1m] mark", one.call);
     check(one.reply === 'ctx 2% · cost $0.010 · stand-in-1', "the first reply's line (a turn under a second has no duration): \"ctx 2% · cost $0.010 · stand-in-1\"", one.reply);
-    check(/Model: claude\/claude-stand-in-1\[1m\]/.test(one.replyTitle) && /Context: 21,146 tokens of 1,000,000/.test(one.replyTitle),
-      "the reply's hover names the model as the engine gives it, with the mark, and the context of the million", one.replyTitle);
+    check(/Model: claude-stand-in-1(\n|$)/.test(one.replyTitle) && !/\[1m\]/.test(one.replyTitle) && /Context: 21,146 tokens of 1,000,000/.test(one.replyTitle),
+      "the reply's hover names the model as its line does, without the engine's provider and [1m] mark, and the context of the million", one.replyTitle);
 
     const after = await account(6);
     check(!!after, "after the turn the program's account counts its 24,000 tokens in the lowered 400,000 alone: the ring says 6%", after || await ringName());

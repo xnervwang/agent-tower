@@ -24,7 +24,7 @@ const L = require(path.join(ROOT, 'media', 'claude-out-lines.js'));
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-fold.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const FIND = fs.readFileSync(path.join(ROOT, 'media', 'claude-find.js'), 'utf8');
-const BOX = 'body[data-agent="Claude Code"] .tool-out.out-lined';
+const BOX = 'body:not([data-agent="Codex"]) .tool-out.out-lined';
 
 /* An output of `n` lines, "line 1" to "line n". */
 const out = (n, at1 = 1) => Array.from({ length: n }, (_, i) => `line ${i + at1}`).join('\n');
@@ -125,7 +125,7 @@ test('the foot is 3px under the lines, a row and a half of the row\'s font high,
 test('the count under the pointer takes the text colour and no fill, in high contrast a dashed line inside it', () => {
   const rules = rulesOf(CSS);
   assert.equal(of(rules, `${BOX} .out-more:hover`).background, 'transparent');
-  const hc = of(rules, 'body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-more:hover:not(:focus-visible)');
+  const hc = of(rules, 'body:not([data-agent="Codex"]).vscode-high-contrast .tool-out.out-lined .out-more:hover:not(:focus-visible)');
   assert.equal(hc.outline, '1px dashed var(--vscode-focusBorder)');
   assert.equal(hc['outline-offset'], '-1px');
 });
@@ -162,7 +162,7 @@ test('a Claude Code page draws a PowerShell call\'s output as a command\'s, with
   assert.match(body, /const ps = AGENT === 'Claude Code' && it\.name === 'PowerShell';/);
   assert.match(body, /const shell = P\.isShell\(it\.name\) \|\| ps;/);
   assert.match(body, /CF\.foldOf\(command, text, ps\)/);
-  assert.match(body, /ps: ps \? CF\.linesOf\(result\) : undefined/);
+  assert.match(body, /\.\.\.\(ps \? \{ ps: CF\.linesOf\(result\) \} : \{\}\)/);
 });
 
 /* ---------- a press of the count ---------- */

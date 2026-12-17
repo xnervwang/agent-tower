@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A Codex page's message box and messages where they follow the official panels: the suggestion of Approve for me in
- * the message box's place (media/codex-composer.js), a long paste left in the box as on the other pages (media/chat.js),
+ * the message box's place (media/codex-composer.js), a long paste that goes as a card over the box (media/chat.js),
  * and a plugin or app mention that goes with a message as words only, not as a file (src/engines/codex/mapper.js).
  */
 const test = require('node:test');
@@ -164,12 +164,12 @@ test('the card is laid out as the official one: a border like the message box\'s
   assert.match(rule('.cx-nudge-card .cx-nudge-actions'), /justify-content: flex-end;/);
 });
 
-test('a long paste stays in the message box on a Codex page, as on the other pages', () => {
+test('a long paste on a Codex page goes to the Codex part first, which draws its card over the box', () => {
   const handler = /input\.addEventListener\('paste', \(e\) => \{([\s\S]*?)\n {2}\}\);/.exec(PAGE);
   assert.ok(handler, 'the page\'s paste handler');
-  assert.doesNotMatch(handler[1], /\bCM\b/, 'it hands no paste to the Codex part');
-  assert.doesNotMatch(PAGE, /CM\.pasteChips\(\)/, 'the box draws no Codex paste card');
-  assert.doesNotMatch(PAGE, /'pastedFile'/, 'and waits for no pasted file');
+  assert.match(handler[1], /^\s*if \(CM && CM\.onPaste\(e\)\) return;/, 'the Codex part sees the paste first');
+  assert.match(PAGE, /\.\.\.\(CM \? CM\.pasteChips\(\) : \[\]\)\);/, 'the box draws the Codex paste card');
+  assert.match(PAGE, /\} else if \(m\.type === 'pastedFile'\) \{\n\s*if \(CM\) CM\.pasteAnswered\(m\);/, 'and takes the written file');
 });
 
 test('a plugin or app mention goes with a message as what its words name, no file; a skill is still a file', () => {

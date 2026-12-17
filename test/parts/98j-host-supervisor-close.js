@@ -37,6 +37,23 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([closed.outcome, calls, !!has, has && has.attached], ['closed', [['window', 'close', SID]], true, 0],
     'confirmed, the window that shows it closes its tab, and the host keeps the conversation running: it neither aborts nor lets go of it');
 
+  {
+    /* A tab restored with its window and not looked at yet: the host has no record of it, and the window closes it. */
+    const seen = [];
+    const answers = { closed: { outcome: 'closed', reason: '' }, none: { outcome: 'noWindow', reason: 'no VS Code window connected to the conversation host could do it' } };
+    let answer = answers.closed;
+    const bare = { ...api, record: () => null, windowAction: async (name, args, opts) => { seen.push([name, args.sessionId, args.confirmed, opts && opts.key]); return answer; } };
+    const hs2 = createHostSupervisors(bare, { checks: { confirm: async () => true, forget() {} }, engines: ['claude'], shared: tmp('host-sup-close-restored'), passMs: 1e9 });
+    const restored = await hs2.requests.close(SID, false);
+    eq([restored, seen], [{ outcome: 'closed', reason: '' }, [['close', SID, true, undefined]]],
+      'a tab the host has no record of, as one restored with the window and not looked at yet, is closed by the window that has it');
+    answer = answers.none;
+    const nowhere = await hs2.requests.close(SID, false);
+    eq([nowhere.outcome, nowhere.reason], ['notShown', 'no VS Code window on this machine has a tab of it open'],
+      'with no window that has its tab, the reason says so rather than where the conversation runs');
+    hs2.dispose();
+  }
+
   calls.length = 0;
   const back = await resume(SID, 'Go on with the tests.');
   eq([back.outcome, back.opened, calls.map((c) => c.slice(0, 2))], ['opened', true, [['window', 'openHere'], ['deliver', `claude:${SID}`]]],

@@ -126,7 +126,7 @@ test('the extension saves the image the view shows where the user picks, checked
   }
 });
 
-test('an image a page cannot show says why on every agent\'s page, a Codex page\'s too; a Codex page reads images up to 32 MB', async () => {
+test('an image a page cannot show says why on every agent\'s page, a Codex page\'s too; a reply\'s image is read up to 8 MB on a Codex page too', async () => {
   assert.match(PAGE, /else img\.replaceWith\(imageNote\(src, got\.reason\)\);/);
   assert.ok(!CSS.includes('.image-blank'), 'no grey block');
   const { MAX_BYTES, CODEX_MAX_BYTES, loadImage } = require('../../src/host/reply-images');
@@ -138,7 +138,7 @@ test('an image a page cannot show says why on every agent\'s page, a Codex page\
     const png = Buffer.from(PNG.split(',')[1], 'base64');
     fs.writeFileSync(big, Buffer.concat([png, Buffer.alloc(MAX_BYTES + 1024)]));
     assert.match((await loadImage(big)).reason, /over the 8 MB limit for images/);
-    assert.equal((await loadImage(big, { maxBytes: CODEX_MAX_BYTES })).ok, true, 'a 9 MB image on a Codex page');
+    assert.equal((await loadImage(big, { maxBytes: CODEX_MAX_BYTES })).ok, true, 'a 9 MB picture you sent on a Codex page');
     assert.match((await loadImage(big, { maxBytes: 1e12 })).reason || 'shown', /shown/, 'no more than the Codex limit');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   const vscode = createFakeVscode();
@@ -151,6 +151,6 @@ test('an image a page cannot show says why on every agent\'s page, a Codex page\
     panel.fromPage({ type: 'ready' });
     panel.fromPage({ type: 'image', id: 'img1', src: '/w/a.png' });
     await until(() => asked.length > 0);
-    assert.deepEqual(asked, [['/w/a.png', { maxBytes: CODEX_MAX_BYTES }]]);
+    assert.deepEqual(asked, [['/w/a.png', {}]]);
   } finally { chat.dispose(); }
 });

@@ -380,7 +380,8 @@
    * it), a <wbr>, and its arrows and flags kept on one row unless it is a line of `prose` or of right-to-left text
    * (breaksOf, joinsOf; neither while laid out for a screen reader, nor without `longest`); for a line cut, "… "
    * before it for what was cut off its start (span.diff-cut) and the end words after it (span.diff-cut.diff-cut-end).
-   * `bare`: only the cut and its words, for a box that draws its lines' indent as it is.
+   * `bare`: only the cut and its words, and where `longest` is given its long words' breaks and arrows, for a box that
+   * draws its lines' indent as it is.
    */
   function dress(doc, span, row, shared = '', whole = false, { longest = null, prose = false, bare = false } = {}) {
     if (!span || !row) return;
@@ -393,12 +394,22 @@
       e.textContent = words;
       return e;
     };
+    const spoken = !!(doc.body && doc.body.classList && doc.body.classList.contains('vscode-using-screen-reader'));
+    /* Where long words break and arrows stay whole, for `longest` characters a row (none on an unchanged line of an
+       edit, nor for a screen reader), the line's text from `skip` on. */
+    const breaks = (skip, shared) => {
+      if (longest == null || spoken || (row.k === ' ' && !whole)) return;
+      const joins = prose || RTL.test(text) ? [] : joinsOf(text, longest, sharedOf(row, shared));
+      for (const j of joins) keepWhole(doc, span, j.at, j.end);
+      const at = new Set([...breaksOf(text, longest), ...joins.filter((j) => j.before).map((j) => j.at)]);
+      for (const p of at) if (p > skip && p < text.length) breakAt(doc, span, p);
+    };
     if (bare) {
+      breaks(0, '');
       if (c && c[0] > 0) span.insertBefore(mark('diff-cut', '… '), span.firstChild);
       if (c && c[1] > 0) span.appendChild(mark('diff-cut diff-cut-end', endWords(c)));
       return;
     }
-    const spoken = !!(doc.body && doc.body.classList && doc.body.classList.contains('vscode-using-screen-reader'));
     const { skip, hang, padded } = indentOf(row, shared, { whole, changedAt: changedAtOf(span), spoken });
     span.style.setProperty('--hang', String(hang));
     if (skip > 0) {
@@ -406,12 +417,7 @@
       span.insertBefore(mark('diff-indent', text.slice(0, skip)), span.firstChild);
     }
     if (padded) span.className = `${span.className} diff-padded`.trim();
-    if (longest != null && !spoken && !(row.k === ' ' && !whole)) {
-      const joins = prose || RTL.test(text) ? [] : joinsOf(text, longest, sharedOf(row, shared));
-      for (const j of joins) keepWhole(doc, span, j.at, j.end);
-      const at = new Set([...breaksOf(text, longest), ...joins.filter((j) => j.before).map((j) => j.at)]);
-      for (const p of at) if (p > skip && p < text.length) breakAt(doc, span, p);
-    }
+    breaks(skip, shared);
     if (!c) return;
     if (c[0] > 0) span.insertBefore(mark('diff-cut', '… '), span.firstChild);
     if (c[1] > 0) span.appendChild(mark('diff-cut diff-cut-end', endWords(c)));

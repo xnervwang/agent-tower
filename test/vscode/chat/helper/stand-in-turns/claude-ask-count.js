@@ -5,8 +5,8 @@
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-ask-count]`, for the window test of
    the question card's answered count (lib/claude-ask-count.js): the model asks the two questions of ASK.questions with
-   AskUserQuestion, waits for the answers and ends the turn with ASK.done, or with ASK.refused when the card is
-   cancelled. */
+   AskUserQuestion, waits for the answers and ends the turn with ASK.done; when the card is cancelled, the turn stops
+   there if the refusal says to interrupt it, and ends with ASK.refused if it does not. */
 const ASK = Object.freeze({
   questions: [
     { question: 'Which drink?', header: 'Drink', multiSelect: false, options: [{ label: 'Tea', description: 'Hot leaf tea' }, { label: 'Coffee', description: 'Brewed coffee' }] },
@@ -29,6 +29,13 @@ async function play(ctx) {
   } else {
     ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
+  }
+  /* Told to stop the turn with the refusal, as the page tells it when the card is cancelled, it stops as claude does:
+     the interrupted line and an aborted end, no reply after it. */
+  if (!answers && answer && answer.interrupt) {
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: '[Request interrupted by user for tool use]' }] }, parent_tool_use_id: null, ...ctx.base() });
+    ctx.end('', { subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted_tools' });
+    return;
   }
   const last = answers ? ASK.done : ASK.refused;
   ctx.answer([{ type: 'text', text: last }], 'end_turn');

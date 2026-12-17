@@ -26,6 +26,17 @@ const messages = require('../messages');
 const { privateDir } = require('../files');
 
 const POLL_MS = 2000;
+
+/*
+ * The conversations src/messages.js lists from rows of the host's session table (module-api.js sessions()): `open`
+ * while a window shows one (`shown`), `background` while the host runs one that no window shows, which a message
+ * still reaches, and `unstarted` for a Codex conversation that has had no message yet, which takes none.
+ */
+function indexOf(rows) {
+  return (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r === 'object').map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId,
+    title: r.title, label: r.label, open: !!r.shown, background: !!r.open && !r.shown, unstarted: r.unstarted === true, running: !!r.running,
+    lastActiveAt: Number(r.lastActiveAt) || 0, lastUserAt: Number(r.lastUserAt) || 0 }));
+}
 const SWEEP_MS = 60000;
 const STOP_WAIT_MS = 30000;
 
@@ -45,8 +56,7 @@ function createHostMessages(api, { checks, home, log = () => {}, now = Date.now,
   const index = () => {
     let rows = [];
     try { rows = api.sessions() || []; } catch (_) { rows = []; }
-    return rows.map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId, title: r.title, label: r.label, open: !!r.open, running: !!r.running,
-      lastActiveAt: Number(r.lastActiveAt) || 0, lastUserAt: Number(r.lastUserAt) || 0 }));
+    return indexOf(rows);
   };
   const opts = {
     home,
@@ -125,4 +135,4 @@ function createHostMessages(api, { checks, home, log = () => {}, now = Date.now,
   };
 }
 
-module.exports = { createHostMessages, POLL_MS, SWEEP_MS };
+module.exports = { createHostMessages, indexOf, POLL_MS, SWEEP_MS };

@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * A file's row on a Claude Code page whose folder is written whole from the root, as the Claude Code panel's new look lays
+ * A file's row on a Claude Code or OpenCode page whose folder is written whole from the root, as the Claude Code panel's new look lays
  * it out (media/claude-whole-folder.css): the folder after the file's name on the same line while it fits there with the
  * room its first line keeps at its end, else from the next line; the row's words at its right at the end of the folder's
  * first line, taking no room in the row; that room (--status-room) worked out as the panel works it out
- * (media/claude-status-room.js, wired in media/chat.js). An OpenCode page and a Codex page keep their rows.
+ * (media/claude-status-room.js, wired in media/chat.js). A Codex page keeps its rows.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -37,7 +37,7 @@ const FILE_ROW = rulesOf(read('tool-file-row.css'));
 const LOOK = rulesOf(read('claude-row-look.css'));
 const EFAIL = rulesOf(read('claude-edit-failure.css'));
 
-const CC = 'body[data-agent="Claude Code"]';
+const CC = 'body:not([data-agent="Codex"])';
 const WHOLE = '.tool-dir[data-whole]:not([hidden])';
 const ICON = 'clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)';
 
@@ -83,6 +83,18 @@ test('any other words keep 6em, or their width and 4px where that is more', () =
   assert.equal(SR.roomOf({ tool: 'Read', words: 'Declined', em: 3.73, pill: true }), 'max(6em, 3.73em + 1em + 4px)');
 });
 
+test('an OpenCode row, whose tool names are in lower case, keeps the room a Claude Code row of the same tool keeps', () => {
+  assert.equal(SR.roomOf({ tool: 'read', words: 'lines 1-5', em: 4.28 }), SR.roomOf({ tool: 'Read', words: 'lines 1-5', em: 4.28 }));
+  for (const tool of ['edit', 'write']) {
+    const o = { words: '+1 −1', em: 3.27, said: 3.27, arrow: true };
+    assert.equal(SR.roomOf({ tool, ...o }), SR.roomOf({ tool: tool === 'edit' ? 'Edit' : 'Write', ...o }), tool);
+  }
+  const r = row({ words: '+3' });
+  SR.paint(r, { name: 'edit', state: 'done' }, measure);
+  SR.paint(r, { name: 'edit', state: 'done' }, () => 1);
+  assert.equal(r.props['--status-room'], SR.roomOf({ tool: 'Edit', words: '+3', em: measure('+3'), said: measure('+3') }), 'the widest its words have been, as a change keeps it');
+});
+
 test('the page writes the room on the head of a row whose folder is whole and whose state has words, and takes it back', () => {
   const r = row({ words: 'lines 1-5', classes: ['read-lines'] });
   SR.paint(r, { name: 'Read', state: 'done' }, measure);
@@ -118,13 +130,13 @@ test('the canvas measures words at 11px in their font, each figure a nought, in 
   assert.deepEqual(asked, ['11px Fira Sans, sans-serif', 'lines 00-000']);
 });
 
-test('on a Claude Code page a whole folder follows the name while it fits, at most 1px short of the row, as the panel\'s', () => {
+test('on a Claude Code or OpenCode page a whole folder follows the name while it fits, at most 1px short of the row, as the panel\'s', () => {
   const sel = `${CC} .tool-head > ${WHOLE}`;
   assert.deepEqual(of(SHEET, sel), { order: '0', flex: '1000 1 auto', 'max-width': 'calc(100% - 1px)', 'anchor-name': '--whole-folder' });
   const shared = 'body:not([data-agent="Codex"]) .tool-head > .tool-dir[data-whole]:not([hidden])';
-  assert.equal(of(FILE_ROW, shared).order, '9', 'the shared sheet keeps its own rule for an OpenCode page');
+  assert.equal(of(FILE_ROW, shared).order, '9', 'the shared sheet keeps its own rule, which a page without anchor-scope keeps');
   assert.ok(compare(specificity(sel), specificity(shared)) >= 0 && at('claude-whole-folder.css') > at('tool-file-row.css'), 'and this one wins over it');
-  assert.match(BLOCK, /@supports \(flex-basis: calc-size\(max-content, size\)\) \{\n {4}body\[data-agent="Claude Code"\] \.tool-head:has\(> \.tool-dir\[data-whole\]:not\(\[hidden\]\)\) > \.tool-lead \{\n {6}flex-basis: calc-size\(max-content, max\(size, \(size - 100% \+ 6em\) \* 999\)\);/,
+  assert.match(BLOCK, /@supports \(flex-basis: calc-size\(max-content, size\)\) \{\n {4}body:not\(\[data-agent="Codex"\]\) \.tool-head:has\(> \.tool-dir\[data-whole\]:not\(\[hidden\]\)\) > \.tool-lead \{\n {6}flex-basis: calc-size\(max-content, max\(size, \(size - 100% \+ 6em\) \* 999\)\);/,
     'within 6em of filling the row, the name takes the row');
 });
 
@@ -146,7 +158,7 @@ test('the row\'s words stand at the end of the folder\'s first line, as wide as 
 test('an arrow in the row\'s flow after those words keeps its place after them and takes no room; the words stand in by it', () => {
   const counts = `${CC} .tool-head:has(> ${WHOLE}):has(> .tool-state > :is(.n-add, .n-del)) > .chev:not([hidden])`;
   const failed = `${CC} .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> ${WHOLE}):has(> .tool-state.ef-word) > .chev:not([hidden])`;
-  for (const s of [counts, failed]) assert.deepEqual(of(SHEET, s), { margin: '0 -2px 0 -16px' });
+  for (const s of [counts, failed]) assert.deepEqual(of(SHEET, s), { margin: '0 0 0 -18px' });
   const lookCounts = 'body:not([data-agent="Codex"]) .tool-head:has(> .tool-state > :is(.n-add, .n-del)) > .chev';
   const lookFailed = 'body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev';
   assert.equal(of(LOOK, lookCounts).margin, '0 -2px 0 -3px', 'the row look\'s arrow 3px after the words, 2px past the column');
@@ -154,12 +166,12 @@ test('an arrow in the row\'s flow after those words keeps its place after them a
      for the arrow to win over. */
   assert.equal(of(EFAIL, lookFailed).margin, undefined);
   assert.ok(compare(specificity(counts), specificity(lookCounts)) > 0);
-  /* The arrow's box: 6px of the row's gap and its -16px margin put its left 10px before the folder's right edge, its 12px
-     and -2px its right edge 2px past it with no room taken; the words' 13px margin leaves 3px between them. */
-  assert.equal(6 - 16 + 12 - 2, 0);
+  /* The arrow's box: 6px of the row's gap and its -18px margin put its left 12px before the folder's right edge, its 12px
+     its right edge at it with no room taken, as the panel's; the words' 15px margin leaves 3px between them. */
+  assert.equal(6 - 18 + 12, 0);
   const wordsCounts = `${CC} .tool-head:has(> ${WHOLE}):has(> .chev:not([hidden])) > .tool-state:not(.ended-fold):has(> :is(.n-add, .n-del))`;
   const wordsFailed = `${CC} .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> ${WHOLE}):has(> .chev:not([hidden])) > .tool-state.ef-word`;
-  for (const s of [wordsCounts, wordsFailed]) assert.deepEqual(of(SHEET, s), { 'margin-right': '13px' });
+  for (const s of [wordsCounts, wordsFailed]) assert.deepEqual(of(SHEET, s), { 'margin-right': '15px' });
 });
 
 test('the folder\'s anchor is kept to its row with the names the row look keeps there, and nothing applies where it cannot be', () => {
@@ -169,19 +181,19 @@ test('the folder\'s anchor is kept to its row with the names the row look keeps 
   const mine = of(SHEET, `${CC} .tool-head`)['anchor-scope'];
   const list = (v) => String(v || '').split(',').map((n) => n.trim()).filter(Boolean).sort();
   assert.ok(list(theirs).length > 0, 'the row look keeps names to the row');
-  assert.deepEqual(list(mine), [...list(theirs), '--whole-folder'].sort(), 'this list, which replaces the row look\'s on a Claude Code page, keeps all of them and the folder\'s');
+  assert.deepEqual(list(mine), [...list(theirs), '--whole-folder'].sort(), 'this list, which replaces the row look\'s on a Claude Code or OpenCode page, keeps all of them and the folder\'s');
   assert.ok(compare(specificity(`${CC} .tool-head`), specificity(look)) >= 0 && at('claude-whole-folder.css') > at('claude-row-look.css'));
 });
 
-test('every rule is for a Claude Code page only, with no sibling selector', () => {
+test('every rule is for a Claude Code or OpenCode page only, with no sibling selector', () => {
   for (const r of SHEET) {
     assert.ok(r.selector.startsWith(CC), r.selector);
     assert.doesNotMatch(r.selector, /[+~]/, r.selector);
   }
 });
 
-test('the page paints the room on a Claude Code page only, once the row\'s words are written and the fold has painted them', () => {
-  assert.match(PAGE, /const SRM = AGENT === 'Claude Code' && window\.ClaudeStatusRoom \? window\.ClaudeStatusRoom : null;/);
+test('the page paints the room on a Claude Code or OpenCode page only, once the row\'s words are written and the fold has painted them', () => {
+  assert.match(PAGE, /const SRM = AGENT !== 'Codex' && window\.ClaudeStatusRoom \? window\.ClaudeStatusRoom : null;/);
   const fold = PAGE.indexOf('        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds(');
   const painted = PAGE.indexOf('        if (SRM) SRM.paint(entry, item);\n');
   assert.ok(fold > 0 && painted > fold, 'after the fold, which adds its class and caret to the state');
@@ -197,4 +209,14 @@ test('the page paints the room on a Claude Code page only, once the row\'s words
 test('the page loads the sheet after those whose rules it replaces, and the script before chat.js', () => {
   for (const f of ['tool-file-row.css', 'claude-row-look.css', 'claude-ended-fold.css', 'claude-edit-failure.css']) assert.ok(at('claude-whole-folder.css') > at(f), f);
   assert.ok(at('claude-status-room.js') >= 0 && at('claude-status-room.js') < at('chat.js'));
+});
+
+test('a count that folds its change, its arrow in its button, ends with the arrow at the folder\'s right edge', () => {
+  const sel = `${CC} .tool-head:has(> ${WHOLE}) > .tool-state.ended-fold`;
+  assert.deepEqual(of(SHEET, sel), { '--cc-fold-tuck': '0px' });
+  const fold = 'body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold';
+  const FOLD = rulesOf(read('claude-ended-fold.css'));
+  assert.equal(of(FOLD, fold)['--cc-fold-tuck'], '2px', 'elsewhere tucked 2px past the column');
+  assert.equal(of(FOLD, fold)['--cc-fold-room'], 'calc(var(--cc-fold-gap) + var(--cc-fold-icon) - var(--cc-fold-tuck))', 'the room follows it');
+  assert.ok(compare(specificity(sel), specificity(fold)) > 0);
 });
