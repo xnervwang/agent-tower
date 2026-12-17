@@ -4436,7 +4436,7 @@
     /* A Monitor that started shows the panel's one line for it in place of what the program said (MR). */
     const began = MR && it.name === 'Monitor' && MR.command(it.input) ? MR.started(result, it.state) : null;
     if (began) result = MR.startedLine(began);
-    entry.outBox.classList.toggle('started-line', !!began);
+    if (entry.outBox) entry.outBox.classList.toggle('started-line', !!began);
     /* The exit code the row ends with is not written again here (P.exitLess). */
     if (entry.exitAtEnd) result = P.exitLess(it.name, result);
     /* A long output folds as the Claude Code panel's new look folds it (P.headFold), with Open in editor beside the
