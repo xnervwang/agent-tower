@@ -10,13 +10,13 @@
      read as one box;
    - while the focus is in the box the line's edge is the colour the box's edge takes, Claude's orange (its clay in a
      light theme); a button in the box with the keyboard focus takes both back to the edge at rest; a high contrast
-     theme keeps the line's edge the contrast border and rings the box alone;
+     theme keeps the line's edge the contrast border and rings the box alone, the ring's top row over the line's
+     bottom row, as the line is not positioned and the box's ring is drawn after it;
    - while a menu over the box is open (the / and @ list, the model menu, the mode menu) the line is hidden and keeps
      its room, and the box has its own top corners and edge again, as the panel's notice under an open menu.
    After claude-permission-mode.css and claude-footer-marks.css, whose rules for the line inside the box it replaces
    here. */
 body[data-agent="Claude Code"] #dock > .cl-mode-line {
-  position: relative;
   box-sizing: border-box;
   margin: 0;
   border: 1px solid var(--at-hairline-strong);

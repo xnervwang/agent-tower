@@ -63,6 +63,7 @@ test("the line takes the box's edge and corners at its top and sides, and the bo
   const line = rule('body[data-agent="Claude Code"] #dock > .cl-mode-line');
   assert.deepEqual([line.margin, line.border, line['border-bottom'], line['border-radius'], line.background],
     ['0', '1px solid var(--at-hairline-strong)', 'none', '12px 12px 0 0', 'var(--at-raised)']);
+  assert.equal(line.position, undefined, "not positioned, so the box's focus ring is drawn over the line's bottom row");
   assert.equal(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within) > .cl-mode-line')['border-color'], 'var(--cc-edge)',
     "the box's colour while the focus is in it");
   assert.equal(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within button:focus-visible) > .cl-mode-line')['border-color'],
