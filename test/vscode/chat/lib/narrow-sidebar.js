@@ -37,6 +37,10 @@
  * bar is dragged to 786 pixels and back to 541, as the panel's menu keeps to its button. Then the history list in the
  * side bar with words that match none of its rows, in the panel's words: "Search sessions…", no heading, "No sessions
  * found".
+ * The Claude Code page starts in Manual by the window's setting for the mode of new Claude Code conversations, set so
+ * for the step and put back as it was once it ends, rather than by picking Manual on the page: a mode picked on a page
+ * is kept as the one used last (claude.lastPermissionMode), and the next Claude Code conversations of the steps after
+ * this one would start from it.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const fs = require('fs');
@@ -48,6 +52,8 @@ const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
 const SIDE = 289;
 const NARROWER = 240;
+/* The window's setting for the mode new Claude Code conversations start in, under agentTower.chat. */
+const START_MODE = 'claude.initialPermissionMode';
 /* As wide as the side bar where an OpenCode page's mode, longer than the Claude Code panel's Manual, first sends the
    ring up while the panel's own Manual keeps it on the buttons' line. */
 const OPENCODE_WIDE = 346;
@@ -255,6 +261,7 @@ async function run(t) {
   const unselect = () => call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;');
 
   // NS1. A Claude Code page in the side bar, its prompt cache warm, no lines selected, in Manual.
+  await call(`await vscode.workspace.getConfiguration("agentTower.chat").update("${START_MODE}", "manual", vscode.ConfigurationTarget.Global); return true;`);
   await setEngine('claude');
   const standby = await until(async () => ((await state()) || {}).standby || null, 20000);
   let f = standby ? await inView('#input', 30000, 'Claude Code') : null;
@@ -266,15 +273,14 @@ async function run(t) {
   const signIn = f.locator('.signin-root:visible');
   if (await until(async () => ((await signIn.count()) > 0) || null, 5000)) await signIn.getByRole('button', { name: 'Cancel', exact: true }).first().click().catch(() => {});
   check(!!await until(async () => ((await signIn.count()) === 0) || null, 5000), "the page's message box shows, its sign-in page put away", await signIn.count());
-  /* Manual, whatever mode the page starts in: its words are the ones the row is laid out for here. */
+  /* Manual, by the window's setting for a new conversation's mode, no mode picked on the page: its words are the ones
+     the row is laid out for here. Where the page does not start in it, Manual is picked so that the row is still laid
+     out for its words, and the check below says so. */
   const modeNow = () => f.evaluate(() => { const s = document.getElementById('mode'); return s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].text : ''; });
   const modeShown = await until(async () => ((await f.locator('#mode:visible').count()) > 0) || null, 10000);
-  /* The mode the page started in, once the program has said it (the picker's value, '' till then), picked again on the
-     page once the Claude Code part is done: the page keeps the mode last picked for the next Claude Code
-     conversations, which the steps after this one start from. */
-  const modeValue = () => f.evaluate(() => (document.getElementById('mode') || {}).value || '');
-  const modeWas = modeShown ? await until(async () => (await modeValue()) || null, 15000, 200) || '' : '';
-  if (modeShown && (await modeNow()) !== 'Manual') {
+  const startedIn = modeShown ? await until(async () => ((await modeNow()) === 'Manual' ? 'Manual' : null), 10000) || await modeNow() : '';
+  check(startedIn === 'Manual', 'with the setting for new Claude Code conversations naming Manual, the page starts in Manual, no mode picked on it to be kept as the one used last', startedIn);
+  if (modeShown && startedIn !== 'Manual') {
     await f.selectOption('#mode', { label: 'Manual' }).catch(() => {});
   }
   check(!!await until(async () => ((await modeNow()) === 'Manual') || null, 10000), 'the page is in Manual', await modeNow());
@@ -436,10 +442,6 @@ async function run(t) {
     `with ${FILE} in the editor and nothing selected, from 786 pixels down to ${NARROWER} the row is not rough and the file's pill names the file whole, cut short only where it has a line to itself still too narrow for the name`, { roughFile, byWidth });
   await unselect();
   await widthTo(SIDE);
-  if (modeWas && modeWas !== 'default' && !f.isDetached()) {
-    await f.selectOption('#mode', modeWas).catch(() => {});
-    check(!!await until(async () => ((await modeValue().catch(() => '')) === modeWas) || null, 10000), `the Claude Code page is back in the mode it started in (${modeWas})`, await modeValue().catch(() => ''));
-  }
 
   // NS6. An OpenCode page, with the lines selected.
   await setEngine('opencode');
@@ -544,4 +546,16 @@ async function run(t) {
   await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
 }
 
-module.exports = { run: sideLeftAsFound(run) };
+/* The step, with the window's setting for the mode of new Claude Code conversations put back as it found it once it
+   ends, however it ends. */
+async function keepingStartMode(t) {
+  const was = await t.call(`return vscode.workspace.getConfiguration("agentTower.chat").inspect("${START_MODE}").globalValue;`).catch(() => undefined);
+  try {
+    return await run(t);
+  } finally {
+    await t.call(`await vscode.workspace.getConfiguration("agentTower.chat").update("${START_MODE}", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;`,
+      was === undefined ? null : was).catch(() => {});
+  }
+}
+
+module.exports = { run: sideLeftAsFound(keepingStartMode) };
