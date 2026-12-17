@@ -95,8 +95,8 @@ body:not([data-agent="Codex"]) .msg.user .user-box > .fold-less {
 }
 
 /* Code in your message in the strong ink, at nine tenths of the words' size with 3px either side, on the text colour
-   at 7% in a light theme; a high contrast
-   theme gives it the theme's own colours for code in text, which a light one draws white on dark blue. */
+   at 7% in a light theme; a high contrast theme gives it the theme's own colours for code in text, which a light one
+   draws white on dark blue. */
 body:not([data-agent="Codex"]) .msg.user .bubble code {
   font-size: 0.9em;
   padding: 1px 3px;
