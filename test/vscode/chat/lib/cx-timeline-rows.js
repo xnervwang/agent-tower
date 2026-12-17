@@ -26,8 +26,11 @@
  *   cx-tl-cards      a turn's change card at the log's edge with no dot, its file rows with no tip of their own, Show N
  *                    more files and Collapse files its last row across it; Continued from chat after a branch icon, in
  *                    the middle of its line, underlined only under the pointer; a model change's line with no dot; an
- *                    image looked at, Viewed an image after the icon of a photo over a tilted card, with no folder
- *   cx-tl-commands   a command automatic review let run, named without its shell; one it declined, one folded row with
+ *                    image looked at, Viewed an image after the icon of a photo over a tilted card, with no folder; Undo's
+ *                    icon while a press is under way Codex's spinner; View changes under the pointer filled with the
+ *                    theme's colour of a list row under the pointer (Light 2026 and Light Modern too), ringed only by
+ *                    the keyboard's focus
+ *   cx-tl-commands  a command automatic review let run, named without its shell; one it declined, one folded row with
  *                    a shield that opens on why; no row of automatic review's own; a command left running once its
  *                    turn ended, Started in the background with Show output and Running at its end
  *   cx-tl-requests   a request for permissions with its question once and its reason in grey, no row once answered, and
@@ -35,11 +38,15 @@
  *                    a click on the log's empty room keeping the focus on the log, as Codex's panel's conversation
  *                    does, a letter typed there staying there too); an MCP tool's approval with its parameters in a grey
  *                    box, its call's row waiting with the blue ringed dot; an MCP server's link, as the Claude Code panel
- *                    asks it, with no row once answered
- *   cx-tl-thinking   a thinking row whose words stream a few seconds after it starts has the time it started
+ *                    asks it, with no row once answered; a question Codex's model asks (request_user_input), while it
+ *                    waits, a row "Question" with the ringed dot of a row waiting for an answer over its card, as the
+ *                    Claude Code panel keeps one
+ *   cx-tl-thinking  a thinking row whose words stream a few seconds after it starts has the time it started
  *   cx-tl-gallery-live  the images a running turn looks at from one code-mode script stay one row, Viewed 2 images with
  *                    its chevron and the images under it, from the moment the script ends (the usage of the call that
- *                    ran it comes, and the looks' rows are drawn again) to the reply, with no row of each image's own
+ *                    ran it comes, and the looks' rows are drawn again) to the reply, with no row of each image's own;
+ *                    a second look that comes while the turn runs rolls the count, as Codex's page rolls it: "an" goes
+ *                    up as the 2 comes in, and the plural's s grows in and fades in
  */
 const fs = require('fs');
 const path = require('path');
@@ -1093,16 +1100,111 @@ async function oneFileCard(t, chat, now) {
   check(gone, 'and gone once the pointer leaves the card', gone);
   await hoverOn(chat, '#log .changes-card .changes-view');
   await sleep(900);
-  const lit = await chat.evaluate(() => {
+  const lit = await chat.evaluate(readViewLit);
+  const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
+  check(lit.fill === lit.listHover && lit.fill !== 'rgba(0, 0, 0, 0)' && Math.abs(alpha(lit.edge) - 0.08) < 0.01 && !lit.tip && !lit.title && lit.name === 'View changes',
+    'under the pointer View changes is filled with the theme\'s colour of a list row under the pointer (8% white in Dark 2026) in its 8% edge, with no tip over it, named by its words', lit);
+  await pointerAway(chat);
+  await undoSpinner(t, chat);
+  await viewChangesLight(t, chat);
+  await viewChangesRing(t, chat);
+}
+
+/* View changes as it is drawn now: its fill and edge, a tip over it, its title and words, and the theme's colour of a
+   list row under the pointer (VS Code's list.hoverBackground), which Codex's panel fills it with. */
+function readViewLit() {
+  const v = document.querySelector('#log .changes-card .changes-view');
+  const s = getComputedStyle(v);
+  const tip = [...document.querySelectorAll('.cx-tip')].find((n) => !n.hidden && n.getBoundingClientRect().width > 0);
+  const probe = document.createElement('div');
+  probe.style.background = 'var(--vscode-list-hoverBackground)';
+  document.body.append(probe);
+  const listHover = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return { fill: s.backgroundColor, edge: s.borderTopColor, tip: tip ? tip.textContent : null, title: v.getAttribute('title'), name: v.textContent.trim(), listHover,
+    light: document.body.classList.contains('vscode-light') };
+}
+
+/* Undo's icon while a press is under way: the codicon codex-undo.js puts in the button then (codicon-loading marked
+   to spin, chat/test/ui/codex-undo.test.js), drawn as Codex's spinner, 14px, turning once in 2 s in 60 steps. The host
+   answers a press at once, so the spinner is read off such a codicon put in the card's Undo for the reading. */
+async function undoSpinner(t, chat) {
+  const { check } = t;
+  const r = await chat.evaluate(() => {
+    const b = document.querySelector('#log .changes-card .changes-undo');
+    if (!b) return null;
+    const i = document.createElement('i');
+    i.className = 'codicon codicon-loading codicon-modifier-spin';
+    b.append(i);
+    const s = getComputedStyle(i);
+    const p = getComputedStyle(i, '::before');
+    const out = { content: p.content, width: p.width, height: p.height, mask: p.maskImage && p.maskImage !== 'none' ? p.maskImage : p.webkitMaskImage, fill: p.backgroundColor, colour: s.color,
+      name: s.animationName, duration: s.animationDuration, timing: s.animationTimingFunction, count: s.animationIterationCount,
+      reduced: matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('vscode-reduce-motion') };
+    i.remove();
+    return out;
+  });
+  const drawn = r && { ...ICONS.against(ICONS.maskSvg(r.mask), 'spinner'), ...r, mask: undefined };
+  check(!!drawn && drawn.same && drawn.content === '""' && drawn.width === '14px' && drawn.height === '14px' && drawn.fill === drawn.colour,
+    'while a press of Undo is under way its icon is Codex\'s spinner, a ring under an arc, 14px, in the words\' colour, no codicon glyph', drawn);
+  check(!!r && (r.reduced ? r.name === 'none' : r.name === 'codicon-spin' && r.duration === '2s' && /^steps\(60(, end)?\)$/.test(r.timing) && r.count === 'infinite'),
+    'and turns once in 2 s in 60 steps, as Codex\'s spinner turns (still where motion is reduced)', r && { name: r.name, duration: r.duration, timing: r.timing, count: r.count, reduced: r.reduced });
+}
+
+/* In a light theme View changes under the pointer has that theme's colour of a list row under the pointer, as Codex's
+   panel takes it in VS Code: 8% of black in Light 2026, #F2F2F2 in Light Modern. The theme it had goes back after. */
+async function viewChangesLight(t, chat) {
+  const { call, check, until, sleep } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
+  try {
+    for (const [id, want] of [['Light 2026', 'rgba(0, 0, 0, 0.08)'], ['Light Modern', 'rgb(242, 242, 242)']]) {
+      await theme(id);
+      const on = await until(() => chat.evaluate(readViewLit).then((r) => (r.light && r.listHover === want ? r : null)), 15000);
+      if (!check(!!on, `the page takes ${id}`, await chat.evaluate(readViewLit))) continue;
+      await pointerAway(chat);
+      await sleep(200);
+      await hoverOn(chat, '#log .changes-card .changes-view');
+      await sleep(400);
+      const lit = await chat.evaluate(readViewLit);
+      check(lit.fill === want && lit.fill === lit.listHover, `in ${id} View changes under the pointer is filled with the theme's colour of a list row under the pointer, ${want}`, lit);
+    }
+  } finally {
+    await theme(themeWas);
+    await pointerAway(chat);
+  }
+}
+
+/* The ring round View changes is the keyboard's focus, as on Codex's page: none while the pointer alone is on it, the
+   theme's 1px focus ring once the keys have brought the focus to it (from the card's head, with Tab). */
+async function viewChangesRing(t, chat) {
+  const { page, check, sleep } = t;
+  const ring = () => chat.evaluate(() => {
     const v = document.querySelector('#log .changes-card .changes-view');
     const s = getComputedStyle(v);
-    const tip = [...document.querySelectorAll('.cx-tip')].find((n) => !n.hidden && n.getBoundingClientRect().width > 0);
-    return { fill: s.backgroundColor, edge: s.borderTopColor, tip: tip ? tip.textContent : null, title: v.getAttribute('title'), name: v.textContent.trim() };
+    const probe = document.createElement('div');
+    probe.style.color = 'var(--vscode-focusBorder)';
+    document.body.append(probe);
+    const focus = getComputedStyle(probe).color;
+    probe.remove();
+    return { focused: document.activeElement === v, visible: v.matches(':focus-visible'), hovered: v.matches(':hover'), style: s.outlineStyle, width: s.outlineWidth, colour: s.outlineColor, focus };
   });
-  const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
-  check(lit.fill === 'rgba(255, 255, 255, 0.08)' && Math.abs(alpha(lit.edge) - 0.08) < 0.01 && !lit.tip && !lit.title && lit.name === 'View changes',
-    'under the pointer View changes is filled 8% white in its 8% edge, with no tip over it, named by its words', lit);
+  await chat.evaluate(() => { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); });
+  await hoverOn(chat, '#log .changes-card .changes-view');
+  await sleep(300);
+  const pointed = await ring();
+  check(pointed.hovered && !pointed.focused && pointed.style === 'none', 'with the pointer alone on View changes there is no ring round it', pointed);
   await pointerAway(chat);
+  await chat.focus('#log .changes-card .cx-changes-hit').catch(() => {});
+  let keyed = await ring();
+  for (let n = 0; n < 6 && !keyed.focused; n += 1) {
+    await page.keyboard.press('Tab');
+    await sleep(80);
+    keyed = await ring();
+  }
+  check(keyed.focused && keyed.visible && keyed.style === 'solid' && keyed.width === '1px' && keyed.colour === keyed.focus,
+    'with the keys\' focus on it, the 1px ring of the theme\'s focus colour: the ring is the keyboard\'s focus, not the pointer\'s', keyed);
+  await chat.evaluate(() => { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); });
 }
 
 /* ---------- cx-tl-commands ---------- */
@@ -1334,6 +1436,35 @@ async function requests(t) {
   await post(chat, viewOf([...linkEvents, { type: 'permissionSettled', requestId: 'rq-link', decision: 'deny', choice: 'decline', at: at(3) }], now));
   const gone3 = await until(async () => ((await cards()) === 0 ? true : null), 5000);
   check(!!gone3, 'declined, the link leaves no row of its own', await chat.evaluate(readRequest));
+
+  /* A question Codex's model asks (request_user_input): Codex gives it as a request with no call of its own, and the
+     page's model gives it the call a Claude Code question has, so that while it waits the log has the row the Claude
+     Code panel keeps for AskUserQuestion, "Question" with the ringed dot of a row that waits for your answer (the page's
+     focus colour, Codex's green on this page, as the MCP call's above), over its card. */
+  const ASK = 'Which date format should the report use?';
+  const askSchema = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: ASK,
+    oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2024-03-09' }, { const: 'US', title: 'US', description: 'Dates like 03/09/2024' }] } } };
+  const askEvents = [{ type: 'userMessage', text: 'Write the monthly report.', at: at(1) }, { type: 'turnStart', turnId: 'rq4', at: at(1) },
+    { type: 'question', requestId: 'rq-ask', message: ASK, schema: askSchema, source: 'requestUserInput', toolId: 'call-ask-cx-tl', blocking: true, at: at(2) }];
+  await post(chat, viewOf(askEvents, now));
+  const readAsk = (q) => {
+    const rows = [...document.querySelectorAll('#log .tool.tl')].filter((r) => !r.hidden && r.getBoundingClientRect().height > 0);
+    const row = rows.find((r) => ((r.querySelector('.tool-name') || {}).textContent || '').trim() === 'Question');
+    const cs = row ? getComputedStyle(row, '::before') : null;
+    const outside = [...document.querySelectorAll('body *')].filter((n) => !n.closest('#log') && n.children.length === 0 && (n.textContent || '').includes(q)
+      && n.getBoundingClientRect().height > 0);
+    return { row: row ? { cls: row.className, asking: row.classList.contains('asking'), shadow: cs.boxShadow, bg: cs.backgroundColor } : null,
+      names: rows.map((r) => ((r.querySelector('.tool-name') || {}).textContent || '').trim()), card: outside.length > 0 };
+  };
+  const asking = await until(async () => { const r = await chat.evaluate(readAsk, ASK); return r.row && r.card ? r : null; }, 8000);
+  const focusInk = await chat.evaluate(paintOf, 'var(--vscode-focusBorder)');
+  check(!!asking && asking.row.asking && asking.row.bg === focusInk && asking.row.shadow !== 'none' && asking.row.shadow.split(/,(?![^(]*\))/).length === 2
+    && asking.row.shadow.includes(focusInk),
+    'while a question of Codex\'s model waits, the log has a row "Question" with the ringed dot of a row that waits for your answer, over the question\'s card, as the Claude Code panel has one',
+    { ...(asking || await chat.evaluate(readAsk, ASK)), focusInk });
+  await post(chat, viewOf([...askEvents, { type: 'questionSettled', requestId: 'rq-ask', action: 'accept', answer: { date_format: 'ISO 8601' }, at: at(3) }], now));
+  const answered = await until(async () => { const r = await chat.evaluate(readAsk, ASK); return !r.row || !r.row.asking ? r : null; }, 5000);
+  check(!!answered, 'answered, no row of it waits any more', await chat.evaluate(readAsk, ASK));
   await closeTab(call, uri);
   await dropStandIn(call);
 }
@@ -1403,6 +1534,24 @@ function readLooks(reply) {
     replied: [...document.querySelectorAll('#log .msg.reply')].some((m) => m.textContent.includes(reply)),
   };
 }
+/* The words of the gallery's row as they roll (codex-timeline.js paintCount): its parts, the count's box and its first
+   place (the digit, the word or digit it took the place of), the plural's ending, the animations each runs, and
+   whether motion is reduced. */
+function readRoll() {
+  const row = [...document.querySelectorAll('#log .tool.cx-gallery')].find((r) => !r.hidden && getComputedStyle(r).display !== 'none');
+  const name = row && row.querySelector('.tool-name');
+  if (!name) return null;
+  const num = name.querySelector('.cx-num');
+  const place = num && num.querySelector('.cx-place');
+  const digit = place && place.querySelector('.cx-digit');
+  const ending = name.querySelector('.cx-ending');
+  const anim = (n, pseudo) => (n ? getComputedStyle(n, pseudo || null).animationName : null);
+  return { words: name.textContent.trim(), kids: [...name.children].map((k) => k.className), label: num ? num.getAttribute('aria-label') : null,
+    from: place ? place.getAttribute('data-from') : null, word: place ? place.getAttribute('data-word') : null, digit: digit ? digit.textContent : null,
+    ending: ending ? { text: ending.textContent, arrive: ending.classList.contains('cx-arrive') } : null,
+    anim: { place: anim(place), digit: anim(digit), leaving: anim(place, '::before'), ending: anim(ending) },
+    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('vscode-reduce-motion') };
+}
 const oneGallery = (r, n) => {
   const shown = r.rows.filter((x) => x.shown);
   return shown.length === 1 && shown[0].words === `Viewed ${n} images` && shown[0].gallery && shown[0].open && shown[0].expanded === 'true' && shown[0].images === n
@@ -1416,19 +1565,48 @@ async function galleryLive(t) {
   /* The stand-in sends the usage of the call that ran the script once `<go>.ran` is there, and the reply once
      `<go>.answer` is (test/fake-codex/gallery-run.js). */
   const go = path.join(folder, 'cx-tl-gallery-go');
-  const opened = await codexPage(t, { GALLERY_GO: go, GALLERY_IMAGE: image, LOOKS: '2' }, 'Gallery stand-in');
+  /* The second look waits for `<go>.look2` (GALLERY_GATED), so that the page shows the first alone before it. */
+  const opened = await codexPage(t, { GALLERY_GO: go, GALLERY_IMAGE: image, LOOKS: '2', GALLERY_GATED: '1' }, 'Gallery stand-in');
   if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for a turn that looks at images from a script')) return;
   await opened.chat.fill('#input', galleryRun.LOOK_ASK);
   await opened.chat.press('#input', 'Enter');
   /* The first message starts the conversation in place of the one that waited for it: its page may be another. */
+  const shownAs = (r, words) => { const shown = r.rows.filter((x) => x.shown); return shown.length === 1 && shown[0].words === words && shown[0].gallery; };
+  const first = await until(async () => {
+    const f = await frameWith(page, 'body[data-agent="Codex"] #log .tool.cx-gallery', 2000).catch(() => null);
+    if (!f) return null;
+    const r = await f.evaluate(readLooks, galleryRun.REPLY);
+    return shownAs(r, 'Viewed an image') ? { f, r } : null;
+  }, 40000);
+  if (!check(!!first, 'the first look of the stand-in\'s script, while its turn runs, is its row, Viewed an image', first ? first.r : null)) return;
+  fs.writeFileSync(`${go}.look2`, '');
   const looked = await until(async () => {
     const f = await frameWith(page, 'body[data-agent="Codex"] #log .tool.cx-gallery', 2000).catch(() => null);
     if (!f) return null;
     const r = await f.evaluate(readLooks, galleryRun.REPLY);
     return oneGallery(r, 2) ? { f, r } : null;
-  }, 40000);
+  }, 15000);
   if (!check(!!looked, 'the two looks of the stand-in\'s script are one row, Viewed 2 images, its images under it', looked ? looked.r : null)) return;
   const chat = looked.f;
+  /* The count rolls as Codex's page rolls it while the turn runs: the 2 comes in where "an" stood, which goes up and
+     narrows to a digit's width, and the plural's s grows in and then fades in; where motion is reduced the words simply
+     change, as on Codex's page. */
+  const roll = await chat.evaluate(readRoll);
+  check(!!roll && roll.words === 'Viewed 2 images' && (roll.reduced
+    ? roll.kids.length === 0
+    : roll.label === '2' && roll.from === 'an' && roll.word === 'true' && roll.digit === '2' && !!roll.ending && roll.ending.text === 's' && roll.ending.arrive
+      && /\bcx-narrow\b/.test(roll.anim.place) && roll.anim.digit === 'cx-digit-in' && roll.anim.leaving === 'cx-digit-out'
+      && /\bcx-ending-grow\b/.test(roll.anim.ending) && /\bcx-ending-fade\b/.test(roll.anim.ending)),
+    'the second look while the turn runs rolls the count, as Codex\'s page rolls it: the 2 comes in where "an" stood, which goes up, and the plural\'s s grows in and fades in', roll);
+  /* Each image stands in Codex's frame, 1px round it: the frame 2px higher than the image. */
+  const readFrames = () => chat.evaluate(() => [...document.querySelectorAll('#log .tool.cx-gallery .cx-gallery-strip > .tool-image')].map((n) => {
+    const img = n.querySelector('img');
+    return { ready: n.classList.contains('cx-ready'), frame: Math.round(n.getBoundingClientRect().height * 10) / 10,
+      image: img ? Math.round(img.getBoundingClientRect().height * 10) / 10 : null, edge: getComputedStyle(n).borderTopWidth };
+  }));
+  const frames = (await until(async () => { const f = await readFrames(); return f.length === 2 && f.every((x) => x.ready) ? f : null; }, 8000)) || await readFrames();
+  check(frames.length === 2 && frames.every((x) => x.ready && x.image > 0 && x.edge === '1px' && Math.abs(x.frame - x.image - 2) <= 0.5),
+    'each image stands in its frame with a 1px edge round it, the frame 2px higher than the image, as Codex\'s page frames it', frames);
   /* The script ends: the usage of the call that ran it comes, and the looks take its figures, their share of the
      context (ctx) with them, which they had none of before; the reply has not come. */
   const before = await chat.evaluate(readLooks, galleryRun.REPLY);

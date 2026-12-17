@@ -253,7 +253,7 @@ test('Undo\'s arrow turns back to the left and Reapply\'s go round, as on Codex\
     isOfficial(maskSvg(value(before, 'mask')), key, `${key}'s arrow`);
     isOfficial(maskSvg(value(before, '-webkit-mask')), key, `${key}'s arrow (-webkit-mask)`);
   }
-  assert.equal(rule(TL, `${CARD} .changes-undo .codicon-loading::before`), null, 'the spinner while one press is under way stays the codicon\'s');
+  isOfficial(maskSvg(value(rule(TL, `${CARD} .changes-undo .codicon-loading::before`), 'mask')), 'spinner', 'the spinner while one press is under way (codex-panel-cx101timeline.test.js)');
 });
 
 /* ---- a hook's feedback ---- */

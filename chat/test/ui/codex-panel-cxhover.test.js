@@ -6,7 +6,8 @@
 /*
  * Under the pointer on a Codex conversation's page (media/codex-timeline.js, media/codex-timeline.css), as Codex's own
  * page draws it: Hook feedback under a hook's feedback is a link whose dim words light up to the page's colour, and
- * a change card's View changes has no tip of its own, a fill of 8% white and the same 8% edge it has at rest.
+ * a change card's View changes has no tip of its own, the theme's colour of a list row under the pointer and the same
+ * 8% edge it has at rest.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -94,12 +95,11 @@ test('the box is 64px narrower than the row edge to edge, rounded 12px, on the d
   assert.match(box, /background:\s*var\(--vscode-dropdown-background,/);
 });
 
-test('View changes under the pointer: 8% white, its 8% edge kept', () => {
+test('View changes under the pointer: the theme\'s colour of a list row under the pointer (8% white in Dark 2026), its 8% edge kept', () => {
   const hover = rule('body.cx-tl #log .changes-card .changes-view:hover');
   assert.ok(hover, 'a hover rule');
-  assert.match(hover, /background:\s*rgb\(255 255 255 \/ 8%\)/);
+  assert.match(hover, /background:\s*var\(--vscode-list-hoverBackground\)/);
   assert.match(hover, /border-color:\s*color-mix\(in srgb, var\(--vscode-foreground\) 8%, transparent\)/);
   assert.doesNotMatch(hover, /toolbar-hoverBackground/);
-  const light = rule('body.vscode-light.cx-tl #log .changes-card .changes-view:hover');
-  assert.match(light, /background:\s*rgb\(0 0 0 \/ 8%\)/, 'black on a light theme');
+  assert.equal(rule('body.vscode-light.cx-tl #log .changes-card .changes-view:hover'), null, 'the same colour in a light theme, the theme\'s own');
 });

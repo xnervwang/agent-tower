@@ -1060,10 +1060,22 @@ body.cx-tl[data-off~="timestamps"] #log .cx-hook-time {
   padding: 2px 4px;
   border-radius: 8px;
   line-height: 16px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
 }
-/* A link on Codex's page: its dim words light up to the page's own colour under the pointer. */
+/* A link on Codex's page: its dim words light up to the page's own colour under the pointer, with no line under them;
+   a click leaves no ring round it, the keyboard's focus does. */
 .cx-hook-link:hover {
   color: var(--vscode-foreground);
+  text-decoration: none;
+}
+.cx-hook-link:focus {
+  outline: none;
+}
+.cx-hook-link:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
 }
 .cx-hook-anchor {
   display: inline-flex;
@@ -1512,7 +1524,7 @@ body.cx-tl #log .changes-card .changes-undo .codicon {
   font-size: 14px;
 }
 /* Undo's arrow and Reapply's are Codex's, drawn over the button's codicon at 14px: an arrow turning back to the left,
-   and two arrows going round; the spinner while a press is under way stays the codicon's. */
+   and two arrows going round; so is the spinner while a press is under way (below). */
 body.cx-tl #log .changes-card .changes-undo .codicon-discard::before {
   content: '';
   display: block;
@@ -1531,6 +1543,32 @@ body.cx-tl #log .changes-card .changes-undo .codicon-sync::before {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3.50205 16.6664V13.3333C3.50205 12.9661 3.79982 12.6683 4.16709 12.6683H7.5001L7.63389 12.682C7.93696 12.7439 8.16514 13.0119 8.16514 13.3333C8.16514 13.6547 7.93696 13.9227 7.63389 13.9847L7.5001 13.9984H5.47471C6.58687 15.2249 8.21848 16.0013 10.0001 16.0013C13.06 16.0013 15.586 13.711 15.9552 10.7513L15.9854 10.6195C16.0846 10.3266 16.3786 10.1335 16.6974 10.1732C17.0617 10.2186 17.3198 10.551 17.2745 10.9154L17.2247 11.2523C16.6301 14.7051 13.6225 17.3313 10.0001 17.3314C8.01108 17.3314 6.17193 16.5383 4.83213 15.2474V16.6664C4.83213 17.0335 4.53416 17.3312 4.16709 17.3314C3.79982 17.3314 3.50205 17.0336 3.50205 16.6664ZM4.04502 9.24936C3.99941 9.61354 3.66706 9.87179 3.30283 9.82651C2.93839 9.78106 2.67926 9.44877 2.72471 9.08432L4.04502 9.24936ZM10.0001 2.6683C11.994 2.66834 13.8372 3.46552 15.1778 4.76205V3.33334C15.1778 2.96617 15.4757 2.66846 15.8429 2.6683C16.2101 2.6683 16.5079 2.96607 16.5079 3.33334V6.66635C16.5079 7.03362 16.2101 7.33139 15.8429 7.33139H12.5099C12.1426 7.33139 11.8448 7.03362 11.8448 6.66635C11.845 6.29923 12.1427 6.00131 12.5099 6.00131H14.5255C13.4134 4.77489 11.7816 3.99842 10.0001 3.99838C6.94004 3.99838 4.41411 6.28948 4.04502 9.24936L3.38486 9.16635L2.72471 9.08432C3.1758 5.46703 6.26081 2.6683 10.0001 2.6683Z'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3.50205 16.6664V13.3333C3.50205 12.9661 3.79982 12.6683 4.16709 12.6683H7.5001L7.63389 12.682C7.93696 12.7439 8.16514 13.0119 8.16514 13.3333C8.16514 13.6547 7.93696 13.9227 7.63389 13.9847L7.5001 13.9984H5.47471C6.58687 15.2249 8.21848 16.0013 10.0001 16.0013C13.06 16.0013 15.586 13.711 15.9552 10.7513L15.9854 10.6195C16.0846 10.3266 16.3786 10.1335 16.6974 10.1732C17.0617 10.2186 17.3198 10.551 17.2745 10.9154L17.2247 11.2523C16.6301 14.7051 13.6225 17.3313 10.0001 17.3314C8.01108 17.3314 6.17193 16.5383 4.83213 15.2474V16.6664C4.83213 17.0335 4.53416 17.3312 4.16709 17.3314C3.79982 17.3314 3.50205 17.0336 3.50205 16.6664ZM4.04502 9.24936C3.99941 9.61354 3.66706 9.87179 3.30283 9.82651C2.93839 9.78106 2.67926 9.44877 2.72471 9.08432L4.04502 9.24936ZM10.0001 2.6683C11.994 2.66834 13.8372 3.46552 15.1778 4.76205V3.33334C15.1778 2.96617 15.4757 2.66846 15.8429 2.6683C16.2101 2.6683 16.5079 2.96607 16.5079 3.33334V6.66635C16.5079 7.03362 16.2101 7.33139 15.8429 7.33139H12.5099C12.1426 7.33139 11.8448 7.03362 11.8448 6.66635C11.845 6.29923 12.1427 6.00131 12.5099 6.00131H14.5255C13.4134 4.77489 11.7816 3.99842 10.0001 3.99838C6.94004 3.99838 4.41411 6.28948 4.04502 9.24936L3.38486 9.16635L2.72471 9.08432C3.1758 5.46703 6.26081 2.6683 10.0001 2.6683Z'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
 }
+/* While a press of Undo or Reapply is under way, its icon is Codex's spinner, drawn over the codicon at 14px: a ring at
+   30% under an arc three quarters of the way round, turning once in 2 s in 60 steps, as Codex's spinner turns; where
+   motion is reduced it stands still. The codicons' own sheet gives codicon-loading a 1 s eased turn with !important, so
+   the time and the steps are given with !important here too. */
+body.cx-tl #log .changes-card .changes-undo .codicon-loading::before {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath opacity='.3' d='M18 12C18 8.68629 15.3137 6 12 6C8.68629 6 6 8.68629 6 12C6 15.3137 8.68629 18 12 18C15.3137 18 18 15.3137 18 12ZM20 12C20 16.4183 16.4183 20 12 20C7.58172 20 4 16.4183 4 12C4 7.58172 7.58172 4 12 4C16.4183 4 20 7.58172 20 12Z'/%3E%3Cpath d='M12 4C16.4183 4 20 7.58172 20 12C20 16.4183 16.4183 20 12 20C7.58172 20 4 16.4183 4 12H6C6 15.3137 8.68629 18 12 18C15.3137 18 18 15.3137 18 12C18 8.68629 15.3137 6 12 6V4Z'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath opacity='.3' d='M18 12C18 8.68629 15.3137 6 12 6C8.68629 6 6 8.68629 6 12C6 15.3137 8.68629 18 12 18C15.3137 18 18 15.3137 18 12ZM20 12C20 16.4183 16.4183 20 12 20C7.58172 20 4 16.4183 4 12C4 7.58172 7.58172 4 12 4C16.4183 4 20 7.58172 20 12Z'/%3E%3Cpath d='M12 4C16.4183 4 20 7.58172 20 12C20 16.4183 16.4183 20 12 20C7.58172 20 4 16.4183 4 12H6C6 15.3137 8.68629 18 12 18C15.3137 18 18 15.3137 18 12C18 8.68629 15.3137 6 12 6V4Z'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+}
+body.cx-tl #log .changes-card .changes-undo .codicon-loading.codicon-modifier-spin {
+  animation: codicon-spin 2s steps(60, end) infinite;
+  animation-duration: 2s !important;
+  animation-timing-function: steps(60, end) !important;
+}
+body.vscode-reduce-motion.cx-tl #log .changes-card .changes-undo .codicon-loading.codicon-modifier-spin {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.cx-tl #log .changes-card .changes-undo .codicon-loading.codicon-modifier-spin {
+    animation: none;
+  }
+}
 /* View changes' arrow while the pointer is on the card's head is Codex's, drawn over the codicon at 14px: an arrow
    going up and out to the right. */
 body.cx-tl #log .changes-card .cx-changes-hover .codicon-link-external::before {
@@ -1548,13 +1586,12 @@ body.cx-tl #log .changes-card .changes-view {
   background: color-mix(in srgb, var(--vscode-foreground) 2.5%, transparent);
   color: var(--vscode-foreground);
 }
-/* Under the pointer Codex's page fills View changes with 8% of white (of black on a light theme) and keeps its edge. */
+/* Under the pointer Codex's page fills View changes with the theme's colour of a list row under the pointer (8% of
+   white in Dark 2026, 8% of black in Light 2026, #F2F2F2 in Light Modern) and keeps its edge. A ring round it is the
+   keyboard's focus (chat.css button:focus-visible), as Codex's page rings it only then; the pointer draws none. */
 body.cx-tl #log .changes-card .changes-view:hover {
   border-color: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
-  background: rgb(255 255 255 / 8%);
-}
-body.vscode-light.cx-tl #log .changes-card .changes-view:hover {
-  background: rgb(0 0 0 / 8%);
+  background: var(--vscode-list-hoverBackground);
 }
 body.cx-tl #log .changes-card .changes-view[hidden],
 body.cx-tl #log .changes-card .changes-undo[hidden] {
@@ -1907,16 +1944,23 @@ body.cx-tl #log .tool.tl.other.cx-recourse::after {
 .cx-recourse-box[hidden] {
   display: none;
 }
+/* The status line while the suggestions are made: Codex's hand, 16px, 8px before the words, as Codex's page lays out a
+   line of activity with its icon. */
 .cx-recourse-loading {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   max-width: 100%;
   color: var(--muted);
 }
-.cx-recourse-loading .codicon {
-  font-size: 14px;
+.cx-recourse-mark {
+  display: inline-flex;
   flex: none;
+  width: 16px;
+  height: 16px;
+}
+.cx-recourse-mark svg {
+  display: block;
 }
 .cx-recourse-text {
   margin: 0;
@@ -1964,16 +2008,32 @@ body.cx-tl #log .tool.tl.other.cx-recourse::after {
 .cx-recourse-choice[aria-disabled="true"]:hover {
   color: inherit;
 }
+/* Before each suggestion Codex's arrow curving round to the right, in its 20px frame, in a box 1.5rem wide; under the
+   pointer it moves 2px on. */
 .cx-recourse-arrow {
   display: inline-flex;
+  align-items: center;
   align-self: center;
   width: 1.5rem;
+  overflow: hidden;
 }
-.cx-recourse-arrow .codicon {
-  font-size: 13px;
+.cx-recourse-arrow svg {
+  display: block;
+  flex: none;
 }
-.cx-recourse-choice:not([aria-disabled="true"]):hover .cx-recourse-arrow .codicon {
+.cx-recourse-choice:not([aria-disabled="true"]):hover .cx-recourse-arrow svg {
   transform: translateX(2px);
+}
+/* How many actions automatic review denied, beside Worked for (codex-composer.js foldRow): Codex's shield with a
+   prompt in it before the words, 16px. */
+.cx-worked-mark {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.cx-worked-mark svg {
+  display: block;
 }
 
 /* The photo over a tilted card before the words of a row of images looked at (codex-timeline.js PHOTOS_SVG): 16px,
