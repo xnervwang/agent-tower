@@ -18,7 +18,7 @@ const { hostProcesses } = require('./agent-host');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
-const SCHEME = 'agent-tower-chat';
+const SCHEME = 'agenttowerchat-session';
 const EDITOR = '#workbench\\.parts\\.editor';
 /* How long the tab stays closed before it opens again: long enough that a time taken at the opening is told apart. */
 const CLOSED_MS = 8000;
