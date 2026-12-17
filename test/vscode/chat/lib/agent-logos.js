@@ -164,8 +164,10 @@ function readSides() {
   function headWords(h) {
     if (!h || !h.getClientRects().length) return null;
     const inside = (e) => { const c = getComputedStyle(e); return r1(e.getBoundingClientRect().left + (parseFloat(c.borderLeftWidth) || 0) + (parseFloat(c.paddingLeft) || 0)); };
-    const title = h.querySelector('.title-text, .page-title');
-    return title && title.getClientRects().length ? inside(title) : inside(h);
+    /* The first title shown: a Codex page's header starts with a sub-agent's title, hidden on a conversation's own page
+       (codex-chrome.js childTitleEl), before the title button. */
+    const title = [...h.querySelectorAll('.title-text, .page-title')].find((e) => e.getClientRects().length);
+    return title ? inside(title) : inside(h);
   }
 }
 
