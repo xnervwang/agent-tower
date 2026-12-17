@@ -17,6 +17,7 @@
  * The theme and the tab are put back as they were.
  */
 const kit = require('./t7-bg-kit');
+const { pointerAway } = require('./pointer-away');
 const { RUN } = require('../helper/stand-in-turns/claude-ended-subagents');
 
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']];
@@ -88,7 +89,7 @@ async function run(t) {
     c.open(RUN.end, 'completed');
     for (const [tag, name] of THEMES) {
       await theme(name);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       const idle = await when((r) => r.theme === tag && r.shown && !r.solo && r.dotState === 'idle' && r.label === 'Agents', 30000);
       check(!!idle, `${tag}: once nothing runs the pill stays under the box, "Agents" with a grey dot`, idle || await now());
       if (!idle) continue;
