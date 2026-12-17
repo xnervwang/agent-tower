@@ -15,8 +15,16 @@
  *   keepPage(f, { clear })     the same for the pages' storage of the lines, on frame `f` of a chat page; the function it
  *                              resolves with takes the frame of any chat page, the storage being theirs in common
  *   closedKinds(call)          the kinds the file holds closed ('fromDefault', 'on')
+ *   autoFirst(f, until)        on frame `f` of a first chat page, Auto picked where the program says another mode: a new
+ *                              conversation starts in the mode used last in this window (chat/src/host/claude-settings.js),
+ *                              which an earlier step may leave other than Auto, and the line shows in auto mode alone.
+ *                              Resolves with { was, picked, ok }: the mode the program said ('' where it said none within
+ *                              30 s), whether Auto was picked, and whether the page then shows Auto with its line, which
+ *                              says the extension has taken the pick before a second page asks it for its mode
+ *   modeBack(f, was, until)    `was` picked again on frame `f` of any chat page where autoFirst() picked Auto, for the
+ *                              mode used last to be as it was
  *
- * `call` is run.js's: it runs its code in the extension host, `arg` its second argument.
+ * `call` is run.js's: it runs its code in the extension host, `arg` its second argument; `until` is run.js's too.
  */
 const path = require('path');
 const PM = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-permission-mode.js'));
@@ -72,4 +80,28 @@ async function keepPage(f, { clear = false } = {}) {
 const closedKinds = (call) => call(`${KEPT}
   return K.closedKinds(K.fileOf());`);
 
-module.exports = { keepFile, keepPage, closedKinds, READ, PUT };
+/* In the page: the mode picker's value, '' till the program has said its mode. */
+function modeNow() {
+  const s = document.getElementById('mode');
+  return s ? s.value : '';
+}
+/* In the page: whether the page is in Auto with the auto mode line at the top of its message box. */
+function autoShown() {
+  return (document.getElementById('mode') || {}).value === 'auto' && !!document.querySelector('#composer > .cl-mode-line');
+}
+
+async function autoFirst(f, until) {
+  const was = await until(async () => (await f.evaluate(modeNow)) || null, 30000, 200) || '';
+  if (!was || was === 'auto') return { was, picked: false, ok: was === 'auto' };
+  await f.selectOption('#mode', 'auto');
+  const ok = !!(await until(async () => (await f.evaluate(autoShown)) || null, 15000, 200));
+  return { was, picked: true, ok };
+}
+
+async function modeBack(f, was, until) {
+  if (!was || was === 'auto') return;
+  await f.selectOption('#mode', was).catch(() => {});
+  await until(async () => ((await f.evaluate(modeNow).catch(() => '')) === was) || null, 10000, 200);
+}
+
+module.exports = { keepFile, keepPage, closedKinds, autoFirst, modeBack, READ, PUT };

@@ -4,10 +4,12 @@
 
 'use strict';
 /*
- * Checks lib/claude-mode-line-closed.js, with which the window steps cards-mode and claude-mode-line-look keep the auto
- * mode lines closed on this computer as they found them: the extension's file of them (chat/src/host/
+ * Checks lib/claude-mode-line-closed.js, with which the window steps that close the auto mode line or need it to show
+ * keep the lines closed on this computer as they found them: the extension's file of them (chat/src/host/
  * claude-mode-line-kept.js) emptied and put back, removed again where there was none, and the pages' storage of them
- * the same. Its code for the extension host runs here, on the record's own module, with a chat folder of its own.
+ * the same; and Auto picked on a first page where the mode used last is another, that mode picked again at the end.
+ * Its code for the extension host runs here, on the record's own module, with a chat folder of its own; its code for
+ * the page on stand-ins of the page's storage and mode picker.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -98,4 +100,45 @@ test('kept without `clear`, the pages\' storage is left as it is, and a close af
   for (const k of Object.values(PM.KEYS)) f.map.set(k, 'true');
   await put(f);
   assert.strictEqual(f.map.size, 0);
+});
+
+/* A frame of a chat page whose mode picker holds `mode` ('' till the program says one, `says` after that many reads),
+   the auto mode line drawn while it is Auto unless `noLine`; the picks made on it are in `picks`. */
+function modeFrame({ mode = '', says = 0, noLine = false } = {}) {
+  const f = { value: says ? '' : mode, reads: 0, picks: [] };
+  const select = { get value() { f.reads++; if (f.reads > says) f.value = f.value || mode; return f.value; } };
+  const document = {
+    getElementById: (id) => (id === 'mode' ? select : null),
+    querySelector: (s) => (s === '#composer > .cl-mode-line' && f.value === 'auto' && !noLine ? {} : null),
+  };
+  f.evaluate = async (fn, arg) => { globalThis.document = document; try { return fn(arg); } finally { delete globalThis.document; } };
+  f.selectOption = async (s, v) => { assert.strictEqual(s, '#mode'); f.picks.push(v); f.value = v; };
+  return f;
+}
+/* run.js's until(), with no waiting: `fn` asked again till it gives something, a bounded number of times. */
+const until = async (fn) => { for (let i = 0; i < 50; i++) { const v = await fn(); if (v) return v; } return null; };
+
+test('a mode used last other than Auto is changed to Auto once the program says it, and picked again at the end', async () => {
+  const f = modeFrame({ mode: 'default', says: 3 });
+  assert.deepStrictEqual(await LC.autoFirst(f, until), { was: 'default', picked: true, ok: true });
+  assert.deepStrictEqual(f.picks, ['auto']);
+  await LC.modeBack(f, 'default', until);
+  assert.deepStrictEqual(f.picks, ['auto', 'default']);
+  assert.strictEqual(f.value, 'default');
+});
+
+test('in Auto already, nothing is picked, at the start or at the end', async () => {
+  const f = modeFrame({ mode: 'auto' });
+  assert.deepStrictEqual(await LC.autoFirst(f, until), { was: 'auto', picked: false, ok: true });
+  await LC.modeBack(f, 'auto', until);
+  assert.deepStrictEqual(f.picks, []);
+});
+
+test('a program that says no mode is left as it is, and Auto that draws no line is not taken as picked', async () => {
+  const silent = modeFrame();
+  assert.deepStrictEqual(await LC.autoFirst(silent, until), { was: '', picked: false, ok: false });
+  await LC.modeBack(silent, '', until);
+  assert.deepStrictEqual(silent.picks, []);
+  const lineless = modeFrame({ mode: 'acceptEdits', noLine: true });
+  assert.deepStrictEqual(await LC.autoFirst(lineless, until), { was: 'acceptEdits', picked: true, ok: false });
 });
