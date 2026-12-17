@@ -274,6 +274,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-time-line.css'],
   /* The "plan" of a Claude Code row of Claude's plan file, after chat.css, whose link's underline it replaces at rest. */
   ['media', 'claude-plan-link.css'],
+  /* Your pinned message, a reply's table in a light theme and the focus ring in a reply on a Claude Code or OpenCode
+     page, after chat.css and claude-row-look.css, whose rules for them it replaces. */
+  ['media', 'claude-reply-ring.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
