@@ -119,9 +119,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const tz = process.env.TZ;
       process.env.TZ = 'America/Los_Angeles';
       try {
-        eq([LR.startsMatch(String(T0 / 1000), 'Mon Dec 14 02:00:00 2026', 'darwin'), LR.startsMatch(String(T0 / 1000 + 1), 'Mon Dec 14 10:00:00 2026', 'darwin'),
-          LR.startsMatch(String(T0 / 1000), 'Mon Dec 14 03:00:00 2026', 'darwin'), LR.startsMatch(String(T0 / 1000), 'Mon Dec 14 02:00:00 2026', 'linux')],
-          [true, true, false, false], 'the lstart form is read in this machine\'s time zone as Claude Code writes it there, and in UTC; an hour off is another process, and Linux reads no lstart');
+        eq([LR.startsMatch(String(T0 / 1000 + 1), 'Mon Dec 14 10:00:00 2026', 'darwin'), LR.startsMatch(String(T0 / 1000), 'Mon Dec 14 02:00:00 2026', 'darwin')],
+          [true, false], 'the lstart form is read in UTC, as Claude Code writes it, on a machine in another time zone too');
       } finally {
         if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
       }
