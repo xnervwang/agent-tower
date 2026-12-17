@@ -17,7 +17,7 @@
  *   a button        a request card's fold button and the / button under the message box: the ring 1px outside it
  *   the answers     a request card's answer with the keys on it ringed 1px inside it, where the lit answer's own ring
  *                   is (2px outside it in a high contrast theme)
- *   a link          a link in a reply ringed 1px outside it, its corners 4px
+ *   a link          a link in a reply ringed 1px inside it, its corners 4px, and underlined while it has the focus
  *   a menu's row    the mode menu's row the arrow keys moved to: the ring 2px inside it, on the menu's fill (the text
  *                   colour 8% over nothing, 6% in a light theme, the list's hover fill in a high contrast theme); a row
  *                   under the pointer on that fill too
@@ -79,7 +79,7 @@ function readPart({ what, focus, link }) {
   const s = getComputedStyle(drawn);
   return { theme, part: { tag: e.tagName, focused: document.activeElement === e, visible: e.matches(':focus-visible'), hover: drawn.matches(':hover'),
     style: s.outlineStyle, width: parseFloat(s.outlineWidth), offset: parseFloat(s.outlineOffset), color: rgba(s.outlineColor),
-    radius: s.borderTopLeftRadius, bg: rgba(s.backgroundColor),
+    radius: s.borderTopLeftRadius, bg: rgba(s.backgroundColor), line: s.textDecorationLine,
     frame: /inset/.test(s.boxShadow) ? rgba((s.boxShadow.match(/^(rgba?|oklab|oklch|color)\([^)]*\)/) || [''])[0]) : null } };
 }
 
@@ -130,15 +130,16 @@ async function run(t) {
       const wide = tag.startsWith('high-contrast') ? 2 : 1;
       const ring = `a ring of ${tag.startsWith('high-contrast') ? 'the focus colour' : "the theme's accent with nothing let through"}, ${wide}px wide`;
       for (let [what, out, words] of [['fold', 1, "the request card's fold button"], ['slash', 1, 'the / button under the message box'],
-        ['lit', 0, "the request card's first answer"], ['other', 0, "the request card's second answer"], ['link', 1, 'the link in the reply']]) {
+        ['lit', 0, "the request card's first answer"], ['other', 0, "the request card's second answer"], ['link', -1, 'the link in the reply']]) {
         /* An answer with the keys on it: 1px inside it, 1px outside it in a high contrast theme. */
         if (!out) out = tag.startsWith('high-contrast') ? 1 : -1;
         const p = await keyed(c.f, what);
         check(ringed(p, want, tag, out), `${name}: with the keys on it, ${words} has ${ring}, ${Math.abs(out)}px ${out < 0 ? 'inside' : 'outside'} it`, { part: p, want: want.ring });
         if (what === 'link') check(!!p && p.radius === '4px', `${name}: the link's ring has corners of 4px`, p && p.radius);
+        if (what === 'link') check(!!p && /underline/.test(p.line), `${name}: the link with the keys on it is underlined`, p && p.line);
       }
       if (name === 'Dark 2026') await shot('claude-focus-ring-04-link-dark-2026', { features: ['claude-focus-ring'], part: common.EDITOR,
-        expect: 'A Claude Code chat tab in Dark 2026 (a dark grey ground): in the reply "See the notes before the command runs." the link "notes" has the keyboard\'s ring, a thin solid blue line just outside the word and its arrow with slightly rounded corners, as bright as the blue of the link itself, not a dim or see-through one; under it the request card "Allow this bash command?".' });
+        expect: 'A Claude Code chat tab in Dark 2026 (a dark grey ground): in the reply "See the notes before the command runs." the link "notes" has the keyboard\'s ring, a thin solid blue line just inside the edge of the word and its arrow with slightly rounded corners, the word underlined, as bright as the blue of the link itself, not a dim or see-through one; under it the request card "Allow this bash command?".' });
       /* The keys moved to a row of the mode menu, then the pointer on another row. */
       await c.f.locator('.send-group .mode-pick').first().click();
       await until(() => c.f.evaluate(() => !!document.querySelector('.mode-menu:not([hidden]) .mode-row')), 5000, 100);

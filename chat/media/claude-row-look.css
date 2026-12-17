@@ -310,6 +310,13 @@ body:not([data-agent="Codex"]).vscode-high-contrast {
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
   border: 1px solid var(--cc-well-border);
 }
+/* Any other call's box (a file's change or contents under a Write or Edit row, settled or stopped) has its edge in the
+   same colour, as the panel draws every tool row's box: so in a dark side bar, whose background is lighter than .2,
+   the edge shows nothing, and a light page's is its hairline. A high contrast theme keeps the contrast border and the
+   colours chat.css and its sheets give it there. */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .tool > .tool-body {
+  border-color: var(--cc-well-border);
+}
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-row + .tool-row {
   border-top-color: var(--cc-box-divider);
 }

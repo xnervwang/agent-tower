@@ -285,11 +285,15 @@
     const mac = /Macintosh/.test(String(win.navigator && win.navigator.userAgent));
     const sizes = () => {
       const s = win.getComputedStyle(doc.body);
-      return [parseFloat(s.getPropertyValue('--vscode-editor-font-size')) || 0, parseFloat(s.fontSize) || 13];
+      return [parseFloat(s.getPropertyValue('--vscode-editor-font-size')) || 0, parseFloat(s.fontSize) || 13,
+        parseFloat(s.getPropertyValue('--cc-chosen-code-size')) || 0];
     };
-    /* What a fold of box state `s` `width` wide is reckoned at: the box's width, its lines' size and its long words'. */
+    /* What a fold of box state `s` `width` wide is reckoned at: the box's width, its lines' size and its long words';
+       both the size the user chose for the chat's code where there is one, the size the lines are drawn at then
+       (chat.css .tool-diff.cc-row). */
     const sized = (s, width) => {
-      const [editor, page] = sizes();
+      const [editor, page, chosen] = sizes();
+      if (chosen > 0) return { width, fontSize: chosen, wordSize: chosen };
       return { width, fontSize: lineFont(editor, page, mac), wordSize: wordFont(editor, page, mac, width, !!(s.opts && s.opts.notApplied)) };
     };
     const widthNow = (box, s) => (s.measured ? s.width : box.clientWidth || (widthOf ? widthOf(box) : 0) || 0);
@@ -552,7 +556,19 @@
       }
       box.appendChild(row);
     }
-    return { hold, opens, fold: foldBox, foot, foldRow, recheck, showAll, painterOf, dressOf, capOf, cutWordsOf };
+    /* What paints the lines of a request card's change `change` (media/chat.js drawChange, a box of cc-card), which the
+       fold does not hold, `whole` a whole file's text: `painter`, then each line dressed with its cut's words, as
+       cutWordsOf does, and its long words breaking as a row of the card's box `box` holds, reckoned as a call row's box
+       of that width is, `notApplied` whether the change is not applied, as the panel reckons its card's lines by the
+       card's own width. */
+    function cardDressOf(box, change, painter, notApplied = false, whole = false) {
+      if (!LC || !change || !Array.isArray(change.rows)) return painter;
+      const width = box.clientWidth || (widthOf ? widthOf(box) : 0) || 0;
+      const z = sized({ opts: { notApplied: !!notApplied } }, width);
+      return LC.painterOf(doc, change.rows, painter, !!whole,
+        { longest: longestOf(width, z.wordSize || z.fontSize), path: typeof change.path === 'string' ? change.path : '', bare: true });
+    }
+    return { hold, opens, fold: foldBox, foot, foldRow, recheck, showAll, painterOf, dressOf, capOf, cutWordsOf, cardDressOf };
   }
 
   /* The painter (media/chat.js drawChange's: the rows to what paints row i's text) of the rows a fold `kept` shows of a

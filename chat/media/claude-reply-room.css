@@ -2,24 +2,66 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The room Copy and Bookmark keep under a reply of a Claude Code page that is not the last one (chat.js markLines puts
-   data-acts-room on it, P.replyRooms), as the Claude Code panel's new look keeps their row there. Hidden at rest, the
-   row keeps its place, so that the pointer on the reply, the focus in it or a bookmark on it shows them and moves
-   nothing; the place is a smaller one than under the last reply:
-   - turn-end, your next message right after the reply: the row 3px under the words, and your message's box 12px under
-     the row, 37px under the words, as on the panel (37.5px there under a reply whose height ends on a half pixel, as the
-     panel rounds each of its rows up to a whole pixel);
-   - in-turn, another row of the reply's turn after it (the line saying the model switched): the row right under the
-     words and that row right under the row, 22px under the words, as on the panel (22.5px there likewise). */
+/* The row of Copy and Bookmark under a reply of a Claude Code page, as the Claude Code panel's new look keeps it:
+   chat.js markLines puts data-acts-room on each reply that has it (P.replyRooms), and the room sets three things, as
+   the panel's do (--actions-height, --actions-gap, --actions-below): the row's height, its place under the words and
+   the room under it, the reply's room ending with that. Hidden at rest except under the last reply, the row keeps its
+   place, so that the pointer on the reply, the focus in it or a bookmark on it shows them and moves nothing.
+   - last, the last reply with no row after it, and turn-end, your next message right after the reply, as under the
+     last row of a turn: a row 24px high, 3px under the words, nothing under it; your message's box 10px under the
+     row, 37px under the words (37.5px on the panel under a reply whose height ends on a half pixel, as the panel
+     rounds each of its rows up to a whole pixel), and where your message starts a new day, its date line 8px under
+     the row, as the panel puts the date between the turns;
+   - last-later, the last reply with a row after it (the line saying the model switched), as under the resting turn's
+     reply that other rows follow: the same row with 5px under it;
+   - in-turn, another row of the reply's turn after it, as under a row of a turn that other rows follow: a row 20px
+     high, 3px into the words' line, 3px under it.
+   With the line saying the model switched right after the reply (data-acts-line), the reply's room is 2px more, as
+   the panel's line has that much over it.
+   Each button is 24px wide and as high as the row up to 24px, its icon 16px, the two next to each other, the first
+   5px out of the words' left edge, as the panel's. */
 body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] {
+  --acts-height: max(24px, 1.2em);
+  --acts-gap: 3px;
+  --acts-below: 0px;
   padding-bottom: 0;
 }
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="turn-end"] > .reply-acts {
-  margin-top: 3px;
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="last-later"] {
+  --acts-below: 5px;
+}
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="in-turn"] {
+  --acts-height: max(20px, 1.2em);
+  --acts-gap: -3px;
+  --acts-below: 3px;
+}
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] > .reply-acts {
+  box-sizing: border-box;
+  height: var(--acts-height);
+  gap: 0;
+  margin: var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px)) -5px;
+}
+/* In-turn the row starts 3px into the words' line. A one-line reply's time line floats beside that line down to its
+   foot, which a negative margin cannot go past (the row clears the float), so the row is drawn 3px up from its place
+   under the words, the room under it 3px less: the same row and the same room. */
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="in-turn"] > .reply-acts {
+  position: relative;
+  top: var(--acts-gap);
+  margin-top: 0;
+  margin-bottom: calc(var(--acts-below) + var(--acts-gap) + var(--line-room, 0px));
+}
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act {
+  width: 24px;
+  height: min(var(--acts-height), 24px);
+}
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act .codicon {
+  font-size: 16px;
 }
 body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="turn-end"] + .msg.user {
-  margin-top: 12px;
+  margin-top: 10px;
 }
-body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="in-turn"] > .reply-acts {
-  margin-top: 0;
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room="turn-end"] + .msg.user:has(> .day-line:first-child) {
+  margin-top: 4px;
+}
+body[data-agent="Claude Code"] .msg.reply.tl[data-acts-room][data-acts-line] {
+  --line-room: 2px;
 }

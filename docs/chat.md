@@ -34,7 +34,7 @@ You can also open a Claude Code or Codex conversation from the **Conversations**
 
 With `agentTower.chat.lockEditorGroups` on (the default), Agent Tower opens a new chat tab in an editor group that holds only chat tabs. Its next choice is an empty group. If neither is available, Agent Tower creates a group beside the active one. Agent Tower locks the group so that files you open go to other groups. With the setting off, it uses a group that already has chat tabs or falls back to the first group, without creating or locking a group.
 
-Turn on `agentTower.chat.openSessionsInActiveGroup` to open a conversation you pick in the **Conversations** sidebar or the history list in your active editor group. This setting is off by default. If the conversation already has a chat tab, that tab comes to the front regardless of either setting.
+Turn on `agentTower.chat.openSessionsInActiveGroup` to open a conversation you pick in the **Conversations** sidebar or the history list in your active editor group. If a group already has chat tabs, the conversation opens there instead. This setting is off by default. If the conversation already has a chat tab, that tab comes to the front regardless of either setting.
 
 ### A conversation open somewhere else
 

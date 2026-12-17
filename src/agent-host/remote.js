@@ -525,7 +525,9 @@ function connectHost(options = {}) {
         const place = message && typeof message === 'object' && typeof message.destination === 'string' && message.destination ? { destination: message.destination.slice(0, 40) } : {};
         /* Whether the user read the request to its end, which a claude.ai tool's approval asks for (src/engines/claude/cloud.js). */
         const read = message && typeof message === 'object' && message.readToEnd === true ? { readToEnd: true } : {};
-        p.ask('respondPermission', { requestId, decision, ...words, ...input, ...place, ...read }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        /* Whether a deny was given with Esc, which Claude Code's card tells the program (src/engines/claude/conversation.js). */
+        const esc = message && typeof message === 'object' && message.byEscape === true ? { byEscape: true } : {};
+        p.ask('respondPermission', { requestId, decision, ...words, ...input, ...place, ...read, ...esc }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
       },
       /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */

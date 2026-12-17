@@ -307,6 +307,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .cc-cut-note > .cc-cu
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .cc-cut-note > .cc-cut-open:hover {
   box-shadow: inset 0 0 0 1px var(--at-accent);
 }
+
 /* What else a request is about (an address, a query, a host), spaced as the panel spaces its box: nothing over the
    boxes but the box's own 2px, 5px over and under its words, and 6px under the boxes, which a card under 400 takes off
    its last block (claude-view-under.css) and which is 1px over and under under 360 there. */

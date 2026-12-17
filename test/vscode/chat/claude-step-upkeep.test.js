@@ -124,7 +124,8 @@ test('untrust() writes Claude Code\'s record of the folder as not trusted when t
     assert.equal(fs.existsSync(file), false);
     assert.deepEqual(await k.untrust(folder), { trusted: false }, 'no record yet: the folder is not trusted');
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const key = fs.realpathSync.native(folder);
+    /* The key Claude Code files the folder under: the repository root it finds above the folder, else the folder. */
+    const key = require(path.join(ROOT, 'src', 'engines', 'claude', 'trust.js')).folderTrust(folder).key;
     assert.equal(data.projects[key].hasTrustDialogAccepted, false, 'the record written, the folder in it marked not trusted');
     fs.writeFileSync(file, JSON.stringify({ numStartups: 3, projects: { [key]: { hasTrustDialogAccepted: true, allowedTools: ['Read'] } } }));
     assert.deepEqual(await k.untrust(folder), { trusted: false });

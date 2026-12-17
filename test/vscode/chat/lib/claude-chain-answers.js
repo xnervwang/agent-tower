@@ -62,7 +62,9 @@ function readAnswers() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const SP = require('./screen-px');
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const r2 = (v) => Math.round(v * 100) / 100;
 /* The space between each row and the one before it, less the row's own margin over it. */
 const spaces = (x) => x.rows.slice(1).map((r, i) => r2(r.top - x.rows[i].bottom - r.over));
@@ -70,6 +72,7 @@ const brief = (x) => x && x.rows.map((r) => ({ decision: r.decision || (r.box ? 
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();

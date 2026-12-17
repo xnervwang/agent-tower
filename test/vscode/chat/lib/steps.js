@@ -358,6 +358,21 @@ const NEEDS = {
   'claude-long-folds': [],
   'claude-perch': [],
   'claude-call-box': [],
+  'claude-reply-tail': [],
+  'claude-ask-keys-fold': [],
+  'claude-ask-room': [],
+  'claude-call-marks': [],
+  'claude-own-message': [],
+  'claude-ring-empty': [],
+  'claude-reply-prose': [],
+  'claude-menu-look': [],
+  'claude-usage-dialogs': [],
+  'claude-open-read-lines': [],
+  'claude-plan-states': [],
+  'claude-sent-fork': [],
+  'claude-declined-again': [],
+  'claude-refusal-line': [],
+  'claude-menu-inks': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

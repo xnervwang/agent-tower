@@ -221,7 +221,7 @@ function kit(t) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
-  const { check, shot, until, sleep, folder, root } = t;
+  const { call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
   const log = path.join(root, 't1-menu-picks.jsonl');
@@ -287,7 +287,22 @@ async function run(t) {
     // TM3. /general finds Extension settings; the Settings, Account and Slash commands sections scrolled into view.
     const general = await k.menuFor(f, '/general', (x) => x.open && !!rowOf(x, '', 'Extension settings'), 5000);
     check(!!general, '"/general" finds Extension settings, by the name Claude Code\'s panel gives it', general || await f.evaluate(readMenu));
-    await k.menuFor(f, '/', (x) => x.open && !!rowOf(x, 'Settings', 'Extension settings'), 5000);
+    /* Lit by that name, as the panel lights a row found by its other name, so that Enter takes it: the extension's
+       settings open in the Settings editor and no message goes. */
+    const generalLit = await k.menuFor(f, '/general', (x) => x.open && (litRow(x) || {}).name === 'Extension settings', 5000);
+    check(!!generalLit, '"/general" lights Extension settings, the first row', generalLit || await f.evaluate(readMenu));
+    if (generalLit) {
+      await shot('t1-menu-03b-general', { features: ['claude-menu-general-lit'], part: EDITOR,
+        expect: 'The command menu over the message box that holds "/general": its first row "Extension settings" under the grey heading "Settings" is highlighted, the highlight a filled band across the row. No other row is highlighted. The row has no grey words at its right.' });
+      const sentBefore = sentIn(log).length;
+      const settingsOpen = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((x) => x.label === "Settings" && !(x.input instanceof vscode.TabInputCustom));');
+      await f.press('#input', 'Enter');
+      const opened = await until(async () => (await settingsOpen()) || null, 10000, 200);
+      check(!!opened && sentIn(log).length === sentBefore, 'Enter on "/general" opens the Settings editor and sends no message', { opened: !!opened, sent: sentIn(log).slice(sentBefore) });
+      await call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.label === "Settings" && !(x.input instanceof vscode.TabInputCustom)); await vscode.window.tabGroups.close(t); return true;').catch(() => false);
+      await until(async () => !(await settingsOpen()) || null, 10000, 200);
+    }
+    await k.menuFor(f, '/',(x) => x.open && !!rowOf(x, 'Settings', 'Extension settings'), 5000);
     check(await k.scrollTo(f, 'Settings'), 'the menu scrolls to its Settings section');
     await shot('t1-menu-03-settings', { features: ['claude-menu-settings'], part: EDITOR,
       expect: 'The command menu over the message box, scrolled so that the grey heading "Settings" is at its top. Its first row is "Extension settings" with nothing at its right (no grey words beside it), then "Focus view" with the grey words "Hide tool calls" and a switch, off, at its right. Under the heading "Account": "Account and usage", "Switch account" and "Sign out", nothing at the right of any of them. Under the heading "Slash commands" (with a small c) rows of a slash and a name in order of name, each with its grey description, "/init" with "Initialize a new CLAUDE.md file with codebase documentation" among them. The menu stands about half as high as the page. The model button under the box reads "claude-stand-in-1 Extra high".' });

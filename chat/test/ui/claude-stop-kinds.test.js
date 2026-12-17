@@ -76,5 +76,5 @@ test('Esc in the box answers no without the box\'s words; a plan\'s comments sti
     { type: 'permission', requestId: 'r1', decision: 'deny', message: P.planFeedback('', comments) }, 'a plan\'s comments go without the words');
   /* The box's Esc gives that answer (escapeFromDeny). */
   assert.match(slice('  function escapeFromDeny(entry) {', "\n  /* As in Claude Code's panel, the message box takes the focus back 100 ms"),
-    /input\.setSelectionRange\(input\.value\.length, input\.value\.length\);\n\s*answer\(entry, 'deny', \{ withoutWords: true \}\);\n\s*return true;/);
+    /input\.setSelectionRange\(input\.value\.length, input\.value\.length\);\n\s*answer\(entry, 'deny', \{ withoutWords: true, byEscape: true \}\);\n\s*return true;/);
 });

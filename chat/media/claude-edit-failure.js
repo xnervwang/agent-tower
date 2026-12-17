@@ -8,8 +8,8 @@
  * (media/chat.js fill, media/claude-tool-notes.js):
  *
  * - Failed at the right of the row's head (failedWord), in a pill of the error colour (claude-edit-failure.css), for
- *   an edit, a write or a notebook edit that ended in an error of its own: not one the user declined or stopped, nor
- *   one auto mode refused, nor one whose error says nothing.
+ *   an edit, a write, a notebook edit or a Claude Code read that ended in an error of its own: not one the user
+ *   declined or stopped, nor one auto mode refused, nor one whose error says nothing.
  * - Under the head, a sentence saying what went wrong (sentenceOf), when the engine says why the file tool turned the
  *   call down (`fileRefusal`): for an edit's or a write's own refusals (the file changed since it was read, it was not
  *   read, the text to replace is not there or is there more than once, the old and new text are the same) only while
@@ -18,7 +18,8 @@
  *   down for one of those last reasons says it the same way (refusalSentence). claude-tool-notes.js draws the line and
  *   folds the result's words under it.
  * - The result's words in a box above the change's lines and joined to them, its OUT label read only by a screen
- *   reader (paint); and no lines at all for an edit whose old and new text are the same.
+ *   reader (paint); and no lines at all for an edit whose old and new text are the same. A failed read's box of the
+ *   result's words has that label read only by a screen reader too, and the same edge.
  *
  * The page loads it as window.ClaudeEditFailure before claude-tool-notes.js and chat.js; the tests require it.
  */
@@ -30,6 +31,8 @@
   /* The calls drawn as a change of their own: Claude Code's, and OpenCode's edit and write. */
   const FILE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'edit', 'write']);
   const FAILED = 'Failed';
+  /* The calls whose row says Failed: those, and Claude Code's Read. */
+  const FAILED_ROWS = new Set([...FILE_TOOLS, 'Read']);
 
   /* What the program tells the model when a file tool turns a call down, which the row puts in a sentence only when
      the result says just that. */
@@ -130,9 +133,10 @@
   /* Whether `item` is drawn as a change of its own. */
   const isFileRow = (item) => isTool(item) && FILE_TOOLS.has(String(item.name || ''));
 
-  /* Failed for a file row `item` on a page of agent `agent` that ended in an error of its own; '' for any other. */
+  /* Failed for a file row or a read `item` on a page of agent `agent` that ended in an error of its own; '' for any
+     other. */
   function failedWord(item, agent = 'Claude Code') {
-    if (agent === 'Codex' || !isFileRow(item)) return '';
+    if (agent === 'Codex' || !isTool(item) || !FAILED_ROWS.has(String(item.name || ''))) return '';
     const it = item;
     if (it.state !== 'error' || it.outcome || it.autoBlock) return '';
     const t = resultOf(it).trim();
@@ -154,7 +158,7 @@
    * holds. '' for none, and for a row that did not fail of its own (failedWord).
    */
   function sentenceOf(item, agent = 'Claude Code') {
-    if (!failedWord(item, agent)) return '';
+    if (!isFileRow(item) || !failedWord(item, agent)) return '';
     const it = item;
     const r = it.fileRefusal && typeof it.fileRefusal === 'object' ? it.fileRefusal : null;
     const own = r ? ownWords(r, it.name === 'Edit' ? replacedText(it) : '') : null;
@@ -178,12 +182,12 @@
     if (!entry || !entry.el || !entry.bodyBox || !entry.diffBox || !entry.outBox) return;
     const failed = !!failedWord(item, agent);
     entry.el.classList.toggle('ef-failed', failed);
-    if (!failed) return;
+    if (!failed || !isFileRow(item)) return;
     if (!changes(item.change)) entry.diffBox.hidden = true;
     const box = entry.bodyBox;
     const at = (n) => Array.prototype.indexOf.call(box.children, n);
     if (entry.diffBox.parentNode === box && !(entry.outBox.parentNode === box && at(entry.outBox) < at(entry.diffBox))) box.insertBefore(entry.outBox, entry.diffBox);
   }
 
-  return { failedWord, sentenceOf, refusalSentence, paint, says, sizeWords, readsAsIs, isFileRow, FILE_TOOLS, FAILED, SHOWN };
+  return { failedWord, sentenceOf, refusalSentence, paint, says, sizeWords, readsAsIs, isFileRow, FILE_TOOLS, FAILED_ROWS, FAILED, SHOWN };
 }));
