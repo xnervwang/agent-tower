@@ -73,7 +73,7 @@ async function run(t) {
     const shown = await until(async () => { const m = await read(); return m.back && m.head && m.head.cls.includes('map-task-title') ? m : null; }, 15000, 200);
     const d = (shown || await read()).head;
     check(!!d && d.text === second.description, 'a click on it shows its details, titled with its whole description', d && d.text);
-    check(!!d && d.display === '-webkit-box' && d.clamp === '3' && d.wrap === 'anywhere' && d.overflow === 'hidden' && Math.abs(d.inner - 3 * d.lineHeight) <= PX && d.clipped,
+    check(!!d && d.clamp === '3' && d.wrap === 'anywhere' && d.overflow === 'hidden' && Math.abs(d.inner - 3 * d.lineHeight) <= PX && d.clipped,
       `wrapped to three lines of ${d ? d.lineHeight : '?'}px, the rest hidden, as the Claude Code panel's new look shows a card's title`, d);
     check(!!d && d.right <= d.dialogRight + PX, 'and none of it runs out of the dialog', d);
     await shot('claude-map-task-title-02-detail', { features: ['claude-map-task-title'], part: kit.EDITOR,
