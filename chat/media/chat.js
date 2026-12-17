@@ -4432,7 +4432,9 @@
     if (entry.exitAtEnd) result = P.exitLess(it.name, result);
     /* A long output folds as the Claude Code panel's new look folds it (P.headFold), with Open in editor beside the
        button and after the whole output once it shows. */
-    const shell = P.isShell(it.name);
+    /* A PowerShell call's output on a Claude Code page is a command's, as the panel draws it (ClaudeOutLines). */
+    const ps = AGENT === 'Claude Code' && it.name === 'PowerShell';
+    const shell = P.isShell(it.name) || ps;
     /* On a Claude Code or OpenCode page, what a command that did not fail printed is drawn line by line, as the panel's
        new look draws it (window.ClaudeOutLines). */
     const OL = AGENT !== 'Codex' && shell && it.state !== 'error' ? window.ClaudeOutLines : null;
@@ -4441,18 +4443,21 @@
     const CF = OL;
     const command = P.commandOf(it.input);
     if (CF) result = CF.trimmed(result);
-    const foldOf = (text) => (CF ? CF.foldOf(command, text) : P.headFold(text));
+    const foldOf = (text) => (CF ? CF.foldOf(command, text, ps) : P.headFold(text));
     /* A command still running on a Codex page shows all it printed so far, which the Codex timeline keeps to its end
        (CodexTimeline paintLiveOutput): it is written once, not first folded here. */
     const live = !!CT && shell && it.state === 'running';
     /* Once the count of a fold over the middle of a command that does not only list is pressed, the page shows more of
        the middle at each press, with Show less, as the panel's new look does (window.ClaudeOutTail). */
     const TF = CF && window.ClaudeOutTail ? window.ClaudeOutTail : null;
-    const tailed = !!TF && !OL.listsOnly(command, true);
+    const tailed = !!TF && !OL.listsOnly(command, true, ps ? CF.linesOf(result) : undefined);
     const again = () => { const declined = P.outcomeOf(AGENT, entry.item); showOutput(entry, declined ? declined.reason : (entry.item && entry.item.result) || ''); };
     if (tailed && TF.show(entry, result, command, again)) return;
     if (window.ClaudeOutTail) window.ClaudeOutTail.clear(entry);
-    const fold = shell && !entry.outAll && !live ? foldOf(result) : null;
+    let fold = shell && !entry.outAll && !live ? foldOf(result) : null;
+    /* On a Claude Code page each press of a listing's count shows some more of its lines left out (ClaudeOutLines.unfold). */
+    entry.outSteps = !!CF;
+    if (fold && CF && entry.outPresses && !fold.tail) { fold = CF.unfold(fold, entry.outPresses); if (!fold) entry.outAll = true; }
     if (!OL) {
       if (window.ClaudeOutLines) window.ClaudeOutLines.clear(entry);
       setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
@@ -4467,7 +4472,7 @@
     }
     if (OL) {
       OL.paint(entry, fold ? fold.head : result, command, !!fold, !!entry.outAll,
-        CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest } : undefined);
+        CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest, ...(ps ? { ps: CF.linesOf(result) } : {}) } : undefined);
     }
     if (tailed) TF.footOf(entry, again);
   }
@@ -14272,8 +14277,16 @@
     if (more) {
       const entry = nodes.get(more.closest('[data-id]').dataset.id);
       if (entry && entry.item) {
-        /* A folded middle shows more of itself (ClaudeOutTail press), any other output all of it. */
-        if (!(window.ClaudeOutTail && window.ClaudeOutTail.press(entry))) entry.outAll = true;
+        /* Find in session going to a line left out has the whole output shown (claude-find.js reveal). A folded middle
+           shows more of itself (ClaudeOutTail press), a listing's count on a Claude Code page more of its lines
+           (ClaudeOutLines.unfold), any other output all of it. */
+        const whole = 'whole' in more.dataset;
+        delete more.dataset.whole;
+        if (whole) entry.outPresses = 0;
+        if (whole || !(window.ClaudeOutTail && window.ClaudeOutTail.press(entry))) {
+          if (entry.outSteps && !whole && more.textContent !== window.ClaudeOutLines.SHOW_MORE) entry.outPresses = (entry.outPresses || 0) + 1;
+          else entry.outAll = true;
+        }
         const declined = P.outcomeOf(AGENT, entry.item);
         showOutput(entry, declined ? declined.reason : entry.item.result || '');
       }

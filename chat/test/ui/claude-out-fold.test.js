@@ -58,8 +58,8 @@ test('blank lines at the edges of what is left out stay in it, and the output is
 
 test('a listing\'s output keeps its first five lines over the count of the rest, more when a table\'s rule is among them', () => {
   assert.equal(L.foldOf('cat twelve.txt', out(8)), null, 'eight lines show whole');
-  assert.deepEqual(L.foldOf('cat twelve.txt', out(9)), { head: out(5), hidden: 4, total: 9 }, 'nine fold, unlike another command\'s');
-  assert.deepEqual(L.foldOf('grep -n x a.txt', out(12)), { head: out(5), hidden: 7, total: 12 }, 'no row under the count, no last lines');
+  assert.deepEqual(L.foldOf('cat twelve.txt', out(9)), { head: out(5), hidden: 4, rest: out(4, 6), total: 9 }, 'nine fold, unlike another command\'s');
+  assert.deepEqual(L.foldOf('grep -n x a.txt', out(12)), { head: out(5), hidden: 7, rest: out(7, 6), total: 12 }, 'no row under the count, no last lines');
   const table = ['Listing of the sample folder', '', 'Name        Size', '----        ----', ...out(10).split('\n')];
   assert.deepEqual([count(L.foldOf('cat table.txt', table.join('\n')).head), L.foldOf('cat table.txt', table.join('\n')).hidden], [7, 7],
     'as the panel folds it: the rule on the fourth line keeps three more under it');
@@ -172,7 +172,7 @@ test('a listing folded behind its count keeps the count under the box; another p
   const { entry, pre, foot } = fakeDom();
   const f = L.foldOf('cat twelve.txt', out(12));
   L.paint(entry, f.head, 'cat twelve.txt', true, false, { total: f.total, tail: f.tail, rest: f.rest });
-  assert.deepEqual(pre.children.map((s) => s.className), Array(5).fill('out-line'));
+  assert.deepEqual(pre.children.map((s) => s.className), [...Array(5).fill('out-line'), 'out-rest'], 'its lines left out hidden after them, for a copy');
   assert.deepEqual(foot.children, [entry.outMore, entry.outOpen]);
   L.paint(entry, out(4), 'gh pr view 1', false, false);
   assert.deepEqual(pre.children.map((s) => s.className), Array(4).fill('out-line'), 'without the page\'s fold, a GitHub CLI view lists always');
@@ -234,13 +234,13 @@ test('a Claude Code or OpenCode page folds a command that did not fail with fold
   assert.match(body, /const OL = AGENT !== 'Codex' && shell && it\.state !== 'error' \? window\.ClaudeOutLines : null;/, 'not a Codex page, nor a failed command');
   assert.match(body, /const CF = OL;/, 'the page that draws the lines folds them');
   assert.match(body, /if \(CF\) result = CF\.trimmed\(result\);/);
-  assert.match(body, /const foldOf = \(text\) => \(CF \? CF\.foldOf\(command, text\) : P\.headFold\(text\)\);/, 'any other page keeps its fold');
+  assert.match(body, /const foldOf = \(text\) => \(CF \? CF\.foldOf\(command, text, ps\) : P\.headFold\(text\)\);/, 'any other page keeps its fold');
   assert.match(body, /put\(entry\.outMore, CF \? CF\.moreWords\(fold\.hidden\) : `\$\{fold\.hidden\} more line\$\{fold\.hidden === 1 \? '' : 's'\}`\);/);
-  assert.match(body, /CF \? \{ total: fold \? fold\.total : CF\.linesOf\(result\)\.length, tail: fold && fold\.tail, rest: fold && fold\.rest \} : undefined\);/,
+  assert.match(body, /CF \? \{ total: fold \? fold\.total : CF\.linesOf\(result\)\.length, tail: fold && fold\.tail, rest: fold && fold\.rest, \.\.\.\(ps \? \{ ps: CF\.linesOf\(result\) \} : \{\}\) \} : undefined\);/,
     'the lines under the row and those it leaves out go to the box');
   assert.match(PAGE, /const pre = e\.target\.closest && e\.target\.closest\('pre'\);\n(?:\s*\/\*.*\*\/\n)?\s*if \(e\.target\.closest && e\.target\.closest\('button'\)\) return;\n\s*if \(!pre \|\| !box\.contains\(pre\)/,
     'a press of the count in the row does not also open the editor');
-  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,400}entry\.outAll = true;/, 'the count in the row shows more of the middle at each press (claude-out-tail.js press), any other count the whole output');
+  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,800}entry\.outAll = true;/, 'the count in the row shows more of the middle at each press (claude-out-tail.js press), any other count the whole output');
   assert.match(FIND, /if \(has\(foot, 'out-fold'\)\) return \[String\(foot\.outRest \|\| ''\)\];/, 'the search looks in the lines the row leaves out, not again in those under it');
 });
 

@@ -106,11 +106,11 @@ test('an output that does not fold is left to the page, with Show less once its 
 test('the page has a pressed fold of a command that does not only list drawn this way on a Claude Code page', () => {
   const page = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
   assert.ok(page.includes('const TF = CF && window.ClaudeOutTail ? window.ClaudeOutTail : null;'), 'a Claude Code page, as its fold');
-  assert.ok(page.includes('const tailed = !!TF && !OL.listsOnly(command, true);'));
+  assert.ok(page.includes('const tailed = !!TF && !OL.listsOnly(command, true, ps ? CF.linesOf(result) : undefined);'));
   assert.ok(page.includes('if (tailed && TF.show(entry, result, command, again)) return;'));
-  assert.ok(page.indexOf('if (tailed && TF.show(entry, result, command, again)) return;') < page.indexOf('const fold = shell && !entry.outAll && !live ? foldOf(result) : null;'), 'before the page folds it');
+  assert.ok(page.indexOf('if (tailed && TF.show(entry, result, command, again)) return;') < page.indexOf('let fold = shell && !entry.outAll && !live ? foldOf(result) : null;'), 'before the page folds it');
   assert.ok(page.includes('if (tailed) TF.footOf(entry, again);'));
-  assert.ok(page.includes('if (!(window.ClaudeOutTail && window.ClaudeOutTail.press(entry))) entry.outAll = true;'));
+  assert.ok(page.includes('if (whole || !(window.ClaudeOutTail && window.ClaudeOutTail.press(entry))) {'));
   assert.equal(OL.listsOnly('cat a.py'), true);
   assert.equal(OL.listsOnly('python3 rows.py 30 200'), false);
 });
