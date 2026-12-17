@@ -154,7 +154,7 @@
         step.className = 'q-more-step';
         step.append(said.words);
         const mark = s.doc.createElement('span');
-        mark.className = `codicon codicon-${said.down ? 'arrow-down' : 'arrow-up'}`;
+        mark.className = `q-more-arrow cc-arrow-${said.down ? 'down' : 'up'}`;
         step.append(mark);
         s.row.append(step);
       }

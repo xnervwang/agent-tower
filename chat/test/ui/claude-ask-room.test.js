@@ -187,7 +187,7 @@ test('held, the card has its view and steps, the box its marks, and the row its 
   const step = row.children[0];
   assert.equal(step.className, 'q-more-step');
   assert.equal(step.textContent, '3 more options');
-  assert.equal(step.children[0].className, 'codicon codicon-arrow-down');
+  assert.equal(step.children[0].className, 'q-more-arrow cc-arrow-down');
   const down = { button: 0, prevented: false, preventDefault() { this.prevented = true; } };
   for (const fn of row.listeners.mousedown) fn(down);
   assert.equal(down.prevented, true, 'a press keeps the focus where it was');

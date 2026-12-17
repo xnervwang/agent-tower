@@ -323,8 +323,8 @@ function rulesOf(css) {
     const head = body.slice(i, open).trim();
     let depth = 1, j = open + 1;
     while (j < body.length && depth) { if (body[j] === '{') depth++; else if (body[j] === '}') depth--; j++; }
-    /* The rules of a container query, each with the query it holds under (`at`). */
-    if (head.startsWith('@container')) { out.push(...rulesOf(body.slice(open + 1, j - 1)).map((r) => ({ ...r, at: head }))); i = j; continue; }
+    /* The rules of a container or media query, each with the query it holds under (`at`). */
+    if (head.startsWith('@container') || head.startsWith('@media')) { out.push(...rulesOf(body.slice(open + 1, j - 1)).map((r) => ({ ...r, at: head }))); i = j; continue; }
     const decl = {};
     for (const part of body.slice(open + 1, j - 1).split(/;(?![^(]*\))/)) {
       const colon = part.indexOf(':');

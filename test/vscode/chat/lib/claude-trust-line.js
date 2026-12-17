@@ -26,6 +26,7 @@ const path = require('path');
 const { kit, startsIn } = require('./t1-menu');
 const SP = require('./screen-px');
 const { pointerAway } = require('./pointer-away');
+const { DRAWN, svgOf } = require('./claude-panel-icons');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -66,7 +67,8 @@ function readLine() {
       edge: { top: c.borderTopColor, left: c.borderLeftColor, right: c.borderRightColor, bottom: parseFloat(c.borderBottomWidth), width: parseFloat(c.borderTopWidth) },
       radius: [c.borderTopLeftRadius, c.borderTopRightRadius, c.borderBottomRightRadius, c.borderBottomLeftRadius],
       formEdge: { top: f.borderTopColor, left: f.borderLeftColor }, formRadius: [f.borderTopLeftRadius, f.borderTopRightRadius, f.borderBottomRightRadius, f.borderBottomLeftRadius],
-      iconColor: ci.color, text: { color: ct.color, weight: ct.fontWeight, words: text.textContent },
+      iconColor: ci.color, iconFill: ci.backgroundColor, iconMask: ci.maskImage || ci.webkitMaskImage || '', iconGlyph: getComputedStyle(icon, '::before').content,
+      text: { color: ct.color, weight: ct.fontWeight, words: text.textContent },
       reviewLook: { color: cr.color, bg: cr.backgroundColor, edge: cr.borderTopColor, edgeWidth: parseFloat(cr.borderTopWidth), radius: cr.borderTopLeftRadius, weight: cr.fontWeight, lh: parseFloat(cr.lineHeight), words: review.textContent },
       hideLook: { color: ch.color, radius: ch.borderTopLeftRadius },
       want: {
@@ -178,6 +180,8 @@ async function run(t) {
       check(l.bg === l.want.bg, `the line's fill (${name}): the panel's amber tray worked out from the page`, { bg: l.bg, want: l.want.bg });
       check(l.iconColor === l.want.mark && near(l.icon.width, 16) && near(l.icon.top - l.box.top, 9 + (l.lh - 16) / 2) && near(l.icon.left - l.box.left, 12),
         `the warning mark (${name}): 16px in the panel's warning colour, 12px in and centred on the first line`, { color: l.iconColor, want: l.want.mark, icon: l.icon, line: l.box, lh: l.lh });
+      check(svgOf(l.iconMask) === DRAWN.warning && l.iconFill === l.want.mark && l.iconGlyph === 'none',
+        `the warning mark (${name}): the panel's own warning drawn through a mask in the warning colour, not the icon font's glyph`, { mask: svgOf(l.iconMask), fill: l.iconFill, glyph: l.iconGlyph });
       check(near(l.font, x.chat * 12 / 13, 0.05) && near(l.lh, l.font * 1.65, 0.05) && l.color === l.want.read && l.text.color === l.want.strong && l.text.weight === '500'
         && /This folder isn’t trusted, so Claude Code doesn’t start a session here\./.test(l.text.words),
         `the sentence (${name}): 12/13 of the chat's text on lines 1.65 high, medium weight in the strong ink`, { font: l.font, lh: l.lh, chat: x.chat, color: l.color, text: l.text, want: l.want });

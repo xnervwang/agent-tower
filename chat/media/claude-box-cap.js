@@ -189,7 +189,7 @@
     if (s.words.textContent !== w.words) s.words.textContent = w.words;
     if (w.label) s.more.setAttribute('aria-label', w.label); else s.more.removeAttribute('aria-label');
     if (w.disabled) s.more.setAttribute('aria-disabled', 'true'); else s.more.removeAttribute('aria-disabled');
-    s.arrow.className = w.arrow ? `box-more-arrow codicon codicon-arrow-${w.arrow}` : 'box-more-arrow';
+    s.arrow.className = w.arrow ? `box-more-arrow cc-arrow-${w.arrow}` : 'box-more-arrow';
     s.arrow.hidden = !w.arrow;
     s.fadeEl.hidden = !(st.left > 0 || st.fade > 0);
     s.fadeEl.style.setProperty('--left', `${st.left}px`);

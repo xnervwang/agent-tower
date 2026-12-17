@@ -108,15 +108,28 @@ body:not([data-agent="Codex"]) #dock:has(> .trust-line:not([hidden])) > #compose
   border-top-right-radius: 0;
 }
 
-/* Its icon in the warning colour, centred on the first line. */
+/* Its icon the panel's warning (claude-panel-icons.css) rather than the icon font's, the size of a sign beside words
+   (--cc-icon, 16px at the chat's 13px), in the warning colour, centred on the first line to a whole pixel; in the text
+   colour with forced colours. */
 body:not([data-agent="Codex"]) #dock > .trust-line > .codicon {
+  --above: round((var(--cc-trust-line-height) - var(--cc-icon)) / 2, 1px);
   flex: none;
-  width: 16px;
-  height: 16px;
-  margin: calc((var(--cc-trust-line-height) - 16px) / 2) 0;
-  font-size: 16px;
-  line-height: 16px;
+  width: var(--cc-icon);
+  height: var(--cc-icon);
+  margin: var(--above) 0 calc(var(--cc-trust-line-height) - var(--cc-icon) - var(--above));
   color: var(--cc-warning-mark);
+  background: currentColor;
+  -webkit-mask: var(--cc-sign-warning) center / 100% 100% no-repeat;
+  mask: var(--cc-sign-warning) center / 100% 100% no-repeat;
+}
+body:not([data-agent="Codex"]) #dock > .trust-line > .codicon::before {
+  content: none;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) #dock > .trust-line > .codicon {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
 /* The sentence runs 30px into Hide's place: its first line leaves Hide 24px, the lines under it run on below. */
 body:not([data-agent="Codex"]) #dock > .trust-line > .hook-text {

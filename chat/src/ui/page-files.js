@@ -143,6 +143,8 @@ const STYLES = Object.freeze([
   /* The icon of the button at the right of a write's row that opens its whole text, after claude-row-look.css, whose
      button it is. */
   ['media', 'claude-write-open.css'],
+  /* The Claude Code panel's own icons as masks, for the sheets after it that draw them. */
+  ['media', 'claude-panel-icons.css'],
   /* The Claude Code panel's new look for the cards, menus and dialogs, after the sheets whose rules it replaces. */
   ['media', 'claude-look.css'],
   /* A long command on a request card, scrolling in its box with a row under it; after claude-look.css, whose rules for

@@ -239,21 +239,21 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold:hover {
 body:not([data-agent="Codex"]) .permission.folded:not(.settled) .perm-fold {
   top: calc(.75em - 3.25px);
 }
-/* Its arrow is the panel's caret rather than the icon font's chevron: a 16px square with two strokes 1.25px wide and
-   round at their ends and their join, 4px in from its sides and spanning 4px of its height, pointing down while the
-   card is open and up once it is folded; drawn in the button's colour, in the text colour with forced colours. */
+/* Its arrow is the panel's caret rather than the icon font's chevron (claude-panel-icons.css): 16px square, pointing
+   down while the card is open and up once it is folded; drawn in the button's colour, in the text colour with forced
+   colours. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold::before {
   content: '';
   width: 16px;
   height: 16px;
   font-size: 0;
   background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+  -webkit-mask: var(--cc-sign-caret-down) center / 16px 16px no-repeat;
+  mask: var(--cc-sign-caret-down) center / 16px 16px no-repeat;
 }
 body:not([data-agent="Codex"]) .permission.folded:not(.settled) .perm-fold::before {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 10l4-4 4 4' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 10l4-4 4 4' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  -webkit-mask-image: var(--cc-sign-caret-up);
+  mask-image: var(--cc-sign-caret-up);
 }
 @media (forced-colors: active) {
   body:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold::before {
@@ -496,18 +496,16 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[
   color: inherit;
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
-/* The arrow itself drawn in lines, as the panel's new look draws its small icons, in place of the icon font's chevron
-   (chat.css): 1px less than the chat's text rounded down to an even size, so 12px at its 13px, a caret 1.67 units wide
-   in a 16-unit square with round ends and joins, in the answer's own colour. */
+/* The arrow itself the panel's small caret (claude-panel-icons.css) in place of the icon font's chevron (chat.css): 1px
+   less than the chat's text rounded down to an even size, so 12px at its 13px, in the answer's own colour. */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] > .perm-more::before {
-  --cc-more-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   content: '';
   flex: none;
   width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
   height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
   background: currentColor;
-  -webkit-mask: var(--cc-more-sign) center / 100% 100% no-repeat;
-  mask: var(--cc-more-sign) center / 100% 100% no-repeat;
+  -webkit-mask: var(--cc-sign-caret-down-small) center / 100% 100% no-repeat;
+  mask: var(--cc-sign-caret-down-small) center / 100% 100% no-repeat;
 }
 /* With the system's colours forced, a background is forced too: the arrow keeps the button's text colour. */
 @media (forced-colors: active) {
@@ -725,6 +723,32 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-card-fold {
 }
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs :is(.q-card-fold, .q-card-close):hover {
   color: var(--cc-primary);
+}
+/* Their marks are the panel's (claude-panel-icons.css) rather than the icon font's: the caret down while the card is
+   open and up once it is folded, and the cross; 16px in the button's colour, in the text colour with forced colours. */
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs :is(.q-card-fold, .q-card-close) > .codicon {
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask: var(--cc-sign-caret-down) center / 100% 100% no-repeat;
+  mask: var(--cc-sign-caret-down) center / 100% 100% no-repeat;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs :is(.q-card-fold, .q-card-close) > .codicon::before {
+  content: none;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-card-fold > .codicon-chevron-up {
+  -webkit-mask-image: var(--cc-sign-caret-up);
+  mask-image: var(--cc-sign-caret-up);
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-card-close > .codicon {
+  -webkit-mask-image: var(--cc-sign-x);
+  mask-image: var(--cc-sign-x);
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs :is(.q-card-fold, .q-card-close) > .codicon {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
 }
 /* With the keys' focus on one of them it is on the faint fill (none in a high contrast theme) in the primary ink,
    ringed inside its edge (2px in from it), as the panel's new look rings its icon buttons. */

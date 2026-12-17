@@ -109,7 +109,7 @@ test('the arrow is drawn, not a glyph of the icon font: an empty box the size of
   assert.deepEqual([a.width, a.height], [SIZE, SIZE], 'as high as it is wide, at the panel\'s small icon size');
   assert.deepEqual([10, 11, 12, 13, 14, 15, 16, 20, 30].map(sizeAt), [10, 10, 10, 12, 12, 14, 14, 18, 24], '12px at the chat\'s 13px, even sizes from 10 to 24');
   assert.equal(a.background, 'currentColor', 'in the answer\'s own colour');
-  assert.equal(a.mask, 'var(--cc-more-sign) center / 100% 100% no-repeat');
+  assert.equal(a.mask, 'var(--cc-sign-caret-down-small) center / 100% 100% no-repeat');
   assert.equal(a['-webkit-mask'], a.mask);
   /* The strip it is centred in: 25px wide at the answer's right end, its colour the answer's. */
   const strip = of(`${ANSWER} > .perm-more`);
@@ -117,7 +117,8 @@ test('the arrow is drawn, not a glyph of the icon font: an empty box the size of
 });
 
 test('a caret in a 16-unit square, 1.67 units wide with round ends and joins, pointing down', () => {
-  const svg = svgOf(of(ARROW)['--cc-more-sign']);
+  const icons = rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'claude-panel-icons.css'), 'utf8'));
+  const svg = svgOf(Object.assign({}, ...icons.filter((r) => r.selector === P && !r.at.length).map((r) => r.decl))['--cc-sign-caret-down-small']);
   assert.equal(attr(svg, 'svg', 'viewBox'), '0 0 16 16');
   assert.deepEqual(['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'].map((n) => attr(svg, 'svg', n)), ['none', 'black', '1.67', 'round', 'round']);
   assert.equal((svg.match(/<path /g) || []).length, 1, 'one line');

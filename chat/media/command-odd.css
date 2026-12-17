@@ -7,14 +7,14 @@
    editor highlights such characters with, set into the character's room, with rounded corners and 2px at its sides.
    The card's words on them (`cmd-caution`, media/command-lines.js) are for a screen reader alone while the box marks
    them; while the page is read out the box holds the command as it is, and the words show over it as the panel shows
-   a caution on its card: a warning sign at their start (one drawn here), the read ink at 12/13 of the chat's size, in
-   a ground and an edge of the warning colour with corners of 8px. A Codex page keeps its own command box. */
+   a caution on its card: the panel's warning sign at their start (--cc-sign-warning, claude-panel-icons.css), the read
+   ink at 12/13 of the chat's size, in a ground and an edge of the warning colour with corners of 8px. A Codex page
+   keeps its own command box. */
 
 /* --cc-warning-accent   the panel's warning colour
    --cc-odd-character-border   the edge of an odd character: the editor's for the characters it highlights
    --cc-warning-mark, --cc-warning-fill, --cc-warning-border   a caution's sign, ground and edge
-   --cc-icon      the size of a sign beside words: the chat's size and 3px, to an even number of pixels, from 16 to 20
-   --cc-sign-warning   a warning sign, a triangle with an exclamation mark in it, as a mask */
+   --cc-icon      the size of a sign beside words: the chat's size and 3px, to an even number of pixels, from 16 to 20 */
 body:not([data-agent="Codex"]) {
   --cc-warning-accent: #e5a54b;
   --cc-odd-character-border: var(--vscode-editorUnicodeHighlight-border, var(--cc-warning-accent));
@@ -22,7 +22,6 @@ body:not([data-agent="Codex"]) {
   --cc-warning-fill: color-mix(in srgb, var(--cc-warning-accent) 10%, transparent);
   --cc-warning-border: color-mix(in srgb, var(--cc-warning-mark) 48%, transparent);
   --cc-icon: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
-  --cc-sign-warning: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.6L14.4 13.4H1.6Z'/%3E%3Cpath d='M8 6.1V7.9'/%3E%3Ccircle cx='8' cy='10.5' r='.375' fill='black'/%3E%3C/svg%3E");
 }
 body.vscode-light:not([data-agent="Codex"]) {
   --cc-warning-mark: #a87a00;
