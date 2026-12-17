@@ -33,7 +33,11 @@ body:not([data-agent="Codex"]) .tool-out .out-warn > .out-open {
   margin-left: auto;
 }
 
-/* git status's advice among the lines a folded output shows: held in the box, not shown. */
+/* git status's advice among the lines a folded output shows: held in the box, not shown; such a status's tabs two
+   characters wide, as the panel sets them (out-status). */
+body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-status {
+  tab-size: 2;
+}
 body:not([data-agent="Codex"]) .tool-out .out-line.out-hint[hidden] {
   display: none;
 }

@@ -16,6 +16,8 @@
  *                   are left out of the lines shown and counted with those under the count (hide). An output with
  *                   SPARE or fewer lines left out once they are, or of a status git is in the middle of (a merge, a
  *                   rebase), shows as it would.
+ *   status()        whether an output is such a status, one that folds and has advice among its lines: its tabs are
+ *                   then two characters wide, folded or not.
  *
  * Everything but paintWarnings and hide works on text alone, so the tests can require this file; the pages load it as
  * window.ClaudeOutHints before chat.js.
@@ -94,6 +96,12 @@
     return { head: lines.slice(0, upTo).join('\n'), hidden: lines.length - upTo + inHead.length, rest: lines.slice(upTo).join('\n'), total: lines.length, hints: inHead };
   }
 
+  /* Whether `text`, what `command` printed, is a status git gave advice in that folds (`base`, the page's own fold of
+     it, is one under the box). */
+  function status(command, text, base) {
+    return !!base && typeof base.tail !== 'string' && hints(command, String(text == null ? '' : text).split('\n')).size > 0;
+  }
+
   /* Hides the lines of advice of `fold` (fold()) among the lines the page drew in `pre` (span.out-line, one for each
      line of the fold's head), and shows any it hid before. */
   function hide(pre, fold) {
@@ -151,5 +159,5 @@
     entry.outWarnLines.hidden = !entry.outWarnOpen;
   }
 
-  return { warnings, hints, fold, hide, paintWarnings, SPARE };
+  return { warnings, hints, fold, status, hide, paintWarnings, SPARE };
 }));

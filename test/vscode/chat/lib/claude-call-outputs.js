@@ -13,7 +13,7 @@
  *       editor at its right, the commit's two lines under it; pressed, it reads Show less over the five warnings and
  *       the commit's lines, and pressed again folds them.
  *   OC2 git status of fourteen lines: seven of git's own lines show, its advice and blank lines among them left out,
- *       over "7 more lines"; pressed, all fourteen show.
+ *       over "7 more lines", a tab two characters wide; pressed, all fourteen show, the tab as wide.
  *   OC3 git diff of one hunk: its first line, then "4 more lines" 17.6px under it (1.5px either way) with Open in
  *       editor at its right, then the hunk from 36.1px under the first line, a line each 16.575px, the lines about
  *       the file in the quiet ink; a line of the hunk from one edge of the box to the other, its sign 3 characters
@@ -129,6 +129,24 @@ async function readListing(width) {
   return { ch, parts, words, table: pre.classList.contains('out-table') };
 }
 
+/* In the page: how many characters in from the start of its line "modified:" starts in the git status box (the second
+   of the turn's rows). */
+function statusTab() {
+  const row = [...document.querySelectorAll('#log .tool.cc-shell')].filter((r) => r.getClientRects().length).slice(-4)[1];
+  const line = row && [...row.querySelectorAll('.out-line')].find((l) => l.getClientRects().length && /modified:/.test(l.textContent));
+  if (!line || !line.firstChild) return null;
+  const probe = document.createElement('span');
+  probe.textContent = 'x'.repeat(100);
+  line.append(probe);
+  const ch = probe.getBoundingClientRect().width / 100;
+  probe.remove();
+  const node = line.firstChild;
+  const rg = document.createRange();
+  rg.setStart(node, node.textContent.indexOf('m'));
+  rg.setEnd(node, node.textContent.indexOf('m') + 1);
+  return Math.round((rg.getBoundingClientRect().left - line.getBoundingClientRect().left) / ch * 10) / 10;
+}
+
 async function run(t) {
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
@@ -175,9 +193,13 @@ async function run(t) {
     const own = ['On branch main', "Your branch is up to date with 'origin/main'.", 'Changes not staged for commit:', '\tmodified:   src/sum.js', '\tmodified:   src/table.js', 'Untracked files:', '\tnotes.txt'];
     check(JSON.stringify(status.lines) === JSON.stringify(own) && status.foot[0] === '7 more lines',
       'git status shows its own seven lines, its advice and blank lines left out, over "7 more lines"', { lines: status.lines, foot: status.foot });
+    const tab = await f.evaluate(statusTab);
+    check(tab === 2, 'its tab is two characters wide', tab);
     await f.evaluate(() => [...document.querySelectorAll('#log .tool.cc-shell')][1].querySelector('.out-foot .out-more').click());
     const all = await until(async () => { const x = await f.evaluate(readOutputs); return x && x[1].lines.length === 14 ? x[1] : null; }, 5000, 100);
     check(!!all, 'pressed, all fourteen of its lines show', all && all.lines);
+    const tabAll = await f.evaluate(statusTab);
+    check(tabAll === 2, 'its tab as wide once it shows them all', tabAll);
     // OC3. The diff.
     const diff = OUTPUTS.diff.output.split('\n');
     const d = await f.evaluate(readDiff);
@@ -223,4 +245,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readOutputs, readDiff, readListing };
+module.exports = { run, readOutputs, readDiff, readListing, statusTab };

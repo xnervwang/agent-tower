@@ -50,6 +50,9 @@ test('git status leaves its advice out of a folded output, counted with the line
   const short = ['On branch main', '', 'Changes not staged for commit:', '  (use "git add <file>..." to update what will be committed)',
     '\tmodified:   a.js', '\tmodified:   b.js', '\tmodified:   c.js', '\tmodified:   d.js', '\tmodified:   e.js'];
   assert.equal(OH.fold('git status', short.join('\n'), { head: '', hidden: 1, rest: '', total: short.length }), null, 'three or fewer left out of sight: it shows whole');
+  assert.deepEqual([OH.status(OUTPUTS.status.command, text, base), OH.status('git status', short.join('\n'), { head: '', hidden: 1 })], [true, true], 'a status with advice that folds has its tabs two characters wide, shown whole or not');
+  assert.deepEqual([OH.status('git log', text, base), OH.status(OUTPUTS.status.command, text, null), OH.status(OUTPUTS.status.command, text, { head: '', hidden: 1, tail: '' })], [false, false, false],
+    'no other command, no output that does not fold, none folded over its middle');
 });
 
 /* Just enough of a document for hide() and paintWarnings(). */
@@ -111,7 +114,8 @@ test('chat.js draws them on a Claude Code or OpenCode page only, for a command t
   assert.match(PAGE, /if \(window\.ClaudeOutHints && AGENT !== 'Codex'\) window\.ClaudeOutHints\.paintWarnings\(entry, warned, /);
   assert.match(PAGE, /const base = OH \? OH\.fold\(command, text, CF\.foldOf\(command, text, ps\)\) : CF\.foldOf\(command, text, ps\);/);
   assert.match(PAGE, /fold = fold\.hints \|\| fold\.diff \? null : CF\.unfold\(fold, entry\.outPresses\);/, 'a press of the count of a status with its advice left out shows it whole');
-  assert.match(PAGE, /if \(OH\) OH\.hide\(entry\.outPre, fold\);/);
+  assert.match(PAGE, /if \(OH\) OH\.hide\(entry\.outPre, fold\);\n\s*if \(OH\) entry\.outPre\.classList\.toggle\('out-status', OH\.status\(command, result, CF\.foldOf\(command, result, ps\)\)\);/);
+  assert.match(SHEET, /\.tool-out\.out-lined pre\.out-status \{\n\s*tab-size: 2;/);
   assert.match(SHEET, /\.tool-out \.out-warn \{\n\s*display: flex;[\s\S]*?margin: -2px 0 2px;/);
   assert.match(SHEET, /\.tool-out \.out-line\.out-hint\[hidden\] \{\n\s*display: none;/);
   assert.ok(at('claude-out-hints.js') >= 0 && at('claude-out-hints.js') < at('chat.js'));
