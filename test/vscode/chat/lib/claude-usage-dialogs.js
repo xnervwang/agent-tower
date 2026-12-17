@@ -9,8 +9,11 @@
  * at most 466px wide and the page less 32px, in the chat's font size with the count of tokens 1px larger in the strong
  * ink, Compact 26px high, 4px under the top of what is in the dialog with corners of 4px and its fill kept under the
  * pointer, the close button on the panel's hover fill under the pointer, and a bar 10px high on the stronger hairline,
- * worked out in the page from the theme's variables. Each length within half a pixel; a colour a channel off by one at most. The channel setting and the theme
- * are put back as they were.
+ * worked out in the page from the theme's variables. Then, in Dark Modern, Rewind: the keyboard on its list and not in a
+ * row, the first row the current one on the list's hover fill and unframed, a row 9px from the box's edge and at least
+ * 28px high, its time a step smaller; and Account and usage: at most 426px wide and the page less 32px, each row 3px
+ * over and under its line 1.4 high. Each length within half a pixel; a colour a channel off by one at most. The channel
+ * setting and the theme are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
@@ -59,6 +62,43 @@ function readUsage() {
     closeHover: box.querySelector('.cl-dialog-head > .cl-icon-btn').matches(':hover') && !box.querySelector('.cl-dialog-head > .cl-icon-btn').getAnimations().length,
     fillHover: rgba(resolve('background-color', 'var(--at-fill-hover)')),
   };
+}
+
+/* In the page: the open Rewind dialog, each row's offset from the box's left edge, height, fill, outline and whether it
+   is the current one, the size of its time, where the keyboard is, and the fill the list's hover fill resolves to. */
+function readRewind() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const probe = document.createElement('div');
+  probe.style.setProperty('background-color', 'var(--at-fill-control)');
+  document.body.append(probe);
+  const fill = rgba(getComputedStyle(probe).backgroundColor);
+  probe.remove();
+  const box = document.querySelector('.cl-cover > .cl-dialog-box.cl-rewind-box');
+  if (!box || !box.getClientRects().length) return { open: false };
+  const r = box.getBoundingClientRect();
+  const rows = [...box.querySelectorAll('.cl-rewind-row')].map((row) => {
+    const b = row.getBoundingClientRect();
+    const cs = getComputedStyle(row);
+    const ago = row.querySelector('.cl-rewind-ago');
+    return { left: b.left - r.left, height: b.height, bg: rgba(cs.backgroundColor), outline: cs.outlineStyle, current: row.classList.contains('cl-current'), ago: ago ? parseFloat(getComputedStyle(ago).fontSize) : 0 };
+  });
+  const a = document.activeElement;
+  return { open: true, rows, fill, inRow: !!(a && a.closest && a.closest('.cl-rewind-row')), inBox: !!(a && box.contains(a)),
+    chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13 };
+}
+
+/* In the page: the open Account and usage dialog's width and its rows' names: height, line, size and padding. */
+function readAccount() {
+  const box = document.querySelector('.cl-cover > .cl-dialog-box.cl-usage-box');
+  if (!box || !box.getClientRects().length) return { open: false };
+  const rows = [...box.querySelectorAll('.cl-rows > dt')].map((dt) => {
+    const cs = getComputedStyle(dt);
+    return { name: dt.textContent.trim(), height: dt.getBoundingClientRect().height, line: parseFloat(cs.lineHeight), size: parseFloat(cs.fontSize), pad: `${cs.paddingTop} ${cs.paddingBottom}` };
+  });
+  return { open: true, width: box.getBoundingClientRect().width, vw: window.innerWidth, rows, text: box.innerText.slice(0, 300) };
 }
 
 const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= (i === 3 ? 0.01 : 1));
@@ -119,6 +159,33 @@ async function run(t) {
       await page.keyboard.press('Escape');
       check(!!await until(async () => !(await f.evaluate(readUsage)).open || null, 5000, 100), `Esc closes Context usage (${name})`, null);
     }
+
+    // Rewind and Account and usage as the panel's new look draws them, in Dark Modern.
+    await theme('Default Dark Modern');
+    await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), 'vscode-dark')) || null, 15000, 200);
+    await pointerAway(page, f, until);
+    await f.fill('#input', '/rewind');
+    await f.press('#input', 'Enter');
+    const rw = await until(async () => { const y = await f.evaluate(readRewind); return y.open && y.rows.length ? y : null; }, 15000, 200);
+    if (check(!!rw, '/rewind opens Rewind with the message sent', await f.evaluate(readRewind))) {
+      const first = rw.rows[0];
+      check(!rw.inRow && rw.inBox && first.current && same(first.bg, rw.fill) && first.outline === 'none',
+        'the keyboard stays on the list, not in a row; the first row is the current one, on the list\'s hover fill, unframed', rw);
+      check(near(first.left, 9) && first.height >= 28 - 0.5 && near(first.ago, rw.chat - 1),
+        'a row starts 9px from the box\'s edge, at least 28px high, its time a step under the chat\'s size', first);
+      await page.keyboard.press('Escape');
+      check(!!await until(async () => !(await f.evaluate(readRewind)).open || null, 5000, 100), 'Esc closes Rewind', null);
+    }
+    await f.fill('#input', '/usage');
+    await f.press('#input', 'Enter');
+    const acc = await until(async () => { const y = await f.evaluate(readAccount); return y.open && y.rows.length ? y : null; }, 15000, 200);
+    if (check(!!acc, '/usage opens Account and usage with its rows', await f.evaluate(readAccount))) {
+      check(near(acc.width, Math.min(426, acc.vw - 32)), `Account and usage is ${Math.min(426, acc.vw - 32)}px wide: at most 426px and the page less 32px`, acc);
+      check(acc.rows.every((y) => y.pad === '3px 3px' && near(y.line, y.size * 1.4, 0.1)) && acc.rows.some((y) => near(y.height, y.line + 6)),
+        'each row is 3px over and under its line 1.4 high: 24.2px for a line at 13px', acc.rows);
+      await page.keyboard.press('Escape');
+      check(!!await until(async () => !(await f.evaluate(readAccount)).open || null, 5000, 100), 'Esc closes Account and usage', null);
+    }
   } finally {
     await page.mouse.move(2, 2).catch(() => {});
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
@@ -128,4 +195,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readUsage };
+module.exports = { run, readUsage, readRewind, readAccount };

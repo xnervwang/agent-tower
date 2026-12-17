@@ -25,6 +25,7 @@
  */
 const path = require('path');
 const { kit, startsIn, EDITOR } = require('./t1-menu');
+const SP = require('./screen-px');
 
 /* What the page shows of the MCP servers dialog: its list (groups with their headings, rows and Show unused) or the page
    of a server, the filter and where the keyboard is. */
@@ -266,7 +267,9 @@ async function run(t) {
     // TC5. Customize's Permission rules, Memory, Hooks and Plugins as wide as the panel's dialogs: the words of what
     // each holds 16px inside its border at either side, its scroll bar's room kept whether or not it scrolls; their
     // parts where the panel's new look puts them.
-    const nearPx = (a, b, d = 0.5) => typeof a === 'number' && Math.abs(a - b) <= d;
+    /* Within half a pixel, or one screen pixel where the window is zoomed out (screen-px.js). */
+    const px = await SP.screenPx(t.page);
+    const nearPx = (a, b, d = 0.5) => typeof a === 'number' && SP.near(a, b, px, d);
     for (const [cmd, kind] of [['/permissions', 'permissions'], ['/memory', 'memory'], ['/hooks', 'hooks'], ['/plugin', 'plugins']]) {
       await f.fill('#input', cmd);
       await f.press('#input', 'Enter');
