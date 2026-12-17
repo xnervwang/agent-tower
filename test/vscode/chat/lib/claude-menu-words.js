@@ -15,6 +15,8 @@
  *   "/clear"     the program's /clear first, then Clear session under Session
  *   "/review"    the program's shorter words for its menu (menuDescription) beside the command
  *   "/term"      Open Claude in Terminal with a 16px prompt at the row's right end
+ *   the box      "/review keep it short": /review marked as a picked file is, on 13% of the link colour spread 2px to
+ *                the left and the right only, with corners of 4px
  *   ArrowDown    the lit row's words in the quiet ink mixed toward the strong ink, as the panel lights them
  *   scrolled     the list faded 16px at an end it can still scroll past: at its foot at the top, at its top at the end
  *   /help        the Slash commands dialog: /review in the program's shorter words; each name in a 12.5em column with
@@ -58,6 +60,23 @@ function readFades(to) {
   if (to === 'top') menu.scrollTop = 0;
   const end = (which) => { const cs = getComputedStyle(menu, which); return { opacity: cs.opacity, height: parseFloat(cs.height), mask: cs.maskImage || cs.webkitMaskImage || '' }; };
   return { scrolls: menu.scrollHeight > menu.clientHeight + 1, top: menu.scrollTop, max: menu.scrollHeight - menu.clientHeight, before: end('::before'), after: end('::after') };
+}
+
+/* In the page: the box's mark of the command its text starts with, and the colour it is worked out from. */
+function readCommandMark() {
+  const m = document.querySelector('.input-marks .mention.command-mark');
+  if (!m) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1; canvas.height = 1;
+  const cx = canvas.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = 'rgba(0, 0, 0, 0)'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].join(','); };
+  const p = document.createElement('span');
+  p.style.backgroundColor = 'color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 13%, transparent)';
+  m.parentNode.append(p);
+  const want = rgba(getComputedStyle(p).backgroundColor);
+  p.remove();
+  const cs = getComputedStyle(m);
+  return { text: m.textContent, bg: rgba(cs.backgroundColor), want, radius: cs.borderTopLeftRadius, shadow: cs.boxShadow };
 }
 
 /* In the page: the terminal row's prompt and where it sits in its row. */
@@ -150,6 +169,15 @@ async function run(t) {
         'the row ends with a 16px prompt at its right, drawn in 1.25px strokes', p);
     }
 
+    // MW4b. The command the box's text starts with, marked.
+    await f.fill('#input', '/review keep it short');
+    const mark = await until(() => f.evaluate(readCommandMark), 10000, 200);
+    check(!!mark && mark.text === '/review' && mark.bg === mark.want && mark.radius === '4px' && /-2px 0px 0px/.test(mark.shadow) && /\) 2px 0px 0px/.test(mark.shadow),
+      'the box marks /review as a picked file is marked: 13% of the link colour, spread 2px to the left and the right only, corners of 4px', mark);
+    await shot('menu-words-06-command-mark', { features: ['claude-menu-words'], part: EDITOR,
+      expect: 'The message box holding "/review keep it short": "/review" on a faint blue rounded patch a little wider than the word at either side but not above or below it; "keep it short" plain. No menu open, or the command menu for those words.' });
+    await f.fill('#input', '');
+
     for (const [name, idOf, kind] of THEMES) {
       await theme(idOf);
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
@@ -220,4 +248,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readLit, readFades, readPrompt, readDialog, readEffort };
+module.exports = { run, readLit, readFades, readCommandMark, readPrompt, readDialog, readEffort };

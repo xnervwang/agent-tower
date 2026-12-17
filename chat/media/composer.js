@@ -456,6 +456,16 @@
 
   /* Where the picked files are named in `text`, for the marks drawn under them: [{ start, end }] in order, not
      overlapping, for each token (as filesInText finds them) that starts the text or follows a space. */
+  /* Where the box's text starts with a whole slash command, one of `names` followed by a space ("/compact keep it
+     short"), the range { start, end } of "/compact", which the box marks as it marks a file picked with @, as the
+     Claude Code panel's box marks a command it took; else null. */
+  function commandRange(text, names) {
+    const m = /^\/([^\s/]+)(?=\s)/.exec(String(text || ''));
+    if (!m) return null;
+    const known = new Set((Array.isArray(names) ? names : []).filter((n) => typeof n === 'string' && n));
+    return known.has(m[1]) ? { start: 0, end: m[0].length } : null;
+  }
+
   function mentionRanges(text, files) {
     const t = String(text || '');
     const out = [];
@@ -1451,5 +1461,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap };
+  return { commandRange, matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap };
 }));

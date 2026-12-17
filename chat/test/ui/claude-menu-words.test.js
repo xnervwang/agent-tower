@@ -88,6 +88,17 @@ test('/bug is a row of its own, under Slash commands once words are typed, and o
   assert.match(host, /\{ name: 'bug', kind: 'feedback', call: 'submitFeedback', offeredBy: 'feedback', words: true, filterOnly: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' \},/);
 });
 
+test('the box marks the whole slash command its text starts with, as the panel\'s box marks a command it took', () => {
+  const names = ['compact', 'review', 'clear'];
+  assert.deepEqual(C.commandRange('/compact keep it short', names), { start: 0, end: 8 });
+  assert.equal(C.commandRange('/compact', names), null, 'not while the command is still being typed');
+  assert.equal(C.commandRange('/compa keep', names), null, 'not a command it does not know');
+  assert.equal(C.commandRange(' /compact x', names), null, 'only at the start');
+  assert.equal(C.commandRange('/plugin:review x', names), null);
+  assert.match(PAGE, /const command = AGENT !== 'Codex' \? C\.commandRange\(text, \[\.\.\.commands, \.\.\.hostCommands\]\.map\(\(c\) => c && c\.name\)\) : null;/, 'a Codex page keeps its box as it is');
+  assert.match(PAGE, /parts\.push\(el\('span', r === command \? 'mention command-mark' : 'mention', text\.slice\(r\.start, r\.end\)\)\);/, 'in the look of a picked file');
+});
+
 test('the tooltips of the Effort row, the "/" button and Extension settings are the panel\'s on a Claude Code page', () => {
   assert.match(PAGE, /if \(AGENT !== 'Claude Code'\) label\.title = 'Click for the next effort level';/, 'the label has none of its own there');
   assert.match(PAGE, /effortBox\.title = e\.fixed \|\| \(AGENT === 'Claude Code' \? 'Set how hard the model tries' : ''\);/, 'the whole row says it');

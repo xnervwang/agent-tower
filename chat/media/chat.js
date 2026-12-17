@@ -14289,7 +14289,11 @@
   function paintMarks() {
     const text = input.value;
     const marked = CX ? [...picked, ...CX.marks()] : picked;
-    const ranges = marked.length ? C.mentionRanges(text, marked) : [];
+    const mentions = marked.length ? C.mentionRanges(text, marked) : [];
+    /* A Claude Code or OpenCode page marks the slash command the text starts with too, as the Claude Code panel's box
+       marks a command it took. */
+    const command = AGENT !== 'Codex' ? C.commandRange(text, [...commands, ...hostCommands].map((c) => c && c.name)) : null;
+    const ranges = command ? [command, ...mentions.filter((r) => r.start >= command.end)] : mentions;
     const key = ranges.length ? `${text}\n${ranges.map((r) => `${r.start}-${r.end}`).join(',')}` : '';
     if (key !== marksKey) {
       marksKey = key;
@@ -14299,7 +14303,7 @@
         let at = 0;
         for (const r of ranges) {
           if (r.start > at) parts.push(document.createTextNode(text.slice(at, r.start)));
-          parts.push(el('span', 'mention', text.slice(r.start, r.end)));
+          parts.push(el('span', r === command ? 'mention command-mark' : 'mention', text.slice(r.start, r.end)));
           at = r.end;
         }
         parts.push(document.createTextNode(`${text.slice(at)}\n`));
