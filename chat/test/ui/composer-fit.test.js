@@ -136,6 +136,20 @@ test('289 pixels wide with the cache cold and lines selected, the ring and the w
   assert.doesNotMatch(STEP_RULES, /\.ctx-pill \{[^}]*flex: none/, 'the pill not held whole');
 });
 
+test('346 pixels wide with lines selected and a mode as long as OpenCode\'s Ask before edits, the ring goes up before the pill\'s word, as the panel picks: the ring takes less room than the mode lacks', () => {
+  const row = rowOf({ width: 302, model: 197, pill: 135, warm: false, cold: false, mode: 121.3 });
+  const first = row.look([]);
+  assert.ok(first.readings < first.modeCut, `leaving the pill's word out first is not picked: the ring's ${first.readings}px is less than the mode's ${first.modeCut}px cut`);
+  const steps = F.lower(row.look);
+  assert.deepEqual(steps, ['readings', 'word']);
+  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'info', 'focus', 'sound', 'send'], ['model', 'ring', 'pill']]);
+  const w = row.widths(steps);
+  assert.equal(w.model, 197, 'the model\'s name whole');
+  assert.ok(w.pill < row.pillNeed(steps) && w.pill >= 52, `"3 lines" cut short on the model's line, as the panel's pill may be down to 52px (${w.pill} of ${row.pillNeed(steps)})`);
+  const m = row.look(steps);
+  assert.ok(m.modeCut < first.modeCut && m.modeCut <= m.modeShown, `the mode cut by less once the ring is up, and by no more than it shows, so / stays (${m.modeCut} of ${m.modeCut + m.modeShown})`);
+});
+
 test('240 pixels wide with lines selected, three lines with every part whole: the buttons beside / and the pill over the model\'s name, / and the ring', () => {
   const row = rowOf({ width: NARROWER, pill: 135 });
   const steps = F.lower(row.look);
