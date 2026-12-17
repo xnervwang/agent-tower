@@ -119,5 +119,27 @@
     return known ? m[0] : '';
   }
 
-  return { codeWrapTitle, codeLangName, panelKnows, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle, runsWhenPicked, sentCommandName };
+  /* The time of a note in the conversation (a command's answer) at `ms`, as the Claude Code panel's new look stamps a
+     reply: the hour on a twelve-hour clock and the minutes, "10:33 AM"; '' for none. */
+  function noteTime(ms) {
+    if (!Number.isFinite(ms) || ms <= 0) return '';
+    return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hourCycle: 'h12' });
+  }
+
+  /* A note the program gives in the form note_and_more, as the panel splits it: its first paragraph (up to the first
+     blank line) at its first " · ", the words before it the note's, those after it to the paragraph's end its more,
+     drawn apart, and the rest of the note after them: { head, more, rest }, `head` ending in a no-break space and "· "
+     in place of the separator; null when the first paragraph has no separator. */
+  const NOTE_MORE = ' \u00b7 ';
+  function noteMoreParts(text) {
+    const s = String(text == null ? '' : text);
+    const blank = /\n[ \t]*\n/.exec(s);
+    const end = blank ? blank.index : s.length;
+    const at = s.indexOf(NOTE_MORE);
+    if (at < 0 || at >= end) return null;
+    return { head: `${s.slice(0, at)}\u00a0\u00b7 `, more: s.slice(at + NOTE_MORE.length, end), rest: s.slice(end) };
+  }
+
+  return { codeWrapTitle, codeLangName, panelKnows, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle, runsWhenPicked, sentCommandName,
+    noteTime, noteMoreParts };
 }));

@@ -59,9 +59,9 @@ test("a reply's image has the panel's 4px corner", () => {
 });
 
 test('Copy and Bookmark are 24px buttons with a 16px icon, side by side, 5px left of the words, in the quiet ink', () => {
-  assert.equal(value(`${NOT_CX} .msg.reply > .reply-acts`, 'gap'), '0');
-  assert.equal(value(`${NOT_CX} .msg.reply > .reply-acts`, 'margin-left'), '-5px');
-  const act = `${NOT_CX} .msg.reply > .reply-acts > .reply-act`;
+  assert.equal(value(`${NOT_CX} :is(.msg.reply, .notice.said-note) > .reply-acts`, 'gap'), '0');
+  assert.equal(value(`${NOT_CX} :is(.msg.reply, .notice.said-note) > .reply-acts`, 'margin-left'), '-5px');
+  const act = `${NOT_CX} :is(.msg.reply, .notice.said-note) > .reply-acts > .reply-act`;
   assert.equal(value(act, 'width'), '24px');
   assert.equal(value(act, 'height'), '24px');
   /* 24px less a pixel above and below: the row keeps the 22px the room under a reply is measured with. */
@@ -71,7 +71,7 @@ test('Copy and Bookmark are 24px buttons with a 16px icon, side by side, 5px lef
 });
 
 test("Copy's icon is the panel's two squares, drawn in the button's ink", () => {
-  const sel = `${NOT_CX} .msg.reply > .reply-acts > .reply-copy > .codicon-copy::before`;
+  const sel = `${NOT_CX} :is(.msg.reply, .notice.said-note) > .reply-acts > .reply-copy > .codicon-copy::before`;
   assert.equal(value(sel, 'content'), '""');
   assert.equal(value(sel, 'background'), 'currentColor');
   const mask = value(sel, 'mask');

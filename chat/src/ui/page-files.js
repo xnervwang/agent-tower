@@ -485,6 +485,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-word-breaks.js'],
   /* A call's file name as a link of its own in the tab order, which chat.js reads as window.ClaudeNameLink. */
   ['media', 'claude-name-link.js'],
+  /* The line of what a command the program ran itself said, as a note with its time and Copy, which chat.js reads as
+     window.ClaudeCommandNote; after page-extras.js, whose stamp and split it uses. */
+  ['media', 'claude-command-note.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

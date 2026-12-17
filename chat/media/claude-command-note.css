@@ -44,3 +44,39 @@ body:not([data-agent="Codex"]) .notice.level-local.note-form.cleared-note {
 body:not([data-agent="Codex"]) .notice.level-local.note-form.cleared-note::before {
   top: calc(5px + var(--vscode-chat-font-size, 13px) * 12 / 13 * 0.75 - 0.75px);
 }
+
+/* A note with its Copy and time (`said-note`, claude-command-note.js): a 24px row 3px under its words holds its Copy
+   button under their start, its time at the row's right, as the panel's message keeps them; so the row's room comes
+   out of the 21px over your next message, which the panel leaves 10px under the row. */
+body:not([data-agent="Codex"]) .notice.level-local.said-note {
+  margin-bottom: -6px;
+}
+body:not([data-agent="Codex"]) .notice.said-note > .reply-acts {
+  height: 24px;
+  margin-top: 3px;
+  white-space: normal;
+}
+body:not([data-agent="Codex"]) .notice.said-note > .reply-acts > .reply-act {
+  margin-block: 0;
+}
+/* The time in the size of the panel's stamp, the chat's text at 0.85, in the page's font and the quiet ink. */
+body:not([data-agent="Codex"]) .notice.said-note > .time {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  font-family: inherit;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+  line-height: 24px;
+  color: var(--at-ink-quiet);
+}
+/* Both show while the pointer or the focus is on the note, or under the conversation's last reply (chat.js markLines
+   .last-reply), and else not, keeping their place. */
+body:not([data-agent="Codex"]) .notice.said-note > .time,
+body:not([data-agent="Codex"]) .notice.said-note > .reply-acts > .reply-act {
+  opacity: 0;
+}
+body:not([data-agent="Codex"]) .notice.said-note:is(:hover, :focus-within, .last-reply) > .time,
+body:not([data-agent="Codex"]) .notice.said-note:is(:hover, :focus-within, .last-reply) > .reply-acts > .reply-act {
+  opacity: 1;
+}

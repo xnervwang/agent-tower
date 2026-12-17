@@ -56,12 +56,95 @@ test('the sheet comes after chat.css, whose rules for a command\'s line it repla
   assert.ok(at('claude-command-note.css') < at('claude-view-under.css'));
 });
 
-test('the page draws a note with no time or delay, its form on the row, and the /clear\'s line marked', () => {
-  assert.match(PAGE, /const noted = NEW_LOOK && AGENT !== 'Codex' && !!item\.noteForm;\n\s*entry\.el\.classList\.toggle\('note-form', noted\);/);
-  assert.match(PAGE, /entry\.el\.classList\.toggle\('cleared-note', noted && item\.cleared === true\);/);
-  assert.match(PAGE, /if \(noted\) entry\.el\.dataset\.noteForm = item\.noteForm; else delete entry\.el\.dataset\.noteForm;/);
-  assert.match(PAGE, /entry\.lineTime\.hidden = rewound \|\| noted;/);
-  assert.match(PAGE, /if \(noted\) \{ const after = entry\.lineTime\.nextElementSibling; if \(after && after\.classList\.contains\('elapsed'\)\) after\.remove\(\); \}\n\s*else if \(!rewound\) stampIn\(entry\.lineTime, item\);/);
+test('the page hands a command\'s line to claude-command-note.js, and stamps only a line of no kind', () => {
+  assert.match(PAGE, /const noted = NEW_LOOK && AGENT !== 'Codex' && CN \? CN\.kindOf\(item\) : '';\n\s*if \(CN\) CN\.paint\(entry, item, noted, \{ el, actButton, stamp \}\);\n\s*if \(!noted\) \{\n\s*entry\.lineTime\.hidden = rewound;\n\s*if \(!rewound\) stampIn\(entry\.lineTime, item\);\n\s*\}/);
+  assert.match(PAGE, /const CN = AGENT !== 'Codex' && window\.ClaudeCommandNote \? window\.ClaudeCommandNote : null;/);
+  assert.ok(at('page-extras.js') < at('claude-command-note.js') && at('claude-command-note.js') < at('chat.js'), 'after page-extras.js, before chat.js');
+});
+
+/* ---- claude-command-note.js on a DOM of its own ---- */
+function dom() {
+  const make = (tag) => {
+    const n = { tagName: tag.toUpperCase(), children: [], attrs: {}, dataset: {}, hidden: false, textContent: '', title: '', parentElement: null,
+      classList: { set: new Set(), toggle(c, on) { if (on === undefined) on = !this.set.has(c); if (on) this.set.add(c); else this.set.delete(c); return on; }, contains(c) { return this.set.has(c); }, add(c) { this.set.add(c); } },
+      setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; if (k === 'title') this.title = ''; },
+      append(...kids) { for (const k of kids) { if (k.parentElement) k.remove(); k.parentElement = this; this.children.push(k); } },
+      remove() { const p = this.parentElement; if (p) p.children.splice(p.children.indexOf(this), 1); this.parentElement = null; },
+      get lastElementChild() { return this.children[this.children.length - 1] || null; },
+      get nextElementSibling() { const p = this.parentElement; return p ? p.children[p.children.indexOf(this) + 1] || null : null; } };
+    return n;
+  };
+  const el = (tag, cls) => { const n = make(tag); for (const c of String(cls || '').split(' ').filter(Boolean)) n.classList.add(c); return n; };
+  const actButton = (cls, name, label) => { const b = el('button', `reply-act ${cls}`); b.title = label; b.setAttribute('aria-label', label); return b; };
+  const row = el('div', 'notice level-local');
+  const time = el('span', 'time');
+  const body = el('span', 'notice-text');
+  row.append(time, body);
+  return { entry: { el: row, lineTime: time, lineBody: body }, d: { el, actButton, stamp: (ms) => `stamp ${ms}` }, el };
+}
+
+test('a note the program gives has its time as the panel stamps a reply, the full one in its title, and a Copy message button under its words', () => {
+  const CN = require('../../media/claude-command-note.js');
+  const at0 = new Date(2026, 11, 17, 10, 33, 5).getTime();
+  const item = { otherKind: 'localCommand', noteForm: 'note', state: 'done', at: at0, text: 'Session renamed to: x' };
+  assert.equal(CN.kindOf(item), 'note');
+  const { entry, d, el } = dom();
+  entry.el.append(el('span', 'elapsed'));
+  entry.el.children.splice(entry.el.children.indexOf(entry.lineTime) + 1, 0, entry.el.children.pop());
+  CN.paint(entry, item, CN.kindOf(item), d);
+  const row = entry.el;
+  assert.ok(row.classList.contains('note-form') && row.classList.contains('said-note') && !row.classList.contains('cleared-note'));
+  assert.equal(row.dataset.noteForm, 'note');
+  assert.equal(entry.lineTime.hidden, false);
+  assert.equal(entry.lineTime.textContent, '10:33 AM');
+  assert.equal(entry.lineTime.title, `stamp ${at0}`);
+  assert.ok(!row.children.some((c) => c.classList.contains('elapsed')), 'no delay after it');
+  const acts = row.lastElementChild;
+  assert.ok(acts === entry.noteActs && acts.classList.contains('reply-acts') && acts.classList.contains('note-acts'));
+  const copy = acts.children[0];
+  assert.deepEqual([acts.children.length, copy.classList.contains('reply-copy'), copy.title, copy.attrs['aria-label'], copy.dataset.words, copy.dataset.name],
+    [1, true, 'Copy message', 'Copy message to clipboard', 'Copy message', 'Copy message to clipboard']);
+  CN.paint(entry, item, CN.kindOf(item), d);
+  assert.equal(row.children.filter((c) => c.classList.contains('note-acts')).length, 1, 'painted again, still one row');
+});
+
+test('the line under a /clear has no time and no Copy, and a line of no kind loses what a note had', () => {
+  const CN = require('../../media/claude-command-note.js');
+  const cleared = { otherKind: 'localCommand', noteForm: 'note', cleared: true, state: 'done', at: 5 };
+  assert.equal(CN.kindOf(cleared), 'cleared');
+  const { entry, d } = dom();
+  CN.paint(entry, cleared, 'cleared', d);
+  assert.ok(entry.el.classList.contains('cleared-note') && entry.el.classList.contains('note-form') && !entry.el.classList.contains('said-note'));
+  assert.equal(entry.lineTime.hidden, true);
+  assert.equal(entry.noteActs, undefined);
+  const note = { otherKind: 'localCommand', noteForm: 'note', state: 'done', at: 5 };
+  CN.paint(entry, note, 'note', d);
+  CN.paint(entry, { otherKind: 'localCommand', state: 'done', at: 5 }, '', d);
+  assert.ok(!entry.el.classList.contains('note-form') && !entry.el.classList.contains('said-note') && entry.el.dataset.noteForm === undefined && entry.noteActs === null);
+  assert.equal(CN.kindOf({ otherKind: 'localCommand', noteForm: 'note', state: 'error' }), '', 'not what a command wrote as an error');
+  assert.equal(CN.kindOf({ otherKind: 'localCommand', noteForm: 'note', level: 'warning' }), '', 'nor a warning');
+  assert.equal(CN.kindOf({ otherKind: 'codeRewind', noteForm: 'note' }), '', 'nor another kind of line');
+});
+
+test('a note\'s time and Copy are in a 24px row 3px under its words, the time at its right in the stamp\'s size and the quiet ink, shown on pointing or under the last reply', () => {
+  assert.equal(rule('body:not([data-agent="Codex"]) .notice.level-local.said-note'), 'margin-bottom: -6px;');
+  assert.equal(rule('body:not([data-agent="Codex"]) .notice.said-note > .reply-acts'), 'height: 24px; margin-top: 3px; white-space: normal;');
+  assert.equal(rule('body:not([data-agent="Codex"]) .notice.said-note > .reply-acts > .reply-act'), 'margin-block: 0;');
+  assert.equal(rule('body:not([data-agent="Codex"]) .notice.said-note > .time'), 'position: absolute; right: 0; bottom: 0; margin: 0; font-family: inherit; font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85); line-height: 24px; color: var(--at-ink-quiet);');
+  assert.match(css, /\.notice\.said-note > \.time,\nbody:not\(\[data-agent="Codex"\]\) \.notice\.said-note > \.reply-acts > \.reply-act \{\n {2}opacity: 0;\n\}/);
+  assert.match(css, /\.notice\.said-note:is\(:hover, :focus-within, \.last-reply\) > \.time,\nbody:not\(\[data-agent="Codex"\]\) \.notice\.said-note:is\(:hover, :focus-within, \.last-reply\) > \.reply-acts > \.reply-act \{\n {2}opacity: 1;\n\}/);
+  const tail = fs.readFileSync(path.join(ROOT, 'media', 'claude-reply-tail.css'), 'utf8');
+  assert.match(tail, /body:not\(\[data-agent="Codex"\]\) :is\(\.msg\.reply, \.notice\.said-note\) > \.reply-acts > \.reply-copy > \.codicon-copy::before \{/, 'the reply\'s Copy button and icon');
+  assert.match(PAGE, /const said = \(c\) => \(c\.contains\('msg'\) && c\.contains\('reply'\)\) \|\| c\.contains\('said-note'\);/, 'a note is a reply to markLines');
+  assert.match(PAGE, /act\.title = act\.dataset\.words \|\| REPLY_COPY; act\.setAttribute\('aria-label', act\.dataset\.name \|\| REPLY_COPY_NAME\);/, 'Copy message gets its words back after it copied');
+});
+
+test('a note\'s time is the hour on a twelve-hour clock and the minutes', () => {
+  assert.equal(X.noteTime(new Date(2026, 11, 17, 10, 33, 59).getTime()), '10:33 AM');
+  assert.equal(X.noteTime(new Date(2026, 11, 17, 0, 5).getTime()), '12:05 AM');
+  assert.equal(X.noteTime(new Date(2026, 11, 17, 18, 7).getTime()), '6:07 PM');
+  assert.equal(X.noteTime(0), '');
+  assert.equal(X.noteTime(undefined), '');
 });
 
 test('a turn whose command the program answered with a note shows no figures, as one that only compacted', () => {

@@ -2905,6 +2905,8 @@
   const OF = AGENT === 'Claude Code' && window.ClaudeOutLess ? window.ClaudeOutLess : null;
   /* Any other call's file name, a link of its own that Tab reaches (claude-name-link.js). */
   const NL = AGENT !== 'Codex' && window.ClaudeNameLink ? window.ClaudeNameLink : null;
+  /* What a command the program ran itself said, drawn as a note with its time and Copy (claude-command-note.js). */
+  const CN = AGENT !== 'Codex' && window.ClaudeCommandNote ? window.ClaudeCommandNote : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -3458,11 +3460,13 @@
        rows after it would have the browser ask every reply of the log again each time a row goes in. */
     if (AGENT !== 'Codex') {
       const kids = [...log.children];
+      /* A command's answer with its Copy (claude-command-note.js `said-note`) is a reply here, as the panel's is. */
+      const said = (c) => (c.contains('msg') && c.contains('reply')) || c.contains('said-note');
       const last = new Set(P.lastReplies(kids.map((n) => {
         const c = n.classList;
-        return { reply: c.contains('msg') && c.contains('reply'), ends: c.contains('tl') || (c.contains('msg') && c.contains('user') && !c.contains('queued-msg')) };
+        return { reply: said(c), ends: c.contains('tl') || (c.contains('msg') && c.contains('user') && !c.contains('queued-msg')) };
       })).map((i) => kids[i]));
-      for (const n of kids) if (n.classList.contains('msg') && n.classList.contains('reply')) n.classList.toggle('last-reply', last.has(n));
+      for (const n of kids) if (said(n.classList)) n.classList.toggle('last-reply', last.has(n));
       /* And the room Copy and Bookmark keep under the other replies (P.replyRooms, claude-reply-room.css). */
       const rooms = P.replyRooms(kids.map((n) => {
         const c = n.classList, reply = c.contains('msg') && c.contains('reply');
@@ -5112,16 +5116,15 @@
       /* The line once a rewind put the code back, as the Claude Code panel's new look draws it, with no time: "– Code
          rewind successful", or, where it left files alone, a warning sign and "Code rewind completed" standing out. */
       const rewound = NEW_LOOK && item.otherKind === 'codeRewind';
-      /* A command's answer the program gives as a note (`noteForm`, as /rename's), as the panel's new look draws it:
-         a short dash, then its words small in the quiet ink, with no time or delay (claude-command-note.css). */
-      const noted = NEW_LOOK && AGENT !== 'Codex' && !!item.noteForm;
-      entry.el.classList.toggle('note-form', noted);
-      /* The line under a /clear whose words were not sent (view-model ui.cleared), the panel's meta message. */
-      entry.el.classList.toggle('cleared-note', noted && item.cleared === true);
-      if (noted) entry.el.dataset.noteForm = item.noteForm; else delete entry.el.dataset.noteForm;
-      entry.lineTime.hidden = rewound || noted;
-      if (noted) { const after = entry.lineTime.nextElementSibling; if (after && after.classList.contains('elapsed')) after.remove(); }
-      else if (!rewound) stampIn(entry.lineTime, item);
+      /* A command's answer the program gives as a note (`noteForm`, as /rename's) and the line under a /clear whose
+         words were not sent, as the panel's new look draws them: a short dash, then the words small in the quiet ink,
+         a note with its time and Copy shown on pointing at it (media/claude-command-note.js, claude-command-note.css). */
+      const noted = NEW_LOOK && AGENT !== 'Codex' && CN ? CN.kindOf(item) : '';
+      if (CN) CN.paint(entry, item, noted, { el, actButton, stamp });
+      if (!noted) {
+        entry.lineTime.hidden = rewound;
+        if (!rewound) stampIn(entry.lineTime, item);
+      }
       const warned = NEW_LOOK && !rewound && item.level === 'warning';
       if (entry.lineWords !== said) {
         entry.lineWords = said;
@@ -14741,7 +14744,7 @@
         /* A button with the Claude Code panel's words, on a Claude Code or Codex page, tells a screen reader it copied
            as the panel's does, its name staying as it was; an OpenCode page's says it in its name. */
         if (AGENT !== 'OpenCode') sayToReader('Copied to clipboard');
-        setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = REPLY_COPY; act.setAttribute('aria-label', REPLY_COPY_NAME); }, AGENT === 'OpenCode' ? 1500 : 2000);
+        setTimeout(() => { act.classList.remove('copied'); act.replaceChildren(icon('copy')); act.title = act.dataset.words || REPLY_COPY; act.setAttribute('aria-label', act.dataset.name || REPLY_COPY_NAME); }, AGENT === 'OpenCode' ? 1500 : 2000);
       } else toggleMark(entry);
       return;
     }
