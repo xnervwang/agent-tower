@@ -332,4 +332,6 @@ test('the lines of a folded command take the Claude Code panel\'s look', () => {
   assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-mid::after'), /flex: 1;\s*margin-left: -6px;\s*border-top: 1px solid var\(--at-hairline\);/);
   assert.match(rule('body:not([data-agent="Codex"]) .cmd-mid > .cmd-more'), /margin-block: -1px;\s*padding-block: 0;/);
   assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-spare pre'), /padding-bottom: calc\(3px \+ 3px\);/);
+  assert.match(rule('body:not([data-agent="Codex"]).vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-open'), /color: var\(--cc-primary, var\(--vscode-foreground\)\);/,
+    'Open in editor in the text\'s colour in a high contrast theme');
 });

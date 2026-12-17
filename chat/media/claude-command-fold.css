@@ -93,8 +93,9 @@ body:not([data-agent="Codex"]).vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .
   outline: 1px dashed var(--vscode-focusBorder);
   outline-offset: -1px;
 }
-/* Open in editor at the row's right, underlined 2px under its words in 75% of their ink, the whole of it in a high
-   contrast theme; its words in the text's colour under the pointer or while it has the focus. */
+/* Open in editor at the row's right, underlined 2px under its words in 75% of their ink; in a high contrast theme in
+   the text's colour, underlined in the whole of it; its words in the text's colour under the pointer or while it has
+   the focus. */
 body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-open {
   order: 1;
   margin: 0 0 0 auto;
@@ -105,6 +106,7 @@ body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-open {
   text-underline-offset: 2px;
 }
 body:not([data-agent="Codex"]).vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-open {
+  color: var(--cc-primary, var(--vscode-foreground));
   text-decoration-color: currentColor;
 }
 body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-open:is(:hover, :focus-visible) {

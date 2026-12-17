@@ -9,9 +9,10 @@
  * (helper/stand-in-turns/claude-command-lines.js, on the background profile of lib/t7-bg-kit.js). In Dark Modern,
  * Light Modern and Default High Contrast: twelve echo lines show their first three, with no scroll bar, and 3px under
  * them a row in the quiet ink and the chat's text at .85 of its size, "9 more lines" where the words start and Open in
- * editor underlined at the right; a script written with a here-document and run shows its first three lines, then a row
- * with "9 more lines", a line across the box in the page's hairline and Open in editor, then the python3 line that
- * runs it with a quiet "$" before it, and no row under the box; three lines, one of them long, show two rows of the
+ * editor underlined at the right, in a high contrast theme in the text's colour; a script written with a
+ * here-document and run shows its first three lines, then a row with "9 more lines", a line across the box in the
+ * page's hairline and Open in editor, then the python3 line that runs it with a quiet "$" before it, and no row under
+ * the box; three lines, one of them long, show two rows of the
  * long one with Show more under them; two hundred lines show three and count 197. In Dark Modern: the count of the
  * twelve shows them all under Show less, which keeps the focus, and Show less folds them, the focus back on the count;
  * the count of the two hundred shows forty more and still counts the others, with Show less after it; the count in
@@ -72,7 +73,7 @@ function read(names) {
   }
   const t = (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '';
   return {
-    theme: t === 'high-contrast' ? 'hc' : t, chat, rows, quiet: ink('var(--cc-quiet)'), hairline: ink('var(--at-hairline)'),
+    theme: t === 'high-contrast' ? 'hc' : t, chat, rows, quiet: ink('var(--cc-quiet)'), primary: ink('var(--cc-primary)'), hairline: ink('var(--at-hairline)'),
     underline: (() => {
       const p = document.createElement('span');
       p.style.cssText = 'color:var(--cc-quiet);text-decoration-color:color-mix(in srgb, currentColor 75%, transparent)';
@@ -122,7 +123,7 @@ async function run(t) {
       if (!check(v.theme === tag && all(v), `${tag}: the page is drawn in the theme with the four commands folded by their lines`, { theme: v.theme, rows: Object.keys(v.rows) })) continue;
       const quietRow = (what, bar) => {
         check(near(bar.more.size, 0.85 * v.chat) && near(bar.open.size, 0.85 * v.chat), `${what}: its words in the chat's text at .85 of its size`, { more: bar.more.size, open: bar.open.size, chat: v.chat });
-        check(bar.more.color === v.quiet && bar.open.color === v.quiet, `${what}: in the quiet ink, ${v.quiet}`, { more: bar.more.color, open: bar.open.color });
+        check(bar.more.color === v.quiet && bar.open.color === (tag === 'hc' ? v.primary : v.quiet), `${what}: in the quiet ink, ${v.quiet}, Open in editor in a high contrast theme in the text's colour`, { more: bar.more.color, open: bar.open.color, primary: v.primary });
         check(bar.open.deco === 'underline' && (tag === 'hc' ? bar.open.decoColor === bar.open.color : bar.open.decoColor === v.underline),
           `${what}: Open in editor underlined in ${tag === 'hc' ? 'its whole ink' : '75% of its ink'}`, { open: bar.open, underline: v.underline });
       };
