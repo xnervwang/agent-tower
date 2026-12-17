@@ -53,7 +53,7 @@ function readNote({ words, command }) {
   const said = n ? n.querySelector('.notice-text') : null;
   const wr = said ? said.getClientRects() : [];
   const ts = t ? getComputedStyle(t) : null;
-  const tail = { note: box(n), wordsLeft: wr.length ? wr[0].left : null, wordsBottom: wr.length ? wr[wr.length - 1].bottom : null,
+  const tail = { noteBox: box(n), wordsLeft: wr.length ? wr[0].left : null, wordsBottom: wr.length ? wr[wr.length - 1].bottom : null,
     time: t ? { ...box(t), text: t.textContent, title: t.title, hidden: t.hidden, size: parseFloat(ts.fontSize), color: ts.color, opacity: opac(t) } : null,
     copy: copy ? { ...box(copy), title: copy.title, name: copy.getAttribute('aria-label'), opacity: opac(copy), buttons: copy.parentElement.querySelectorAll('button').length } : null,
     last: !!n && n.classList.contains('last-reply'), answer: !!n && n.classList.contains('command-answer'),
@@ -130,10 +130,10 @@ async function run(t) {
     const on = await until(async () => { const x = await f.evaluate(readNote, want); return x.time && x.time.opacity === 1 && x.copy.opacity === 1 ? x : null; }, 5000, 100) || await f.evaluate(readNote, want);
     const cp = on.copy, tm = on.time;
     check(!!cp && cp.opacity === 1 && cp.buttons === 1 && cp.title === 'Copy message' && cp.name === 'Copy message to clipboard' && near(cp.width, 24) && near(cp.height, 24)
-      && near(cp.left, on.wordsLeft - 5) && near(cp.top, on.note.top + on.line + 3),
-      'pointed at, its one button, Copy message (Copy message to clipboard for a screen reader), 24px square, shows under its words, 5px left of them and 3px under them', { copy: cp, wordsLeft: on.wordsLeft, note: on.note, line: on.line });
-    check(!!tm && tm.opacity === 1 && near(tm.right, on.note.right) && near(tm.size, on.chat * 0.85) && tm.color === on.quiet && near((tm.top + tm.bottom) / 2, (cp.top + cp.bottom) / 2, 1),
-      `and its time at the right of that row, ${(on.chat * 0.85).toFixed(2)}px in the quiet ink`, { time: tm, note: on.note, copy: cp });
+      && near(cp.left, on.wordsLeft - 5) && near(cp.top, on.noteBox.top + on.line + 3),
+      'pointed at, its one button, Copy message (Copy message to clipboard for a screen reader), 24px square, shows under its words, 5px left of them and 3px under them', { copy: cp, wordsLeft: on.wordsLeft, noteBox: on.noteBox, line: on.line });
+    check(!!tm && tm.opacity === 1 && near(tm.right, on.noteBox.right) && near(tm.size, on.chat * 0.85) && tm.color === on.quiet && near((tm.top + tm.bottom) / 2, (cp.top + cp.bottom) / 2, 1),
+      `and its time at the right of that row, ${(on.chat * 0.85).toFixed(2)}px in the quiet ink`, { time: tm, noteBox: on.noteBox, copy: cp });
     await shot('claude-p9-notes-04-pointed-dark', { features: ['claude-p9-notes'], part: EDITOR,
       expect: `The pointer on the grey line "${want.words}": under its words at their left a small copy button, and at the right end of that row its time, such as "10:33 AM", in small grey letters.`,
       avoid: 'No time before the grey line\'s words, no bookmark button, and no line of figures under it.' });
