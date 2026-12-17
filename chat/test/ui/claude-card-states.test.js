@@ -1,0 +1,350 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The three ways a Claude Code page shows the request that waits first, as the Claude Code panel's new look shows its
+ * card (media/claude-card-states.js, wired in media/chat.js, its look media/claude-card-states.css): over the message
+ * box; folded to its title over the box, as a request comes in while the box holds text or a file and no request was
+ * answered since the box last changed; in the box's place once a folded card opens, and for the request that waits
+ * next after one answered there. Folded or over, the card is a group and the box says Shift+Tab goes to it; opened, the
+ * card is no group, the box is out of the page and the card's view is the whole page, as it is folded.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const S = require('../../media/claude-card-states.js');
+const C = require('../../media/claude-command-cap.js');
+const CG = require('../../media/claude-card-groups.js');
+const { at } = require('./page-order');
+
+const ROOT = path.join(__dirname, '..', '..');
+const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-card-states.css'), 'utf8');
+
+/* An element with children, attributes and the focus of its page. */
+function element(doc, tag, id) {
+  const e = {
+    tagName: tag.toUpperCase(), id: id || '', children: [], parent: null, attrs: {}, hidden: false, className: '', textContent: '',
+    append(...kids) { for (const k of kids) { k.parent = this; this.children.push(k); } },
+    contains(n) { for (let x = n; x; x = x.parent) if (x === this) return true; return false; },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+    hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); },
+    removeAttribute(k) { delete this.attrs[k]; },
+    toggleAttribute(k, on) { if (on) this.attrs[k] = ''; else delete this.attrs[k]; return !!on; },
+    focus() { doc.activeElement = this; },
+  };
+  return e;
+}
+
+/*
+ * A page with a message box and the bar under the log, and the request cards it waits on: `cards` in the order they
+ * came, each { el, fold, item }. The page's own folded list, what it says to a screen reader and the cards it fills
+ * again are kept for the checks.
+ */
+function page() {
+  const listeners = [];
+  const doc = { activeElement: null, addEventListener: (t, fn, capture) => { if (t === 'keydown' && capture) listeners.push(fn); } };
+  doc.body = element(doc, 'body');
+  doc.activeElement = doc.body;
+  const box = element(doc, 'textarea', 'input');
+  box.value = '';
+  const bar = element(doc, 'footer', 'bottom');
+  doc.body.append(bar);
+  bar.append(box);
+  const cards = [];
+  const folded = [];
+  const said = [];
+  const filled = [];
+  let files = 0;
+  const states = S.create({
+    doc, box, bar,
+    first: () => cards.find((c) => !c.item.decision && !c.sent) || null,
+    holds: () => box.value !== '' || files > 0,
+    isFolded: (id) => folded.includes(id),
+    setFolded: (id, on) => { const i = folded.indexOf(id); if (on && i < 0) folded.push(id); if (!on && i >= 0) folded.splice(i, 1); },
+    say: (w) => said.push(w),
+    waits: () => 'Waiting for permission',
+    repaint: (c) => filled.push(c.item.requestId),
+  });
+  /* A request coming in, its card filled as the page fills one. */
+  function ask(id) {
+    const card = { el: element(doc, 'div'), fold: element(doc, 'button'), item: { requestId: id, kind: 'permission' } };
+    card.el.append(card.fold);
+    doc.body.append(card.el);
+    cards.push(card);
+    states.sync(card);
+    states.paint(card);
+    return card;
+  }
+  /* Answered here: the page marks it sent and answered, then the host settles it. */
+  function answer(card) {
+    card.sent = true;
+    states.answered();
+    states.sync();
+    card.item.decision = 'allowOnce';
+    const i = folded.indexOf(card.item.requestId);
+    if (i >= 0) folded.splice(i, 1);
+    states.sync(card);
+    states.paint(card);
+  }
+  /* The fold button pressed, by the pointer unless `keys`. */
+  function toggle(card, keys) {
+    const on = !folded.includes(card.item.requestId);
+    if (on) folded.push(card.item.requestId); else folded.splice(folded.indexOf(card.item.requestId), 1);
+    states.folded(card, on, !keys);
+    states.sync(card);
+    states.paint(card);
+  }
+  function key(target, k, more = {}) {
+    let prevented = false;
+    const e = { key: k, target, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, keyCode: 0, defaultPrevented: false,
+      getModifierState: () => false, preventDefault() { prevented = true; this.defaultPrevented = true; }, ...more };
+    for (const fn of listeners) fn(e);
+    return prevented;
+  }
+  return { doc, box, bar, cards, folded, said, filled, states, ask, answer, toggle, key, type: (t) => { box.value = t; states.edited(); }, attach: () => { files++; } };
+}
+
+test('a request comes in over an empty box, folded over one holding text or a file, and opened after one answered opened', () => {
+  assert.equal(S.firstState({}), S.OVER);
+  assert.equal(S.firstState({ holds: true }), S.FOLDED);
+  assert.equal(S.firstState({ holds: true, answered: true }), S.OVER);
+  assert.equal(S.firstState({ before: S.OPENED }), S.OPENED);
+  assert.equal(S.firstState({ before: S.OPENED, holds: true }), S.OPENED);
+  assert.equal(S.firstState({ before: S.OVER, holds: true }), S.FOLDED);
+  assert.equal(S.foldTo(true), S.FOLDED);
+  assert.equal(S.foldTo(false), S.OPENED);
+  assert.equal(S.overBox(S.OVER), true);
+  assert.equal(S.overBox(S.FOLDED), true);
+  assert.equal(S.overBox(S.OPENED), false);
+});
+
+test('the panel\'s words: the box\'s description, and what a screen reader hears as the card comes to sit over the box', () => {
+  assert.equal(S.boxWords('Waiting for permission'), 'Waiting for permission. Shift+Tab goes to the request.');
+  assert.equal(S.boxWords('Waiting for your review'), 'Waiting for your review. Shift+Tab goes to the request.');
+  assert.equal(S.sitWords('Waiting for permission', false), 'Shift+Tab in the message box goes to the request.');
+  assert.equal(S.sitWords('Waiting for permission', true), 'Waiting for permission. The message box is back.');
+});
+
+test('a key typed on a card over the box goes to the box: a letter or a sign, a dead key, one being composed; not a digit, a space, Enter, or one with Cmd or Ctrl', () => {
+  const k = (key, more = {}) => S.typesToBox({ key, getModifierState: () => false, ...more });
+  assert.equal(k('a'), true);
+  assert.equal(k('Z'), true);
+  assert.equal(k('?'), true);
+  assert.equal(k('é'), true);
+  assert.equal(k('Dead'), true);
+  assert.equal(k('Process', { isComposing: true }), true);
+  assert.equal(k('a', { keyCode: 229 }), true);
+  assert.equal(k('1'), false);
+  assert.equal(k(' '), false);
+  assert.equal(k('Enter'), false);
+  assert.equal(k('ArrowDown'), false);
+  assert.equal(k('a', { ctrlKey: true }), false);
+  assert.equal(k('a', { metaKey: true }), false);
+  assert.equal(k('@', { ctrlKey: true, altKey: true, getModifierState: (m) => m === 'AltGraph' }), true);
+  assert.equal(k('a', { defaultPrevented: true }), false);
+  assert.equal(S.shiftTab({ key: 'Tab', shiftKey: true }), true);
+  assert.equal(S.shiftTab({ key: 'Tab', shiftKey: false }), false);
+  assert.equal(S.shiftTab({ key: 'Tab', shiftKey: true, ctrlKey: true }), false);
+});
+
+test('over an empty box: the card is over, the box says Shift+Tab goes to it, and the bar keeps the box', () => {
+  const p = page();
+  const a = p.ask('req-a');
+  assert.equal(a.el.getAttribute(S.STATE), S.OVER);
+  assert.equal(p.box.getAttribute('aria-description'), 'Waiting for permission. Shift+Tab goes to the request.');
+  assert.equal(p.box.getAttribute('data-under-fold'), 'open');
+  assert.equal(p.bar.hasAttribute(S.COVERED), false);
+  assert.deepEqual(p.said, ['Shift+Tab in the message box goes to the request.']);
+  assert.equal(p.states.keepsKeys(a), false);
+  /* Shift+Tab in the box goes to the card itself. */
+  p.box.focus();
+  assert.equal(p.key(p.box, 'Tab', { shiftKey: true }), true);
+  assert.equal(p.doc.activeElement, a.el);
+  /* A letter typed on the card goes to the box; a digit stays with the card. */
+  p.key(a.el, '1');
+  assert.equal(p.doc.activeElement, a.el);
+  p.key(a.el, 'x');
+  assert.equal(p.doc.activeElement, p.box);
+  /* Answered, the box says nothing of a request. */
+  p.answer(a);
+  assert.equal(a.el.getAttribute(S.STATE), null);
+  assert.equal(p.box.getAttribute('aria-description'), null);
+  assert.equal(p.box.getAttribute('data-under-fold'), null);
+});
+
+test('over a box holding text the card comes in folded; its box keys leave it alone, and Shift+Tab goes to its fold button', () => {
+  const p = page();
+  p.type('a draft left in the box');
+  const a = p.ask('req-a');
+  assert.equal(a.el.getAttribute(S.STATE), S.FOLDED);
+  assert.deepEqual(p.folded, ['req-a']);
+  assert.equal(p.box.getAttribute('data-under-fold'), '');
+  assert.equal(p.box.getAttribute('aria-description'), 'Waiting for permission. Shift+Tab goes to the request.');
+  assert.equal(p.bar.hasAttribute(S.COVERED), false);
+  assert.equal(p.states.keepsKeys(a), true);
+  p.box.focus();
+  assert.equal(p.key(p.box, 'Tab', { shiftKey: true }), true);
+  assert.equal(p.doc.activeElement, a.fold);
+  /* Tab alone is the box's own. */
+  p.box.focus();
+  assert.equal(p.key(p.box, 'Tab'), false);
+  assert.equal(p.doc.activeElement, p.box);
+});
+
+test('a file in the box folds a request coming in too', () => {
+  const p = page();
+  p.attach();
+  const a = p.ask('req-a');
+  assert.equal(a.el.getAttribute(S.STATE), S.FOLDED);
+});
+
+test('once a request was answered, one coming in over the box\'s unchanged text is over; changed text folds the next', () => {
+  const p = page();
+  p.type('kept text');
+  const a = p.ask('req-a');
+  assert.equal(a.el.getAttribute(S.STATE), S.FOLDED);
+  p.answer(a);
+  const b = p.ask('req-b');
+  assert.equal(b.el.getAttribute(S.STATE), S.OVER);
+  p.answer(b);
+  p.type('kept text, and more');
+  const c = p.ask('req-c');
+  assert.equal(c.el.getAttribute(S.STATE), S.FOLDED);
+});
+
+test('a folded card opens in the box\'s place: the bar covers the box, the card is its state on it, and the box says nothing of it', () => {
+  const p = page();
+  p.type('draft');
+  const a = p.ask('req-a');
+  a.fold.focus();
+  p.toggle(a, true);
+  assert.equal(a.el.getAttribute(S.STATE), S.OPENED);
+  assert.equal(p.bar.hasAttribute(S.COVERED), true);
+  assert.equal(p.box.getAttribute('aria-description'), null);
+  assert.equal(p.box.getAttribute('data-under-fold'), null);
+  assert.deepEqual(p.folded, []);
+  /* The focus stays on the fold button the keys pressed. */
+  assert.equal(p.doc.activeElement, a.fold);
+  /* The box keeps its text for when it comes back. */
+  assert.equal(p.box.value, 'draft');
+  /* Folded again with the pointer, the box is back and takes the focus. */
+  p.toggle(a);
+  assert.equal(a.el.getAttribute(S.STATE), S.FOLDED);
+  assert.equal(p.bar.hasAttribute(S.COVERED), false);
+  assert.equal(p.said.at(-1), 'Waiting for permission. The message box is back.');
+  assert.equal(p.doc.activeElement, p.box);
+});
+
+test('an over card folded and opened again is opened, not over; the request after it comes in opened, and the box is back once none waits', () => {
+  const p = page();
+  const a = p.ask('req-a');
+  const b = p.ask('req-b');
+  assert.equal(a.el.getAttribute(S.STATE), S.OVER);
+  assert.equal(b.el.getAttribute(S.STATE), null);
+  p.toggle(a, true);
+  assert.equal(a.el.getAttribute(S.STATE), S.FOLDED);
+  p.toggle(a, true);
+  assert.equal(a.el.getAttribute(S.STATE), S.OPENED);
+  p.doc.activeElement = p.doc.body;
+  p.answer(a);
+  assert.equal(b.el.getAttribute(S.STATE), null);
+  /* The page fills the next card again as its state changes, and the focus goes to it from nowhere. */
+  assert.ok(p.filled.includes('req-b'));
+  p.states.paint(b);
+  assert.equal(b.el.getAttribute(S.STATE), S.OPENED);
+  assert.equal(p.bar.hasAttribute(S.COVERED), true);
+  assert.equal(p.doc.activeElement, b.el);
+  p.answer(b);
+  assert.equal(p.bar.hasAttribute(S.COVERED), false);
+  /* With none waiting between, a request later comes in over again. */
+  const c = p.ask('req-c');
+  assert.equal(c.el.getAttribute(S.STATE), S.OVER);
+});
+
+test('a withdrawn request lets the box come back as an answered one does', () => {
+  const p = page();
+  p.type('draft');
+  const a = p.ask('req-a');
+  p.toggle(a, true);
+  assert.equal(p.bar.hasAttribute(S.COVERED), true);
+  a.item.decision = 'cancelled';
+  p.folded.splice(0);
+  p.states.sync(a);
+  p.states.paint(a);
+  assert.equal(p.bar.hasAttribute(S.COVERED), false);
+  assert.equal(a.el.getAttribute(S.STATE), null);
+  assert.equal(p.box.value, 'draft');
+});
+
+test('the card\'s view is the whole page while it is folded or opened, and the page less the blocks under the log while it is over', () => {
+  const ids = {
+    log: { clientHeight: 764 },
+    bottom: { children: [{ clientHeight: 76, hidden: false }] },
+    toBottom: { hidden: true, clientHeight: 0 },
+  };
+  const JUMP = { height: '28px', boxSizing: 'border-box', borderTopWidth: '1px', borderBottomWidth: '1px', display: 'none' };
+  const doc = { body: { offsetHeight: 799 }, getElementById: (id) => ids[id] || null };
+  doc.defaultView = { innerHeight: 799, getComputedStyle: (e) => (e === ids.toBottom ? JUMP : { display: 'block', position: 'static' }) };
+  const card = (state) => ({ getAttribute: (k) => (k === 'data-card-state' ? state : null) });
+  assert.equal(C.viewFor(doc), 697);
+  assert.equal(C.viewFor(doc, card(null)), 697);
+  assert.equal(C.viewFor(doc, card('over')), 697);
+  assert.equal(C.viewFor(doc, card('folded')), 799);
+  assert.equal(C.viewFor(doc, card('opened')), 799);
+});
+
+test('opened, the card is no group, only its details are, as the panel\'s card in the box\'s place', () => {
+  const kids = [];
+  const mk = (cls) => ({
+    className: cls, children: [], attrs: {}, hidden: false, id: '', parentNode: null, previousElementSibling: null,
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, removeAttribute(k) { delete this.attrs[k]; },
+  });
+  const el = mk('permission');
+  const heading = mk('perm-title');
+  const fold = mk('perm-fold');
+  heading.children.push(fold);
+  const actions = mk('perm-actions');
+  el.children.push(heading, actions);
+  heading.after = (g) => { g.parentNode = el; g.previousElementSibling = heading; el.children.splice(1, 0, g); kids.push(g); };
+  const entry = { el, heading, fold, actions, reason: null };
+  CG.paintRequest(entry, { pending: true, doc: { createElement: () => mk('') } });
+  assert.equal(el.getAttribute('role'), 'group');
+  assert.equal(el.getAttribute('aria-label'), 'Waiting for permission');
+  CG.paintRequest(entry, { pending: true, inBoxPlace: true, doc: { createElement: () => mk('') } });
+  assert.equal(el.getAttribute('role'), null);
+  assert.equal(el.getAttribute('aria-label'), null);
+  assert.equal(entry.detailsGroup.getAttribute('role'), 'group');
+  assert.equal(entry.detailsGroup.getAttribute('aria-label'), 'Details of the request');
+  CG.paintRequest(entry, { pending: true, doc: { createElement: () => mk('') } });
+  assert.equal(el.getAttribute('aria-label'), 'Waiting for permission');
+});
+
+test('the page takes the box out while the bar is covered, and the bar fades no strip over the card', () => {
+  assert.match(SHEET, /body\[data-agent="Claude Code"\] #bottom\[data-covered\] #composer \{\s*display: none;\s*\}/);
+  assert.match(SHEET, /body\[data-agent="Claude Code"\] #bottom\[data-covered\] \{\s*padding-top: 0;\s*background: none;\s*\}/);
+});
+
+test('chat.js wires the states on a Claude Code page alone: the first card\'s state, its fold button, answers, the box\'s text and keys', () => {
+  assert.match(PAGE, /const CS = AGENT === 'Claude Code' && window\.ClaudeCardStates \? window\.ClaudeCardStates\.create\(/);
+  assert.match(PAGE, /if \(CS && !resetting\) CS\.sync\(entry\);/);
+  assert.match(PAGE, /const inBoxPlace = !!CS && CS\.paint\(entry\) === 'opened';/);
+  assert.match(PAGE, /CG\.paintRequest\(entry, \{ pending: !decided, plan: typeof req\.plan === 'string', doc: document, inBoxPlace \}\)/);
+  assert.match(PAGE, /if \(CS\) CS\.folded\(entry, on, e\.detail > 0\);/);
+  assert.match(PAGE, /entry\.sent = true;\n    if \(CS\) CS\.answered\(\);/);
+  assert.match(PAGE, /if \(CS\) CS\.edited\(\);/);
+  assert.match(PAGE, /function noteAsks\(\) \{\n    if \(CS\) CS\.sync\(\);/);
+  assert.match(PAGE, /if \(waiting && !\(CS && CS\.keepsKeys\(waiting\)\) && P\.enterAnswers\(/);
+  assert.match(PAGE, /if \(CS && entry && CS\.keepsKeys\(entry\)\) return;/);
+});
+
+test('the page loads the states before chat.js, and their sheet after the sheets whose rules for the bar it replaces', () => {
+  assert.ok(at('claude-card-states.js') >= 0);
+  assert.ok(at('claude-card-states.js') < at('chat.js'));
+  assert.ok(at('claude-card-states.css') > at('chat.css'));
+  assert.ok(at('claude-card-states.css') > at('claude-row-look.css'));
+});

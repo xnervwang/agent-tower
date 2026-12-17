@@ -1,0 +1,179 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The three ways a Claude Code page shows the request that waits first, as the Claude Code panel's new look shows its
+ * card (media/chat.js wires them to its request cards; the look is media/claude-card-states.css). The tests require
+ * this file; the page loads it as window.ClaudeCardStates before chat.js.
+ *
+ * - over: the card over the message box, which stays. A request comes in over while the box is empty.
+ * - folded: the card folded to its title over the message box. A request comes in folded while the box holds text or
+ *   a file, unless a request was answered since the box last changed (firstState).
+ * - opened: the card in the message box's place, the box out of the page, its text, files and caret kept for when it
+ *   comes back, once the request is answered or withdrawn. A folded card opens to it, and the request that waits next
+ *   comes in opened when the one before it was answered opened.
+ *
+ * The card's fold button folds an over or an opened card and opens a folded one (foldTo). Folded or over, the card is a
+ * group named for what it waits for and the message box says that Shift+Tab goes to the request, which it does: to the
+ * fold button of a folded card, to an over card itself. A key typed on such a card, out of its text fields, goes to the
+ * box (typesToBox). As the card comes to sit over the box, a screen reader hears that Shift+Tab goes to it, or, with the
+ * focus on the card, that the box is back, the focus then going to the box when the card was folded with the pointer.
+ * Opened, the card is no group, and the focus goes to it from the box or from nowhere. The box's Enter and number keys
+ * leave a folded card alone (keepsKeys). The card's state is on it (data-card-state), where claude-command-cap.js
+ * viewFor reads it: the view takes off the blocks under the log only while the card is over.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.ClaudeCardStates = api;
+}(typeof self !== 'undefined' ? self : this, () => {
+  const FOLDED = 'folded';
+  const OVER = 'over';
+  const OPENED = 'opened';
+  /* The card's attribute that holds its state, and the bar's that marks the message box out of the page. */
+  const STATE = 'data-card-state';
+  const COVERED = 'data-covered';
+  const BACK = 'The message box is back.';
+  const TO_REQUEST = 'Shift+Tab in the message box goes to the request.';
+
+  /* The state a request comes in in once it waits first: opened when the request before it (`before`) was answered
+     opened, folded while the message box holds something (`holds`) unless a request was answered since the box last
+     changed (`answered`), else over. */
+  function firstState({ before = '', holds = false, answered = false } = {}) {
+    if (before === OPENED) return OPENED;
+    return holds && !answered ? FOLDED : OVER;
+  }
+  /* The state the fold button leaves a card in: folded, or opened once it unfolds. */
+  const foldTo = (folded) => (folded ? FOLDED : OPENED);
+  /* Whether a card in `state` sits over the message box. */
+  const overBox = (state) => state === FOLDED || state === OVER;
+  /* The message box's description while it is under a card waiting for `waits` ("Waiting for permission"). */
+  const boxWords = (waits) => `${waits}. Shift+Tab goes to the request.`;
+  /* What a screen reader hears as a card waiting for `waits` comes to sit over the message box, `onCard` with the
+     focus on the card. */
+  const sitWords = (waits, onCard) => (onCard ? `${waits}. ${BACK}` : TO_REQUEST);
+  const inTextField = (el) => !!el && (/^(INPUT|TEXTAREA)$/.test(el.tagName || '') || el.isContentEditable === true);
+  /* Whether key event `e`, typed with the focus on a card over the message box but out of the card's text fields,
+     goes to the box: one being composed, a dead key, or a letter or sign with neither Cmd nor Ctrl but as AltGr. */
+  function typesToBox(e) {
+    if (!e || e.defaultPrevented) return false;
+    if (e.isComposing || e.keyCode === 229 || e.key === 'Dead') return true;
+    const altGr = typeof e.getModifierState === 'function' && e.getModifierState('AltGraph');
+    if (e.metaKey || (e.ctrlKey && !altGr)) return false;
+    return typeof e.key === 'string' && /^[^\s\d]$/u.test(e.key);
+  }
+  /* Whether key event `e` is Shift+Tab alone. */
+  const shiftTab = (e) => !!e && e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+
+  /*
+   * The states of a page's request cards. `o`:
+   * - doc, box (the message box), bar (the bar under the log, #bottom);
+   * - first(): the entry of the request that waits first ({ el, fold, item }), or null;
+   * - holds(): whether the message box holds text or a file;
+   * - isFolded(id), setFolded(id, on): the page's own list of folded requests, which it keeps across a reload;
+   * - waits(entry): what the card waits for, "Waiting for permission" or "Waiting for your review";
+   * - say(words): words for a screen reader; repaint(entry): fills a card whose state changed.
+   */
+  function create(o) {
+    const states = new Map();
+    let first = '';
+    let firstEntry = null;
+    let answered = false;
+    /* The request and the state last painted, and whether the fold button was last pressed with the pointer. */
+    let painted = { id: '', state: '' };
+    let pointer = false;
+    const idOf = (entry) => (entry && entry.item && entry.item.requestId) || '';
+    /* The state of request `id`: folded while the page has it folded, else the one it came in in or was left in. */
+    function stateOf(id) {
+      if (!id) return '';
+      if (o.isFolded(id)) return FOLDED;
+      const s = states.get(id) || '';
+      return s === FOLDED ? OVER : s;
+    }
+    /* The state request card `entry` shows: none but for the request that waits first. */
+    const shownOf = (entry) => (idOf(entry) && idOf(entry) === first ? stateOf(first) : '');
+    function paintBox(state, entry) {
+      const box = o.box;
+      if (box && overBox(state)) {
+        box.setAttribute('aria-description', boxWords(o.waits(entry)));
+        box.setAttribute('data-under-fold', state === OVER ? 'open' : '');
+      } else if (box) {
+        box.removeAttribute('aria-description');
+        box.removeAttribute('data-under-fold');
+      }
+      if (o.bar) o.bar.toggleAttribute(COVERED, state === OPENED);
+    }
+    /* What follows a card coming to a state: words as it comes to sit over the box, and the focus to the box when the
+       pointer folded it; the focus to an opened card from the box or from nowhere. */
+    function settled(entry, state) {
+      const active = o.doc.activeElement;
+      const onCard = !!active && entry.el.contains(active);
+      if (overBox(state)) {
+        o.say(sitWords(o.waits(entry), onCard));
+        if (onCard && pointer && o.box) o.box.focus();
+      } else if (state === OPENED && (!active || active === o.doc.body || active === o.box)) {
+        entry.el.focus({ preventScroll: true });
+      }
+    }
+    /* Works out which request waits first and gives a new one its state; paints the message box, and the cards whose
+       state changed but `filling`, the one being filled. */
+    function sync(filling) {
+      const entry = o.first();
+      const id = idOf(entry);
+      if (id && !states.has(id)) {
+        const s = o.isFolded(id) ? FOLDED : firstState({ before: stateOf(first), holds: !!o.holds(), answered });
+        states.set(id, s);
+        if (s === FOLDED) o.setFolded(id, true);
+      }
+      for (const k of [...states.keys()]) if (k !== id) states.delete(k);
+      const was = firstEntry;
+      first = id;
+      firstEntry = entry || null;
+      const state = stateOf(id);
+      paintBox(state, entry);
+      if (painted.id === id && painted.state === state) return state;
+      painted = { id, state };
+      if (was && was !== entry && was !== filling && was.el && was.el.hasAttribute(STATE)) o.repaint(was);
+      if (entry && entry !== filling) o.repaint(entry);
+      if (entry && entry.el) settled(entry, state);
+      return state;
+    }
+    /* Card `entry` folded (`on`) or unfolded with its fold button, `withPointer` by a click of the pointer; the page
+       fills the card next. */
+    function folded(entry, on, withPointer) {
+      const id = idOf(entry);
+      if (!id) return;
+      if (id === first || !first) states.set(id, foldTo(on));
+      pointer = !!withPointer;
+      try { sync(entry); } finally { pointer = false; }
+    }
+    /* The card's own state on it, for its look and its view; none on a card that does not wait first. */
+    function paint(entry) {
+      if (!entry || !entry.el) return '';
+      const s = shownOf(entry);
+      if (s) entry.el.setAttribute(STATE, s);
+      else entry.el.removeAttribute(STATE);
+      return s;
+    }
+    /* Whether the message box's Enter and number keys leave request `entry` alone: while it is folded. */
+    const keepsKeys = (entry) => shownOf(entry) === FOLDED;
+    o.doc.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || !firstEntry || !firstEntry.el) return;
+      const state = stateOf(first);
+      if (!overBox(state)) return;
+      if (shiftTab(e) && e.target === o.box) {
+        e.preventDefault();
+        const fold = firstEntry.fold;
+        (state === FOLDED && fold && !fold.hidden ? fold : firstEntry.el).focus();
+        return;
+      }
+      if (firstEntry.el.contains(e.target) && !inTextField(e.target) && typesToBox(e) && o.box) o.box.focus();
+    }, true);
+    return { sync, paint, folded, stateOf, shownOf, keepsKeys, answered: () => { answered = true; }, edited: () => { answered = false; } };
+  }
+
+
+  return { FOLDED, OVER, OPENED, STATE, COVERED, BACK, TO_REQUEST, firstState, foldTo, overBox, boxWords, sitWords, typesToBox, shiftTab, create };
+}));

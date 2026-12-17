@@ -191,6 +191,9 @@ const STYLES = Object.freeze([
   /* The title of a request card whose folder line names the file too, held to four lines, after claude-look.css, whose
      display of the title it replaces. */
   ['media', 'claude-file-named.css'],
+  /* The message box out of the page while a Claude Code request is opened in its place, after chat.css and
+     claude-row-look.css, whose rules for the bar under the log it replaces there. */
+  ['media', 'claude-card-states.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -290,6 +293,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
+  /* The states of the Claude Code request that waits first, which chat.js gives its cards. */
+  ['media', 'claude-card-states.js'],
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],

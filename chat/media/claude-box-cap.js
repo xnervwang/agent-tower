@@ -84,7 +84,7 @@
     const [into, whole] = st.above > 0 && top === box.top && bottom - top > 1.5 * line ? offsetIn(lines, top + s.box.clientTop, winOf(s)) : [0, 0];
     return { ...st, left: Math.round(whole - into), fade: clamp(Math.round((into / (whole || 1) - 0.2) * 100) / 10, 0, 1) };
   }
-  const viewNow = (s) => C.viewFor(s.doc);
+  const viewNow = (s) => C.viewFor(s.doc, s.card);
   const hasCommand = (s) => !!s.card.querySelector(':scope > .perm-what.mono:not([hidden])');
   /* The card's other words: each held to the 40% once its words are over the 40% and 1.85 lines. */
   function holdWords(s) {
