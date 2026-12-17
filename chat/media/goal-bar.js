@@ -95,7 +95,8 @@
   border: 1px solid var(--rule, var(--vscode-widget-border, transparent)); border-bottom: 0;
   background: var(--vscode-input-background); color: var(--vscode-foreground); font-size: 13px; line-height: 20px; min-width: 0; }
 .goal-bar[hidden] { display: none; }
-.goal-bar:not([hidden]) + .cx-where { border-top: 0; border-radius: 0; padding-top: 12px; }
+.goal-bar:not([hidden]) + .cx-where { border-top: 0; border-radius: 0; padding-top: 2px; }
+.goal-bar:not([hidden]) + .cx-where > .cx-where-btn { margin-top: 10px; }
 .goal-bar .goal-icon { color: var(--vscode-descriptionForeground); flex: none; }
 .goal-bar .goal-text { flex: 0 1 auto; min-width: 0; display: flex; overflow: hidden; white-space: nowrap; cursor: pointer; }
 .goal-bar .goal-label { color: var(--vscode-foreground); }

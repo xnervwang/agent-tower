@@ -84,7 +84,7 @@ test('a goal that is not active shows the time Codex counted for it, not the tim
 });
 
 test("Work locally's row stands further under the goal's row, as on Codex's panel", () => {
-  assert.match(ruleOf(styleOf(), '.goal-bar:not([hidden]) + .cx-where'), /padding-top: 12px;/);
+  assert.match(ruleOf(styleOf(), '.goal-bar:not([hidden]) + .cx-where > .cx-where-btn'), /margin-top: 10px;/);
 });
 
 test('on a page no wider than 440px Work locally shows its icon alone', () => {
