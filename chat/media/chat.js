@@ -10829,7 +10829,14 @@
       now.append(el('span', 'map-sub-label', 'Now'), el('span', 'map-sub-step', child.last));
       out.push(now);
     }
-    if (e.ended && e.summary) out.push(el('pre', 'map-full', String(e.summary)));
+    /* On a Claude Code or OpenCode page its report is formatted under Show as written, as the Claude Code panel's new
+       look shows it, which way it shows kept across redraws (claude-report-view.js). */
+    const RVW = AGENT !== 'Codex' ? window.ClaudeReportView : null;
+    const writtenKey = `${e.key}:written`;
+    if (e.ended && e.summary && RVW) {
+      out.push(RVW.report(document, String(e.summary), { written: unfolded.has(writtenKey), render: (t, s) => renderMarkdown(t, s),
+        toggled: (w) => { if (w) unfolded.add(writtenKey); else unfolded.delete(writtenKey); } }));
+    } else if (e.ended && e.summary) out.push(el('pre', 'map-full', String(e.summary)));
     const prompt = item && typeof item.prompt === 'string' ? item.prompt : inputField(item, 'prompt');
     if (typeof prompt === 'string' && prompt) out.push(subFold(`${e.key}:prompt`, 'Prompt', [el('pre', 'map-full', prompt)], true));
     const tools = child && Array.isArray(child.entries) ? child.entries.filter((x) => x && x.kind === 'tool') : [];
