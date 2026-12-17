@@ -13,8 +13,8 @@
  * without it, as a block with a thin bar on the same page measures that), and the page reports no "ResizeObserver loop
  * completed with undelivered notifications": the attribute changes the log's size, and set while the probe's observer
  * delivers, it left the log's own observers for the frame after with that error. Each change is followed by waiting for
- * the attribute and then two frames; lengths within half a pixel, or a screen pixel in a zoomed-out window
- * (lib/screen-px.js). The probe, the theme and the channel setting are put back as they were.
+ * the attribute and then two frames; lengths within half a pixel, or a screen pixel in a zoomed-out window, where the
+ * 10px lane is drawn as whole screen pixels (lib/screen-px.js). The probe, the theme and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
 const SP = require('./screen-px');
@@ -97,7 +97,7 @@ async function run(t) {
     const each = async (how, attr, what) => {
       const x = await flip(how, attr);
       check(x.attr === attr && (attr ? x.loses > 0 : x.loses === 0), `${what}: the body ${attr ? 'has' : 'has no'} ${ATTR}`, x);
-      check(attr ? near(x.lane, 10) : near(x.lane, x.thin), `${what}: the log's lane ${attr ? 'is its own 10px' : 'is the system\'s thin bar\'s'}`, { lane: x.lane, thin: x.thin, attr: x.attr });
+      check(attr ? near(x.lane, SP.edge(10, PX)) : near(x.lane, x.thin), `${what}: the log's lane ${attr ? 'is its own 10px' : 'is the system\'s thin bar\'s'}`, { lane: x.lane, thin: x.thin, attr: x.attr });
       check(!x.loops.length, `${what}: the page reports no ResizeObserver loop error`, x.loops);
       return x;
     };
