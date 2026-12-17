@@ -135,8 +135,8 @@ test("a shell command of one line marks the rows it wraps onto with an arrow und
 });
 
 test("a shell call's name is followed by 3px and a space in the chat's font", () => {
-  assert.equal(decl('body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-summary:not(:empty)')['margin-left'], '-3px');
-  const sp = decl('body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-summary:not(:empty)::before');
+  assert.equal(decl('body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head .tool-summary:not(:empty)')['margin-left'], '-3px');
+  const sp = decl('body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before');
   assert.equal(sp['content'], '" "');
   assert.equal(sp['white-space'], 'pre');
   /* The row's gap the 3px is taken from. */

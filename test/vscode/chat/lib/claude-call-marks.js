@@ -52,8 +52,8 @@ function readMarks(cmds) {
     for (const x of range.getClientRects()) { const k = r2(x.top); byTop.set(k, Math.min(byTop.has(k) ? byTop.get(k) : Infinity, r2(x.left))); }
     const rects = [...byTop].sort((p, q) => p[0] - q[0]).map(([top, left]) => ({ top, left }));
     const pb = pre.getBoundingClientRect();
-    const name = l.querySelector('.tool-head > .tool-name').getBoundingClientRect();
-    const sum = l.querySelector('.tool-head > .tool-summary');
+    const name = l.querySelector('.tool-head .tool-name').getBoundingClientRect();
+    const sum = l.querySelector('.tool-head .tool-summary');
     const sr = document.createRange();
     sr.selectNodeContents(sum);
     const words = [...sr.getClientRects()][0];
