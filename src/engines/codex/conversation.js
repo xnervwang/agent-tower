@@ -775,7 +775,9 @@ function createConversation(opts) {
       if (ev.reason === 'aborted' && (listed.length || mine.size)) { queuePaused = true; Promise.resolve().then(() => emitQueue()); }
       turnId = '';
       turnStatus = 'idle';
-      settleAll('cancel');
+      /* A sub-agent's request is of the sub-agent's own thread and turn, which go on: it waits on, as on Codex's page,
+         unless the app-server has exited. */
+      settleAll('cancel', server.exited ? null : (p) => !!p.from);
       /* A command whose item is still open is one Codex runs on after the turn, and what it prints goes on to its row,
          unless the app-server has exited, which stops them all. */
       const still = [...commands.values()];
@@ -925,12 +927,14 @@ function createConversation(opts) {
 
   /* Answers every request still waiting: with `action` 'cancel' as a turn ends or the conversation closes; with 'stop'
      as the user stops the conversation, each as Codex's panel answers it then: an approval declined, a request for
-     permissions granted nothing, a request for input with no answers, an MCP server's request declined. Returns how many
-     it answered. */
-  function settleAll(action) {
+     permissions granted nothing, a request for input with no answers, an MCP server's request declined. Those `keep`
+     accepts wait on. Returns how many it answered. */
+  function settleAll(action, keep = null) {
     const stop = action === 'stop';
-    const count = pending.size;
+    let count = 0;
     for (const [requestId, p] of [...pending]) {
+      if (keep && keep(p)) continue;
+      count++;
       pending.delete(requestId);
       if (p.timer) clearTimeout(p.timer);
       const a = !stop ? action : p.kind === 'permission' ? 'deny' : 'decline';

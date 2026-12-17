@@ -5,11 +5,14 @@
 'use strict';
 /*
  * The part of the stand-in app-server (test/fake-codex-app-server.js) that test/parts/96zp-cxbgstop-subagent-ask.js
- * uses: a sub-agent that asks to run a command after the turn of the parent that started it is over, as Codex 0.177
- * reports a multi-agent v2 sub-agent whose command needs approval, and its stop.
+ * and test/parts/96zp-cxbgstop2-subagent-ask-in-turn.js use: a sub-agent that asks to run a command, after the turn of
+ * the parent that started it is over or while it runs, as Codex 0.177 reports a multi-agent v2 sub-agent whose command
+ * needs approval, and its stop.
  *
  * The text of the message that starts a turn:
- *   "bgask spawn"   spawns the sub-agent Hume (/root/sleep_task) and ends the turn while it works
+ *   "bgask spawn"    spawns the sub-agent Hume (/root/sleep_task) and ends the turn while it works
+ *   "bgask inturn"   spawns it the same way; the sub-agent asks as test/bgAsk has it ask while the turn runs, and then
+ *                    the turn ends, its request still waiting
  * Requests the checks send to drive it:
  *   test/bgAsk { threadId }   the parent's sub-agent asks, from its own thread and turn, to run `sleep 40`; once
  *                             approved its command runs until the sub-agent is stopped
@@ -26,11 +29,25 @@ const stops = [];
 const spawn = (parent) => ({ subAgent: { thread_spawn: { parent_thread_id: parent, depth: 1, agent_path: '/root/sleep_task', agent_nickname: 'Hume', agent_role: null } } });
 const kidOf = (threadId) => [...kids.values()].find((k) => k.id === threadId) || null;
 
+/* Sub-agent `k` asks, from its own thread and turn, to run `sleep 40`; once approved its command runs until it is
+   stopped. */
+function ask(k, fake) {
+  k.status = { type: 'active', activeFlags: ['waitingOnApproval'] };
+  fake.send({ method: 'thread/status/changed', params: { threadId: k.id, status: k.status } });
+  fake.ask('item/commandExecution/requestApproval', { threadId: k.id, turnId: k.childTurn, itemId: 'cmd-sleep', startedAtMs: Date.now(),
+    command: 'sleep 40', cwd: '/w', reason: 'Sleep for 40 seconds' }).then((r) => {
+    answers.push(r && r.decision);
+    if (k.turnStatus !== 'inProgress') return;
+    k.status = { type: 'active', activeFlags: [] };
+    fake.send({ method: 'thread/status/changed', params: { threadId: k.id, status: k.status } });
+  });
+}
+
 function handle(method, p, fake) {
   const reply = fake.reply;
   if (method === 'turn/start') {
     const text = ((p.input || []).find((c) => c.type === 'text') || {}).text || '';
-    if (text !== 'bgask spawn') return false;
+    if (text !== 'bgask spawn' && text !== 'bgask inturn') return false;
     const threadId = p.threadId;
     const turnId = `turn-bgask-${fake.uuid()}`;
     const child = fake.uuid();
@@ -47,6 +64,7 @@ function handle(method, p, fake) {
         agentNickname: 'Hume', status: { type: 'active', activeFlags: [] } } } });
       s('item/completed', { item: { ...call, status: 'completed', agentsStates: { [child]: { status: 'running', message: null } } } });
       s('item/completed', { item: { type: 'subAgentActivity', id: 'act-bg', kind: 'started', agentThreadId: child, agentPath: '/root/sleep_task', model: null, reasoningEffort: null } });
+      if (text === 'bgask inturn') ask(kids.get(threadId), fake);
       s('item/completed', { item: { type: 'agentMessage', id: 'm-bgask', text: 'A sub-agent is sleeping.' } });
       s('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
     });
@@ -56,15 +74,7 @@ function handle(method, p, fake) {
     const k = kids.get(p.threadId);
     if (!k) { fake.fail(`no sub-agent of ${p.threadId}`); return true; }
     reply({});
-    k.status = { type: 'active', activeFlags: ['waitingOnApproval'] };
-    fake.send({ method: 'thread/status/changed', params: { threadId: k.id, status: k.status } });
-    fake.ask('item/commandExecution/requestApproval', { threadId: k.id, turnId: k.childTurn, itemId: 'cmd-sleep', startedAtMs: Date.now(),
-      command: 'sleep 40', cwd: '/w', reason: 'Sleep for 40 seconds' }).then((r) => {
-      answers.push(r && r.decision);
-      if (k.turnStatus !== 'inProgress') return;
-      k.status = { type: 'active', activeFlags: [] };
-      fake.send({ method: 'thread/status/changed', params: { threadId: k.id, status: k.status } });
-    });
+    ask(k, fake);
     return true;
   }
   if (method === 'test/bgLog') { reply({ answers: answers.slice(), stops: stops.slice() }); return true; }

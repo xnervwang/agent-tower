@@ -37,13 +37,24 @@ const safeEpoch = (e) => String(e).replace(/[^A-Za-z0-9._-]/g, '_');
 const OUTLIVE_TURNS = Object.freeze(['claude']);
 const requestsOutliveTurns = (engine) => OUTLIVE_TURNS.includes(String(engine || ''));
 
+/* Whether request event `ev` (a permission or a question) of a conversation of `engine` outlives the turn it came in:
+   any of such an engine's, and a Codex sub-agent's (`ev.subagent`, which the engine names), which belongs to the
+   sub-agent's own thread and turn, as on Codex's page: the end of the parent's turn leaves it open, and the engine says
+   when it ends. */
+const requestOutlivesTurn = (engine, ev) => requestsOutliveTurns(engine)
+  || (String(engine || '') === 'codex' && !!ev && !!ev.subagent && typeof ev.subagent.childId === 'string' && !!ev.subagent.childId);
+
 /* The open requests and running background commands after `events`, folded into `into` ({ open, background } maps), for
    a conversation of `engine`. */
 function foldPending(into, ev, engine) {
   if (!ev || typeof ev !== 'object') return false;
   if (ev.type === 'permission' || (ev.type === 'question' && !ev.settled)) { into.open.set(String(ev.requestId), ev); return true; }
   if (ev.type === 'permissionSettled' || ev.type === 'questionSettled') return into.open.delete(String(ev.requestId));
-  if (ev.type === 'turnEnd' && !requestsOutliveTurns(engine)) { const had = into.open.size > 0; into.open.clear(); return had; }
+  if (ev.type === 'turnEnd') {
+    let had = false;
+    for (const [id, req] of [...into.open]) if (!requestOutlivesTurn(engine, req)) { into.open.delete(id); had = true; }
+    return had;
+  }
   if (ev.type === 'background' && ev.id) {
     if (ev.status === 'running') { into.background.set(String(ev.id), ev); return true; }
     return into.background.delete(String(ev.id));
@@ -255,4 +266,4 @@ function createJournal({ dir, maxBytes = MAX_BYTES, log = () => {} }) {
   };
 }
 
-module.exports = { createJournal, foldPending, requestsOutliveTurns, MAX_BYTES };
+module.exports = { createJournal, foldPending, requestsOutliveTurns, requestOutlivesTurn, MAX_BYTES };

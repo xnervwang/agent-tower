@@ -39,7 +39,7 @@ const { dirs: dirsOf, home } = require('./dirs');
 const handoff = require('./handoff');
 const stoppedMark = require('./stopped');
 const { createClient, GONE } = require('./client');
-const { requestsOutliveTurns } = require('./journal');
+const { requestOutlivesTurn } = require('./journal');
 const windowActions = require('./window-actions');
 const { pack, packOpenCode, windowEnv, LABELS } = require('./context');
 const { createBackend: createRouter, engineOfModel } = require('../engines/index');
@@ -293,7 +293,8 @@ function connectHost(options = {}) {
   function makeProxy(c, rec) {
     const listeners = new Set();
     const buffered = [];
-    const open = new Set();
+    /* The requests that wait for an answer from here, by request id: whether each outlives its turn. */
+    const open = new Map();
     const p = {
       client: c,
       key: rec.key,
@@ -313,14 +314,15 @@ function connectHost(options = {}) {
       if (!listeners.size) { buffered.push(ev); return; }
       for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`a listener of ${p.id} failed: ${(e && e.stack) || e}`); } }
     };
-    /* The requests that wait for an answer from here. A turn's end ends them, except where the engine's requests
-       outlive their turn (journal.js requestsOutliveTurns): those wait until their own settled event. */
+    /* A turn's end ends the requests that wait for an answer from here, except those that outlive their turn
+       (journal.js requestOutlivesTurn): those wait until their own settled event. */
+    const keep = (ev) => open.set(ev.requestId, requestOutlivesTurn(p.engine, ev));
     const note = (ev) => {
       if (!ev) return;
-      if (ev.type === 'permission') open.add(ev.requestId);
-      else if (ev.type === 'question' && !ev.settled) open.add(ev.requestId);
+      if (ev.type === 'permission') keep(ev);
+      else if (ev.type === 'question' && !ev.settled) keep(ev);
       else if (ev.type === 'permissionSettled' || ev.type === 'questionSettled') open.delete(ev.requestId);
-      else if (ev.type === 'turnEnd' && !requestsOutliveTurns(p.engine)) open.clear();
+      else if (ev.type === 'turnEnd') for (const [id, outlives] of [...open]) if (!outlives) open.delete(id);
     };
     const replay = (events) => { open.clear(); for (const ev of events) note(ev); };
 
@@ -356,7 +358,7 @@ function connectHost(options = {}) {
       p.snap = r.snap || p.snap;
       /* The requests the host still has open, whatever this window saw of them, and the work the conversation left
          running, or ended with a report or as a claude --bg session, as the host keeps it (workLeft()). */
-      for (const ev of Array.isArray(r.pending) ? r.pending : []) if (ev && ev.requestId) open.add(ev.requestId);
+      for (const ev of Array.isArray(r.pending) ? r.pending : []) if (ev && ev.requestId) keep(ev);
       if (Array.isArray(r.work)) p.work = r.work.filter((ev) => ev && typeof ev === 'object');
       if (r.full) {
         p.seq = r.seq;
