@@ -1055,6 +1055,10 @@ body.cx-tl[data-off~="timestamps"] #log .cx-hook-time {
   border-radius: 8px;
   line-height: 16px;
 }
+/* A link on Codex's page: its dim words light up to the page's own colour under the pointer. */
+.cx-hook-link:hover {
+  color: var(--vscode-foreground);
+}
 .cx-hook-anchor {
   display: inline-flex;
   width: 16px;
@@ -1490,8 +1494,13 @@ body.cx-tl #log .changes-card .changes-view {
   background: color-mix(in srgb, var(--vscode-foreground) 2.5%, transparent);
   color: var(--vscode-foreground);
 }
+/* Under the pointer Codex's page fills View changes with 8% of white (of black on a light theme) and keeps its edge. */
 body.cx-tl #log .changes-card .changes-view:hover {
-  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+  border-color: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  background: rgb(255 255 255 / 8%);
+}
+body.vscode-light.cx-tl #log .changes-card .changes-view:hover {
+  background: rgb(0 0 0 / 8%);
 }
 body.cx-tl #log .changes-card .changes-view[hidden],
 body.cx-tl #log .changes-card .changes-undo[hidden] {
