@@ -2402,7 +2402,7 @@
       const out = new Set();
       const kept = new Set();
       entries.forEach((e, i) => {
-        if (!e.review || !e.cxPrompt) return;
+        if (!e.review || !String(e.item.text || '').trim()) return;
         const id = e.item.id;
         let end = entries.findIndex((x, j) => j > i && x.item.kind === 'user');
         if (end < 0) end = entries.length;
