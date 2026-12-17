@@ -79,7 +79,7 @@ test("a Codex permission request asks in the Claude Code panel's words, on the c
 });
 
 test("an MCP server's form on a Codex page is the Claude Code panel's form: its question, its words, its fields, Send and Decline, no row once answered", () => {
-  assert.match(TL, /`MCP server \\u201c\$\{form\.name\}\\u201d asks for your input`/);
+  assert.match(TL, /`MCP server \\u201c\$\{form\.server\}\\u201d asks for your input`/);
   assert.match(TL, /put\(entry\.submit, 'Send'\);/);
   assert.match(TL, /entry\.cxFormDecline = el\('button', 'cx-form-decline', 'Decline'\);/);
   assert.match(TL, /if \(item\.decision\) entry\.el\.hidden = true;/);
