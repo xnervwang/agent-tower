@@ -6468,23 +6468,44 @@ exports.handle = (method, p, fake) => {
         const hostCarries = () => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
           const o = require(require("path").join(e.extensionPath, "src", "agent-host", "owner.js")); return !!o.holder(o.fileOf());`).catch(() => false);
         if (!check(!!await until(async () => (await hostCarries()) || null, 60000, 500), 'set up: after its restart the conversation host carries the supervisors\' requests out', null)) return;
-        const shut = await cxStart('Closed by hand');
-        if (!check(!!shut, 'set up: a second Codex conversation is started in a tab and its turn ends', await cxConvs())) return;
+        /* A second Codex conversation, sent its first message from its own page: the supervisor's page is open too, so
+           the page is found by its tab, which the conversation that message starts then takes over. */
+        const tabsWere = new Set((await cxTabs()).map((x) => x.id));
+        const newTab = async () => { const x = (await cxTabs()).find((y) => !tabsWere.has(y.id)); return x ? x.id : null; };
+        await exec('agentTower.chat.newCodexConversation');
+        const waited = await until(newTab, 20000, 300);
+        const second = waited ? await cxPage('editor', waited) : null;
+        if (second) await cxType(second, 'Closed by hand');
+        const shut = second ? await until(async () => { const x = await newTab(); return x && x !== waited ? x : null; }, 30000, 300) : null;
+        if (shut) await cxIdle(shut);
+        if (!check(!!shut, 'set up: a second Codex conversation is started in a tab of its own and its turn ends', { waited, shut, tabs: await cxTabs() })) return;
+        /* The conversations the host has open, from its state file, as the core reads them (src/host.js, alive.js), and
+           the end of the host's own log, for a set-up that does not come about. */
+        const heldAll = () => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const p = require("path");
+          const a = require(p.join(e.extensionPath, "src", "agent-host", "alive.js")).createAlive({ instancesDir: require(p.join(e.extensionPath, "src", "agent-host", "dirs.js")).dirs().instances });
+          return a.list().map((c) => ({ sessionId: c.sessionId, engine: c.engine, state: c.state, attached: c.attached }));`).catch((e) => ({ error: String((e && e.message) || e) }));
+        const held = async () => { const l = await heldAll(); return (Array.isArray(l) && l.find((c) => c.sessionId === shut)) || null; };
+        const hostLog = () => call(`const fs = require("fs"), p = require("path");
+          const d = require(p.join(vscode.extensions.getExtension("xnervwang.agent-tower").extensionPath, "src", "agent-host", "dirs.js")).dirs();
+          const NL = String.fromCharCode(10);
+          return fs.readdirSync(d.instances).map((id) => { try { return id + ":" + NL + fs.readFileSync(p.join(d.instances, id, "host.log"), "utf8").split(NL).slice(-60).join(NL); } catch (_) { return id + ": no log"; } }).join(NL);`)
+          .catch((e) => String((e && e.message) || e));
+        const setUp = async (cond, what, detail) => { if (cond) return check(true, what); note(`cx-close-restored: the host's log ends:\n${await hostLog()}`); return check(false, what, detail); };
+        const open2 = await until(held, 20000, 500);
+        if (!await setUp(!!open2, 'set up: the conversation host has the second Codex conversation open', { shut, held: await heldAll(), convs: (await cxConvs()).map((c) => c.sessionId), tabs: await cxTabs() })) return;
         const tabShut = await call(`const of = ${TAB_OF}; const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat" && of(x.input.uri) === arg);
           return t ? await vscode.window.tabGroups.close(t) : false;`, shut).catch(() => false);
-        /* The conversations the host has open, from its state file (src/agent-host/alive.js). */
-        const held = () => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const p = require("path");
-          const a = require(p.join(e.extensionPath, "src", "agent-host", "alive.js")).createAlive({ instancesDir: require(p.join(e.extensionPath, "src", "agent-host", "dirs.js")).dirs().instances });
-          return a.list().find((c) => c.sessionId === arg) || null;`, shut).catch(() => null);
         const kept = await until(async () => { const c = await held(); return c && c.attached === 0 && !(await cxTab(shut)) ? c : null; }, 20000, 500);
-        if (!check(tabShut === true && !!kept, 'set up: its tab closed, the conversation host still has the second Codex conversation, with no window showing it', { tabShut, held: await held(), tabs: await cxTabs() })) return;
+        if (!await setUp(tabShut === true && !!kept, 'set up: its tab closed, the conversation host still has it, with no window showing it', { shut, tabShut, held: await heldAll(), tabs: await cxTabs() })) return;
         const shutKey = `codex:${shut}`;
         fs.writeFileSync(path.join(sup, 'stewards.json.tmp'), JSON.stringify({ version: 5,
           stewards: { [leadId]: { manages: [cxKey, shutKey], at: Date.now(), title: 'Close lead', names: { [cxKey]: 'Restored and closed', [shutKey]: 'Closed by hand' }, paths: {} } },
           leads: { [cxKey]: { lead: leadId, term: 1, at: Date.now(), why: 'first' }, [shutKey]: { lead: leadId, term: 1, at: Date.now(), why: 'first' } }, tickets: {} }));
         fs.renameSync(path.join(sup, 'stewards.json.tmp'), path.join(sup, 'stewards.json'));
         await sleep(1000);
-        await page.locator('.tabs-container .tab', { hasText: 'Close lead' }).first().click();
+        /* Its first turn has given the supervisor's tab the title of its message. */
+        const leadTab = await cxTab(leadId);
+        if (leadTab && !leadTab.active) await page.locator('.tabs-container .tab', { hasText: leadTab.label.slice(0, 12) }).first().click();
         const back = await cxPage('editor', leadId, 30000);
         if (!check(!!back, 'set up: the supervisor\'s tab is in front again', await cxTabs())) return;
         fs.rmSync(said, { force: true });
