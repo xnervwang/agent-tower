@@ -38,7 +38,8 @@
  * conversation of the window's folders (not for the approval reviews and other runs Codex starts on its own). A turn
  * whose reply after its last tool call is a dash or [[quiet]] (chat/src/host/quiet-turn.js) leaves nothing to read and
  * is passed over: more pages of turns are read, USER_PAGES in all, while every ended turn read is such a turn, and a row
- * whose ended turns read all are has no last reply. lastActiveAt still counts the last turn that ended. The same
+ * whose ended turns read all are has no last reply. lastActiveAt is when the last turn ended for a conversation not
+ * running, whatever Codex's recency_at says. The same
  * reading gives lastUserAt,
  * when the user last wrote (userAtOf): the turns an active goal goes on with, and those a notice, a wake-up or another
  * conversation's message began, are not the user's; a row not read keeps its last turn's start. Codex's updatedAt is the end of a
@@ -550,7 +551,12 @@ function create(api) {
     for (const { info } of out) {
       const r = replies.get(info.id);
       if (r && r.at) info.lastReplyAt = r.at;
-      if (r && r.ended) info.lastActiveAt = Math.max(info.lastActiveAt || 0, r.ended);
+      /* A conversation not running: the time its last turn ended (or the user's last message, if later), not Codex's
+         recency_at, which Codex dates to when it took in a transcript put in its sessions folder later. One running
+         keeps recency_at, when its turn began, if that is later. */
+      if (r && r.ended) info.lastActiveAt = info.status === 'idle'
+        ? Math.max(r.ended, typeof r.userAt === 'number' ? r.userAt : 0)
+        : Math.max(info.lastActiveAt || 0, r.ended);
       if (r && typeof r.userAt === 'number') info.lastUserAt = r.userAt;
       const tree = info.cwd ? treeOf(info.cwd, scope.trees) : null;
       if (tree) info.worktree = tree.name.slice(0, 100);
