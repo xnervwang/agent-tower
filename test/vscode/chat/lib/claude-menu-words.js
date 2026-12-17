@@ -17,6 +17,8 @@
  *   "/term"      Open Claude in Terminal with a 16px prompt at the row's right end
  *   ArrowDown    the lit row's words in the quiet ink mixed toward the strong ink, as the panel lights them
  *   scrolled     the list faded 16px at an end it can still scroll past: at its foot at the top, at its top at the end
+ *   /help        the Slash commands dialog: /review in the program's shorter words; each name in a 12.5em column with
+ *                its line beside it where the list is 40em wide or more, its line under it where it is narrower
  *   Effort       the row's tooltip Set how hard the model tries, none on its label; the slider's tooltip drawn by the
  *                page under it once the pointer rests on it, gone once the pointer leaves
  *
@@ -66,6 +68,18 @@ function readPrompt() {
   const r = row.getBoundingClientRect(), s = svg.getBoundingClientRect();
   return { row: true, svg: true, width: s.width, height: s.height, right: r.right - s.right, padRight: parseFloat(getComputedStyle(row).paddingRight),
     stroke: getComputedStyle(svg).strokeWidth, path: (svg.querySelector('path') || {}).getAttribute ? svg.querySelector('path').getAttribute('d') : '' };
+}
+
+/* In the page: the Slash commands dialog's list width in its own em, and the /review row's name and line. */
+function readDialog() {
+  const box = document.querySelector('.cl-slash-box');
+  const content = box && box.querySelector('.cl-dialog-content');
+  if (!content) return null;
+  const row = [...content.querySelectorAll('.cl-skill-words')].find((w) => (w.querySelector('.cl-skill-name') || {}).textContent === '/review');
+  if (!row) return { open: true, row: false };
+  const n = row.querySelector('.cl-skill-name').getBoundingClientRect(), d = row.querySelector('.cl-skill-desc'), db = d.getBoundingClientRect(), wb = row.getBoundingClientRect();
+  return { open: true, row: true, words: d.textContent, wide: content.clientWidth / parseFloat(getComputedStyle(content).fontSize),
+    em: parseFloat(getComputedStyle(row).fontSize), gap: parseFloat(getComputedStyle(row).columnGap), from: db.left - wb.left, under: db.top >= n.bottom - 0.5 };
 }
 
 /* In the page: the Effort row's tooltips, the slider's box and the page's tip of it. */
@@ -162,6 +176,22 @@ async function run(t) {
     await f.fill('#input', '');
     await f.press('#input', 'Escape');
 
+    // MW5c. The Slash commands dialog.
+    const help = await k.menuFor(f, '/help', (m) => m.open && m.sections.some((x) => x.rows.some((r) => r.name === '/help')));
+    if (check(!!help, '"/help" lists /help', help)) {
+      await f.press('#input', 'Enter');
+      const dlg = await until(async () => { const x = await f.evaluate(readDialog); return x && x.row ? x : null; }, 15000, 200);
+      if (check(!!dlg, 'Enter opens the Slash commands dialog with /review in it', dlg || await f.evaluate(readDialog))) {
+        check(dlg.words === 'Review a pull request', 'the dialog shows the program\'s shorter words for /review', dlg);
+        check(dlg.wide >= 40 ? near(dlg.from, 12.5 * dlg.em + dlg.gap) && !dlg.under : dlg.under && near(dlg.from, 0),
+          `the list is ${dlg.wide.toFixed(1)}em wide: ${dlg.wide >= 40 ? 'each line beside its name, after a 12.5em column' : 'each line under its name'}, as the panel lays it out`, dlg);
+        await shot('menu-words-05-slash-dialog', { features: ['claude-menu-words'], part: EDITOR,
+          expect: 'The Slash commands dialog over the conversation: a filter field at the top, then the commands, each name with its words beside it in one column where the dialog is wide (under it where narrow); /review says "Review a pull request". No word squeezed one per line.' });
+        await f.press('.cl-slash-box .cl-search', 'Escape');
+        await until(async () => ((await f.evaluate(readDialog)) ? null : true), 10000, 200);
+      }
+    }
+
     // MW6. The Effort row's tooltips and the slider's tip drawn by the page.
     await page.mouse.move(5, 5); await f.click('#model');
     const opened = await until(async () => { const x = await f.evaluate(readEffort); return x.open && x.slider ? x : null; }, 15000, 300);
@@ -190,4 +220,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readLit, readFades, readPrompt, readEffort };
+module.exports = { run, readLit, readFades, readPrompt, readDialog, readEffort };

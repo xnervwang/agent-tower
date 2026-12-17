@@ -101,3 +101,24 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #tools #slashBtn[aria-expand
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
+
+/* The Slash commands dialog's rows (claude-slash-dialog.js) as the panel's: where the list is 40em wide or more, each
+   command's name in a column 12.5em wide with its line and source beside it; narrower, the name on a line of its own
+   and its line under it across the row. */
+body:not([data-agent="Codex"]) .cl-slash-box > .cl-dialog-content {
+  container-type: inline-size;
+}
+body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words {
+  grid-template-columns: minmax(0, 1fr);
+}
+body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words .cl-skill-name {
+  grid-row: auto;
+}
+@container (width >= 40em) {
+  body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words {
+    grid-template-columns: minmax(0, 12.5em) minmax(0, 1fr);
+  }
+  body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words .cl-skill-name {
+    grid-row: 1 / span 2;
+  }
+}
