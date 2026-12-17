@@ -25,3 +25,19 @@ body:not([data-agent="Codex"]) .tool-out.out-lined .out-clamp {
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
+/* A box whose lines cut to two rows leave out one row in all shows that row too (claude-out-lines.js foot). */
+body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-row-spare .out-clamp {
+  -webkit-line-clamp: 3;
+}
+/* A listing's box once its count is pressed, as many rows high as the presses show (--rows), the rest under its last
+   row hidden and not scrolling in its own right, as the panel caps its output's box; a stop of the Tab key then, its
+   focus ring 2px inside its edge with the box's small corners, as the panel rings its output's box. */
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-wrap > pre.out-capped {
+  max-height: calc(var(--rows) * 1lh);
+  overflow: hidden;
+}
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-wrap > pre.out-capped:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -2px;
+  border-radius: 4px;
+}

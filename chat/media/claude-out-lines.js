@@ -11,7 +11,8 @@
  *           words stay whole in the page, so that a copy of it has the whole line (`out-line`)
  *   wraps   a line that wraps onto the rows it needs, each row after its first set in under it by the spaces the line
  *           starts with and two characters more, HANG_MOST + 2 at most, two for a line with a tab in it (`out-wraps`,
- *           --hang); after kept lines, at most two rows of it, the second cut short with "…" (`out-clamp`)
+ *           --hang); after kept lines, or in an output of more than OPENS_PAST characters, at most two rows of it, the
+ *           second cut short with "…" (`out-clamp`)
  *
  * Which lines wrap (wrapsFrom): none of an output folded behind its count of more lines, and none of one printed by a
  * command each of whose steps lists what it found (listsOnly: cat, grep, ls, git log and the like); of any other
@@ -20,8 +21,9 @@
  * count of more lines, every line wraps, none cut to two rows.
  *
  * A box that is not folded, with a line cut short or rows of a line left out, shows "Show more" and Open in editor under
- * it, as the panel does; Show more has the page show the whole output, every line wrapping. That is worked out again
- * whenever the box changes size (watch).
+ * it, as the panel does; Show more has the page show the whole output, every line wrapping. When its lines cut to two
+ * rows leave out one row in all, and no line is cut short, that row shows too and nothing is cut (`out-row-spare`, cutRows).
+ * That is worked out again whenever the box changes size (watch).
  *
  * On either page a long output folds as the panel folds it (foldOf), the output first without its blank lines at
  * the start and its blanks at the end (trimmed). Of more than HEAD_SHOWN + HEAD_SPARE lines from a command that
@@ -30,11 +32,13 @@
  * left out and Open in editor at its right, then its last TAIL_SHOWN lines, the last of them wrapping onto two rows
  * at most; past HEAD_SHOWN + HEAD_SPARE lines, while more than HEAD_SPARE would be left out, and with no blank lines
  * at the edges of what is left out. The page's count and Open in editor stand in that row while it shows (dock); the
- * lines it leaves out stay in the box, hidden, and a copy of the box's words takes them (copiesRest). Each press of a
- * listing's count shows some more of its lines, 40 the first time and twice as many again each time after (unfold); a
- * pressed fold over the middle is claude-out-tail.js's to draw.
+ * lines it leaves out stay in the box, hidden, and a copy of the box's words takes them (copiesRest). Pressed, a
+ * listing's count has the page show the whole output, every line wrapping, the box as many rows high as capRows gives
+ * for the presses, FIRST_ROWS and 40 the first time and twice as many again each time after, and under it the count of
+ * the lines that start under its last row, Show less and Open in editor (unfold, less); a pressed fold over the middle
+ * is claude-out-tail.js's to draw.
  *
- * Its functions but paint, clear and the box's foot have no DOM, so the tests can require it. The pages load it as
+ * Its functions but paint, clear, less and the box's foot have no DOM, so the tests can require it. The pages load it as
  * window.ClaudeOutLines.
  */
 (function (root, factory) {
@@ -63,6 +67,11 @@
   const HANG_MOST = 8;
   /* Of an output of this many lines or fewer, every line wraps, unless it ends in columns. */
   const ALL_WRAP = 3;
+  /* An output of more characters than this has its wrapping lines cut to CLAMP_ROWS rows while the box is not folded
+     and not shown whole, as the panel cuts an output it opens in an editor; one row more shows when that is all they
+     leave out (cutRows). */
+  const OPENS_PAST = 250;
+  const CLAMP_ROWS = 2;
   /* The words under a box that is not folded and has something cut. */
   const SHOW_MORE = 'Show more';
   const SHOW_LESS = 'Show less';
@@ -190,20 +199,20 @@
     return { head: lines.slice(0, kept).join('\n'), hidden: from - kept, rest: lines.slice(kept, from).join('\n'), tail: lines.slice(from).join('\n'), total };
   }
 
-  /* How many more of the lines a fold leaves out show after `presses` presses of its count, as the Claude Code panel
-     shows them: 40, then 120, 280 and so on in all. */
+  /* How many more rows a listing's box shows after `presses` presses of its count, as the Claude Code panel shows
+     them: 40, then 120, 280 and so on in all; over the FIRST_ROWS it starts from (capRows). */
   const STEP_SHOWN = 40;
   const stepShown = (presses) => STEP_SHOWN * (2 ** presses - 1);
+  const FIRST_ROWS = 4;
+  const capRows = (presses) => (presses > 0 ? FIRST_ROWS + stepShown(presses) : 0);
+  /* A box whose lines would take no more than HEAD_SPARE rows past its cap, and FIT_SLACK pixels, shows them all. */
+  const FIT_SLACK = 6;
 
-  /* The fold `fold` (foldOf) after `presses` presses of its count: the first stepShown(presses) of the lines it left out
-     go to those over its count, the rest stay left out; null, the whole output, once HEAD_SPARE or fewer would stay. */
+  /* The fold `fold` (foldOf) of a listing after `presses` presses of its count: null, the whole output, which the page
+     draws as tall as capRows(presses) rows (less); unpressed, the fold itself. */
   function unfold(fold, presses) {
     if (!fold || !presses) return fold;
-    const rest = String(fold.rest || '').split('\n');
-    const shown = Math.min(stepShown(presses), rest.length);
-    if (rest.length - shown <= HEAD_SPARE) return null;
-    const head = [fold.head, ...rest.slice(0, shown)].filter((x, i) => i > 0 || x !== '').join('\n');
-    return { ...fold, head, hidden: rest.length - shown, rest: rest.slice(shown).join('\n') };
+    return null;
   }
 
   /* The count on the button over `n` lines left out, as the page words it. */
@@ -221,14 +230,16 @@
   /* The lines of `text` as the box draws them: each with whether it wraps, is cut to two rows, and its hang. Of the
      `whole` output, shown after Show more or its count of more lines, every line wraps. `total` as wrapsFrom takes
      it: lines that end an output longer than they are, under the row of a fold, are in a box that folds, so a line of
-     them that wraps is cut to two rows. */
+     them that wraps is cut to two rows; so is one of a box neither folded nor whole whose output has more than
+     OPENS_PAST characters, one long line alone too. */
   function lineShapes(command, text, folded, whole, total, ps) {
     const lines = linesOf(text);
     const from = whole ? 0 : wrapsFrom(command, lines, folded, total, ps);
     const under = total != null && total > lines.length;
+    const long = !folded && !whole && String(text || '').length > OPENS_PAST;
     return lines.map((line, i) => {
       const wraps = i >= from;
-      return { line, wraps, clamp: wraps && (from > 0 || under), hang: wraps ? hang(line) : 2 };
+      return { line, wraps, clamp: wraps && (from > 0 || under || long), hang: wraps ? hang(line) : 2 };
     });
   }
 
@@ -241,10 +252,33 @@
     return false;
   }
 
-  /* The box's foot while it is not folded: Show more and Open in editor while something in it is cut. */
+  /* How many rows the lines of the box `pre` leave out, as the panel counts them: those past CLAMP_ROWS of each line cut
+     to two rows; Infinity while a line is cut short at the box's edge. */
+  function cutRows(pre) {
+    const win = pre.ownerDocument.defaultView;
+    let rows = 0;
+    for (const s of pre.children) {
+      if (!s.classList.contains('out-line')) continue;
+      if (s.scrollWidth - s.clientWidth > 1) return Infinity;
+      if (!s.classList.contains('out-clamp')) {
+        if (s.scrollHeight - s.clientHeight > 1) return Infinity;
+        continue;
+      }
+      const lh = parseFloat(win.getComputedStyle(s).lineHeight);
+      if (lh > 0) rows += Math.max(0, Math.round(s.scrollHeight / lh) - CLAMP_ROWS);
+    }
+    return rows;
+  }
+
+  /* The box's foot while it is not folded: Show more and Open in editor while something in it is cut; a single row
+     left out shows with the lines (`out-row-spare`). A pressed listing's box has its own (capFoot). */
   function foot(entry) {
+    if (entry.outCapRows !== undefined && entry.outLess && entry.outLess.isConnected) { capFoot(entry); return; }
     if (!entry.outLined || !entry.outLined.watched) return;
-    const cut = cuts(entry.outPre);
+    const rows = cutRows(entry.outPre);
+    const spare = rows === 1;
+    entry.outPre.classList.toggle('out-row-spare', spare);
+    const cut = !spare && rows > 0;
     entry.outCut = cut;
     entry.outMore.hidden = !cut;
     entry.outOpen.hidden = !cut;
@@ -385,6 +419,8 @@
       }
       entry.outLined = { key, watched: short };
       entry.outCut = false;
+      /* The row a short box was given back is its foot's to give again (foot). */
+      pre.classList.remove('out-row-spare');
       watch(entry, short);
     }
     /* Whatever writes the box's text as one run next writes it afresh. */
@@ -398,24 +434,108 @@
     }
   }
 
-  /* Show less over a listing's output on a Claude Code page, folded under its box until its count of more lines is
-     pressed, as the panel's new look shows it: a button floating at the right of the box's first line
-     (entry.outLess), drawn as claude-out-tail.css draws the one over an output unfolded from its middle and marked
-     `data-out-whole` for the page's press of it, its words drawn by claude-out-fold.css so that the box's words stay the
-     output's alone, and the box as tall as the lines it shows (`out-whole`). `on` false takes both away. */
+  /* What the box of a pressed listing says a press of Enter on it does, in the panel's words. */
+  const OPENS_WORDS = 'Press Enter to open the full text in an editor tab';
+
+  /* The box of `entry` a stop of the Tab key while `on`, Enter or Space on it opening the output in an editor as its
+     Open in editor does, which leaves the Tab order then, as the panel has its output's box and those words. */
+  function stops(entry, on) {
+    const pre = entry.outPre;
+    if (on && !entry.outKeys) {
+      entry.outKeys = true;
+      pre.addEventListener('keydown', (e) => {
+        if (e.target !== pre || !pre.hasAttribute('tabindex') || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        if (!e.repeat && !entry.outOpen.hidden) entry.outOpen.click();
+      });
+    }
+    if (on) {
+      if (pre.getAttribute('tabindex') !== '0') pre.setAttribute('tabindex', '0');
+      pre.setAttribute('aria-description', OPENS_WORDS);
+      entry.outOpen.setAttribute('tabindex', '-1');
+    } else if (pre.hasAttribute('tabindex')) {
+      pre.removeAttribute('tabindex');
+      pre.removeAttribute('aria-description');
+      entry.outOpen.removeAttribute('tabindex');
+    }
+  }
+
+  /*
+   * The box of a pressed listing (less) as it is laid out: capped at entry.outCapRows rows (`out-capped`, --rows) while
+   * its lines take more than HEAD_SPARE rows past them, the count under it then saying how many of its lines that are
+   * not blank start under its last row, as the panel counts them; else as tall as its lines (`out-whole`), with no
+   * count, the focus going from the count to Show less when the count had it. While capped the box is a stop of the Tab
+   * key (stops). A box not laid out keeps its cap and no count until it is (watch).
+   */
+  function capFoot(entry) {
+    const pre = entry.outPre;
+    const rows = entry.outCapRows || 0;
+    const win = pre.ownerDocument.defaultView;
+    if (rows) pre.style.setProperty('--rows', String(rows));
+    else pre.style.removeProperty('--rows');
+    pre.classList.toggle('out-capped', rows > 0);
+    let left = 0;
+    if (rows && win) {
+      const cs = win.getComputedStyle(pre);
+      const lh = parseFloat(cs.lineHeight);
+      const padTop = parseFloat(cs.paddingTop) || 0;
+      const padBottom = parseFloat(cs.paddingBottom) || 0;
+      if (!(lh > 0) || !pre.clientHeight) left = -1;
+      else if (pre.scrollHeight - padTop - padBottom > (rows + HEAD_SPARE) * lh + FIT_SLACK) {
+        /* A line counts once its first row starts 4px over the box's last row's foot or lower, scrolled or not. */
+        const edge = pre.getBoundingClientRect().bottom - padBottom - 4 - pre.scrollTop;
+        for (const s of pre.children) {
+          if (s.classList.contains('out-line') && s.textContent.trim() && s.getBoundingClientRect().top >= edge) left++;
+        }
+      }
+    }
+    const capped = rows > 0 && left !== 0;
+    pre.classList.toggle('out-capped', capped);
+    entry.outBox.classList.toggle('out-whole', !capped);
+    const more = entry.outMore;
+    const had = more.ownerDocument.activeElement === more;
+    more.hidden = !(left > 0);
+    if (left > 0) {
+      const words = moreWords(left);
+      if (more.textContent !== words) more.textContent = words;
+      more.title = '';
+    } else if (had && entry.outLess) entry.outLess.focus({ preventScroll: true });
+    entry.outOpen.hidden = false;
+    stops(entry, capped);
+  }
+
+  /*
+   * Show less under a listing's output on a Claude Code or OpenCode page once its count of more lines under the box is
+   * pressed, as the panel's new look shows it: a button after the count, before Open in editor (entry.outLess), marked
+   * `data-out-whole` for the page's press of it. After entry.outPresses presses the box shows the whole output capped at
+   * capRows of them, and with no presses (Find in session having it shown whole) all of it (capFoot), worked out again
+   * whenever the box changes size (watch). `on` false takes all that away.
+   */
   function less(entry, on) {
     const pre = entry.outPre;
     if (on && !entry.outLess) {
       const b = pre.ownerDocument.createElement('button');
       b.type = 'button';
-      b.className = 'out-less out-less-top';
+      b.className = 'out-less out-less-list';
       b.dataset.outWhole = '';
-      b.setAttribute('aria-label', SHOW_LESS);
+      b.textContent = SHOW_LESS;
       entry.outLess = b;
     }
-    entry.outBox.classList.toggle('out-whole', !!on);
-    if (!entry.outLess) return;
-    if (on) { if (pre.firstChild !== entry.outLess) pre.prepend(entry.outLess); } else entry.outLess.remove();
+    if (!on) {
+      if (entry.outLess) entry.outLess.remove();
+      entry.outBox.classList.remove('out-whole');
+      if (entry.outCapRows === undefined) return;
+      entry.outCapRows = undefined;
+      pre.classList.remove('out-capped');
+      pre.style.removeProperty('--rows');
+      stops(entry, false);
+      if (!(entry.outLined && entry.outLined.watched) && watched.get(pre) === entry) watch(entry, false);
+      return;
+    }
+    entry.outCapRows = capRows(entry.outPresses > 0 ? entry.outPresses : 0);
+    if (entry.outLess.previousElementSibling !== entry.outMore) entry.outMore.after(entry.outLess);
+    capFoot(entry);
+    if (watched.get(pre) !== entry) watch(entry, true);
   }
 
   /* The box of `entry` back to its text as one run, for the page to write: no lines, not watched, its count and Open in
@@ -427,9 +547,11 @@
     entry.outCut = false;
     entry.outShown = null;
     entry.outBox.classList.remove('out-lined');
+    entry.outPre.classList.remove('out-row-spare');
     watch(entry, false);
   }
 
-  return { listsOnly, listingStep, wrapsFrom, hang, lineShapes, linesOf, cuts, foot, paint, clear, less, dock, copiesRest, trimmed, tailFrom, keptOver,
-    foldOf, unfold, stepShown, moreWords, HANG_MOST, ALL_WRAP, SHOW_MORE, SHOW_LESS, HEAD_SHOWN, HEAD_SPARE, HEAD_KEPT, TAIL_SHOWN };
+  return { listsOnly, listingStep, wrapsFrom, hang, lineShapes, linesOf, cuts, cutRows, foot, paint, clear, less, capFoot, dock, copiesRest, trimmed, tailFrom, keptOver,
+    foldOf, unfold, stepShown, capRows, moreWords, HANG_MOST, ALL_WRAP, OPENS_PAST, CLAMP_ROWS, FIRST_ROWS, FIT_SLACK, OPENS_WORDS, SHOW_MORE, SHOW_LESS,
+    HEAD_SHOWN, HEAD_SPARE, HEAD_KEPT, TAIL_SHOWN };
 }));
