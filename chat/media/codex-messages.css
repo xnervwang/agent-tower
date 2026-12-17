@@ -186,16 +186,16 @@ body[data-agent="Codex"] #attachments .cx-res-remove {
   top: 5px;
   right: 5px;
 }
-/* Its cross, Codex's 12px one (codex-messages.js REMOVE_SVG), in the colour of the editor's drop-downs on a disc in
-   the colour of descriptions, as Codex's card draws its ×. */
+/* Its cross, Codex's 12px one (codex-messages.js REMOVE_SVG), in the colour of the editor's drop-downs on a disc in the
+   colour of descriptions. */
 body[data-agent="Codex"] #attachments .cx-res-remove svg,
 body[data-agent="Codex"] #attachments .att-paste .att-remove svg {
   display: block;
   width: 12px;
   height: 12px;
 }
-/* A click on a selection's card opens its lines. On hover the card turns a shade lighter, as Codex's card does: the
-   list's hover colour at 30% over its fill, as on the paste's card. */
+/* A selection's card opens its lines on a click. Its hover shade is Codex's: the list's hover colour at 30% over its
+   fill, as on the paste's card. */
 body[data-agent="Codex"] #attachments .att-card.cx-res:hover {
   background: linear-gradient(color-mix(in oklab, var(--vscode-list-hoverBackground) 30%, transparent), color-mix(in oklab, var(--vscode-list-hoverBackground) 30%, transparent)),
     color-mix(in oklab, var(--vscode-foreground) 6%, transparent);
@@ -272,8 +272,8 @@ body[data-agent="Codex"] #attachments .att-card.cx-file-tile:hover .cx-res-remov
   opacity: 1;
   pointer-events: auto;
 }
-/* A click on a whole file's square opens the file. On hover it takes Codex's tint, the text colour at 5% over the whole
-   square, and its inner line goes from 8% to 12%; the × stays above the tint. */
+/* A whole file's square opens the file on a click and takes Codex's tint on hover: the text colour at 5% over the whole
+   square, with its inner line going from 8% to 12%. The × stays above the tint. */
 body[data-agent="Codex"] #attachments .att-card.cx-file-tile:hover::after {
   background: color-mix(in oklab, var(--vscode-foreground) 5%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--vscode-foreground) 12%, transparent);
@@ -315,11 +315,8 @@ body[data-agent="Codex"] .att-paste .cx-paste-show .codicon {
   font-size: 10px;
 }
 /* The paste's card over the message box takes the look of Codex's panel's attachment card, as a selection's card
-   does: 52px high and at most 224px wide, Codex's pasted-text mark in a 40px rounded square, the first words of the
-   paste in the page's own size and colour, cut at 144px, over Show in text field in small grey type, and a 16px round ×
-   in the top right corner. As on the selection's card, the × shows only on hover or focus (always on a device that
-   cannot hover) and lets clicks through until it shows. Once its file is written a click opens it, and on hover the
-   card turns a shade lighter, as Codex's card does. */
+   does. Its × shows only on hover or focus (always on a device that cannot hover) and lets clicks through until it
+   shows. Once the paste's file is written a click opens it, and on hover the card turns a shade lighter. */
 body[data-agent="Codex"] #attachments .att-card.att-paste {
   position: relative;
   gap: 10px;
@@ -654,10 +651,10 @@ body[data-agent="Codex"] .msg.user .cx-reply-q {
   color: var(--vscode-descriptionForeground, var(--muted));
 }
 
-/* A reply's table as Codex's own page lays one out (its Markdown's table wrapper and table): at least as wide as the
-   reply, a wider one scrolling in its box (chat.js wrapTables), with no border, rounded corners or fill, a stronger
-   line under the head and a light one between rows, and the head in the table's text size. The cell padding is Codex's,
-   in em so that it follows the text size. */
+/* Replies' tables follow Codex's page (its Markdown table wrapper and table): at least as wide as the reply, a wider
+   one scrolling in its box (chat.js wrapTables), with no border, rounded corners or fill, a stronger line under the
+   head and a light one between rows, and the head in the table's text size. The cell padding is Codex's, in em so that
+   it follows the text size. */
 body[data-agent="Codex"] .md .md-table > .table-scroll > table {
   display: table;
   width: fit-content;

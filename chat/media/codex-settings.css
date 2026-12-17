@@ -69,7 +69,7 @@ body {
   justify-content: center;
   padding: 0;
 }
-/* A section's button narrower than its icon and name clips them. */
+/* A section's button clips its icon and name when it is too narrow for them. */
 .nav-item {
   overflow: hidden;
 }
@@ -92,8 +92,8 @@ body {
 .nav-item.on .codicon {
   color: inherit;
 }
-/* The section takes the room the list leaves, and keeps at least 160px of it (less only where the page has no more
-   beside the folded list's width and the gap), the list giving way first. */
+/* The section gets the room the list leaves and never less than 160px of it, unless the page is narrower than the
+   folded list, the gap and 160px; the list shrinks first. */
 #main {
   flex: 1 1 0;
   min-width: min(160px, 100% - 52px);
@@ -118,9 +118,9 @@ h1 {
 .subtitle, .muted, .row-desc, .count, .for {
   color: var(--muted);
 }
-/* What the head has on the right, at most half its width: its buttons, the conversation it is for and the channel. The
-   conversation's name shrinks to fit their line (flex-basis 0, so it never wraps to a line of its own), and the buttons
-   wrap onto a second line when they do not fit in that half. */
+/* The right side of the head holds its buttons, the conversation it is for and the channel, in at most half its width.
+   The conversation's name shrinks to fit their line (flex-basis 0, so it never wraps to a line of its own), and the
+   buttons wrap onto a second line when they do not fit in that half. */
 .head-side {
   flex: none;
   display: flex;
@@ -129,7 +129,7 @@ h1 {
   gap: 8px;
   max-width: 50%;
 }
-/* In a column under 360px they go under the title and take its full width, so that they stay inside the page. */
+/* In a column under 360px they go under the title and take its full width. */
 @container (max-width: 359px) {
   .head {
     flex-wrap: wrap;
@@ -196,9 +196,9 @@ h1 {
   flex-direction: column;
   gap: 4px;
 }
-/* In a column under 300px, where that share is under 120px, a row's label keeps 120px beside its control, and the
-   control goes under it when that leaves the control too little room, so that the label is not two or three words a
-   line. */
+/* In a column under 300px, where 40% of the row is under 120px, a row's label keeps at least 120px beside its control,
+   and the control goes under it when that leaves too little room, so that the label does not wrap every two or three
+   words. */
 @container (max-width: 299px) {
   .row > .row-text {
     min-width: min(100%, 120px);
@@ -229,7 +229,7 @@ h1 {
 .row-desc.warn {
   color: var(--vscode-editorWarning-foreground, var(--vscode-foreground));
 }
-/* A row's buttons, one line of them that wraps in a row narrower than they are. */
+/* A row's buttons sit on one line, which wraps when the row is too narrow for them. */
 .row-ctrl {
   position: relative;
   flex: none;
@@ -441,8 +441,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 .primary:hover:not(:disabled) {
   background: var(--vscode-button-hoverBackground);
 }
-/* Add server, as Codex's page draws it: Codex's secondary button in its toolbar size, on a 5% shade of the text colour
-   (10% on hover), with no border. */
+/* Add server, drawn as Codex's secondary button at its toolbar size: on a 5% shade of the text colour (10% on hover),
+   with no border. */
 .secondary.add {
   display: inline-flex;
   align-items: center;
@@ -723,7 +723,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   gap: 6px;
   padding: 12px 0;
 }
-/* A field narrower than an input's own width shrinks the input with it, the remove button beside it in view. */
+/* In a field narrower than the input's own width the input shrinks, so that the remove button beside it stays in
+   view. */
 .text {
   box-sizing: border-box;
   width: 100%;

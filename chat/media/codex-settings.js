@@ -127,13 +127,13 @@
     cloudManagedConfig: 'admin', legacyManagedConfigFile: 'admin', legacyManagedConfigMdm: 'admin', project: 'project', sessionFlags: 'sessionFlags',
     unknown: 'unknown' });
   const layerOf = (source) => (Object.prototype.hasOwnProperty.call(HOOK_LAYERS, source) ? HOOK_LAYERS[source] : 'unknown');
-  /* The single layer that all hooks from `sources` (source names) belong to, the layer Codex's Hook feedback link
-     opens; '' for none or more than one. */
+  /* The layer that every source in `sources` maps to, which Codex's Hook feedback link opens; '' when they map to none
+     or to more than one. */
   function hooksLayer(sources) {
     const layers = new Set((Array.isArray(sources) ? sources : []).filter((x) => typeof x === 'string' && x).map(layerOf));
     return layers.size === 1 ? [...layers][0] : '';
   }
-  /* A hook's layer (layerOf); a plugin's hook is in the plugin layer whatever its source says. */
+  /* A hook's layer, from its source (layerOf), except that a plugin's hook is always in the plugin layer. */
   const hookLayer = (h) => (h && (h.pluginId || h.source === 'plugin') ? 'plugin' : layerOf(h && h.source));
 
   /* The hooks by where they come from, in Codex's order: each plugin's, the user's config, the projects', the rest. */
@@ -185,8 +185,8 @@
   /* How a configured server is started: its command and arguments, or its URL. */
   const serverHow = (s) => (s.url ? s.url : [s.command, ...(Array.isArray(s.args) ? s.args : [])].filter(Boolean).join(' '));
 
-  /* config.toml's servers, and those plugins bring, each by name as Codex's page sorts them (by the names' characters,
-     not by state). */
+  /* config.toml's servers and the ones plugins bring, each list sorted by name as Codex's page sorts it (by character
+     code, not by state). */
   const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   function serverGroups(servers) {
     const list = Array.isArray(servers) ? servers.filter((s) => s && s.name) : [];
@@ -564,8 +564,9 @@
       b.append(el('span', 'pick-now', cur.label), icon('chevron-down'));
       return b;
     };
-    /* A list under its button, which opens at the button's right: one that would stick out past the page's left or
-       right edge, as in a narrow column where the button went under its words, is moved along until it is in view. */
+    /* A list under its button, opening at the button's right. A list that would stick out past the page's left or right
+       edge, as happens in a narrow column where the button sits under its label, is moved sideways until it is in
+       view. */
     const keepInView = (m) => {
       const room = doc.documentElement ? doc.documentElement.clientWidth : 0;
       if (!(room > 0)) return;
@@ -919,8 +920,8 @@
             gear.setAttribute('aria-label', 'Settings');
             gear.append(icon('settings-gear'));
           }
-          /* A server's row shows only its name and state, as on Codex's page; how it starts is in its form (the
-             gear). */
+          /* A server's row shows only its name and state; how it starts is in its form (the gear). Codex's page does
+             the same. */
           out.push(row(s.name, stateLine(s), login(s), gear,
             toggle(s.enabled, 'Enable', (on) => send({ type: 'setMcp', name: s.name, enabled: on }))));
         }
