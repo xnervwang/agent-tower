@@ -1778,7 +1778,8 @@ function start(context, log, gate, channel, core) {
     return true;
   }
   /* Whether the chat sidebar's page has the focus (agentTower.chat.sidebarFocus), set as the page says. */
-  const sidebarFocus = (on) => { Promise.resolve(vscode.commands.executeCommand('setContext', `${brand.prefix}.sidebarFocus`, !!on)).catch(() => {}); };
+  let sidebarFocusNow = false;
+  const sidebarFocus = (on) => { sidebarFocusNow = !!on; Promise.resolve(vscode.commands.executeCommand('setContext', `${brand.prefix}.sidebarFocus`, !!on)).catch(() => {}); };
   /* Clear session on a Claude Code page: a new conversation in its place (src/host/claude-clear.js). */
   const claudeClear = require('./src/host/claude-clear').createClaudeClear({ vscode, snapshot: (id) => manager.snapshot(id), asking: (st) => asking(st),
     goesOn: () => backend.usesHost, create: (o) => newConversationId(o), log, rename: (id, t) => renameConversation(id, t),
@@ -3790,7 +3791,7 @@ function start(context, log, gate, channel, core) {
         if (c && typeof c.conversation.dispose === 'function') c.conversation.dispose();
         return !!c;
       },
-      sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId, standby: sidebar.standbyOne() }),
+      sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId, standby: sidebar.standbyOne(), focus: sidebarFocusNow }),
       /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
       keptDraft: (id) => draftRecord.get(String(id || '')),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
