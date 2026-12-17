@@ -81,8 +81,8 @@ test('the 541 and 500px editor tabs of a Codex conversation, with the rows the w
      Codex's permissions button, and the rest (+, /, the context ring, the information, Focus view and sound buttons, the
      send button and the gaps between them), 522.7px in all on one line, which the window reads as 522.8 (a row of 741px
      with 218.2 between its groups). That is more than the row is wide in a 541px tab (496px) or a 566px one (521px),
-     so the three buttons and the ring go to the line under it, and the 410.7px left keep every word. One line needs
-     the official panel's 8px between its groups as well (codex-panel-cx101row.test.js). */
+     so the three buttons and the ring go to the line under it, and the 410.7px left are enough for every word. One
+     line needs the official panel's 8px between its groups as well (codex-panel-cx101row.test.js). */
   const gap = 2;
   const parts = (line, off) => ({ attach: 26, slash: 26, model: 106.9, ide: off.includes('ide') ? 28 : 95.9, mode: off.includes('mode') ? 30 : 111.9, send: 28,
     ...(line ? {} : { ring: 26, info: 26, focus: 26, sound: 26 }) });

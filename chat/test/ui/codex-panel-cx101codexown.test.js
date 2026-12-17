@@ -86,7 +86,7 @@ test('/copy leaves a grey line in the conversation on a Codex page and in the lo
 });
 
 test("Codex's suggestion of settings takes the message box's place while it waits", () => {
-  /* The question as the engine sends Codex's codex_settings request, through the view model. */
+  /* The question built from the engine's codex_settings request and passed through the view model. */
   const fields = { scope: { type: 'string', title: 'Scope', oneOf: [{ const: 'now', title: 'Now' }, { const: 'save', title: 'Save' }, { const: 'no', title: 'No' }] },
     max_concurrent_subagents: { type: 'integer', title: 'Subagent limit', default: 3, minimum: 1, maximum: 12 } };
   const state = vm.reduceAll([{ type: 'turnStart', turnId: 't', at: 1 }, { type: 'question', requestId: 'q1', server: 'codex_settings', message: 'Update my settings?\n\nSubagent limit · 3 → 3',

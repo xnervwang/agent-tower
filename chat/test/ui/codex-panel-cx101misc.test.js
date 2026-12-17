@@ -13,10 +13,10 @@
  *                     sorted by name, and Add server is Codex's secondary button in its toolbar size
  *                     (media/codex-settings.js and .css)
  *   the header        in a tab a Codex conversation's title is the Claude Code panel's title button, which renames it
- *                     through the page's /rename, and a Codex sub-agent's a heading (src/ui/chat-panel.js,
+ *                     through the page's /rename, and a Codex sub-agent's title is a heading (src/ui/chat-panel.js,
  *                     src/ui/claude-page-head.js)
- *   /approve's list   each denied action over why it was denied, one line each cut with an ellipsis, the action in
- *                     the page's font (media/codex-composer.css)
+ *   /approve's list   each denied action above the reason it was denied, each on one line cut with an ellipsis, the
+ *                     action in the page's font (media/codex-composer.css)
  *   the toasts        "Link copied!" with no close button, the other notes with theirs (media/codex-mcp-reauth.js)
  */
 const test = require('node:test');
@@ -43,17 +43,17 @@ const rule = (css, sel) => { const m = new RegExp(`(?:^|\\n)${quoted(sel)} \\{\\
 
 /* ---- the rail's list ---- */
 
-test("a row's hover in the rail's list holds its message's first 220 characters, cut there with no ellipsis", () => {
+test("the hover on a row in the rail's list shows the first 220 characters of its message, cut there with no ellipsis", () => {
   assert.equal(C.RAIL_TIP_CHARS, 220);
   const long = `${'x'.repeat(219)}yz${'w'.repeat(60)}`;
   assert.deepEqual(C.railRowTip('10:02', long), [['cx-tip-sub', '10:02'], ['cx-tip-main', `${'x'.repeat(219)}y`]]);
   assert.equal(C.railRowTip('', 'a'.repeat(500))[1][1].length, 220, '220 characters, none added');
   assert.doesNotMatch(C.railRowTip('', 'a'.repeat(500))[1][1], /…|\.\.\.$/);
-  assert.equal(C.railRowTip('', 'b'.repeat(220))[1][1], 'b'.repeat(220), 'a message of 220 characters whole');
+  assert.equal(C.railRowTip('', 'b'.repeat(220))[1][1], 'b'.repeat(220), 'a message of 220 characters shown in full');
   assert.equal(C.railRowTip('', 'short one')[1][1], 'short one');
 });
 
-/* ---- a speed ---- */
+/* ---- speed ---- */
 
 function composerOn(engine) {
   const posts = [];
@@ -77,14 +77,14 @@ test('turning a speed on or off from / or from the Speed rows shows no note, as 
     assert.ok(await turns(() => speeds().some((m) => m.available)), 'the speeds are read once the page is there');
     assert.ok(c.runs('ultrafast'), '/ultrafast is a command of the page');
     await c.run('ultrafast');
-    assert.deepEqual(set, ['ultrafast'], '/ultrafast puts it on');
+    assert.deepEqual(set, ['ultrafast'], '/ultrafast turns it on');
     assert.ok(await turns(() => speeds().some((m) => m.selected === 'ultrafast')), 'the speeds read again');
     await c.run('ultrafast');
     assert.deepEqual(set, ['ultrafast', null], 'the same command again goes back to standard speed');
     c.onMessage({ type: 'codexSpeed', tier: 'ultrafast' });
-    assert.ok(await turns(() => set.length === 3), 'a Speed row puts it on');
+    assert.ok(await turns(() => set.length === 3), 'a Speed row turns it on');
     c.onMessage({ type: 'codexSpeed', tier: null });
-    assert.ok(await turns(() => set.length === 4), 'Standard puts it off');
+    assert.ok(await turns(() => set.length === 4), 'Standard turns it off');
     await turns(() => false, 50);
     assert.deepEqual(notes(), [], 'no note at the top of the page as a speed goes on or off');
     engine.setServiceTier = async () => { throw new Error('not for this sign-in'); };
@@ -136,7 +136,7 @@ test("MCP servers: each server's row shows its name and state and no command lin
   for (const r of titled) {
     assert.equal(r.mono, 0, `${r.name}: no command line`);
     assert.equal(r.lines.length, 1, `${r.name}: one line, its state`);
-    assert.doesNotMatch(r.lines.join('\n'), /\/usr\/local\/bin\/node|\/nonexistent\/server|https:\/\/mcp\.example\.com/, `${r.name}: nothing of how it starts`);
+    assert.doesNotMatch(r.lines.join('\n'), /\/usr\/local\/bin\/node|\/nonexistent\/server|https:\/\/mcp\.example\.com/, `${r.name}: no part of its launch command or URL`);
   }
   assert.deepEqual(titled.map((r) => r.lines[0]), ['Failed: No such file or directory', 'Connected · 1 tool', 'Connected · 2 tools', 'Disabled', 'Connected · 0 tools', 'Connected · 0 tools'],
     "the state the page shows for the conversation's servers");
@@ -172,7 +172,7 @@ function htmlOf(engine, extra = {}) {
 }
 const headOf = (engine, extra) => (/<header id="pageHead"[\s\S]*?<\/header>\n/.exec(htmlOf(engine, extra)) || [''])[0];
 
-test("a Codex conversation in a tab has the Claude Code panel's title button, \"Untitled\" before it has a title; a sub-agent's a heading", () => {
+test("a Codex conversation in a tab has the Claude Code panel's title button, \"Untitled\" before it has a title; a sub-agent's title is a heading", () => {
   const codex = headOf('codex');
   assert.equal(codex, claudePageHead.html(), "the Claude Code page's header: the title a button that renames it");
   assert.match(codex, /<div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session"><span class="title-inner">Untitled<\/span><svg class="title-edit"/);
@@ -196,7 +196,7 @@ test("the title button sends the new title to the host as /rename, which renames
   } finally { chat.dispose(); }
   const PAGE = read('media', 'chat.js');
   assert.match(PAGE, /const PH = pageHead && window\.ClaudePageHead \? window\.ClaudePageHead\.create\(\{ head: pageHead, rename: \(title\) => api\.postMessage\(\{ type: 'pageCommand', name: 'rename', text: title \}\) \}\) : null;/,
-    'the page makes the title button on any page whose header has one');
+    'the page builds the title button on every page whose header has one');
   assert.match(read('index.js'), /if \(name === 'rename'\) return vscode\.commands\.executeCommand\(`\$\{brand\.prefix\}\.renameConversation`, entry\.id, typeof text === 'string' \? text : undefined\);/,
     'the host renames with the title given, with no box to ask for it');
 });

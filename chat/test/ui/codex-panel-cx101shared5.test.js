@@ -16,8 +16,8 @@
  *     space after a shell call's name and the words under a long output (claude-call-marks.css). Its rows compute the
  *     link colour with the lift claude-look.css computes, as the rows have no --cc-lift of their own there.
  *
- * Claude Code and OpenCode pages keep each rule as it was: a `:not([data-agent="Codex"])` becomes `[data-agent]`, of the
- * same weight, and the items added for a Codex page are new items in a selector list.
+ * A rule for every page selects `[data-agent]`, of the same weight as `:not([data-agent="Codex"])`, so the Claude Code
+ * and OpenCode pages match each rule as strongly; a Codex page's own selectors are separate items of a selector list.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -87,7 +87,7 @@ test('the command box and the words under the question in claude-look.css reach 
   /* A Codex page's card gets the tokens the box uses. */
   const tokens = rules(look).find((r) => r.sels.includes('body[data-agent="Codex"] .permission') && decl(r.body, '--cc-card-well'));
   assert.ok(tokens, 'the card well on a Codex page\'s card');
-  /* A Codex page has no command box of its own left to undo the shared one. */
+  /* A Codex page has no command box rule of its own that would override the shared one. */
   assert.ok(!/\.perm-what/.test(read('codex-timeline.css')));
 });
 
@@ -115,7 +115,7 @@ test('chat.js fills a command\'s lines, caps its box and draws a failed command\
   assert.doesNotMatch(js, /AGENT !== 'Codex' && window\.(CommandLines|ClaudeCommandCap|ClaudeShellFailure)\b/);
 });
 
-test('the rest of claude-call-marks.css reaches a Codex page, the exit code\'s pill still in its shell call\'s row alone', () => {
+test('the rest of claude-call-marks.css reaches a Codex page, with the exit code\'s pill only in its shell call\'s row', () => {
   const css = read('claude-call-marks.css');
   for (const s of ['body[data-agent] .tool-out .fail-line', 'body[data-agent] .tool-out .fail-line.fail-last',
     'body[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens])',
@@ -140,7 +140,7 @@ test('the rest of claude-call-marks.css reaches a Codex page, the exit code\'s p
 
 test('a Codex page\'s rows use the same link colour as the other pages, with the lift computed in place', () => {
   const css = read('claude-call-marks.css');
-  /* The other pages' rows take the link colour as claude-page-inks.css lifts it for their page (--cc-link). */
+  /* The other pages' rows use the link colour that claude-page-inks.css lifts for their page (--cc-link). */
   assert.equal(decl(ruleOf(css, 'body.vscode-dark:not([data-agent="Codex"]) .tool-head').body, '--cm-link'), 'var(--vscode-textLink-foreground)');
   const page = rules(read('claude-page-inks.css')).map((r) => decl(r.body, '--cc-link')).find(Boolean);
   assert.ok(page);

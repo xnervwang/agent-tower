@@ -7,8 +7,8 @@
  * The checks and icons in the menus of a Codex page, apart from the approval mode menu, and in the approval menu of the
  * sidebar's home page are the ones Codex's own page draws, with the same paths in the same frames:
  *
- *   Reasoning's list     the effort in use checked with Codex's medium checkmark, 16px at the row's right end and as
- *                        bright as the row's words, as Codex's slash menu checks a submenu's row
+ *   Reasoning's list     the effort in use checked with Codex's medium checkmark, 16px at the row's right end and at
+ *                        full opacity, the way Codex's slash menu marks a submenu's row
  *                        (media/codex-chrome.js reasoningRows, REASONING_TICK; media/codex-chrome.css .cx-reasoning)
  *   Work in's menu       its Local row led by Codex's laptop and checked with the approval menu's checkmark, both 16px
  *                        and at 75% opacity until the row is hovered or focused
@@ -244,7 +244,7 @@ test("the home page's approval menu shows Codex's icon before each mode and Code
     assert.deepEqual([d.width, d.height], ['18', '18'], `${value}: 18px`);
   }
   const ask = rows[0].children.filter((c) => c.nodeType === 1);
-  assert.equal(ask[ask.length - 1].className, 'home-tick', 'the mode in use ends with the check');
+  assert.equal(ask[ask.length - 1].className, 'home-tick', 'the row of the mode in use ends with the check');
   isOfficial(ask[ask.length - 1].innerHTML, 'tick', 'the check');
   assert.deepEqual(rows.map((b) => !!b.querySelector('.home-tick')), [true, false, false], 'only the mode in use is checked');
   assert.equal(pop.querySelector('.home-check'), null, 'no text check');
@@ -287,7 +287,7 @@ test("the home page adds the approval menu's style element once, and the menu lo
   for (const [k, v] of [['width', '16px'], ['height', '16px'], ['margin-left', 'auto'], ['opacity', '0.75'], ['flex', 'none']]) assert.equal(value(tick, k), v, `the check's ${k}`);
   assert.equal(value(lineRule(css, '.home-pop.home-modes .home-item:hover:not(:disabled) .home-mark, .home-pop.home-modes .home-item:focus-visible .home-mark,'
     + ' .home-pop.home-modes .home-item:hover:not(:disabled) .home-tick, .home-pop.home-modes .home-item:focus-visible .home-tick'), 'opacity'), '1');
-  /* The 11px of a conversation's menu: the popup's 4px and the row's 8px less the icon's 1px. */
+  /* A conversation's menu puts the icon 11px in: the popup's 4px padding and the row's 8px, less the icon's 1px. */
   assert.match(read('src', 'host', 'chat-sidebar.js'), /\.home-pop \{[^}]*padding: 4px;/);
   assert.match(read('src', 'host', 'chat-sidebar.js'), /\.home-item \{[^}]*padding: 5px 8px;/);
   for (const theme of ['vscode-dark', 'vscode-light', 'vscode-high-contrast', 'vscode-high-contrast-light']) {

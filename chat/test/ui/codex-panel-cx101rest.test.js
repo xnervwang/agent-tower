@@ -6,7 +6,7 @@
 /*
  * Parts of a Codex page that match Codex's own page:
  *
- *   the message box's cards     each card's × (a paste's, a selection's, a whole file's) is Codex's 12px cross, on a
+ *   the message box's cards     the × on every card (paste, selection, whole file) is Codex's 12px cross, on a
  *                               16px disc in the colour of descriptions, the cross in the colour of the editor's
  *                               drop-downs (media/codex-messages.js REMOVE_SVG, media/codex-messages.css)
  *                               a selection's card and a whole file's square open their file on a click, and under the
@@ -332,7 +332,7 @@ test("the Hooks section shown at a layer opens that layer's lists and folds the 
   assert.deepEqual(p.folds(), [['Work plan', 'false'], ['User config', 'false'], ['Project config', 'false'], ['Other sources', 'true']], 'the admin\'s: the managed hooks');
   p.say({ type: 'show', section: 'hooks', source: 'plugin' });
   p.say({ type: 'section', section: 'hooks', data: p.data });
-  assert.deepEqual(p.folds().map((f) => f[1]), ['true', 'false', 'false', 'false'], 'the plugins\', read again: once, as it was opened');
+  assert.deepEqual(p.folds().map((f) => f[1]), ['true', 'false', 'false', 'false'], 'the plugins\' layer still open after the section is read again');
   p.say({ type: 'show', section: 'hooks' });
   assert.deepEqual(p.folds().map((f) => f[1]), ['true', 'false', 'false', 'false'], 'shown with no layer: as the user left it');
 });

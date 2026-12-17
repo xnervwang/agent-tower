@@ -109,9 +109,9 @@ test('the minimum width of the row with plan mode, IDE context and the sub-agent
   const narrower = atRule(CHROME, '@container tools (max-width: 400px)');
   const subRule = narrower ? rule(narrower, 'body.cx-chrome #tools #subBtn') : null;
   const sub = subRule && value(subRule, 'flex-shrink') === '1' && value(subRule, 'box-sizing') === 'border-box' ? px(value(subRule, 'min-width')) + margin : Infinity;
-  /* As the window step's page has them: +, /, the model, Plan, IDE context, the spacer, the sub-agent filter, and the
-     approval mode with the send button in the row; the information, Focus view and sound buttons and the context ring
-     on the line under it. */
+  /* The parts as the window step's page has them: +, /, the model, Plan, IDE context, the spacer, the sub-agent
+     filter, and the approval mode with the send button in the row; the information, Focus view and sound buttons and
+     the context ring on the line under it. */
   const parts = { attach: button, slash: button, model, plan: sw, ide: sw, spacer: 0, filter: sub, send };
   const under = { info: button, focus: button, sound: button, ring: button };
   const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0) + gap * (Object.keys(o).length - 1);

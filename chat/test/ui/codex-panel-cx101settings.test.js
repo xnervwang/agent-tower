@@ -56,8 +56,8 @@ test("a row's control goes under its words where the row has no room for both, a
   assert.deepEqual([value(seg, 'flex-wrap'), value(seg, 'max-width')], ['wrap', '100%'], 'Inline and Detached wrap where the row is narrower than both');
   const text = rule(CSS, '.row-text');
   assert.deepEqual([value(text, 'flex'), value(text, 'min-width')], ['1 1 0', 'min(40%, 160px)'], 'the words keep their share beside a control');
-  /* Under 300px that share is under 120px: the words keep 120px, the control going under them, so that they are not
-     two or three words a line. */
+  /* Under 300px that share is under 120px: the words keep 120px and the control goes under them, so that they do
+     not wrap at two or three words a line. */
   assert.equal(value(rule(within('(max-width: 299px)'), '.row > .row-text', '  '), 'min-width'), 'min(100%, 120px)');
   assert.match(rule(CSS, '#main') || '', /container-type: inline-size;/, 'the section\'s column is the container those widths are of');
 });
@@ -79,7 +79,7 @@ test("at 360px and wider a section's head keeps its right side to at most half i
   assert.equal(value(head, 'flex-wrap'), null, 'one line at 360px and wider');
   const side = rule(CSS, '.head-side');
   assert.deepEqual([value(side, 'flex'), value(side, 'max-width'), value(side, 'flex-wrap')], ['none', '50%', 'wrap'],
-    'at most half the head, the buttons going onto a second line where they do not fit in it');
+    'at most half the head; buttons that do not fit wrap onto a second line');
   assert.deepEqual([value(rule(CSS, '.for'), 'flex'), value(rule(CSS, '.for'), 'min-width')], ['1 1 0', '0'],
     'the conversation\'s name shrinks on its line and never takes a line of its own');
   const narrow = within('(max-width: 359px)');
@@ -93,11 +93,11 @@ test("at 360px and wider a section's head keeps its right side to at most half i
 
 test("a group's head and a form's buttons wrap, a form's inputs shrink, and Codex instructions keeps Save beside its words", () => {
   assert.equal(value(rule(CSS, '.group-head'), 'flex-wrap'), 'wrap', 'Add server goes under Servers in a narrow column');
-  assert.equal(value(rule(CSS, '.instructions-head'), 'flex-wrap'), 'nowrap', 'Save stays beside Codex instructions, whose words give way');
+  assert.equal(value(rule(CSS, '.instructions-head'), 'flex-wrap'), 'nowrap', 'Save stays beside Codex instructions, whose words shrink instead');
   assert.equal(value(rule(CSS, '.form-bar'), 'flex-wrap'), 'wrap', 'Cancel and Add marketplace one under the other where both do not fit');
   assert.equal(value(rule(CSS, '.text'), 'min-width'), '0', 'a key and a value field and the remove button beside them fit a narrow column');
   assert.deepEqual([value(rule(CSS, '.menu.choices'), 'min-width'), value(rule(CSS, '.menu.choices'), 'max-width')], ['min(220px, 100vw - 40px)', 'min(320px, 100vw - 40px)'],
-    'a choice\'s list is no wider than a narrow page leaves it');
+    'a choice\'s list fits within a narrow page');
   assert.equal(value(rule(CSS, '.menu'), 'min-width'), 'min(160px, 100vw - 40px)');
 });
 

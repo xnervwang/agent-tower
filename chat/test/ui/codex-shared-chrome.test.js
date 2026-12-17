@@ -171,7 +171,7 @@ const ids = (box) => box.children.filter((c) => c.nodeType === 1).map((c) => c.i
 
 /* ---- the header ---- */
 
-test("a Codex page in a tab keeps its header, with a title button that renames the conversation and Bookmarks in it; in the sidebar it has none", () => {
+test("a Codex page in a tab keeps its header, the title a button that renames it and Bookmarks in it; in the sidebar it has none", () => {
   const head = (engine, opts) => (/<header id="pageHead"[^>]*>[\s\S]*?<\/header>/.exec(htmlOf(engine, opts)) || [''])[0];
   const codex = head('codex');
   assert.ok(codex, 'a header in a tab');

@@ -9,7 +9,7 @@
  * on both, so that the fade at its right appears when a narrower page hides part of the table and goes when a wider
  * one fits it all; the Claude Code and OpenCode pages are left as they are. And the window step composer-sides expects
  * the sides that a Codex page's style sheets lay out for its message box: the words 12px in from the box's outer edge
- * on each side, with the 8px of their scroll bar, as the Claude Code panel's box has them.
+ * on each side, counting the 8px of their scroll bar, as in the Claude Code panel's box.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,7 +23,7 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const CODEX_COMPOSER = fs.readFileSync(path.join(ROOT, 'media', 'codex-composer.css'), 'utf8');
 const SIDES_STEP = fs.readFileSync(path.join(REPO, 'test', 'vscode', 'chat', 'lib', 'composer-sides.js'), 'utf8');
 
-/* An element as wrapTables handles one: its class, attributes, children, listeners and the sizes a scroll box has. */
+/* A stand-in element with what wrapTables uses: class, attributes, children, listeners and a scroll box's sizes. */
 function element(tag, cls = '') {
   const classes = new Set(String(cls).split(/\s+/).filter(Boolean));
   const e = {
@@ -42,8 +42,8 @@ function element(tag, cls = '') {
   return e;
 }
 
-/* The page's wrapTables, with the stand-ins it needs, run on a reply holding one table on the page of `agent`. What
-   it asked to be run on the next frame and the resize observers it made are kept, to be run here. */
+/* The page's wrapTables, with the stand-ins it needs, run on a reply holding one table on the page of `agent`. The
+   callbacks it queued for the next frame and the resize observers it made are kept so that the test can run them. */
 function wrapOn(agent) {
   const start = PAGE.indexOf('  function wrapTables(target) {');
   const end = PAGE.indexOf('  /* How far a press of Left or Right scrolls a table. */');
@@ -104,7 +104,7 @@ test('on a Codex page a reply\'s table is measured again whenever its box or the
   assert.equal(b2.className, 'md-table');
 });
 
-test('a Claude Code or OpenCode page\'s reply table keeps its own observer of the box alone, not the Codex page\'s of the table too', () => {
+test('a Claude Code or OpenCode page\'s reply table keeps its own observer, which watches the box only and not the table as on a Codex page', () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
     const { box, scroll, table, observers } = wrapOn(agent);
     assert.equal(box.className, 'md-table boxed', `${agent}: the Claude Code panel's box`);

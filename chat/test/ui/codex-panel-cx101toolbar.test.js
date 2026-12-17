@@ -11,7 +11,7 @@
  *                             hovered or focused; IDE context showing its icon alone 28px wide
  *                             (media/codex-chrome.css); the icons Codex's (a pointer with the rays of a click, a light
  *                             bulb with rays, a target with an arrow), each with the round × in its place while the
- *                             button is hovered or focused (media/codex-chrome.js swapMark, the × the home page's,
+ *                             button is hovered or focused (media/codex-chrome.js swapMark; the × is the home page's,
  *                             media/codex-home.js CLEAR_MARK, put in the page by src/ui/chat-panel.js)
  *   Goal                      one button, Clear goal: its × stretched over the whole of it, its icon alone where Plan's
  *                             would be (where the row is no wider than 440px, or where Plan's words are hidden)
@@ -20,7 +20,7 @@
  *   the send button           with nothing to send, as the other pages': a faint green under a dimmed green mark (18%
  *                             and 64% of the icon's green, 16% in a light theme), and in a high contrast theme the
  *                             Claude Code panel's dashed edge with no fill (media/chat.css)
- *   the / button              its hover the Claude Code panel's, "Show command menu (/)", on a Codex page only
+ *   the / button              the Claude Code panel's hover, "Show command menu (/)", on a Codex page only
  *   Work locally              alone over the box, Codex's rail with one row: 5px in from the box's sides, clear edges, its
  *                             top corners round at 16px, reaching under the box by its corners, 40px above it
  *                             (codex-chrome.css)

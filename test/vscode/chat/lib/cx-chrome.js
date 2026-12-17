@@ -10,8 +10,8 @@
  * ends. Nothing here starts Codex itself, signs in or reaches OpenAI.
  *
  *   cx-chrome           a Codex conversation's tab: no "Latest response" heading on the page of a new chat until its
- *                       first message; the hover of Local in Work locally's menu, Codex's tooltip at the row's right,
- *                       and the row with Codex's laptop at its start and Codex's check at its end;
+ *                       first message; Local's tooltip in Work locally's menu, which is Codex's and sits at the
+ *                       row's right, and the row with Codex's laptop at its start and Codex's check at its end;
  *                       the header's Chat actions, with no hover, Copy alone before the first message and Rename, Copy
  *                       and Archive with lines between them after it, Rename and Archive doing what the tab's commands
  *                       of those names do; a wake-up's badge on a line of its own over the message's time; and Review
@@ -131,7 +131,7 @@ function readLocalHover() {
   const row = [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((b) => (b.querySelector('.cx-pop-name') || {}).textContent === 'Local');
   const tip = document.querySelector('.cx-tip[role=tooltip]');
   const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
-  /* The row's icon or check: its drawing, its size, how bright it is, and whether it leads or ends the row. */
+  /* The row's icon or check, as the checks below read it. */
   const mark = (s) => (s ? { html: s.innerHTML, width: s.getBoundingClientRect().width, height: s.getBoundingClientRect().height, opacity: getComputedStyle(s).opacity,
     first: s === row.firstElementChild, last: s === row.lastElementChild } : null);
   return {
@@ -655,7 +655,7 @@ function readNarrow() {
 
 /* The Codex Settings tab `tab` in a group 390 pixels wide and in one 250 pixels wide, an empty group beside it, its
    list of sections unfolded as it opens: Codex's page keeps its list unfolded at any width, so the tab does too, and
-   gives the section its room by laying out its rows and head anew, the list giving way where the page is too narrow
+   makes room for the section by laying out its rows and head again; the list narrows where the page is too narrow
    for it and 160px of section. `visit(label)` shows a section and waits for it. */
 async function narrowSettings(t, tab, visit) {
   const { page, call, check, until, sleep } = t;
@@ -802,7 +802,7 @@ async function runSettings(t) {
       return until(() => hookFolds().then((f) => (f.title === 'Hooks' && f.folds.length && f.folds.every(([n, x]) => (x === 'true') === want(n)) ? f : null)), 10000);
     };
     const userLayer = await atLayer('user', (n) => n === 'User config');
-    check(!!userLayer && userLayer.folds.length === 2, "Codex Settings opened at the user's layer opens User config's hooks and folds the plugin's", userLayer || await hookFolds());
+    check(!!userLayer && userLayer.folds.length === 2, "Codex Settings shown at the user's layer has User config's hooks open and the plugin's folded", userLayer || await hookFolds());
     const pluginLayer = await atLayer('plugin', (n) => n !== 'User config');
     check(!!pluginLayer, "and opened at the plugins' layer, the plugin's open and User config folded", pluginLayer || await hookFolds());
 

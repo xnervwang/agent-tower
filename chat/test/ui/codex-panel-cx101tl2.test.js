@@ -11,7 +11,7 @@
  *                         that edge; the time above them in the page's text colour, 8.6px above; its Copy message
  *                         button Codex's two squares (COPY_SVG, Codex's 21px frame)
  *   the change card       on the input boxes' colour at half strength, 10px past the reply's edge; its icon on a 40px
- *                         square rounded 10px; Undo at 40% while it cannot be pressed; its counts cut with an ellipsis
+ *                         square rounded 10px; Undo at 40% opacity while disabled; its counts cut with an ellipsis
  *   the change's preview  the code coloured, an added line's number green and a removed one's red; the file's name in
  *                         the page's text colour at 13px, its counts at the right, no copy button; 64px narrower than
  *                         the card's box
@@ -41,7 +41,7 @@ function rule(css, sel) {
   const all = [...String(css || '').matchAll(new RegExp(`(?:^|\\n)[ \\t]*${quoted(sel)} \\{\\n([^}]*)\\}`, 'g'))].map((m) => m[1]);
   return all.length ? all.join('') : null;
 }
-/* The last value `prop` is given in `body`, or null. */
+/* The last value set for `prop` in `body`, or null. */
 function value(body, prop) {
   const all = [...String(body || '').matchAll(new RegExp(`(?:^|[;\\s])${quoted(prop)}:\\s*([^;]+);`, 'g'))].map((m) => m[1].trim());
   return all.length ? all[all.length - 1] : null;
@@ -131,7 +131,7 @@ test('a review\'s Worked line stands 30px further under its prompt', () => {
   has('body.cx-tl #log .cx-worked.cx-review-worked', 'margin-top', '30px');
 });
 
-test('a declined call is marked as the other pages mark it: Declined in a pill, its dot a ring', () => {
+test('a declined call looks as on the other pages: Declined in a pill and a ring for its dot', () => {
   const pill = rule(TL, 'body.cx-tl #log .tool:not(.state-done) > .tool-head > .tool-state.declined:not(:empty)');
   assert.ok(pill, 'the pill');
   assert.equal(value(pill, 'border-radius'), '1em');
