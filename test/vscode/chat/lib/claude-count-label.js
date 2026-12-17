@@ -19,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const OC = require('./claude-opencode-change-marks');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-count-label] Make the changes.';
 const DARK = 'Default Dark Modern';
@@ -126,7 +127,7 @@ async function run(t) {
           for (let n = s && s.parentElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) n.scrollTop = 0;
           if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
         });
-        await tt.page.mouse.move(5, 5);
+        await pointerAway(tt.page, f, tt.until);
         if (kind === 'dark') {
           await shot('count-label-01-claude-dark', { features: ['claude-count-label'], part: C.EDITOR,
             expect: 'A Claude Code conversation in Dark Modern after the turn, from its top: the message "[turn:claude-count-label] Make the changes.", the first line of the reply "I will raise the limit, write the total, fill the table and drop the drafts.", then the row "Edit limits.js" with "+1 −1" at its right end in green and red and its two changed lines under it, the row "Write total.js" with "+3" in green and its three numbered lines, then the row "Edit table.js" with "+1,204 −31" and the start of its removed lines "old row 1", "old row 2"… The words a screen reader says for the counts ("1 line added, 1 removed") are not drawn. Not: a count written out in words, "+0" or "−0", a hyphen in place of the minus sign, or a row without its count.' });
@@ -160,7 +161,7 @@ async function run(t) {
         await judge(tt, f, v, kind, want, 'OpenCode');
         if (kind === 'dark') {
           await f.evaluate((h) => { const d = [...document.querySelectorAll('#log .tool .tool-diff')].find((e) => !e.hidden && e.textContent.includes(h)); if (d) d.closest('.tool').scrollIntoView({ block: 'center' }); }, OC.ROWS[0].has);
-          await page.mouse.move(5, 5);
+          await pointerAway(page, f, until);
           await shot('count-label-03-opencode-dark', { features: ['claude-count-label'], part: C.EDITOR,
             expect: 'An OpenCode conversation in Dark Modern: the Edit row of limits.js with "+1 −1" at its right end in green and red, the Write row of total.js with "+3", the Edit row of table.js with "+1,204 −31", each with its lines. The words a screen reader says for the counts are not drawn. Not: a count written out in words, "3 lines", or a hyphen in place of the minus sign.' });
         }

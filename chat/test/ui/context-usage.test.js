@@ -131,7 +131,7 @@ test('a conversation with no answer gives the view nothing, and one without cont
 });
 
 test('the page asks when the box opens, and the box has a Custom agents section with /agents when the agent offers it', () => {
-  assert.match(PAGE, /askMeterInfo\(\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(caps\.contextUsage\) api\.postMessage\(\{ type: 'contextUsage' \}\);/);
+  assert.match(PAGE, /askMeterInfo\(\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(caps\.contextUsage && P\.ctxAsksOnOpen\(head, !!lastEntry\(\(e\) => e\.item && e\.item\.kind === 'user'\)\)\) api\.postMessage\(\{ type: 'contextUsage' \}\);/);
   assert.match(PAGE, /contextUsage: m\.contextUsage === true/);
   assert.match(PAGE, /sec\.append\(el\('span', 'ctx-section-name', 'Custom agents'\)\);\n\s*if \(agentHas\('agents'\)\) sec\.append\(el\('span', 'ctx-hint', '\/agents'\)\);/);
 });

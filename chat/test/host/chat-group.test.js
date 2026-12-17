@@ -47,12 +47,17 @@ test('lockEditorGroups on: a group of chat tabs alone, else an empty group, else
   assert.deepEqual(placeChat(windowWith([1, [file]], [2, [file], true]), isChat, { lock: true }), { viewColumn: -2, lock: true });
 });
 
-test('openSessionsInActiveGroup: a conversation picked in a list goes into the active group, unlocked; a new one does not', () => {
+test('openSessionsInActiveGroup: a conversation picked in a list goes where chat tabs are, else into the active group, unlocked; a new one does not', () => {
   const w = windowWith([1, [chat]], [2, [file], true]);
-  assert.deepEqual(placeChat(w, isChat, { lock: true, fromList: true, inActiveGroup: true }), { viewColumn: 2, lock: false });
-  assert.deepEqual(placeChat(w, isChat, { lock: false, fromList: true, inActiveGroup: true }), { viewColumn: 2, lock: false });
+  assert.deepEqual(placeChat(w, isChat, { lock: true, fromList: true, inActiveGroup: true }), { viewColumn: 1, lock: false }, 'a group with chat tabs comes first');
+  assert.deepEqual(placeChat(w, isChat, { lock: false, fromList: true, inActiveGroup: true }), { viewColumn: 1, lock: false });
   assert.deepEqual(placeChat(w, isChat, { lock: true, fromList: false, inActiveGroup: true }), { viewColumn: 1, lock: true });
   assert.deepEqual(placeChat(w, isChat, { lock: true, fromList: true, inActiveGroup: false }), { viewColumn: 1, lock: true });
+  const mixed = windowWith([1, [file, chat]], [2, [file]], [3, [chat], true]);
+  assert.deepEqual(placeChat(mixed, isChat, { lock: true, fromList: true, inActiveGroup: true }), { viewColumn: 3, lock: false }, 'one of chat tabs alone first');
+  const none = windowWith([1, [file]], [2, [file], true]);
+  assert.deepEqual(placeChat(none, isChat, { lock: true, fromList: true, inActiveGroup: true }), { viewColumn: 2, lock: false }, 'no chat tabs: the active group');
+  assert.deepEqual(placeChat(none, isChat, { lock: true, fromList: true, inActiveGroup: false }), { viewColumn: -2, lock: true }, 'off: a new group beside');
 });
 
 /* A window that records the commands run. */

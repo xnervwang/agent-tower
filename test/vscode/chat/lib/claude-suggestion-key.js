@@ -28,7 +28,9 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { KEY } = require('../helper/stand-in-turns/claude-suggestion-key');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
 const TAG = '[turn:claude-suggestion-key]';
@@ -79,7 +81,9 @@ async function run(t) {
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const c = await common.open(t, 'suggestion-key');
   if (!c) return;
-  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+  const PX = await SP.screenPx(t.page);
+  const near = (a, b) => SP.near(a, b, PX, NEAR);
+  const EDGES = 2 * SP.edge(1, PX);
   const read = () => c.f.evaluate(readKey);
   /* Waits for `pass` to hold of what the page reads, and gives that reading, or the last one when it does not. */
   const reading = async (pass, ms = 20000) => (await until(async () => { const v = await read().catch(() => null); return v && pass(v) ? v : null; }, ms, 200)) || read();
@@ -108,15 +112,15 @@ async function run(t) {
       const size = v.chat * 0.85;
       check(near(k.size, size) && k.weight === '500' && k.style === 'normal' && k.color === v.quiet && k.family === w.family,
         `${name}: the key is at .85 of the chat's text size (${size.toFixed(2)}px), weight 500, upright, in the words' ink and font`, { key: k, quiet: v.quiet, family: w.family });
-      check(k.widths.every((x) => x === '1px') && k.styles.every((x) => x === 'solid') && k.colors.every((x) => x === v.edge),
+      check(k.widths.every((x) => SP.isEdge(x, 1, PX)) && k.styles.every((x) => x === 'solid') && k.colors.every((x) => x === v.edge),
         `${name}: the key has a 1px solid edge in a control's edge colour (${tag.startsWith('high-contrast') ? "the theme's contrast border" : 'the quiet ink at 75%'})`, { widths: k.widths, styles: k.styles, colors: k.colors, edge: v.edge });
       check(k.radii.every((x) => x === '4px') && k.pads.join(' ') === '0px 4px 0px 4px' && k.fill === 'rgba(0, 0, 0, 0)' && k.shadow === 'none',
         `${name}: the key has corners of 4px, 4px in at its sides, no fill and no shadow`, { radii: k.radii, pads: k.pads, fill: k.fill, shadow: k.shadow });
-      check(near(k.box.height, size * 1.35 + 2), `${name}: the key is 1.35 of its size high inside its 1px edges (${(size * 1.35 + 2).toFixed(2)}px)`, k.box);
+      check(near(k.box.height, size * 1.35 + EDGES), `${name}: the key is 1.35 of its size high inside its 1px edges (${(size * 1.35 + 2).toFixed(2)}px)`, k.box);
       check(near(k.box.left - w.box.right, 8), `${name}: the key is 8px after the words`, { words: w.box, key: k.box });
       check(near((k.box.top + k.box.bottom) / 2, (w.box.top + w.box.bottom) / 2), `${name}: the key is centred on the words' line`, { words: w.box, key: k.box });
       check(k.box.right <= v.hint.box.right + NEAR, `${name}: the key is inside the box`, { key: k.box, hint: v.hint.box });
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const opts = { features: ['claude-suggestion-key'], part: common.EDITOR,
         expect: `A Claude Code conversation in ${name}: the message "${TAG} short" and the reply "${KEY.replies.short}". At the foot of the page the empty message box, with the text cursor in it, shows "${KEY.short}" in slanted ${tag.startsWith('high-contrast') ? 'dim' : 'grey'} letters and, a little after them on the same line, a small key cap reading "Tab" with a thin ${tag.startsWith('high-contrast') ? 'contrast-coloured' : 'grey'} outline and rounded corners. Not: upright letters for the suggestion, nor a filled or shadowed key cap.` };
       if (tag === 'dark') await shot('claude-suggestion-key-01-dark', opts);
@@ -133,7 +137,7 @@ async function run(t) {
     const away = await reading((x) => !x.focused && !x.key && suggesting(KEY.short)(x));
     check(!away.focused && away.keyThere && !away.key && !!away.words && away.words.style === 'italic',
       'with the box not having the keyboard, the suggestion shows in italics without the Tab key', { focused: away.focused, keyThere: away.keyThere, key: away.key, words: away.words });
-    await page.mouse.move(2, 450);
+    await pointerAway(page, c.f, until);
     await shot('claude-suggestion-key-05-unfocused-dark', { features: ['claude-suggestion-key'], part: common.EDITOR,
       expect: `The same conversation in Dark 2026 with the keyboard away from the message box: the empty box shows "${KEY.short}" in slanted grey letters and nothing after them. Not: the "Tab" key cap.` });
 
@@ -171,9 +175,9 @@ async function run(t) {
     const long = await reading((x) => suggesting(KEY.long)(x) && x.focused && !!x.key);
     const lw = long.words, lk = long.key;
     check(!!lw && lw.cut && lw.overflow === 'ellipsis', 'a suggestion longer than the box is wide is cut with an ellipsis', lw);
-    check(!!lw && !!lk && near(lk.box.left - lw.box.right, 8) && lk.box.right <= long.hint.box.right + NEAR && near(lk.box.height, long.chat * 0.85 * 1.35 + 2),
+    check(!!lw && !!lk && near(lk.box.left - lw.box.right, 8) && lk.box.right <= long.hint.box.right + NEAR && near(lk.box.height, long.chat * 0.85 * 1.35 + EDGES),
       'the Tab key stays whole 8px after the cut words, inside the box', { words: lw && lw.box, key: lk && lk.box, hint: long.hint && long.hint.box });
-    await page.mouse.move(2, 450);
+    await pointerAway(page, c.f, until);
     await shot('claude-suggestion-key-06-long-dark', { features: ['claude-suggestion-key'], part: common.EDITOR,
       expect: `The conversation in Dark 2026 after the second turn's reply "${KEY.replies.long}": the empty message box shows the start of the long suggestion "Rewrite the parser so that every token..." in slanted grey letters, cut with an ellipsis, and after it the whole "Tab" key cap at the box's right. Not: the suggestion running past the box, nor the key cap cut off or on a second line.` });
     common.drewCleanly(check, ended2 || await c.state(), 'the suggestion turns');

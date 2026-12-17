@@ -21,7 +21,11 @@
  *   the fifth, the box emptied  over it; Down and Up in the empty box go into the card's answers from the lit one, Up
  *       round to the box for other words; Esc in the empty box declines it as Esc on the card does, the box left empty
  *       and the turn going on to its end.
- * The first request's card also has Down in the empty box going to its second answer.
+ *   a question after them, the box's words changed  folded to its title over the box, the group Waiting for your
+ *       answer, the box saying Shift+Tab goes to it; opened with its fold button it stands in the box's place, no group,
+ *       the box out of the page, the button Collapse; answered, the box is back with its words.
+ * The first request's card also has Down in the empty box going to its second answer; under the second, folded, the
+ * command's row shows its command, as the panel's Bash row does.
  * Every length within half a pixel. The channel setting, the theme and the tab are put back as they were.
  */
 const fs = require('fs');
@@ -49,6 +53,10 @@ function readStates() {
   const fold = card && card.querySelector('button.perm-fold');
   const shut = card && (card.querySelector('[aria-expanded="false"]') || card);
   const r = card && card.getBoundingClientRect();
+  /* The question waiting over the box, and the row of the call that runs print(2). */
+  const q = document.querySelector('#dock .question.docked:not(.settled)');
+  const qFold = q && q.querySelector('button.q-card-fold');
+  const row2 = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => e.textContent.includes('print(2)')) || null;
   /* The card's answers the arrows go round: its answers shown, then its box for other words. */
   const answers = () => [...card.querySelectorAll('.perm-actions button[data-decision]'), card.querySelector('.perm-deny, textarea')]
     .filter((b) => b && !b.hidden && !b.disabled && b.getClientRects().length > 0);
@@ -65,6 +73,9 @@ function readStates() {
     onShut: !!shut && a === shut, status: document.body.dataset.status || '',
     answer: card ? answers().indexOf(a) : -1, answers: card ? answers().length : 0, lit: card ? answers().findIndex((b) => b.classList.contains('primary')) : -1,
     dark: document.body.classList.contains('vscode-dark'), light: document.body.classList.contains('vscode-light'),
+    question: q ? { state: q.getAttribute('data-card-state'), role: q.getAttribute('role'), label: q.getAttribute('aria-label'), folded: q.classList.contains('q-folded'),
+      fold: qFold ? { label: qFold.getAttribute('aria-label'), expanded: qFold.getAttribute('aria-expanded'), focused: a === qFold } : null } : null,
+    row2: row2 ? { open: row2.classList.contains('open'), shut: row2.classList.contains('shut-row'), command: row2.textContent.includes('$ python3') || row2.textContent.includes('python3 -c'), word: row2.textContent.includes('Command') } : null,
   };
 }
 
@@ -172,6 +183,9 @@ async function run(t) {
       'the box keeps its words and the focus, and says Shift+Tab goes to the request', { active: second.active, box: second.box });
     check(second.card.role === 'group' && second.card.label === 'Waiting for permission' && near(second.card.view, wholeView(second)),
       'the folded card is the group Waiting for permission, its view the whole page', second.card);
+    const freed = await once((y) => !!y.row2 && y.row2.open);
+    check(!!freed.row2 && freed.row2.open && !freed.row2.shut && !freed.row2.word,
+      'under the folded card the command\'s row is open on its command, with no Command word at its right, as the panel\'s Bash row', freed.row2);
     await page.keyboard.press('1');
     const digit = await once((y) => y.box.value.endsWith('1'));
     check(digit.box.value === `${DRAFT} more1` && !!digit.card && digit.card.state === 'folded', '1 typed in the box types, the folded card left waiting', digit);
@@ -222,6 +236,33 @@ async function run(t) {
     await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="allowOnce"]').first().click();
     const back2 = await once((y) => !y.card && y.box.shown && !y.bar.covered);
     check(!back2.card && back2.box.shown && !back2.bar.covered && back2.box.value === `${DRAFT} more`, 'once none waits the box is back with its words', back2);
+
+    /* A question after them, the box's words changed: folded over the box, opened in its place, answered. */
+    await box.click();
+    await box.press('End');
+    await page.keyboard.type(' again');
+    fs.writeFileSync(path.join(folder, STATES.ask), '');
+    const asked = await once((y) => !!y.question && y.question.state === 'folded', 30000);
+    check(!!asked.question && asked.question.state === 'folded' && asked.question.folded && asked.question.role === 'group' && asked.question.label === 'Waiting for your answer',
+      'a question coming in while the box holds changed words folds to its title, the group Waiting for your answer', asked.question);
+    check(asked.box.shown && asked.box.value === `${DRAFT} more again` && asked.active === 'box' && asked.box.description === 'Waiting for your answer. Shift+Tab goes to the request.',
+      'the box keeps its words and the focus, and says Shift+Tab goes to the question', { active: asked.active, box: asked.box });
+    check(!!asked.question.fold && asked.question.fold.label === 'Expand' && asked.question.fold.expanded === 'false', 'the question\'s fold button is Expand', asked.question.fold);
+    await shot('claude-card-states-05-question-folded-light', { features: ['claude-card-states'], part: EDITOR,
+      expect: `A Claude Code chat tab in Light Modern: over the message box, which holds "${DRAFT} more again", a question card folded to one row, its header "Lists" and an arrow pointing up at its right. Not: the question's answers, or the box empty.` });
+    await f.locator('#dock .question button.q-card-fold').click();
+    const qOpen = await once((y) => !!y.question && y.question.state === 'opened' && !y.box.shown);
+    check(!!qOpen.question && qOpen.question.state === 'opened' && !qOpen.question.folded && !qOpen.box.shown && qOpen.bar.covered,
+      'opened with its fold button the question takes the box\'s place, the box out of the page', { question: qOpen.question, box: qOpen.box, bar: qOpen.bar });
+    check(qOpen.question.role === null && qOpen.question.label === null && qOpen.question.fold && qOpen.question.fold.label === 'Collapse',
+      'in the box\'s place the question is no group, its fold button Collapse', qOpen.question);
+    await shot('claude-card-states-06-question-opened-light', { features: ['claude-card-states'], part: EDITOR,
+      expect: 'The Claude Code chat tab in Light Modern with the question card "Lists" standing where the message box stands: its question "Which list goes first?" and the answers Short list and Long list, Submit answer under them. Not: the message box under or over the card.' });
+    await f.locator('#dock .question .q-option').first().click();
+    await f.locator('#dock .question button.q-submit').click();
+    const qBack = await once((y) => !y.question && y.box.shown && !y.bar.covered);
+    check(!qBack.question && qBack.box.shown && !qBack.bar.covered && qBack.box.value === `${DRAFT} more again`,
+      'answered, the box is back with its words', { box: qBack.box, bar: qBack.bar });
 
     /* The fifth over the emptied box: the arrows go into it, Esc there declines it. */
     await box.fill('');

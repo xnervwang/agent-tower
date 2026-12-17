@@ -61,14 +61,11 @@ body:not([data-agent="Codex"]) .tool-head {
   padding-inline: 4px;
 }
 
-/* The words after a call's name, the file's name of a Read or an Edit as much as what a command does, in the weight the
-   panel gives them, and those that are not a link in its text's colour (--cc-primary where the page defines it); an MCP
-   call's words keep the text's weight, as there. */
+/* The words after a call's name, the file's name of a Read or an Edit as much as what a command does and an MCP call's
+   tool, in the weight the panel gives them, and those that are not a link in its text's colour (--cc-primary where the
+   page defines it). */
 body:not([data-agent="Codex"]) .tool:not(.other) > .tool-head .tool-summary {
   font-weight: 500;
-}
-body:not([data-agent="Codex"]) .tool.mcp-row > .tool-head .tool-summary {
-  font-weight: 400;
 }
 body:not([data-agent="Codex"]) .tool:not(.other) > .tool-head .tool-summary:not(.file-link):not(.plan-link) {
   color: var(--cc-primary, var(--at-ink-read));
