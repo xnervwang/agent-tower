@@ -18,12 +18,42 @@
  * 'codexHooksSettings' opens Codex Settings at its Hooks section. 'codexHooksRead' reads them again: the page says it
  * once the line over its box about the work plan hooks goes (chat/media/codex-composer.js), as the window may have
  * installed the work plan plugin meanwhile with another app-server, whose hooks a trust dialog then left untrusted.
+ * The window asks the same of the open pages with no such line (followPlan, below) each time the work plan lists
+ * another set of hooks waiting for trust: it installs, loads and trusts them with that other app-server, which tells
+ * the conversations' own nothing.
+ *
+ * The parts that read in the same run of code, as every page does on one event, share one hookList for each channel
+ * and folder (listTogether).
+ *
+ *   followPlan(plan, pages, waits)
+ *              each time plan.onDidChangeHooks fires (codex-work-plan.js), each page of pages() (the chat panels)
+ *              that has a Codex composer and whose conversation has no message waiting (`waits(conversation)` false)
+ *              reads its hooks again; a page whose message waits reads them once the wait ends. Returns a disposable
  */
 const brand = require('../brand');
 
 const MAX_HOOKS = 100;
 const str = (v, max = 400) => (typeof v === 'string' ? v.slice(0, max) : '');
 const messageOf = (e) => String((e && e.message) || e || 'unknown error');
+
+/* The channel a conversation runs on as its options name it, which they do with two channels or more; '' with one,
+   which every conversation runs on. */
+function channelOf(conversation) {
+  try {
+    const o = conversation && typeof conversation.options === 'function' ? (conversation.options() || []).find((x) => x && x.id === 'channel') : null;
+    return o ? String(o.value || '') : '';
+  } catch (_) { return ''; }
+}
+/* The hookList reads begun in the current run of code, by engine and then by channel and folder; dropped once that
+   run is over, so that a read asked for after a change never takes an answer asked for before it. */
+let together = null;
+function listTogether(e, key, call) {
+  if (!together) { together = new Map(); queueMicrotask(() => { together = null; }); }
+  let mine = together.get(e);
+  if (!mine) together.set(e, (mine = new Map()));
+  if (!mine.has(key)) { let p; try { p = Promise.resolve(call()); } catch (err) { p = Promise.reject(err); } mine.set(key, p); }
+  return mine.get(key);
+}
 
 /* Whether a hook of hookList() waits for the user's trust before it runs, as Codex's composer counts them. */
 const waitsForTrust = (h) => !!h && h.enabled !== false && h.isManaged !== true && (h.trustStatus === 'untrusted' || h.trustStatus === 'modified');
@@ -40,6 +70,9 @@ function hooksForPage(list) {
 /*
  * The part for one chat page: `conversation` its Codex conversation, `engine()` the Codex engine (or null), `post(msg)`
  * posts to the page, `vscode` runs Codex Settings. Returns { ready(), onMessage(msg), dispose() }.
+ * With the conversation host the engine is the host's as the window sees it (src/agent-host/remote.js engineView):
+ * hookList and setHookState go to the app-server that holds the conversation there, and onDidChangeCodexSettings is
+ * the host's, so reading, trusting and reading again after a config reload go as they do without the host.
  */
 function createCodexHooks({ conversation, engine, post, vscode, log = () => {} } = {}) {
   const sid = () => String((conversation && conversation.id) || '');
@@ -47,6 +80,8 @@ function createCodexHooks({ conversation, engine, post, vscode, log = () => {} }
   const codex = () => { try { const e = typeof engine === 'function' ? engine() : null; return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
   const say = (msg) => { try { post(msg); } catch (_) { /* the page has gone */ } };
   let disposed = false;
+  /* Whether the page has loaded: before that, 'codexHooksRead' reads nothing, as ready() reads them then. */
+  let loaded = false;
   let off = null;
   /* The hooks last read, by key, for the hash each is trusted with. */
   let known = new Map();
@@ -56,7 +91,7 @@ function createCodexHooks({ conversation, engine, post, vscode, log = () => {} }
     if (disposed || !e || typeof e.hookList !== 'function' || !cwd()) return;
     let hooks = [];
     try {
-      const r = await e.hookList({ sessionId: sid(), cwd: cwd() });
+      const r = await listTogether(e, `${channelOf(conversation)}\u0000${cwd()}`, () => e.hookList({ sessionId: sid(), cwd: cwd() }));
       const all = r && Array.isArray(r.hooks) ? r.hooks : [];
       known = new Map(all.filter((h) => h && str(h.key)).map((h) => [str(h.key), str(h.currentHash, 400)]));
       hooks = hooksForPage(all);
@@ -86,11 +121,11 @@ function createCodexHooks({ conversation, engine, post, vscode, log = () => {} }
   }
 
   return {
-    ready() { follow(); return read(); },
+    ready() { loaded = true; follow(); return read(); },
     onMessage(msg) {
       if (!msg || disposed) return false;
       if (msg.type === 'codexTrustHooks') { trust(msg.keys); return true; }
-      if (msg.type === 'codexHooksRead') { read(); return true; }
+      if (msg.type === 'codexHooksRead') { if (loaded) read(); return true; }
       if (msg.type === 'codexHooksSettings') {
         Promise.resolve(vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: sid(), section: 'hooks' }))
           .catch((err) => log(`opening Codex Settings: ${messageOf(err)}`));
@@ -105,4 +140,18 @@ function createCodexHooks({ conversation, engine, post, vscode, log = () => {} }
   };
 }
 
-module.exports = { createCodexHooks, hooksForPage, waitsForTrust };
+function followPlan(plan, pages, waits = () => false) {
+  if (!plan || typeof plan.onDidChangeHooks !== 'function') return { dispose() {} };
+  return plan.onDidChangeHooks(() => {
+    let list = [];
+    try { list = [...pages()]; } catch (_) { list = []; }
+    for (const c of list) {
+      if (!c || c.disposed || !c.codexComposer) continue;
+      let busy = false;
+      try { busy = !!waits(c.conversation); } catch (_) { busy = false; }
+      if (!busy) { try { c.codexComposer.onMessage({ type: 'codexHooksRead' }); } catch (_) { /* the page has gone */ } }
+    }
+  });
+}
+
+module.exports = { createCodexHooks, followPlan, hooksForPage, waitsForTrust };

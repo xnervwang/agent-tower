@@ -202,7 +202,7 @@ async function run(t) {
     const fruit = await header(FRUIT.header, FRUIT.question);
     check(!!fruit && fruit.onFold && !fruit.keys && fruit.one.tabIndex === -1, `a click on the header ${FRUIT.header} of the folded card opens it and puts the focus on its fold button`, fruit);
     await shot('claude-ask-fold-header-05-one-opened', { features: ['claude-ask-fold-header'], part: EDITOR,
-      expect: 'The same card open again in Dark Modern: the header "Fruit", the question "Which fruit?" with "1 Apple", "2 Banana" and "3 Other" under it, and "Submit answer" greyed. Not: the card still folded to one row, the blue dot before the header, or a ring round any answer.' });
+      expect: 'The same card open again in Dark Modern: the question "Which fruit?" on its first line with the chevron and × at the top right of that line, "1 Apple", "2 Banana" and "3 Other" under it, and "Submit answer" greyed. Not: the card still folded to one row, the header "Fruit" or the blue dot over the question, or a ring round any answer.' });
     await fold();
     await space(FRUIT.header);
     const loneKeys = await opened(FRUIT.question);

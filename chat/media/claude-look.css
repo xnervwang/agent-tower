@@ -688,6 +688,34 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-card-fold {
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs :is(.q-card-fold, .q-card-close):hover {
   color: var(--cc-primary);
 }
+/* With the keys' focus on one of them it is on the faint fill (none in a high contrast theme) in the primary ink,
+   ringed inside its edge (2px in from it), as the panel's new look rings its icon buttons. */
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs :is(.q-card-fold, .q-card-close):focus-visible {
+  outline: var(--at-focus-outline);
+  outline-offset: -2px;
+  background: var(--at-fill-hover);
+  color: var(--cc-primary);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs :is(.q-card-fold, .q-card-close):focus-visible {
+  background: none;
+}
+/* A header with the keys' focus has no ring of its own: the ring is drawn round it 3px in from its top, 1px from its
+   foot and 4px out at its sides, with corners of 6px, as the panel's new look rings its headers. */
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tab {
+  position: relative;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tab:focus-visible {
+  outline: none;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tab:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 3px -4px 1px;
+  border-radius: 6px;
+  outline: var(--at-focus-outline);
+  outline-offset: -2px;
+  pointer-events: none;
+}
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tab {
   gap: 0;
   padding-inline: 0;
@@ -709,17 +737,78 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked:not(.settled) .q-
 }
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field legend {
   margin-bottom: 7px;
+  padding-right: 6px;
 }
-/* The main button's words from 30px in and 8px kept at its right, as the panel's answers start theirs, its 1px border
-   among them (the panel's button has no border; its edge is drawn inside); "Esc to cancel" 8px under it, at .85 of the
-   words on lines 1.5 high in the quiet ink. */
+/* The question's words in paragraphs (chat.js askedText), each on lines of its own as it was written and 6px under the
+   one before it: the question itself large, as the legend sets it, and at the chat's size in a medium weight on lines
+   1.45 high once it is long; the other paragraphs at the chat's size in a regular weight on lines 1.45 high in the read
+   ink, as the panel's new look sets them. */
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field legend > .q-ask-part {
+  display: block;
+  white-space: pre-line;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field legend > .q-ask-part:not(:first-child) {
+  margin-top: 6px;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field legend > .q-ask-gap {
+  display: none;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field legend > .q-ask-large[data-long] {
+  font-size: var(--vscode-chat-font-size, 13px);
+  font-weight: 500;
+  line-height: 1.45;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field legend > .q-ask-text {
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font-size: var(--vscode-chat-font-size, 13px);
+  font-weight: 400;
+  line-height: 1.45;
+}
+/* One question on the open card: its words kept 56px clear of the card's right side, where the fold and cancel buttons
+   stand. While it fits (chat.js paintOneHead) its header is cut to nothing that a screen reader still reads, the row of
+   those buttons laid 8px in from the card's top right corner over it, and the question at the card's top, as the
+   panel's new look draws one question whose header would say nothing more. */
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked.q-one:not(.settled):not(.q-folded) .q-field legend {
+  padding-right: 56px;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked.q-one[data-one-head="cut"]:not(.settled):not(.q-folded) {
+  position: relative;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked.q-one[data-one-head="cut"]:not(.settled):not(.q-folded) > .q-card-head {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+  container-type: normal;
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked.q-one[data-one-head="cut"]:not(.settled):not(.q-folded) .q-tab.q-tab-one {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  padding: 0;
+}
+body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked.q-one[data-one-head="cut"]:not(.settled):not(.q-folded) .q-form {
+  margin-top: 0;
+}
+/* The main button's words from 30px in and 8px kept at its right, as the panel's answers start theirs; its edge a 1px
+   ring inside it in the page's accent, its fill the same under the pointer, as the panel's new look keeps the lit
+   button; "Esc to cancel" 8px under it, at .85 of the words on lines 1.5 high in the quiet ink. */
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit {
   position: relative;
   justify-content: flex-start;
-  padding-inline: 29px 7px;
+  padding-inline: 30px 8px;
 }
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit:not(:disabled) {
   box-shadow: inset 0 0 0 1px var(--at-accent);
+}
+body:not(.vscode-high-contrast):not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit:enabled:hover {
+  background: var(--at-main-button-fill);
 }
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked .prompt-hint {
   margin-top: 8px;
@@ -764,6 +853,19 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-r
 }
 body:not(.vscode-dark):not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other:focus {
   background: var(--vscode-input-background, transparent);
+}
+/* With the system's colours forced, the box for other words on a request card and Other's box, while they hold the
+   focus, are ringed 2px in the selection colour, as the panel rings them then; the ring's offset stays theirs. Other's
+   box keeps its edge in the text's colour then, as the panel's box round its field does, where the browser would draw
+   a field's edge with the focus in the selection colour too. */
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within,
+  body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other:focus {
+    outline: 2px solid Highlight !important;
+  }
+  body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other:focus {
+    border-color: CanvasText !important;
+  }
 }
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other::placeholder {
   color: var(--cc-quiet);
@@ -843,8 +945,9 @@ body:not([data-agent="Codex"]) #modelMenu .menu-item {
   border-radius: 4px;
 }
 /* Its scroll bar 9px wide (the panel's 8px and the 1px it gives a list of models more), kept 8px from the list's
-   ends, the thumb inset 2px with corners of 4px: the standard scrollbar-color VS Code puts on the page would draw its
-   own bar in place of this one. */
+   ends, the thumb inset 2px from the lane's right with corners of 4px and 3px from its left (the 2px and the 1px more
+   the lane has) with corners 1px rounder, so that it is drawn 4px wide 2px from the lane's right, as the panel's list
+   of models has it: the standard scrollbar-color VS Code puts on the page would draw its own bar in place of this one. */
 body:not([data-agent="Codex"]) #modelMenu > .model-list {
   scrollbar-color: auto;
 }
@@ -860,7 +963,8 @@ body:not([data-agent="Codex"]) #modelMenu > .model-list::-webkit-scrollbar-butto
 body:not([data-agent="Codex"]) #modelMenu > .model-list::-webkit-scrollbar-thumb {
   min-height: 24px;
   border: 2px solid transparent;
-  border-radius: 4px;
+  border-left-width: calc(2px + 1px);
+  border-radius: calc(4px + 1px) 4px 4px calc(4px + 1px) / 4px;
   background-clip: padding-box;
 }
 body:not([data-agent="Codex"]) #modelMenu > .model-switch-box {
@@ -1220,10 +1324,21 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .p
   outline-width: 2px;
 }
 body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit:not(:disabled) {
-  border-color: transparent;
   background: var(--cc-main-fill);
   color: var(--cc-main-text);
-  box-shadow: inset 0 0 0 1px var(--vscode-contrastBorder);
+}
+/* The question card's main button, in a dark or a light high contrast theme alike: its words a little bolder, its edge
+   the contrast border, the focus colour under the pointer while the focus is not on it, and the ring of the focus 2px
+   off it, as the panel's new look draws its lit button there. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--cc-control-border);
+  -webkit-text-stroke-width: .04em;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit:enabled:hover:not(:focus) {
+  box-shadow: inset 0 0 0 1px var(--at-accent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit:focus-visible {
+  outline-offset: 2px;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active {
   box-shadow: inset 0 -1px;

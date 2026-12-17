@@ -84,7 +84,7 @@ function readRow({ has, mark }) {
   const fb = foot && foot.getBoundingClientRect();
   return {
     width: box.clientWidth, page: innerWidth, lines,
-    buttons: foot ? [...foot.querySelectorAll(':scope > .diff-fold-more')].map((b) => ({ text: b.textContent.trim(), icon: (b.querySelector('.codicon') || {}).className || '', top: r2(b.getBoundingClientRect().top) })) : [],
+    buttons: foot ? [...foot.querySelectorAll(':scope > .diff-fold-more')].map((b) => ({ text: b.textContent.trim(), icon: (() => { const c = b.querySelector(':scope > svg.diff-fold-caret'); return c ? `caret ${getComputedStyle(c).rotate}` : ''; })(), top: r2(b.getBoundingClientRect().top) })) : [],
     foot: fb ? { left: r2(fb.left), right: r2(fb.right) } : null,
     open: open ? { text: open.textContent, color: os.color, line: os.textDecorationLine, lineColor: os.textDecorationColor, size: parseFloat(os.fontSize),
       right: r2(open.getBoundingClientRect().right), top: r2(open.getBoundingClientRect().top), label: head ? head.getAttribute('aria-label') : '' } : null,
@@ -196,8 +196,8 @@ async function run(t) {
         `the ${what} line takes at most 3 rows and its words, in the quiet ink`, l && { rows: l.rows.length, end: l.end, quiet: e.quiet });
     }
     check(!!e && !e.lines[2].end, 'the unchanged line is not cut', e && e.lines[2]);
-    check(!!e && e.buttons.length === 1 && e.buttons[0].text === 'Show more' && /codicon-chevron-down/.test(e.buttons[0].icon),
-      'under the lines "Show more" with a chevron down, no line being left out', e && e.buttons);
+    check(!!e && e.buttons.length === 1 && e.buttons[0].text === 'Show more' && e.buttons[0].icon === 'caret 90deg',
+      'under the lines "Show more" with the new look\'s caret turned down, no line being left out', e && e.buttons);
     const o = e && e.open;
     check(!!o && o.text === o.label && o.text === 'Open diff' && o.color === e.quiet && o.line === 'underline' && near(o.size, e.chat * 0.85) && near(o.right, e.foot.right - 2) && near(o.top, e.buttons[0].top),
       'at the right of the button, on its line, "Open diff" underlined in the quiet ink at the meta size', o && { open: o, foot: e.foot, button: e.buttons[0], quiet: e.quiet });
@@ -239,7 +239,7 @@ async function run(t) {
     /* Show more draws the lines whole and says Show less, which cuts them again. */
     await c.f.locator('[data-test-long="edit"] > .diff-foot > .diff-fold-more').first().click();
     e = await rowIn('SUMMARY', 'edit', (x) => x.lines.length >= 2 && !x.lines[0].end && x.buttons.length === 1);
-    check(!!e && e.lines[0].text === LONG.old && e.lines[1].text === LONG.new && !e.lines[1].end && e.buttons[0].text === 'Show less' && /codicon-chevron-up/.test(e.buttons[0].icon) && !!e.open,
+    check(!!e && e.lines[0].text === LONG.old && e.lines[1].text === LONG.new && !e.lines[1].end && e.buttons[0].text === 'Show less' && e.buttons[0].icon === 'caret -90deg' && !!e.open,
       'Show more draws the lines whole and says Show less, Open diff still beside it', e && { lines: e.lines.map((l) => [l.text.length, l.end]), buttons: e.buttons, open: !!e.open });
     await c.f.locator('[data-test-long="edit"] > .diff-foot > .diff-fold-more').first().click();
     e = await rowIn('SUMMARY', 'edit', (x) => x.lines.length >= 2 && !!x.lines[0].end);

@@ -74,7 +74,7 @@ test('the page shows it in the empty, idle box, Tab takes it, and sending ends i
   assert.equal(P.takesSuggestion('', 'Run the tests'), true);
   assert.equal(P.takesSuggestion('x', 'Run the tests'), false, 'not over words typed');
   assert.equal(P.takesSuggestion('', ''), false);
-  assert.match(PAGE, /if \(!busy && suggestion\) input\.placeholder = suggestion;/);
+  assert.match(PAGE, /if \(C\.suggestionShows\(\{ suggestion, busy, selection: !!editorCtx\.selection, pageFocused: document\.hasFocus\(\) \}\)\) input\.placeholder = suggestion;/);
   assert.match(PAGE, /if \(e\.key === 'Tab' && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && !composing && !\(menu && menu\.items\.length\) && P\.takesSuggestion\(input\.value, suggestion\)\) \{\n\s*e\.preventDefault\(\);\n\s*input\.value = suggestion;/);
   assert.match(PAGE, /setSuggestion\(''\);\n\s*const msg = \{ type: 'send', text \};/);
   assert.match(PAGE, /\} else if \(m\.type === 'suggestion'\) \{\n\s*setSuggestion\(typeof m\.text === 'string' \? m\.text : ''\);/);

@@ -27,6 +27,7 @@
 const path = require('path');
 const pixels = require('../../lib/pixels');
 const { kit } = require('./t1-menu');
+const SP = require('./screen-px');
 const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -139,6 +140,8 @@ const at = (c, share) => [c[0], c[1], c[2], Math.round(share * 255)];
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, folder, root } = t;
+  /* One screen pixel in the page's pixels (screen-px.js). */
+  const PX = await SP.screenPx(page);
   const k = kit(t);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -155,6 +158,27 @@ async function run(t) {
     id = c.id;
     f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
+    /* The window's pixels in `clip` (page pixels), decoded, one picture pixel to a screen pixel; or, when the window has
+       no such area, what was asked and the window's size, for the report, so that a thumb not found fails its check and
+       the steps after it still run. In a zoomed-out window a clip is taken from its place in page pixels read as screen
+       pixels, which is somewhere else: there the area is cut from a picture of the whole window, which has the window's
+       screen pixels from its top left (as claude-mode-line-hc-focus.js reads it). */
+    const grab = async (clip) => {
+      try {
+        if (PX <= 1) return pixels.decode(await page.screenshot({ clip }));
+        const all = pixels.decode(await page.screenshot());
+        const X = Math.floor(clip.x / PX), Y = Math.floor(clip.y / PX);
+        const width = Math.max(1, Math.round(clip.width / PX)), height = Math.max(1, Math.round(clip.height / PX));
+        if (X < 0 || Y < 0 || X + width > all.width || Y + height > all.height) throw new Error(`the window's picture, ${all.width} by ${all.height}, has no screen pixels for the clip`);
+        const data = new Uint8Array(width * height * 4);
+        for (let y = 0; y < height; y++) data.set(all.data.subarray(((Y + y) * all.width + X) * 4, ((Y + y) * all.width + X + width) * 4), y * width * 4);
+        return { width, height, data };
+      } catch (e) {
+        const view = await page.evaluate(() => ({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio })).catch(() => null);
+        const inPage = f ? await f.evaluate(() => ({ w: innerWidth, h: innerHeight })).catch(() => null) : null;
+        return { error: String((e && e.message) || e).split('\n')[0], clip, view, inPage };
+      }
+    };
     /* The thumb of part `sel` as drawn: its middle in page pixels, the pixel there and the one without the thumb; found
        false, with the part's box and the strip read, when hiding the thumb changes no pixel there. */
     const thumbOf = async (sel) => {
@@ -165,9 +189,10 @@ async function run(t) {
       const right = outer.x + b.x - b.left + b.w, top = outer.y + b.y - b.top;
       const clip = { x: Math.round(right - 16), y: Math.round(top), width: 16, height: Math.floor(b.h) };
       await f.evaluate(hideThumb, [sel, true]);
-      const bare = pixels.decode(await page.screenshot({ clip }));
+      const bare = await grab(clip);
       await f.evaluate(hideThumb, [sel, false]);
-      const drawn = pixels.decode(await page.screenshot({ clip }));
+      const drawn = await grab(clip);
+      if (bare.error || drawn.error) return { found: false, box: b, outer, ...(bare.error ? bare : drawn) };
       const px = (img, x, y) => { const i = (y * img.width + x) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
       let x0 = Infinity, x1 = -1, y0 = Infinity, y1 = -1;
       for (let y = 0; y < drawn.height; y++) for (let x = 0; x < drawn.width; x++) {
@@ -186,7 +211,8 @@ async function run(t) {
       const outer = await f.locator(LOG).first().boundingBox();
       if (!b || !b.scrolls || !outer) return null;
       const clip = { x: Math.round(outer.x + outer.width - 16), y: Math.round(outer.y), width: 16, height: Math.floor(outer.height) };
-      const img = pixels.decode(await page.screenshot({ clip }));
+      const img = await grab(clip);
+      if (img.error) return { found: false, box: b, outer, ...img };
       const px = (x, y) => { const i = (y * img.width + x) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
       const half = Math.floor(img.height / 2);
       /* The run starts under the few rows the track's margin and the thumb's clear border keep above it. */
@@ -208,7 +234,8 @@ async function run(t) {
     const pixelOnce = async (th, want) => {
       let last = null;
       const ok = await until(async () => {
-        const img = pixels.decode(await page.screenshot({ clip: th.clip }));
+        const img = await grab(th.clip);
+        if (img.error) { last = img; return null; }
         const i = (th.cy * img.width + th.cx) * 4;
         last = [img.data[i], img.data[i + 1], img.data[i + 2]];
         return close(last, over(want, th.ground), 2) || null;

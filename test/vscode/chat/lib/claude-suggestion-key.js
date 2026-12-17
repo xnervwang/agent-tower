@@ -16,12 +16,17 @@
  *                 at its sides, 1.35 of its size high inside its edge, no fill and no shadow
  *   unfocused     the words without the key
  *   typed in      neither, while the box has words in it; both again once it is empty
+ *   selection     with lines selected in an editor beside the chat and the editor having the keyboard, the box says
+ *                 Ask Claude and the keys that bring the selection in, not the suggestion; the suggestion and its key
+ *                 again once the box has the keyboard
  *   long          a suggestion longer than the box is wide is cut with an ellipsis, the key whole after it inside the
  *                 box
- * The layer is hidden from a screen reader, and the box keeps the suggestion as its placeholder. Every length within
- * half a pixel; each colour compared with what the theme's variable comes to on the page. The theme is put back as it
- * was.
+ * The layer is hidden from a screen reader, and the box, named Message input as the panel names its own, keeps the
+ * suggestion as its placeholder. Every length within half a pixel; each colour compared with what the theme's variable
+ * comes to on the page. The theme is put back as it was.
  */
+const fs = require('fs');
+const path = require('path');
 const common = require('./t3-replies-common');
 const { KEY } = require('../helper/stand-in-turns/claude-suggestion-key');
 const { pointerAway } = require('./pointer-away');
@@ -54,8 +59,9 @@ function readKey() {
     quiet: colour(hc ? 'var(--vscode-descriptionForeground)' : 'var(--cc-quiet)'),
     edge: colour(hc ? 'var(--vscode-contrastBorder)' : 'color-mix(in srgb, var(--cc-quiet) 75%, transparent)'),
     focused: !!input && document.activeElement === input && document.hasFocus(),
-    input: input && { placeholder: input.placeholder, value: input.value, box: box(input), padLeft: parseFloat(is.paddingLeft) },
-    hint: hint && { shown: shown(hint), ariaHidden: hint.getAttribute('aria-hidden'), suggestion: hint.classList.contains('has-suggestion'), box: shown(hint) ? box(hint) : null },
+    input: input && { placeholder: input.placeholder, label: input.getAttribute('aria-label'), value: input.value, box: box(input), padLeft: parseFloat(is.paddingLeft) },
+    hint: hint && { shown: shown(hint), ariaHidden: hint.getAttribute('aria-hidden'), suggestion: hint.classList.contains('has-suggestion'), keys: hint.classList.contains('has-keys'),
+      text: hint.textContent, box: shown(hint) ? box(hint) : null },
     words: ws && { text: words.textContent, style: ws.fontStyle, size: parseFloat(ws.fontSize), color: ws.color, family: ws.fontFamily, padEnd: ws.paddingInlineEnd,
       overflow: ws.textOverflow, cut: words.scrollWidth > words.clientWidth, box: box(words) },
     keyThere: !!key,
@@ -93,8 +99,8 @@ async function run(t) {
       await focusBox();
       const v = await reading((x) => x.theme === tag && suggesting(KEY.short)(x) && x.focused && !!x.key);
       check(v.theme === tag && suggesting(KEY.short)(v), `${name}: the empty, idle box shows the suggestion in the layer over it`, { theme: v.theme, input: v.input, hint: v.hint, words: v.words });
-      check(!!v.hint && v.hint.ariaHidden === 'true' && !!v.input && v.input.placeholder === KEY.short,
-        `${name}: the layer is hidden from a screen reader, and the box keeps the suggestion as its placeholder`, { hint: v.hint, input: v.input });
+      check(!!v.hint && v.hint.ariaHidden === 'true' && !!v.input && v.input.placeholder === KEY.short && v.input.label === 'Message input',
+        `${name}: the layer is hidden from a screen reader, and the box, named Message input, keeps the suggestion as its placeholder`, { hint: v.hint, input: v.input });
       const w = v.words, k = v.key;
       check(!!w && w.style === 'italic' && near(w.size, v.chat) && w.color === v.quiet && w.padEnd === '1px',
         `${name}: the suggestion is in italics at the chat's text size (${v.chat}px), in the panel's quiet ink, 1px kept at its end`, { words: w, quiet: v.quiet });
@@ -139,6 +145,25 @@ async function run(t) {
     await c.f.fill('#input', '');
     const emptied = await reading((x) => suggesting(KEY.short)(x) && x.focused && !!x.key);
     check(suggesting(KEY.short)(emptied) && !!emptied.key, 'with the box empty again, the suggestion and its key show again', { hint: emptied.hint, words: emptied.words, key: emptied.key });
+
+    /* Lines selected in an editor beside the chat, the editor having the keyboard: the box offers the keys that bring
+       them in, as the Claude Code panel does, and the suggestion waits. */
+    const file = path.join(t.folder, 'suggestion-key-selection.txt');
+    fs.writeFileSync(file, ['one', 'two', 'three', 'four', 'five'].join('\n') + '\n');
+    await call(`const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(arg));
+      const ed = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false, preview: false });
+      ed.selection = new vscode.Selection(1, 0, 3, 2); return true;`, file);
+    const picked = await reading((x) => !x.focused && !!x.input && x.input.placeholder === 'Ask Claude' && !!x.hint && x.hint.keys);
+    check(!!picked.input && picked.input.placeholder === 'Ask Claude' && !!picked.hint && picked.hint.keys && !picked.hint.suggestion && /to mention selection$/.test(picked.hint.text),
+      'with lines selected in an editor that has the keyboard, the box says Ask Claude and the keys that bring them in, not the suggestion',
+      { focused: picked.focused, input: picked.input, hint: picked.hint });
+    await shot('claude-suggestion-key-07-selection-dark', { features: ['claude-suggestion-key'], part: common.EDITOR,
+      expect: `The same conversation in Dark 2026 beside suggestion-key-selection.txt, whose lines two to four are selected, the text cursor in that file: the chat's empty message box shows "Ask Claude" in grey and after it, smaller, the keys that bring the selection in, ending "to mention selection". Not: the suggestion "${KEY.short}" in slanted letters, nor a "Tab" key cap.` });
+    await focusBox();
+    const back = await reading((x) => suggesting(KEY.short)(x) && x.focused && !!x.key);
+    check(suggesting(KEY.short)(back) && !!back.key && !back.hint.keys, 'with the box having the keyboard again, the suggestion and its Tab key are back', { input: back.input, hint: back.hint, key: back.key });
+    await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.toString() === vscode.Uri.file(arg).toString());
+      await vscode.window.tabGroups.close(tabs); return true;`, file).catch(() => {});
 
     await c.send(`${TAG} long`);
     const ended2 = await c.ended(KEY.replies.long);
