@@ -5869,6 +5869,46 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
   });
   await shut();
 
+  /* ═══ cc-earlier: what Claude Code's panel and Claude Code Plus kept, imported by the session list ═══ */
+  /* A project folder of its own, so the session list imports its Claude Code conversations afresh, with the chat pages'
+     sources registered. Before the window opens, lib/cc-earlier.js writes the conversations' transcripts into the
+     window's Claude Code folder, Claude Code Plus's title colours and pins into its global storage folder, and Claude
+     Code's archive and the project's group into its global state in VS Code's state database. Nothing of Claude Code
+     Plus is installed: only its files are there. */
+  if (!picked || picked.has('cc-earlier-lists')) {
+    const ccEarlier = require('./lib/cc-earlier');
+    const CCW = path.join(path.dirname(profile.folder), 'cc-earlier-project');
+    const seeded = ccEarlier.seed({ home: profile.home, user: profile.user, folder: CCW });
+    writeSettings({ 'security.workspace.trust.enabled': false, 'agentTower.webviewRequestLimit': 'leave' });
+    await open('cc-earlier', [], { profile: { ...profile, folder: CCW } });
+    await step('cc-earlier-lists', async () => {
+      await showSessions('agentTower.sessions');
+      const { ids, titles } = seeded;
+      const rows = () => sl.evaluate(() => [...document.querySelectorAll('.sl-row')].filter((r) => r._row).map((r) => ({ s: r._row.s, id: r._row.id, title: r._row.title,
+        color: r._row.color || '', pinned: !!r._row.pinned, archived: !!r._row.archived, group: r.closest('.sl-section').querySelector('.sl-head-label').textContent }))).catch(() => []);
+      const want = (r) => {
+        const by = (k) => r.find((x) => x.s === 'claude-code' && x.id === ids[k]) || {};
+        return by('coloured').color === 'charts.red' && by('pinned').pinned && by('archived').archived && by('grouped').group === seeded.group && by('renamed').title === titles.renamed;
+      };
+      const got = await until(async () => { const r = await rows(); return want(r) ? r : null; }, 30000, 500) || await rows();
+      const of = (k) => got.find((x) => x.s === 'claude-code' && x.id === ids[k]) || null;
+      check(!!of('coloured') && of('coloured').color === 'charts.red', 'a conversation Claude Code Plus coloured red has the red title colour in the session list', of('coloured'));
+      check(!!of('pinned') && of('pinned').pinned, 'one it pinned is pinned', of('pinned'));
+      if (!seeded.by) note('cc-earlier-lists: neither node:sqlite nor a Python with sqlite3 could write VS Code\'s state database here; Claude Code\'s archive and groups are not checked');
+      else {
+        check(!!of('archived') && of('archived').archived, 'one archived in Claude Code\'s panel is archived', of('archived'));
+        check(!!of('grouped') && of('grouped').group === seeded.group, `one in the panel's group ${seeded.group} is in a group of that name`, of('grouped'));
+      }
+      check(!!of('renamed') && of('renamed').title === titles.renamed, 'one renamed in Claude Code Plus\'s list has its new title', of('renamed'));
+      check(!!of('renamed') && !of('renamed').color, 'and a colour name that is no title colour is not taken', of('renamed'));
+      const changed = ccEarlier.unchanged(seeded.files);
+      check(!changed.length, 'Claude Code Plus\'s files are left as they were', changed);
+      await page.mouse.move(5, 5);
+      await look('cc-earlier-lists', { expect: `The Conversations side bar of Agent Tower with five Claude Code conversations of the project. ${titles.pinned} is under Pinned with the pin mark; a group named ${seeded.group} holds ${titles.grouped}; ${titles.coloured} has its title in red; ${titles.renamed} shows that title, not its first prompt; ${titles.archived} is not among the open rows (it is under Archived).` }, sidebarBox());
+    });
+    await shut();
+  }
+
   /* ═══ codex: the chat pages' own Codex engine, on the stand-in app-server ═══ */
   /* The chat pages' sources stay registered here, and their Codex engine's program is the stand-in app-server
      (test/fake-codex-app-server.js, started by the channel setting), so no Codex runs. FAKE_CODEX_EXTRA adds two parts:
