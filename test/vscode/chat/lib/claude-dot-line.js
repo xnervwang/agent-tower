@@ -15,15 +15,21 @@
  *                        the same, on the line of the figures left on the time line
  *   agentTower.chat.turnFigures off too
  *                        the time line shows nothing and each dot is on its row's first line, the name's
+ *   pages about 346 and 262 pixels wide, the times back on
+ *                        the same as the first, where the time line wraps onto two lines or more: each dot on the
+ *                        middle of the time line's first line (and the time line wrapped on the narrower page)
  * Lengths are allowed half a pixel. The theme and the settings are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { DOT } = require('../helper/stand-in-turns/claude-dot-line');
+const { widthTo } = require('./editor-room');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
 /* How far two lengths may be apart and still be the same. */
 const NEAR = 0.5;
 const SETTINGS = ['agentTower.chat.timestamps', 'agentTower.chat.turnFigures'];
+/* The narrow pages the time line wraps on, as a side bar that narrow lays it out. */
+const NARROW = [346, 262];
 
 /* The page's theme and settings off, and for each call row and answered question shown: its name, the middle of the
    name's line and of its dot from the row's top, the dot's size, the time line's top and height, the row's line
@@ -137,7 +143,24 @@ async function run(t) {
     await shot('claude-dot-line-03-no-time-line-dark', { features: ['claude-dot-line'], part: common.EDITOR,
       expect: `A Claude Code conversation in ${THEMES[0][0]} with the times and the figures turned off: the two Read rows and the answered question's row "Question", no grey time line over any of them. Each row's green dot is level with its name; the thin line down the left joins the three dots with a gap around each. Not: a dot over its name, a grey line of times or figures, or the line running through a dot.` });
     common.drewCleanly(check, await c.state().catch(() => null), 'the rows and their dots');
+
+    // DL4. The times back on, on narrow pages: the time line wraps and each dot stays on the middle of its first line.
+    for (const k of SETTINGS) await setting(k, undefined);
+    for (const px of NARROW) {
+      const sized = await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), px, { most: 0.8 });
+      check(Math.abs(sized.width - px) <= 2, `the chat's page is about ${px} pixels wide`, sized.width);
+      const narrow = await settled('dark', '', (v) => v.rows.every((r) => r.stamp > 0));
+      dotsOn(`${THEMES[0][0]}, ${px}px`, narrow, true);
+      const wrapped = narrow.rows.filter((r) => r.stamp > r.lh * 1.5).length;
+      console.log(`  note  claude-dot-line ${px}px: ${JSON.stringify(narrow.rows.map((r) => ({ name: r.name, dot: r.dot.mid, metaTop: r.metaTop, stamp: r.stamp, lh: r.lh, nameMid: r.nameMid })))}`);
+      if (px === NARROW[NARROW.length - 1]) {
+        check(wrapped > 0, `${THEMES[0][0]}, ${px}px: a time line wraps onto two lines or more`, narrow.rows.map((r) => ({ stamp: r.stamp, lh: r.lh, text: r.stampText })));
+        await shot('claude-dot-line-04-narrow-dark', { features: ['claude-dot-line'], part: common.EDITOR,
+          expect: `A Claude Code conversation in ${THEMES[0][0]}, its page about ${px} pixels wide: the two Read rows and the answered question's row, each with a grey time line over its name that wraps onto two lines. Each row's green dot is level with the first of those grey lines, not with the second and not with the name. Not: a dot level with the second grey line or between the lines.` });
+      }
+    }
   } finally {
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await setting('workbench.colorTheme', themeWas === undefined ? null : themeWas).catch(() => {});
     for (const k of SETTINGS) await setting(k, settingsWere[k]).catch(() => {});
     await c.close();

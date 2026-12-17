@@ -17,3 +17,12 @@ body:not([data-agent="Codex"]) .interrupted-row::before {
 body:not([data-agent="Codex"]) .interrupted-row[data-steps="last"]::after {
   height: 0.5lh;
 }
+/* An MCP call's row right above it keeps 5px under its head, as the panel's call keeps 5px under it there; and the
+   message you send next starts 29px under its box, as the panel's turn that ends in it keeps 19px under it and the
+   next message's box starts 10px into its turn. */
+body[data-agent="Claude Code"] #log .tool.tl[data-tool^="mcp__"][data-next="row"]:has(+ .interrupted-row) {
+  padding-bottom: 5px;
+}
+body[data-agent="Claude Code"] #log .interrupted-row + .msg.user {
+  margin-top: 21px;
+}

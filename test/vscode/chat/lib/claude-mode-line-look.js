@@ -36,10 +36,13 @@
  * Learn more then puts the description in the line, the Permission modes link on a line of its own under it, 35px in,
  * underlined in the quiet ink, and Show less at that line's right end, 12px from the box's edge.
  *
- * The line's closed state kept on this computer by an earlier step is cleared first; the theme, the layout and the
- * channel setting are put back as they were.
+ * The line's closed state that an earlier step leaves on this computer is cleared first, both the pages' storage of it
+ * and the extension's file (lib/claude-mode-line-closed.js), and put back after the step, as are the theme, the layout
+ * and the channel setting. A mode used last other than Auto that an earlier step leaves is changed to Auto on a first
+ * page and picked again at the end.
  */
 const C = require('./t2-cards');
+const LC = require('./claude-mode-line-closed');
 const { inks, EXPECT } = require('./claude-styleset');
 const { learnPlace, learnTop } = require('./claude-mode-line-place');
 const SP = require('./screen-px');
@@ -106,6 +109,7 @@ function readLine() {
     focused: box.matches(':focus-within'), settled: box.getAnimations({ subtree: true }).every((a) => a.playState !== 'running'), box: both, line: part(line),
     docked: line.parentElement === box.parentElement && line.nextElementSibling === box, boxTop: part(box).y, boxTopWidth: parseFloat(bs.borderTopWidth),
     boxCorners: [bs.borderTopLeftRadius, bs.borderTopRightRadius], lineCorners: [getComputedStyle(line).borderTopLeftRadius, getComputedStyle(line).borderTopRightRadius], text: part(q('.cl-mode-line-text')), lines: tops.size, sign: part(q('.codicon-info')), head: part(q('.cl-mode-line-head')),
+    title: (q('.cl-mode-line-head') || {}).textContent || '',
     clause: part(clause), clauseBottom: rects.length ? rects[rects.length - 1].bottom : 0, clauseRight: rects.length ? rects[rects.length - 1].right : 0, space,
     learn: part(q('.cl-mode-line-more')), learnText: (q('.cl-mode-line-more') || {}).textContent || '',
     close: part(q('.cl-mode-line-close')), link: part(q('.cl-mode-line-link')), input: part(box.querySelector('.input-wrap')),
@@ -129,6 +133,18 @@ const round = (n) => Math.round(n * 10) / 10;
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  /* A closed line stays closed on this computer, and an earlier step closes it (lib/t2-cards-mode.js): the extension
+     names it closed with every auto mode message from its file, whatever the pages' storage holds, so the file is
+     emptied before the first page opens and put back once the step is done. */
+  const putFile = await LC.keepFile(t.call, { clear: true });
+  try {
+    await look(t);
+  } finally {
+    await putFile().catch(() => {});
+  }
+}
+
+async function look(t) {
   PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -139,6 +155,24 @@ async function run(t) {
   const first = await C.open(t, { channel: 'Stand-in mode look', profile: 't2-cards-auto' });
   if (!first) { await putBack(); return; }
   await clearPage(first.f);
+  /* The pages' own storage of a closed line too, put back at the end (lib/claude-mode-line-closed.js). */
+  const putPage = await LC.keepPage(first.f, { clear: true });
+  /* A new conversation starts in the mode used last in this window (chat/src/host/claude-settings.js), which an earlier
+     step may leave other than Auto (narrow-sidebar picks Manual), and the line shows in auto mode alone: the first
+     page then picks Auto, as the user would, once the program has said its mode (till then the page's value is ''),
+     and the mode it started in is picked again at the end, for the mode used last to be as it was. The first page's
+     own line showing says the extension has taken the pick, before the second page asks it for its mode. */
+  const modeOf = (g) => g.evaluate(() => { const s = document.getElementById('mode'); return s ? s.value : ''; });
+  const modeWas = await until(async () => (await modeOf(first.f)) || null, 30000, 200) || '';
+  if (modeWas && modeWas !== 'auto') {
+    await first.f.selectOption('#mode', 'auto');
+    const picked = await until(() => first.f.evaluate(() => (document.getElementById('mode').value === 'auto' && !!document.querySelector('#composer > .cl-mode-line')) || null), 15000, 200);
+    if (!check(!!picked, `Auto picked on a first page, the mode used last being ${modeWas}, its line shows, for the conversation looked at to start in it`, await modeOf(first.f))) {
+      await first.close();
+      await putBack();
+      return;
+    }
+  }
   await first.close();
   const conv = await C.open(t, { channel: 'Stand-in mode look', profile: 't2-cards-auto' });
   if (!conv) { await putBack(); return; }
@@ -149,6 +183,14 @@ async function run(t) {
   try {
     const shown = await until(async () => { const x = await lineNow(); return x && x.learn && x.box ? x : null; }, 30000, 300);
     if (!check(!!shown, 'a new conversation in auto mode as the default shows the auto mode line at the top of its message box', await lineNow())) return;
+    /* The panel titles the line by whether the program fell back to auto mode by itself: Auto picked on the first page is
+       the mode used last, which the second page's program starts in by name, so its line is "Auto mode is on". Otherwise
+       it is either, as the mode used last is Auto or none. The pictures' words are the title drawn. */
+    const title = shown.title;
+    const picked = !!modeWas && modeWas !== 'auto';
+    check(picked ? title === 'Auto mode is on' : ['Auto mode is now the default', 'Auto mode is on'].includes(title),
+      picked ? 'Auto picked on the first page and so the mode used last, the line\'s title is "Auto mode is on"' : 'the line\'s title is one of the panel\'s two',
+      { title, modeWas });
 
     // ML1. A page as wide as the tab: Learn more at the right end of the words' one line.
     await focus();
@@ -157,7 +199,7 @@ async function run(t) {
       'in a page as wide as the tab, Learn more is at the right end of the words\' one line, 36px from the box\'s right edge and 10px under its top',
       wide && { width: wide.width, lines: wide.lines, fromRight: round(wide.box.right - wide.learn.right), fromTop: round(wide.learn.y - wide.box.y), h: wide.learn.h, float: wide.learn.float });
     await shot('mode-line-look-01-wide-dark', { features: ['claude-mode-line-look'], part: C.EDITOR,
-      expect: 'An empty Claude Code chat tab in a dark theme. Docked right on top of its message box, one line in a box of its own that reads as part of the message box: a small blue info sign, "Auto mode is now the default" a little brighter than the rest, a small grey dot, "Runs what it judges lower-risk, blocks the rest, rarely asks", then at the right end of the line a small bordered button "Learn more" on a faint fill and a grey close cross after it. A hairline separates the line from "Ask Claude" under it. Not: the button straight after the words, or a grey info sign.' });
+      expect: `An empty Claude Code chat tab in a dark theme. Docked right on top of its message box, one line in a box of its own that reads as part of the message box: a small blue info sign, "${title}" a little brighter than the rest, a small grey dot, "Runs what it judges lower-risk, blocks the rest, rarely asks", then at the right end of the line a small bordered button "Learn more" on a faint fill and a grey close cross after it. A hairline separates the line from "Ask Claude" under it. Not: the button straight after the words, or a grey info sign.` });
 
     // ML2. The page WIDTH wide, in each theme.
     /* Laid out once the layout under the page is done (lib/editor-room.js), the page found again where VS Code built
@@ -167,7 +209,7 @@ async function run(t) {
     await live();
     const pictures = {
       dark: () => shot('mode-line-look-02-narrow-dark', { features: ['claude-mode-line-look'], part: C.EDITOR,
-        expect: 'The chat about 393px wide beside an empty editor group, in a dark theme. The message box\'s top line: a blue info sign, "Auto mode is now the default · Runs what it" on the first line with a grey close cross at its right end, "judges lower-risk, blocks the rest, rarely asks" on the second, and a small bordered button "Learn more" at the right: at the right end of that second line when the words leave room for it there, else on a third line of its own. The edge is Claude\'s orange around the line and the box together, a hairline between them. Not: Learn more at the left of its line, straight after "asks", or on a third line while the second has room for it.' }),
+        expect: `The chat about 393px wide beside an empty editor group, in a dark theme. The message box's top line: a blue info sign, "${title} · Runs what it" on the first line with a grey close cross at its right end, "judges lower-risk, blocks the rest, rarely asks" on the second, and a small bordered button "Learn more" at the right: at the right end of that second line when the words leave room for it there, else on a third line of its own. The edge is Claude's orange around the line and the box together, a hairline between them. Not: Learn more at the left of its line, straight after "asks", or on a third line while the second has room for it.` }),
       light: () => shot('mode-line-look-03-narrow-light', { features: ['claude-mode-line-look'], part: C.EDITOR,
         expect: 'The same in a light theme: the info sign a darker blue, the words dark grey with the title darker, "Learn more" a white button with a thin grey edge at the right, where it is in the dark picture. Not: a grey info sign, or the button at the left.' }),
       hc: () => shot('mode-line-look-04-narrow-hc', { features: ['claude-mode-line-look'], part: C.EDITOR,
@@ -239,12 +281,17 @@ async function run(t) {
     check(!!more && !!more.link && near(o.right - more.learn.right, 12) && near(more.learn.y - more.link.y, 2),
       'and Show less at the right end of that line, 12px from the box\'s right edge', more && more.link && { fromRight: round(o.right - more.learn.right), dy: round(more.learn.y - more.link.y) });
     await shot('mode-line-look-05-more-dark', { features: ['claude-mode-line-look'], part: C.EDITOR,
-      expect: 'The line now reads "Auto mode is now the default · Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call …" over several lines; under the last one, at the left, an underlined grey "Permission modes" link, and at the right end of the same line a bordered button "Show less". Not: the link blue, or the link straight after Show less.' });
+      expect: `The line now reads "${title} · Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call …" over several lines; under the last one, at the left, an underlined grey "Permission modes" link, and at the right end of the same line a bordered button "Show less". Not: the link blue, or the link straight after Show less.` });
     await C.tap(f, '.cl-mode-line .cl-mode-line-more');
   } finally {
     if (changedTheme) await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await page.mouse.move(5, 5).catch(() => {});
+    await putPage(f).catch(() => {});
+    if (modeWas && modeWas !== 'auto') {
+      await f.selectOption('#mode', modeWas).catch(() => {});
+      await until(async () => ((await modeOf(f).catch(() => '')) === modeWas) || null, 10000, 200);
+    }
     await conv.close();
     await putBack();
   }

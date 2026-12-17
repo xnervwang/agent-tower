@@ -10,8 +10,9 @@
  * that box, "Error: Claude Code process exited with code 1." and 6px under it the output open in its well, a line to a
  * row, its log line left out, the well reaching 17px short of the box's right edge, under the column of ×; then Show
  * logs and Troubleshooting 10px apart on a line 7px under the well and 8px over the box's padding edge, and no "stopped unexpectedly", no "Send a message to continue this session." and
- * no Details; in a dark and a light theme, the well's background the theme's as its variables give it. The theme is put
- * back.
+ * no Details; in a dark and a light theme, the well's background the theme's as its variables give it, the error mark
+ * in the panel's ink for an error's mark, × under the pointer in its primary ink on its hover fill, and Show logs under
+ * the pointer in its strong ink, underlined in all of it (INKS). The theme is put back.
  */
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
@@ -55,6 +56,38 @@ function readBox() {
   };
 }
 
+/* The Claude Code panel's inks for the box in each theme, [r, g, b, a] in sRGB with r, g and b from 0 to 255: its error
+   mark (oklch(0.665 0.205 20) in Default Dark Modern, oklab(0.55 0.182 0.093) in Default Light Modern), its primary
+   ink, which × takes under the pointer, its hover fill under it, and its strong ink, which a link takes under the
+   pointer and underlines in. */
+const INKS = {
+  dark: { mark: [247.67, 78.48, 92.99, 1], primary: [204, 204, 204, 1], fill: [204, 204, 204, 0.14], strong: [238.26, 238.26, 238.26, 1] },
+  light: { mark: [206.18, 35.18, 36.73, 1], primary: [59, 59, 59, 1], fill: [59, 59, 59, 0.11], strong: [38.89, 38.89, 38.89, 1] },
+};
+/* Whether colour `a` is `b`, within 1.5 of 255 in each channel and 0.02 in its alpha. */
+const same = (a, b) => Array.isArray(a) && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1.5) && Math.abs(a[3] - b[3]) <= 0.02;
+
+/* The colour of the box's error mark and, for the part `sel` when it is given, its colour, fill and underline's
+   colour and whether it is under the pointer, each colour [r, g, b, a] in sRGB with r, g and b from 0 to 255; or null
+   while the box is hidden. Run in the page. */
+function readInks(sel) {
+  const b = document.getElementById('exitBox');
+  if (!b || b.hidden) return null;
+  const srgb = (c) => {
+    const p = document.createElement('span');
+    p.style.color = `color-mix(in srgb, ${c} 100%, transparent)`;
+    document.body.appendChild(p);
+    const v = getComputedStyle(p).color;
+    p.remove();
+    const n = (v.match(/[\d.]+/g) || []).map(Number);
+    return /^color\(srgb/.test(v) ? [n[0] * 255, n[1] * 255, n[2] * 255, n.length > 3 ? n[3] : 1] : [n[0], n[1], n[2], n.length > 3 ? n[3] : 1];
+  };
+  const e = sel ? document.querySelector(sel) : null;
+  const s = e ? getComputedStyle(e) : null;
+  return { mark: srgb(getComputedStyle(b.querySelector(':scope > .codicon-error')).color),
+    part: e ? { color: srgb(s.color), fill: srgb(s.backgroundColor), line: srgb(s.textDecorationColor), hover: e.matches(':hover') } : null };
+}
+
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
@@ -88,6 +121,22 @@ async function run(t) {
         `${where}: under it Show logs and, 10px after it on its line, Troubleshooting`, box);
       check(!!box && SP.near(box.underOutput, 7, px) && SP.near(box.overEdge, 9, px),
         `${where}: the line of links 7px under the output and 8px over the box's padding edge, as the panel's`, box && { underOutput: box.underOutput, overEdge: box.overEdge });
+      if (box) {
+        const want = dark ? INKS.dark : INKS.light;
+        const mark = await c.f.evaluate(readInks, null).catch(() => null);
+        check(!!mark && same(mark.mark, want.mark),
+          `${where}: the error mark in the panel's ink for an error's mark, ${want.mark.slice(0, 3).map((v) => v.toFixed(1)).join(', ')} of 255`, mark && mark.mark);
+        const over = async (sel) => {
+          await c.f.hover(sel).catch(() => {});
+          return until(async () => { const r = await c.f.evaluate(readInks, sel).catch(() => null); return r && r.part && r.part.hover ? r.part : null; }, 5000, 100);
+        };
+        const close = await over('#exitBox .exit-close');
+        check(!!close && same(close.color, want.primary) && same(close.fill, want.fill),
+          `${where}: × under the pointer in the page's primary ink on the panel's hover fill, that ink at ${dark ? '14%' : '11%'}`, close);
+        const logs = await over('#exitBox .exit-logs');
+        check(!!logs && same(logs.color, want.strong) && same(logs.line, want.strong),
+          `${where}: Show logs under the pointer in the panel's strong ink, underlined in all of it`, logs);
+      }
       if (box) {
         await pointerAway(page, c.f, until);
         const look = { features: ['claude-exit-stderr'], part: common.EDITOR, settle: 0,

@@ -105,3 +105,38 @@ body[data-agent="Claude Code"] .cc-perch-stage:is([data-still], .vscode-reduce-m
 body[data-agent="Claude Code"] .cc-perch-stage:is([data-still], .vscode-reduce-motion *) > svg {
   animation-duration: 0s;
 }
+/* The figure on the message box of a conversation with nothing in it yet (claude-perch.js paintBox): 8 cells high and
+   12 wide, its foot on the box's top 20px in from the box's right edge (--cc-perch-top and --cc-perch-right, those
+   edges in the box it is laid out in), over what is above the box, and in a high contrast theme too. What is drawn around it, the z of
+   its sleep, may stand over its head. Its body takes the pointer, so that a click on it greets; the rest does not. It is
+   not drawn while the log has too little room over the box or something stands over the box (data-off), or while a
+   menu is open over the box. */
+body[data-agent="Claude Code"] #composer > .cc-perch-box {
+  position: absolute;
+  top: calc(var(--cc-perch-top, 0px) - 8 * var(--cc-cell, 3px));
+  right: calc(var(--cc-perch-right, 0px) + 20px);
+  z-index: 1;
+  width: calc(12 * var(--cc-cell, 3px));
+  height: calc(8 * var(--cc-cell, 3px));
+  pointer-events: none;
+}
+body[data-agent="Claude Code"] .cc-perch-box > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--cc-orange, #d97757);
+}
+body[data-agent="Claude Code"] .cc-perch-box path:not(.cc-perch-things) {
+  pointer-events: auto;
+}
+body[data-agent="Claude Code"] .cc-perch-shade {
+  fill: color-mix(in srgb, var(--cc-orange, #d97757) 88%, black);
+}
+body[data-agent="Claude Code"] .cc-perch-things {
+  fill: var(--at-ink-quiet);
+}
+body[data-agent="Claude Code"] #composer > .cc-perch-box[data-off],
+body[data-agent="Claude Code"] #dock:has(> :is(#menu, #modelMenu, .mode-menu):not([hidden])) #composer > .cc-perch-box {
+  visibility: hidden;
+}

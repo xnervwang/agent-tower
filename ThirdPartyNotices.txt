@@ -181,4 +181,17 @@ The magnifier, the plus, the chevron and the ticked circle that chat/media/claud
 dialog page's back button and in the box a change that went through is said in, are the magnifier of the
 searchContainer rule and the --sign-done drawing from webview/newLook.css, and the AddLarge and CaretRight drawings of
 webview/index.js, in the Claude Code extension for VS Code (anthropic.claude-code) version 2.1.347, copied unchanged.
+
+Claude Code branch icon
+
+The branch sign that chat/media/claude-log-gaps.css draws on the worktree bar is the GitBranch icon (its 16px drawing)
+from webview/index.js in the Claude Code extension for VS Code (anthropic.claude-code) version 2.1.347, its shapes copied
+unchanged and drawn with the line width, line ends and colour webview/newLook.css gives the extension's icons.
 Copyright Anthropic PBC.
+
+Claude Code figure on the message box
+
+The figure on the message box of a Claude Code conversation with nothing in it yet (chat/media/claude-perch.js
+BOX_FRAMES, GREET, SLEEP and WAKE), its frames and the moves they make up, standing, greeting, falling asleep and
+waking, are the drawings and steps of the figure webview/index.js of the Claude Code extension for VS Code
+(anthropic.claude-code) version 2.1.347 shows on its own message box, copied unchanged. Copyright Anthropic PBC.

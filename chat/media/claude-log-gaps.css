@@ -12,10 +12,11 @@ body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[da
 }
 
 /* The working line that says the model call is retried, or that the conversation is compacted, the failed reply's
-   line and the line of a finished compaction stand as far under your message as the panel's: 20.8px, 26px, 24.5px and
-   25px from its box to their words or line. */
+   line and the line of a finished compaction stand as far under your message as the panel's: 20.75px from its box to
+   the working line's words while it retries (whose words then start at the line's top), about 21px while it compacts,
+   and 30px to the wavy line of a finished compaction. */
 body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note] {
-  margin-top: 10.5px;
+  margin-top: 12.75px;
 }
 body:not([data-agent="Codex"]) #log > #status[data-compacting] {
   margin-top: 11px;
@@ -30,8 +31,20 @@ body:not([data-agent="Codex"]) #log > .msg.user + .compaction {
 /* Try again under a failed reply: at 12/13 of the chat's size with no room over and under its words, on the
    secondary button's ground in a light theme. */
 body:not([data-agent="Codex"]) .turn-error .error-way {
+  box-sizing: border-box;
+  height: 24px;
   padding: 0 8px;
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+/* Its row as the panel's buttons under a reply: 15px in from the log's edge, Copy 24px square, 4px between the two. */
+body:not([data-agent="Codex"]) .turn-error.tl .error-ways {
+  margin-left: -5px;
+  gap: 4px;
+}
+body:not([data-agent="Codex"]) .turn-error.tl .error-ways > .error-copy {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
 }
 body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way {
   border-color: var(--vscode-button-secondaryBackground, var(--at-hairline-strong));
@@ -41,10 +54,26 @@ body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way:hover {
   background: var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover));
 }
 
-/* A message a hook blocked: its title 7px under the block's top, the warning sign centred on the title's line, which
-   chat.css's sign as high as that line with the glyph in its middle (b415) already is. */
+/* A message a hook blocked: 14.5px under your message, 5px of room over and under its lines, its title 7px under the
+   block's top and its lines 20px in; the warning sign 15px wide, 1px out to the left of the block, centred on the
+   title's line. */
 body:not([data-agent="Codex"]) .notice.prompt-blocked {
   padding-top: 5px;
+  padding-bottom: 5px;
+}
+body:not([data-agent="Codex"]) #log > .msg.user + .notice.prompt-blocked {
+  margin-top: 6.5px;
+}
+body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon {
+  align-self: flex-start;
+  width: 15px;
+  height: 15px;
+  margin-left: -1px;
+  font-size: 15px;
+  margin-top: calc((var(--vscode-chat-font-size, 13px) * 1.5 - 15px) / 2);
+}
+body:not([data-agent="Codex"]) .notice.prompt-blocked .blocked-source {
+  margin-left: 20px;
 }
 
 /* The bar of a conversation in another working tree, as the panel's new look draws its banner: a card 16px in from
@@ -62,6 +91,27 @@ body:not([data-agent="Codex"]) #worktreeBar {
   background: var(--page-bg, var(--vscode-editor-background, transparent));
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   color: color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong));
+}
+/* Its sign, the Claude Code panel's own GitBranch drawing: lines 1.25 wide with round ends in the quiet ink, at the size
+   of the panel's icons (16px up to a 13px chat font, 20px at most), 12px in from the card's left edge and 8px before
+   its words. */
+body:not([data-agent="Codex"]) #worktreeBar > .codicon-git-branch {
+  --wt-sign: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
+  flex: none;
+  width: var(--wt-sign);
+  height: var(--wt-sign);
+  margin-right: 2px;
+  color: var(--at-ink-quiet);
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='4.25' cy='4.25' r='1.625'/%3E%3Ccircle cx='11.75' cy='4.25' r='1.625'/%3E%3Ccircle cx='4.25' cy='11.75' r='1.625'/%3E%3Cpath d='M4.25 5.875L4.25 8M4.25 8L4.25 10.125M4.25 8L9.625 8C10.207 8 10.498 8 10.732 7.92C11.174 7.77 11.52 7.424 11.67 6.982C11.75 6.748 11.75 6.457 11.75 5.875'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='4.25' cy='4.25' r='1.625'/%3E%3Ccircle cx='11.75' cy='4.25' r='1.625'/%3E%3Ccircle cx='4.25' cy='11.75' r='1.625'/%3E%3Cpath d='M4.25 5.875L4.25 8M4.25 8L4.25 10.125M4.25 8L9.625 8C10.207 8 10.498 8 10.732 7.92C11.174 7.77 11.52 7.424 11.67 6.982C11.75 6.748 11.75 6.457 11.75 5.875'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+body:not([data-agent="Codex"]) #worktreeBar > .codicon-git-branch::before {
+  content: none;
+}
+/* In a high contrast theme the card's words lean a little more to the strong ink, as the panel's do there. */
+body.vscode-high-contrast:not([data-agent="Codex"]) #worktreeBar {
+  color: color-mix(in oklab, var(--at-ink-quiet) 65%, var(--at-ink-strong));
 }
 body:not([data-agent="Codex"]) #worktreeBar .worktree-name {
   padding: 1px 3px;

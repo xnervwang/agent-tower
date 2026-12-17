@@ -506,6 +506,9 @@ const NEEDS = {
   'cx-railcard': [],
   'claude-command-lifted': [],
   'claude-review-head': [],
+  'claude-perch-box': [],
+  'claude-long-word-marks': [],
+  'claude-mcp-stopped': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

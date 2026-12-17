@@ -102,6 +102,15 @@ body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" 
 body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-folder::before {
   content: '(';
 }
+/* The pattern 3px and a space of the words' font after the search's name, as the panel's name keeps 3px after it and
+   a space before its pattern: the head's 6px less 3, and the space before the opening quote. */
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary:has(> .tool-pattern:first-child) {
+  margin-inline-start: -3px;
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary:has(> .tool-pattern:first-child)::before {
+  content: ' ';
+  white-space: pre;
+}
 body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-folder::after {
   content: ')';
 }
@@ -526,6 +535,11 @@ body:not([data-agent="Codex"]) .tool-head > .tool-request {
   margin: calc((1lh - max(24px, 1lh)) / 2) -4px;
   padding: 0 4px;
   border-radius: 6px;
+}
+/* On an MCP call's row Request after the call's state (Declined, Interrupted) keeps 6px from it, as the panel puts it
+   6px after a state on such a row. */
+body:not([data-agent="Codex"]) .tool[data-tool^="mcp__"] > .tool-head > .tool-state:not(:empty) + .tool-request {
+  margin-inline-start: 0;
 }
 body:not([data-agent="Codex"]) .tool-head > .tool-request:hover {
   color: var(--vscode-foreground);

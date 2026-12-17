@@ -65,6 +65,33 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #tools .model-pill #model:is
   outline-offset: -1px;
 }
 
+/* The mode button beside the send button, as the panel draws its own: the ghost button's fill under the pointer and
+   while its menu is open, which keeps the keys on it (chat.js openModeMenu), and the fill's edge inside it while the
+   menu is open, unless the mode's own edge is there (.auto-edit). In a high contrast theme a dashed ring of the focus
+   colour goes round it under the pointer, unless it has the keyboard's focus. The keyboard's ring, on its select, is
+   drawn round the whole button, 2px inside it, as on the model button; the select draws none of its own, not even the
+   ring the webview's own sheet gives a select with the focus from the pointer. */
+body:not([data-agent="Codex"]) #tools .mode-pick:is(:hover, [aria-expanded="true"]) {
+  background: var(--cc-ghost-hover);
+}
+body:not([data-agent="Codex"]) #tools .mode-pick[aria-expanded="true"]:not(.auto-edit) {
+  box-shadow: inset 0 0 0 1px var(--cc-fill-border);
+}
+body:not([data-agent="Codex"]) #tools .mode-pick:has(> #mode:focus-visible) {
+  outline: 1px solid var(--at-accent);
+  outline-offset: -2px;
+}
+body:not([data-agent="Codex"]) #tools .mode-pick > #mode:focus {
+  outline: none;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #tools .mode-pick:has(> #mode:focus-visible) {
+  outline-width: 2px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #tools .mode-pick:hover:not(:has(> #mode:focus-visible)) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+
 /* "· Ultracode" after the effort while Ultracode is on, in Ultracode's colour as the panel's new look draws it: held
    to a lightness of at least .78 in a dark theme and a high contrast dark one, and of at most .45 in a light theme
    and a high contrast light one, fully opaque. It keeps that colour under the pointer and while the menu is open.

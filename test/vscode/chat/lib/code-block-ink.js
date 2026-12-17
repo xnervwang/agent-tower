@@ -18,12 +18,37 @@
  * compared as the page resolves them, to the sixth decimal place); and with the page 262px wide the row under the
  * message box has no room between its lines and a 4px break before the buttons' line. The copy puts the block's text on
  * the clipboard without the line break at its end, as the panel copies a block; the clipboard is put back after. Last,
- * on each page, a reply's image at a relative path is a link that opens the file (reply-image-path.js). In a zoomed-out
- * window the lengths may be off by one screen pixel (screen-px.js). The theme the window had is put back at the end.
+ * on each page, a reply's image at a relative path is a link that opens the file (reply-image-path.js). Then, with the
+ * page 346px wide, a reply's long Python line breaks where the Claude Code panel breaks it (chat.js codeGlue): on the
+ * Claude Code page "return sum(item.amount" stays on the first line and "for item in items)" goes on under the hooked
+ * arrow (helper/stand-in-turns/code-block-wrap.js), and on both pages no part of a code line that the page holds
+ * together is broken. Last, on a Codex page 346px wide, a reply's long code line breaks with the block's Wrap button
+ * pressed, and with it let go it is one row the block scrolls sideways, its words and what Copy takes as they were. In
+ * a zoomed-out window the lengths may be off by one screen pixel (screen-px.js). The theme the window had is put back
+ * at the end.
  */
 const C = require('./t2-cards');
 const SP = require('./screen-px');
 const RIP = require('./reply-image-path');
+const cx = require('./cx-timeline-rows');
+
+/* A Codex reply's long code line, which a 346px page cannot show in one row. */
+const CX_CODE = "total = sum(item.amount for item in items if item is not None and item.amount > 0)  # the order's total";
+/* The last reply's code block on a Codex page: whether its Wrap button is there and pressed, its line's white-space and
+   rows, its text, and whether the block scrolls sideways. */
+function readCodexWrap() {
+  const code = [...document.querySelectorAll('#log .msg.reply .code')].pop();
+  const pre = code && code.querySelector('pre');
+  const line = pre && pre.querySelector('code .code-line');
+  if (!pre || !line) return null;
+  const btn = code.querySelector(':scope > .wrap-code');
+  const r = document.createRange();
+  r.selectNodeContents(line);
+  const tops = new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)));
+  return { button: !!btn, wrapped: code.classList.contains('wrapped'), pressed: btn ? btn.getAttribute('aria-pressed') : null,
+    space: getComputedStyle(line).whiteSpace, rows: tops.size, text: pre.textContent.replace(/\n$/, ''),
+    scrolls: pre.scrollWidth > pre.clientWidth + 1, widths: [pre.scrollWidth, pre.clientWidth] };
+}
 
 /* The red, green, blue and alpha of a computed colour, `color(srgb r g b)` or `rgb(r, g, b)` with an alpha or not,
    from 0 to 1; null for anything else. */
@@ -43,6 +68,7 @@ function sameColour(a, b) {
 }
 
 const MESSAGE = '[turn:code-block-ink] Show the total.';
+const WRAP_MESSAGE = "[turn:code-block-wrap] Show the items' total.";
 const THEMES = ['Dark 2026', 'Light 2026', 'Default High Contrast', 'Default High Contrast Light'];
 /* The theme in which the editor's text colour is not the page's. */
 const OWN_INK = 'Dark 2026';
@@ -118,6 +144,42 @@ function readShapes() {
     px: 1 / window.devicePixelRatio,
   };
 }
+/* How the page draws its replies' code lines: for each its text, the lines of the screen it takes (`rows`), whether it
+   is a long line (span.code-long), and how many of the parts the page holds together in it (span.code-glue,
+   span.code-unbroken) there are (`held`) and are drawn across two of its rows (`split`). */
+function readWrap() {
+  return [...document.querySelectorAll('#log .msg.reply pre code .code-line')].map((line) => {
+    const rows = [];
+    const parts = new Map();
+    let top = null;
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const held = n.parentElement.closest('.code-glue, .code-unbroken');
+      for (let i = 0; i < n.nodeValue.length; i++) {
+        const ch = n.nodeValue[i];
+        if (ch === '\n') continue;
+        const r = document.createRange();
+        r.setStart(n, i);
+        r.setEnd(n, i + 1);
+        const box = [...r.getClientRects()].pop() || r.getBoundingClientRect();
+        if (top === null || box.top > top + 2) { rows.push(''); top = box.top; }
+        rows[rows.length - 1] += ch;
+        if (held && line.contains(held)) { if (!parts.has(held)) parts.set(held, new Set()); parts.get(held).add(rows.length - 1); }
+      }
+    }
+    return { text: line.textContent.replace(/\n$/, ''), rows, long: line.classList.contains('code-long'), held: parts.size,
+      split: [...parts.values()].filter((s) => s.size > 1).length };
+  });
+}
+/* The page `f` 346px wide, as the Claude Code panel's code was measured, until its code line whose text holds `marker`
+   takes two rows or more; then what readWrap() reads. */
+async function narrowWrap(t, f, marker) {
+  await f.evaluate(() => { document.documentElement.style.width = '346px'; document.body.style.width = '346px'; });
+  await t.until(async () => { const y = await f.evaluate(readWrap); const l = y.find((z) => z.text.includes(marker)); return l && l.rows.length >= 2 ? y : null; }, 8000, 200);
+  await t.sleep(300);
+  return f.evaluate(readWrap);
+}
+
 /* The tops of the row's lines `lines` step by a button's 26px between lines of a part and by 30px, the 4px break with
    it, once, across the break before the buttons' line, the row as tall as its lines, the break and its padding. */
 const footerLines = (x) => x.lines.length >= 2 && x.lines.slice(1).map((v, i) => v - x.lines[i]).every((d) => d === 26 || d === 30)
@@ -250,6 +312,20 @@ async function run(t) {
           footer: (o) => t.shot('code-ink-06-claude-narrow-footer', o) });
         // CB5. A reply's image at a relative path on the Claude Code page.
         await RIP.check(t, f, 'Claude Code', t.folder);
+        // CB7. A long Python line in a 346px page breaks where the Claude Code panel breaks it.
+        await C.send(f, WRAP_MESSAGE);
+        const wrapCode = C.turnOf('code-block-wrap').CODE;
+        const got = await until(async () => { const x = await f.evaluate(readInk); return x.status === 'idle' && x.blocks.some((b) => b.lang === 'python') ? x : null; }, 30000, 300);
+        check(!!got && got.blocks.some((b) => b.lang === 'python' && b.text.trim() === wrapCode), 'the Claude Code reply holds the two-line Python block', got || await f.evaluate(readInk));
+        const y = await narrowWrap(t, f, 'return sum(');
+        const ret = y.find((z) => z.text.includes('return sum('));
+        check(!!ret && ret.long && ret.rows.map((r) => r.trim()).join(' | ') === 'return sum(item.amount | for item in items)',
+          'Claude Code: in a 346px page the line "return sum(item.amount for item in items)" breaks after "return sum(item.amount" and goes on with "for item in items)", as the Claude Code panel breaks it', ret);
+        check(y.length > 0 && y.every((z) => z.split === 0), 'Claude Code: and no part of a code line the page holds together is broken', y.filter((z) => z.split));
+        await f.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply pre')].pop(); if (b) b.scrollIntoView({ block: 'center' }); });
+        await shot('code-ink-08-claude-narrow-wrap', { features: ['code-block-ink'], part: C.EDITOR,
+          expect: 'The Dark 2026 theme, a Claude Code page squeezed to a narrow column: a Python code block whose first line is "def total(items):" and whose second line reads "return sum(item.amount" and goes on, on the next line under a small hooked arrow, with "for item in items)". Not: "for item" left on the first line with only "in items)" under the arrow, or the line running past the block\'s right edge.' });
+        await f.evaluate(() => { document.documentElement.style.width = ''; document.body.style.width = ''; });
       } finally {
         await conv.close();
       }
@@ -286,8 +362,57 @@ async function run(t) {
       await inTheme(o, 'Dark 2026');
       await checkShapes(t, o, 'OpenCode', { copy: (x) => t.shot('code-ink-07-opencode-copy-squares', x), box: (x) => t.shot('code-ink-07-opencode-user-box', x),
         footer: (x) => t.shot('code-ink-07-opencode-narrow-footer', x) });
+      // CB8. The OpenCode reply's long Python line in a 346px page, broken only where the page lets it break.
+      const z = await narrowWrap(t, o, "return sum(r['amount']");
+      const sum = z.find((w) => w.text.includes("return sum(r['amount']"));
+      check(!!sum && sum.long && sum.rows.length >= 2 && sum.held > 0 && z.every((w) => w.split === 0),
+        'OpenCode: in a 346px page its long Python line breaks over two rows or more and no part of a code line the page holds together is broken', { sum, split: z.filter((w) => w.split) });
+      await o.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply pre')].find((p) => /return sum/.test(p.textContent)); if (b) b.scrollIntoView({ block: 'center' }); });
+      await shot('code-ink-09-opencode-narrow-wrap', { features: ['code-block-ink'], part: C.EDITOR,
+        expect: 'The Dark 2026 theme, an OpenCode page squeezed to a narrow column: its Python block\'s line "return sum(r[\'amount\'] for r in rows if r is not None)" broken over two or three lines inside the block, each line after the first under a small hooked arrow and starting at a word, "return sum(r[\'amount\']" whole on the first. Not: a line running past the block\'s right edge, or a word cut in two.' });
+      await o.evaluate(() => { document.documentElement.style.width = ''; document.body.style.width = ''; });
       // CB6. The same image on the OpenCode page.
       await RIP.check(t, o, 'OpenCode', t.folder);
+    }
+
+    // CB9. A Codex reply's long code line with the block's Wrap button pressed, then let go.
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+    try {
+      const activeId = () => call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x && x.input instanceof vscode.TabInputCustom ? x.input.uri.path.split("/")[1] : "";');
+      const opened = await cx.codexPage(t);
+      const id = opened ? await until(async () => (await activeId()) || null, 30000) : null;
+      const chat = id ? await frameWith(page, 'body[data-agent="Codex"] #input', 30000, id) : null;
+      if (check(!!chat, 'a Codex conversation on the stand-in app-server opens in a tab for its code block')) {
+        const now = Date.now();
+        const v = cx.viewOf([
+          { type: 'userMessage', text: 'Show me the total.', at: now - 50000 },
+          { type: 'turnStart', turnId: 'cb9', at: now - 50000 },
+          { type: 'text', delta: `The total:\n\n\`\`\`python\n${CX_CODE}\n\`\`\`\n`, at: now - 49000 },
+          { type: 'turnEnd', turnId: 'cb9', reason: 'endTurn', at: now - 48000 },
+        ], now);
+        await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
+        await chat.evaluate(() => { document.documentElement.style.width = '346px'; document.body.style.width = '346px'; });
+        const on = await until(async () => { const x = await chat.evaluate(readCodexWrap); return x && x.button && x.rows >= 2 ? x : null; }, 15000, 200)
+          || await chat.evaluate(readCodexWrap);
+        check(!!on && on.button && on.wrapped && on.pressed === 'true' && on.rows >= 2 && on.text === CX_CODE,
+          'Codex: in a 346px page the reply\'s long code line breaks over two rows or more, its block\'s Wrap button pressed', on);
+        await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply .code > .wrap-code')].pop(); if (b) b.click(); });
+        const off = await until(async () => { const x = await chat.evaluate(readCodexWrap); return x && !x.wrapped && x.rows === 1 ? x : null; }, 5000, 100)
+          || await chat.evaluate(readCodexWrap);
+        check(!!off && off.pressed === 'false' && off.space === 'pre' && off.rows === 1 && off.scrolls && off.text === CX_CODE,
+          'Codex: with Wrap let go the line is one row that the block scrolls sideways, its words as they were', off);
+        const NOTHING = 'code-block-ink: nothing copied yet';
+        const clipWas = await call('return await vscode.env.clipboard.readText();').catch(() => '');
+        await call('await vscode.env.clipboard.writeText(arg); return true;', NOTHING).catch(() => {});
+        await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply .code > .copy')].pop(); if (b) b.click(); });
+        const clip = await until(async () => { const x = await call('return await vscode.env.clipboard.readText();').catch(() => NOTHING); return x !== NOTHING ? x : null; }, 6000, 100);
+        check(clip === CX_CODE, 'Codex: and Copy takes the line as it is, whether the block wraps or not', { clip });
+        await call('await vscode.env.clipboard.writeText(arg); return true;', clipWas || '').catch(() => {});
+        await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply .code > .wrap-code')].pop(); if (b && !b.parentElement.classList.contains('wrapped')) b.click(); });
+        await chat.evaluate(() => { document.documentElement.style.width = ''; document.body.style.width = ''; });
+      }
+    } finally {
+      await cx.dropStandIn(call).catch(() => {});
     }
   } finally {
     if (changedTheme) await setTheme(themeWas).catch(() => {});
@@ -296,4 +421,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readInk, readShapes, footerLines, THEMES, channels, sameColour, boxShape, boxFill, footerBreak };
+module.exports = { run, readInk, readShapes, readWrap, footerLines, THEMES, channels, sameColour, boxShape, boxFill, footerBreak };

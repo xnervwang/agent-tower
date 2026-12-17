@@ -56,7 +56,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   /* Before a reply that is no remark on it, so that the rule outweighs claude-box-foot.css's room under a call's box. */
   has('body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[data-next="reply"]:not(:has(+ .msg.reply.remark))', { 'padding-bottom': '5px' },
     'a command in the background keeps 5px under its box before a reply');
-  has('body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note]', { 'margin-top': '10.5px' },
+  has('body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note]', { 'margin-top': '12.75px' },
     'the retry line stands further under your message');
   has('body:not([data-agent="Codex"]) #log > #status[data-compacting]', { 'margin-top': '11px' },
     'so does the Compacting line');
@@ -64,15 +64,20 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
     'so does a failed reply');
   has('body:not([data-agent="Codex"]) #log > .msg.user + .compaction', { 'margin-top': '6.5px' },
     'so does a finished compaction\'s line');
-  has('body:not([data-agent="Codex"]) .turn-error .error-way', { padding: '0 8px', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' },
-    'Try again is at 12/13 of the chat\'s size with no room over and under its words');
+  has('body:not([data-agent="Codex"]) .turn-error .error-way', { padding: '0 8px', height: '24px', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' },
+    'Try again is 24px high at 12/13 of the chat\'s size with no room over and under its words');
+  has('body:not([data-agent="Codex"]) .turn-error.tl .error-ways', { 'margin-left': '-5px', gap: '4px' }, 'its row starts 15px in from the log\'s edge, its buttons 4px apart');
+  has('body:not([data-agent="Codex"]) .turn-error.tl .error-ways > .error-copy', { width: '24px', height: '24px' }, 'and Copy in it is 24px square');
+  has('body.vscode-high-contrast:not([data-agent="Codex"]) #worktreeBar', { color: 'color-mix(in oklab, var(--at-ink-quiet) 65%, var(--at-ink-strong))' },
+    'in a high contrast theme the worktree bar\'s words lean more to the strong ink');
   has('body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way', { background: 'var(--vscode-button-secondaryBackground, transparent)' },
     'and on the secondary button\'s ground in a light theme');
-  has('body:not([data-agent="Codex"]) .notice.prompt-blocked', { 'padding-top': '5px' }, 'a hook\'s block has its title 7px under its top');
-  /* The sign is as high as the title's line with its glyph in the middle (chat.css), so this sheet moves
-     it no further. */
-  if (!/\.notice\.level-warning \.blocked-head \.codicon\s*\{/.test(css)) ok('its warning sign stands on the title\'s line, as the hook block\'s sheet sets it');
-  else bad('its warning sign stands on the title\'s line, as the hook block\'s sheet sets it');
+  has('body:not([data-agent="Codex"]) .notice.prompt-blocked', { 'padding-top': '5px', 'padding-bottom': '5px' }, 'a hook\'s block has its title 7px under its top and 5px under its last line');
+  has('body:not([data-agent="Codex"]) #log > .msg.user + .notice.prompt-blocked', { 'margin-top': '6.5px' }, 'and stands 14.5px under your message');
+  has('body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon', { 'align-self': 'flex-start', width: '15px', 'font-size': '15px', 'margin-left': '-1px',
+    'margin-top': 'calc((var(--vscode-chat-font-size, 13px) * 1.5 - 15px) / 2)' },
+  'its warning sign is 15px, 1px out to the left, on the title\'s line, so the title starts 20px in');
+  has('body:not([data-agent="Codex"]) .notice.prompt-blocked .blocked-source', { 'margin-left': '20px' }, 'and the hook\'s name under it starts there too');
   has('body:not([data-agent="Codex"]) #worktreeBar', { margin: '8px 16px 4px', 'border-radius': '12px', 'min-height': '36px',
     background: 'var(--page-bg, var(--vscode-editor-background, transparent))', color: 'color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong))' },
     'the worktree bar is a card 16px in from each side with 12px corners on the page\'s own ground');
@@ -82,6 +87,26 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   if (/bar\.append\(icon\(AGENT === 'Codex' \? 'repo-forked' : 'git-branch'\), el\('span', 'worktree-words', 'In worktree'\)/.test(fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8')))
     ok('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
   else bad('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
+  /* The sign is the panel's GitBranch drawing (webview/index.js, its 16px shapes), stroked as the new look strokes its
+     icons, in the quiet ink, at the panel's icon size, 8px before the words (6px gap and 2px margin). */
+  const SIGN = 'body:not([data-agent="Codex"]) #worktreeBar > .codicon-git-branch';
+  has(SIGN, { width: 'var(--wt-sign)', height: 'var(--wt-sign)', 'margin-right': '2px', color: 'var(--at-ink-quiet)', 'background-color': 'currentColor',
+    '--wt-sign': 'clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px)' },
+  'the worktree bar\'s sign is in the quiet ink at the panel\'s icon size, 8px before its words');
+  has(`${SIGN}::before`, { content: 'none' }, 'and the codicon glyph under it is not drawn');
+  const sign = rule(SIGN) || {};
+  const drawing = decodeURIComponent((/url\("data:image\/svg\+xml,([^"]+)"\)/.exec(sign.mask || '') || [])[1] || '');
+  eq((sign['-webkit-mask'] || '') === (sign.mask || '') && !!sign.mask, true, 'the sign\'s mask is the same with and without the prefix');
+  const shapes = [...drawing.matchAll(/<(circle|path) ([^>]*?)\/>/g)].map((m) => m[1] === 'path' ? (/d='([^']+)'/.exec(m[2]) || [])[1]
+    : ['cx', 'cy', 'r'].map((k) => (new RegExp(`${k}='([^']+)'`).exec(m[2]) || [])[1]).join(' '));
+  eq(shapes, ['4.25 4.25 1.625', '11.75 4.25 1.625', '4.25 11.75 1.625',
+    'M4.25 5.875L4.25 8M4.25 8L4.25 10.125M4.25 8L9.625 8C10.207 8 10.498 8 10.732 7.92C11.174 7.77 11.52 7.424 11.67 6.982C11.75 6.748 11.75 6.457 11.75 5.875'],
+  'the sign is the panel\'s GitBranch drawing, three rings and the joining line');
+  eq(['viewBox=\'0 0 16 16\'', 'fill=\'none\'', 'stroke-width=\'1.25\'', 'stroke-linecap=\'round\'', 'stroke-linejoin=\'round\''].filter((a) => !drawing.includes(a)), [],
+    'drawn on a 16-unit square in lines 1.25 wide with round ends and joins, nothing filled');
+  if (/Claude Code branch icon[\s\S]*claude-log-gaps\.css[\s\S]*GitBranch[\s\S]*2\.1\.347/.test(fs.readFileSync(path.join(root, 'ThirdPartyNotices.txt'), 'utf8')))
+    ok('ThirdPartyNotices.txt says where the worktree bar\'s sign comes from');
+  else bad('ThirdPartyNotices.txt says where the worktree bar\'s sign comes from');
   const own = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-log-gaps.css'), 'utf8');
   const selectors = [...own.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((x) => !x.startsWith('@'))
     .flatMap((x) => x.split(',').map((y) => y.trim()));

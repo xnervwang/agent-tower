@@ -43,9 +43,11 @@ test('the menu offers each item only where it applies, and none in the Command P
   const whenOf = (c) => (menu.find((e) => e.command === `agentTower.chat.${c}`) || {}).when;
   assert.deepEqual(['openLinkInBrowser', 'revealLink', 'copyLink', 'quoteSelection'].map(whenOf),
     [`${page} && agentTowerChatPage`, `${page} && agentTowerChatFile`, `${page} && agentTowerChatLink`, `${page} && agentTowerChatReplySelected && !agentTowerChatCodex`]);
-  assert.deepEqual(menu.filter((e) => e.command === 'agentTower.chat.addToGroup').map((e) => e.when),
-    [`${page} && !agentTowerChatLink && !agentTowerChatCodex && !agentTower.alone`, `${page} && !agentTowerChatLink && agentTowerChatCodex && !agentTower.alone`],
-    'Add to Group on the page itself, while the Conversations list is there: a Codex page\'s and the others\'');
+  /* A Claude Code or OpenCode page has it as Add Session Tab to Group, in the Claude Code panel's words (claude-session-menu.test.js). */
+  assert.deepEqual(menu.filter((e) => e.command === 'agentTower.chat.addSessionTabToGroup' || e.command === 'agentTower.chat.addToGroup').map((e) => [e.command, e.when]),
+    [['agentTower.chat.addSessionTabToGroup', `${page} && !agentTowerChatLink && !agentTowerChatCodex && !agentTower.alone`],
+      ['agentTower.chat.addToGroup', `${page} && !agentTowerChatLink && agentTowerChatCodex && !agentTower.alone`]],
+    'Add to Group on the page itself, while the Conversations list is there: the others\' and a Codex page\'s');
   const titles = Object.fromEntries(PKG.contributes.commands.map((c) => [c.command, c.title]));
   assert.deepEqual(['copyLink', 'openLinkInBrowser', 'revealLink', 'quoteSelection'].map((c) => titles[`agentTower.chat.${c}`]),
     ['Copy Link', 'Open in Integrated Browser', 'Reveal in Explorer View', 'Quote Reply Text']);

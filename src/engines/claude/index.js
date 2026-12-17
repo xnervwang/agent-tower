@@ -1093,11 +1093,11 @@ function createEngine(ctx = {}) {
       const notices = typeof settings.detachedEndNotices === 'boolean' ? { detachedEndNotices: settings.detachedEndNotices } : {};
       try { return [...own, ...require('../../../chat/src/claude-workplan/status').lines(homes().map((h) => h.dir), notices)]; } catch (e) { return [...own, `Claude Code work plan plugin: not read here: ${String((e && e.message) || e).split('\n')[0]}`]; }
     },
-    /* The session list's one-time import of a project (docs/protocol.md importSessions): Claude Code's archive and
-       groups, and the pins and title colours of Claude Code Plus's list (earlier-lists.js), for the conversations whose
-       transcripts are in the project folders of `folders` and of the folders below them, in each channel's Claude Code
-       folder; for every conversation without folders. null while it cannot all be read: past earlier-lists.js's wait,
-       or for a state database that does not answer, the first IMPORT_TRIES times. */
+    /* The session list's one-time import of a project (docs/protocol.md importSessions): Claude Code's archive, groups
+       with their folds and unread marks, and the pins and title colours of Claude Code Plus's list (earlier-lists.js),
+       for the conversations whose transcripts are in the project folders of `folders` and of the folders below them, in
+       each channel's Claude Code folder; for every conversation without folders. null while it cannot all be read: past
+       earlier-lists.js's wait, or for a state database that does not answer, the first IMPORT_TRIES times. */
     importSessions: async (opts = {}) => {
       const folders = Array.isArray(opts && opts.folders) ? [...new Set(opts.folders.filter((f) => typeof f === 'string' && f))] : [];
       let ids = null;
@@ -1109,7 +1109,8 @@ function createEngine(ctx = {}) {
       if (!got) { log(`import: not read within ${earlierLists.WAIT_MS} ms`); return null; }
       if (got.unreadable.length && ++importFails <= IMPORT_TRIES) { log(`import: could not read ${got.unreadable.join(', ')}`); return null; }
       const l = got.lists;
-      log(`import: ${l.archived.length} archived, ${l.groups.length} group(s), ${l.pinned.length} pinned, ${Object.keys(l.colors).length} title colour(s)`);
+      log(`import: ${l.archived.length} archived, ${l.groups.length} group(s) (${l.groups.filter((g) => g.collapsed).length} folded), ${l.pinned.length} pinned, `
+        + `${Object.keys(l.colors).length} title colour(s), ${l.unread.length} unread`);
       return l;
     },
     loginArgs: ['auth', 'login'],
