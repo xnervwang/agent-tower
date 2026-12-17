@@ -13,7 +13,8 @@
  *       1.5 high, 6px and 10px inside the edge; the tool's words are in weight 500; Request is 12px at the usual
  *       13px, underlined in high contrast only.
  *   CB3 narrowed to 180px, the failed command's words wrap under themselves with the exit code on their first line,
- *       and the MCP call's and the problems' words go under the tool's name, none of them cut.
+ *       and the MCP call's and the problems' words go under the tool's name, none of them cut, the MCP call's Request
+ *       staying at the end of the first line.
  * Colours are compared as the page resolves its variables, lengths within half a pixel. The theme, the rows' widths
  * and the channel setting are put back.
  */
@@ -63,7 +64,7 @@ function readRows() {
       label: label ? { rect: rect(label), clip: getComputedStyle(label).clipPath, text: label.textContent } : null,
       pre: ps ? { family: ps.fontFamily, size: parseFloat(ps.fontSize), line: parseFloat(ps.lineHeight), fill: rgba(ps.backgroundColor), text: pre.textContent } : null,
       textLeft,
-      req: req && req.getClientRects().length ? { size: parseFloat(getComputedStyle(req).fontSize), deco: reqWords ? getComputedStyle(reqWords).textDecorationLine : '' } : null,
+      req: req && req.getClientRects().length ? { size: parseFloat(getComputedStyle(req).fontSize), deco: reqWords ? getComputedStyle(reqWords).textDecorationLine : '', rect: rect(req) } : null,
       exit: rect(exit),
     };
   };
@@ -144,9 +145,11 @@ async function run(t) {
           check(r.words.top >= r.name.bottom - 1 && near(r.words.left, r.name.left, 1) && !r.cut,
             `${kind}: ${what} words go under the tool's name, from the row's left, not cut`, { name: r.name, words: r.words, cut: r.cut, text: r.wordsText });
         }
+        check(!!n.mcp.req && n.mcp.req.rect.top < n.mcp.name.bottom && n.mcp.req.rect.right <= n.mcp.head.right + 0.5 && n.mcp.req.rect.left > n.mcp.name.right,
+          `${kind}: the MCP call's Request stays at the end of the row's first line`, { req: n.mcp.req, name: n.mcp.name, head: n.mcp.head });
         if (kind === 'dark') {
           await shot('claude-call-box-02-narrow-dark', { features: ['claude-call-box'], part: EDITOR,
-            expect: 'The same turn with its Bash and MCP rows narrowed to about 180 pixels: the Bash row reads "Bash Import a" with "Exit code 1" at its right and "missing module" on the line under it; the MCP row reads "Rates MCP" on its first line and "· lookup rate" on the next one, from the row\'s left; the problems\' row reads "Claude-vscode MCP" and under it "· get diagnostics bad.ts". No "…" at the end of any of these rows.' });
+            expect: 'The same turn with its Bash and MCP rows narrowed to about 180 pixels: the Bash row reads "Bash Import a" with "Exit code 1" at its right and "missing module" on the line under it; the MCP row reads "Rates MCP" with "Request" at the right end of that first line, and "· lookup rate" on the next one, from the row\'s left; the problems\' row reads "Claude-vscode MCP" and under it "· get diagnostics bad.ts". No "…" at the end of any of these rows.' });
         }
       }
       await f.evaluate(narrow, 0);
