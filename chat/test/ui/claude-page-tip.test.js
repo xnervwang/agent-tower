@@ -238,7 +238,7 @@ test('a button with no name of its own gets its name from its tip, one named ano
   assert.equal(kept.getAttribute('title'), '', 'not restored: its title stays as the page left it');
 });
 
-test('a title the page puts on the element meanwhile shows in the tip; one it takes away goes with the tip', () => {
+test('a title the page sets on the element meanwhile shows in the tip, and one it removes takes the tip away', () => {
   const p = page();
   const { b, glyph } = button(p, p.body, 'Collapse', rect(300, 100, 324, 124), { label: 'Collapse' });
   p.point(glyph, 310);
@@ -326,7 +326,7 @@ test('a slider\'s tip under it ends 44px before the slider\'s end where that lea
   assert.ok(near(parseFloat(p.tip().style.left), 571 - 44 - 204.84), `600px wide: ending 44px before the slider's end, ${p.tip().style.left}`);
 });
 
-test('Tab onto a button with no words of its own shows its tip without how to click or drag, for ten seconds', () => {
+test('tabbing onto a button with no words of its own shows its tip for ten seconds, without the click or drag hint', () => {
   const p = page();
   const add = button(p, p.body, 'Add', rect(22, 100, 48, 126));
   const pill = button(p, p.body, 'Switch model or effort', rect(78, 100, 188, 126), { text: 'Opus 5.5 Medium' });
@@ -362,7 +362,7 @@ test('Tab onto a button with no words of its own shows its tip without how to cl
   assert.equal(PT.keyWords('Runs what it judges lower-risk (Shift+Tab)'), 'Runs what it judges lower-risk (Shift+Tab)');
 });
 
-test('a Codex page and a page a screen reader reads keep the browser\'s tooltip', () => {
+test('a Codex page, and a page read by a screen reader, keep the browser\'s tooltip', () => {
   for (const p of [page('Codex'), page('Claude Code', { classes: ['vscode-using-screen-reader'] })]) {
     const { b, glyph } = button(p, p.body, 'Open diff', rect(300, 100, 322, 122));
     p.point(glyph, 311);

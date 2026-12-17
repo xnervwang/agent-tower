@@ -40,7 +40,7 @@ test('the arrow after a count, Show more and Show less is a 12px caret drawn in 
   const d = of(FOLD, sel);
   assert.equal(d.content, '"" / ""', 'no glyph, and nothing read out');
   assert.equal(d.display, 'inline-block');
-  assert.equal(d['--cc-out-caret'], 'clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)', '1px under the chat\'s size rounded down to an even one: 12px at 13px');
+  assert.equal(d['--cc-out-caret'], 'clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)', '1px less than the chat\'s size, rounded down to an even number: 12px at 13px');
   assert.equal(d.width, 'var(--cc-out-caret)');
   assert.equal(d.height, 'var(--cc-out-caret)');
   assert.equal(d.margin, '0 1px 0 3px', '3px after the words, 1px before the button\'s end');
@@ -60,7 +60,7 @@ test('the arrow after a count, Show more and Show less is a 12px caret drawn in 
 
 test('the caret\'s rules win over the icon font\'s arrows they replace', () => {
   assert.ok(at('claude-out-fold.css') > at('chat.css') && at('claude-out-fold.css') > at('claude-row-look.css'));
-  assert.ok(wins(`${PAGES} .tool-out :is(.out-more, .out-less)::after`, at('claude-out-fold.css'), '.out-more::after', at('chat.css')), 'over chat.css\'s glyph');
+  assert.ok(wins(`${PAGES} .tool-out :is(.out-more, .out-less)::after`, at('claude-out-fold.css'), '.out-more::after', at('chat.css')), 'this wins over chat.css\'s glyph');
   assert.ok(wins(`${PAGES} .tool-out .out-more.out-foot-less::after`, at('claude-out-fold.css'), 'body[data-agent="Claude Code"] .out-more.out-foot-less::after', at('claude-out-less.css')),
     'over claude-out-less.css\'s glyph for the Show less under a whole output');
   assert.equal(of(TAIL, 'body:not([data-agent="Codex"]) .tool-out .out-less::after').content, undefined, 'claude-out-tail.css writes no glyph for Show less');
@@ -119,7 +119,7 @@ test('a command\'s hyphenated word is kept whole, or in pieces of the panel\'s s
     [{ text: 'cat /usr/' }, { wbr: true }, { text: 'local/' }, { wbr: true }, { text: 'share/' }, { wbr: true }, { text: 'nonexistentfolder/' },
       { wbr: true }, { text: 'anotherlevel/' }, { text: 'apt-get-file.txt', word: true }]);
   assert.deepEqual(SW.breaks('ls /usr/local/bin'), [{ text: 'ls /usr/local/bin' }], 'no break in a line without a run of 20 characters');
-  assert.deepEqual(SW.breaks('dir C:\\Users\\someone\\Documents\\notes.txt').filter((p) => p.wbr).length, 3, 'after a backslash too in a line naming a drive');
+  assert.deepEqual(SW.breaks('dir C:\\Users\\someone\\Documents\\notes.txt').filter((p) => p.wbr).length, 3, 'and after a backslash in a line that names a drive');
   assert.equal(of(MARKS, 'body[data-agent] .tool.cc-shell .tool-in pre .cmd-word')['white-space'], 'pre', 'on a Codex page\'s shell call too');
 });
 

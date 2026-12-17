@@ -185,7 +185,7 @@ test("the new look's plan tab is in VS Code's markdown font, not the chat's", ()
   const font = rules.find((r) => r.selector === 'body.plan-preview[data-look]' && r.decl['--at-page-font']);
   assert.equal(font && font.decl['--at-page-font'], 'var(--vscode-markdown-font-family, var(--vscode-font-family))');
   assert.equal(of(rulesOf(read('chat.css')), 'body')['font-family'], 'var(--at-page-font)', 'the body takes its font from that variable');
-  assert.ok(compare(specificity('body.plan-preview[data-look]'), specificity('body:not([data-agent="Codex"])')) > 0, "over the chat's font a non-Codex page takes");
+  assert.ok(compare(specificity('body.plan-preview[data-look]'), specificity('body:not([data-agent="Codex"])')) > 0, "this wins over the chat font that a page other than Codex's takes");
 });
 
 test("the new look's plan tab spaces its lists as the panel's preview does: 1.7em in, items 0.3em apart", () => {

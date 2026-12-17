@@ -87,7 +87,7 @@ test('paint() draws each row in its columns with the widths set on the box\'s te
   assert.deepEqual([pre.className, pre.props, row.className, row.children.length, row.textContent], ['', {}, 'out-line', 0, `${LINES[4]}\n`]);
   const other = box(OUTPUTS.status.output.split('\n'));
   OT.paint(other, true);
-  assert.equal(other.className, '', 'no listing, no table');
+  assert.equal(other.className, '', 'an output that is not a listing gets no table');
 });
 
 test('the line naming the folder may wrap after a part of its path, and two blank lines in a row take half a row each', () => {
