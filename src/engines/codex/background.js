@@ -654,18 +654,33 @@ function create(api) {
   let bgSeenHere = null;
   const jobCache = new Map();
 
-  /* The detached commands of the machine that reading `r` no longer lists: each written down for its conversation. */
+  /* The detached leaders found not to be their conversation's work, each logged once while a reading lists it. */
+  const foreignLogged = new Set();
+  const shown = (e) => `${e.thread || e.threadId}: \`${String(e.command || '').slice(0, 120)}\` (pid ${e.pid})`;
+  /* The detached commands of the machine that reading `r` no longer lists: each written down for its conversation.
+     The log says when one is first listed, first found not to be its conversation's, and whether its end was written
+     down, so that an end never told can be traced to the step that dropped it. */
   function observe(r) {
     const live = new Map();
     for (const [id, b] of r.found) for (const e of b.detached) live.set(keyOf(id, e), { ...e, thread: id });
-    const foreign = new Set((r.foreign || []).map((e) => keyOf(e.threadId, e)));
+    const foreign = new Set();
+    for (const e of r.foreign || []) {
+      const k = keyOf(e.threadId, e);
+      foreign.add(k);
+      if (!foreignLogged.has(k)) { foreignLogged.add(k); api.log(`left running: ${shown(e)} is not its conversation's work: no command of it names the program`); }
+    }
+    for (const k of foreignLogged) if (!foreign.has(k)) foreignLogged.delete(k);
     for (const [k, e] of seen) {
       if (live.has(k)) continue;
       seen.delete(k);
-      if (foreign.has(k) || !noticesOn()) continue;
-      ends.record(k, { thread: e.thread, pid: e.pid, start: e.start, startedAt: e.startedAt, command: e.command, endedAt: now() });
+      if (foreign.has(k) || !noticesOn()) {
+        api.log(`left running: ${shown(e)} ended, not written down: ${foreign.has(k) ? 'it is not its conversation\'s work' : 'notices are off'}`);
+        continue;
+      }
+      const wrote = ends.record(k, { thread: e.thread, pid: e.pid, start: e.start, startedAt: e.startedAt, command: e.command, endedAt: now() });
+      api.log(`left running: ${shown(e)} ended, ${wrote ? 'written down to be told' : 'written down or told already'}`);
     }
-    for (const [k, e] of live) if (!seen.has(k)) seen.set(k, e);
+    for (const [k, e] of live) if (!seen.has(k)) { seen.set(k, e); api.log(`left running: ${shown(e)} listed as a command it left running detached`); }
   }
 
   /* The changes of the `claude --bg` sessions the conversations launched since the states last seen, written down. The
