@@ -215,6 +215,7 @@ const titleOrder = require('./lib/title-order');
 const gapCi = require('./lib/gap-ci');
 const sessionList = require('./lib/session-list');
 const stepFilter = require('./lib/steps');
+const stepGuard = require('./lib/step-guard');
 const { stepLog } = require('./lib/step-log');
 const { KNOWN } = require('./lib/known');
 
@@ -567,6 +568,17 @@ async function main() {
     fs.writeFileSync(path.join(shots, 'look.json'), JSON.stringify(steps, null, 2));
     void frame;
   };
+  /* A step in a lib/ module that throws fails as "<step>: the step ran to its end", with a picture of the window as it
+     was, and the run goes on to the steps after it while the window is still there (lib/step-guard.js); the summary
+     comes at the end as ever. A step written out in this file that throws still ends the run (the catch below). */
+  stepGuard.guardSteps(path.join(__dirname, 'lib'), {
+    gone: () => page.isClosed() || (!!w.proc && w.proc.exitCode !== null),
+    onThrow: async (e) => {
+      const at = stepNow;
+      check(false, `${at}: the step ran to its end`, (e && e.stack) || String(e));
+      try { await shot(`99-failure-${at}`, { expect: `The window as it was when the step ${at} failed.`, note: String(e && e.message) }); } catch (_) { /* no window */ }
+    },
+  });
   /* Runs `body` in the extension host with the chat pages' test handle in `api` (lib/window.js CHAT). */
   const ext = (body, arg, ms) => call(`${CHAT} ${body}`, arg, ms);
   const ownSource = async () => (await ext('return api.test.source ? api.test.source.id : "";')) || 'opencode';
