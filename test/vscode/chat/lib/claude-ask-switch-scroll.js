@@ -6,8 +6,9 @@
 /*
  * Where Claude Code's question card over the message box stands once it goes to another question, as on the Claude
  * Code panel (media/chat.js pageQuestions), for test/vscode/chat/run.js on the stand-in claude program (the turn of
- * helper/stand-in-turns/claude-ask-long.js, two questions headed Alpha and Beta, each long enough for the card to
- * scroll in the card's questions' box, which alone scrolls, media/claude-ask-room.css). With the box scrolled down, each
+ * helper/stand-in-turns/claude-ask-long.js, two questions headed Alpha and Beta, each LINES lines of filler, long
+ * enough for the card to scroll by more than 100px in the card's questions' box, which alone scrolls,
+ * media/claude-ask-room.css, in a narrow font on a page as wide as the editor area too). With the box scrolled down, each
  * way of going to another question puts the question, the box and every element around it up to the card back at their
  * top, the headers in view:
  *   a pick that goes on    Space on Alpha's first answer, the box at its end: Beta from its top, the focus on its
@@ -20,9 +21,13 @@
  * the page does in the same handler that scrolls the box; the theme and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
-const { ASK } = require('../helper/stand-in-turns/claude-ask-long');
+const { askOf } = require('../helper/stand-in-turns/claude-ask-long');
 const { pointerAway } = require('./pointer-away');
 
+/* Lines of filler in each question: the turn's own 60 leave the box less than 100px to scroll in the narrower type of
+   Windows on a page as wide as the editor area. */
+const LINES = 90;
+const ASK = askOf(LINES);
 const [ALPHA, BETA] = ASK.questions;
 const CARD = '.question.cc-ask.docked:not(.settled)';
 
@@ -101,7 +106,7 @@ async function run(t) {
     };
 
     await inTheme('Default Dark Modern', 'vscode-dark');
-    await c.send('[turn:claude-ask-long] Ask two long questions.');
+    await c.send(`[turn:claude-ask-long] lines=${LINES} Ask two long questions.`);
     const first = await shows(ALPHA);
     /* The card laid out for its view (claude-ask-room.js), before its questions' box is scrolled. */
     await until(() => c.f.evaluate((sel) => { const card = document.querySelector(sel); return !!card && card.hasAttribute('data-view-under'); }, CARD), 10000, 50);

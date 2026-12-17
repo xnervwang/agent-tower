@@ -1,0 +1,111 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A chat page laid out to a width for the window steps of test/vscode/chat/run.js, whatever the steps before it left
+ * beside the editor area.
+ *
+ *   sideBarAway   A step that opened a conversation in the secondary side bar and closed only the conversation leaves
+ *                 the side bar shown, a column of its own beside the editor area, about 300px of a window 1440px wide;
+ *                 the share of the editor area a step works out for its page then cannot give it the width the step is
+ *                 about. It closes the side bar while it is shown, once it is gone from the layout, and returns the
+ *                 function that shows it again as it was.
+ *   widthTo       The chat's group the share of the editor area that leaves page `f` `px` wide, an empty group beside
+ *                 it. First, with the layout as the step found it, it takes how much narrower the page's webview frame
+ *                 is than the editor group under it, the same in a window whatever the group's width. After each
+ *                 layout it waits for the layout to be done: the frame that much narrower than the group, which VS
+ *                 Code lays out as the command runs, and the page as wide as the frame; the share is worked out again
+ *                 from those widths only, never from a frame that has not followed its group yet or a width the page
+ *                 passes through. Returns the page's width at the end and the widths it was laid out to.
+ */
+const SIDE = '#workbench\\.parts\\.auxiliarybar';
+const EDITOR = '#workbench\\.parts\\.editor';
+/* How far the page may be from the width asked or from its webview's frame, and that frame from the width its group
+   leaves it. */
+const PAGE_SLACK = 1;
+const FRAME_SLACK = 0.5;
+
+/* Whether the secondary side bar takes room in the window. */
+const sideShown = (page) => page.evaluate((s) => { const a = document.querySelector(s); return !!a && !!a.offsetParent && a.getBoundingClientRect().width > 0; }, SIDE)
+  .catch(() => false);
+
+/* t: { page, call, until } */
+async function sideBarAway({ page, call, until }) {
+  if (!(await sideShown(page))) return async () => {};
+  await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;');
+  await until(async () => !(await sideShown(page)) || null, 10000, 100);
+  return async () => {
+    if (await sideShown(page)) return;
+    await call('await vscode.commands.executeCommand("workbench.action.toggleAuxiliaryBar"); return true;').catch(() => {});
+    await until(async () => (await sideShown(page)) || null, 10000, 100);
+  };
+}
+
+/* The window's element of the webview frame page `f` is in: the frame under the window's own. */
+async function frameElementOf(f) {
+  let top = f;
+  while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+  return top.parentFrame() ? top.frameElement() : null;
+}
+
+/* In the window: the width of the editor group whose box holds the middle of `box` ({ x, y, width, height }), or 0. */
+function groupWidthAt(box) {
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const g = [...document.querySelectorAll('#workbench\\.parts\\.editor .editor-group-container')].find((e) => {
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  });
+  return g ? g.getBoundingClientRect().width : 0;
+}
+
+/* Page `f`'s webview frame, the editor group under it and the page's own width, read once. */
+async function widthsOf({ page }, f) {
+  const el = await frameElementOf(f).catch(() => null);
+  const box = el ? await el.boundingBox().catch(() => null) : null;
+  if (!box || box.width <= 0) return null;
+  const group = await page.evaluate(groupWidthAt, box).catch(() => 0);
+  const w = await f.evaluate(() => innerWidth).catch(() => 0);
+  return group > 0 && w > 0 ? { frame: box.width, group, page: w } : null;
+}
+
+/* How much narrower page `f`'s webview frame is than its group, once the page is as wide as the frame; or null. */
+async function frameInset(t, f, ms = 10000) {
+  const x = await t.until(async () => { const r = await widthsOf(t, f); return r && Math.abs(r.page - r.frame) < PAGE_SLACK ? r : null; }, ms, 100);
+  return x ? x.group - x.frame : null;
+}
+
+/* Page `f`'s width once the layout under it is done, its frame `inset` narrower than its group; or 0 when it is not
+   within `ms`. */
+async function settledWidth(t, f, inset, ms = 10000) {
+  const x = await t.until(async () => {
+    const r = await widthsOf(t, f);
+    return r && Math.abs(r.group - inset - r.frame) <= FRAME_SLACK && Math.abs(r.page - r.frame) < PAGE_SLACK ? r : null;
+  }, ms, 100);
+  return x ? x.page : 0;
+}
+
+/* t: { page, call, until }; `most` the largest share the chat's group may take. */
+async function widthTo(t, f, px, { most = 0.9, tries = 5 } = {}) {
+  const { page, call } = t;
+  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
+  const bound = (s) => Math.min(most, Math.max(0.15, s));
+  let share = area > 0 ? bound(px / area) : 0.6;
+  let w = 0;
+  const tried = [];
+  const inset = await frameInset(t, f);
+  if (inset === null) return { width: 0, area, tried };
+  for (let i = 0; i < tries; i++) {
+    await layout(share);
+    w = await settledWidth(t, f, inset);
+    tried.push({ share: Math.round(share * 10000) / 10000, page: w });
+    if (!w || Math.abs(w - px) < PAGE_SLACK) break;
+    share = bound(share + (px - w) / (area || 1));
+  }
+  return { width: w, area, inset, tried };
+}
+
+module.exports = { sideBarAway, sideShown, widthTo, settledWidth };
