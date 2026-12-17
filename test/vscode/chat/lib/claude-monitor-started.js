@@ -120,7 +120,7 @@ async function run(t) {
     await f.locator('#log .tool[data-tool="Monitor"] .opens-said').last().click();
     const opened = await until(async () => ((await editorText()) || []).includes(want) || null, 15000, 200);
     const tabs = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => x.label);');
-    check(!!opened && (tabs || []).some((l) => /^Monitor output/.test(l)), 'a click on the words opens "Monitor output": the input as JSON, a blank line and what the program said', { tabs, editors: await editorText() });
+    check(!!opened && (tabs || []).some((l) => l.trim() === 'Monitor output'), 'a click on the words opens a tab labelled "Monitor output": the input as JSON, a blank line and what the program said', { tabs, editors: await editorText() });
     await call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => /^Monitor output/.test(x.label)); await vscode.window.tabGroups.close(tabs); return tabs.length;');
     await call('return vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup");');
     await pointerAway(page, f, until);

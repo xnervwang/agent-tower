@@ -2878,9 +2878,11 @@ ${files.scripts}
         const part = msg.part === 'output' ? 'output' : 'input';
         const text = item ? String((part === 'input' ? item.input : item.result) || '') : '';
         /* `whole`: the words of a started Monitor's line ask for the call's input and what the program said, wrapped,
-           as the Claude Code panel opens them (media/claude-monitor-started.js wholeText). */
+           in a tab labelled with its title alone, as the Claude Code panel opens them (media/claude-monitor-started.js
+           wholeText). */
         if (text && msg.whole === true && part === 'output') {
-          openContent(this.vscode, { title: `${item.name || 'Tool'} output`, text: monitorStarted.wholeText(item.input, item.result), wraps: true }).catch((err) => this.showError(err));
+          openContent(this.vscode, { title: `${item.name || 'Tool'} output`, text: monitorStarted.wholeText(item.input, item.result), wraps: true,
+            named: this.state.engine === 'claude' }).catch((err) => this.showError(err));
           break;
         }
         if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part}`, text, wraps: partWraps({ tool: item.name, part, text }) }).catch((err) => this.showError(err));

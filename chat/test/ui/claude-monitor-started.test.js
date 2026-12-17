@@ -202,7 +202,8 @@ test('chat.js draws the line on a Claude Code page, and its links follow the bac
   assert.ok(at('claude-monitor-started.css') > at('claude-call-parts.css') && at('claude-call-parts.css') >= 0);
 });
 
-test('the extension opens the whole text of a started Monitor in an editor, wrapped, titled as its output', () => {
+test('the extension opens the whole text of a started Monitor in an editor, wrapped, labelled as its output', () => {
   assert.match(PANEL, /const monitorStarted = require\('\.\.\/\.\.\/media\/claude-monitor-started\.js'\);/);
-  assert.match(PANEL, /if \(text && msg\.whole === true && part === 'output'\) \{\n\s*openContent\(this\.vscode, \{ title: `\$\{item\.name \|\| 'Tool'\} output`, text: monitorStarted\.wholeText\(item\.input, item\.result\), wraps: true \}\)/);
+  assert.match(PANEL, /if \(text && msg\.whole === true && part === 'output'\) \{\n\s*openContent\(this\.vscode, \{ title: `\$\{item\.name \|\| 'Tool'\} output`, text: monitorStarted\.wholeText\(item\.input, item\.result\), wraps: true,\n\s*named: this\.state\.engine === 'claude' \}\)/,
+    'in a tab labelled with its title alone on a Claude Code page');
 });
