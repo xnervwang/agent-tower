@@ -20,12 +20,21 @@
  * In Default High Contrast each failed command's box has the error ink for its edge, the line under its command
  * keeping its own colour. The error ink is compared with the colour the panel's own formula gives from the theme's
  * error colour, worked out in the page apart from the page's CSS (lib/claude-error-ink.js INK), a channel off by one
- * at most; heights within half a pixel of rows of the box's line height. Show more then shows the five lines whole, none held, the last still in
- * the error ink. The theme, the layout and the tab are put back as they were.
+ * at most; heights within half a pixel of rows of the box's line height. Show more then shows the five lines whole,
+ * none held, the last still in the error ink.
+ *
+ * Then an OpenCode and a Codex page, the same width, are drawn a turn whose commands fail, as the view model gives it
+ * (pages): on the OpenCode page, whose program ends a failed command's output with "Exit code: N", the five long lines
+ * are held and the missing file's words are in the error ink as on the Claude Code page, its box edged in that ink in
+ * Default High Contrast; the Codex page keeps its own box, the output's text as one run with nothing in the error ink.
+ * The theme, the layout and the tabs are put back as they were.
  */
+const path = require('path');
 const common = require('./t3-replies-common');
+const cx = require('./cx-timeline-rows');
 const { INK } = require('./claude-error-ink');
 const { FAILED } = require('../helper/stand-in-turns/claude-failed-out');
+const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
 
 /* The chat's page this wide, as the panel's page in a window 1100 pixels wide with the side bar beside it. */
 const WIDTH = 742;
@@ -234,6 +243,134 @@ async function run(t) {
     await api('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await c.close();
   }
+  await pages(t);
 }
 
-module.exports = { run, readFailed };
+/* The calls of the turn an OpenCode or a Codex page is drawn, each failing, as that agent's program reports them: the
+   missing file and the five long lines, the exit code at the output's end. */
+function failingCalls(engine) {
+  const out = (k) => `${call(k).lines.join('\n')}\nExit code${engine === 'opencode' ? ':' : ''} ${call(k).code}`;
+  if (engine === 'codex') {
+    return ['missing', 'rows'].map((k) => ({ key: k, name: 'shell', input: { command: `/bin/bash -lc '${call(k).command}'`, commandActions: [{ type: 'unknown', command: call(k).command }] },
+      out: out(k), isError: true }));
+  }
+  return ['missing', 'rows'].map((k) => ({ key: k, name: 'bash', input: { command: call(k).command, description: call(k).description }, out: out(k), isError: false }));
+}
+
+/* The turn each page is drawn, as the view model gives it for `engine`, its times just past. */
+function failingView(engine) {
+  const t0 = Date.now() - 30000;
+  const events = [{ type: 'ui.agent', engine }, { type: 'userMessage', text: 'Run the two commands.', at: t0 },
+    { type: 'turnStart', turnId: 'fo1', at: t0, effort: 'medium' }];
+  failingCalls(engine).forEach((c, i) => {
+    const id = `call_fo${i}`;
+    events.push({ type: 'toolCall', id, name: c.name, input: c.input, at: t0 + 2000 + i * 2000 });
+    events.push({ type: 'toolResult', id, content: c.out, isError: c.isError, at: t0 + 3000 + i * 2000 });
+  });
+  events.push({ type: 'text', delta: 'Both commands failed.', at: t0 + 8000 }, { type: 'turnEnd', turnId: 'fo1', reason: 'endTurn', at: t0 + 9000 });
+  return vm.toView(vm.reduceAll(events, vm.initialState(), t0 + 10000));
+}
+
+/* t: { page, call, check, shot, until, sleep, frameWith } */
+async function pages(t) {
+  const { page, call: api, check, shot, until, sleep, frameWith } = t;
+  const themeWas = await api('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => api('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  const chatTabs = () => api(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
+    .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));`).then((x) => x || [], () => []);
+  const closeChat = (id) => api('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => false);
+  const layout = (left) => api('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  const list = [
+    { engine: 'opencode', agent: 'OpenCode',
+      open: async () => {
+        const known = (await chatTabs()).map((x) => x.id);
+        await api('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+        const id = await until(async () => { const x = (await chatTabs()).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
+        return id ? { id, done: () => closeChat(id) } : null;
+      } },
+    { engine: 'codex', agent: 'Codex',
+      open: async () => {
+        const known = (await chatTabs()).map((x) => x.id);
+        const got = await cx.codexPage(t);
+        const id = ((await chatTabs()).find((x) => !known.includes(x.id)) || {}).id || '';
+        return got ? { id, done: async () => { if (id) await closeChat(id); await cx.dropStandIn(api); } } : null;
+      } },
+  ];
+  try {
+    for (const p of list) {
+      await api('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+      const opened = await p.open();
+      if (!check(!!opened && !!opened.id, `${p.agent}: a new conversation opens in a tab`, opened)) { if (opened) await opened.done(); continue; }
+      try {
+        /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it. */
+        let chat = null, vw = 0;
+        const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
+        for (let i = 0, left = area > 0 ? Math.min(0.9, Math.max(0.15, WIDTH / area)) : 0.6; i < 4; i++) {
+          await layout(left);
+          await sleep(800);
+          chat = await frameWith(page, `body[data-agent="${p.agent}"] #input`, 20000, opened.id);
+          vw = chat ? await chat.evaluate(() => innerWidth).catch(() => 0) : 0;
+          if (!vw || Math.abs(vw - WIDTH) <= 1) break;
+          left = Math.min(0.9, Math.max(0.15, left * WIDTH / vw));
+        }
+        if (!check(!!chat && Math.abs(vw - WIDTH) <= 2, `${p.agent}: the page is about ${WIDTH} pixels wide`, { vw })) continue;
+        await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), failingView(p.engine));
+        for (const [name, cls, kind] of [THEMES[0], THEMES[2]]) {
+          await theme(name);
+          if (p.engine === 'codex') {
+            /* The log's command rows, the boxes of this drawing in it, and the output boxes shown with their text. */
+            const readCodex = () => {
+              const outs = [...document.querySelectorAll('#log .tool-out pre')].filter((e) => e.getClientRects().length > 0);
+              return { classes: [...document.body.classList], rows: document.querySelectorAll('#log .tool').length,
+                drawn: document.querySelectorAll('#log .out-failed, #log .out-held, #log .out-fail, #log .out-error').length,
+                outs: outs.map((e) => ({ text: e.textContent.slice(0, 80), kids: e.children.length })) };
+            };
+            const x = await until(async () => { const r = await chat.evaluate(readCodex).catch(() => null); return r && r.classes.includes(cls) && r.rows >= 2 ? r : null; }, 20000, 200)
+              || await chat.evaluate(readCodex).catch(() => null);
+            check(!!x && x.classes.includes(cls) && x.rows >= 2 && x.drawn === 0 && x.outs.every((o) => o.kids === 0),
+              `${p.agent}, ${name}: the page keeps its own box, the output's text as one run, nothing in the error ink`, x);
+            if (kind === 'dark') {
+              await page.mouse.move(2, 450);
+              await shot('claude-failed-out-07-codex', { features: ['claude-failed-out'], part: common.EDITOR,
+                expect: `A Codex conversation in Dark 2026, its page about ${WIDTH} pixels wide, with the two failed commands as Codex's own page draws them; any output shown is plain text in the text colour. Not: any of it in red, lines cut short with "…", "Show more" under a box.` });
+            }
+            continue;
+          }
+          const v = await until(async () => {
+            const x = await chat.evaluate(readFailed, INK[kind]).catch(() => null);
+            const rows = x && x.boxes.find((b) => b.cmd.includes(call('rows').command));
+            return x && x.classes.includes(cls) && rows && rows.more ? x : null;
+          }, 20000, 200) || await chat.evaluate(readFailed, INK[kind]).catch(() => null);
+          const find = (k) => (v && v.boxes || []).find((b) => (b.cmd || '').includes(call(k).command)) || null;
+          const missing = find('missing');
+          const rows = find('rows');
+          if (!check(!!v && v.classes.includes(cls) && !!missing && !!rows, `${p.agent}, ${name}: the two failed commands' boxes are drawn`, v && v.boxes.map((b) => b.cmd))) continue;
+          {
+            const want = [6, 4, 4, 2, 4];
+            check(rows.held && rows.lines.length === 5 && rows.lines.every((l, i) => rowsHigh(l, want[i], rows.lh) && l.cut),
+              `${p.agent}, ${name}: the five long lines are held to ${want.join(', ')} rows, each cut short`, rows.lines.map((l) => [l.rows, l.clamp, l.cut]));
+            check(rows.lines[4].red.length === 1 && same(rows.lines[4].red[0].color, v.want) && rows.more === 'Show more' && rows.open,
+              `${p.agent}, ${name}: the "error:" line is in the error ink, Show more and Open in editor under the box`, { red: rows.lines[4].red, want: v.want, more: rows.more, open: rows.open });
+            check(!missing.held && missing.lines.length === 1 && missing.lines[0].red.length === 1 && missing.lines[0].red[0].text === 'No such file or directory' && same(missing.lines[0].red[0].color, v.want),
+              `${p.agent}, ${name}: the missing file's line is not held, "No such file or directory" in the error ink`, missing.lines);
+            check(!rows.lines.some((l) => /^Exit code/.test(l.text)) && !rows.exit, `${p.agent}, ${name}: the exit code at the output's end is not one of its lines`, rows.lines.map((l) => l.text.slice(0, 20)));
+            if (kind === 'hc') check(same(rows.edge, v.want) && same(missing.edge, v.want), `${p.agent}, ${name}: each failed command's box has the error ink for its edge`, { rows: rows.edge, missing: missing.edge, want: v.want });
+          }
+          if (kind === 'dark') {
+            await chat.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = 0; }).catch(() => {});
+            await page.mouse.move(2, 450);
+            await shot('claude-failed-out-06-opencode', { features: ['claude-failed-out'], part: common.EDITOR,
+              expect: `An OpenCode conversation in Dark 2026, its page about ${WIDTH} pixels wide. The row "bash List a missing path" with its exit code at the right: its box has "ls: cannot access missing-dir: " and then "No such file or directory" in red. Under it "bash Run the fail-rows script": "step one…" on six rows, "step two…" and "step three…" on four, "step four…" on two, "error: the build stopped…" on four rows in red, each ending in "…", "Show more" and "Open in editor" under them. Not: an "Exit code: 1" line in the box, the lines wrapping whole, red outside those words.` });
+          }
+        }
+      } finally {
+        await opened.done();
+      }
+    }
+  } finally {
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    await api('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+  }
+}
+
+module.exports = { run, pages, readFailed, failingView };
