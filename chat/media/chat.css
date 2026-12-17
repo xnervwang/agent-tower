@@ -364,6 +364,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   scrollbar-color: auto;
   container-type: inline-size;
 }
+/* The log takes the focus of a click on its empty room and of Tab (chat.js), with no ring, as the panels' list of
+   messages does. */
+#log:focus {
+  outline: none;
+}
 #log::-webkit-scrollbar {
   width: 10px;
 }
@@ -9179,8 +9184,8 @@ body .permission:not(.settled) .perm-actions button[data-decision]:hover {
   border-color: transparent;
   background: var(--at-fill-hover);
 }
-/* Claude Code's card lights the answer marked primary, which follows the focus (chat.js paintLit), the pointer over
-   it too; any other card its first. */
+/* Claude Code's and OpenCode's cards light the answer marked primary, which follows the focus (chat.js paintLit and
+   OpenCode's card's focusin), the pointer over it too; any other card its first. */
 body .permission:not(.settled) .perm-actions button.primary,
 body .permission:not(.settled) .perm-actions:not([data-lit]) > button[data-decision]:first-child,
 body .permission:not(.settled) .perm-actions[data-lit] > button.primary[data-decision] {

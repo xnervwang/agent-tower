@@ -2795,9 +2795,11 @@
       diffReviews.set(r.requestId, r);
       for (const x of nodes.values()) if (x.item && x.item.kind === 'permission' && x.item.requestId === r.requestId) fill(x, x.item);
     });
-    /* Before the message box sees it, as the panel's card takes Enter while the box is empty. */
+    /* Before the message box sees it, as the panel's card takes Enter while the box is empty; the focus on the log
+       counts as nowhere, as on the panel. */
     document.addEventListener('keydown', (e) => {
-      if (!RC.entersAnswer(e, { active: document.activeElement, box: input, body: document.body, listOpen: !!menu })) return;
+      const active = document.activeElement === log ? document.body : document.activeElement;
+      if (!RC.entersAnswer(e, { active, box: input, body: document.body, listOpen: !!menu })) return;
       const entry = openPermission();
       if (!entry || entry.approvalCard || entry.el.classList.contains('folded')) return;
       /* With the box for other words lit, a denial with its words, as on the panel (RC.enterDecision). */
@@ -6044,6 +6046,15 @@
             entry.lit = lit;
             paintLit(entry);
           });
+        } else if (AGENT === 'OpenCode') {
+          /* OpenCode's card lights the answer the focus moves to and keeps it lit once the focus leaves, as Claude
+             Code's panel does: the one Enter gives (answerFirst) and the focus goes back to (focusBack). */
+          entry.actions.dataset.lit = '';
+          entry.actions.addEventListener('focusin', (e) => {
+            const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button[data-decision]') : null;
+            if (!b || entry.choiceKey || !entry.decide.includes(b) || !entry.item || entry.item.decision) return;
+            for (const x of entry.decide) x.classList.toggle('primary', x === b);
+          });
         }
         entry.hint = el('div', 'prompt-hint', 'Press 1, 2 or 3 to answer · Esc stops the turn');
         entry.result = el('div', 'perm-result');
@@ -8135,30 +8146,6 @@
     const img = e.target && e.target.closest ? e.target.closest('.md img') : null;
     if (img && e.button === 0 && opensLarger(img)) e.preventDefault();
   });
-  /* A click on the log's empty room puts the focus back in the message box on a Claude Code or OpenCode page, as on the
-     Claude Code panel, so that typing and Esc go on there. It stays where it is after a selection, a double click, or a
-     click on words, a picture, a code block, or anything that acts on a click: a control, a link, or a row that opens
-     (those show the pointer, chat.css). */
-  const LOG_CONTROLS = 'a, button, input, textarea, select, label, summary, [role="button"], [role="link"], [role="menuitem"], [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], img, video, svg, canvas, pre, code, [tabindex]:not([tabindex="-1"])';
-  function onWords(x, y) {
-    const at = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
-    const node = at && at.startContainer;
-    if (!node || node.nodeType !== 3 || !node.textContent.trim()) return false;
-    const r = document.createRange();
-    r.selectNodeContents(node);
-    return [...r.getClientRects()].some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
-  }
-  log.addEventListener('click', (e) => {
-    if (e.button !== 0 || e.detail > 1 || e.defaultPrevented || form.inert || input.disabled) return;
-    const t = e.target;
-    if (!t || t.nodeType !== 1 || t.closest(LOG_CONTROLS)) return;
-    const sel = window.getSelection();
-    if (sel && !sel.isCollapsed && String(sel).trim()) return;
-    const cursor = getComputedStyle(t).cursor;
-    if (cursor !== 'auto' && cursor !== 'default') return;
-    if (onWords(e.clientX, e.clientY)) return;
-    input.focus({ preventScroll: true });
-  });
 
   function upsert(item) {
     /* A part that could not be drawn is drawn anew when it changes, as the Claude Code panel's new look draws a part
@@ -8778,9 +8765,17 @@
      or while the card has the box lit, which an empty one left for outside the card is not (RC.litOnLeaving), else on
      the answer the focus was last on, else on the one the card lights; on a question's card, on what the focus
      was last on there. Otherwise it puts it in the message box. Codex's panel puts it in the message box while nothing
-     waits and leaves nothing focused while a request waits, its approval taking the box's place; a press on the page
-     that brought the focus back leaves it where the press put it. Nothing moves while a dialog of the page's is open,
-     which keeps its own focus. */
+     waits and leaves nothing focused while a request waits, its approval taking the box's place; this page keeps the
+     box under the request, and gives it the focus back when the focus was last in it, as Claude Code's panel does. A
+     press on the page that brought the focus back leaves it where the press put it on Codex's page. Nothing moves
+     while a dialog of the page's is open, which keeps its own focus.
+     The log is the panels' list of messages: a region named for the session (Conversation on Codex's page) that a
+     click on its empty room, or Tab, gives the focus to, with no ring (chat.css). A press on it that brings the focus
+     back counts as nothing focused on a Claude Code or OpenCode page, as on Claude Code's panel, and keeps it there on
+     Codex's, as on Codex's panel. */
+  log.tabIndex = 0;
+  log.setAttribute('role', 'region');
+  log.setAttribute('aria-label', AGENT === 'Codex' ? 'Conversation' : `${AGENT} session`);
   const lastFocus = { place: '', el: null };
   let pressedAt = -1, leftAt = 0;
   document.addEventListener('focusin', (e) => {
@@ -8808,11 +8803,12 @@
   function focusBack() {
     if (!document.hasFocus()) return;
     const at = document.activeElement;
-    if (at && at !== document.body && at !== document.documentElement) return;
+    const pressed = pressedAt > leftAt;
+    if (at && at !== document.body && at !== document.documentElement && !(at === log && pressed && AGENT !== 'Codex')) return;
     if ([...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
     const waiting = waitingAsk();
     if (AGENT === 'Codex') {
-      if (!waiting && pressedAt < leftAt && canFocus(input)) input.focus();
+      if ((!waiting || lastFocus.place === 'box') && !pressed && canFocus(input)) input.focus();
       return;
     }
     const entry = waiting && lastFocus.place === 'card' ? (lastFocus.el && waitingAsk(lastFocus.el)) || waiting : null;
@@ -8832,6 +8828,17 @@
     }
     if (canFocus(input)) input.focus();
   }
+  /* A key that types a character, pressed with the focus on the log or nowhere while no request waits, types it in the
+     message box, as on Claude Code's panel: not a digit or a space, nor one held with Ctrl, Alt or Cmd, nor one a
+     handler before took (the , and . that step between your messages). Codex's panel leaves the focus where it is. */
+  window.addEventListener('keydown', (e) => {
+    if (AGENT === 'Codex' || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (typeof e.key !== 'string' || [...e.key].length !== 1 || /^[\s\d]$/.test(e.key)) return;
+    const at = document.activeElement;
+    if (at && at !== log && at !== document.body && at !== document.documentElement) return;
+    if (waitingAsk() || [...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn) || !canFocus(input)) return;
+    input.focus({ preventScroll: true });
+  });
   /* The user's message before (`dir` -1) or after (1) the one at the top of the log; before the first is the first,
      and after the last is the last, as both Plus extensions' , and . and rail arrows stop there, or the end when
      `toEnd`, as Claude Code's Next Prompt command scrolls there. The staged rows all come before those in the log, so
@@ -10818,9 +10825,11 @@
   /* Enter's answer to a request (P.enterAnswers): its first answer that can be pressed, the one its card has lit. */
   function answerFirst(entry) {
     /* Claude Code's card gives the answer it has lit (RC.highlighted), which follows the focus; with its box for
-       other words lit, Enter on the card gives nothing, as the panel's card has no answer of its own for that. */
+       other words lit, Enter on the card gives nothing, as the panel's card has no answer of its own for that.
+       OpenCode's gives the one it has lit too. */
     if (RC && NEW_LOOK && !entry.approvalCard && !entry.choiceKey && entry.lit === RC.REASON) return false;
-    const lit = RC && NEW_LOOK && !entry.approvalCard && !entry.choiceKey ? RC.highlighted(entry.decide) : null;
+    const lit = RC && NEW_LOOK && !entry.approvalCard && !entry.choiceKey ? RC.highlighted(entry.decide)
+      : AGENT === 'OpenCode' && !entry.approvalCard ? (entry.decide || []).find((b) => b.classList.contains('primary') && !b.hidden && !b.disabled) : null;
     if (lit) { answer(entry, lit.dataset.decision); return true; }
     const first = (entry.decide || []).find((b) => !b.hidden && !b.disabled);
     if (!first) return false;
@@ -10977,13 +10986,15 @@
       return;
     }
     /* Enter with the focus on a waiting request's card answers it with its first answer (P.enterAnswers); from the
-       empty message box the box's own Enter does it. */
+       empty message box the box's own Enter does it. With the focus on the log it answers the oldest request waiting,
+       as both panels do with the focus on their list of messages. */
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== input) {
-      const on = openPermission(document.activeElement);
-      if (on && P.enterAnswers(document.activeElement, input, on.el, !!menu) && answerFirst(on)) { e.preventDefault(); return; }
+      const at = document.activeElement;
+      const on = openPermission(at === log ? undefined : at);
+      if (on && (at === log ? !menu && !on.el.classList.contains('folded') : P.enterAnswers(at, input, on.el, !!menu)) && answerFirst(on)) { e.preventDefault(); return; }
     }
     /* Enter sends the answer picked on Claude Code's question card, as the card's line says once one is picked, while
-       the focus is on the card or nowhere in particular (not in a text box). */
+       the focus is on the card, on the log or nowhere in particular (not in a text box). */
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && (NEW_LOOK || AGENT === 'Codex')) {
       const at = document.activeElement;
       const ask = openPermission() ? null : dockedAsk();
@@ -10993,7 +11004,7 @@
       /* On a Claude Code page Enter on another of the card's buttons (a question's header, fold, cancel) is that
          button's own, as the panel leaves it to them: a header goes to its question rather than sending the answers. */
       const ownButton = AGENT !== 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && at !== ask.submit;
-      if (ask && !typing && !ownButton && (at === document.body || ask.el.contains(at)) && can) { e.preventDefault(); answerAsk(ask, true); return; }
+      if (ask && !typing && !ownButton && (at === document.body || at === log || ask.el.contains(at)) && can) { e.preventDefault(); answerAsk(ask, true); return; }
     }
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
       const entry = openPermission();
