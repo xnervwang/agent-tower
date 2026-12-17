@@ -5,17 +5,21 @@
 'use strict';
 /*
  * What a Claude Code subagent's `subagent` events carry besides its steps (src/engines/contract.js): `tokens`, what it
- * has used so far; `transcript`, the absolute path of its own transcript; and `model`, the model it runs on. mapper.js
+ * has used so far; `transcript`, the absolute path of its own transcript; `model`, the model it runs on; and
+ * `backgrounded`, whether its task runs in the background (true) or in the foreground (false), once the program says
+ * which, as Claude Code's panel writes "background" or "foreground" in its details. mapper.js
  * learns them from the program's messages (createSubagentData()), history.js from the transcripts (tokensOf(),
  * modelOf()), and both put them on the events with decorate().
  *
  * The program's messages (2.1.346):
- *   task_started       { task_id, tool_use_id, task_type: 'local_agent', … }: the task id is the subagent's agent id,
- *                      and its transcript is <session>/subagents/agent-<agent id>.jsonl beside the conversation's own
- *                      <session>.jsonl (subagentFile()), written from the moment it starts.
+ *   task_started       { task_id, tool_use_id, task_type: 'local_agent', is_backgrounded, … }: the task id is the
+ *                      subagent's agent id, and its transcript is <session>/subagents/agent-<agent id>.jsonl beside
+ *                      the conversation's own <session>.jsonl (subagentFile()), written from the moment it starts.
+ *   task_updated       { task_id, patch: { is_backgrounded: true } } once the program moves it to the background.
  *   task_progress      { task_id, tool_use_id, usage: { total_tokens, tool_uses, duration_ms }, last_tool_name }, after
  *                      each of its tool calls; the task_notification of its end has the same usage.
- *   tool_use_result    of its Agent call: { agentId, resolvedModel }, and totalTokens once one in the foreground ended.
+ *   tool_use_result    of its Agent call: { agentId, resolvedModel }, and totalTokens once one in the foreground ended;
+ *                      { status: 'async_launched' } for one started in the background.
  *   assistant messages of its own (parent_tool_use_id its call) name the model that answered in message.model.
  * Its call's input may name a model too, the alias it asked for ("haiku").
  *
@@ -60,8 +64,8 @@ function subagentFile(file, agentId) {
   return path.join(f.slice(0, -'.jsonl'.length), 'subagents', `agent-${agentId}.jsonl`);
 }
 
-/* What is known of one subagent, { tokens, transcript, model, resolved, asked, startedAt }, as the fields its events
-   carry. */
+/* What is known of one subagent, { tokens, transcript, model, resolved, asked, startedAt, backgrounded }, as the fields
+   its events carry. */
 function fieldsOf(s) {
   const out = {};
   if (!s) return out;
@@ -70,6 +74,7 @@ function fieldsOf(s) {
   if (s.transcript) out.transcript = s.transcript;
   const model = s.model || s.resolved || s.asked;
   if (model) out.model = model;
+  if (typeof s.backgrounded === 'boolean') out.backgrounded = s.backgrounded;
   return out;
 }
 
@@ -87,8 +92,9 @@ function decorate(events, of, at = 0) {
 
 /*
  * The subagents of a running conversation, by the id of the call that started each. see(msg, at) takes in one of the
- * program's messages, sent at `at`, and gives the ids of the calls whose subagent's tokens or transcript it changed, which their
- * events show as they change; its model goes with its next event. fields(id) gives what its events carry.
+ * program's messages, sent at `at`, and gives the ids of the calls whose subagent's tokens or transcript it changed, or
+ * that it moved to the background, which their
+ * events show as they change; its model, and where its task started, go with its next event. fields(id) gives what its events carry.
  * `transcript()` gives the conversation's own transcript, '' while it is not known; the subagent's is looked for again
  * at its next message until it is.
  */
@@ -101,7 +107,7 @@ function createSubagentData({ transcript = () => '' } = {}) {
   };
   const add = (id, asked, at) => {
     if (subs.has(id)) return;
-    subs.set(id, { agentId: '', transcript: '', tokens: 0, model: '', resolved: '', asked, startedAt: count(at) });
+    subs.set(id, { agentId: '', transcript: '', tokens: 0, model: '', resolved: '', asked, startedAt: count(at), backgrounded: undefined });
     if (subs.size > MAX_KEPT) subs.delete(subs.keys().next().value);
   };
   const shown = (s) => `${s.tokens}\n${s.transcript}`;
@@ -133,7 +139,16 @@ function createSubagentData({ transcript = () => '' } = {}) {
       if (msg.type === 'system') {
         const id = str(msg.tool_use_id);
         const s = msg.subtype;
-        if (s === 'task_started' && msg.task_type === 'local_agent') return change(id, (x) => named(x, str(msg.task_id)));
+        if (s === 'task_started' && msg.task_type === 'local_agent') {
+          return change(id, (x) => { named(x, str(msg.task_id)); if (typeof msg.is_backgrounded === 'boolean') x.backgrounded = msg.is_backgrounded || x.backgrounded === true; });
+        }
+        /* The program moved a subagent of the foreground to the background: its events show it at once. */
+        if (s === 'task_updated' && msg.patch && typeof msg.patch === 'object' && msg.patch.is_backgrounded === true) {
+          const found = [...subs].find(([, x]) => x.agentId && x.agentId === str(msg.task_id));
+          if (!found || found[1].backgrounded === true) return [];
+          found[1].backgrounded = true;
+          return [found[0]];
+        }
         if (s === 'task_progress' || s === 'task_notification') return change(id, (x) => counted(x, msg.usage && msg.usage.total_tokens));
         return [];
       }
@@ -145,6 +160,7 @@ function createSubagentData({ transcript = () => '' } = {}) {
           named(x, str(r.agentId));
           counted(x, r.totalTokens);
           if (str(r.resolvedModel)) x.resolved = str(r.resolvedModel);
+          if (r.status === 'async_launched' || r.isAsync === true) x.backgrounded = true;
         });
       }
       return [];

@@ -920,8 +920,10 @@
  *                    ended. Codex's `status` is also 'interrupted' or 'unavailable' (one Codex cannot find), each an end,
  *                    and one with `sent: true` and no status is a message the conversation sent the subagent (to the
  *                    parent when `title` is ''), which leaves its state as it was. Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
- *                    path of its own transcript, `model`, the model it runs on, `startedAt`, when its call was made, and
- *                    `at`, when the message the event comes from was written, live and replayed.
+ *                    path of its own transcript, `model`, the model it runs on, `backgrounded`, whether its task runs in
+ *                    the background (true) or the foreground (false) once the program says which, live only,
+ *                    `startedAt`, when its call was made, and `at`, when the message the event comes from was written,
+ *                    live and replayed.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
  *                    says how it was answered. Its `schema` is a JSON Schema object whose properties are strings,
  *                    enums, arrays of enums, numbers, integers or booleans. A string may offer its answers as `oneOf`,
@@ -1056,7 +1058,7 @@
  *     trigger?: 'manual' | 'auto', preTokens?: number, postTokens?: number, at?: number } |
  *   { type: 'context', window: number, autoCompactAt: number, model?: string, modelId: string } |
  *   { type: 'subagent', childId: string, title: string, status?: 'running' | 'done' | 'stopped' | 'failed' | 'interrupted' | 'unavailable', sent?: true, toolId?: string, error?: string, event?: AgentEvent, noLine?: true,
- *     tokens?: number, transcript?: string, model?: string, startedAt?: number, at?: number } |
+ *     tokens?: number, transcript?: string, model?: string, backgrounded?: boolean, startedAt?: number, at?: number } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,
  *     subagent?: { childId: string, title: string }, outcome?: 'completed' | 'failed' | 'stopped' | 'done' | 'died' | 'ended' } |
  *   { type: 'runningInTurn', count: number, at: number } |

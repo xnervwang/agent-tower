@@ -138,3 +138,31 @@ test('the page loads the file before chat.js and its sheet after the ones whose 
   assert.ok(at('claude-map-look.js') > at('claude-map-states.js') && at('claude-map-look.js') < at('kit.js'));
   for (const sheet of ['chat.css', 'agent-map-detail.css', 'claude-map-states.css', 'claude-look.css']) assert.ok(at('claude-map-look.css') > at(sheet), sheet);
 });
+
+test("a subagent's details say background or foreground as the engine says where its task runs, kept once it ended", async () => {
+  const { mapOf } = require('../../src/host/agent-map');
+  const { createSessionManager } = require('../../src/host/session-manager');
+  const listeners = new Set();
+  /* A Claude Code conversation, which keeps every subagent that ended (session-manager.js keepsEveryEnd()). */
+  const conv = { engine: 'claude', on(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; }, send: () => Promise.resolve(), abort() {}, dispose() {} };
+  const fire = (ev) => { for (const fn of [...listeners]) fn(ev); };
+  const manager = createSessionManager({ makeConversation: async () => conv, info: async (id) => ({ id, cwd: '/w', status: 'idle' }), isLooking: () => false, now: () => 5000 });
+  await manager.open('s9');
+  const place = () => mapOf(manager.snapshot('s9'), [], { signals: false, engine: false }).subagents.map((s) => [s.title, s.ended === true, s.backgrounded]);
+  fire({ type: 'subagent', childId: 'toolu_f', title: 'fg worker', status: 'running', toolId: 'toolu_f', at: 110 });
+  assert.deepEqual(place(), [['fg worker', false, undefined]], 'nothing said yet');
+  fire({ type: 'subagent', childId: 'toolu_f', title: 'fg worker', status: 'running', toolId: 'toolu_f', backgrounded: false, at: 120 });
+  assert.deepEqual(place(), [['fg worker', false, false]], 'in the foreground');
+  fire({ type: 'subagent', childId: 'toolu_f', title: 'fg worker', status: 'running', toolId: 'toolu_f', tokens: 900, at: 125 });
+  assert.deepEqual(place(), [['fg worker', false, false]], 'a later event that says nothing of it keeps it');
+  fire({ type: 'subagent', childId: 'toolu_f', title: 'fg worker', status: 'running', toolId: 'toolu_f', backgrounded: true, at: 130 });
+  assert.deepEqual(place(), [['fg worker', false, true]], 'moved to the background');
+  fire({ type: 'subagent', childId: 'toolu_f', title: 'fg worker', status: 'done', toolId: 'toolu_f', at: 140 });
+  assert.deepEqual(place(), [['fg worker', true, true]], 'kept once it ended');
+  fire({ type: 'subagent', childId: 'toolu_r', title: 'bg reporter', status: 'running', toolId: 'toolu_r', backgrounded: true, at: 150 });
+  fire({ type: 'subagent', childId: 'toolu_r', title: 'bg reporter', status: 'done', toolId: 'toolu_r', summary: 'REPORT', at: 160 });
+  assert.deepEqual(place().find((x) => x[0] === 'bg reporter'), ['bg reporter', true, true], 'one that ended with a report keeps it too');
+  manager.dispose && manager.dispose();
+  assert.match(CHAT, /const place = e\.backgrounded === true \? 'background' : e\.backgrounded === false \? 'foreground' : inputField\(item, 'run_in_background'\) === true \? 'background' : '';/,
+    'the details write it, or background where the call asked for it and the engine said nothing');
+});

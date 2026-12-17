@@ -10823,10 +10823,11 @@
       e.startMs > 0 ? seconds((e.ended && e.endMs > e.startMs ? e.endMs : hostNow()) - e.startMs) : '', C.tokenText(e)].filter(Boolean);
     out.push(tickedMeta(state));
     const type = inputField(item, 'subagent_type');
-    /* Its kind but for the default ones, the model it runs on where the engine names it, and whether it runs in the
-       background: "Sonnet 5.5 · background", as the Claude Code panel's. */
-    const kind = [typeof type === 'string' && !SUB_DEFAULT_KINDS.includes(type) ? type : '', e.model ? P.modelLabel(e.model) : '',
-      inputField(item, 'run_in_background') === true ? 'background' : ''].filter(Boolean);
+    /* Its kind but for the default ones, the model it runs on where the engine names it, and whether its task runs in the
+       background or the foreground once the engine says (`backgrounded`), else background where its call asked for it:
+       "Sonnet 5.5 · background", as the Claude Code panel's. */
+    const place = e.backgrounded === true ? 'background' : e.backgrounded === false ? 'foreground' : inputField(item, 'run_in_background') === true ? 'background' : '';
+    const kind = [typeof type === 'string' && !SUB_DEFAULT_KINDS.includes(type) ? type : '', e.model ? P.modelLabel(e.model) : '', place].filter(Boolean);
     if (kind.length) {
       const meta = el('span', 'map-meta');
       metaParts(meta, kind);
