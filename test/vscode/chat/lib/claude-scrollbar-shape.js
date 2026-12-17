@@ -34,23 +34,31 @@ const SP = require('./screen-px');
 let PX = 1;
 const near = (a, b) => SP.near(a, b, PX, 0.5);
 /* The part `box` (page pixels) of the window's picture `all`, which has the window's screen pixels from its top left: the
-   screen pixels the box touches. */
-function cutOut(all, box) {
-  const x0 = Math.max(0, Math.floor(box.x / PX)), y0 = Math.max(0, Math.floor(box.y / PX));
-  const w = Math.max(1, Math.min(all.width - x0, Math.ceil((box.x + box.width) / PX) - x0)), h = Math.max(1, Math.min(all.height - y0, Math.ceil((box.y + box.height) / PX) - y0));
+   screen pixels the box touches, `px` page pixels each (PX by default). */
+function cutOut(all, box, px = PX) {
+  const x0 = Math.max(0, Math.floor(box.x / px)), y0 = Math.max(0, Math.floor(box.y / px));
+  const w = Math.max(1, Math.min(all.width - x0, Math.ceil((box.x + box.width) / px) - x0)), h = Math.max(1, Math.min(all.height - y0, Math.ceil((box.y + box.height) / px) - y0));
   const data = Buffer.alloc(w * h * 4);
   for (let y = 0; y < h; y++) { const from = ((y0 + y) * all.width + x0) * 4; all.data.copy(data, y * w * 4, from, from + w * 4); }
   return { width: w, height: h, data };
 }
 
-/* In the page: the log scrolled to its top or its end, once two frames are drawn and it stays there. */
+/* In the page: the log scrolled to its top or its end, once two frames are drawn and it stays there. Its heights come
+   back in whole page pixels and a zoomed-out window scrolls by whole screen pixels, so there its end is up to a screen
+   pixel further off. */
 function logTo(end) {
   const log = document.getElementById('log');
   log.scrollTop = end ? log.scrollHeight : 0;
   return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
     const want = end ? log.scrollHeight - log.clientHeight : 0;
-    done(Math.abs(log.scrollTop - want) <= 1);
+    const px = 1 / window.devicePixelRatio;
+    done(Math.abs(log.scrollTop - want) <= 1 + (px > 1 ? px : 0));
   })));
+}
+/* In the page: how far the log is scrolled and how far it can be. */
+function logAt() {
+  const log = document.getElementById('log');
+  return { top: log.scrollTop, end: log.scrollHeight - log.clientHeight, ratio: window.devicePixelRatio };
 }
 /* In the page: the log's lane as its width less what its content gets, and the --sb the page put on the body. */
 function lane() {
@@ -147,7 +155,7 @@ async function run(t) {
       const atEnd = long && !!(await until(async () => (await f.evaluate(logTo, true)) || null, 15000, 100));
       const end = atEnd ? await thumbOf(LOG) : null;
       check(!!end && end.found && near(end.bottom, PANEL.log.bottom) && near(end.width, PANEL.log.width),
-        `(${name}) at the log's end its thumb stops ${PANEL.log.bottom}px over the log's bottom, as the panel's`, end);
+        `(${name}) at the log's end its thumb stops ${PANEL.log.bottom}px over the log's bottom, as the panel's`, end || { atEnd, scrolled: await f.evaluate(logAt) });
       await f.evaluate(C.longLog, false);
 
       // The model popup's list's bar.
@@ -192,4 +200,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, PANEL };
+module.exports = { run, PANEL, cutOut };
