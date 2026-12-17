@@ -3576,18 +3576,12 @@ ${files.scripts}
   }
 
   /* Open in editor over a Claude Code request card's cut lines: `text`, the call's own change, in a read-only editor
-     titled Proposed change, in the group beside the conversation that its change's diff opens in, as the Claude Code
-     panel opens it in VS Code (open-content.js). */
+     titled Proposed change beside the conversation, whose group the click on its page made the active one, where its
+     change's diff is, as the Claude Code panel opens it in VS Code (open-content.js). */
   async openProposedChange(text) {
-    const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
-    let column = beside;
-    if (this.picksGroups()) {
-      const at = diffGroup.toolDiffColumn(this.vscode, this.chatTab(), null,
-        { ...this.groupOptions(), isRequestDiff: (t) => isOurDiffTab(this.vscode, t, { request: true }) });
-      column = at.column !== undefined ? at.column : at.inPage ? beside : undefined;
-    }
     if (this.disposed) return;
-    await openContent(this.vscode, { title: 'Proposed change', text, named: this.state.engine === 'claude', column });
+    const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
+    await openContent(this.vscode, { title: 'Proposed change', text, named: this.state.engine === 'claude', column: beside });
   }
 
   /* Open in editor on a write's row that shows its whole text (media/claude-write-open.js): that text in an editor tab

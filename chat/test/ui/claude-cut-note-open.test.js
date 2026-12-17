@@ -66,8 +66,8 @@ test('the host opens it titled Proposed change, read-only, in the group beside t
   const m = HOST.indexOf('  async openProposedChange(text) {');
   assert.ok(m > 0);
   const body = HOST.slice(m, HOST.indexOf('\n  }\n', m));
-  assert.match(body, /diffGroup\.toolDiffColumn\(this\.vscode, this\.chatTab\(\), null,/, 'the group a diff beside the chat opens in');
-  assert.match(body, /openContent\(this\.vscode, \{ title: 'Proposed change', text, named: this\.state\.engine === 'claude', column \}\)/);
+  assert.match(body, /openContent\(this\.vscode, \{ title: 'Proposed change', text, named: this\.state\.engine === 'claude', column: beside \}\)/,
+    'beside the conversation, whose group is the active one once its page is clicked');
   const shown = [];
   const docs = new Map();
   const vscode = {
