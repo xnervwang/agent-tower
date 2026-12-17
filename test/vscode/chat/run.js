@@ -1905,9 +1905,11 @@ async function main() {
               const hcRings = looks.filter((l) => /High Contrast/.test(l.theme)).map((l) => ({ theme: l.theme, ...l.ring,
                 arcOnTrack: ratioOf(l.ring.fill, l.ring.track), arcOnPage: ratioOf(l.ring.fill, l.ring.page), trackOnPage: ratioOf(l.ring.track, l.ring.page) }));
               /* As the Claude Code panel's new look draws it in high contrast: the track the contrast border, the arc the
-                 panel's working mark, which an OpenCode page draws in the theme's accent, the colour of the focused box's edge. */
-              check(hcRings.length === 2 && hcRings.every((r) => r.fill === r.accent && r.track === r.border && r.arcOnPage >= 3),
-                'in the high contrast themes the context ring\'s arc is in the theme\'s accent and its track in the contrast border colour, the arc clear on the page', hcRings);
+                 panel's working mark, which an OpenCode page draws in OpenCode's blue (#5aa9ff, #3f94ed in a light one), as a
+                 Claude Code page draws Claude's orange. */
+              const ocBlue = { 'Default High Contrast': 'rgb(90, 169, 255)', 'Default High Contrast Light': 'rgb(63, 148, 237)' };
+              check(hcRings.length === 2 && hcRings.every((r) => r.fill === ocBlue[r.theme] && r.track === r.border && r.arcOnPage >= 3),
+                'in the high contrast themes the context ring\'s arc is in OpenCode\'s blue and its track in the contrast border colour, the arc clear on the page', hcRings);
               const light = looks.find((l) => l.theme === 'Default Light Modern');
               check(!!light && light.colours.waitingVsDiscussing >= 10, 'in the light theme the waiting and the discussing bubbles have clearly different tints', light && light.colours);
               check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background) && l.entry.contrast >= 4.5),
@@ -2373,12 +2375,13 @@ async function main() {
                 above: !!r && !!card && !!(r.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING),
                 rest: r ? [r.querySelector('.tool-summary'), r.querySelector('.tool-state'), r.querySelector('.tool-body')].filter(seen).length : -1,
                 dot: r ? getComputedStyle(r, '::before').backgroundColor : '', replyDot: reply ? getComputedStyle(reply, '::before').backgroundColor : '',
+                mark: r ? (() => { const d = document.createElement('div'); d.style.background = 'var(--cc-waiting-mark)'; r.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })() : '',
                 submit: submit ? Math.round(submit.getBoundingClientRect().width) : 0, other: other ? Math.round(other.getBoundingClientRect().width) : 0,
                 idle: !!submit && submit.classList.contains('idle') };
             });
             check(askingRow.rows === 1 && askingRow.name === 'Question' && /\d\d:\d\d:\d\d/.test(askingRow.time) && askingRow.above && askingRow.rest === 0
-              && !!askingRow.dot && askingRow.dot === askingRow.replyDot && askingRow.idle && askingRow.submit > 0 && askingRow.submit < askingRow.other / 3,
-            'while the question waits, the log keeps one row for it, its time and "Question" with a grey dot, above the question box; Submit is a button, not a row as wide as the own-answer box', askingRow);
+              && !!askingRow.dot && !!askingRow.mark && askingRow.dot === askingRow.mark && askingRow.dot !== askingRow.replyDot && askingRow.idle && askingRow.submit > 0 && askingRow.submit < askingRow.other / 3,
+            'while the question waits, the log keeps one row for it, its time and "Question" with the blue dot the Claude Code panel\'s new look gives a call that needs input, above the question box; Submit is a button, not a row as wide as the own-answer box', askingRow);
             const askingGap = await logGap();
             check(askingGap < 2, 'while the question waits, the log stays at its end', { askingGap });
             await shot('12-question', { features: ['question form', 'question row in the log'],
@@ -3936,6 +3939,7 @@ async function main() {
     if (!real && step('cx-tl-requests')) await require('./lib/cx-timeline-rows').requests({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('claude-quiet-closed')) await require('./lib/claude-quiet-closed').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
+    if (!real && step('claude-stopped-timers')) await require('./lib/claude-stopped-timers').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
     if (!real && step('host-autostop')) {
       /* A window of its own for lib/host-autostop.js, which quits it and opens it again on the same folders: a home, a
          chat home and a Codex home of its own, so that its conversation host and its Claude Code folder are its own, its
@@ -4562,6 +4566,10 @@ async function main() {
        its tabs are closed, found by a path whose drive letter can differ in case from the tab's, on the stand-in claude
        program (lib/claude-step-leftovers.js). */
     if (!real && step('claude-step-leftovers')) await require('./lib/claude-step-leftovers').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The editor in front that is not a text editor of a file on disk: an image in the image preview, a notebook and an
+       untitled document, each the open file as in the Claude Code panel, its pill lit under the box and the message
+       going with the engine's <ide_opened_file> naming it, on the stand-in claude program (lib/claude-open-file-kinds.js). */
+    if (!real && step('claude-open-file-kinds')) await require('./lib/claude-open-file-kinds').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The cost on a Claude Code page's Edit and Write rows: the count the program gives once each call is allowed, as
        Claude Code Plus writes it on the line over the call, none on a Read's, the turn's on the reply's; the line wrapped
        between its figures 346 and 393 pixels wide, in a dark, a light and a high contrast theme, on the stand-in claude
@@ -4920,6 +4928,9 @@ async function main() {
        the empty box with the caret at the end of the message brought back, and Ctrl+N in the side bar's page starting a
        new conversation there while a chat tab's opens a tab, on the stand-in claude program (lib/claude-h3-composer.js). */
     if (!real && step('claude-h3-composer')) await require('./lib/claude-h3-composer').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* Ctrl+N with a Claude Code tab in front and the keyboard in the Explorer, then in the bottom panel's Output,
+       opening a new chat tab and no Untitled editor, on the stand-in claude program (lib/new-from-page-focus.js). */
+    if (!real && step('new-from-page-focus')) await require('./lib/new-from-page-focus').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A long command output folded between its first 3 and last 5 lines, and a change's long lines cut to 500
        characters with the words after them counted from the line's own length, as the Claude Code panel's new look
        does, in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-long-folds.js). */
@@ -5168,6 +5179,70 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* The box over a Claude Code page's log once the program quits with exit code 1 having written words to its error
+       output: an ordinary error, its output open, as the Claude Code panel tells of it (lib/claude-exit-stderr.js). */
+    if (!real && step('claude-exit-stderr')) await require('./lib/claude-exit-stderr').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A copy of words holding no-break spaces on a Claude Code page takes plain spaces (lib/claude-copy-nbsp.js). */
+    if (!real && step('claude-copy-nbsp')) await require('./lib/claude-copy-nbsp').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code page whose system scroll bars change between floating and taking room reports no ResizeObserver loop
+       error, its body's data-standing-bars and the log's lane following the change, on the stand-in claude program
+       (lib/claude-bars-flip.js). */
+    if (!real && step('claude-bars-flip')) await require('./lib/claude-bars-flip').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The box over a Codex conversation's context ring once the work plan is in its context: the work plan's line under
+       Total; the information box keeps its six rows (lib/cx-planhover.js). */
+    if (!real && step('cx-planhover')) await require('./lib/cx-planhover').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A temporary Codex conversation renamed from its tab's menu and its header's Chat actions once its first message is
+       sent, and not before; its name kept without the hourglass, on the stand-in app-server (lib/cx-cxtemprename.js). */
+    if (!real && step('cx-cxtemprename')) await require('./lib/cx-cxtemprename').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* A Codex page hides a quiet reply ("-", [[quiet]], [[quiet]] after a command) with its figures and the command's
+       row, as the other pages do; a sub-agent's card on the agent map has a hover text that says the time its second
+       line says as that line ticks, on a Codex, a Claude Code and an OpenCode page (lib/cx-mapquiet.js). */
+    if (!real && step('cx-mapquiet')) await require('./lib/cx-mapquiet').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Open config.toml in the Codex Settings tab of a conversation whose group is locked: config.toml opens as one more
+       tab of that group, as Codex's settings page opens it in its own group, with no new group beside it
+       (lib/cx-configopen.js). */
+    if (!real && step('cx-configopen')) await require('./lib/cx-configopen').run({ page, call, check, shot, until, sleep, frameWith });
+    /* An OpenCode conversation's own row in its Agent map takes its tab's dot: ringed while only a command it left in
+       the background runs, red while its subagent's request waits on you (lib/opencode-map-me-dot.js). */
+    if (!real && step('opencode-map-me-dot')) await require('./lib/opencode-map-me-dot').run({ page, call, ext, check, shot, until });
+    /* A Codex conversation signed in with ChatGPT on the free plan has Upgrade for higher limits in its Settings menu,
+       which asks VS Code to open ChatGPT's pricing page; on the Plus plan it has none (lib/cx-upgrade.js). */
+    if (!real && step('cx-upgrade')) await require('./lib/cx-upgrade').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex conversation started in a window of its own whose conversations run in the conversation host, answered,
+       its tab closed while the host keeps it and opened again with no message sent, from its id and with Reopen Closed
+       Conversation: its last activity stays that of its last reply, on the stand-in app-server (lib/cx-hostreopen.js). A
+       home, a chat home and a Codex home of its own, as for cx-standbysign, so that its host is its own. The same in a
+       window that runs its conversations itself (cx-hostreopen-off). */
+    const hostReopen = async (hrStep, inHost, hr) => {
+      const q = { exts: path.join(root, `exts-${hrStep}`), user: path.join(root, `user-${hrStep}`), folder: p.folder, control: path.join(root, `ctl-${hrStep}`) };
+      const homeH = path.join(root, `home-${hrStep}`);
+      const homes = cleanEnv(homeH, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, `agent-home-${hrStep}`), CODEX_HOME: path.join(root, `codex-home-${hrStep}`),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const log = path.join(root, `${hrStep}-codex.jsonl`);
+      const ownWindow = async () => {
+        for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+        const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+        if (r.status !== 0) throw new Error(`installing ${vsix} for the ${hrStep} window failed: ${r.out}`);
+        writeSettings(q.user, hr.settings(log, inHost));
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-${hrStep}-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await hr.run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeH, inHost });
+    };
+    if (!real && step('cx-hostreopen')) await hostReopen('cx-hostreopen', true, require('./lib/cx-hostreopen'));
+    if (!real && step('cx-hostreopen-off')) await hostReopen('cx-hostreopen-off', false, require('./lib/cx-hostreopen'));
+    /* A Codex conversation Codex took in from a transcript and has not opened since: its time under a new Codex page's
+       Recent sessions, on its session list row and in that row's hover is when its last turn ended (lib/cx-rowtime.js). */
+    if (!real && step('cx-rowtime')) await require('./lib/cx-rowtime').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Codex conversation's code blocks, whose copy buttons copy the code with no line break at its end, and Persistent
+       mode from "/persist" with a model that takes the persistent effort, on the stand-in app-server (lib/cx-judge.js). */
+    if (!real && step('cx-judge')) await require('./lib/cx-judge').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex conversation the terminal interface opens after Stop Background Conversations is marked open there (lib/cx-elsewhere-idle.js). */
+    if (!real && step('cx-elsewhere-idle')) await require('./lib/cx-elsewhere-idle').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     /* A durable prompt a Claude Code conversation scheduled, still on the Agent map after a window reload that starts its
        program again with no turn, in a dark and a light theme, on the stand-in claude program (lib/claude-durable-reload.js). */
     if (!real && step('claude-durable-reload')) await require('./lib/claude-durable-reload').run({ page, call, ext, check, shot, until, reload: w.reload, folder: p.folder, root });

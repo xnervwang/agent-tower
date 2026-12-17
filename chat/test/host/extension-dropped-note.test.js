@@ -62,7 +62,9 @@ const record = (tabs) => {
 test('the words after reopening dropped tabs are given the agent of each tab, from the record', async () => {
   record([{ sessionId: CX1, title: 'Port the parser', viewColumn: 1, engine: 'codex' }, { sessionId: CX2, title: 'Fix the lexer', viewColumn: 1, engine: 'codex', active: true }]);
   const opened = [];
+  /* The tab in front opens with vscode.openWith, the one behind it with _workbench.openWith, as VS Code restores it. */
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri.path.split('/')[1]); };
+  control.state.handlers['_workbench.openWith'] = (uri) => { opened.push(uri.path.split('/')[1]); };
   extension.activate(context);
   const note = await until(() => notes.find(([t]) => t.startsWith('{')));
   assert.deepStrictEqual(opened.sort(), [CX1, CX2].sort(), 'both tabs are opened again');
@@ -71,6 +73,7 @@ test('the words after reopening dropped tabs are given the agent of each tab, fr
 
   notes.length = 0;
   control.state.handlers['vscode.openWith'] = () => {};
+  control.state.handlers['_workbench.openWith'] = () => {};
   record([{ sessionId: CX1, title: 'Port the parser', viewColumn: 1, engine: 'codex' }, { sessionId: OC, title: 'Docs', viewColumn: 1 }]);
   extension.activate(context);
   const mixed = await until(() => notes.find(([t]) => t.startsWith('{')));

@@ -171,5 +171,7 @@ test('a conversation asks for a model before its first message while its history
     'its options, its model and its title are no turn');
   assert.strictEqual(hadTurn([{ type: 'turnStart', turnId: 't1', at: 1 }]), true);
   assert.strictEqual(hadTurn([{ type: 'userMessage', text: 'hi', at: 1 }]), true);
-  assert.ok(index.includes("needsChoice: (inner.engine || 'opencode') === 'opencode' && !named() && !hadTurn(events),"), 'the chat host asks by it');
+  assert.ok(index.includes("needsChoice: (inner.engine || 'opencode') === 'opencode' && !(named() && engineOfModel(named()) === 'opencode') && !hadTurn(events),"),
+    'the chat host asks by it, also when the model setting names another agent\'s model');
+  assert.ok(index.includes("choose: () => models.pick(undefined, { agent: 'opencode' }),"), "and its picker lists OpenCode's models alone");
 });

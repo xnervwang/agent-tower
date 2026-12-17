@@ -24,6 +24,38 @@ const SETTINGS = 'agentTower.sessions';
 const TEMP_SETTINGS = 'agentTower.temporaryConversations';
 const CLOSED_KEY = 'agentTower.lastClosedWasConversation';
 const ASKS_DAYS = 14;
+/* The Claude Code extension's setting for the same rule, 0 (Never), 1, 2, 7 or 14 days, a user setting (scope
+   application). */
+const CLAUDE_ARCHIVE = { section: 'claudeCode', key: 'archiveInactiveSessions' };
+const CLAUDE_ARCHIVE_SETTING = `${CLAUDE_ARCHIVE.section}.${CLAUDE_ARCHIVE.key}`;
+
+/*
+ * The days without a message after which the list archives a conversation on its own, 0 to 3650, 0 for never:
+ * agentTower.sessions.archiveAfterDays where the user, the workspace or a folder set it, else the Claude Code extension's
+ * claudeCode.archiveInactiveSessions where the user set it, which is read whether or not that extension is in this
+ * window, else the list's default of 14.
+ */
+function archiveAfterDays(vscode) {
+  const days = (v) => {
+    const n = typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Number(v) : NaN;
+    return Number.isFinite(n) ? Math.max(0, Math.min(3650, Math.floor(n))) : null;
+  };
+  try {
+    const own = vscode.workspace.getConfiguration(SETTINGS);
+    const i = typeof own.inspect === 'function' ? own.inspect('archiveAfterDays') : undefined;
+    if (!i || [i.globalValue, i.workspaceValue, i.workspaceFolderValue].some((v) => v !== undefined)) {
+      const d = days(own.get('archiveAfterDays', 14));
+      return d === null ? 14 : d;
+    }
+  } catch (_) { return 14; }
+  try {
+    const theirs = vscode.workspace.getConfiguration(CLAUDE_ARCHIVE.section);
+    const i = typeof theirs.inspect === 'function' ? theirs.inspect(CLAUDE_ARCHIVE.key) : undefined;
+    const d = i ? days(i.globalValue) : null;
+    if (d !== null) return d;
+  } catch (_) { /* the list's default then */ }
+  return 14;
+}
 
 /* The key of the conversation Next Conversation (`dir` 1) or Previous Conversation (-1) opens, as the Claude Code
    panel's Next and Previous Session step through its list: the row after or before the one in front (`front`, else
@@ -53,7 +85,7 @@ function startSessionList(host, opts = {}) {
   const settings = () => {
     const c = vscode.workspace.getConfiguration(SETTINGS);
     const num = (k, d, min, max) => { const v = Number(c.get(k, d)); return Number.isFinite(v) ? Math.max(min, Math.min(max, Math.floor(v))) : d; };
-    return { archiveAfterDays: num('archiveAfterDays', 14, 0, 3650), deleteArchived: c.get('deleteArchived', true) !== false,
+    return { archiveAfterDays: archiveAfterDays(vscode), deleteArchived: c.get('deleteArchived', true) !== false,
       deleteAfterDays: num('deleteAfterDays', 90, 1, 3650), recentlyClosed: num('recentlyClosed', 10, 0, 50),
       hideBackground: c.get('hideBackground', true) !== false,
       tempMinutes: (() => { const v = Number(vscode.workspace.getConfiguration(TEMP_SETTINGS).get('deleteAfterMinutes', 10)); return Number.isFinite(v) ? Math.max(1, Math.min(1440, Math.floor(v))) : 10; })() };
@@ -92,11 +124,13 @@ function startSessionList(host, opts = {}) {
     }));
   }
   keep(vscode.workspace.onDidChangeConfiguration((e) => {
-    if (e.affectsConfiguration(TEMP_SETTINGS) && !e.affectsConfiguration(SETTINGS)) { list.schedule(); return; }
-    if (!e.affectsConfiguration(SETTINGS)) return;
+    const claudeArchive = e.affectsConfiguration(CLAUDE_ARCHIVE_SETTING);
+    if (e.affectsConfiguration(TEMP_SETTINGS) && !e.affectsConfiguration(SETTINGS) && !claudeArchive) { list.schedule(); return; }
+    if (!e.affectsConfiguration(SETTINGS) && !claudeArchive) return;
     list.schedule();
-    /* A new rule for archiving or deleting is applied at once rather than at the next hourly pass. */
-    if (['archiveAfterDays', 'deleteArchived', 'deleteAfterDays'].some((k) => e.affectsConfiguration(`${SETTINGS}.${k}`))) {
+    /* A new rule for archiving or deleting is applied at once rather than at the next hourly pass; Claude Code's setting
+       for archiving is the rule while the list's own is not set. */
+    if (claudeArchive || ['archiveAfterDays', 'deleteArchived', 'deleteAfterDays'].some((k) => e.affectsConfiguration(`${SETTINGS}.${k}`))) {
       setTimeout(() => { list.refresh().then(() => list.sweep({ now: true })).catch((err) => say(`session list: sweep: ${(err && err.message) || err}`)); }, 500);
     }
   }));
@@ -193,4 +227,4 @@ function startSessionList(host, opts = {}) {
   };
 }
 
-module.exports = { startSessionList, stepped, VIEW_ID, SETTINGS, CLOSED_KEY, ASKS_DAYS };
+module.exports = { startSessionList, stepped, archiveAfterDays, VIEW_ID, SETTINGS, CLOSED_KEY, ASKS_DAYS, CLAUDE_ARCHIVE_SETTING };

@@ -150,6 +150,7 @@ const { handshake } = require('./client');
 const { createHandoff, newer, readClaim } = require('./handoff');
 const { createModuleApi } = require('./module-api');
 const { createWindowActions } = require('./window-actions');
+const uninstalled = require('./uninstalled');
 const { KINDS: WAIT_KINDS } = require('../wait-reason');
 const { familyToLetGo } = require('./unshown');
 const { historyFrom } = require('../../chat/src/host/history-from');
@@ -248,6 +249,7 @@ function pendingItems(ev) {
  *   installed              when VS Code installed that build, 0 when it did not (build-order.js)
  *   capabilities           what the hello answer names (test seam; by default ['yield'])
  *   idleConversationMs, idleHostMs, ringBytes, letGoSettleMs (LET_GO_SETTLE_MS)
+ *   uninstallCheckMs       how often a host with no window looks whether the extension was uninstalled (30 s)
  *   onExit()               called once, after the host has closed
  */
 function createHost(deps) {
@@ -256,6 +258,13 @@ function createHost(deps) {
   const d = deps.d;
   const idleConversationMs = deps.idleConversationMs > 0 ? deps.idleConversationMs : IDLE_CONVERSATION_MS;
   const idleHostMs = deps.idleHostMs > 0 ? deps.idleHostMs : IDLE_HOST_MS;
+  const uninstallCheckMs = deps.uninstallCheckMs > 0 ? deps.uninstallCheckMs : 30000;
+  /* The installed copies of the extension the windows ran from (uninstalled.js), and whether a window ran from
+     anything else, which leaves the host to its idle exit alone. */
+  const copies = new Map();
+  let otherWindow = false;
+  let uninstallTimer = null;
+  let leavingUninstalled = false;
   const letGoSettleMs = deps.letGoSettleMs > 0 ? deps.letGoSettleMs : LET_GO_SETTLE_MS;
   const ringBytes = deps.ringBytes > 0 ? deps.ringBytes : undefined;
   const instanceId = crypto.randomBytes(8).toString('hex');
@@ -379,7 +388,9 @@ function createHost(deps) {
       waitingKind: kindOf(c),
       lastUserAt: Number(c.lastUserAt) || 0,
       lastReplyAt: Number(c.lastReplyAt) || 0,
-      lastActiveAt: Number(c.lastActiveAt) || 0,
+      /* Where the engine's conversation gives none (Codex's for one started here), its last message or reply: a window
+         that opens it again with no message sent takes this, not the moment it opened it. */
+      lastActiveAt: Number(c.lastActiveAt) || Math.max(Number(c.lastUserAt) || 0, Number(c.lastReplyAt) || 0),
       /* What a waiting call is about, where the engine's conversation says (Claude Code's waitingInput). */
       waitingInput: String(c.waitingInput || ''),
       /* Where the engine's conversation has it: false while it waits only for the answer to a question its reply
@@ -1320,6 +1331,12 @@ function createHost(deps) {
     c.protocol = protocol;
     c.pid = Number(p.client && p.client.pid) || 0;
     c.build = String((p.client && p.client.build) || '');
+    /* A connection that names no extension folder (askHost's, a window of an older build) leaves this alone. */
+    {
+      const ex = p.client && p.client.extensionDir;
+      const copy = uninstalled.installedCopy(ex);
+      if (copy) copies.set(path.join(copy.parent, copy.folder), copy); else if (typeof ex === 'string' && ex) otherWindow = true;
+    }
     c.version = String(p.clientVersion || '');
     if (c.build && c.build === self.build) buildAt = Math.max(buildAt, Number(p.client.loadedAt) || 0);
     clearTimeout(c.helloTimer);
@@ -1360,7 +1377,30 @@ function createHost(deps) {
     send(c, { method: 'challenge', params: { instanceId, nonce: c.nonce, protocols: PROTOCOLS, hostVersion: self.version } });
   }
 
+  /* With no window left, a host whose extension was uninstalled from every place its windows ran it from stops now,
+     with what its conversations run, as the extension host stops what it started; it looks again every
+     uninstallCheckMs while no window connects. */
+  function reviewUninstalled() {
+    if (leavingUninstalled) return true;
+    const none = !authed().length && !closing && !!server && copies.size > 0 && !otherWindow;
+    if (!none) { if (uninstallTimer) { clearTimeout(uninstallTimer); uninstallTimer = null; } return false; }
+    if ([...copies.values()].every((copy) => uninstalled.gone(copy))) {
+      if (uninstallTimer) { clearTimeout(uninstallTimer); uninstallTimer = null; }
+      leavingUninstalled = true;
+      log('exiting: the extension was uninstalled and no window is left');
+      /* Not from within the call that got here: close() itself comes back to reviewHost(). */
+      setImmediate(() => { close({}); });
+      return true;
+    }
+    if (!uninstallTimer) {
+      uninstallTimer = setTimeout(() => { uninstallTimer = null; reviewUninstalled(); }, uninstallCheckMs);
+      if (typeof uninstallTimer.unref === 'function') uninstallTimer.unref();
+    }
+    return false;
+  }
+
   function reviewHost() {
+    if (reviewUninstalled()) return;
     const idle = !(runners && runners.count()) && !authed().length && !closing;
     if (idle && !hostTimer && server) {
       hostTimer = setTimeout(() => {
