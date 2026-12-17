@@ -468,12 +468,41 @@ async function runSignIn(t) {
        Codex's sign-in page, as Codex's page goes to its sign-in page after Log out. */
     const keyLog = path.join(dir, 'codex-api-key.jsonl');
     await call('await vscode.workspace.getConfiguration().update("agentTower.chat.codex.channels", arg, vscode.ConfigurationTarget.Global); return true;',
-      channelOf('Codex API key', { FAKE_CODEX_EXTRA: parts('chatgpt'), FAKE_CODEX_CHATGPT_STATE: JSON.stringify({ models: modelsOf(), account: { account: { type: 'apiKey' }, requiresOpenaiAuth: true } }) }, keyLog));
+      channelOf('Codex API key', { FAKE_CODEX_EXTRA: parts('authrow', 'chatgpt'), FAKE_CODEX_CHATGPT_STATE: JSON.stringify({ models: modelsOf(), account: { account: { type: 'apiKey' }, requiresOpenaiAuth: true } }) }, keyLog));
     await call('const c = vscode.workspace.getConfiguration(); await c.update("agentTower.chat.engine", "claude", vscode.ConfigurationTarget.Global); await c.update("agentTower.chat.engine", "codex", vscode.ConfigurationTarget.Global); return vscode.commands.executeCommand(arg + ".focus");', where.viewId).catch(() => {});
     const codexPageIn = () => until(async () => { const f = await frameWith(page, 'body[data-agent="Codex"] #input', 1000); return f || null; }, 30000);
     const signedIn = await codexPageIn();
     check(!!signedIn && !(await frameWith(page, '#cxSignIn:not([hidden])', 1000)), 'signed in with an API key, the sidebar shows a new Codex conversation\'s page, not the sign-in page',
       { asked: asked(keyLog).slice(-20), sidebar: await ext('return api.test.sidebar();').catch(() => null) });
+    /* A Codex conversation in an editor tab with a message in it, before Log out. */
+    const editorArea = () => page.locator('#workbench\\.parts\\.editor').first().boundingBox().catch(() => null);
+    const tabFrame = () => until(async () => {
+      const area = await editorArea();
+      if (!area) return null;
+      for (const fr of page.frames()) {
+        try {
+          if (!(await fr.$('body[data-agent="Codex"] #input'))) continue;
+          let top = fr;
+          while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+          const fe = top.parentFrame() ? await top.frameElement() : null;
+          const b = fe && (await fe.isVisible()) ? await fe.boundingBox() : null;
+          if (b && b.x + b.width / 2 >= area.x && b.x + b.width / 2 <= area.x + area.width && b.y + b.height / 2 >= area.y && b.y + b.height / 2 <= area.y + area.height) return fr;
+        } catch (_) { /* detached */ }
+      }
+      return null;
+    }, 30000);
+    void call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
+    const trusted = await until(async () => { const d = await dialogText(page); if (d && d.includes(TRUST_ASK)) { await dialogButton(page, 'Cancel'); return null; } return tabFrame(); }, 45000);
+    let tab = trusted;
+    let tabId = '';
+    if (check(!!tab, 'signed in, a Codex conversation opens in an editor tab', { asked: asked(keyLog).slice(-20) })) {
+      tabId = await frontChat(call);
+      await tab.fill('#input', 'hello');
+      await tab.press('#input', 'Enter');
+      const said = await until(() => (asked(keyLog).filter((m) => m === 'turn/start').length >= 1 ? true : null), 15000);
+      check(!!said, 'its first message starts a turn', { asked: asked(keyLog).slice(-20) });
+      await sleep(1500);
+    }
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
     void call('return vscode.commands.executeCommand("agentTower.chat.logOutOfCodex");').catch(() => {});
     const askedOut = await until(async () => ((await dialogText(page)).includes('Log out?') ? true : null), 15000);
@@ -485,6 +514,35 @@ async function runSignIn(t) {
     if (out) {
       await shot('cxs4-codex-logged-out', { features: ['cx-chrome-signin'], part,
         expect: 'After Log Out of Codex, the chat sidebar\'s whole view is Codex\'s sign-in page again: the "Codex" wordmark, "How do you want to sign in?" and the three ways in. No message box and no conversation.' });
+    }
+
+    /* Logged out, the next message of the conversation in the tab gets Codex's 401: its error row says Codex is not
+       signed in and offers Sign in, which opens Codex's sign-in. */
+    if (tab && tabId) {
+      await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+      tab = (await tabFrame()) || tab;
+      await tab.fill('#input', 'after log out');
+      await tab.press('#input', 'Enter');
+      const row = await until(() => tab.evaluate(() => {
+        const n = document.querySelector('.cx-auth-note:not([hidden])');
+        if (!n) return null;
+        const w = n.querySelector('.cx-auth-words');
+        const b = n.querySelector('button.cx-auth-signin');
+        const err = n.closest('.notice');
+        return { words: w ? w.textContent.trim() : '', button: b ? b.textContent.trim() : '', error: err ? err.textContent.replace(/\s+/g, ' ').trim().slice(0, 200) : '' };
+      }).catch(() => null), 20000);
+      check(!!row && row.words === 'Codex is not signed in.' && row.button === 'Sign in' && /401/.test(row.error),
+        'logged out, the next message in a Codex conversation with messages ends in an error row that says "Codex is not signed in." with Sign in under the 401', { row, asked: asked(keyLog).slice(-20) });
+      if (row) {
+        await shot('cxs5-codex-auth-row', { features: ['cx-chrome-signin'], part: '#workbench\\.parts\\.editor',
+          expect: 'A Codex conversation in an editor tab: your message "hello" and its reply, then your message "after log out" and under it a red error row with "unexpected status 401 Unauthorized ...", and under the error the line "Codex is not signed in." and a framed "Sign in" button.' });
+        const before = await call('return vscode.window.terminals.map((x) => x.name);').catch(() => []);
+        await tab.evaluate(() => { const b = document.querySelector('.cx-auth-note:not([hidden]) button.cx-auth-signin'); if (b) b.click(); });
+        const opened = await until(() => call('return vscode.window.terminals.map((x) => x.name);').then((names) => names.find((x) => /^Codex: Sign In\b/.test(x) && !(before || []).includes(x)) || null).catch(() => null), 15000);
+        check(!!opened, 'Sign in opens Codex\'s sign-in, as Codex\'s Account & usage does: a terminal "Codex: Sign In (...)"', { opened, before, now: await call('return vscode.window.terminals.map((x) => x.name);').catch(() => []) });
+        await call('for (const x of vscode.window.terminals) if (/^Codex: Sign In\\b/.test(x.name)) x.dispose(); return true;').catch(() => {});
+      }
+      await closeTabs(call, { id: tabId });
     }
   } finally {
     await restore();
