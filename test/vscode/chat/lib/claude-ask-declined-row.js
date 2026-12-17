@@ -6,7 +6,8 @@
 /*
  * A Claude Code question cancelled from its card's close button, as the Claude Code panel's new look draws its row in
  * the log (media/chat.js marks it `q-declined`, media/claude-row-look.css), for test/vscode/chat/run.js on the stand-in
- * claude program (helper/stand-in-turns/claude-ask-count.js), in Dark Modern, Light Modern and Default High Contrast:
+ * claude program (helper/stand-in-turns/claude-ask-count.js). The turn stops there, "Interrupted" under the row and no
+ * reply after it, as on the panel. Then in Dark Modern, Light Modern and Default High Contrast:
  *   pill   "Declined" at the right of the title's line, on it, as a pill: the reading ink on 17% of itself (the strong
  *          ink on 15% in a light theme), round ends; in high contrast no fill, the contrast border round it
  *   dot    a ring in the quiet ink with nothing inside it, not the red of a failure
@@ -86,8 +87,17 @@ async function run(t) {
     const waiting = await until(async () => (await c.f.evaluate(() => !!document.querySelector('.question.cc-ask.docked:not(.settled) .q-card-close'))) || null, 30000, 150);
     if (!check(!!waiting, 'the turn asks two questions on the card over the message box', waiting)) return;
     await c.f.locator('.question.cc-ask.docked:not(.settled) .q-card-close').first().click();
-    const ended = await c.ended(ASK.refused);
-    check(!!ended, 'the close button cancels the questions and the turn ends', ended && ended.log.slice(-300));
+    /* The turn stops there, as on the Claude Code panel: "Interrupted" under the declined row, no reply after it. */
+    const stopped = await until(async () => c.f.evaluate(() => {
+      const row = document.querySelector('.question.cc-ask.settled');
+      const cut = document.querySelector('.interrupted-row');
+      const busy = !!document.querySelector('.question.cc-ask.docked:not(.settled)') || !!document.querySelector('.tl.state-running');
+      if (!row || !cut || busy) return null;
+      return { after: !!(row.compareDocumentPosition(cut) & Node.DOCUMENT_POSITION_FOLLOWING), words: cut.textContent.trim(), log: document.body.innerText.slice(-600) };
+    }), 30000, 200);
+    check(!!stopped && stopped.after && stopped.words === 'Interrupted', 'the close button stops the turn: "Interrupted" under the declined row', stopped);
+    check(!!stopped && !stopped.log.includes(ASK.refused), 'and the model does not go on to reply', stopped && stopped.log);
+    const ended = await c.ended('Interrupted', 10000).catch(() => null);
 
     for (const [name, id, kind] of THEMES) {
       await theme(id);
@@ -112,9 +122,9 @@ async function run(t) {
         `${name}: the box holds only the two questions, none of their answers`, { legends: r.legends, options: r.options });
       const what = { dark: 'Dark Modern', light: 'Light Modern', hc: 'Default High Contrast' }[name];
       await shot(`claude-ask-declined-row-0${THEMES.findIndex((x) => x[0] === name) + 1}-${name}`, { features: ['claude-ask-declined-row'], part: EDITOR,
-        expect: `A Claude Code tab in ${what}. In the log, the row "2 questions" with "Declined" at the right end of the same line in a small rounded pill${name === 'hc' ? ' drawn as an outline' : ' on a faint fill'}, and an arrow after it; the row's dot at its left is an empty grey ring. Under the title a framed box with a faint ${name === 'hc' ? 'outline only' : 'fill'} holding just "Which drink?" and "Which colour?" on two lines. Then "No answers." as the reply. Not: an orange-red "Dismissed" line under the title, an orange-red dot, a "Show all options" link, or the answers Tea, Coffee, Red, Blue in the box.` });
+        expect: `A Claude Code tab in ${what}. In the log, the row "2 questions" with "Declined" at the right end of the same line in a small rounded pill${name === 'hc' ? ' drawn as an outline' : ' on a faint fill'}, and an arrow after it; the row's dot at its left is an empty grey ring. Under the title a framed box with a faint ${name === 'hc' ? 'outline only' : 'fill'} holding just "Which drink?" and "Which colour?" on two lines. Under it a line "Interrupted", and no reply after it. Not: a reply "No answers.", an orange-red "Dismissed" line under the title, an orange-red dot, a "Show all options" link, or the answers Tea, Coffee, Red, Blue in the box.` });
     }
-    common.drewCleanly(check, ended, 'the declined question');
+    if (ended) common.drewCleanly(check, ended, 'the declined question');
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     await c.close();
