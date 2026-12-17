@@ -17,7 +17,13 @@
  *       the panel with the same lines), the page moved a few pixels where the machine's monospace font gives a line
  *       other columns at that width (claude-long-words-columns.js);
  *   LW3 copied, the line of arrows gives its text as it is.
- * The theme, the layout and the clipboard are put back.
+ * The panel reckons the characters a row holds at CHAR_EM of the type size (chat/media/claude-diff-fold.js), as the
+ * Claude Code panel's new look does, whatever the font: where it cuts a long line and where a long word may break come
+ * from that, the rows the line wraps onto from the font. PANEL_ROWS were measured in a monospace font as wide as that
+ * reckoning, as the Linux and macOS editor fonts are; Windows' Consolas is narrower, a box there holding columns the
+ * panel does not reckon with, so where the code's font is not that wide the step draws it in Courier New (WIDE_FONT,
+ * chat.editor.fontFamily), which is, and puts the setting back after.
+ * The theme, the layout, the font and the clipboard are put back.
  */
 const fs = require('fs');
 const path = require('path');
@@ -77,6 +83,10 @@ const PANEL_ROWS = Object.freeze({
     ['Use $order->customerAddress->postalCode->format() from ', 'https://example.com/docs/labels.html here.'],
   ],
 });
+/* The code's font where the machine's is not CHAR_EM of its size wide: Courier New, which is, and which every Windows has;
+   how far from CHAR_EM a font may be and still be that wide. */
+const WIDE_FONT = '"Courier New", monospace';
+const EM_NEAR = 0.01;
 /* Words that only the row of each change holds: the three new files' and the Edit's, in the order of PANEL_ROWS. */
 const ROWS = Object.freeze(["fetch('https://example.com/api", 'formatForTheShippingLabel', '--some-very-long-flag-name', '->format() from']);
 
@@ -182,6 +192,8 @@ async function run(t) {
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const clipWas = await call('return await vscode.env.clipboard.readText();').catch(() => '');
+  const fontWas = await call('return vscode.workspace.getConfiguration().inspect("chat.editor.fontFamily").globalValue;').catch(() => undefined);
+  let fontSet = false;
   await theme(WIDTHS[0][1]);
   const c = await common.open(t, 'long-words');
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
@@ -214,6 +226,18 @@ async function run(t) {
     const ended = await c.ended(DONE);
     check(!!ended, 'the turn ends with its reply', ended && ended.log.slice(-300));
     common.drewCleanly(check, ended, 'the rows with long words');
+
+    /* The code's font as wide as the panel reckons, CHAR_EM of its size: the machine's, or else WIDE_FONT. */
+    const emOf = async () => { const r = await c.f.evaluate(readWords, ROWS[0]).catch(() => null); const l = r && r.lines[0]; return l && l.size > 0 ? l.ch / l.size : 0; };
+    let em = await until(async () => (await emOf()) || null, 20000, 200) || 0;
+    const machineEm = em;
+    if (Math.abs(em - DF.CHAR_EM) > EM_NEAR) {
+      fontSet = true;
+      await call('await vscode.workspace.getConfiguration().update("chat.editor.fontFamily", arg, vscode.ConfigurationTarget.Global); return true;', WIDE_FONT);
+      em = await until(async () => { const v = await emOf(); return Math.abs(v - DF.CHAR_EM) <= EM_NEAR ? v : null; }, 20000, 200) || await emOf();
+    }
+    check(Math.abs(em - DF.CHAR_EM) <= EM_NEAR, `the code's monospace font is ${DF.CHAR_EM} of its size wide, as the panel reckons a row's characters${fontSet ? ` (${WIDE_FONT}, the machine's being ${Math.round(machineEm * 1000) / 1000})` : ''}`,
+      { em, machine: machineEm, set: fontSet });
 
     /* What the page draws of the four rows once it has drawn them for their box's width, in theme `tag`: the command,
        longer than five rows of a narrow box, cut there and whole in a wide one; with the characters a row holds. */
@@ -316,6 +340,7 @@ async function run(t) {
     check(copied === WORDS.arrows, 'the line of arrows copied: its text as it is', { sel, copied });
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    if (fontSet) await call('await vscode.workspace.getConfiguration().update("chat.editor.fontFamily", arg, vscode.ConfigurationTarget.Global); return true;', fontWas === undefined ? null : fontWas).catch(() => {});
     await call('await vscode.env.clipboard.writeText(arg); return true;', clipWas || '').catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await c.close();
