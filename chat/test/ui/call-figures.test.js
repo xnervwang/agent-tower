@@ -71,7 +71,7 @@ test('the page writes a call\'s figures at the end of its time line, in a span t
   const into = /function callFiguresInto\(entry, item\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(into, /entry\.callFigures = el\('span', 'call-figures'\);\n\s*entry\.time\.parentNode\.appendChild\(entry\.callFigures\);/, 'not a .figures, which stands for a turn that ended');
   assert.match(into, /P\.figuresInto\(entry\.callFigures, \{ text, durationMs: 0 \}, partsOff\(\)\);/, 'without the parts a setting turns off');
-  assert.match(PAGE, /for \(const e of nodes\.values\(\)\) if \(e\.callFigures\) callFiguresInto\(e, e\.item\);/, 'written again when a setting changes');
+  assert.match(PAGE, /for \(const e of nodes\.values\(\)\) if \(e\.callFigures\) callFiguresInto\(e, e\.figuresFrom \|\| e\.item\);/, 'written again when a setting changes');
 });
 
 test("a call's time line shows on every page, its figures after its delay, and turnFigures hides them", () => {

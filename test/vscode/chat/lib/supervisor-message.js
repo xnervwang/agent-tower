@@ -109,14 +109,22 @@ async function run(t) {
     probe.style.cssText = 'color: var(--vscode-charts-blue); background: var(--page-bg); position: absolute; width: 0; height: 0;';
     const probe2 = document.createElement('div');
     probe2.style.cssText = 'color: var(--vscode-focusBorder, var(--vscode-textLink-foreground)); background: var(--vscode-input-background); position: absolute; width: 0; height: 0;';
-    log.append(probe, probe2);
+    /* The fill the Claude Code panel's new look gives a message: its text colour a tenth of the way into the page, 7%
+       in a light theme. */
+    const probe3 = document.createElement('div');
+    const ink = document.body.classList.contains('vscode-light') ? 'oklab(from var(--vscode-foreground) min(l, max(0.5, (l - 0.73) * 1000)) a b) 7%'
+      : 'oklab(from var(--vscode-foreground) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 10%';
+    probe3.style.cssText = `background: color-mix(in srgb, ${ink}, var(--page-bg)); position: absolute; width: 0; height: 0;`;
+    log.append(probe, probe2, probe3);
     const blue = getComputedStyle(probe).color, pageBg = getComputedStyle(probe).backgroundColor;
     const focus = getComputedStyle(probe2).color, inputBg = getComputedStyle(probe2).backgroundColor;
+    const panelFill = getComputedStyle(probe3).backgroundColor;
     probe.remove();
     probe2.remove();
+    probe3.remove();
     const replies = [...log.querySelectorAll('.msg.reply')].map((m) => ({ at: kids.indexOf(m), text: m.textContent }));
     return {
-      sups, own, replies, blue, pageBg, focus, inputBg, grey, bar3, users: log.querySelectorAll('.msg.user:not(.queued-msg)').length, input: document.getElementById('input').value, status: document.body.dataset.status,
+      sups, own, replies, blue, pageBg, focus, inputBg, panelFill, grey, bar3, users: log.querySelectorAll('.msg.user:not(.queued-msg)').length, input: document.getElementById('input').value, status: document.body.dataset.status,
       /* The queue, the log's last row: each message in it your message's box with a dashed edge and Queued. */
       queued: [...document.querySelectorAll('#queued .queued-msg')].map((c) => ({ sup: c.classList.contains('supervisor'), from: ((c.querySelector('.queued-from') || {}).textContent || '').trim(),
         edge: getComputedStyle(c.querySelector('.user-box')).borderTopStyle, bar: getComputedStyle(c.querySelector('.user-box')).borderLeftColor,
@@ -173,14 +181,14 @@ async function run(t) {
   check(!!s1 && s1.byShown && s1.byUnder && s1.byFg === after1.grey,
     "small grey words under it name the supervisor", s1);
   /* The colours Claude Code Plus gives the user's own messages: the bar in the focus colour, the fill 18% of the theme's
-     blue over the input background in a dark theme. */
+     blue over the panel's fill for a message in a dark theme. */
   /* rgb(r, g, b) from 0 to 255, or color(srgb r g b) from 0 to 1 as a color-mix() resolves to. */
   const rgb = (c) => { const n = (String(c).match(/[\d.]+/g) || []).slice(0, 3).map(Number); return /^color\(srgb/.test(String(c)) ? n.map((x) => x * 255) : n; };
   const mixed = (a, b, share) => rgb(a).map((x, i) => x * share + rgb(b)[i] * (1 - share));
   const near = (c, want) => rgb(c).length === 3 && want.length === 3 && rgb(c).every((x, i) => Math.abs(x - want[i]) <= 2);
-  check(!!mine && mine.bar === after1.focus && near(mine.tint, mixed(after1.blue, after1.inputBg, 0.18)),
-    "the user's own message has the theme's focus colour for its bar and a fill of 18% of the theme's blue over the input background",
-    { mine, focus: after1.focus, blue: after1.blue, input: after1.inputBg, want: mixed(after1.blue, after1.inputBg, 0.18), sup: s1 && s1.tint });
+  check(!!mine && mine.bar === after1.focus && near(mine.tint, mixed(after1.blue, after1.panelFill, 0.18)),
+    "the user's own message has the theme's focus colour for its bar and a fill of 18% of the theme's blue over the panel's fill for a message",
+    { mine, focus: after1.focus, blue: after1.blue, fill: after1.panelFill, want: mixed(after1.blue, after1.panelFill, 0.18), sup: s1 && s1.tint });
   /* A supervisor's message folds as the user's do: at two lines, the three lines of this one fold behind Show more. */
   const foldTo = (n) => helpers.setting('agentTower.chat.foldedMessageLines', n);
   const supFold = () => chat.evaluate(() => { const m = [...document.querySelectorAll('#log .msg.user.supervisor')].pop(); const c = m && m.querySelector('.fold-clip');
@@ -336,9 +344,9 @@ async function run(t) {
   // S7. The light theme.
   await theme(LIGHT);
   const light = await until(async () => { const l = await look(chat); return l.light && l.sups.length === 3 ? l : null; }, 15000);
-  check(!!light && light.own.length > 0 && light.own.every((o) => o.bar === light.focus && near(o.tint, mixed(light.blue, light.inputBg, 0.12))),
-    "in the light theme the user's own messages have the focus colour for their bar and a fill of 12% of the theme's blue over the input background",
-    light && { own: light.own.map((o) => [o.bar, o.tint]), focus: light.focus, want: mixed(light.blue, light.inputBg, 0.12) });
+  check(!!light && light.own.length > 0 && light.own.every((o) => o.bar === light.focus && near(o.tint, mixed(light.blue, light.panelFill, 0.12))),
+    "in the light theme the user's own messages have the focus colour for their bar and a fill of 12% of the theme's blue over the panel's fill for a message",
+    light && { own: light.own.map((o) => [o.bar, o.tint]), focus: light.focus, want: mixed(light.blue, light.panelFill, 0.12) });
   check(!!light && light.sups.every((s) => s.bar === PURPLE_LIGHT && s.barWidth === light.bar3 && s.tint === light.own[0].tint) && light.sups[2].ownTint !== light.sups[2].tint,
     'in the light theme it keeps the user\'s own fill with the light purple bar, and the supervisor\'s sentence a purple patch', light && light.sups.map((s) => [s.bar, s.tint, s.ownTint]));
   await centreLast(chat);

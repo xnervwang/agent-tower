@@ -55,7 +55,8 @@ test('a command row starts open, closed while its permission request waits, as t
   assert.match(PAGE, /if \(!shut && P\.isShell\(item\.name\) && !named && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a command row starts open');
   assert.match(PAGE, /const shut = P\.isShell\(item\.name\) && !named && prompt == null && !asking;\n[^\n]*\n\s*const heldShut = waiting && !\(HR && HR\.waitsFolded\(card\)\);\n\s*if \(shut && entry\.held !== heldShut\) \{ entry\.held = heldShut; setOpen\(entry, !heldShut\); \}/,
     'in the new look it is open but while its permission request waits with its card open, and opens again once that is answered or folded');
-  assert.match(PAGE, /else if \(shut && !entry\.open && \(waiting \|\| item\.state === 'running'\)\) entry\.state\.textContent = 'Command';/, '"Command ›" on a closed one while it waits or runs');
+  assert.match(PAGE, /else if \(shut && \(!entry\.open \|\| \(EFOLD && heldShut\)\) && \(waiting \|\| item\.state === 'running'\)\) entry\.state\.textContent = 'Command';/,
+    '"Command ›" on a closed one while it waits or runs; on a Claude Code or OpenCode page also on an open one while it waits with its card open (claude-command-fold.test.js)');
   assert.match(PAGE, /if \(\(item\.name === 'Write' \|\| item\.name === 'Edit'\) && PLAN_FILE\.test\(path\)\) return \{ name: item\.name, summary: 'plan', planFile: true \};/, "a plan's file is \"Write plan\" in the new look");
   assert.match(PAGE, /entry\.shownOnce = true; if \(!\(own && own\.planFile\)\) setOpen\(entry, true\);/, 'and its row stays closed');
   assert.match(PAGE, /if \(item\.name === 'ExitPlanMode'\) return planRow\(item\);/, 'the call that presents it is "Claude’s plan" and its title (planRow)');
@@ -120,7 +121,7 @@ test("on every agent's page a reply's time, and the turn's figures on its last, 
   assert.match(block, /body \.msg\.reply\.tl > \.reply-acts \{\n  clear: left;\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
   assert.match(block, /@container \(max-width: 600px\) \{\n  body \.msg\.reply\.tl > \.meta \{\n    float: none;\n    height: auto;\n    margin: 0;/, 'a narrow log gives them a line of their own, as tall as they wrap');
   assert.doesNotMatch(block.slice(0, block.indexOf('/* A call\'s row')), /:not\(:has\(> \.reply-acts\)\) > \.meta/, 'a reply in the middle of its turn shows its time too');
-  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time \} = metaRow\(\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.body = el\('div', 'md'\);\n\s*entry\.el\.append\(meta, entry\.body\);/,
+  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time, stamp \} = metaRow\('', true\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.stamp = stamp \|\| null;\n\s*entry\.body = el\('div', 'md'\);\n\s*entry\.el\.append\(meta, entry\.body\);/,
     'the time comes before the words in the row');
 });
 

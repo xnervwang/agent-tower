@@ -116,7 +116,7 @@ test("a closed tool row gets its input and output once it is opened; a subagent'
   assert.match(PAGE, /if \(item\.state === 'error' && \(!prev \|\| prev\.state !== 'error'\) && !\(declined && !declined\.reason && !feedback\)\) setOpen\(entry, true\);[\s\S]{0,200}if \(entry\.open \|\| prompt != null\) \{\n\s*setText\(entry, 'inShown', entry\.inPre, prompt != null \? prompt : shownInput\(entry, item\.input\)\);\n\s*if \(problems && problems\.rows\.length\) showProblems\(entry, problems\);\n\s*else if \(feedback\) showPlanFeedback\(entry, feedback\);\n\s*else showOutput\(entry, result\);/,
     'after a failed call has opened its row');
   assert.match(PAGE, /function showOutput\(entry, result\) \{[\s\S]*?setText\(entry, 'outShown', entry\.outPre, fold \? fold\.head : result\);/, 'the output goes in whole or folded');
-  assert.match(PAGE, /if \(entry && entry\.head === toolHead && !entry\.el\.classList\.contains\('asking'\) && \(!HR \|\| HR\.opens\(entry\)\)\) \{ setOpen\(entry, !entry\.open\); fill\(entry, entry\.item\); \}/, 'opening a row draws it again');
+  assert.match(PAGE, /if \(entry && entry\.head === toolHead && !entry\.el\.classList\.contains\('asking'\) && \(!HR \|\| HR\.opens\(entry\)\)\) \{ entry\.touched = true; setOpen\(entry, !entry\.open\); fill\(entry, entry\.item\); \}/, 'opening a row draws it again');
   assert.match(CSS, /\.tool\.open > \.tool-body \{/, 'a closed row hides its body');
 });
 
@@ -704,7 +704,7 @@ test("on every agent's page an answered question's row has a time line, Answered
   assert.match(PAGE, /entry\.qBox\.append\(entry\.form, entry\.allBtn\);/, 'Show all options in the box, outside the inert form');
   assert.match(PAGE, /entry\.askState\.append\(el\('span', null, 'Answered'\), el\('span', 'chev'\)\);/);
   assert.match(PAGE, /from, \.\.\.\(entry\.askState \? \[entry\.askState\] : \[\]\)\);/, 'kept at the end of the heading when it is drawn');
-  assert.match(PAGE, /if \(asked && asked\.qBox && asked\.time && !asking\) callFiguresInto\(asked, item\);/, "the question call's figures on its time line");
+  assert.match(PAGE, /if \(asked && asked\.qBox && asked\.time && !asking\) \{ asked\.figuresFrom = item; callFiguresInto\(asked, item\); \}/, "the question call's figures on its time line");
   assert.match(PAGE, /entry\.el\.classList\.toggle\('q-shut', decided && !!entry\.askShut\);/, 'redrawing the card keeps it folded');
   assert.match(CSS, /\nbody \.question\.settled\.tl > \.meta \{\n\s*display: block;/);
   assert.match(CSS, /\nbody \.question\.settled\.q-shut > \.q-box \{\n\s*display: none;/);

@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { FILES, NOTEBOOK, DONE } = require('../helper/stand-in-turns/claude-root-name-gap');
+const { pointerAway } = require('./pointer-away');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -159,7 +160,7 @@ async function run(t) {
             { top: r.fileStart - r.nameEnd, folder: deep.fileStart - deep.nameEnd });
         }
       }
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const opts = { features: ['claude-root-row-name-gap'], part: common.EDITOR,
         expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left, an empty group on the right. In the log, after the message: "Read notes.md", "Read books.py ledger", "Edit notes.md" with "+2" at its right end, "Write agenda.md" with "+1", and "NotebookEdit sheet.ipynb", then the reply "${DONE}". On every one of those rows a word space and a little more between the tool's name and the file's name, the same room on the rows with no folder as on the row with "ledger" after its file; the Read's, the Edit's and the Write's file names in the link colour, sheet.ipynb in the text's. No file name touching its tool's name, and none set off by a gap as wide as two spaces.` };
       if (which === DARK) await shot('claude-root-name-gap-01-dark', opts);

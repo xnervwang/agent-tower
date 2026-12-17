@@ -76,13 +76,14 @@
     if (n >= 1000) return `${Math.round(n / 1000)}k`;
     return String(n);
   }
-  /* The clock's words, and the line under them, for a cache state. */
+  /* The clock's words, and the line under them, for a cache state, as the panel's new look words them. */
   function cacheTip(w) {
     if (!w || w.kind === 'unknown') return '';
-    if (w.kind === 'warm') return `Prompt cache warm, about ${w.minutesLeft} min left.`;
+    if (w.kind === 'warm') return cacheTimeLeft(w);
     return w.reason === 'compacted' ? 'This session was compacted, so your next message can be slower.' : `This session has been idle for ${idleText(w.idleMs)}.`;
   }
   function cacheHint(w) {
+    if (w && w.kind === 'warm') return 'After that, your next message can be slower and cost more.';
     if (!w || w.kind !== 'cold' || w.reason !== 'expired') return '';
     return `Your next message can be slower and cost more${Number.isFinite(w.recacheTokens) ? ` (about ${tokensText(w.recacheTokens)} tokens)` : ''}.`;
   }
@@ -1642,12 +1643,31 @@
     let noted = false;
     /* Whether a record has come since the page opened, that is after a reply here, rather than with the page. */
     let served = false;
+    /* What the model pill says the conversation runs with (paintModel's `settings`): the key of its model, effort and
+       thinking, when that key last changed, and whether a model was picked since the newest reply. */
+    let settingsKey = null;
+    let changedAt = 0;
+    let picked = false;
+    /* Whether the record may not hold for the next message, as Claude Code's panel holds its cache in doubt: no reply
+       yet on this page, a model picked since the newest reply, or a change of model, effort or thinking after the
+       request of the newest call. Its new look then draws no clock while the cache is warm. */
+    function inDoubt() {
+      return !served || picked || (changedAt > 0 && !(record && Number(record.anchorAt) > changedAt));
+    }
+    function noteSettings(s) {
+      if (!s || typeof s !== 'object') return;
+      const key = String(s.key || '');
+      if (settingsKey !== null && key !== settingsKey) changedAt = at();
+      settingsKey = key;
+      picked = s.picked === true;
+    }
     function paintCache() {
       const w = cacheWindow(record, at());
       const cold = w.kind === 'cold';
-      const left = w.kind === 'warm' && served;
+      const left = w.kind === 'warm' && !inDoubt();
       clock.hidden = !cold && !left;
       clock.classList.toggle('cold', cold);
+      clock.classList.toggle('compacted', cold && w.reason === 'compacted');
       clockLeft.hidden = !left;
       clockLeft.textContent = left ? `${w.minutesLeft}m` : '';
       const tip = cacheTip(w);
@@ -1656,7 +1676,7 @@
       clock.setAttribute('aria-label', hint ? `${tip} ${hint}` : tip);
       clockTip.replaceChildren(...(tip ? [el('div', 'cl-cache-text', tip)] : []), ...(hint ? [el('div', 'cl-cache-hint', hint)] : []));
       if (clockTip.hidden === false && !tip) clockTip.hidden = true;
-      paintModel();
+      paintTip();
       clearTimeout(cacheTimer);
       cacheTimer = 0;
       if (w.kind === 'warm') cacheTimer = setTimeout(paintCache, Math.min(60000, (w.msLeft % 60000) + 50));
@@ -1664,11 +1684,18 @@
       /* Under Node, in the tests, the clock keeps no process alive. */
       if (cacheTimer && typeof cacheTimer.unref === 'function') cacheTimer.unref();
     }
-    /* The model pill's tooltip as chat.js wrote it (data-tip), with the cache's line while it is warm. */
+    /* The model pill's tooltip as chat.js wrote it (data-tip), with the cache's line while it is warm and not in doubt. */
     function modelTip() {
-      return served ? cacheTimeLeft(cacheWindow(record, at())) : '';
+      return inDoubt() ? '' : cacheTimeLeft(cacheWindow(record, at()));
     }
-    function paintModel() {
+    /* chat.js paints the pill with `settings` { key, picked }, null while the models load; the clock follows a change. */
+    function paintModel(settings) {
+      const was = inDoubt();
+      noteSettings(settings);
+      if (inDoubt() !== was) paintCache();
+      else paintTip();
+    }
+    function paintTip() {
       const b = deps.modelBtn;
       if (!b) return;
       if (b.dataset.tip == null) b.dataset.tip = b.title;
@@ -2262,9 +2289,17 @@
           list.append(el('span', 'cl-label', 'Usage by model'));
           for (const m of v.usage.models) {
             const row = el('div', 'cl-usage-model');
-            row.append(el('span', 'cl-value', m.label));
+            /* The model by its name ("Opus 5.5"), as the panel names it, its id where it names no Claude model. */
+            const names = typeof ClaudeModelName === 'object' && ClaudeModelName && typeof ClaudeModelName.fromId === 'function' ? ClaudeModelName : null;
+            row.append(el('span', 'cl-value', (names && names.fromId(m.label, '')) || m.label));
             if (m.cost) row.append(el('span', 'cl-value', m.cost));
-            row.append(el('span', 'cl-help', m.tokens));
+            /* The counts in pieces that each stay on one line, as the panel's, so a narrow box breaks between them. */
+            const counts = el('span', 'cl-help cl-usage-counts');
+            String(m.tokens).split(/(?<=,) /).forEach((piece, i) => {
+              if (i) counts.append(document.createTextNode(' '));
+              counts.append(el('span', '', piece));
+            });
+            row.append(counts);
             list.append(row);
           }
           use.append(list);
@@ -2622,7 +2657,7 @@
       else {
         out.push(...mcpLines(v, null));
         if (!servers.length) {
-          if (!v.loadError && !(dialog.mcpResult && !dialog.mcpResult.warn)) out.push(el('p', 'cl-dialog-message', 'No MCP servers configured'));
+          if (!v.loadError && !(dialog.mcpResult && !dialog.mcpResult.warn)) out.push(el('p', 'cl-dialog-message cl-mcp-none', 'No MCP servers configured'));
         } else {
           const filter = el('input', 'cl-input cl-search cl-mcp-filter');
           filter.type = 'text';
@@ -2662,9 +2697,10 @@
             mcpSay('');
             paintDialog();
           };
-          const b = button(servers.length && dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
+          /* In the title bar, with servers or none, as the panel has it. */
+          const b = button(dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
           b.append(icon('add'), document.createTextNode('Add server'));
-          if (servers.length && dialog.slot) dialog.slot.append(b); else out.push(b);
+          if (dialog.slot) dialog.slot.append(b); else out.push(b);
         }
       }
       const foot = el('div', 'cl-hook-foot');

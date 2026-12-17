@@ -21,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
 
 const PROFILE = 'claude-switch-default';
 const DARK = 'Default Dark Modern';
@@ -65,7 +66,7 @@ async function run(t) {
   /* The page's state once `ok` holds for it, or null after 20 s. */
   const when = (ok, ms = 20000) => until(async () => { const r = await read().catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
   const openMenu = async () => {
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     await c.f.click('#model');
     return when((r) => r.open && r.rows.includes(DEFAULT) && r.rows.includes(SONNET));
   };

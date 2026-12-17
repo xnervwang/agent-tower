@@ -641,7 +641,7 @@ function createSessionSource(deps) {
       let first = 'tab';
       try { first = typeof deps.firstPlace === 'function' ? deps.firstPlace() : 'tab'; } catch (_) { /* a tab */ }
       /* The first place of `open` is where the list opens a row that names none and has no last place. */
-      return Object.freeze({ open: first === 'sidebar' ? ['sidebar', 'tab'] : ['tab', 'sidebar'], create: ['tab', 'sidebar'],
+      return Object.freeze({ open: first === 'sidebar' ? ['sidebar', 'tab'] : ['tab', 'sidebar'], openAsSet: true, create: ['tab', 'sidebar'],
         rename: !!deps.canRename(), delete: true, close: canClose(),
         own: deps.canFork && deps.canFork() ? [{ id: 'fork', title: 'Fork Conversation' }] : [] });
     },

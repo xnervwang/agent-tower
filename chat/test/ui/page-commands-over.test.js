@@ -104,6 +104,6 @@ test('the panel tells the page when it asks for the breakdown, when the answer c
   try {
     a.panel.fromPage({ type: 'contextUsage' });
     await until(() => told(a.panel).length === 2, 'the empty answer');
-    assert.deepEqual(told(a.panel), ['loading', 'failed: the agent gave no breakdown']);
+    assert.deepEqual(told(a.panel), ['loading', 'none']);
   } finally { a.panel.dispose(); }
 });

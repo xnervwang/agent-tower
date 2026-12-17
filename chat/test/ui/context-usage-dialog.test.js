@@ -80,8 +80,8 @@ test('without the agent\'s account the share is of the head\'s window, and nothi
   assert.equal(U.ringShare(plain), 2);
   assert.equal(U.remainingLine(plain), '98% of context remaining.', 'no compaction point named');
   assert.equal(U.ringShare(headOf()), null);
-  assert.equal(U.ringName(null, true), 'Context usage');
-  assert.equal(U.remainingLine(headOf()), 'Context usage shows after the first reply.');
+  assert.equal(U.ringName(null, true), '0% context used, see usage or compact');
+  assert.equal(U.remainingLine(headOf()), '100% of context remaining until auto-compact.');
   assert.equal(U.ringShare({ contextUsed: 500 }), null, 'no window to be a share of');
   assert.equal(U.ringShare(null), null);
   /* Auto-compact off: Claude Code names no point, and what is left is of its window. */
@@ -412,7 +412,7 @@ test('chat.js gives the ring one share and the panel\'s name, and opens the dial
   assert.match(PAGE, /el, icon, head: \(\) => head, ask: \(\) => ctxAsk,/);
   assert.doesNotMatch(PAGE, /keeper\(|accountHead|heldAccount/, 'the view keeps the account itself');
   assert.match(PAGE, /ring\.setAttribute\('aria-label', AGENT !== 'Codex' && CU \? CU\.ringName\(pct, usageCompacts\(\)\) :/);
-  assert.match(PAGE, /const usageCompacts = \(\) => agentHas\('compact'\) \|\| caps\.compact === true;/);
+  assert.match(PAGE, /const usageCompacts = \(\) => AGENT === 'Claude Code' \|\| agentHas\('compact'\) \|\| caps\.compact === true;/);
   assert.match(PAGE, /const usage = AGENT !== 'Codex' && CU \? CU\.create\(\{/, 'a Codex page keeps its own meter box');
   const click = /ring\.addEventListener\('click', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(PAGE)[1];
   assert.match(click, /^\s*if \(CH && CH\.ringClick\(e\)\) return;/, 'a Codex ring compacts as Codex\'s meter does');

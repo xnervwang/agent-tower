@@ -190,7 +190,8 @@ async function run(t) {
   await f.click(linked, { modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
   const at = await atLine();
   check(!!at && at.line === 2 && at.text === 'three', `Ctrl+click on the link to ${LINKED}:3 opens it in the editor at line 3`, at);
-  await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;');
+  /* By its document rather than the active editor, which need not be the file the link opened. */
+  await closeLinked();
   await sleep(800);
 
   // P3d. The tab closed, the plan's line pressed: the tab again, with the focus, the comment still on it.

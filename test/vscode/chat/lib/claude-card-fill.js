@@ -22,6 +22,7 @@
  * Contrast; the theme, the colour customizations and the tabs are put back.
  */
 const C = require('./t2-cards');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-card-fill] Run the command, fetch the guide and search for the formula.';
 /* The dark theme's text colour while the lift is read: a red at a lightness of about .56 and a chroma of about .18. */
@@ -156,7 +157,7 @@ async function run(t) {
       'each of its lines drawn at a lightness of .76 or more and a chroma of .15 or less, from its own colour');
     parts('the command with the text colour lifted', d1, (p) => p.part === 'line', true, 'every piece of its lines is lifted');
     parts('the command with the text colour lifted', d1, (p) => p.part === 'sign' || p.part === 'description', false, 'its "$" and its description keep their own colours');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('card-fill-01-command-dark', { features: ['claude-card-fill'], part: C.EDITOR,
       expect: `The card "Allow this bash command?" in Dark Modern with the text in red (${RED}): in the command's dark box a red "$" and after it the two lines "cd notes && grep --line-number alpha-beta notes-1.txt | sort" and "echo done > fill-out.txt" in a lighter, softer salmon pink than the "$"; under the box the description "${FILL.description}" in red. Not: the command's lines the same red as the "$".` });
     keeps('the command in Light Modern', await readIn(LIGHT, 'command'));
@@ -170,7 +171,7 @@ async function run(t) {
     const a1 = judge(`the address in Dark Modern with the text colour ${RED}`, await readIn(DARK, 'boxes'), 'its text drawn at a lightness of .76 or more and a chroma of .15 or less');
     parts('the address box', a1, (p) => p.part === 'text', true, `its text, ${FILL.url}, is lifted`);
     parts('the address box', a1, (p) => p.part === 'label', false, 'the name Address over it keeps its own colour');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('card-fill-02-address-dark', { features: ['claude-card-fill'], part: C.EDITOR,
       expect: `The card "Allow fetching this URL?" in Dark Modern with the text in red: the name "Address" in grey over a dark box whose text "${FILL.url}" is a lighter, softer salmon pink than the red question above it. Not: the address the same red as the question.` });
     keeps('the address in Light Modern', await readIn(LIGHT, 'boxes'));

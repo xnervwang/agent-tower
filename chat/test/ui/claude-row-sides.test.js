@@ -8,7 +8,7 @@
  * (media/claude-row-sides.js, wired in media/chat.js): a change that both adds and removes lines in a box at least
  * 1200 pixels wide; in one column otherwise, and for a change with lines on one side only. The box's width taken before
  * it is measured, and followed once it is, as the panel follows it; the row drawn again as the width crosses the line,
- * its colours worked out once. A Codex page draws a change side by side whenever it removes lines.
+ * what fills its lines made once. A Codex page draws a change side by side whenever it removes lines.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -202,7 +202,7 @@ function rowBlock({ SIDES, MARKS = null, painter = null, seen = true }) {
   return { drawn, painted, flips, draw: (entry, change) => run(entry, change, follow, MARKS, CD, rowPainter, drawChange, { IntersectionObserver: function () {} }) };
 }
 
-test("a row's change is drawn side by side in a wide box, drawn again in one column when the box narrows, its colours worked out once", () => {
+test("a row's change is drawn side by side in a wide box, drawn again in one column when the box narrows, what fills its lines made once", () => {
   const w = fakeWindow({ innerWidth: 1600 });
   const sides = RS.sides(w.win);
   const paint = () => {};
