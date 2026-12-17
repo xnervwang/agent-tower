@@ -111,7 +111,7 @@ function card(agent = 'Claude Code') {
 }
 
 test('the pager and the answer read from the page turn the questions with the focus', () => {
-  assert.ok(PAGER.includes('    entry.showQuestion = turnTo;\n'), 'Next question shows its question through turnTo');
+  assert.ok(PAGER.includes('    entry.showQuestion = (n) => { cancelPick(); turnTo(n); };\n'), 'Next question shows its question through turnTo');
   assert.ok(/e\.stopPropagation\(\);\n {6}turnTo\(n\);\n {4}\}\);/.test(PAGER), 'Left and Right show theirs through turnTo');
   assert.ok(PAGER.includes('if (entry.qPage === from || !doc || AGENT === \'Codex\' || !doc.hasFocus()) return;'), PAGER.slice(0, 200));
   assert.ok(ANSWER.includes('{ entry.showQuestion(entry.nextQuestion()); return; }'), ANSWER.slice(0, 200));

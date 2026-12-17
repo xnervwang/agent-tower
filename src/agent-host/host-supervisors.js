@@ -109,7 +109,14 @@ function createHostSupervisors(api, deps) {
   async function close(k, confirmed) {
     const hk = hostKey(k), p = parse(k);
     const r = api.record(hk);
-    if (!r) return { outcome: 'notShown', reason: 'it is not running in the conversation host' };
+    /* A tab VS Code restored with its window and nobody has looked at yet shows a conversation the host has not opened:
+       the window that has that tab closes it. Not running here, it has no turn to be busy with. */
+    if (!r) {
+      const w = p ? await api.windowAction('close', { sourceId: p.sourceId, sessionId: p.sessionId, confirmed: true }, {}).catch(() => null) : null;
+      if (w && w.outcome === 'closed') return { outcome: 'closed', reason: '' };
+      const said = w && w.outcome !== 'noWindow' && typeof w.reason === 'string' ? w.reason : '';
+      return { outcome: 'notShown', reason: said || 'no VS Code window on this machine has a tab of it open' };
+    }
     if (!confirmed && (r.state === 'working' || r.state === 'waiting' || r.state === 'background')) {
       return { outcome: 'busy', reason: r.state === 'waiting' ? 'it is waiting for the user' : r.state === 'background' ? 'its background work still runs' : 'it is at work' };
     }

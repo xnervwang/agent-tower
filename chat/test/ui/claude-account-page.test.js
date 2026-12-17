@@ -123,8 +123,25 @@ test('a sign-in that pays by use shows the session\'s cost, times, lines and mod
   assert.deepEqual(v.account, [['Sign-in', 'Amazon Bedrock']]);
   assert.equal(v.usage.kind, 'session');
   assert.deepEqual(v.usage.rows, [['Estimated cost', '$1.50'], ['API time', '1m 5s'], ['Elapsed time', '1h 2m 3s'], ['Lines changed', '1,200 added, 3 removed']]);
-  assert.deepEqual(v.usage.models.map((m) => [m.label, m.cost]), [['claude-opus-4-7', '$1.40'], ['claude-haiku-4-5', '$0.0010']], 'two decimals over half a dollar in all, else four');
+  assert.deepEqual(v.usage.models.map((m) => [m.label, m.cost]), [['Opus 4.7', '$1.40'], ['Haiku 4.5', '$0.0010']], 'the panel\'s model names; two decimals over half a dollar in all, else four');
   assert.equal(v.manage, false);
+});
+
+test('Usage by model names a model as the panel does, and adds up the ids of one name', () => {
+  const name = X.usageModelName;
+  assert.equal(name('claude-opus-5-5'), 'Opus 5.5');
+  assert.equal(name('global.anthropic.claude-opus-5-5[1m]'), 'Opus 5.5 (1M)');
+  assert.equal(name('claude-haiku-4-5-20251001'), 'Haiku 4.5');
+  assert.equal(name('us.anthropic.claude-sonnet-4-20250514-v1:0'), 'Sonnet 4');
+  assert.equal(name('claude-opus-4-6-fast'), 'Opus 4.6 Fast');
+  assert.equal(name('claude-fable-5-2'), 'Fable 5.2');
+  assert.equal(name('claude-3-5-sonnet-20241022'), 'claude-3-5-sonnet-20241022', 'the version before the family is shown as reported');
+  assert.equal(name('claude-opus-5-5-preview'), 'claude-opus-5-5-preview', 'more after the version than the panel reads');
+  assert.equal(name('gpt-6'), 'gpt-6');
+  const two = { ...BEDROCK, models: [BEDROCK.models[0], { ...BEDROCK.models[0], model: 'global.anthropic.claude-opus-4-7', inputTokens: 6, costUsd: 0.1 }, BEDROCK.models[1]] };
+  const v = X.usageView(two, NOW);
+  assert.deepEqual(v.usage.models.map((m) => [m.label, m.cost]), [['Opus 4.7', '$1.50'], ['Haiku 4.5', '$0.0010']]);
+  assert.equal(v.usage.models[0].tokens, '1.2k input, 100 output, 200.0k cache read, 0 cache write', 'the tokens of both ids');
 });
 
 test('a claude.ai sign-in shows its plan and its usage bars, with Manage usage on claude.ai', () => {
@@ -150,6 +167,12 @@ test('/usage opens the Account and usage dialog, which asks for the details and 
   assert.deepEqual(p.posted.find((m) => m.type === 'claudeDialog'), { type: 'claudeDialog', kind: 'usage', seq: 1 });
   p.cl.onMessage({ type: 'claudeDialog', kind: 'usage', seq: 1, state: 'ready', data: BEDROCK });
   assert.deepEqual(texts(cover, 'cl-section-title'), ['Account', 'Usage']);
+  assert.deepEqual(cover.querySelectorAll('.cl-section-title').map((h) => h.classList.contains('cl-spoken')), [true, true], 'Account and Usage for a screen reader alone, as the panel\'s new look');
+  assert.ok(byClass(cover, 'cl-usage-account').classList.contains('cl-rows'));
+  assert.deepEqual(texts(byClass(cover, 'cl-usage-session'), 'cl-label'), ['Estimated cost', 'API time', 'Elapsed time', 'Lines changed']);
+  const byModel = byClass(cover, 'cl-usage-models-title');
+  assert.deepEqual([byModel.textContent, byModel.getAttribute('role'), byModel.getAttribute('aria-level')], ['Usage by model', 'heading', '6']);
+  assert.deepEqual(cover.querySelectorAll('.cl-usage-model').map((r) => r.childNodes[0].textContent), ['Opus 4.7', 'Haiku 4.5']);
   assert.deepEqual(texts(cover, 'cl-label').slice(0, 5), ['Sign-in', 'Estimated cost', 'API time', 'Elapsed time', 'Lines changed']);
   assert.equal(byClass(cover, 'cl-usage-sub').textContent, 'Session');
   assert.equal(cover.querySelectorAll('.cl-usage-model').length, 2);
@@ -170,6 +193,27 @@ test('a claude.ai sign-in\'s bars show the percent used and when they reset, and
   const manage = cover.querySelectorAll('.cl-link').find((a) => a.textContent === 'Manage usage on claude.ai');
   manage.fire('click');
   assert.deepEqual(p.links, ['https://claude.ai/settings/usage']);
+});
+
+/* The dialog's look on a Claude Code page (media/claude-look.css), as the panel's new look: a box 425px wide, the
+   headings Account and Usage clipped away for the eye, the sign-in's value 6.5em from its label, the session's figures
+   at the right, Usage by model a heading. */
+test('the Account and usage dialog is laid out as the panel\'s new look', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'claude-look.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = (sel) => {
+    const q = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = new RegExp(`(?:^|\\})\\s*${q}\\s*\\{([^}]*)\\}`).exec(css);
+    assert.ok(m, sel);
+    return m[1];
+  };
+  const P = 'body:not([data-agent="Codex"]) ';
+  assert.match(rule(`${P}.cl-cover > .cl-dialog-box.cl-usage-box`), /width: min\(425px, calc\(100vw - 32px\)\);/);
+  const spoken = rule(`${P}.cl-usage-box .cl-section-title.cl-spoken`);
+  for (const d of ['position: absolute;', 'overflow: hidden;', 'clip-path: inset(50%);', 'width: 1px;', 'height: 1px;']) assert.ok(spoken.includes(d), d);
+  assert.match(rule(`${P}.cl-usage-box .cl-rows.cl-usage-account`), /grid-template-columns: min\(40%, 6\.5em\) 1fr;/);
+  assert.match(rule(`${P}.cl-usage-box .cl-rows.cl-usage-session`), /grid-template-columns: minmax\(0, 1fr\) auto;/);
+  assert.match(rule(`${P}.cl-usage-box .cl-usage-session > .cl-value`), /text-align: end;/);
+  assert.match(rule(`${P}.cl-usage-box .cl-usage-models-title`), /font-weight: 600;/);
 });
 
 /* ---------- Report a problem ---------- */

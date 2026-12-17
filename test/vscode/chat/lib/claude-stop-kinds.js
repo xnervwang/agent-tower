@@ -12,7 +12,7 @@
  *   - Esc in that box with words in it: the request is answered no without the words, which ends the turn, the row
  *     ends in Declined, and the words go to the message box with the focus there, not into the call's result;
  *   - Esc in the empty box: Declined too.
- * Each turn ends in an Interrupted row. The end words are pills in the reading ink of the theme on 17% of it (the
+ * Each turn ends in an Interrupted row, but for one whose Edit row already ends in Interrupted, as on the panel. The end words are pills in the reading ink of the theme on 17% of it (the
  * strong ink on 15% in a light theme), read in a dark and a light theme; once the tab is closed and the conversation
  * opened from its transcript, all three rows end in Declined, as on the panel. The theme, the channels and the tabs are
  * put back.
@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const { helpers } = require('./window');
+const { pointerAway } = require('./pointer-away');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const MESSAGE = '[turn:claude-stopped-request] Count each item in the total.';
@@ -131,7 +132,8 @@ async function run(t) {
       check(JSON.stringify(v.rows.map((r) => r.state)) === JSON.stringify(want), `${tag}: the Edit rows end in ${want.join(', ')}`, v.rows);
       check(v.rows.length === 3 && v.rows.every((r) => r.color === v.want.color && r.background === v.want.background),
         `${tag}: each end word is in the theme's ${kind === 'light' ? 'strong ink on 15%' : 'reading ink on 17%'} of it`, { rows: v.rows, want: v.want });
-      check(v.ended === 3, `${tag}: each turn ends with its Interrupted row`, v.ended);
+      const ends = want.filter((w) => w !== 'Interrupted').length;
+      check(v.ended === ends, `${tag}: each turn whose Edit row does not end in Interrupted ends with an Interrupted row`, { ended: v.ended, ends });
       return v;
     };
     await judge('dark', 'dark', LIVE);
@@ -139,12 +141,12 @@ async function run(t) {
     const cards = await f.evaluate(C.readCards);
     check(!cards.broken.length && !C.BROKEN.test(cards.log) && !cards.errors.length && cards.log.includes(OPENING), 'the page draws the three turns and logs no error', { broken: cards.broken, errors: cards.errors });
     await f.fill('#input', '');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('stop-kinds-01-dark', { features: ['claude-stop-kinds'], part: C.EDITOR,
-      expect: 'Three turns, each the message "[turn:claude-stopped-request] Count each item in the total.", the line "I will count each item in the total." and a row "Edit total.js" with its lines, then a turn-end row "Interrupted". The first Edit row ends in a pill "Interrupted", the second and third in a pill "Declined", the three pills drawn alike. The message box is empty. Not: a card still open, the words "put it in notes/t3" anywhere in the log, "Stopped" at a row\'s end, or "Declined" on the first row.' });
+      expect: 'Three turns, each the message "[turn:claude-stopped-request] Count each item in the total.", the line "I will count each item in the total." and a row "Edit total.js" with its lines. The first Edit row ends in a pill "Interrupted" with no row under it in its turn, the second and third in a pill "Declined" and are each followed by a turn-end row "Interrupted", the three pills drawn alike. The message box is empty. Not: a card still open, the words "put it in notes/t3" anywhere in the log, "Stopped" at a row\'s end, a turn-end row "Interrupted" under the first Edit row, or "Declined" on the first row.' });
     await theme(LIGHT);
     await judge('light', 'light', LIVE);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('stop-kinds-02-light', { features: ['claude-stop-kinds'], part: C.EDITOR,
       expect: 'The same three turns in the light theme, on white: the first "Edit total.js" ends in a pill "Interrupted", the second and third in a pill "Declined", the pills in a dark ink on a light grey fill. Not: a card still open, the words "put it in notes/t3" in the log, or "Declined" on the first row.' });
     await theme(DARK);
@@ -158,7 +160,7 @@ async function run(t) {
     f = await frameWith(page, '#input', 30000, id);
     if (!check(!!f, 'the conversation opens again in a tab of its own', { id })) return;
     await judge('opened again, dark', 'dark', AGAIN);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('stop-kinds-03-reopened', { features: ['claude-stop-kinds'], part: C.EDITOR,
       expect: 'The conversation opened again from its transcript, in the dark theme: the same three turns, each "Edit total.js" row ending in a pill "Declined", each turn ending in a row "Interrupted". Not: "Interrupted" at the end of an Edit row, "Stopped", or a card.' });
   } finally {

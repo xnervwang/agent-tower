@@ -20,6 +20,7 @@
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-fold');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default Light Modern', 'vscode-light'], ['Default High Contrast', 'vscode-high-contrast']]);
 /* How far a measured size may be from the expected one. */
@@ -142,7 +143,7 @@ async function run(t) {
         `${tag}: a script's 1234 lines show three, "1,226 more lines" and the last five`, many && { text: many.text, fold: many.fold && many.fold.more });
 
       await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.scrollIntoView({ block: 'start' }); }, call('long').command);
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const expect = `A Claude Code conversation in ${tag}. The row "Bash Run the long script" and its box: "$ sh long.sh", then "line 1 of 12 prints a few words" to "line 3 of 12 …", then a row with "4 more lines" and a small down arrow at the left, a faint line across, and "Open in editor" underlined at the right, then "line 8 of 12 …" to "line 11 of 12 …" and "line 12 of 12: the quick brown fox…" on two rows, the second set in by two characters. Under it "Bash Run the eleven script" with eleven lines and no count. Not: lines 4 to 7, a count or Open in editor under the script's box, the row's words in the lines' font.`;
       if (cls === 'vscode-dark') await shot('claude-out-fold-01-dark', { features: ['claude-out-fold'], part: common.EDITOR, expect });
       else if (cls === 'vscode-light') await shot('claude-out-fold-02-light', { features: ['claude-out-fold'], part: common.EDITOR, expect });
@@ -181,7 +182,7 @@ async function run(t) {
     check(!!shownLong && shownLong.text.join('\n') === long.join('\n'), 'going to it shows the script\'s twelve lines', shownLong && shownLong.text);
     await page.keyboard.press('Escape');
     await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.scrollIntoView({ block: 'start' }); }, call('long').command);
-    await page.mouse.move(2, 450);
+    await pointerAway(page, c.f, until);
     await shot('claude-out-fold-04-shown', { features: ['claude-out-fold'], part: common.EDITOR,
       expect: 'The Dark Modern conversation after Find in session went to "line 5 of 12": the long script\'s box shows its twelve lines, "line 1 of 12 prints a few words" to "line 12 of 12: the quick brown fox…" wrapping onto more rows, with no row of a fold and no count in it, Open in editor under the box. Not: "4 more lines", lines 4 to 7 left out.' });
 
@@ -200,8 +201,8 @@ async function run(t) {
     }, call('many').command);
     check(pressed, 'the count is there to press in the row of the 1234 lines', pressed);
     const whole = await until(async () => { const b = boxOf(await c.f.evaluate(readFold).catch(() => null), 'many'); return b && b.text.length === 1234 && !b.fold ? b : null; }, 10000, 100);
-    check(!!whole && whole.parts[0].cls === 'out-less' && whole.parts.slice(1).every((p) => p.cls === 'out-line out-wraps') && whole.foot.join('|') === 'Open in editor',
-      'pressed, the box shows Show less and its 1234 lines, each wrapping, and Open in editor under it', whole && { n: whole.text.length, first: whole.parts[0].cls, foot: whole.foot });
+    check(!!whole && whole.parts.every((p) => p.cls === 'out-line out-wraps') && whole.foot.join('|') === 'Open in editor',
+      'pressed, the box shows its 1234 lines, each wrapping, and Open in editor under it', whole && { n: whole.text.length, foot: whole.foot });
     await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.querySelector('.out-foot .out-open').click(); }, call('listing').command);
     const after = await until(async () => { const x = await opened(); return x.length > before.length && x.includes(linesOf('listing')[0]) ? x : null; }, 10000, 100) || await opened();
     check(after.includes(linesOf('listing')[0]), 'the listing\'s Open in editor opens its output in an editor', after);
@@ -228,13 +229,13 @@ async function run(t) {
       probe.remove();
       probe2.remove();
       const more = r.querySelector('.out-foot > .out-more');
-      const less = pre.querySelector(':scope > .out-less');
+      const less = pre.querySelector(':scope > .out-less[data-out-whole]');
       const lb = less && less.getBoundingClientRect();
       const ls = less && getComputedStyle(less);
       return { fg, quiet, lines: pre.querySelectorAll('.out-line').length, maxH: cs.maxHeight, scrolls: pre.scrollHeight - pre.clientHeight > 1,
         whole: r.querySelector('.tool-out').classList.contains('out-whole'), first: pre.firstElementChild && pre.firstElementChild.className,
         more: more && !more.hidden ? { text: more.textContent, color: getComputedStyle(more).color, bg: getComputedStyle(more).backgroundColor } : null,
-        less: less ? { top: lb.top, right: lb.right, color: ls.color, words: getComputedStyle(less, '::before').content, label: less.getAttribute('aria-label'),
+        less: less ? { top: lb.top, right: lb.right, color: ls.color, words: less.textContent, cls: less.className,
           lineTop: pb.top + parseFloat(cs.paddingTop), linesRight: pb.right - parseFloat(cs.paddingRight) } : null };
     }, cmd);
     await c.f.evaluate((x) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => (e.querySelector('.tool-in pre') || {}).textContent === x); r.dataset.ofListing = ''; r.scrollIntoView({ block: 'start' }); }, listingCmd);
@@ -246,17 +247,17 @@ async function run(t) {
     await c.f.click(`${LISTING} .out-foot > .out-more`);
     const open = await until(async () => { const x = await controls(listingCmd); return x.lines === 12 && x.less ? x : null; }, 10000, 100) || await controls(listingCmd);
     check(open.lines === 12 && open.whole && open.maxH === 'none' && !open.scrolls, 'pressed, the listing\'s twelve lines are drawn whole, the box as tall as they are, not scrolling', open);
-    check(!!open.less && open.first === 'out-less' && open.less.label === 'Show less' && open.less.words === '"Show less" / ""' && open.less.color === open.quiet,
+    check(!!open.less && open.first === 'out-less out-less-top' && open.less.words === 'Show less' && open.less.color === open.quiet,
       'Show less is first in the box, in the quiet ink', open.less && { ...open.less, quiet: open.quiet });
     check(!!open.less && near(open.less.top, open.less.lineTop - 3) && near(open.less.right, open.less.linesRight + 6),
       'Show less reaches 3px over the first line and 6px past the lines\' right', open.less);
     await page.mouse.move(2, 450);
     await shot('claude-output-controls-01-whole', { features: ['claude-output-controls'], part: common.EDITOR,
       expect: 'A Dark Modern conversation: the row "Bash Print twelve.txt" and its box, "$ cat twelve.txt" then all twelve lines "row 1 of 12 prints a few words" to "row 12 of 12 prints a few words", the box as tall as they are with no scroll bar, and at the right of the first line "Show less" with a small up arrow, in grey. Under the box only "Open in editor". Not: "7 more lines", a scroll bar in the box, the box cut short.' });
-    await c.f.hover(`${LISTING} .tool-out pre > .out-less`);
+    await c.f.hover(`${LISTING} .tool-out pre > .out-less[data-out-whole]`);
     const lit = await controls(listingCmd);
     check(!!lit.less && lit.less.color === lit.fg, 'under the pointer Show less is in the text\'s colour', lit.less && { color: lit.less.color, fg: lit.fg });
-    await c.f.click(`${LISTING} .tool-out pre > .out-less`);
+    await c.f.click(`${LISTING} .tool-out pre > .out-less[data-out-whole]`);
     const folded = await until(async () => { const x = await controls(listingCmd); return x.lines === 5 && !x.less ? x : null; }, 10000, 100) || await controls(listingCmd);
     check(folded.lines === 5 && !folded.less && !folded.whole && !!folded.more && folded.more.text === '7 more lines',
       'Show less folds the listing again: five lines, "7 more lines" back under the box, no Show less', folded);

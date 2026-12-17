@@ -28,6 +28,7 @@
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-diff-code-fill] Rename the function and write the second file.';
 const DARK = 'Default Dark Modern';
@@ -159,7 +160,7 @@ async function run(t) {
     const d1 = judge('the card in Dark Modern', await readIn(DARK, 'card'),
       "the code of its added and removed lines drawn at a lightness of .78 or more, every other piece of a line, the unchanged one's code too, at .76 or more");
     check(!!d1 && d1.pieces.some((p) => p.kind === 'ctx' && p.part === 'text' && p.want && !same(p.want, p.color)), "the card's unchanged line is one the card's formula lifts", d1 && d1.pieces.filter((p) => p.kind === 'ctx'));
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('code-fill-01-card-dark', { features: ['claude-diff-code-fill'], part: C.EDITOR,
       expect: 'The card "Make this edit to sample.js?" in Dark Modern: "function total(items) {" on red and "function count(items) {" on green, the unchanged "return items.filter((x) => x.ok).length;" between them, then "}" on red and "} // count" on green. The keywords function and return a light blue and a light pink, the comment "// count" a pale green, all a little lighter than in the editor. Not: dark blue keywords or a dark green comment on the red and green lines.' });
     judge('the card in Light Modern', await readIn(LIGHT, 'card'), 'every piece of its lines drawn at a lightness of .48 or less');
@@ -189,13 +190,13 @@ async function run(t) {
     check(!!r2 && r2.whole, 'the Write row draws the new file as a whole file', r2 && r2.whole);
     keeps('the Write row in Dark Modern', r2, (p) => p.part === 'text', "a whole file's code keeps its own colours");
     await f.evaluate(bringIn, kept);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('code-fill-02-row-dark', { features: ['claude-diff-code-fill'], part: C.EDITOR,
       expect: 'In Dark Modern the row "Edit sample.js", open, its lines numbered: on its red and green lines the keyword function a light blue and the comment "// count" a pale green, and on its unchanged line "return items.filter((x) => x.ok).length;" the keyword return the editor\'s pink. Below it the row "Write fresh.js", its two numbered lines "// Second file." and "const WORD = "two";" in a darker green and blue than the Edit row\'s changed lines. Not: the Write row\'s comment as pale as "// count".' });
     judge("the Edit's row in Light Modern", await readIn(LIGHT, 'row', kept), 'every piece, its numbers and marks too, drawn at a lightness of .48 or less');
     judge('the Write row in Light Modern', await readIn(LIGHT, 'row', fresh), 'a whole file\'s pieces drawn at a lightness of .48 or less too');
     await f.evaluate(bringIn, kept);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('code-fill-03-row-light', { features: ['claude-diff-code-fill'], part: C.EDITOR,
       expect: 'In Light Modern the rows "Edit sample.js" and "Write fresh.js", open: the comments "// count" and "// Second file." a dark green, return a dark purple, function and const blue, the line numbers a dark grey, every piece readable on the pale red and green fills. Not: a light green comment or a pale grey number.' });
     for (const [name, has] of [[HC, kept], [HC, fresh]]) {
@@ -239,7 +240,7 @@ async function run(t) {
       if (name === LIGHT) check(words.length > 0 && words.every((p) => same(p.fill, p.want)), `${tag}: the words of the cut drawn at a lightness of .48 or less`, words);
       if (name === LIGHT) {
         await f.evaluate(bringIn, folded);
-        await page.mouse.move(5, 5);
+        await pointerAway(page, f, until);
         await shot('code-fill-04-box-light', { features: ['claude-diff-code-fill'], part: C.EDITOR,
           expect: 'In Light Modern the row "Edit palette.py", open: "def grow(self, size):" removed and "def grow(self, extent):" added, a row reading "N unchanged lines" between two hairlines, lines removed and a row "N more removed lines", lines added, and under them "N more lines" at the left and "Open diff" at the right. The words "unchanged lines" and "more removed lines" the dark grey of the line numbers. Not: those words a lighter grey than the numbers.' });
       }

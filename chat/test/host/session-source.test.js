@@ -456,7 +456,7 @@ test('actions: what the source can do, and each one carried out or refused with 
   const records = [rec('ses_a'), rec('ses_open'), rec('ses_far'), rec('ses_tui'), rec('ses_kid', { parentId: 'ses_a' })];
   const { source, calls } = setup({ records, here: { ses_open: { activity: 'stopped' } }, holders: { ses_far: { pid: 9 } },
     places: { ses_tui: [{ kind: 'terminal', label: 'terminal pts/3 in ~/p', detail: [], running: false }] } });
-  assert.deepEqual(source.sessionActions, { open: ['tab', 'sidebar'], create: ['tab', 'sidebar'], rename: true, delete: true, close: false, own: [{ id: 'fork', title: 'Fork Conversation' }] });
+  assert.deepEqual(source.sessionActions, { open: ['tab', 'sidebar'], openAsSet: true, create: ['tab', 'sidebar'], rename: true, delete: true, close: false, own: [{ id: 'fork', title: 'Fork Conversation' }] });
   assert.deepEqual((await source.runSessionAction('create', [], { where: 'tab' })).results, [{ sessionId: 'ses_new', outcome: 'done' }]);
   assert.deepEqual((await source.runSessionAction('open', ['ses_a'], { where: 'tab' })).results, [{ sessionId: 'ses_a', outcome: 'done' }]);
   const tui = (await source.runSessionAction('open', ['ses_tui'], { where: 'tab' })).results[0];
@@ -474,7 +474,7 @@ test('actions: what the source can do, and each one carried out or refused with 
   assert.equal((await source.runSessionAction('pin', ['ses_a'], {})).results[0].outcome, 'refused', 'an action the source does not have');
   assert.equal((await source.describeDeletion(['ses_a', 'ses_kid']))[0].what, "The conversation and the sessions of its 1 subagent, from OpenCode's database");
   const old = setup({ records, canRename: false, canFork: false }).source;
-  assert.deepEqual(old.sessionActions, { open: ['tab', 'sidebar'], create: ['tab', 'sidebar'], rename: false, delete: true, close: false, own: [] });
+  assert.deepEqual(old.sessionActions, { open: ['tab', 'sidebar'], openAsSet: true, create: ['tab', 'sidebar'], rename: false, delete: true, close: false, own: [] });
   assert.match((await old.runSessionAction('rename', ['ses_a'], { title: 'x' })).results[0].reason, /OpenCode 2/);
   assert.deepEqual((await source.runSessionAction('close', ['ses_open'], {})).results,
     [{ sessionId: 'ses_open', outcome: 'refused', reason: 'Not closed: this window cannot close conversation tabs.' }], 'no close without the tabs to close');

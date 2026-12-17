@@ -1789,3 +1789,51 @@ body.focus-view .cx-worked {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* The parts of a Codex page's message box it shares with the Claude Code panel, as that panel's new look draws them and
+   a Claude Code page has them (claude-composer-rows.css, claude-composer-footer.css, claude-model-pill.css, whose rules
+   stay off a Codex page): the text 12px under the box's top edge and 10px over the row of buttons, 11px in from its
+   left edge and 3px and the room of an 8px scroll bar from its right, the layer that marks the files picked with @
+   keeping the same room; the placeholder in the quiet ink; the Focus view button at 0.6 of its opacity while Focus
+   view is off; and the model button a box 26px high with 6px at its sides, the whole of the pill round it. The box
+   still grows to a quarter of the page in whole lines (chat.css), past the 22px the padding now takes over and under
+   the words. */
+body[data-agent="Codex"] #input {
+  max-height: calc(min(25vh, max(1lh, round(down, 25vh, 1lh))) + 22px);
+  padding: 12px 3px 10px 11px;
+  scrollbar-gutter: stable;
+  scrollbar-color: auto;
+}
+body[data-agent="Codex"] #input::-webkit-scrollbar {
+  width: 8px;
+}
+body[data-agent="Codex"] #input::-webkit-scrollbar-track {
+  margin-block: 10px;
+}
+body[data-agent="Codex"] #input::-webkit-scrollbar-thumb {
+  min-height: clamp(16px, 7vh, 24px);
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
+}
+body[data-agent="Codex"] .input-marks {
+  padding: 12px calc(3px + var(--bar, 0px)) 10px 11px;
+}
+body[data-agent="Codex"] #input::placeholder {
+  color: var(--at-ink-quiet);
+}
+body[data-agent="Codex"] #focusBtn:not([aria-pressed="true"]) {
+  opacity: 0.6;
+}
+body[data-agent="Codex"] #tools .model-pill {
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border-radius: 6px;
+}
+body[data-agent="Codex"] #tools .model-pill #model {
+  height: 26px;
+  padding: 0 6px;
+  line-height: 26px;
+  border-radius: 6px;
+}

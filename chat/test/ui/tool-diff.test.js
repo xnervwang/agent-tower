@@ -48,6 +48,14 @@ test('the sides: the whole file around an edit that is in it, else the changed p
   assert.equal(toolDiffSides(callOf('Bash', { command: 'ls' }).item, ''), null);
 });
 
+test('the sides of an edit you declined are what it asked for, not the file read now, which it left as it was', () => {
+  const edit = callOf('Edit', { file_path: '/w/a.js', old_string: 'let x = 1;', new_string: 'let x = 2;' }).item;
+  const declined = { ...edit, state: 'error', result: "The user doesn't want to proceed with this tool use." };
+  assert.deepEqual(toolDiffSides(declined, 'a\nlet x = 2;\nb\n'), { before: 'let x = 1;', after: 'let x = 2;', whole: false },
+    'the file holding its new text once does not make it the whole file');
+  assert.deepEqual(toolDiffSides(edit, 'a\nlet x = 2;\nb\n').whole, true, 'an edit that went through is the whole file');
+});
+
 test('the button is on an edit\'s or a write\'s row of a page other than Codex\'s, and asks the extension for that row', () => {
   const edit = callOf('Edit', { file_path: '/w/a.js', old_string: 'a', new_string: 'b' }).item;
   assert.equal(P.opensDiff(edit, 'Claude Code'), true);

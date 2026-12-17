@@ -492,7 +492,12 @@ def _listing(result, how):
         head = "- %s (%s), %s" % (_quote(c.get("title") or c["key"]), c["key"], c.get("agent") or "another agent")
         channel = c.get("channel") or ""
         if channel == "agent-tower":
-            where = "open in a VS Code window" if c.get("open") else "not seen open in a VS Code window, so a message may not reach it"
+            if c.get("open"):
+                where = "open in a VS Code window"
+            elif c.get("background"):
+                where = "running in Agent Tower's background process, not open in a VS Code window"
+            else:
+                where = "not seen open in a VS Code window, so a message may not reach it"
             lines.append("%s, %s: send with %s" % (head, where, how % c["key"]))
         elif channel:
             lines.append("%s: %s" % (head, c.get("instruction") or "send on %s" % channel))

@@ -22,7 +22,7 @@ const L = require(path.join(ROOT, 'media', 'claude-out-lines.js'));
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const FOLD = rulesOf(read('claude-out-fold.css'));
 const ROW = rulesOf(read('claude-row-look.css'));
-const CHAT = rulesOf(read('claude-row-look.css'));
+const CHAT = ROW;
 const PAGE = read('chat.js');
 
 /* A stand-in for the parts of the DOM Show less uses. */
@@ -35,6 +35,7 @@ function fakeBox() {
       contains: (c) => set().has(c),
     };
     o.setAttribute = (k, v) => { o.attrs[k] = v; };
+    o.dataset = {};
     o.remove = () => { if (o.parent) { o.parent.children = o.parent.children.filter((k) => k !== o); o.parent = null; } };
     return o;
   };
@@ -56,10 +57,10 @@ test('a whole output has Show less as the first thing in its box, once, and the 
   const b = entry.outLess;
   assert.equal(b.tagName, 'BUTTON');
   assert.equal(b.type, 'button');
-  assert.equal(b.className, 'out-less');
-  assert.equal(b.attrs['aria-label'], 'Show less');
+  assert.equal(b.className, 'out-less out-less-top', 'drawn as the Show less over an output unfolded from its middle');
+  assert.equal(b.dataset.outWhole, '', 'marked for the page\'s press of it');
+  assert.equal(b.textContent, 'Show less');
   assert.equal(L.SHOW_LESS, 'Show less');
-  assert.equal(b.textContent, undefined, 'its words are drawn by the sheet, not put among the output\'s');
   assert.equal(pre.children[0], b);
   assert.equal(entry.outBox.classList.contains('out-whole'), true);
   L.less(entry, true);
@@ -71,8 +72,9 @@ test('a whole output has Show less as the first thing in its box, once, and the 
 });
 
 test('the page shows Show less only on a Claude Code page, for an output folded before, and folds it again on a press', () => {
-  assert.match(PAGE, /ClaudeOutLines\.less\(entry, !!CF && !!entry\.outAll && !live && !!foldOf\(result\)\)/);
-  const at = PAGE.indexOf("target.closest('button.out-less')");
+  assert.match(PAGE, /window\.ClaudeOutLines\.less\) window\.ClaudeOutLines\.less\(entry, AGENT === 'Claude Code' && !!CF && !tailed && !!entry\.outAll && !live && !!foldOf\(result\)\)/,
+    'not over an output unfolded from its middle, which has its own');
+  const at = PAGE.indexOf("target.closest('button.out-less[data-out-whole]')");
   assert.ok(at > 0 && at < PAGE.indexOf("target.closest('button.out-more')"), 'handled before the count');
   const handler = PAGE.slice(at, PAGE.indexOf("target.closest('button.out-more')"));
   assert.match(handler, /entry\.outAll = false;/);
@@ -80,23 +82,18 @@ test('the page shows Show less only on a Claude Code page, for an output folded 
   assert.match(handler, /entry\.outMore\.focus\(\{ preventScroll: true \}\)/, 'the focus goes back to the count');
 });
 
-test('a whole output\'s box is as tall as its lines, and Show less floats at its right in the panel\'s size and inks', () => {
-  const box = of(FOLD, 'body[data-agent="Claude Code"] .tool.cc-shell .tool-out.out-whole pre');
+test('a listing\'s whole box is as tall as its lines; Show less only changes its words\' colour under the pointer, its ring inside it', () => {
+  const box = of(FOLD, 'body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-whole pre');
   assert.equal(box['max-height'], 'none');
   assert.equal(box.overflow, 'visible');
-  const b = of(FOLD, 'body[data-agent="Claude Code"] .tool-out .out-less');
-  assert.equal(b.float, 'right');
-  assert.equal(b.margin, '-3px -6px -8px 6px');
-  assert.equal(b.padding, '3px 5px 3px 7px');
-  assert.equal(b.border, '1px solid transparent');
-  assert.equal(b.color, 'var(--at-ink-quiet)');
-  assert.equal(b['font-family'], 'var(--at-page-font)');
-  assert.equal(b['user-select'], 'none');
-  assert.equal(of(FOLD, 'body[data-agent="Claude Code"] .tool-out .out-less::before').content, '"Show less" / ""');
-  assert.equal(of(FOLD, 'body[data-agent="Claude Code"] .tool-out .out-less::after').content, '\'\\eab7\' / ""', 'the up arrow');
-  assert.equal(of(FOLD, 'body[data-agent="Claude Code"] .tool-out .out-less:hover').color, 'var(--vscode-foreground)');
-  assert.equal(of(FOLD, 'body[data-agent="Claude Code"] .tool-out .out-less:focus-visible')['outline-offset'], '-2px');
-  assert.equal(of(FOLD, 'body[data-agent="Claude Code"].vscode-high-contrast .tool-out .out-less')['text-decoration'], 'underline');
+  const TAILCSS = rulesOf(read('claude-out-tail.css'));
+  const top = of(TAILCSS, 'body[data-agent="Claude Code"] .tool-out .out-less-top');
+  assert.equal(top.float, 'right');
+  assert.equal(top.margin, '-3px -6px -8px 6px', 'floating at the right of the first line, as the panel\'s');
+  assert.equal(of(TAILCSS, 'body[data-agent="Claude Code"] .tool-out .out-less:hover').color, 'var(--vscode-foreground)');
+  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out button.out-less:hover').background, 'transparent', 'nothing drawn behind it');
+  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out button.out-less:focus-visible')['outline-offset'], '-2px');
+  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]).vscode-high-contrast .tool-out button.out-less')['text-decoration'], 'underline');
 });
 
 test('the count of more lines has no fill under the pointer and its focus ring inside it', () => {

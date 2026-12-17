@@ -22,6 +22,7 @@ const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { readFocus } = require('./claude-ask-tab-focus');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-count');
+const { pointerAway } = require('./pointer-away');
 
 const [DRINK, COLOR] = ASK.questions;
 /* [name, theme, the class the page's body has in it, the formulas of the ring's colours]. */
@@ -40,10 +41,13 @@ function readFold() {
 }
 
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const SP = require('./screen-px');
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
@@ -62,7 +66,7 @@ async function run(t) {
       }, 15000, 200);
       check(!!want, `the page follows ${id}`, await c.f.evaluate(() => document.body.className));
       accentWas = want && want.accent;
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return want || {};
     };
     const now = () => c.f.evaluate(readFocus);
@@ -81,11 +85,11 @@ async function run(t) {
     /* Whether `r` has the focus on answer `at` alone, ringed `width` px of `color` `width` px inside its edge, from the
        keys. */
     const ringed = (r, at, width, color) => !!r && r.at === at && !r.header && r.on === 'INPUT:radio' && r.keys
-      && r.rows[at].ring.style === 'solid' && near(r.rows[at].ring.width, width) && near(r.rows[at].ring.offset, -width) && same(r.rows[at].ring.color, color)
+      && r.rows[at].ring.style === 'solid' && SP.isEdge(r.rows[at].ring.width, width, PX) && near(r.rows[at].ring.offset, -SP.edge(width, PX)) && same(r.rows[at].ring.color, color)
       && r.rows.every((x, i) => i === at || x.ring.style === 'none');
     const pickRow = async (name, question) => {
       await c.f.locator('.question.cc-ask.docked:not(.settled) .q-field:not([hidden]) label.q-option', { hasText: name }).first().click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return until(async () => { const r = await now(); return r && r.question === question && r.rows.some((x) => x.name === name && x.picked) ? r : null; }, 15000, 100);
     };
     const ready = () => c.f.evaluate(() => { const b = document.querySelector('.question.cc-ask.docked:not(.settled) .q-submit'); return !!b && !b.disabled && /Submit answers/.test(b.textContent); });
@@ -96,7 +100,7 @@ async function run(t) {
     if (!check(!!first, 'the turn asks two questions, the card on the first', first || await now())) return;
     /* A pick of the first question goes on to the second by itself: that it shows with Coffee picked is the pick done. */
     await c.f.locator('.question.cc-ask.docked:not(.settled) .q-field:not([hidden]) label.q-option', { hasText: 'Coffee' }).first().click();
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     check(!!(await shows(COLOR.question)), 'picking Coffee goes on to the second question by itself', await now());
     const blue = await pickRow('Blue', COLOR.question);
     check(!!blue && await ready(), 'Blue picked, both are answered and the card is ready to send', blue || await now());

@@ -55,7 +55,9 @@ function readView() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const SP = require('./screen-px');
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* The view the panel would give a card over its message box on page `x`. */
 const panelView = (x) => Math.max(0, Math.min(x.log + 35, x.page) - x.under - PANEL_JUMP);
 const round = (v) => Math.round(v * 100) / 100;
@@ -64,6 +66,7 @@ const capOf = (x, box) => x.viewSet * 0.4 + (box.full ? 0 : 1.85 * x.chat);
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -119,8 +122,11 @@ async function run(t) {
     const fetched = await until(async () => (isFetch(await f.evaluate(readView)) ? true : null), 30000, 300);
     if (!check(!!fetched, 'the next request is the WebFetch of the long address, a card with no command', await f.evaluate(readView))) return;
     const y = await settled(isFetch);
-    check(near(y.viewSet, panelView(y)) && near(y.viewSet, x.viewSet),
-      `the card without a command has the same view, ${round(panelView(y))}px, not the page less the whole bar under the log`, { set: y.viewSet, command: x.viewSet, blocks: y.blocks });
+    /* Each card's view against its own page, and the blocks under the two cards compared, not the two views: two
+       readings rounded apart can differ by a pixel. */
+    const sameBlocks = movedBlocks(x.blocks, y.blocks);
+    check(near(y.viewSet, panelView(y)) && !sameBlocks.length,
+      `the card without a command has the same view, ${round(panelView(y))}px, not the page less the whole bar under the log`, { set: y.viewSet, command: x.viewSet, moved: sameBlocks, blocks: y.blocks });
     check(near(y.address.max, capOf(y, y.address)) && y.address.height <= y.address.max + 0.5,
       `its address's box is at most 40% of that view${y.address.full ? '' : ' and 1.85 lines'}, ${round(capOf(y, y.address))}px`, y.address);
     await shot('claude-request-view-01-dark', { features: ['claude-request-view'], part: EDITOR,
@@ -131,9 +137,13 @@ async function run(t) {
     const isLower = (z) => isFetch(z) && z.page < y.page - 20;
     const lower = await until(async () => (isLower(await f.evaluate(readView)) ? true : null), 15000, 200);
     const low = lower ? await settled(isLower) : null;
-    check(!!low && near(low.viewSet, panelView(low)) && near(y.viewSet - low.viewSet, y.page - low.page) && near(low.address.max, capOf(low, low.address)),
-      `on a page about ${LOWER * 100}% as high the card's view is less by what the page is less, and its address's box follows it`,
-      low ? { page: [y.page, low.page], view: [y.viewSet, low.viewSet], blocks: low.blocks, address: low.address } : await f.evaluate(readView));
+    /* The view comes from the log's and the bar's heights, each laid on whole screen pixels in a zoomed-out window: there
+       it may be off the panel's sum by a screen pixel for each. */
+    const nearSum = (a, b) => (PX > 1 ? typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 2 * PX : near(a, b));
+    const lowMoved = low ? movedBlocks(y.blocks, low.blocks) : null;
+    check(!!low && nearSum(low.viewSet, panelView(low)) && !lowMoved.length && near(low.address.max, capOf(low, low.address)),
+      `on a page about ${LOWER * 100}% as high the card's view is less by what the page is less, the blocks under it laid out as before, and its address's box follows it`,
+      low ? { page: [y.page, low.page], view: [y.viewSet, low.viewSet], moved: lowMoved, blocks: low.blocks, address: low.address } : await f.evaluate(readView));
     await layout(share, 1);
     await until(async () => { const z = await f.evaluate(readView); return z && z.page === y.page && near(z.viewSet, y.viewSet) ? z : null; }, 15000, 200);
 

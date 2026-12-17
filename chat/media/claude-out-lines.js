@@ -23,8 +23,8 @@
  * it, as the panel does; Show more has the page show the whole output, every line wrapping. That is worked out again
  * whenever the box changes size (watch).
  *
- * On a Claude Code page a long output folds as the panel folds it (foldOf), the output first without its blank lines
- * at the start and its blanks at the end (trimmed). Of more than HEAD_SHOWN + HEAD_SPARE lines from a command that
+ * On either page a long output folds as the panel folds it (foldOf), the output first without its blank lines at
+ * the start and its blanks at the end (trimmed). Of more than HEAD_SHOWN + HEAD_SPARE lines from a command that
  * lists what it found, the first HEAD_SHOWN show (more when a line of dashes under a table's heads comes among them)
  * over a count of the rest. Any other command's shows its first HEAD_KEPT lines, a row with the count of the lines
  * left out and Open in editor at its right, then its last TAIL_SHOWN lines, the last of them wrapping onto two rows
@@ -64,7 +64,7 @@
   /* The words under a box that is not folded and has something cut. */
   const SHOW_MORE = 'Show more';
   const SHOW_LESS = 'Show less';
-  /* How a Claude Code page folds a long output (foldOf): the lines that show over the count of a listing's rest, those
+  /* How the page folds a long output (foldOf): the lines that show over the count of a listing's rest, those
      that may stay unfolded past them, those kept over the count of what another command's output leaves out, and
      those under it. */
   const HEAD_SHOWN = 5;
@@ -116,7 +116,7 @@
   }
 
   /* The index of the first line of `lines` that wraps, lines.length for none, for the output of `command` shown in a
-     box that is `folded` or not. `total`, on a Claude Code page, is how many lines the whole output has, of which
+     box that is `folded` or not. `total`, from the page, is how many lines the whole output has, of which
      `lines` may be the last (those under the row of a fold); left out, `lines` is all of it and a GitHub CLI step
      lists always. */
   function wrapsFrom(command, lines, folded, total) {
@@ -128,7 +128,7 @@
     return all > ALL_WRAP || last.includes(true) ? n - 1 : 0;
   }
 
-  /* An output as a Claude Code page draws and folds it: without the blank lines it starts with and the blanks it ends
+  /* An output as the page draws and folds it: without the blank lines it starts with and the blanks it ends
      with. */
   const trimmed = (text) => String(text || '').replace(/^(?:[ \t]*\n)+/, '').trimEnd();
 
@@ -152,7 +152,7 @@
   }
 
   /*
-   * How a Claude Code page folds `text`, what `command` printed: null when it shows whole; else { head, hidden, total }
+   * How the page folds `text`, what `command` printed: null when it shows whole; else { head, hidden, total }
    * for a listing, `head` the lines over the count under the box, `hidden` how many are left out, `total` how many the
    * output has; and for any other command { head, hidden, rest, tail, total }, `rest` the lines left out and `tail`
    * those under the row with the count. The output is trimmed first.
@@ -173,7 +173,7 @@
     return { head: lines.slice(0, kept).join('\n'), hidden: from - kept, rest: lines.slice(kept, from).join('\n'), tail: lines.slice(from).join('\n'), total };
   }
 
-  /* The count on the button over `n` lines left out, as a Claude Code page words it. */
+  /* The count on the button over `n` lines left out, as the page words it. */
   const moreWords = (n) => `${Number(n).toLocaleString('en-US')} more line${n === 1 ? '' : 's'}`;
 
   /* How many characters the rows of `line` after its first are set in by when it wraps. */
@@ -284,7 +284,7 @@
    * `whole` when it is all of the output, shown after Show more or that count. Called after the page has set the box's
    * foot for the output; a box that is neither keeps the Show more it last had until it is measured again.
    *
-   * `page`, on a Claude Code page: { total }, how many lines the whole output has, and for a fold over the middle of it
+   * `page`, from the page: { total }, how many lines the whole output has, and for a fold over the middle of it
    * { tail, rest } too, `text` then the lines over the row of the fold, `tail` those under it and `rest` those left
    * out, which the row holds (outRest) for the page's search and a hidden block under it holds for a copy; the row has
    * the box's count and Open in editor (dock).
@@ -338,18 +338,19 @@
     }
   }
 
-  /* Show less over the whole of a folded output on a Claude Code page, as the panel's new look shows it once its count
-     of more lines is pressed: a button floating at the right of the box's first line (entry.outLess, its words drawn
-     by claude-out-fold.css so that the box's words stay the output's), and the box drawn whole, as tall as its lines
-     (`out-whole`). `on` false takes both away. */
+  /* Show less over the whole of a listing's output on a Claude Code page, folded under its box until its count of more
+     lines is pressed, as the panel's new look shows it: a button floating at the right of the box's first line
+     (entry.outLess), drawn as claude-out-tail.css draws the one over an output unfolded from its middle and marked
+     `data-out-whole` for the page's press of it, and the box drawn whole, as tall as its lines (`out-whole`). `on`
+     false takes both away. */
   function less(entry, on) {
     const pre = entry.outPre;
     if (on && !entry.outLess) {
       const b = pre.ownerDocument.createElement('button');
       b.type = 'button';
-      b.className = 'out-less';
-      b.setAttribute('aria-label', SHOW_LESS);
-      b.title = SHOW_LESS;
+      b.className = 'out-less out-less-top';
+      b.dataset.outWhole = '';
+      b.textContent = SHOW_LESS;
       entry.outLess = b;
     }
     entry.outBox.classList.toggle('out-whole', !!on);

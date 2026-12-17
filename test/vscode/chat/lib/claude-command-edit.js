@@ -36,6 +36,7 @@ function keysOf(platform) {
 }
 const KEYS = keysOf(process.platform);
 const TO_END = KEYS.toEnd;
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const WIDTH = 393;
@@ -162,7 +163,7 @@ async function run(t) {
     const hovered = await f.evaluate(readEdit);
     check(sameColour(hovered.look.border, hovered.tokens.hairline), `under the pointer the box's edge is the strong hairline (${hovered.tokens.hairline.join(',')})`, { border: hovered.look.border, hairline: hovered.tokens.hairline });
     await box.click({ position: { x: 300, y: 12 } });
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
     const focused = await until(async () => { const x = await f.evaluate(readEdit); return x && x.focused ? x : null; }, 5000, 100);
     check(!!focused && sameColour(focused.look.border, focused.tokens.accent) && sameColour(focused.look.outlineColour, focused.tokens.accent) && ringed(focused.look.outline, 1, 1)
       && focused.answers[2].esc === '"Tab to leave the command"',
@@ -197,7 +198,7 @@ async function run(t) {
       await theme(idOf);
       await themed(f, kind);
       await box.click({ position: { x: 40, y: 12 } });
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       const y = await until(async () => { const z = await f.evaluate(readEdit); return z && z.focused && z.hc === (kind === 'vscode-high-contrast') ? z : null; }, 5000, 100);
       check(!!y && sameColour(y.look.border, y.tokens.accent) && sameColour(y.look.outlineColour, y.tokens.accent) && ringed(y.look.outline, y.hc ? 2 : 1, 1),
         `${name}: the box with the focus is ringed in the theme's accent (${y ? y.tokens.accent.join(',') : ''}), ${y && y.hc ? '2px' : '1px'} inside its edge`, y && { look: y.look, accent: y.tokens.accent });

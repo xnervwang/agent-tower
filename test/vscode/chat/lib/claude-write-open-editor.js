@@ -18,6 +18,7 @@
 const path = require('path');
 const C = require('./t2-cards');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-write-open] Write the plan and the notes.';
 const CONTENT_SCHEME = 'agent-tower-content';
@@ -98,7 +99,7 @@ async function run(t) {
     await hovered(name, nth);
     await f.click('[data-wo-row] > .tool-head > .tool-open-diff', { timeout: 5000 }).catch(() => {});
   };
-  const away = () => t.page.mouse.move(5, 5);
+  const away = () => pointerAway(t.page, f, until);
   /* The diff Open diff opens for a call of `name`, which VS Code names "<name> (Claude’s edit)"; not a request's. */
   const toolDiff = async (name) => ((await C.diffTabs(call)) || []).find((x) => x.label.startsWith(`${name} (`)) || null;
   /* The ink and box of Open in editor's icon, as the button's: 16px, in the middle of the 24px button, its lines in its ink. */
@@ -116,7 +117,7 @@ async function run(t) {
 
     // WOE1. While the request waits the row's button is Open in editor, whether or not it shows then.
     const waiting = await until(async () => { const x = await rowOf('plan.txt', 0); return x && x.whole && x.button && x.button.text ? x : null; }, 15000, 300) || await rowOf('plan.txt', 0);
-    check(!!waiting && waiting.button.title === 'Open in editor' && waiting.button.aria === 'Open in editor' && waiting.button.text,
+    check(!!waiting && !!waiting.button && waiting.button.title === 'Open in editor' && waiting.button.aria === 'Open in editor' && waiting.button.text,
       'while its request waits the row of the Write, showing the text it writes, has Open in editor for its button, not Open diff', waiting && waiting.button);
 
     // WOE2. Declined: Open in editor is there, the words under the lines standing in for it, and opens the text the Write would have written.
@@ -129,7 +130,7 @@ async function run(t) {
     await f.evaluate(bringIn);
     await f.locator('[data-wo-row] > .tool-head').hover({ position: { x: 10, y: 8 } }).catch(() => {});
     const under = await until(async () => { const x = await rowOf('plan.txt', 0); return x && x.button && x.button.hovered ? x : null; }, 10000, 200) || pointed;
-    check(!!under && !!under.words && under.words.text === 'Open in editor' && under.words.display !== 'none' && under.button.display === 'none',
+    check(!!under && !!under.words && !!under.button && under.words.text === 'Open in editor' && under.words.display !== 'none' && under.button.display === 'none',
       'with the mouse on the row its button gives way to the words "Open in editor" under its lines', under && { words: under.words, button: under.button });
     await shot('claude-write-open-01-declined-dark', { features: ['claude-write-open-editor'], part: C.EDITOR,
       expect: 'The row "Write plan.txt" marked Declined, open on its text with lines numbered from 1, the mouse on the row; under its lines "16 more lines" at the left and the words "Open in editor" underlined at the right; no icon at the row\'s right before "Declined". Not: the icon of two columns side by side, or "Open diff" under the lines.' });
@@ -150,9 +151,9 @@ async function run(t) {
     await answer(second.request, 'allowOnce');
     const made = await until(async () => { const x = await rowOf('notes.md', 0); return x && x.button && !x.button.hidden && !x.running && x.whole ? x : null; }, 15000, 300) || await rowOf('notes.md', 0);
     check(C.fileText(folder, NEW.file) === NEW.content, 'the Write made notes.md', C.fileText(folder, NEW.file));
-    check(!!made && made.whole && made.button.title === 'Open in editor' && made.button.text, 'the row of the file it made shows its text and has Open in editor', made && { state: made.state, whole: made.whole, button: made.button });
+    check(!!made && made.whole && !!made.button && made.button.title === 'Open in editor' && made.button.text, 'the row of the file it made shows its text and has Open in editor', made && { state: made.state, whole: made.whole, button: made.button });
     const dark = await hovered('notes.md', 0);
-    check(!!dark && dark.button.opacity === '1' && editorIcon(dark), 'with the mouse on the row the button shows a box with an arrow out of it, the only icon in it: not Open diff\'s', dark && { button: dark.button, icons: dark.icons });
+    check(!!dark && !!dark.button && dark.button.opacity === '1' && editorIcon(dark), 'with the mouse on the row the button shows a box with an arrow out of it, the only icon in it: not Open diff\'s', dark && { button: dark.button, icons: dark.icons });
     check(inksOf(dark), 'the icon is 16px, in the middle of the 24px button, in the button\'s ink', dark && { button: dark.button.box, color: dark.button.color, icons: dark.icons });
     // WOE4. A light and a high contrast theme: the icon in the button's ink there, on the made file's row.
     const themes = await call(`const all = vscode.extensions.all.flatMap((e) => (e.packageJSON.contributes && e.packageJSON.contributes.themes) || []);

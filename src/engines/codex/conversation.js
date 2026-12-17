@@ -67,10 +67,10 @@
  * asking to approve an MCP tool's call comes as an elicitation and goes to the page as a permission request, as does
  * an MCP server asking the user to open a web page (src/engines/codex/approvals.js). On the third command, file change or permission request allowed by hand in Ask for
  * approval mode, an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does, once; the
- * requests of its sub-agents are not counted. While that suggestion stands, a notice this extension starts a turn with
- * waits, as Codex's panel defers its automatic turns: holdsAutomaticTurns() says so until the mode changes, the user
- * sends a message, or dismissNudge() says the suggestion was answered. A wake-up goes at its time all the same
- * (wakeup.js), and its message is not the user's.
+ * requests of its sub-agents are not counted. While that suggestion stands, holdsAutomaticTurns() says so, as Codex's
+ * panel defers its automatic turns, until the mode changes, the user sends a message, or dismissNudge() says the
+ * suggestion was answered. A notice (sendNotice) and a wake-up (wakeup.js) go at their time all the same: neither is the
+ * user's message, and neither needs the suggestion answered.
  *
  * A turn that failed in a way Codex's panel offers to resume (resumableOf) ends with its error's `resumable` set, live
  * and replayed; one the user stopped ends 'aborted'. resumeInterrupted() then starts a turn with no input of trigger
@@ -1773,7 +1773,7 @@ function createConversation(opts) {
      with Agent Tower's end line (chat/src/notices.js withEnd), so that words the user types while it waits are not taken
      as part of it. */
   async function sendNotice(text) {
-    if (disposed || opts.noFolder || opts.standby || turnId || starting || writing || pending.size || queued.length || noticeText !== null || nudgeOpen) return null;
+    if (disposed || opts.noFolder || opts.standby || turnId || starting || writing || pending.size || queued.length || noticeText !== null) return null;
     const body = withEnd(String(text || ''));
     noticeText = body;
     /* The notice's line is given as its turn starts, so its message is one this conversation gave. */

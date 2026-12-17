@@ -39,6 +39,8 @@
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
+const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -195,6 +197,8 @@ const CLEAR = [0, 0, 0, 0];
 async function run(t) {
   const { page, call, ext, check, shot, until, folder, root } = t;
   const k = kit(t);
+  /* One screen pixel in page pixels: a 1px line is drawn on whole screen pixels where the window is zoomed out (screen-px.js). */
+  const PX = await SP.screenPx(page);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const engineWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("engine").globalValue;');
@@ -309,7 +313,7 @@ async function run(t) {
       check(!!done, `(${where}) the turn ends with the command's box open, the Write's and the Edit's changes and a code block in the reply`, await p.evaluate(readBoxes));
       return card;
     };
-    const boxes = async (p, id, kind) => { await inTheme(p, id, kind); await page.mouse.move(5, 5); return until(async () => { const r = await p.evaluate(readBoxes); return r.bash && r.code && r.edit ? r : null; }, 15000, 300); };
+    const boxes = async (p, id, kind) => { await inTheme(p, id, kind); await pointerAway(page, p, until); return until(async () => { const r = await p.evaluate(readBoxes); return r.bash && r.code && r.edit ? r : null; }, 15000, 300); };
     /* In a dark theme's side bar: every box on the page's well, the Edit's rows laid on it, no line under the command. */
     const darkWells = (x, id) => {
       for (const [key, what] of [['bash', "the command's box"], ['write', "the Write's box"], ['edit', "the Edit's box"], ['code', 'the code block']]) {
@@ -389,7 +393,7 @@ async function run(t) {
     }
     const hc = await boxes(f, 'Default High Contrast', 'vscode-high-contrast');
     if (check(!!hc, '(High Contrast, side bar) the page takes the theme', hc)) {
-      check(!!hc.line && hc.line.width === '1px' && hc.line.style === 'solid' && near(hc.line.color, hc.want.contrast),
+      check(!!hc.line && SP.isEdge(hc.line.width, 1, PX) && hc.line.style === 'solid' && near(hc.line.color, hc.want.contrast),
         '(High Contrast, side bar) a line in the contrast border parts the command from what it printed, as the panel draws it there', { line: hc.line, want: hc.want.contrast });
     }
     if (g) {
@@ -409,7 +413,7 @@ async function run(t) {
     for (const [id, colors, drawn] of BOTH) {
       await custom(colors);
       await theme(id);
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       const r = await until(async () => { const y = await f.evaluate(readBoth); return y.ground === 'both' && y.dark === (drawn === 'dark') && y.write && y.bash && y.code ? y : null; }, 20000, 300);
       const at = `(${id} with both ${drawn === 'dark' ? 'dark' : 'light'}, side bar)`;
       if (!check(!!r && r.place === 'sidebar', `${at} the page is in the side bar with the ground 'both', drawn ${drawn}`, r || await f.evaluate(readBoth))) continue;

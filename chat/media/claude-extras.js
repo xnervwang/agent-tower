@@ -76,13 +76,14 @@
     if (n >= 1000) return `${Math.round(n / 1000)}k`;
     return String(n);
   }
-  /* The clock's words, and the line under them, for a cache state. */
+  /* The clock's words, and the line under them, for a cache state, as the panel's new look words them. */
   function cacheTip(w) {
     if (!w || w.kind === 'unknown') return '';
-    if (w.kind === 'warm') return `Prompt cache warm, about ${w.minutesLeft} min left.`;
+    if (w.kind === 'warm') return cacheTimeLeft(w);
     return w.reason === 'compacted' ? 'This session was compacted, so your next message can be slower.' : `This session has been idle for ${idleText(w.idleMs)}.`;
   }
   function cacheHint(w) {
+    if (w && w.kind === 'warm') return 'After that, your next message can be slower and cost more.';
     if (!w || w.kind !== 'cold' || w.reason !== 'expired') return '';
     return `Your next message can be slower and cost more${Number.isFinite(w.recacheTokens) ? ` (about ${tokensText(w.recacheTokens)} tokens)` : ''}.`;
   }
@@ -1509,6 +1510,32 @@
     return `${countText(x.inputTokens || 0)} input, ${countText(x.outputTokens || 0)} output, ${countText(x.cacheReadInputTokens || 0)} cache read, `
       + `${countText(x.cacheCreationInputTokens || 0)} cache write${Number(x.webSearchRequests) > 0 ? `, ${countText(x.webSearchRequests)} web search` : ''}`;
   }
+  /* A model as the panel's Usage by model names it: a Claude model by its family and version, with " Fast" for a fast
+     one and " (1M)" for its 1M context window (global.anthropic.claude-opus-5-5[1m] is "Opus 5.5 (1M)"); any other id,
+     or one with more after its date and version than the panel reads, as reported. */
+  function usageModelName(id) {
+    const s = String(id || '');
+    const one = /\[1m\]$/i.test(s);
+    const m = /(?:^|[^a-z0-9])claude-(opus|sonnet|haiku|fable)-(\d{1,2})(?:-(\d{1,2}))?((?:[-@].*)?)$/i.exec(s.replace(/\[[12]m\]$/i, ''));
+    if (!m) return s;
+    const rest = m[4].toLowerCase();
+    if (!/^(?:-fast|-latest)?(?:-v\d{1,3}@\d{8}|[-@]\d{8})?(?:-v\d{1,3}(?::\d{1,3})?)?$/.test(rest) && !/^[-@]\d{8}-fast$/.test(rest)) return s;
+    const family = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+    return `${family} ${m[2]}${m[3] ? `.${m[3]}` : ''}${/-fast(?![a-z0-9])/.test(rest) ? ' Fast' : ''}${one ? ' (1M)' : ''}`;
+  }
+  /* The models of a session's usage under the panel's names, those of one name added up into one, in the order first
+     reported. */
+  function usageModels(list) {
+    const by = new Map();
+    for (const m of list) {
+      const label = usageModelName(m.model);
+      const had = by.get(label);
+      if (!had) { by.set(label, { ...m, label }); continue; }
+      for (const k of ['inputTokens', 'outputTokens', 'cacheReadInputTokens', 'cacheCreationInputTokens', 'webSearchRequests']) had[k] = (Number(had[k]) || 0) + (Number(m[k]) || 0);
+      if (m.costUsd != null) had.costUsd = (Number(had.costUsd) || 0) + Number(m.costUsd);
+    }
+    return [...by.values()];
+  }
   /* A plan's name: as given when it has capitals or spaces, else each word of max_5x capitalized ("Max 5x"). */
   function planName(p) {
     const v = String(p || '');
@@ -1569,9 +1596,9 @@
       const n = (v) => (Number(v) || 0).toLocaleString('en-US');
       const rows = [...(f.costUsd == null ? [] : [['Estimated cost', costText(total)]]), ['API time', durationText(f.apiMs)], ['Elapsed time', durationText(f.wallMs)],
         ['Lines changed', `${n(f.added)} added, ${n(f.removed)} removed`]];
-      const models = (d && Array.isArray(d.models) ? d.models : []).filter((m) => m && typeof m.model === 'string').map((m) => {
+      const models = usageModels((d && Array.isArray(d.models) ? d.models : []).filter((m) => m && typeof m.model === 'string')).map((m) => {
         const c = Number(m.costUsd);
-        return { label: m.model, cost: m.costUsd == null ? '' : costText(c, total > 0.5 && (c === 0 || c >= 0.005) ? 2 : 4), tokens: tokensLine(m) };
+        return { label: m.label, cost: m.costUsd == null ? '' : costText(c, total > 0.5 && (c === 0 || c >= 0.005) ? 2 : 4), tokens: tokensLine(m) };
       });
       usage = { kind: 'session', rows, models };
     } else usage = d && Number(d.at) > 0 ? { kind: 'none', text: USAGE_NONE } : { kind: 'notYet', text: USAGE_NOT_YET };
@@ -1642,12 +1669,31 @@
     let noted = false;
     /* Whether a record has come since the page opened, that is after a reply here, rather than with the page. */
     let served = false;
+    /* What the model pill says the conversation runs with (paintModel's `settings`): the key of its model, effort and
+       thinking, when that key last changed, and whether a model was picked since the newest reply. */
+    let settingsKey = null;
+    let changedAt = 0;
+    let picked = false;
+    /* Whether the record may not hold for the next message, as Claude Code's panel holds its cache in doubt: no reply
+       yet on this page, a model picked since the newest reply, or a change of model, effort or thinking after the
+       request of the newest call. Its new look then draws no clock while the cache is warm. */
+    function inDoubt() {
+      return !served || picked || (changedAt > 0 && !(record && Number(record.anchorAt) > changedAt));
+    }
+    function noteSettings(s) {
+      if (!s || typeof s !== 'object') return;
+      const key = String(s.key || '');
+      if (settingsKey !== null && key !== settingsKey) changedAt = at();
+      settingsKey = key;
+      picked = s.picked === true;
+    }
     function paintCache() {
       const w = cacheWindow(record, at());
       const cold = w.kind === 'cold';
-      const left = w.kind === 'warm' && served;
+      const left = w.kind === 'warm' && !inDoubt();
       clock.hidden = !cold && !left;
       clock.classList.toggle('cold', cold);
+      clock.classList.toggle('compacted', cold && w.reason === 'compacted');
       clockLeft.hidden = !left;
       clockLeft.textContent = left ? `${w.minutesLeft}m` : '';
       const tip = cacheTip(w);
@@ -1656,7 +1702,7 @@
       clock.setAttribute('aria-label', hint ? `${tip} ${hint}` : tip);
       clockTip.replaceChildren(...(tip ? [el('div', 'cl-cache-text', tip)] : []), ...(hint ? [el('div', 'cl-cache-hint', hint)] : []));
       if (clockTip.hidden === false && !tip) clockTip.hidden = true;
-      paintModel();
+      paintTip();
       clearTimeout(cacheTimer);
       cacheTimer = 0;
       if (w.kind === 'warm') cacheTimer = setTimeout(paintCache, Math.min(60000, (w.msLeft % 60000) + 50));
@@ -1664,11 +1710,18 @@
       /* Under Node, in the tests, the clock keeps no process alive. */
       if (cacheTimer && typeof cacheTimer.unref === 'function') cacheTimer.unref();
     }
-    /* The model pill's tooltip as chat.js wrote it (data-tip), with the cache's line while it is warm. */
+    /* The model pill's tooltip as chat.js wrote it (data-tip), with the cache's line while it is warm and not in doubt. */
     function modelTip() {
-      return served ? cacheTimeLeft(cacheWindow(record, at())) : '';
+      return inDoubt() ? '' : cacheTimeLeft(cacheWindow(record, at()));
     }
-    function paintModel() {
+    /* chat.js paints the pill with `settings` { key, picked }, null while the models load; the clock follows a change. */
+    function paintModel(settings) {
+      const was = inDoubt();
+      noteSettings(settings);
+      if (inDoubt() !== was) paintCache();
+      else paintTip();
+    }
+    function paintTip() {
       const b = deps.modelBtn;
       if (!b) return;
       if (b.dataset.tip == null) b.dataset.tip = b.title;
@@ -2233,12 +2286,16 @@
     /* ---------- Account and usage ---------- */
 
     /* The dialog as Claude Code's panel draws it: the account, then the plan's usage bars, or this session's cost, time
-       and changes by model, or why there are none; Manage usage on claude.ai with a claude.ai sign-in. */
+       and changes by model, or why there are none; Manage usage on claude.ai with a claude.ai sign-in. The headings
+       Account and Usage are there for a screen reader alone (cl-spoken), as the panel's new look has them. */
     function drawUsage(d) {
       const v = usageView(d, at());
       const acct = section('Account');
-      acct.append(rowsOf(v.account.map(([label, value]) => ({ label, value }))));
+      const acctRows = rowsOf(v.account.map(([label, value]) => ({ label, value })));
+      acctRows.classList.add('cl-usage-account');
+      acct.append(acctRows);
       const use = section('Usage');
+      for (const s of [acct, use]) s.querySelector('.cl-section-title').classList.add('cl-spoken');
       if (v.usage.kind === 'limits') {
         for (const b of v.usage.bars) {
           const bar = el('div', `cl-usage-bar${b.percent >= 100 ? ' full' : ''}`);
@@ -2256,15 +2313,28 @@
           use.append(bar);
         }
       } else if (v.usage.kind === 'session') {
-        use.append(el('h4', 'cl-usage-sub', 'Session'), rowsOf(v.usage.rows.map(([label, value]) => ({ label, value }))));
+        const rows = rowsOf(v.usage.rows.map(([label, value]) => ({ label, value })));
+        rows.classList.add('cl-usage-session');
+        use.append(el('h4', 'cl-usage-sub', 'Session'), rows);
         if (v.usage.models.length) {
           const list = el('div', 'cl-usage-models');
-          list.append(el('span', 'cl-label', 'Usage by model'));
+          const title = el('span', 'cl-label cl-usage-models-title', 'Usage by model');
+          title.setAttribute('role', 'heading');
+          title.setAttribute('aria-level', '6');
+          list.append(title);
           for (const m of v.usage.models) {
             const row = el('div', 'cl-usage-model');
-            row.append(el('span', 'cl-value', m.label));
+            /* The model by its name ("Opus 5.5"), as the panel names it, its id where it names no Claude model. */
+            const names = typeof ClaudeModelName === 'object' && ClaudeModelName && typeof ClaudeModelName.fromId === 'function' ? ClaudeModelName : null;
+            row.append(el('span', 'cl-value', (names && names.fromId(m.label, '')) || m.label));
             if (m.cost) row.append(el('span', 'cl-value', m.cost));
-            row.append(el('span', 'cl-help', m.tokens));
+            /* The counts in pieces that each stay on one line, as the panel's, so a narrow box breaks between them. */
+            const counts = el('span', 'cl-help cl-usage-counts');
+            String(m.tokens).split(/(?<=,) /).forEach((piece, i) => {
+              if (i) counts.append(document.createTextNode(' '));
+              counts.append(el('span', '', piece));
+            });
+            row.append(counts);
             list.append(row);
           }
           use.append(list);
@@ -2622,7 +2692,7 @@
       else {
         out.push(...mcpLines(v, null));
         if (!servers.length) {
-          if (!v.loadError && !(dialog.mcpResult && !dialog.mcpResult.warn)) out.push(el('p', 'cl-dialog-message', 'No MCP servers configured'));
+          if (!v.loadError && !(dialog.mcpResult && !dialog.mcpResult.warn)) out.push(el('p', 'cl-dialog-message cl-mcp-none', 'No MCP servers configured'));
         } else {
           const filter = el('input', 'cl-input cl-search cl-mcp-filter');
           filter.type = 'text';
@@ -2662,9 +2732,10 @@
             mcpSay('');
             paintDialog();
           };
-          const b = button(servers.length && dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
+          /* In the title bar, with servers or none, as the panel has it. */
+          const b = button(dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
           b.append(icon('add'), document.createTextNode('Add server'));
-          if (servers.length && dialog.slot) dialog.slot.append(b); else out.push(b);
+          if (dialog.slot) dialog.slot.append(b); else out.push(b);
         }
       }
       const foot = el('div', 'cl-hook-foot');
@@ -4913,5 +4984,5 @@
     mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,
     tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES,
-    durationText, costText, countText, tokensLine, planName, resetText, usageView, USAGE_NONE, USAGE_NOT_YET, MANAGE_USAGE, create };
+    durationText, costText, countText, tokensLine, usageModelName, planName, resetText, usageView, USAGE_NONE, USAGE_NOT_YET, MANAGE_USAGE, create };
 }));
