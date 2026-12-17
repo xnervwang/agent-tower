@@ -230,6 +230,48 @@ body:not([data-agent="Codex"]) .cl-cache > .codicon-watch::before {
 .cl-mcp-capped {
   overflow-wrap: anywhere;
 }
+/* Their answers side by side, as on the Claude Code panel's new look: 8px apart in a row 6px under the words and 11px
+   over the card's foot, each as wide as its words and at least 7em, 28px high at least on the font's own line height,
+   12px in at its sides, corners of 4px, in the text colour on the control fill inside the strong hairline, the first in
+   the main button's colours. */
+body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 6px 0 11px;
+}
+body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button {
+  flex: none;
+  justify-content: center;
+  width: auto;
+  min-width: 7em;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 4px 12px;
+  border: 1px solid var(--at-hairline-strong);
+  border-radius: 4px;
+  background: var(--at-fill-control);
+  color: var(--at-fg);
+  font-weight: 500;
+  line-height: normal;
+  text-wrap: balance;
+}
+body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:hover:enabled {
+  background: var(--at-fill-hover);
+}
+body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:first-child {
+  border-color: var(--cc-main-button-border);
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+}
+body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:first-child:hover:enabled {
+  border-color: var(--at-main-button-hover);
+  background: var(--at-main-button-hover);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:hover:enabled {
+  border-color: var(--vscode-focusBorder);
+}
 
 /* The Status, Sandbox, Skills and Plugins dialogs, over the whole page near its top, as in the Claude Code panel's new
    look. */

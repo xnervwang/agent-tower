@@ -5050,6 +5050,13 @@ async function main() {
        page cuts them short, "Switched model" on a page 330px wide or less, on the stand-in claude program
        (lib/claude-switch-cut.js). */
     if (!real && step('claude-switch-cut')) await require('./lib/claude-switch-cut').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The request cards the Claude Code panel draws in words of its own, on the stand-in claude program: a grep and a
+       glob search outside the folder headed by the folder with the box of what they search with, a skill with what it
+       may use and its description, the row under the box of a long field with "End of text" and the field's end, a
+       request whose call has no row leaving nothing once answered, a plan's second answer 4px in at its right, and an
+       MCP server's link and form with their answers side by side and no row once answered, in a dark and a light theme
+       and the row also in a high contrast one (lib/claude-own-cards.js). */
+    if (!real && step('claude-own-cards')) await require('./lib/claude-own-cards').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

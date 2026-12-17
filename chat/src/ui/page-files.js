@@ -255,6 +255,8 @@ const STYLES = Object.freeze([
   /* The box of a request's input on a Claude Code card, after chat.css and claude-box-cap.css, whose detail box it
      replaces the look of, and command-lines.css and command-odd.css, whose arrow and warning colours it uses. */
   ['media', 'claude-input-box.css'],
+  /* The two lines of a skill's request card over the box of its arguments, after claude-input-box.css. */
+  ['media', 'claude-search-card.css'],
   /* A character a card's folder line writes by its code, boxed, in command-odd.css's colour. */
   ['media', 'claude-folder-odd.css'],
   /* The dialog of a change a Claude Code call proposes, in claude-look.css's inks and chat.css's floating edge. */
@@ -464,6 +466,9 @@ const SCRIPTS = Object.freeze([
   /* After claude-grant-words.js, whose way of writing out a character it uses; which chat.js reads as
      window.ClaudeInputBox. */
   ['media', 'claude-input-box.js'],
+  /* The cards of a Grep, Glob, Search or Skill request, after claude-name-breaks.js and claude-grant-words.js, whose
+     breaks and whose way of writing out a character it uses; which chat.js reads as window.ClaudeSearchCard. */
+  ['media', 'claude-search-card.js'],
   /* The dialog of a change a Claude Code call proposes, which chat.js reads as window.ClaudeDiffPreview. */
   ['media', 'claude-diff-preview.js'],
   ['media', 'claude-thumb-colors.js'],

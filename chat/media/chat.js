@@ -2812,6 +2812,8 @@
   /* The box of the fields of a Claude Code request's input, for a tool the Claude Code panel has no card of its own for
      (claude-input-box.js). */
   const IB = AGENT === 'Claude Code' && window.ClaudeInputBox ? window.ClaudeInputBox : null;
+  /* The cards of a Claude Code Grep, Glob, Search or Skill request (claude-search-card.js). */
+  const SC = AGENT === 'Claude Code' && window.ClaudeSearchCard ? window.ClaudeSearchCard : null;
   /* The dialog of a change a Claude Code call proposes while its request waits with its card folded
      (claude-diff-preview.js). */
   const DPV = AGENT === 'Claude Code' && window.ClaudeDiffPreview ? window.ClaudeDiffPreview : null;
@@ -7891,6 +7893,7 @@
            "Make this edit to <file>?" for an edit and "Allow write to <file>?" for a write, its file named once; and
            "Allow MCP tool <tool> from <server>?" for an MCP tool, without the tool's display name under it. */
         let mcpAsk = null;
+        let searchAsk = null;
         if (NEW_LOOK && AGENT === 'Claude Code' && !decided && !lines.headed) {
           const tool = String(req.tool || '');
           mcpAsk = O.mcpAsk(tool);
@@ -7904,6 +7907,11 @@
                its input besides, as on the panel's card. */
             const name = RC ? RC.nameOfFile(req.path, CWDS.length ? winCwds.length > 0 : null) : P.pathParts(req.path).name;
             Object.assign(lines, { label: 'Allow reading from', tool: `${name}?`, file: name, what: '', detail: '' });
+          }
+          /* A Grep, Glob, Search or Skill call is headed by what it searches or the skill it runs, as on the panel's
+             own cards for them, and shows the fields of its input those cards show (SC.ask). */
+          else if (SC && (searchAsk = SC.ask(req, { win: winCwds.length > 0, commands }))) {
+            Object.assign(lines, { label: searchAsk.label, tool: searchAsk.place ? `${searchAsk.place}?` : '', file: searchAsk.place, what: '', detail: '' });
           }
           else if (mcpAsk) Object.assign(lines, { label: 'Allow MCP tool', tool: '', what: lines.what.toLowerCase() === mcpAsk.tool.toLowerCase() || lines.what === tool ? '' : lines.what });
         }
@@ -7928,10 +7936,27 @@
         if (boxes) Object.assign(lines, { what: '', detail: '' });
         /* A call of a tool the panel has no card of its own for shows its input as the panel's box of fields, in place of
            its summary and the input's text (ClaudeInputBox). */
-        const inputs = !!IB && NEW_LOOK && !decided && !boxes && !lines.headed && !lines.file && IB.shows(req);
+        const ownInputs = searchAsk && !boxes ? searchAsk.inputs : null;
+        const inputs = !!IB && NEW_LOOK && !decided && !boxes && !lines.headed && (!!ownInputs || (!lines.file && IB.shows(req)));
         if (inputs) lines.what = '';
         if (CLOUD) CLOUD.paint(entry, req, decided, lines);
         entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), toolNameOf(lines), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
+        /* What it searches may wrap where a name on the card does; a skill's name is kept whole. */
+        const placeEl = searchAsk && searchAsk.place ? entry.heading.querySelector('.perm-file') : null;
+        if (placeEl) placeEl.replaceChildren(...SC.placeNodes(document, searchAsk.place, req.tool === 'Skill'));
+        /* A skill's card says what the skill may use and the skill's own description, over the box of its arguments. */
+        const skillWords = searchAsk && searchAsk.note ? [searchAsk.note, searchAsk.about] : null;
+        if (skillWords && !entry.skillNote) {
+          entry.skillNote = el('div', 'cc-skill-note');
+          entry.skillAbout = el('div', 'cc-skill-about');
+          entry.detail.before(entry.skillNote, entry.skillAbout);
+        }
+        if (entry.skillNote) {
+          put(entry.skillNote, skillWords ? skillWords[0] : '');
+          put(entry.skillAbout, skillWords ? skillWords[1] : '');
+          entry.skillNote.hidden = !skillWords;
+          entry.skillAbout.hidden = !skillWords || !skillWords[1];
+        }
         /* An MCP tool's question is one run of words, which reads as it shows, the tool and its server in the editor's
            font (O.mcpAsk); the tool, and "from" with the server, each move whole to the next line (NB.mcpQuestion). */
         if (mcpAsk && !lines.headed && lines.label === 'Allow MCP tool') {
@@ -7978,11 +8003,12 @@
         entry.reason.hidden = !reason;
         if (inputs) {
           if (!entry.inputsCaution) { entry.inputsCaution = el('div', 'cc-inputs-caution'); entry.detail.before(entry.inputsCaution); }
-          const key = JSON.stringify(req.input);
+          const shownInput = ownInputs || req.input;
+          const key = JSON.stringify(shownInput);
           if (entry.inputsKey !== key || !entry.detail.classList.contains('cc-inputs')) {
             entry.inputsKey = key;
             entry.detail.classList.add('cc-inputs');
-            IB.paint(document, entry.detail, req.input, entry.inputsCaution);
+            IB.paint(document, entry.detail, shownInput, entry.inputsCaution);
           }
           entry.detail.hidden = false;
           entry.detail.classList.remove('cmd');
@@ -8002,7 +8028,7 @@
         const asked = P.pathParts(inFolder(req.path || ''));
         entry.path.replaceChildren(document.createTextNode(asked.name), ...(asked.dir ? [el('span', 'perm-dir', asked.dir)] : []));
         entry.path.title = req.path || '';
-        entry.path.hidden = !req.path || (req.summary || '').includes(req.path);
+        entry.path.hidden = !req.path || (req.summary || '').includes(req.path) || !!searchAsk;
         /* A command with no file of its own names the folder it runs in, when the agent says. */
         if (!req.path && req.cwd && req.command && !decided) {
           const cwd = P.pathParts(inFolder(req.cwd));
@@ -8075,16 +8101,18 @@
         entry.result.textContent = decided ? O.choiceWords(req, item.choice) || DECISION_WORDS[item.decision] || item.decision : '';
         entry.result.className = `perm-result decision-${item.decision || 'none'}`;
         entry.el.className = `permission${decided ? ` settled tl decision-${item.decision}` : ''}${folded ? ' folded' : ''}`;
-        /* An answered request leaves no row of its own, as in the Claude Code panel: the call's row shows what ran, or
-           that it failed. One whose call has no row of its own stays, saying how it was answered. */
-        entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession' || (!!item.toolItem && nodes.has(item.toolItem)));
+        /* An answered request leaves no row of its own, as in the Claude Code panel, whose card goes once it is
+           answered: the call's row shows what ran, or that it failed, and a request whose call has no row leaves
+           nothing. On a Codex page one whose call has no row of its own stays, saying how it was answered. */
+        entry.el.hidden = decided && (AGENT !== 'Codex' || item.decision === 'allowOnce' || item.decision === 'allowSession' || (!!item.toolItem && nodes.has(item.toolItem)));
         /* Its state on it, before the view is worked out from it (CS, claude-command-cap.js viewFor). */
         const inBoxPlace = !!CS && CS.paint(entry) === 'opened';
         /* A long command scrolls in its box with a row under it, as on the Claude Code panel (claude-command-cap.js). */
         if (AGENT !== 'Codex' && window.ClaudeCommandCap) window.ClaudeCommandCap.paint(entry.el, entry.what, document);
         /* A file's change is held in its box the same way, and a card without a command is given its view
            (claude-box-cap.js). */
-        if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);
+        /* A box of fields is held so too, the end of its last value under its row (IB.endOf). */
+        if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document, { end: inputs ? IB.endOf(ownInputs || req.input) : undefined });
         if (PERCH) PERCH.paint(entry.el, { on: NEW_LOOK && !decided && !entry.el.hidden, tool: typeof req.plan === 'string' ? 'ExitPlanMode' : req.tool, doc: document });
         /* The open card a group named for what it waits for, and what the request is about one inside it, as on the
            Claude Code panel's card; last, once every part is in place. */

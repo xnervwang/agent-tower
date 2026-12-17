@@ -2002,10 +2002,13 @@
       deps.input.focus();
     }
     /* An MCP server's form or link, as Claude Code's panel draws them. A form's fields are checked before it is sent;
-       Esc goes back to the message box. */
+       Esc goes back to the message box. Once answered, or no longer asked, the card goes and leaves no row in the log,
+       as the panel's does. */
     function fillMcp(entry, item) {
       const settled = !!item.decision;
+      entry.el.classList.add('cl-mcp-card');
       entry.el.classList.toggle('settled', settled);
+      entry.el.hidden = settled;
       entry.heading.textContent = item.title || '';
       entry.heading.hidden = !item.title;
       entry.actions.hidden = settled;
