@@ -872,7 +872,6 @@ async function main() {
         return { empty: s.classList.contains('empty'), opacity: Number(cs.opacity), ink, color: cs.color };
       });
       const dim = (v) => v.opacity < 1 || v.ink < 1;
-      const sendLook = () => chat.evaluate(() => { const s = document.getElementById('send'); return { empty: s.classList.contains('empty'), opacity: Number(getComputedStyle(s).opacity) }; });
       /* The box is in the DOM before the page's style sheets have loaded, and the dimmed look is chat.css's. */
       await until(() => chat.evaluate(stylesIn), 30000);
       const dimmed = await sendLook();
