@@ -106,22 +106,26 @@ function createHostSupervisors(api, deps) {
   const shownNow = (hk) => { const r = api.record(hk); return !!r && r.attached > 0; };
   const shownIn = (k) => { const e = entries().find((x) => Array.isArray(x.sessions) && x.sessions.includes(k)); return e && e.name ? String(e.name).slice(0, 200) : ''; };
 
+  /* Has the window that has the tab of conversation `p` close it, the windows that show the host's conversation `hk`
+     asked first, and answers as that window did: closed, or its refusal or doubt with its reason. With no window that
+     answers (none has the tab, or none answered in time), none has a tab of it open. */
+  async function closeTab(p, hk) {
+    const w = p ? await api.windowAction('close', { sourceId: p.sourceId, sessionId: p.sessionId, confirmed: true }, hk ? { key: hk } : {}).catch(() => null) : null;
+    if (w && w.outcome === 'closed') return { outcome: 'closed', reason: '' };
+    if (!w || typeof w.outcome !== 'string' || w.outcome === 'noWindow') return { outcome: 'notShown', reason: 'no VS Code window on this machine has a tab of it open' };
+    return { outcome: w.outcome, reason: typeof w.reason === 'string' ? w.reason : '' };
+  }
+
   async function close(k, confirmed) {
     const hk = hostKey(k), p = parse(k);
     const r = api.record(hk);
     /* A tab VS Code restored with its window and nobody has looked at yet shows a conversation the host has not opened:
        the window that has that tab closes it. Not running here, it has no turn to be busy with. */
-    if (!r) {
-      const w = p ? await api.windowAction('close', { sourceId: p.sourceId, sessionId: p.sessionId, confirmed: true }, {}).catch(() => null) : null;
-      if (w && w.outcome === 'closed') return { outcome: 'closed', reason: '' };
-      const said = w && w.outcome !== 'noWindow' && typeof w.reason === 'string' ? w.reason : '';
-      return { outcome: 'notShown', reason: said || 'no VS Code window on this machine has a tab of it open' };
-    }
+    if (!r) return closeTab(p, '');
     if (!confirmed && (r.state === 'working' || r.state === 'waiting' || r.state === 'background')) {
       return { outcome: 'busy', reason: r.state === 'waiting' ? 'it is waiting for the user' : r.state === 'background' ? 'its background work still runs' : 'it is at work' };
     }
-    await api.windowAction('close', { sourceId: p.sourceId, sessionId: p.sessionId, confirmed: true }, { key: hk }).catch(() => null);
-    return { outcome: 'closed', reason: '' };
+    return closeTab(p, hk);
   }
 
   /* A conversation the host has open whose tab the user closed is opened again in a window, as one the host does not
