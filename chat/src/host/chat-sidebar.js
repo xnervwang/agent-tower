@@ -60,6 +60,8 @@ const SHOWS = 'agentTower.chat.sidebarShows';
 /* True while the view is on the screen, for Ctrl+N there (package.json), as Claude Code's claude-vscode.sideBarActive:
    VS Code sets no focusedView for a webview view's page. */
 const ACTIVE = 'agentTower.chat.sideBarActive';
+/* True while the view's page is the chat page that took the focus last (setAhead), so that Ctrl+N there is the view's. */
+const AHEAD = 'agentTower.chat.sidebarAhead';
 /* 'open' while the history list is open on the view's page, else 'closed': its title bar then has Hide Session History
    in place of Session History, as Claude Code's sidebar has it. */
 const HISTORY = 'agentTower.chat.sidebarHistory';
@@ -552,6 +554,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   const setAhead = (on) => {
     if (ahead === on) return;
     ahead = on;
+    /* For Ctrl+N (package.json): VS Code's part focus keys do not tell a webview view's page from a chat tab's. */
+    Promise.resolve(vscode.commands.executeCommand('setContext', AHEAD, on)).catch(() => {});
     lookChanged.fire();
   };
 

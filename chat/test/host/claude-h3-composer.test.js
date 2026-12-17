@@ -41,15 +41,15 @@ test('Up in an empty box puts a Claude Code page\'s caret at the end of the mess
   assert.match(PAGE, /const end = e\.key === 'ArrowUp' && AGENT !== 'Claude Code' \? 0 : step\.text\.length;\n\s+input\.setSelectionRange\(end, end\);\n\s+input\.dispatchEvent\(new Event\('input'\)\);\n\s+if \(AGENT === 'Claude Code'\) input\.scrollTop = input\.scrollHeight;/);
 });
 
-test('Ctrl+N in the sidebar holds while the view is on the screen and neither an editor nor the panel has the focus, and gives way to a chat tab\'s', () => {
+test('Ctrl+N in the sidebar holds while the view is on the screen, its page took the focus last and neither an editor nor the panel has the focus', () => {
   const keys = PKG.contributes.keybindings.filter((k) => k.command === 'agentTower.chat.newConversationFromPage' && k.key === 'ctrl+n');
-  assert.deepStrictEqual(keys.map((k) => k.args.where), ['sidebar', 'tab'], 'the later of two that hold wins');
-  assert.strictEqual(keys[0].when, 'isWorkspaceTrusted && agentTower.chat.sideBarActive && !editorFocus && !panelFocus && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.sidebarCodex');
-  assert.doesNotMatch(keys[0].when, /focusedView/, 'VS Code sets no focusedView for a webview view\'s page');
-  assert.match(keys[1].when, /!sideBarFocus && !panelFocus && !auxiliaryBarFocus/);
+  assert.deepStrictEqual(keys.map((k) => k.args.where), ['tab', 'sidebar'], 'the later of two that hold wins');
+  assert.strictEqual(keys[1].when, 'isWorkspaceTrusted && agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && !editorFocus && !panelFocus && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.sidebarCodex');
+  assert.doesNotMatch(keys[1].when, /focusedView/, 'VS Code sets no focusedView for a webview view\'s page');
+  assert.match(keys[0].when, /!sideBarFocus && !panelFocus && !auxiliaryBarFocus/);
 });
 
-test('the sidebar sets agentTower.chat.sideBarActive while its view is visible', async () => {
+test('the sidebar sets agentTower.chat.sideBarActive while its view is visible, and agentTower.chat.sidebarAhead while its page took the focus last', async () => {
   const editor = { resolveCustomEditor: async () => {} };
   const memo = { m: new Map(), get(k, d) { return this.m.has(k) ? this.m.get(k) : d; }, async update(k, v) { if (v === undefined) this.m.delete(k); else this.m.set(k, v); } };
   const s = sidebarMod.createChatSidebar({ vscode, editor, uriOf: (id) => vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}` }),
@@ -66,6 +66,17 @@ test('the sidebar sets agentTower.chat.sideBarActive while its view is visible',
   view.setVisible(true);
   await Promise.resolve();
   assert.strictEqual(control.state.context[key], true);
+  const ahead = 'agentTower.chat.sidebarAhead';
+  const opened = s.open('a1b2c3d4-0000-4000-8000-000000000001').catch(() => false);
+  await Promise.resolve();
+  assert.strictEqual(control.state.context[ahead], true, 'a conversation opened in it brings it in front');
+  s.tabInFront();
+  await Promise.resolve();
+  assert.strictEqual(control.state.context[ahead], false, 'a chat tab came forward');
+  s.pageFocused(null);
+  await Promise.resolve();
+  assert.strictEqual(control.state.context[ahead], false, 'a chat tab\'s page took the focus');
+  await opened;
   view.dispose();
   await Promise.resolve();
   assert.strictEqual(control.state.context[key], false, 'gone with the view');

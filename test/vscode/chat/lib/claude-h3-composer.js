@@ -99,6 +99,9 @@ async function run(t) {
     if (!check(!!g && (await g.evaluate(() => document.body.dataset.agent)) === 'Claude Code', '(H3) New Conversation in Side Bar shows a Claude Code page in the secondary side bar', await ext('return api.test.sidebar();'))) return;
     const before = await editors();
     await g.click('#input');
+    /* The host hears that the side bar's page took the focus before the key goes. */
+    const ahead = await until(async () => ((await ext('return api.test.sidebar();')) || {}).ahead === true || null, 10000, 100);
+    check(!!ahead, '(H3) clicking the side bar\'s message box puts its page in front', await ext('return api.test.sidebar();'));
     await page.keyboard.press(`${mod}+n`);
     const second = await until(async () => { const s = await sidebar(); return s && s !== first ? s : null; }, 15000, 200);
     const after = await editors();
@@ -110,6 +113,8 @@ async function run(t) {
       expect: 'The secondary side bar showing a new, empty Claude Code conversation with its message box; the editor area shows the earlier Claude Code tab and no "Untitled-1" tab.' });
     const tabsBefore = ((await k.tabs()) || []).map((x) => x.id);
     await f.click('#input');
+    const behind = await until(async () => ((await ext('return api.test.sidebar();')) || {}).ahead === false || null, 10000, 100);
+    check(!!behind, '(H3) clicking the tab\'s message box puts the side bar behind it', await ext('return api.test.sidebar();'));
     await page.keyboard.press(`${mod}+n`);
     const fresh = await until(async () => { const x = ((await k.tabs()) || []).find((y) => y.active && !tabsBefore.includes(y.id)); return x ? x.id : null; }, 15000, 200);
     if (fresh) made.push(fresh);
