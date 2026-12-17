@@ -8,7 +8,8 @@
  * test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js, helper/stand-in-turns/claude-command-lifted.js,
  * chat/media/claude-command-fold.js lifted). On a page about 541 pixels wide the command of one line asks with its card,
  * its row shut; the card folded to its title, the row shows the command again held to one row, "python3 -c " alone on
- * it as the panel's words wrap it, with Show more and Open in editor under it; Show more shows all its rows. The card
+ * it as the panel's words wrap it, with Show more and Open in editor under it; Show more shows all its rows and Show
+ * less one again. The card
  * unfolded, the row is shut again. Declined, the command shows its four rows and Show more, its first row again
  * "python3 -c ". The width and the layout are put back.
  */
@@ -93,6 +94,9 @@ async function run(t) {
     await C.tap(f, '#log .tool.cc-shell .cmd-foot button.cmd-more:not(.cmd-less)');
     const all = await until(async () => { const x = await read(); return x && x.rows && x.rows.length > 1 && x.buttons.includes('Show less') ? x : null; }, 10000, 100) || await read();
     check(!!all && all.rows.length > 1 && all.rows.join('') === CMD, 'Show more shows all of the command\'s rows, under Show less', all);
+    await C.tap(f, '#log .tool.cc-shell .cmd-foot button.cmd-less');
+    const back = await until(async () => { const x = await read(); return x && x.rows && x.rows.length === 1 && x.buttons.includes('Show more') ? x : null; }, 10000, 100) || await read();
+    check(!!back && back.rowsVar === '1' && back.rows.length === 1, 'and Show less holds it to one row again', back);
 
     // CL4. The card unfolded: the row shut again.
     await C.tap(f, '.permission:not(.settled) button.perm-fold');
