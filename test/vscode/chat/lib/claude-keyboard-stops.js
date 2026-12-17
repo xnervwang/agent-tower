@@ -18,10 +18,13 @@
  *        colour --box-at-rest resolves to, compared as the page computes both); a click on Show less does the same
  *   KS4  the MCP servers dialog (stand-in-profiles/t1-menu-mcp.js): a click on Add server opens its form with the focus
  *        in the Name box, so that words typed then go into it
- * The channel setting and the tab are put back as they were (t2-cards.js open()).
+ * The channel setting and the tab are put back as they were (t2-cards.js open()). For KS3 the auto mode line's closed
+ * state that an earlier step leaves on this computer is cleared, both the pages' storage of it and the extension's file
+ * (lib/claude-mode-line-closed.js), and put back after it; a mode used last other than Auto that an earlier step leaves
+ * is changed to Auto on a first page and picked again at the end of KS3.
  */
 const C = require('./t2-cards');
-const PM = require('../../../../chat/media/claude-permission-mode.js');
+const LC = require('./claude-mode-line-closed');
 const { readMcp } = require('./t1-menu-mcp');
 
 /* At most this many presses of Tab in one walk: the page has fewer stops than that. */
@@ -65,7 +68,8 @@ function readMore() {
   box.append(probe);
   const rest = getComputedStyle(probe).color;
   probe.remove();
-  return { shown: !!more, text: more ? more.textContent : '', expanded: more ? more.getAttribute('aria-expanded') : '',
+  return { shown: !!more, title: (document.querySelector('.cl-mode-line .cl-mode-line-head') || {}).textContent || '',
+    text: more ? more.textContent : '', expanded: more ? more.getAttribute('aria-expanded') : '',
     focused: !!more && a === more, same: !!more && more === window.__ksMore, inInput: !!a && a.id === 'input',
     ring: !!more && more.matches(':focus-visible'), link: !!document.querySelector('.cl-mode-line .cl-mode-line-link'),
     edge: getComputedStyle(box).borderTopColor, rest, settled: box.getAnimations().every((x) => x.playState !== 'running') };
@@ -142,35 +146,13 @@ async function run(t) {
     await conv.close();
   }
 
-  // KS3. The auto mode line: an earlier step may have closed it on this page's storage, so that is cleared first.
-  conv = await C.open(t, { channel: 'Stand-in keyboard stops line', profile: 't2-cards-auto' });
-  if (!conv) return;
-  await conv.f.evaluate((keys) => { for (const k of keys) localStorage.removeItem(k); }, Object.values(PM.KEYS));
-  await conv.close();
-  conv = await C.open(t, { channel: 'Stand-in keyboard stops line', profile: 't2-cards-auto' });
-  if (!conv) return;
+  // KS3. The auto mode line: an earlier step may have closed it, which the pages' storage and the extension's file both
+  // keep, so both are cleared first, the file before the first page opens, and put back after.
+  const putFile = await LC.keepFile(t.call, { clear: true });
   try {
-    const f = conv.f;
-    const line = await until(async () => { const x = await f.evaluate(readMore); return x.shown ? x : null; }, 30000, 200);
-    if (check(!!line && line.text === 'Learn more' && line.expanded === 'false', 'a new conversation in auto mode shows the auto mode line with Learn more', line || await f.evaluate(readMore))) {
-      await f.click('#input', { timeout: 5000 });
-      await f.click('.cl-mode-line .cl-mode-line-more', { timeout: 5000 });
-      const less = await until(async () => { const x = await f.evaluate(readMore); return x.text === 'Show less' && x.settled ? x : null; }, 5000, 100) || await f.evaluate(readMore);
-      check(less.text === 'Show less' && less.expanded === 'true' && less.link, 'a click on Learn more shows the description, the Permission modes link and Show less', less);
-      check(less.focused && less.same && !less.inInput, 'the focus stays on that button, now Show less, the same element, not in the message box', less);
-      check(!less.ring, 'with no focus ring, as a click leaves none', less);
-      check(less.edge === less.rest, 'and the message box keeps its edge at rest, not the mode\'s colour, while the focus is in the line', { edge: less.edge, rest: less.rest });
-      await shot('claude-keyboard-stops-02-show-less', { features: ['claude-keyboard-stops'], part: C.EDITOR,
-        expect: 'An empty Claude Code chat tab whose message box has at its top the auto mode line opened: "Auto mode is now the default" with the longer description of auto mode, the link "Permission modes" and a small bordered button "Show less". The message box under it has no orange focus edge and no caret in it. Not: the whole box ringed in orange, or a focus ring round Show less.' });
-      await f.click('.cl-mode-line .cl-mode-line-more', { timeout: 5000 });
-      const back = await until(async () => { const x = await f.evaluate(readMore); return x.text === 'Learn more' ? x : null; }, 5000, 100) || await f.evaluate(readMore);
-      check(back.expanded === 'false' && !back.link && back.focused && back.same && !back.inInput, 'a click on Show less puts the line back and leaves the focus on the same button, Learn more', back);
-      await page.keyboard.press('Enter');
-      const keyed = await until(async () => { const x = await f.evaluate(readMore); return x.text === 'Show less' ? x : null; }, 5000, 100) || await f.evaluate(readMore);
-      check(keyed.focused && keyed.same && keyed.expanded === 'true', 'Enter on it opens the line again, the focus still on it', keyed);
-    }
+    if (!(await keyLine(t))) return;
   } finally {
-    await conv.close();
+    await putFile().catch(() => {});
   }
 
   // KS4. Add server in the MCP servers dialog.
@@ -201,6 +183,51 @@ async function run(t) {
   } finally {
     await conv.close();
   }
+}
+
+/* KS3 on the auto mode line, its closed state in the extension's file already cleared: resolves with false where a chat
+   tab did not open. */
+async function keyLine(t) {
+  const { page, check, shot, until } = t;
+  let conv = await C.open(t, { channel: 'Stand-in keyboard stops line', profile: 't2-cards-auto' });
+  if (!conv) return false;
+  const putPage = await LC.keepPage(conv.f, { clear: true });
+  /* A mode used last other than Auto, which an earlier step may leave, is changed to Auto on the first page and picked
+     again at the end (LC.autoFirst()). */
+  const mode = await LC.autoFirst(conv.f, until);
+  if (mode.picked && !check(mode.ok, `Auto picked on a first page, the mode used last being ${mode.was}, its line shows, for the conversation looked at to start in it`)) {
+    await conv.close();
+    return true;
+  }
+  await conv.close();
+  conv = await C.open(t, { channel: 'Stand-in keyboard stops line', profile: 't2-cards-auto' });
+  if (!conv) return false;
+  try {
+    const f = conv.f;
+    const line = await until(async () => { const x = await f.evaluate(readMore); return x.shown ? x : null; }, 30000, 200);
+    if (check(!!line && line.text === 'Learn more' && line.expanded === 'false', 'a new conversation in auto mode shows the auto mode line with Learn more', line || await f.evaluate(readMore))) {
+      await f.click('#input', { timeout: 5000 });
+      await f.click('.cl-mode-line .cl-mode-line-more', { timeout: 5000 });
+      const less = await until(async () => { const x = await f.evaluate(readMore); return x.text === 'Show less' && x.settled ? x : null; }, 5000, 100) || await f.evaluate(readMore);
+      check(less.text === 'Show less' && less.expanded === 'true' && less.link, 'a click on Learn more shows the description, the Permission modes link and Show less', less);
+      check(less.focused && less.same && !less.inInput, 'the focus stays on that button, now Show less, the same element, not in the message box', less);
+      check(!less.ring, 'with no focus ring, as a click leaves none', less);
+      check(less.edge === less.rest, 'and the message box keeps its edge at rest, not the mode\'s colour, while the focus is in the line', { edge: less.edge, rest: less.rest });
+      await shot('claude-keyboard-stops-02-show-less', { features: ['claude-keyboard-stops'], part: C.EDITOR,
+        expect: `An empty Claude Code chat tab whose message box has at its top the auto mode line opened: "${less.title}" with the longer description of auto mode, the link "Permission modes" and a small bordered button "Show less". The message box under it has no orange focus edge and no caret in it. Not: the whole box ringed in orange, or a focus ring round Show less.` });
+      await f.click('.cl-mode-line .cl-mode-line-more', { timeout: 5000 });
+      const back = await until(async () => { const x = await f.evaluate(readMore); return x.text === 'Learn more' ? x : null; }, 5000, 100) || await f.evaluate(readMore);
+      check(back.expanded === 'false' && !back.link && back.focused && back.same && !back.inInput, 'a click on Show less puts the line back and leaves the focus on the same button, Learn more', back);
+      await page.keyboard.press('Enter');
+      const keyed = await until(async () => { const x = await f.evaluate(readMore); return x.text === 'Show less' ? x : null; }, 5000, 100) || await f.evaluate(readMore);
+      check(keyed.focused && keyed.same && keyed.expanded === 'true', 'Enter on it opens the line again, the focus still on it', keyed);
+    }
+  } finally {
+    await putPage(conv.f).catch(() => {});
+    if (mode.picked) await LC.modeBack(conv.f, mode.was, until);
+    await conv.close();
+  }
+  return true;
 }
 
 module.exports = { run, stopOf, readStops, readMore };

@@ -24,6 +24,7 @@
 const path = require('path');
 const { helpers } = require('./window');
 const T2 = require('./t2-cards');
+const LC = require('./claude-mode-line-closed');
 const { ASK } = require('../helper/claude-ask-first');
 const PM = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-permission-mode.js'));
 
@@ -112,15 +113,8 @@ async function run(t) {
   const log = path.join(root, 'claude-ask-first-state.jsonl');
   const asks = path.join(root, 'claude-ask-first-state-asks.jsonl');
   /* The lines closed on this computer, as the extension keeps them (chat/src/host/claude-mode-line-kept.js): cleared
-     for this step and put back after it. */
-  const kept = await call(`const fs = require("fs"), path = require("path");
-    const e = vscode.extensions.getExtension("xnervwang.agent-tower");
-    const K = require(path.join(e.extensionPath, "chat", "src", "host", "claude-mode-line-kept.js"));
-    const file = K.fileOf();
-    let text = null;
-    try { text = fs.readFileSync(file, "utf8"); } catch (_) { return { file, text: null }; }
-    fs.writeFileSync(file, "{}\\n");
-    return { file, text };`);
+     for this step and put back after it (lib/claude-mode-line-closed.js). */
+  const putFile = await LC.keepFile(call, { clear: true });
   let id = '';
   try {
     /* The line's closed state in the pages' own storage, cleared on a first page, which also trusts the folder. */
@@ -194,7 +188,7 @@ async function run(t) {
       await until(async () => (((await tabs()) || []).some((x) => x.id === id) ? null : true), 10000, 200);
     }
     await setting('agentTower.chat.claude.channels', was === undefined ? null : was).catch(() => {});
-    if (kept && kept.text !== null) await call('require("fs").writeFileSync(arg[0], arg[1]); return true;', [kept.file, kept.text]).catch(() => {});
+    await putFile().catch(() => {});
   }
 }
 
