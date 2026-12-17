@@ -2833,6 +2833,9 @@
   /* A shell call's command as the Claude Code panel's new look writes it on a Claude Code page: its odd characters boxed,
      the programs of a command of several parts marked (claude-shell-words.js). */
   const SW = AGENT === 'Claude Code' && window.ClaudeShellWords ? window.ClaudeShellWords : null;
+  /* A long shell command of one line folded to its first rows in its box, with Show more and Open in editor under it, as
+     the Claude Code panel's new look folds it, on a Claude Code or OpenCode page (claude-command-fold.js). */
+  const CFD = AGENT !== 'Codex' && window.ClaudeCommandFold ? window.ClaudeCommandFold : null;
   /* A Monitor's row as the Claude Code panel's new look draws it on a Claude Code page (claude-monitor-row.js). */
   const MR = AGENT === 'Claude Code' && window.ClaudeMonitorRow ? window.ClaudeMonitorRow : null;
   /* A started Monitor's line, its words opening the call's whole text and its Show output the task's details
@@ -4903,7 +4906,8 @@
       if (!pre || !box.contains(pre) || e.offsetX > pre.clientWidth || e.offsetY > pre.clientHeight || !cut()) return;
       const sel = window.getSelection && window.getSelection();
       if (sel && !sel.isCollapsed && box.contains(sel.anchorNode)) return;
-      if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part });
+      /* A folded command's box opens the command itself, as its Open in editor does (CFD). */
+      if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: part === 'input' && CFD && CFD.folds(entry) ? 'command' : part });
     });
   }
 
@@ -7814,6 +7818,9 @@
           /* A Claude Code page writes a shell call's command as the panel does (SW), a PowerShell's without its programs,
              and a Monitor's box has its fields under its command (MR). */
           if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');
+          /* After the command is written: a long one of one line folds (CFD), its Open in editor opening the command. */
+          if (CFD && ccShell) CFD.paint(entry, shownInput(entry, item.input), { win: window, open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'command' }); } });
+          else if (CFD) CFD.clear(entry);
           monitorFields(entry, monitorCmd ? MR.fields(item.input, !!MR.started(result, item.state)) : []);
         }
         /* A row that is a line opens nothing, so it says nothing of opening. */

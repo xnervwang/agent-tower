@@ -320,6 +320,9 @@ const STYLES = Object.freeze([
      claude-reply-prose.css, whose rules for a formatted report's blocks it keeps, and claude-look.css, whose inks it
      uses. */
   ['media', 'claude-report-view.css'],
+  /* A long shell command of one line folded in its box and the row under it, after chat.css, claude-row-look.css and
+     claude-call-marks.css, whose rules for the command's height, scroll bar and wrapped rows it replaces or keeps. */
+  ['media', 'claude-command-fold.css'],
   /* A quote in a reply on a Claude Code or OpenCode page, after chat.css, whose rules for a quote it replaces there,
      and claude-look.css, whose inks it uses. */
   ['media', 'claude-quote.css'],
@@ -458,6 +461,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-less.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],
+  /* A long shell command of one line folded in its box, which chat.js reads as window.ClaudeCommandFold. */
+  ['media', 'claude-command-fold.js'],
   /* What a Claude Code command running in the foreground has printed so far, under its card, which chat.js asks for
      as it draws the card. */
   ['media', 'claude-live-box.js'],

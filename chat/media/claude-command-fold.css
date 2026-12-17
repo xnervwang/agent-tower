@@ -1,0 +1,109 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A long shell command of one line folded in its call's box on a Claude Code or OpenCode page (claude-command-fold.js),
+   as the Claude Code panel's new look folds it: its first rows, four, or as many as its presses of Show more show, the
+   last ending in "…", with no scroll bar of its own; one row more while that is all that is left (--spare). A Codex
+   page keeps chat.css's box. */
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-folds {
+  flex-wrap: wrap;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-folds pre {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: calc(var(--rows, 4) + var(--spare, 0));
+  line-clamp: calc(var(--rows, 4) + var(--spare, 0));
+  max-height: none;
+  overflow: hidden;
+}
+
+/* The row under it while some of it is hidden or once it was unfolded: Show more where the command's words start (past
+   the box's "$ ", 2ch of its font in), then Show less, and Open in editor at the right, in the quiet ink and the chat's
+   font at its .85, a row and a half high, under the command's last row; once both buttons show they are 8px apart
+   from a second line of the row. */
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in > .cmd-foot {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0 4px 0 calc(4px + 2ch);
+  color: var(--cc-quiet, var(--at-ink-quiet));
+  font-family: var(--mono);
+  font-size: var(--small);
+  line-height: 1.5;
+  white-space: nowrap;
+  user-select: none;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in > .cmd-foot[hidden],
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in > .cmd-foot > [hidden] {
+  display: none;
+}
+body:not([data-agent="Codex"]) .cmd-foot > :is(.cmd-more, .cmd-open) {
+  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+  line-height: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+/* Show more and Show less, as the panel's buttons of more or fewer lines: reaching 8px left of their words and 4px
+   over and under the row, with the 12px arrow of which way they go after their words; under the pointer only their
+   words change, to the text's colour; their focus ring 2px inside their edge; in a high contrast theme underlined, and
+   a dashed line 1px inside them under the pointer while they are not marked as focused. */
+body:not([data-agent="Codex"]) .cmd-foot > .cmd-more {
+  display: inline-flex;
+  align-items: center;
+  margin: -4px 0 -4px -8px;
+  padding: 3px 5px 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .cmd-foot > .cmd-more::after {
+  content: '\eab4';
+  margin-left: 3px;
+  font-family: codicon;
+  font-size: 12px;
+  line-height: 1;
+}
+body:not([data-agent="Codex"]) .cmd-foot > .cmd-more.cmd-less::after {
+  content: '\eab7';
+}
+body:not([data-agent="Codex"]) .cmd-foot > .cmd-more:hover {
+  color: var(--cc-primary, var(--vscode-foreground));
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .cmd-foot > :is(.cmd-more, .cmd-open):focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -2px;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .cmd-foot > .cmd-more {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .cmd-foot > .cmd-more:hover:not(:focus-visible) {
+  outline: 1px dashed var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+/* Open in editor at the row's right, underlined 2px under its words in 75% of their ink, the whole of it in a high
+   contrast theme; its words in the text's colour under the pointer or while it has the focus. */
+body:not([data-agent="Codex"]) .cmd-foot > .cmd-open {
+  order: 1;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-decoration: underline color-mix(in srgb, currentColor 75%, transparent);
+  text-underline-offset: 2px;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .cmd-foot > .cmd-open {
+  text-decoration-color: currentColor;
+}
+body:not([data-agent="Codex"]) .cmd-foot > .cmd-open:is(:hover, :focus-visible) {
+  color: var(--cc-primary, var(--vscode-foreground));
+}
