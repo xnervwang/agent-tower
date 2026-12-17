@@ -31,6 +31,11 @@ body[data-off~="userMessageEdge"]:not([data-agent="Codex"]) .msg.user:not(.super
 body[data-off~="userMessageEdge"]:not([data-agent="Codex"]) #pinned:not(.supervisor) {
   --own-bg: var(--own-fill);
 }
+/* The first of the log's rows, when it is a message of yours, has its box 30px under the log's top, the 12px of the
+   log's room and 18px of its own, as the panel's first turn starts 20px down and keeps its message 10px into it. */
+body:not([data-agent="Codex"]) #log > .msg.user:first-child {
+  margin-top: 18px;
+}
 /* 7px above and below the words and 11px after them, inside an edge of 1px, the bar 3px wide down its left side and
    the words starting 12px in, as the panel's start 1px and 11px in. */
 body:not([data-agent="Codex"]) .msg.user .user-box {

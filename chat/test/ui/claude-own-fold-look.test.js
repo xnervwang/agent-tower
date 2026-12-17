@@ -8,7 +8,8 @@
  * new look draws it (media/claude-own-message.css), and the plus of the message box (media/claude-footer-marks.css):
  * Show more's and Show less's arrow is the panel's 12px chevron cut out of the button's ink; a high contrast theme does
  * not fade the folded lines; opened, the words get two fifths of the window and the box its padding and edge on top,
- * scrolling by an 8px bar with a 4px rounded thumb; on a one-to-one screen the plus is moved half a pixel.
+ * scrolling by an 8px bar with a 4px rounded thumb; the log's first row, when it is a message of yours, has its box
+ * 30px under the log's top; on a one-to-one screen the plus is moved half a pixel.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -77,4 +78,10 @@ test('on a one-to-one screen the plus of the message box is moved half a pixel r
   const block = MARKS.slice(at, MARKS.indexOf('\n}\n', at));
   assert.match(block, /body:not\(\[data-agent="Codex"\]\) #attach > \.codicon \{\s*translate: 0\.5px 0\.5px;\s*\}/);
   assert.equal(css.of(css.rulesOf(MARKS), `${P} #attach > .codicon`).translate, undefined, 'not outside it');
+});
+
+test('the log\'s first row, when it is a message of yours, has 18px of its own over the log\'s 12px, its box 30px down', () => {
+  assert.equal(css.of(RULES, `${P} #log > .msg.user:first-child`)['margin-top'], '18px');
+  const chat = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  assert.match(chat, /\n#log \{[^}]*padding: 12px /, 'the log\'s room over its rows is 12px');
 });

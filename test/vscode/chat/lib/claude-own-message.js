@@ -9,7 +9,7 @@
  * one with code in it, in a dark and a light theme:
  *   OM1 the box: 7px above and below its words and 11px after them inside a 1px edge, the bar 3px wide and the words
  *       9px after it, filled with the bar's blue over the text colour a tenth (a light theme: 7%) of the way into the
- *       page's colour;
+ *       page's colour; the first row of the log, the one-line message, has its box 30px under the log's top;
  *   OM2 folded, the long one's Show more is on a row of its own under the faded lines, a pixel over them, at the
  *       box's right, 24px high, in the text colour on the message's fill, with its arrow, the panel's 12px chevron cut
  *       out of the ink; opened, the words are at most two fifths of the window high and the box 16px more with its
@@ -84,7 +84,10 @@ function readOwn() {
   const ps = pin && getComputedStyle(pin);
   const pm = pin && pin.querySelector('.pin-more');
   const plus = document.querySelector('#attach > .codicon');
+  const log = document.getElementById('log');
+  const firstBox = msgs[0] && log.firstElementChild === msgs[0] ? msgs[0].querySelector('.user-box') : null;
   return { theme: document.body.classList.contains('vscode-high-contrast') ? 'hc' : theme, height: window.innerHeight, short: one(msgs[0]), long: one(msgs[1]),
+    firstTop: firstBox ? firstBox.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop : null,
     plus: plus ? { translate: getComputedStyle(plus).translate, oneToOne: matchMedia('(max-resolution: 1.1dppx)').matches } : null,
     pinned: pin ? { pad: [ps.paddingTop, ps.paddingRight, ps.paddingBottom, ps.paddingLeft].map(parseFloat),
       more: pm ? { position: getComputedStyle(pm).position, width: parseFloat(getComputedStyle(pm).width), height: parseFloat(getComputedStyle(pm).height) } : null } : null };
@@ -121,6 +124,7 @@ async function run(t) {
       check(near(s.pad[0], 7) && near(s.pad[1], 11) && near(s.pad[2], 7) && near(s.pad[3], 9), `${tag}: the box is 7px above and below its words, 11px after them, 9px after the bar (${s.pad.join('/')})`, s);
       check(near(s.edge[0], 1) && near(s.edge[1], 1) && near(s.edge[2], 1) && near(s.edge[3], 3), `${tag}: its edge is 1px, the bar 3px (${s.edge.join('/')})`, s);
       check(SP.near(s.box.height, s.edge[0] + 7 + s.line + 7 + s.edge[2], PX), `${tag}: a one-line message's box is its line and 16px high (${s.box.height.toFixed(1)}px)`, s);
+      check(near(r.firstTop, 30), `${tag}: the one-line message, the log's first row, has its box 30px under the log's top, as the panel's first message (${r.firstTop}px)`, { firstTop: r.firstTop });
       check(s.bg === s.want.tint && s.bg === s.want.bg, `${tag}: it is filled with the bar's blue over the text colour ${tag === 'light' ? '7%' : 'a tenth'} of the way into the page's colour, ${s.want.tint}`, { bg: s.bg, want: s.want });
       // OM2. Folded.
       check(!!l.more.arrow && l.more.position === 'static', `${tag}: Show more has its arrow, on a row of its own`, l.more);
