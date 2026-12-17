@@ -59,6 +59,28 @@ function windowInstalled() {
   return ownOrder.installed;
 }
 
+/* The kinds of PendingItem that are prompts the conversation scheduled (src/engines/contract.js). */
+const SCHEDULED_KINDS = new Set(['timer', 'loop', 'wakeUp']);
+/* What the end of a Claude Code program makes of the pending event `ev` it last gave (src/engines/claude/mapper.js
+   processEnded(), background.js ended()): the scheduled prompts only its process kept are gone, and a durable one is to
+   be delivered only while a session holding its project's scheduler lock runs (background.js lockHeld()). The rest of
+   the list stays. Null when that changes nothing. */
+function endedPending(ev, cwd, held) {
+  const items = Array.isArray(ev && ev.items) ? ev.items : [];
+  const lockHeld = held || require('../engines/claude/background').lockHeld;
+  let lock = null;
+  let changed = false;
+  const out = [];
+  for (const x of items) {
+    if (!x || typeof x !== 'object' || !SCHEDULED_KINDS.has(x.kind)) { out.push(x); continue; }
+    if (x.durable !== true) { changed = true; continue; }
+    if (lock === null) { try { lock = lockHeld(cwd) === true; } catch (_) { lock = false; } }
+    if (x.armed !== lock) changed = true;
+    out.push({ ...x, armed: lock });
+  }
+  return changed ? { type: 'pending', items: out } : null;
+}
+
 /* A short line in this window's status bar, where there is one. */
 function statusLine(text) {
   try { require('vscode').window.setStatusBarMessage(text, 15000); } catch (_) { /* no window here */ }
@@ -285,7 +307,12 @@ function connectHost(options = {}) {
       else if (params.epoch === p.epoch) p.snap = params.snap || p.snap;
     }
     else if (method === 'reset') p.resync(true);
-    else if (method === 'closed') { if (params.epoch === p.epoch) p.closedByHost(); }
+    else if (method === 'closed') {
+      if (params.epoch !== p.epoch) return;
+      p.closedByHost();
+      /* Closed as the host stops, the conversation's program ends with it. */
+      if (leaving) p.programEnded();
+    }
   }
 
   /* ---------- conversations ---------- */
@@ -319,6 +346,7 @@ function connectHost(options = {}) {
     const keep = (ev) => open.set(ev.requestId, requestOutlivesTurn(p.engine, ev));
     const note = (ev) => {
       if (!ev) return;
+      if (ev.type === 'pending') p.lastPending = ev;
       if (ev.type === 'permission') keep(ev);
       else if (ev.type === 'question' && !ev.settled) keep(ev);
       else if (ev.type === 'permissionSettled' || ev.type === 'questionSettled') open.delete(ev.requestId);
@@ -360,6 +388,8 @@ function connectHost(options = {}) {
          running, or ended as the host keeps it (workLeft()). */
       for (const ev of Array.isArray(r.pending) ? r.pending : []) if (ev && ev.requestId) keep(ev);
       if (Array.isArray(r.work)) p.work = r.work.filter((ev) => ev && typeof ev === 'object');
+      const left = (p.work || []).filter((ev) => ev.type === 'pending').pop();
+      if (left) p.lastPending = left;
       if (r.full) {
         p.seq = r.seq;
         const events = Array.isArray(r.events) ? r.events : [];
@@ -391,6 +421,17 @@ function connectHost(options = {}) {
         return p.resyncing;
       },
       closedByHost() { p.gone = true; p.attached = false; },
+      /* The host closed the conversation as it stopped, which ended its program, but it had stopped listening to the
+         conversation by then: the pending list that end gives (endedPending()), which the host no longer passes on, is
+         given here in its place, from the last one heard, so that its page drops the prompts that went with the
+         process. A Claude Code conversation's: the others' engines keep their scheduled prompts outside the program. */
+      programEnded() {
+        if (p.disposed || p.engine !== 'claude' || !p.lastPending) return;
+        const ev = endedPending(p.lastPending, String(p.snap.cwd || ''));
+        if (!ev) return;
+        p.lastPending = ev;
+        emit(ev);
+      },
       /* Before a request: a conversation the host closed opens again. It counts as the user's, which starts a host
          after the user stopped one, unless `read` (what the page asks by itself). */
       async live(read = false) {
@@ -976,4 +1017,4 @@ function createBackend(options = {}) {
 const markStopped = (d = dirsOf(home())) => stoppedMark.mark(d);
 const unmarkStopped = (d = dirsOf(home())) => stoppedMark.clear(d);
 
-module.exports = { createBackend, connectHost, connectWindow, askHost, markStopped, unmarkStopped, windowBuild, HOST_ENGINES, LOADED_AT };
+module.exports = { endedPending, createBackend, connectHost, connectWindow, askHost, markStopped, unmarkStopped, windowBuild, HOST_ENGINES, LOADED_AT };
