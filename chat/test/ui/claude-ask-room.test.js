@@ -139,6 +139,7 @@ function el(tag, cls) {
     if (sel === '.q-field') return all().filter((c) => c.classList.contains('q-field'));
     if (sel === '.q-option > span:not(.q-num):not(.q-hint)') return all().filter((c) => c.tagName === 'SPAN' && c.parentNode.classList.contains('q-option') && !c.classList.contains('q-num') && !c.classList.contains('q-hint'));
     if (sel === '.q-option') return all().filter((c) => c.classList.contains('q-option'));
+    if (sel === '.q-card-head .q-tab') return all().filter((c) => { if (!c.classList.contains('q-tab')) return false; for (let x = c.parentNode; x && x !== e; x = x.parentNode) if (x.classList.contains('q-card-head')) return true; return false; });
     throw new Error(`selector ${sel}`);
   };
   e.querySelector = (sel) => (sel === 'legend' ? all().find((c) => c.tagName === 'LEGEND') || null : null);
