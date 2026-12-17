@@ -14,6 +14,7 @@ const path = require('path');
 
 module.exports = async ({ eq, root }) => {
   const view = require(path.join(root, 'src', 'supervisors', 'view.js'));
+  const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));
   const source = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
   const NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
   const cid = (n) => `c0de0000-0000-4000-8000-0000000000a${n}`;
@@ -24,7 +25,7 @@ module.exports = async ({ eq, root }) => {
 
   const cl = (n, title, extra = {}) => ({ key: cid(n), sourceId: 'claude-code', sessionId: cid(n), label: 'Claude Code', title, open: true,
     activity: 'stopped', lastActiveAt: NOW - n * 60000, supervises: true, ...extra });
-  const oc = { key: 'opencode:ses_untitled1', sourceId: 'opencode', sessionId: 'ses_untitled1', label: 'OpenCode', title: placeholder, open: true,
+  const oc = { key: keys.keyOf('opencode', 'ses_untitled1'), sourceId: 'opencode', sessionId: 'ses_untitled1', label: 'OpenCode', title: placeholder, open: true,
     activity: 'stopped', lastActiveAt: NOW - 9 * 60000, supervises: true };
   const list = [cl(1, placeholder), cl(2, 'Budget review'), oc];
   const svc = (tbl) => ({ sessions: () => list, titleOf: (k) => (list.find((c) => c.key === k) || {}).title || '', roomOf: () => [],

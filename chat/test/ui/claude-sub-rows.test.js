@@ -114,11 +114,11 @@ test('a failed Agent call keeps its result, and a row no longer drawn so loses t
   assert.equal(e.head.children.some((c) => c.classList.contains(AP.CARET)), false);
 });
 
-test('the page paints every call\'s row with it last, on the new look of a Claude Code page', () => {
+test('the page paints every call\'s row with it at the end of fill, on the new look of a Claude Code page', () => {
   assert.match(PAGE, /const AP = AGENT === 'Claude Code' && window\.ClaudeAgentPrompt \? window\.ClaudeAgentPrompt : null;/);
   const i = PAGE.indexOf("if (AP) AP.paint(entry, NEW_LOOK ? AP.promptOf(item, AGENT, P.inputField) : ''");
-  assert.ok(i > 0 && i > PAGE.indexOf('if (CT) CT.paintTool(entry, item);'), 'after everything else fill paints on the row');
-  assert.ok(PAGE.indexOf("case 'subagent':", i) - i < 400, 'at the end of the tool case');
+  const end = PAGE.indexOf('if (CT) CT.paintTool(entry, item);\n        break;');
+  assert.ok(i > 0 && end > i && end - i < 300, 'at the end of the tool case, after everything else fill paints on a Claude Code page\'s row');
   assert.ok(at('claude-agent-prompt.js') >= 0 && at('claude-agent-prompt.js') < at('chat.js'), 'loaded before chat.js');
 });
 

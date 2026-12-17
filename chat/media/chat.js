@@ -7913,9 +7913,9 @@
         /* A command the user changed on its card ran in place of the call's own, which the row shows: a line says so over
            the row's box, as on the Claude Code panel (the engine's `inputChanged`). */
         if (CE) changedLine(entry, /^(Bash|PowerShell)$/.test(String(item.name || '')) && item.inputChanged === true);
-        if (CT) CT.paintTool(entry, item);
         if (AP) AP.paint(entry, NEW_LOOK ? AP.promptOf(item, AGENT, P.inputField) : '', { failed: item.state === 'error', doc: document,
           write: (pre, text) => { if (pre.textContent !== text) pre.textContent = text; } });
+        if (CT) CT.paintTool(entry, item);
         break;
       }
       case 'subagent':
