@@ -49,16 +49,16 @@ function readTurn() {
 }
 
 /* In the page: the open Context usage dialog's rows, with their swatches and inks, and what the page's variables make
-   of the inks. */
+   of the inks inside the dialog, which sets some of them for its own ground. */
 function readRows() {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
   const cx = cv.getContext('2d', { willReadFrequently: true });
   const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
-  const resolve = (value) => {
+  const resolve = (value, inside) => {
     const probe = document.createElement('div');
     probe.style.color = value;
-    document.body.append(probe);
+    inside.append(probe);
     const v = getComputedStyle(probe).color;
     probe.remove();
     return rgba(v);
@@ -71,7 +71,7 @@ function readRows() {
       sw: sw ? [...sw.classList].filter((c) => /^sw-/.test(c)).join(' ') : '', swBg: sw ? rgba(getComputedStyle(sw).backgroundColor) : null,
       nameInk: name ? rgba(getComputedStyle(name).color) : null, pctInk: pct ? rgba(getComputedStyle(pct).color) : null };
   });
-  return { open: true, rows, read: resolve('var(--at-ink-read)'), quiet: resolve('var(--at-ink-quiet)'), text: box.innerText };
+  return { open: true, rows, read: resolve('var(--at-ink-read)', box), quiet: resolve('var(--at-ink-quiet)', box), text: box.innerText };
 }
 
 const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= (i === 3 ? 0.01 : 1));
