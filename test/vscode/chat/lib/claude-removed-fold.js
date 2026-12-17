@@ -57,7 +57,7 @@ function readRow({ has, mark }) {
     const after = getComputedStyle(fold, '::after');
     const prev = fold.previousElementSibling;
     const next = fold.nextElementSibling;
-    row = { box: rect(fold), button: rect(b), words: b.textContent.trim(), label: b.getAttribute('aria-label'), icon: (b.querySelector('.codicon') || {}).className || '',
+    row = { box: rect(fold), button: rect(b), words: b.textContent.trim(), label: b.getAttribute('aria-label'), icon: (() => { const c = b.querySelector(':scope > svg.diff-fold-caret'); return c ? `caret ${getComputedStyle(c).rotate}` : ''; })(),
       color: bs.color, fill: bs.webkitTextFillColor, size: parseFloat(bs.fontSize), family: bs.fontFamily, line: parseFloat(bs.lineHeight), deco: bs.textDecorationLine,
       gap: parseFloat(s.columnGap), padding: [parseFloat(s.paddingLeft), parseFloat(s.paddingRight)],
       before: { width: parseFloat(before.width), top: parseFloat(before.borderTopWidth), color: before.borderTopColor },
@@ -141,7 +141,7 @@ async function run(t) {
     check(!!e && e.kinds === folded(2, 12, 3), 'at 346px the Edit of 14 lines shows 2 removed lines, "12 more removed lines" and 3 added', e && { kinds: e.kinds, width: e.width });
     check(!!e && e.foot[0] === `${LINES - 3} more lines` && e.foot.includes('Open diff'), 'under the lines "11 more lines", the added lines left, and Open diff', e && e.foot);
     const r = e && e.row;
-    check(!!r && r.label === 'Show 12 more removed lines' && /codicon-chevron-down/.test(r.icon), 'the row\'s words are a button, "Show 12 more removed lines" to a reader, with a chevron down', r && { label: r.label, icon: r.icon });
+    check(!!r && r.label === 'Show 12 more removed lines' && r.icon === 'caret 90deg', 'the row\'s words are a button, "Show 12 more removed lines" to a reader, with the new look\'s caret turned down', r && { label: r.label, icon: r.icon });
     check(!!r && near(r.size, e.chat * 0.85) && near(r.line, e.chat * 0.85 * 1.5) && near(r.box.height, r.line) && near(r.prev, r.box.top) && near(r.next, r.box.bottom),
       'the row is as tall as its line, 1.5 of the meta size, right under the removed lines and over the added ones', r && { size: r.size, line: r.line, box: r.box, prev: r.prev, next: r.next, chat: e.chat });
     check(!!r && near(r.button.left - r.box.left, 10 + 12 + 8 - 7) && near(r.button.top, r.box.top - 1) && near(r.button.height, r.box.height + 2),

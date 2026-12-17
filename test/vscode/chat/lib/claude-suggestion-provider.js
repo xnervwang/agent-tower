@@ -19,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { PROVIDER } = require('../helper/stand-in-turns/claude-suggestion-provider');
+const { pointerAway } = require('./pointer-away');
 
 const PROFILE = 'claude-suggestion-provider';
 const DARK = 'Default Dark Modern';
@@ -75,7 +76,7 @@ async function run(t) {
         check(v.placeholder === IDLE && v.value === '' && !!v.hint && v.hint.shown && v.hint.text === IDLE,
           `${tag}: after the turn the empty, idle message box says ${IDLE}, not the suggestion the program sent`, v);
         check(!v.says, `${tag}: the suggestion is nowhere on the page`, v);
-        await page.mouse.move(2, 450);
+        await pointerAway(page, c.f, until);
         const opts = { features: ['claude-suggestion-provider'], part: common.EDITOR,
           expect: `A Claude Code conversation in a ${tag} theme: the message "${TAG} go" and the reply "${PROVIDER.reply}"; at the foot of the page the empty message box shows only the grey placeholder "${IDLE}". The words "${PROVIDER.suggestion}" are nowhere on the page, in the box or above it.` };
         if (which === DARK) await shot('suggestion-provider-01-dark', opts);
@@ -96,7 +97,7 @@ async function run(t) {
         || await f.f.evaluate(readBox, PROVIDER.suggestion);
       check(v.placeholder === PROVIDER.suggestion && !!v.hint && v.hint.text === PROVIDER.suggestion,
         'and after the turn the empty, idle message box takes the suggestion as its placeholder', v);
-      await page.mouse.move(2, 450);
+      await pointerAway(page, f.f, until);
       await shot('suggestion-provider-03-forced', { features: ['claude-suggestion-provider'], part: common.EDITOR,
         expect: `A Claude Code conversation in a dark theme: the message "${TAG} go" and the reply "${PROVIDER.reply}"; at the foot of the page the empty message box shows, in grey placeholder letters, "${PROVIDER.suggestion}" in place of "${IDLE}".` });
     } finally { await f.close(); }

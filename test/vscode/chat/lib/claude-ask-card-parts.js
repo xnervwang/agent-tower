@@ -1,0 +1,333 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Parts of Claude Code's question card as the Claude Code panel's new look draws them (media/chat.js ccAskCard,
+ * questionForm, oneQuestionTab; media/claude-look.css), for test/vscode/chat/run.js on the stand-in claude program (the
+ * turn of helper/stand-in-turns/claude-ask-count.js, two questions headed Drink and Color, and of claude-ask-words.js,
+ * four questions of different words, then one short question, then one tall question):
+ *   the main button   Next question and Submit answers with no border, 28px high, their words 30px in; the edge a 1px
+ *                     ring inside it in the page's accent and the fill kept under the pointer in Dark Modern and Light
+ *                     Modern; in Default High Contrast and Default High Contrast Light the words .04em bolder, the
+ *                     edge the contrast border at rest and the focus colour under the pointer; the ring of the keys'
+ *                     focus 1px of the accent 1px off it, 2px of the focus colour 2px off it in a high contrast theme
+ *   the fold button   named Collapse for the pointer and a screen reader, Expand once the card is folded; with the
+ *                     keys' focus on the faint fill, none in a high contrast theme, ringed 2px inside its edge, 1px of
+ *                     the accent, 2px of the focus colour in a high contrast theme
+ *   a header          with the keys' focus no ring of its own: a ring drawn round it on its ::after, 3px in from its
+ *                     top, 1px from its foot and 4px out at its sides, with corners of 6px, as wide and coloured as
+ *                     the fold button's
+ *   the words         a short question at the chat's size and 1px in a semibold weight on lines 1.4 high in the strong
+ *                     ink; one of 100 to 240 characters at the chat's size in a medium weight on lines 1.45 high; in
+ *                     two paragraphs, the one that does not ask at the chat's size in a regular weight on lines 1.45
+ *                     high in the read ink, 6px over the question; one over 240 characters as that paragraph
+ *   one question      while the open card fits, its header cut to 1px, the row of its fold and cancel buttons 8px in
+ *                     from the card's top right corner and the question 12px under the card's top, 56px clear of its
+ *                     right side; folded, the header in its row again; one tall enough for the card to scroll keeps
+ *                     its header in its row, in the quiet ink
+ * Colours are compared with the panel's formulas worked out from the theme's colours in the page, a channel off by one
+ * at most; lengths within half a pixel. Each click and key is followed by waiting for the card to show it; the theme
+ * and the channel setting are put back as they were.
+ */
+const common = require('./t3-replies-common');
+const { inks, EXPECT } = require('./claude-styleset');
+const { ASK } = require('../helper/stand-in-turns/claude-ask-count');
+const WORDS = require('../helper/stand-in-turns/claude-ask-words');
+
+const [DRINK, COLOR] = ASK.questions;
+const CARD = '.question.cc-ask.docked:not(.settled)';
+/* [name, theme, the class the page's body has, the formulas of the colours]: $P, $G and the light ones as the styleset
+   step works them out; a high contrast theme's are the theme's own. */
+const HCF = { quiet: 'var(--vscode-descriptionForeground)', accent: 'var(--vscode-focusBorder)', strong: 'var(--vscode-foreground)', read: 'var(--vscode-foreground)',
+  contrast: 'var(--vscode-contrastBorder)', fill: 'rgba(0, 0, 0, 0)' };
+const THEMES = Object.freeze({
+  dark: ['dark', 'Default Dark Modern', 'vscode-dark', { ...EXPECT.dark, fill: 'color-mix(in srgb, $P 14%, transparent)' }],
+  light: ['light', 'Default Light Modern', 'vscode-light', { ...EXPECT.light, fill: 'color-mix(in srgb, $P 11%, transparent)' }],
+  hc: ['hc', 'Default High Contrast', 'vscode-high-contrast', HCF],
+  hcl: ['hcl', 'Default High Contrast Light', 'vscode-high-contrast-light', HCF],
+});
+
+/* In the page: the open question card's parts that these checks read. */
+function readParts() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const card = document.querySelector('.question.cc-ask.docked:not(.settled)');
+  if (!card || !card.getClientRects().length) return null;
+  const rect = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, right: b.right, bottom: b.bottom, w: b.width, h: b.height }; };
+  const ring = (s) => ({ style: s.outlineStyle, width: parseFloat(s.outlineWidth), color: rgba(s.outlineColor), offset: parseFloat(s.outlineOffset) });
+  /* The colour of a 1px ring inside an element (its box-shadow), in whatever notation the page resolves it to. */
+  const shadow = (s) => { const m = /^(.+?)\s+0px 0px 0px 1px inset$/.exec(s.boxShadow); return m ? rgba(m[1]) : s.boxShadow; };
+  const cs = getComputedStyle(card);
+  const head = card.querySelector('.q-card-head');
+  const fold = card.querySelector('.q-card-fold');
+  const close = card.querySelector('.q-card-close');
+  const main = card.querySelector('.perm-actions button.q-submit');
+  const box = [...card.querySelectorAll('.q-field')].find((b) => !b.hidden);
+  const legend = box ? box.querySelector('legend') : null;
+  const a = document.activeElement;
+  const tab = a && a.classList && a.classList.contains('q-tab') ? a : null;
+  const one = card.querySelector('.q-tab.q-tab-one');
+  const ms = main ? getComputedStyle(main) : null;
+  const fs = fold ? getComputedStyle(fold) : null;
+  const ts = tab ? getComputedStyle(tab) : null;
+  const ta = tab ? getComputedStyle(tab, '::after') : null;
+  const os = one ? getComputedStyle(one) : null;
+  return {
+    em: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
+    card: { ...rect(card), border: parseFloat(cs.borderTopWidth), borderRight: parseFloat(cs.borderRightWidth), padTop: parseFloat(cs.paddingTop), scrolls: card.scrollHeight > card.clientHeight + 1,
+      cut: card.dataset.oneHead === 'cut', folded: card.classList.contains('q-folded') },
+    head: head ? { ...rect(head), position: getComputedStyle(head).position } : null,
+    shown: legend ? legend.textContent.replace(/\s+/g, ' ').trim() : '',
+    main: main ? { ...rect(main), words: (main.firstChild && main.firstChild.nodeType === 3 ? main.firstChild.data : main.textContent).trim(), enabled: !main.disabled,
+      border: ['Top', 'Right', 'Bottom', 'Left'].map((k) => parseFloat(ms[`border${k}Width`])), pad: [ms.paddingTop, ms.paddingRight, ms.paddingBottom, ms.paddingLeft].map(parseFloat),
+      edge: shadow(ms), stroke: parseFloat(ms.webkitTextStrokeWidth) || 0, fill: rgba(ms.backgroundColor), ring: ring(ms), hover: main.matches(':hover'), keys: main.matches(':focus-visible') } : null,
+    fold: fold ? { ...rect(fold), label: fold.getAttribute('aria-label'), title: fold.title, expanded: fold.getAttribute('aria-expanded'), ring: ring(fs), fill: rgba(fs.backgroundColor), keys: fold.matches(':focus-visible') } : null,
+    close: rect(close),
+    tab: tab ? { words: tab.textContent.trim(), keys: tab.matches(':focus-visible'), own: ring(ts), after: { content: ta.content, position: ta.position, inset: [ta.top, ta.right, ta.bottom, ta.left].map(parseFloat),
+      radius: ta.borderTopLeftRadius, ring: ring(ta) } } : null,
+    one: one ? { ...rect(one), clip: os.clipPath, tabIndex: one.tabIndex, color: rgba(os.color) } : null,
+    legend: legend ? { ...rect(legend), padRight: parseFloat(getComputedStyle(legend).paddingRight) } : null,
+    parts: legend ? [...legend.children].filter((p) => p.classList.contains('q-ask-part')).map((p) => {
+      const s = getComputedStyle(p);
+      return { kind: p.classList.contains('q-ask-large') ? (p.hasAttribute('data-long') ? 'long' : 'large') : 'text', ...rect(p),
+        weight: s.fontWeight, size: parseFloat(s.fontSize), line: parseFloat(s.lineHeight), color: rgba(s.color), display: s.display };
+    }) : [],
+  };
+}
+
+const same = (a, b) => !!a && !!b && Array.isArray(a) && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
+const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const ringIs = (r, width, color, offset) => !!r && r.style === 'solid' && near(r.width, width) && near(r.offset, offset) && same(r.color, color);
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
+  const c = await common.open(t, 'ask-card-parts');
+  if (!c) return;
+  const EDITOR = common.EDITOR;
+  try {
+    const now = () => c.f.evaluate(readParts);
+    /* Puts theme `th` on: the colours of its formulas once the page has it. */
+    let accentWas = null;
+    let current = null;
+    const inTheme = async ([, id, kind, formulas]) => {
+      if (id === current) return c.f.evaluate(inks, formulas);
+      current = id;
+      await theme(id);
+      const want = await until(async () => {
+        if (!(await c.f.evaluate((k) => document.body.classList.contains(k) && (k !== 'vscode-high-contrast' || !document.body.classList.contains('vscode-high-contrast-light')), kind))) return null;
+        const w = await c.f.evaluate(inks, formulas);
+        return w.accent && !same(w.accent, accentWas) ? w : null;
+      }, 15000, 200);
+      check(!!want, `the page follows ${id}`, await c.f.evaluate(() => document.body.className));
+      accentWas = want && want.accent;
+      return want || {};
+    };
+    /* The pointer over element `sel` of the page, as a mouse moves it there. */
+    const pointAt = async (sel) => {
+      const fr = await (await c.f.frameElement()).boundingBox();
+      const b = await c.f.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+      if (fr && b) await page.mouse.move(fr.x + b[0], fr.y + b[1]);
+    };
+    const away = () => pointAt(`${CARD} .q-field:not([hidden]) legend`);
+    /* The card as it is once `test` passes, or the last one read after 15 s. */
+    const once = async (test) => (await until(async () => { const r = await now(); return r && test(r) ? r : null; }, 15000, 100)) || now();
+    const focusAnswer = (name) => c.f.evaluate((n) => { const l = [...document.querySelectorAll('.question.cc-ask.docked:not(.settled) .q-field:not([hidden]) label.q-option')].find((x) => x.textContent.includes(n)); const i = l && l.querySelector('input'); if (i) i.focus(); return !!i; }, name);
+    /* Tab or Shift+Tab until the focus is on what `cls` names: whether it got there. */
+    const tabTo = async (cls, back) => {
+      for (let i = 0; i < 8; i++) {
+        if (await c.f.evaluate((k) => !!document.activeElement && document.activeElement.classList.contains(k), cls)) return true;
+        await page.keyboard.press(back ? 'Shift+Tab' : 'Tab');
+      }
+      return c.f.evaluate((k) => !!document.activeElement && document.activeElement.classList.contains(k), cls);
+    };
+    const pick = async (name, then) => {
+      await c.f.locator(`${CARD} .q-field:not([hidden]) label.q-option`, { hasText: name }).first().click();
+      return once(then);
+    };
+    const header = async (name) => {
+      await c.f.locator(`${CARD} .q-tab`, { hasText: name }).first().click();
+      return once((r) => r.shown === name || r.shown.length > 0);
+    };
+
+    // P1. The main button, Next question then Submit answers, in each theme: at rest, under the pointer, from the keys.
+    let want = await inTheme(THEMES.dark);
+    await c.send('[turn:claude-ask-count] Ask two questions.');
+    const first = await once((r) => r.shown === DRINK.question);
+    if (!check(!!first && first.shown === DRINK.question, 'the turn asks two questions, the card open on the first', first)) return;
+    await pick('Tea', (r) => r.shown === COLOR.question);
+    await c.f.locator(`${CARD} .q-tab`, { hasText: DRINK.header }).first().click();
+    const next = await once((r) => r.shown === DRINK.question && r.main.enabled && r.main.words === 'Next question');
+    check(!!next && next.main.words === 'Next question' && next.main.enabled, 'back on the first question with the second unanswered, the main button is Next question and can be pressed', next && next.main);
+    const mainIn = async (th, words, name) => {
+      want = await inTheme(th);
+      const hc = th[0].startsWith('hc');
+      await focusAnswer(name);
+      await away();
+      const rest = await once((r) => !r.main.hover);
+      check(!!rest && rest.main.border.every((w) => w === 0) && near(rest.main.h, 28) && rest.main.pad.join() === '5,8,5,30',
+        `${th[1]}: ${words} has no border, 28px high, 5px over and under its words and its words 30px in`, rest && rest.main);
+      check(!!rest && same(rest.main.edge, hc ? want.contrast : want.accent) && near(rest.main.stroke, hc ? rest.em * 0.04 : 0, 0.05),
+        `${th[1]}: ${words}'s edge a 1px ring inside it in ${hc ? 'the contrast border, its words .04em bolder' : 'the page\'s accent, its words not drawn bolder'}`, rest && { main: rest.main, want: hc ? want.contrast : want.accent });
+      await pointAt(`${CARD} .perm-actions button.q-submit`);
+      const over = await once((r) => r.main.hover);
+      check(!!over && same(over.main.fill, rest.main.fill) && same(over.main.edge, want.accent),
+        `${th[1]}: under the pointer ${words} keeps its fill${hc ? ' and its edge is the focus colour' : ' and its edge'}`, over && { over: over.main, rest: rest.main.fill, want: want.accent });
+      await away();
+      await focusAnswer(name);
+      const keyed = await tabTo('q-submit');
+      const k = await once((r) => r.main.keys);
+      check(keyed && !!k && ringIs(k.main.ring, hc ? 2 : 1, want.accent, hc ? 2 : 1) && same(k.main.edge, hc ? want.contrast : want.accent),
+        `${th[1]}: with the keys' focus ${words} is ringed ${hc ? '2px of the focus colour 2px' : '1px of the accent 1px'} off it, its edge as at rest`, k && { main: k.main, want: want.accent });
+      return k;
+    };
+    for (const th of [THEMES.dark, THEMES.light, THEMES.hc, THEMES.hcl]) {
+      await mainIn(th, 'Next question', 'Tea');
+      if (th === THEMES.hc) {
+        await pointAt(`${CARD} .q-field:not([hidden]) label.q-option`);
+        await focusAnswer('Tea');
+        await pointAt(`${CARD} .perm-actions button.q-submit`);
+        await shot('claude-ask-card-parts-01-hc-next', { features: ['claude-ask-card-parts'], part: EDITOR,
+          expect: 'A Claude Code tab in Default High Contrast on a black page, the question card over the message box on "Which drink?" with "1 Tea" picked and its row inside an orange ring, the focus being on it, and under the answers a white "Next question" bar with black words a little bolder than plain, framed by a thin orange line inside its edge where the pointer is over it. Not: a light blue or white frame round the bar, a gap between its edge and its frame, or the bar greyed.' });
+      }
+    }
+
+    // P2. The fold button's name, and the keys' rings round it and round a header, in each theme.
+    want = await inTheme(THEMES.dark);
+    const named = await now();
+    check(!!named && named.fold.label === 'Collapse' && named.fold.title === 'Collapse' && named.fold.expanded === 'true', 'open, the fold button is named Collapse for the pointer and for a screen reader', named && named.fold);
+    await c.f.locator(`${CARD} .q-card-fold`).first().click();
+    const shut = await once((r) => r.card.folded);
+    check(!!shut && shut.fold.label === 'Expand' && shut.fold.title === 'Expand' && shut.fold.expanded === 'false', 'folded, the fold button is named Expand', shut && shut.fold);
+    await c.f.locator(`${CARD} .q-card-fold`).first().click();
+    const back = await once((r) => !r.card.folded);
+    check(!!back && back.fold.label === 'Collapse' && back.fold.title === 'Collapse', 'opened again, it is named Collapse again', back && back.fold);
+    for (const th of [THEMES.dark, THEMES.light, THEMES.hc, THEMES.hcl]) {
+      want = await inTheme(th);
+      const hc = th[0].startsWith('hc');
+      await c.f.evaluate(() => { const h = [...document.querySelectorAll('.question.cc-ask.docked:not(.settled) .q-tab')].pop(); if (h) h.focus(); });
+      const onFold = await tabTo('q-card-fold');
+      const f = await once((r) => r.fold.keys);
+      check(onFold && !!f && ringIs(f.fold.ring, hc ? 2 : 1, want.accent, -2) && same(f.fold.fill, want.fill),
+        `${th[1]}: with the keys' focus the fold button is ringed ${hc ? 2 : 1}px inside its edge in ${hc ? 'the focus colour, with no fill' : 'the accent, on the faint fill'}`, f && { fold: f.fold, want: { accent: want.accent, fill: want.fill } });
+      const onTab = await tabTo('q-tab', true);
+      const h = await once((r) => !!r.tab && r.tab.keys);
+      check(onTab && !!h && h.tab.own.style === 'none' && h.tab.after.content === '""' && h.tab.after.position === 'absolute' && h.tab.after.inset.join() === '3,-4,1,-4'
+        && h.tab.after.radius === '6px' && ringIs(h.tab.after.ring, hc ? 2 : 1, want.accent, -2),
+        `${th[1]}: with the keys' focus a header has no ring of its own, its ring drawn round it 3px in from its top, 1px from its foot, 4px out at its sides, corners of 6px, ${hc ? 2 : 1}px inside that edge`, h && { tab: h.tab, want: want.accent });
+      if (th === THEMES.dark) {
+        await shot('claude-ask-card-parts-02-dark-header-ring', { features: ['claude-ask-card-parts'], part: EDITOR,
+          expect: 'A Claude Code tab in Dark Modern, the question card over the message box headed by "Drink" and "Color": the header the focus is on has a thin blue ring with rounded corners round it, a little wider than its words and short of the line under the headers. Not: a square ring hugging the header\'s words, a ring round the chevron or × button, or a ring round an answer.' });
+      }
+    }
+    want = await inTheme(THEMES.dark);
+    await c.f.evaluate(() => { const h = [...document.querySelectorAll('.question.cc-ask.docked:not(.settled) .q-tab')].pop(); if (h) h.focus(); });
+    await tabTo('q-card-fold');
+    await once((r) => r.fold.keys);
+    await shot('claude-ask-card-parts-03-dark-fold-ring', { features: ['claude-ask-card-parts'], part: EDITOR,
+      expect: 'The same card in Dark Modern with the focus on the chevron button at its top right: the button on a faint grey square with rounded corners and a thin blue ring just inside that square\'s edge. Not: a ring outside the square, or a ring round a header or the × button.' });
+
+    // P3. Submit answers in each theme, once both are answered.
+    await c.f.locator(`${CARD} .q-tab`, { hasText: COLOR.header }).first().click();
+    await once((r) => r.shown === COLOR.question);
+    await pick('Blue', (r) => r.main.words === 'Submit answers' && r.main.enabled);
+    for (const th of [THEMES.dark, THEMES.hcl]) await mainIn(th, 'Submit answers', 'Blue');
+    want = await inTheme(THEMES.dark);
+    await c.f.locator(`${CARD} .perm-actions button.q-submit`).first().click();
+    const ended = await c.ended(ASK.done);
+    check(!!ended, 'the turn ends once both are answered', ended && ended.log.slice(-300));
+
+    // P4. The question's words, in each theme: short, of middle length, in two paragraphs, long.
+    await c.send('[turn:claude-ask-words] Ask about the words.');
+    const [SHORT, MID, TWO, LONG] = WORDS.WORDS;
+    const words = await once((r) => r.shown === SHORT.question);
+    if (!check(!!words && words.shown === SHORT.question, 'the next turn asks four questions, the card open on the short one', words)) return;
+    for (const th of [THEMES.dark, THEMES.light, THEMES.hc]) {
+      want = await inTheme(th);
+      const em = words.em;
+      const read = async (q) => { await c.f.locator(`${CARD} .q-tab`, { hasText: q.header }).first().click(); return once((r) => r.shown === q.question.replace(/\s+/g, ' ').trim()); };
+      const s = await read(SHORT);
+      check(!!s && s.parts.length === 1 && s.parts[0].kind === 'large' && s.parts[0].weight === '600' && near(s.parts[0].size, em + 1) && near(s.parts[0].line, (em + 1) * 1.4) && same(s.parts[0].color, want.strong),
+        `${th[1]}: a short question at the chat's size and 1px, semibold, on lines 1.4 high in the strong ink`, s && { parts: s.parts, want: want.strong });
+      const m = await read(MID);
+      check(!!m && m.parts.length === 1 && m.parts[0].kind === 'long' && m.parts[0].weight === '500' && near(m.parts[0].size, em) && near(m.parts[0].line, em * 1.45) && same(m.parts[0].color, want.strong),
+        `${th[1]}: a question of 100 to 240 characters at the chat's size in a medium weight on lines 1.45 high, in the strong ink`, m && { parts: m.parts, want: want.strong });
+      const two = await read(TWO);
+      const [p0, p1] = two ? two.parts : [];
+      check(!!p0 && !!p1 && two.parts.length === 2 && p0.kind === 'text' && p0.weight === '400' && near(p0.size, em) && near(p0.line, em * 1.45) && same(p0.color, want.read)
+        && p1.kind === 'large' && p1.weight === '600' && near(p1.y - p0.bottom, 6) && near(p0.x, p1.x),
+        `${th[1]}: in two paragraphs, the one that does not ask in a regular weight on lines 1.45 high in the read ink, 6px over the question in its own line`, two && { parts: two.parts, want: want.read });
+      if (th === THEMES.dark) {
+        await shot('claude-ask-card-parts-04-dark-two-paragraphs', { features: ['claude-ask-card-parts'], part: EDITOR,
+          expect: 'A Claude Code tab in Dark Modern, the question card on its third question: a line in plain grey-white type, "The build writes its logs next to the package, and the old ones are kept until the next clean.", and under it on a line of its own a bolder, brighter and slightly larger "Should the logs go somewhere else?", then the answers "1 Yes", inside a thin grey ring as the focus is on it, and "2 No". Not: the two sentences run together on one line, or the first sentence in bold.' });
+      }
+      const l = await read(LONG);
+      check(!!l && l.parts.length === 1 && l.parts[0].kind === 'text' && l.parts[0].weight === '400' && near(l.parts[0].line, em * 1.45) && same(l.parts[0].color, want.read) && l.parts[0].h > em * 1.45 * 1.5,
+        `${th[1]}: a question over 240 characters in a regular weight on lines 1.45 high in the read ink, over more than one line`, l && { parts: l.parts, want: want.read });
+    }
+    want = await inTheme(THEMES.dark);
+    for (const q of [SHORT, MID, TWO, LONG]) {
+      await c.f.locator(`${CARD} .q-tab`, { hasText: q.header }).first().click();
+      await once((r) => r.shown === q.question.replace(/\s+/g, ' ').trim());
+      await c.f.locator(`${CARD} .q-field:not([hidden]) label.q-option`).first().click();
+      await once((r) => r.main.enabled || r.shown !== q.question.replace(/\s+/g, ' ').trim());
+    }
+    const all = await once((r) => r.main.words === 'Submit answers' && r.main.enabled);
+    check(!!all && all.main.enabled, 'all four answered, Submit answers can be pressed', all && all.main);
+    await c.f.locator(`${CARD} .perm-actions button.q-submit`).first().click();
+
+    // P5. One short question: its header cut, the row of buttons over the card's top right corner, in each theme.
+    const [CITY] = WORDS.ONE;
+    for (const th of [THEMES.dark, THEMES.light, THEMES.hc]) {
+      if (th !== THEMES.dark) want = await inTheme(th);
+      const o = await once((r) => r.shown === CITY.question && r.card.cut);
+      check(!!o && o.card.cut && o.head.position === 'absolute' && near(o.close.right, o.card.right - o.card.borderRight - 8) && near(o.close.y, o.card.y + o.card.border + 8)
+        && near(o.fold.y, o.close.y) && near(o.close.x - o.fold.right, 8),
+        `${th[1]}: one short question: the fold and cancel buttons 8px in from the card's top right corner, 8px apart`, o && { card: o.card, head: o.head, fold: o.fold, close: o.close });
+      check(!!o && !!o.one && near(o.one.w, 1) && o.one.h <= 2.5 && o.one.clip === 'inset(50%)' && o.one.tabIndex === -1,
+        `${th[1]}: its header cut to 1px, out of the tab order`, o && o.one);
+      check(!!o && near(o.legend.y, o.card.y + o.card.border + o.card.padTop + 1) && near(o.legend.padRight, 56),
+        `${th[1]}: the question at the card's top, 56px clear of its right side`, o && { legend: o.legend, card: o.card });
+      if (th === THEMES.dark) {
+        await shot('claude-ask-card-parts-05-dark-one-question', { features: ['claude-ask-card-parts'], part: EDITOR,
+          expect: 'A Claude Code tab in Dark Modern, the question card over the message box asking "Which city should the test cluster run in?" in bold on its first line, the chevron and × buttons on that same line at the card\'s top right, and the answers "1 Seattle", "2 Dublin" and "3 Other" under it. Not: a header "City" over the question, a blank row over the question, or the question\'s words running under the two buttons.' });
+      }
+    }
+    want = await inTheme(THEMES.dark);
+    await c.f.locator(`${CARD} .q-card-fold`).first().click();
+    const oneShut = await once((r) => r.card.folded);
+    check(!!oneShut && !oneShut.card.cut && oneShut.head.position !== 'absolute' && !!oneShut.one && oneShut.one.w > 10 && oneShut.one.tabIndex === 0,
+      'folded, the header "City" is back in its row, in the tab order', oneShut && { card: oneShut.card, one: oneShut.one, head: oneShut.head });
+    await c.f.locator(`${CARD} .q-card-fold`).first().click();
+    const oneBack = await once((r) => !r.card.folded && r.card.cut);
+    check(!!oneBack && oneBack.card.cut && near(oneBack.one.w, 1), 'opened again, its header is cut again', oneBack && { card: oneBack.card, one: oneBack.one });
+    await pick('Seattle', (r) => r.main.enabled);
+    await c.f.locator(`${CARD} .perm-actions button.q-submit`).first().click();
+
+    // P6. One tall question: the card scrolls and keeps its header in its row, in the quiet ink.
+    const [TALL] = WORDS.TALL;
+    const tall = await once((r) => r.shown.startsWith('Line 01:') && r.card.scrolls);
+    check(!!tall && tall.card.scrolls && !tall.card.cut && tall.head.position !== 'absolute' && !!tall.one && tall.one.w > 10 && tall.one.clip === 'none' && same(tall.one.color, want.quiet)
+      && near(tall.legend.padRight, 56),
+      'one question tall enough for the card to scroll: its header in its row in the quiet ink, the question 56px clear of the card\'s right side', tall && { card: tall.card, one: tall.one, head: tall.head, legend: tall.legend, want: want.quiet });
+    await shot('claude-ask-card-parts-06-dark-tall-question', { features: ['claude-ask-card-parts'], part: EDITOR,
+      expect: 'A Claude Code tab in Dark Modern, the question card over the message box with a scroll bar: at its top left the header "Tall" in grey, the chevron and × at the top right of that row, and under the row the long question starting "Line 01: filler text for a layout check.", its answers under it, the one under the pointer on a faint fill. Not: the header missing, the chevron and × over the question\'s words.' });
+    await c.f.locator(`${CARD} .q-field:not([hidden]) label.q-option`, { hasText: TALL.options[0].label }).first().click();
+    await once((r) => r.main.enabled);
+    await c.f.locator(`${CARD} .perm-actions button.q-submit`).first().click();
+    const done = await c.ended(WORDS.DONE);
+    check(!!done, 'the turn ends once all three are answered', done && done.log.slice(-300));
+    common.drewCleanly(check, done, 'the question card\'s parts');
+  } finally {
+    await theme(themeWas || 'Default Dark Modern').catch(() => {});
+    await c.close();
+  }
+}
+
+module.exports = { run, readParts };

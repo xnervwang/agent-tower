@@ -22,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { textOf } = require('../helper/stand-in-turns/claude-whole-folder');
+const { pointerAway } = require('./pointer-away');
 
 const WIDTH = 820;
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
@@ -196,7 +197,7 @@ async function run(t) {
       } else check(!!eFail, `${name}: a row for the failed Edit`, got.rows.length);
       if (tag === 'dark') edge = { content: rLines.content, start: rLines.dir.box.left, reserved: rLines.dir.reserved, font: rLines.dir.font };
 
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       await c.f.evaluate(() => { const log = document.getElementById('log'); if (log) log.scrollTop = 0; });
       await until(() => c.f.evaluate(() => { const log = document.getElementById('log'); return !!log && log.scrollTop === 0; }), 5000, 100);
       const opts = { features: ['claude-whole-folder'], part: common.EDITOR,

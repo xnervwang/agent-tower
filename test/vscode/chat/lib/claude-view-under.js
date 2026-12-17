@@ -69,9 +69,20 @@ function readWrite() {
     chat: px(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     whole: dir ? getComputedStyle(dir).getPropertyValue('--whole').trim() : null, least: m ? Number(m[1]) : null,
     over: [card, diff].some((e) => e.scrollHeight - e.clientHeight > 1),
-    diffLast: diff.hasAttribute('data-last-block') || !!card.querySelector(':scope > .box-row[data-last-block]'), diffBottom: px(getComputedStyle(diff).marginBottom) };
+    /* The last block is the change, or the row under it once it scrolls, the change then joined to the row. */
+    diffLast: diff.hasAttribute('data-last-block') || !!card.querySelector(':scope > .box-row[data-last-block]'),
+    diffBottom: px(getComputedStyle(card.querySelector(':scope > .box-row[data-last-block]') || diff).marginBottom) };
 }
 
+/* The least height kept for the editor group under the chat's: VS Code's least height of a group, 70px, and a margin. */
+const LEAST_GROUP = 90;
+/* The chat's group's share of the column's height for a share `h` asked, on a column about `page` pixels high: at least
+   12% and at most the whole, and the whole when the group under it would be lower than LEAST_GROUP, as VS Code does not
+   lay such a group out as asked and the editor groups can then stay at their least sizes for the layouts after it. */
+function shareOf(h, page) {
+  const x = Math.min(1, Math.max(0.12, h));
+  return x < 1 && (1 - x) * page < LEAST_GROUP ? 1 : x;
+}
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 const round = (v) => Math.round(v * 100) / 100;
 /* The steps a view is under as the panel lists them, the steps between 300 and 600 growing with the card's text, and
@@ -170,11 +181,26 @@ async function run(t) {
       seen[s.join(' ')] = y;
     };
     checkAt(whole, 'the editor area');
+    /* The group's share for a view in the step of `aim`: first from the page's height less the view on the whole group,
+       then moved by what the view read is off its aim, as the bar under the log and the page's head need not take the
+       same height on every group, until the view is in the aim's step. */
+    const clampHigh = (h) => shareOf(h, groupPage);
+    const stepOf = (v, size) => stepsFor(v, size).join(' ');
+    const aimAt = async (aim) => {
+      let high = clampHigh((aim + less) / groupPage);
+      let y = null;
+      for (let i = 0; i < 6; i++) {
+        const at = high;
+        y = await layoutTo(at, (x) => listed(x) && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - groupPage * at) < groupPage * 0.1);
+        if (!listed(y) || stepOf(y.view, y.size) === stepOf(aim, y.size)) break;
+        high = clampHigh(high + (aim - y.view) / groupPage);
+        if (high === at) break;
+      }
+      return { y, high };
+    };
     let shotDark = false;
     for (const aim of AIMS) {
-      const high = Math.min(1, Math.max(0.12, (aim + less) / groupPage));
-      const want = (y) => listed(y) && Math.abs(y.width - WIDTH) <= 2 && Math.abs(y.page - (aim + less)) < groupPage * 0.15;
-      const y = await layoutTo(high, want);
+      const { y, high } = await aimAt(aim);
       if (!check(listed(y), `on a group ${Math.round(high * 100)}% as high the card lists the steps of its view`, y)) continue;
       checkAt(y, aim);
       if (!shotDark && y.under === '600 480') {
@@ -220,7 +246,9 @@ async function run(t) {
     if (check(!!wrote, 'the turn asks to write a file, and its card shows the change under its folder line', await f.evaluate(readWrite))) {
       const chatSize = (await f.evaluate(readWrite)).chat;
       for (const aim of [440, 380]) {
-        const fits = (x) => isWrite(x) && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - (aim + less)) < groupPage * 0.15;
+        /* A card read as the page has its new size but before its view was worked out again for it keeps a view of a
+           size the group passed through, far under the page's: such a reading is not yet the card's. */
+        const fits = (x) => isWrite(x) && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - (aim + less)) < groupPage * 0.15 && x.view > x.page / 2;
         let y = null;
         for (let i = 0; i < 3 && !fits(y); i++) {
           await layout(share, Math.min(1, Math.max(0.12, (aim + less) / groupPage)));
@@ -257,4 +285,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readCard, readWrite, stepsFor, aroundFor };
+module.exports = { run, readCard, readWrite, stepsFor, aroundFor, shareOf, LEAST_GROUP };

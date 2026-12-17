@@ -471,7 +471,8 @@ function takeLeftPlans(home, config, { installed = strayCopies.installedHere, pl
  * place. Before staging, the plans of the other copies config.toml sets not to be loaded and no installed extension
  * keeps (`installed(id)`, plugin-strays.js offStrays) move into this copy's data directory (takeOverPlans), and the links
  * left by earlier moves go once they are old (dropOldLinks).
- * It is written after plugin/install, so the outcome does not depend on what Codex's install does with the key. Then
+ * It is written after plugin/install, so the outcome does not depend on what Codex's install does with the key, and then
+ * those other copies' registration is taken out of config.toml (plugin-strays.js dropOffStrays). Then
  * config.toml is read back: the marketplace must be registered from `stage`, the plugin listed and loaded as asked, and
  * Codex's cache must hold this copy; otherwise it throws, naming what is wrong.
  * Once it is read back as asked, the plans no registration points to come into its plan directory (takeLeftPlans).
@@ -502,6 +503,7 @@ async function install({ server, home, stage, source = SOURCE, python = SHIPPED_
        bytecode of earlier versions would pile up; the hooks write it again when they next run. */
     try { fs.rmSync(path.join(planDir(where), PYCACHE), { recursive: true, force: true }); } catch (_) { /* tried again next time */ }
     if (load === true || keepOff) await writeConfig(server, enabledEdits(!keepOff));
+    try { await strayCopies.dropOffStrays({ server, installed, readConfig }); } catch (_) { /* tried again at the next install */ }
     const after = await readConfig(server);
     const wrong = [];
     const m = after.marketplaces[MARKETPLACE];

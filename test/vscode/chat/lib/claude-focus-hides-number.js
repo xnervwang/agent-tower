@@ -23,6 +23,7 @@ const common = require('./t3-replies-common');
 const { WRAP } = require('../helper/stand-in-turns/claude-mcp-wrap');
 const { ASK } = require('../helper/stand-in-turns/claude-other-box');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
 const DENY_BOX = '.permission:not(.settled) .perm-deny-row .perm-deny';
@@ -96,7 +97,7 @@ async function run(t) {
     const rest = () => c.f.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
 
     /* ---------- the request card's box for other words ---------- */
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     await c.send('[turn:claude-mcp-wrap] Read the problems.');
     const asked = await read('deny', () => true, 30000);
     if (!check(!!asked, `the turn asks to call ${WRAP.tool}, its card with the numbered box for other words`, asked || await c.f.evaluate(() => document.body.innerText.slice(-400)))) return;

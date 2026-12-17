@@ -22,6 +22,7 @@
 const path = require('path');
 const C = require('./t2-cards');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-card-groups] Count the items.';
 const DARK = 'Default Dark Modern';
@@ -177,12 +178,12 @@ async function claudeCode(t, theme) {
 
     // CG1. The Edit's card, dark and light.
     await judgeEdit('dark');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('card-groups-01-edit-dark', { features: ['claude-card-groups'], part: C.EDITOR,
       expect: 'Over the message box the card "Make this edit to total.js?" with its folder line and the lines of the change, one removed and one added, then the answers "1 Yes", "2 Yes, allow all edits and deletes this session", "3 No" and the box numbered 4. The names a screen reader reads ("Waiting for permission", "Details of the request") are not drawn. Not: a gap, a line or an empty box between the title and the folder line, or the title pushed down or to the right.' });
     await theme(LIGHT);
     await judgeEdit('light');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('card-groups-02-edit-light', { features: ['claude-card-groups'], part: C.EDITOR,
       expect: 'The same card in the light theme, on white: the question, its folder line, the change and the answers as in the dark one. Not: a gap or an empty box under the title.' });
     await theme(DARK);
@@ -193,7 +194,7 @@ async function claudeCode(t, theme) {
     const y = parts(await tree(CARD));
     check(!!folded && !!y.card && y.card.name === WAITING && !!y.details && words(y.details).startsWith('Make this edit to') && !all([y.details], isGroup('Proposed change')).length,
       `folded, the card is still the group "${WAITING}" and its details group holds only the question`, lines(y.card ? [y.card] : []));
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('card-groups-03-folded-dark', { features: ['claude-card-groups'], part: C.EDITOR,
       expect: 'The card folded to its title over the message box: "Make this edit to total.js?" and the arrow that unfolds it, nothing else of the card. Not: the lines of the change or the answers, or an empty row under the title.' });
     await C.tap(f, `${CARD} .perm-fold`);
@@ -206,7 +207,7 @@ async function claudeCode(t, theme) {
     const z = parts(await until(async () => { const v = await tree(CARD); const w = parts(v); return w.card && w.card.name === REVIEW ? v : null; }, 10000, 300) || await tree(CARD));
     check(!!z.card && z.card.name === REVIEW && !!z.details && words(z.details).startsWith('Accept this plan?'),
       `the plan's card is the group "${REVIEW}" with the question in its details group`, lines(z.card ? [z.card] : []));
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('card-groups-04-plan-dark', { features: ['claude-card-groups'], part: C.EDITOR,
       expect: 'Over the message box the card "Accept this plan?" with "Select text in the plan to add comments" under it, then the answers "1 Yes, and auto-accept edits", "2 Yes, and manually approve edits", "3 No, keep planning". Not: a gap or an empty box under the title.' });
     /* A plan's answers are its own (acceptEdits, acceptManual, deny), with no Yes to read the request's id from. */
@@ -248,7 +249,7 @@ async function openCode(t) {
     const x = parts(await axOf(page, f, CARD));
     check(!!x.card && x.card.name === WAITING && !!x.details && all(x.details.kids, isGroup('Proposed change')).length === 1 && x.after.some((n) => n.role === 'button'),
       `on an OpenCode page the request's card is the group "${WAITING}", its details group holding the change, the answers after it`, lines(x.card ? [x.card] : []));
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('card-groups-05-opencode-dark', { features: ['claude-card-groups'], part: C.EDITOR,
       expect: 'An OpenCode conversation with the card of a request to edit limits.js over the message box: its question, the change (const LIMIT = 10; removed, const LIMIT = 12; added) and its answers. Not: a gap or an empty box under the title.' });
     await f.evaluate((v) => window.postMessage({ type: 'reset', items: v.items, head: v.head, now: Date.now() }, '*'), openCodeView(Date.now(), true));

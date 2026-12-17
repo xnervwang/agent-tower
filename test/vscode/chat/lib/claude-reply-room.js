@@ -21,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
 
 const PROFILE = 'claude-switch-default';
 const SONNET = 'claude/us.anthropic.claude-sonnet-5-5';
@@ -31,7 +32,7 @@ function readRooms() {
   const theme = document.body.classList.contains('vscode-light') ? 'light' : 'dark';
   const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, height: b.height }; };
   const probe = document.createElement('div');
-  probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--faint)';
+  probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--at-ink-quiet)';
   document.getElementById('log').append(probe);
   const faint = getComputedStyle(probe).color;
   probe.remove();
@@ -138,7 +139,7 @@ async function run(t) {
       check(!!back && same(back, r), `${tag}: the bookmark taken off and the pointer and the focus away, they are hidden again in the same place`, { at: back && places(back), was: places(r) });
     }
   } finally {
-    await page.mouse.move(2, 2).catch(() => {});
+    await pointerAway(page, c.f, until).catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();
   }

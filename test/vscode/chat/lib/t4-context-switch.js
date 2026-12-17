@@ -20,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readContext, openClaude, hoverRing, openDialog, closeDialog, EDITOR } = require('./t4-context');
+const { pointerAway } = require('./pointer-away');
 
 const USED = 26000;
 const PROFILE = 't4-context-models';
@@ -53,7 +54,7 @@ async function run(t) {
      the Context usage dialog gives the focus back to the ring), and on a narrow page the button sits under it. */
   const openMenu = async () => {
     const shut = () => until(() => f.evaluate(() => { const b = document.getElementById('ctxBox'); return !b || b.hidden || null; }), 3000, 100);
-    await t.page.mouse.move(2, 2);
+    await pointerAway(t.page, f, t.until);
     await f.focus('#input').catch(() => {});
     /* Still open (kept by a click on the ring, or the pointer the window never moved off it): Escape on the ring closes
        it, as from the keyboard, and the focus goes back to the message box. */
@@ -134,7 +135,7 @@ async function run(t) {
     { ring: plain ? plain.ring : null, box: box2, dialog: dialog2 && dialog2.figures, control: toPlain.since(), messages: toPlain.sent() });
     await closeDialog(t, f);
   } finally {
-    await t.page.mouse.move(2, 2).catch(() => {});
+    await pointerAway(t.page, f, t.until).catch(() => {});
     await conv.close();
   }
 }
