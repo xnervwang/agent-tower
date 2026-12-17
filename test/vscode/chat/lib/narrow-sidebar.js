@@ -12,16 +12,22 @@
  * after it, and over that what had no room there. 289 pixels wide two lines: with the cache warm the ring after the
  * model's name and the / button left on the buttons' line where the mode loses no more of its words than it shows;
  * with lines selected the pill "3 lines" after the ring; with the cache cold the watch after the ring too, and the pill
- * cut short before the model's name is. 240 pixels wide three lines, each part whole: the information, Focus view and
- * sound buttons (and the pill) over the model's name with the / button and the ring, and under them + and the mode
- * with the send button. The cache's minutes are left out, as the panel leaves them out of such a footer; the model's
- * tooltip still has them. On the lines the pill starts 8px after the part before it, the row's gap and 6px, as the
+ * cut short before the model's name is. 240 pixels wide, with and without the lines selected, the row is not rough:
+ * every part shown and whole, none over another or out of the row, each line on one centre line and starting where
+ * the row starts (lib/narrow-composer.js roughNow); how many lines it takes and which part goes on which is left to the
+ * row. The cache's minutes are left out, as the panel leaves them out of such a footer; the model's tooltip still has
+ * them. The Claude Code page is given the model list a program of its channel would have listed, its Default
+ * resolving to Opus 5.5 with the 1M context window, so that its model button names that model as once a conversation
+ * has run rather than reading "Model" as before any program has listed its models (lib/narrow-composer.js
+ * nameClaudeModel). On the lines the pill starts 8px after the part before it, the row's gap and 6px, as the
  * panel's chip at its footer's second fit stage. Dragged wider, from 560 down to 440 pixels, a row squeezed onto one
  * line with the cache warm cuts the pill short down to its least width, its × out of sight, before the watch gives up
  * its mark and again before it gives up its minutes, as the panel counts its chip at its least width at fit stage 1: no
  * squeeze is taken where the pill could still give way; just over the width where the watch first gives up its mark the
- * pill is cut short beside the whole watch, and somewhere on the way the watch is without its mark beside the whole
- * pill. An OpenCode page 346 pixels wide with nothing
+ * pill is cut short beside the whole watch; and at no width on the way is the row rough, but for that selection pill
+ * cut short on the squeezed line. A file in the editor with nothing selected, from 786 pixels down to 240: the row
+ * is not rough at any width, and the file's pill names the file whole, cut short only where it has a line to itself
+ * that is still too narrow for its name. An OpenCode page 346 pixels wide with nothing
  * selected, in its mode Ask before edits: the ring after the model's name where the mode's words would be cut with it on
  * the buttons' line, as the panel's footer takes its readings step for a mode that long, and on the buttons' line where
  * they fit; nothing else goes up, the mode cut by no more than it shows beside the side bar's history button. 262
@@ -31,17 +37,23 @@
  * bar is dragged to 786 pixels and back to 541, as the panel's menu keeps to its button. Then the history list in the
  * side bar with words that match none of its rows, in the panel's words: "Search sessions…", no heading, "No sessions
  * found".
+ * The Claude Code page starts in Manual by the window's setting for the mode of new Claude Code conversations, set so
+ * for the step and put back as it was once it ends, rather than by picking Manual on the page: a mode picked on a page
+ * is kept as the one used last (claude.lastPermissionMode), and the next Claude Code conversations of the steps after
+ * this one would start from it.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const fs = require('fs');
 const path = require('path');
-const { pillLookNow, chipLook } = require('./narrow-composer');
+const { pillLookNow, chipLook, nameClaudeModel, roughNow, CLAUDE_MODEL_NAME } = require('./narrow-composer');
 const { sideLeftAsFound } = require('./editor-room');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
 const SIDE = 289;
 const NARROWER = 240;
+/* The window's setting for the mode new Claude Code conversations start in, under agentTower.chat. */
+const START_MODE = 'claude.initialPermissionMode';
 /* As wide as the side bar where an OpenCode page's mode, longer than the Claude Code panel's Manual, first sends the
    ring up while the panel's own Manual keeps it on the buttons' line. */
 const OPENCODE_WIDE = 346;
@@ -109,6 +121,26 @@ function pillGapNow() {
   if (prev) return { gap: Math.round((pb.left - prev.b.right) * 100) / 100, after: prev.e.id || prev.e.classList[0] };
   const start = Math.min(...parts.filter((x) => Math.abs(x.b.top + x.b.height / 2 - mid) > 8).map((x) => x.b.left));
   return { gap: null, first: true, inset: Number.isFinite(start) ? Math.round((pb.left - start) * 100) / 100 : null };
+}
+/* The pill for the editor's file: its words, whether they are cut short, its width, and the room left on its line:
+   from the last part on it, with its margin, to the row's inner edge, and the spacer's width where the spacer is on it;
+   the row's fit (#tools data-fit) and whether it is on the narrow box's lines. */
+function filePillNow() {
+  const tools = document.getElementById('tools'), pill = document.getElementById('ctxPill'), btn = document.getElementById('addSelection');
+  if (!pill || pill.hidden || !btn || !pill.getClientRects().length) return null;
+  const n = (v) => parseFloat(v) || 0;
+  const mid = (e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; };
+  const at = mid(pill);
+  const s = getComputedStyle(tools);
+  const edge = tools.getBoundingClientRect().right - n(s.paddingRight) - n(s.borderRightWidth);
+  const line = [...tools.children].filter((e) => !e.hidden && e.getClientRects().length && getComputedStyle(e).display !== 'none' && Math.abs(mid(e) - at) <= 8);
+  const parts = line.filter((e) => !e.classList.contains('spacer') && e.getBoundingClientRect().width > 0);
+  const end = Math.max(...parts.map((e) => e.getBoundingClientRect().right + n(getComputedStyle(e).marginRight)));
+  const spacer = line.find((e) => e.classList.contains('spacer'));
+  const r2 = (v) => Math.round(v * 100) / 100;
+  return { label: btn.textContent, cut: [btn, ...btn.querySelectorAll('span')].some((e) => e.scrollWidth > e.clientWidth + 1), pill: r2(pill.getBoundingClientRect().width),
+    free: r2(edge - end), spacer: spacer ? r2(spacer.getBoundingClientRect().width) : 0, fit: tools.dataset.fit || '',
+    lines: document.getElementById('composer').dataset.fit || (getComputedStyle(tools, '::before').content !== 'none' ? 'narrow' : '') };
 }
 /* A wide row's fit (#tools data-fit, data-squeeze), the box's width, whether the cache's watch is warm, and whether the
    pill's × is on the pill's line, the pill whole. */
@@ -229,6 +261,7 @@ async function run(t) {
   const unselect = () => call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;');
 
   // NS1. A Claude Code page in the side bar, its prompt cache warm, no lines selected, in Manual.
+  await call(`await vscode.workspace.getConfiguration("agentTower.chat").update("${START_MODE}", "manual", vscode.ConfigurationTarget.Global); return true;`);
   await setEngine('claude');
   const standby = await until(async () => ((await state()) || {}).standby || null, 20000);
   let f = standby ? await inView('#input', 30000, 'Claude Code') : null;
@@ -240,18 +273,20 @@ async function run(t) {
   const signIn = f.locator('.signin-root:visible');
   if (await until(async () => ((await signIn.count()) > 0) || null, 5000)) await signIn.getByRole('button', { name: 'Cancel', exact: true }).first().click().catch(() => {});
   check(!!await until(async () => ((await signIn.count()) === 0) || null, 5000), "the page's message box shows, its sign-in page put away", await signIn.count());
-  /* Manual, whatever mode the page starts in: its words are the ones the row is laid out for here. */
+  /* Manual, by the window's setting for a new conversation's mode, no mode picked on the page: its words are the ones
+     the row is laid out for here. Where the page does not start in it, Manual is picked so that the row is still laid
+     out for its words, and the check below says so. */
   const modeNow = () => f.evaluate(() => { const s = document.getElementById('mode'); return s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].text : ''; });
   const modeShown = await until(async () => ((await f.locator('#mode:visible').count()) > 0) || null, 10000);
-  /* The mode the page started in, once the program has said it (the picker's value, '' till then), picked again on the
-     page once the Claude Code part is done: the page keeps the mode last picked for the next Claude Code
-     conversations, which the steps after this one start from. */
-  const modeValue = () => f.evaluate(() => (document.getElementById('mode') || {}).value || '');
-  const modeWas = modeShown ? await until(async () => (await modeValue()) || null, 15000, 200) || '' : '';
-  if (modeShown && (await modeNow()) !== 'Manual') {
+  const startedIn = modeShown ? await until(async () => ((await modeNow()) === 'Manual' ? 'Manual' : null), 10000) || await modeNow() : '';
+  check(startedIn === 'Manual', 'with the setting for new Claude Code conversations naming Manual, the page starts in Manual, no mode picked on it to be kept as the one used last', startedIn);
+  if (modeShown && startedIn !== 'Manual') {
     await f.selectOption('#mode', { label: 'Manual' }).catch(() => {});
   }
   check(!!await until(async () => ((await modeNow()) === 'Manual') || null, 10000), 'the page is in Manual', await modeNow());
+  const named = () => nameClaudeModel(f, until);
+  check((await named()) === CLAUDE_MODEL_NAME, `given the models its channel's program would list, the model button names the model the Default runs, ${CLAUDE_MODEL_NAME}`,
+    await f.evaluate(() => document.getElementById('model').textContent));
   await cache(Date.now());
   await until(() => f.evaluate(() => { const c = document.querySelector('#tools .cl-cache'); return !!c && c.dataset.cacheWindow === 'warm'; }), 10000);
   const row = (test) => until(async () => { const r = await f.evaluate(rowNow); return test(r) ? r : null; }, 10000);
@@ -313,13 +348,14 @@ async function run(t) {
   // width, its × out of sight, before the watch gives up its mark and again before it gives up its minutes, as the
   // panel counts its chip at its least width at fit stage 1.
   await select();
+  await named();
   const sweep = [];
   /* The row this wide, with what giving back its last squeeze would leave (squeezeNeedNow). */
   const sample = async (w) => {
     const got = await widthTo(w);
     await sleep(300);
     const v = await until(async () => { const x = await f.evaluate(squeezeNow).catch(() => null); return x && x.pill ? x : null; }, 5000);
-    return v ? { side: got, ...v, need: await f.evaluate(squeezeNeedNow).catch(() => null) } : null;
+    return v ? { side: got, ...v, need: await f.evaluate(squeezeNeedNow).catch(() => null), rough: await f.evaluate(roughNow).catch(() => null) } : null;
   };
   for (let w = 560; w >= 440; w -= 6) {
     const v = await sample(w);
@@ -350,38 +386,62 @@ async function run(t) {
         expect: `The secondary side bar, ${cutBeside.side} pixels wide, with a Claude Code page in Default Dark Modern whose prompt cache is warm and lines 3 to 5 of narrow-side.txt selected. Under the message box's field one line: +, /, the round context ring, the model's name and effort, a grey pill "3 lines" with no lines mark and no × (its words whole, no ellipsis), then the cache's watch with its clock mark and its minutes, the information, Focus view and sound buttons, the mode and the send button at the right end inside the box. Not a × on the pill, not the watch without its mark, not a second line.` });
     }
   }
-  check(sweep.some((v) => v.fit === '1' && v.warm && v.whole && /\bclock\b/.test(v.squeeze) && !/\bcountdown\b/.test(v.squeeze)),
-    'at some width the watch is without its mark and the pill whole beside it', sweep);
+  /* Not rough at any width of the sweep: no part over another or out of the row, each line on one centre line starting
+     where the row starts, nothing cut short but the selection's pill on the squeezed line, cut as the panel cuts its
+     chip at fit stage 1. */
+  const roughAt = [...sweep, ...over].filter((v) => !v.rough || v.rough.problems.length || v.rough.cut.some((c) => c.part !== 'ctxPill' || v.fit !== '1'));
+  check(sweep.length >= 15 && !roughAt.length,
+    'from 560 down to 440 pixels with the cache warm and lines selected the row is never rough: no part over another or out of the row, each line on one centre line starting where the row starts, nothing cut short but the selection pill on the squeezed line', roughAt.map((v) => ({ side: v.side, fit: v.fit, squeeze: v.squeeze, lines: v.lines, rough: v.rough })));
   console.log(`  note  narrow side bar: squeezed by width: ${[...sweep, ...over].sort((a, b) => b.side - a.side).map((v) => `${v.side}:${v.fit || v.lines || '0'}${v.squeeze ? `[${v.squeeze}]` : ''}${v.whole ? '' : '-cut'}${v.need ? `(${v.need.now.pill}${v.need.fewer ? `/${v.need.fewer.pill},${v.need.fewer.past}` : ''})` : ''}`).join(' ')}`);
   await unselect();
   await widthTo(SIDE);
 
-  // NS5. Narrower still, the cache warm: three lines, each part whole.
+  // NS5. Narrower still, the cache warm: every part shown and whole, nothing over another, the lines aligned.
   const narrower = await widthTo(NARROWER);
   check(Math.abs(narrower - NARROWER) <= 1, `the secondary side bar is dragged to ${NARROWER} pixels`, narrower);
-  /* Three lines, each part whole: + and the mode with the send button at the bottom; the model's name first in the
-     middle with the / button after it; the ring, and the information, Focus view and sound buttons, after the / button
-     there or on the top line where the middle has no room for them (on Linux the ring has room and those three have
-     not), the pill on the top line where `withPill`. */
-  const threeLines = (r, withPill) => !!r && r.count === 3 && r.model === 1 && r.buttons === 2 && r.first === 'attach' && r.last === 'send-group'
-    && r.lines[1][0] === 'model' && r.lines[1][1] === 'slashBtn' && (r.ringLine === 0 || r.ringLine === 1)
-    && ['infoBtn', 'focusBtn', 'sound'].every((n) => r.lines[0].includes(n) || r.lines[1].includes(n)) && !r.modelCut && r.modeCut === 0 && r.clockLine < 0
-    && (withPill ? r.pillLine === 0 && /^3 lines( selected)?$/.test(r.label) && !r.pillCut : r.pillLine < 0);
+  await named();
+  /* The row with what would make it rough read too (roughNow). */
+  const readRough = async () => ({ ...(await f.evaluate(rowNow)), rough: await f.evaluate(roughNow) });
+  const rowRough = (test) => until(async () => { const r = await readRough(); return test(r) ? r : null; }, 10000);
+  /* Not rough: the model's name, +, /, the ring, the information, Focus view and sound buttons and the mode with the
+     send button all shown, none of them cut short, none over another or out of the row, each line on one centre line
+     starting where the row starts; the pill "3 lines" whole where `withPill`. */
+  const PARTS = ['model', 'attach', 'slashBtn', 'ring', 'infoBtn', 'focusBtn', 'sound', 'send-group'];
+  const smooth = (r, withPill) => !!r && !!r.rough && !r.rough.problems.length && !r.rough.cut.length && PARTS.every((n) => r.lines.some((l) => l.includes(n)))
+    && !r.modelCut && r.modeCut === 0 && (withPill ? r.pillLine >= 0 && /^3 lines( selected)?$/.test(r.label) && !r.pillCut : r.pillLine < 0);
   await select();
-  const r5 = (await row((r) => threeLines(r, true))) || await f.evaluate(rowNow);
-  check(threeLines(r5, true), `${NARROWER} pixels wide with the lines selected, three lines, each part whole: the information, Focus view and sound buttons and the pill "3 lines" on top, the model's name, / and the ring under them, + and the mode with the send button at the bottom`, r5);
+  const r5 = (await rowRough((r) => smooth(r, true))) || await readRough();
+  check(smooth(r5, true), `${NARROWER} pixels wide with the lines selected the row is not rough: the model's name, +, /, the ring, the information, Focus view and sound buttons, the mode with the send button and the pill "3 lines" all shown and whole, none over another or out of the row, each line on one centre line starting where the row starts`, r5);
   await picture('ns5-claude-narrower-dark', { features: ['narrow side bar message box'],
-    expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and lines 3 to 5 of narrow-side.txt selected. The message box has three lines under its field: on top the information, Focus view and sound buttons and the pill "3 lines" with its lines icon and ×, whole; under them the model's name and effort, whole, the / button and the round context ring; at the bottom + at the left and the mode, its words whole, with the send button at the right end. No ellipsis anywhere, no cache minutes.` });
+    expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and lines 3 to 5 of narrow-side.txt selected. Under the message box's field: at the bottom + at the left and the mode, its words whole, with the send button at the right end; over them the model's name and effort, whole, the / button, the round context ring and as many of the information, Focus view and sound buttons as that line has room for; on top the rest of those buttons and the pill "3 lines" with its lines icon and ×, whole. No ellipsis anywhere, no cache minutes.` });
   await unselect();
-  const r9 = (await row((r) => threeLines(r, false))) || await f.evaluate(rowNow);
-  check(threeLines(r9, false), `${NARROWER} pixels wide with nothing selected, the same three lines without the pill`, r9);
+  const r9 = (await rowRough((r) => smooth(r, false))) || await readRough();
+  check(smooth(r9, false), `${NARROWER} pixels wide with nothing selected the row is not rough either: every part shown and whole, none over another or out of the row, the lines aligned`, r9);
   await picture('ns9-claude-narrower-nosel-dark', { features: ['narrow side bar message box'],
-    expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and nothing selected. Three lines under the message box's field: on top the information, Focus view and sound buttons; under them the model's name and effort, whole, the / button and the round context ring; at the bottom + at the left and the mode, its words whole, with the send button at the right end.` });
-  await widthTo(SIDE);
-  if (modeWas && modeWas !== 'default' && !f.isDetached()) {
-    await f.selectOption('#mode', modeWas).catch(() => {});
-    check(!!await until(async () => ((await modeValue().catch(() => '')) === modeWas) || null, 10000), `the Claude Code page is back in the mode it started in (${modeWas})`, await modeValue().catch(() => ''));
+    expect: `The secondary side bar, ${NARROWER} pixels wide, with the Claude Code page and nothing selected. Under the message box's field: at the bottom + at the left and the mode, its words whole, with the send button at the right end; over them the model's name and effort, whole, the / button, the round context ring and as many of the information, Focus view and sound buttons as that line has room for, the rest of them on a line over it.` });
+
+  // NS14. A file in the editor and nothing selected, from 786 pixels down to 240: the row not rough, and the file's
+  // pill naming the file whole, cut short only where it has a line to itself still too narrow for its name.
+  const FILE = 'configuration_loader_settings.py';
+  const longFile = path.join(folder, FILE);
+  fs.writeFileSync(longFile, 'SETTINGS = {}\n');
+  await call(`const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(arg));
+    const ed = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preserveFocus: false, preview: false });
+    ed.selection = new vscode.Selection(0, 0, 0, 0); return true;`, longFile);
+  const byWidth = [];
+  for (const w of [786, 541, 440, 346, 289, NARROWER]) {
+    const got = await widthTo(w);
+    await sleep(300);
+    const v = await until(async () => { const x = await f.evaluate(filePillNow).catch(() => null); return x && x.label === FILE ? x : null; }, 5000);
+    if (v) byWidth.push({ side: got, ...v, rough: await f.evaluate(roughNow).catch(() => null) });
   }
+  /* Rough, or the file's name cut short where the pill shares its line or another part is cut. */
+  const roughFile = byWidth.filter((v) => !v.rough || v.rough.problems.length || v.rough.cut.some((c) => c.part !== 'ctxPill' || !c.alone));
+  console.log(`  note  narrow side bar: the file's pill by width: ${byWidth.map((v) => `${v.side}:${v.lines || v.fit || '0'}:${v.pill}${v.cut ? '-cut' : ''}(${v.free},${v.spacer})`).join(' ')}`);
+  check(byWidth.length >= 5 && byWidth.some((v) => !v.cut) && !roughFile.length,
+    `with ${FILE} in the editor and nothing selected, from 786 pixels down to ${NARROWER} the row is not rough and the file's pill names the file whole, cut short only where it has a line to itself still too narrow for the name`, { roughFile, byWidth });
+  await unselect();
+  await widthTo(SIDE);
 
   // NS6. An OpenCode page, with the lines selected.
   await setEngine('opencode');
@@ -486,4 +546,16 @@ async function run(t) {
   await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
 }
 
-module.exports = { run: sideLeftAsFound(run) };
+/* The step, with the window's setting for the mode of new Claude Code conversations put back as it found it once it
+   ends, however it ends. */
+async function keepingStartMode(t) {
+  const was = await t.call(`return vscode.workspace.getConfiguration("agentTower.chat").inspect("${START_MODE}").globalValue;`).catch(() => undefined);
+  try {
+    return await run(t);
+  } finally {
+    await t.call(`await vscode.workspace.getConfiguration("agentTower.chat").update("${START_MODE}", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;`,
+      was === undefined ? null : was).catch(() => {});
+  }
+}
+
+module.exports = { run: sideLeftAsFound(keepingStartMode) };

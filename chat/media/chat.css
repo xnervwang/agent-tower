@@ -10403,6 +10403,12 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
     height: 4px;
     margin-bottom: calc(-1 * var(--tools-row-gap));
   }
+  /* On a Claude Code or OpenCode page a file's pill keeps its name whole: where the line it would share has no room for
+     all of it, it goes on a line of its own, and it is cut short only where even that line has no room for it. A
+     selection's pill gives up its last word there instead (composer-fit.js). */
+  body:not([data-agent="Codex"]) #tools .ctx-pill.ctx-file {
+    flex: 0 1 auto;
+  }
 }
 @container tools (max-width: 290px) {
   body[data-agent] #tools .cl-review {
