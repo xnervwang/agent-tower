@@ -112,7 +112,7 @@ async function run(t) {
     check(!!typed, `${agent}'s page: a letter typed then goes to the message box`, typed || await chat.evaluate(() => ({ id: document.activeElement && document.activeElement.id, value: document.getElementById('input').value })));
     await chat.evaluate(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); });
     await shot('focus-back-02-opencode', { features: ['focus-back'], part: EDITOR,
-      expect: `The ${agent} conversation after the third request, denied: the write of back-here.txt with a red dot and "The user denied the change." under its line, the reply under it, and the message box at the bottom with the focus, its border in the focus colour. No request card anywhere.` });
+      expect: `The ${agent} conversation after the third request, denied: the write of back-here.txt ending in a grey "Declined", the reply under it, and the message box at the bottom with the focus, its border in the focus colour. No request card anywhere.` });
   }
   await page.mouse.move(5, 5);
   await sleep(300);

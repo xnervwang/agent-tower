@@ -901,8 +901,9 @@
  *                    or 'failed' / 'cancelled'. Claude Code's 'completed' carries `trigger`, 'manual' for /compact or
  *                    'auto', and `preTokens` and `postTokens`, the context's tokens before and after it, when the
  *                    program says them. Claude Code's carries `at`, live and replayed.
- *   context          Claude Code's account, after a switch of model, of the window the program now counts the context
- *                    in and where it compacts, before a turn on that model reports them: `window` in tokens,
+ *   context          the window the program counts the context in and where it compacts: Claude Code's account of
+ *                    them after a switch of model, before a turn on that model reports them, and OpenCode's as its
+ *                    engine reckons them from the model's limits and the compaction settings: `window` in tokens,
  *                    `autoCompactAt` the count at which the program compacts on its own (0 when it does not), `model`
  *                    the model the program says it counts for, when it names one, and `modelId` the conversation's model,
  *                    named as turnStart's. It counts nothing: the share in use comes with the next usage.

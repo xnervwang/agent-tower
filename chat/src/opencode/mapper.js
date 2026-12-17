@@ -40,6 +40,11 @@
  * form. Such a call gets back its `question` event, already settled, between its toolCall and toolResult, so the
  * conversation shows the same answered card as before.
  *
+ * Nor does a replay hold the permission requests and their answers. A call the user denied on its card failed with
+ * OpenCode's words for that (DECLINED_ERRORS), which the replay gives as its rawOutput.error and its last content; its
+ * toolResult gets `outcome: 'declined'`, so that it is drawn as when its turn ran, where the request's answer marked it
+ * (view-model.js).
+ *
  * snapshot() gives the mapper's state as JSON and restore() takes it back, for a conversation host that takes the
  * program on after another (index.js adopt()). Of the tools done it keeps the newest TOOLS_KEPT, with their input only
  * when it is short.
@@ -284,6 +289,13 @@ const QUESTION_TOOL = 'question';
 const DISMISSED = 'The user dismissed this question';
 const QUESTION_TITLE = 'Questions';
 
+/* The error OpenCode records for a call the user denied on its permission request: 2.4.1's session processor fails
+   such a call with the first, OpenCode 1.x with the second. Its other failures have words of their own, such as 2.4.1's
+   "Interaction cancelled because the location shut down". */
+const DECLINED_ERRORS = Object.freeze(['The user declined this tool call', 'The user rejected permission to use this specific tool call.']);
+/* 'declined' for a call that failed with one of DECLINED_ERRORS, '' for any other error. */
+const outcomeOfError = (error) => (typeof error === 'string' && DECLINED_ERRORS.includes(error.trim()) ? 'declined' : '');
+
 /* OpenCode numbers a question tool call's questions by their place, so one that is not an object keeps its place and
    is passed over. */
 const questionsOf = (input) => (input && Array.isArray(input.questions) ? input.questions : []);
@@ -460,7 +472,9 @@ function createMapper({ now = Date.now } = {}) {
     } else if (status === 'failed') {
       t.done = true;
       const text = contentText(u.content) || (u.rawOutput && (u.rawOutput.error || u.rawOutput.output)) || 'The tool failed.';
-      out.push({ type: 'toolResult', id, content: String(text), isError: true, at: now() });
+      const ev = { type: 'toolResult', id, content: String(text), isError: true, at: now() };
+      if (replaying && outcomeOfError(u.rawOutput && u.rawOutput.error)) ev.outcome = 'declined';
+      out.push(ev);
     }
   }
 
@@ -661,4 +675,5 @@ function createMapper({ now = Date.now } = {}) {
 module.exports = {
   createMapper, permissionRequest, toolNameOf, modelsFromConfig, toProviderError, normalizeTitle, contentText, retryEvent, pathOfUri,
   questionSchema, questionContent, settledQuestion, imageAttachment, STOP, RETRY_META, QUESTION_DISMISSED: DISMISSED,
+  DECLINED_ERRORS, outcomeOfError,
 };

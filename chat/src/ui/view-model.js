@@ -63,7 +63,8 @@
  * auto mode's classifier refused it.
  *
  * The reducer also takes a `context` event, the agent's own account of what fills the context, of which the AgentEvent
- * types of src/engines/contract.js list only the one an engine sends (the Claude engine's after a switch of model):
+ * types of src/engines/contract.js list only the one an engine sends (the Claude engine's after a switch of model, and
+ * the OpenCode engine's of where OpenCode compacts):
  *   { type: 'context', used?, window?, modelWindow?, autoCompactAt?, categories?: [{ label, tokens, free? }], parts?: [{ label,
  *     tokens, count?, since? }], memoryFiles?: [{ path, tokens }], agents?: [{ name, tokens }] }
  * `used` and `window` are the agent's count of the context in use and of the window, `modelWindow`, where the agent
@@ -80,6 +81,8 @@
  * completed compaction leaves only autoCompactAt of it, and a change of model none: the rest tells of the context before.
  * The Claude engine gives one that counts nothing when its program switches model, { window, autoCompactAt, model,
  * modelId } (src/engines/claude/conversation.js readWindow()), `modelId` being the model picked as ui.model names it.
+ * The OpenCode engine gives one that counts nothing too, { window, autoCompactAt, modelId }, once it has worked out
+ * where OpenCode compacts the conversation on that model (src/opencode/compaction-point.js).
  * Such an account leaves one that counts in the same window and compacts at the same point as it is, since what that
  * one counted still holds; and a ui.model of the model it names keeps it, whichever of the two comes first.
  *
@@ -2484,7 +2487,8 @@ function reduce(s, ev, now) {
         if (s.engine === 'codex' && found && found.todos && typeof ev.content === 'string' && ev.content.trim()) patch.explanation = clip(ev.content.trim(), 4000);
         if (s.engine === 'claude' && !ev.isError) s = taskCreated(s, found, ev.content);
         /* An OpenCode call the user denied on its card ends failed, in OpenCode's own words; it is marked declined, as
-           Claude Code says of a call the user declined, so that its row says Declined rather than Failed. */
+           Claude Code says of a call the user declined, so that its row says Declined rather than Failed. A replayed one
+           has no request: the OpenCode engine marks its result so (src/opencode/mapper.js outcomeOfError). */
         if (s.engine === 'opencode' && patch.state === 'error' && !patch.outcome && deniedOnCard(s, itemId)) patch.outcome = 'declined';
         s = replace(s, itemId, patch);
         const asked = s.items[indexOf(itemId)].questionItem;

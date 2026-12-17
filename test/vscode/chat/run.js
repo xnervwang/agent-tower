@@ -1148,6 +1148,35 @@ async function main() {
         check(!!ringBox && /10% of context remaining\./.test(ringBox) && /28\.8k \/ 32\.0k tokens \(90%\)/.test(ringBox) && ringBoxClosed,
           'hovered, the ring opens a box with what is left of the window and the count; Esc closes it', { ringBox, ringBoxClosed });
         await chat.hover('#input');
+        /* With where OpenCode compacts the conversation on its own, as the OpenCode engine gives it (a `context` event,
+           src/opencode/compaction-point.js), the box's first line says how much is left until then, as the Claude Code
+           panel says it of Claude Code: 20,000 tokens in use of the 170,000 at which OpenCode 2.4.1 compacts a
+           200,000-token window with no compaction buffer set. Without that point, with compaction.auto off, it says how
+           much of the window is left. The head is the view model's for those events. */
+        const viewModel = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
+        const ringModel = { id: 'fake/fake-large', name: 'Fake Large', contextWindow: 200000 };
+        const pointHead = (point) => {
+          const at = Date.now();
+          const events = [{ type: 'ui.model', model: ringModel, at }, { type: 'userMessage', text: 'Count.', at }, { type: 'turnStart', turnId: 'ring1', at },
+            { type: 'usage', input: 20000, output: 200, contextUsed: 20000, contextWindow: 200000, at },
+            ...(point ? [{ type: 'context', window: 200000, autoCompactAt: point, modelId: ringModel.id, at }] : []),
+            { type: 'turnEnd', turnId: 'ring1', reason: 'endTurn', at }];
+          const head = viewModel.toView(viewModel.reduceAll(events, viewModel.reduce(viewModel.initialState(), { type: 'ui.agent', engine: 'opencode' }), at)).head;
+          return { ...head, status: 'idle', title: 'Renamed in the fake run', queued: [], background: [] };
+        };
+        const firstLineWith = async (point) => {
+          await chat.evaluate((h) => window.postMessage({ type: 'update', items: [], head: h }, '*'), pointHead(point));
+          await sleep(300);
+          await chat.hover('#ring');
+          const lines = await until(() => chat.evaluate(() => { const b = document.getElementById('ctxBox'); return b && !b.hidden ? [...b.querySelectorAll(':scope > .ctx-remaining')].map((x) => x.textContent) : null; }), 5000);
+          await chat.press('#ring', 'Escape');
+          await until(() => chat.evaluate(() => document.getElementById('ctxBox').hidden), 5000);
+          await chat.hover('#input');
+          return lines;
+        };
+        const untilCompact = await firstLineWith(170000), noPoint = await firstLineWith(0);
+        check(!!untilCompact && untilCompact[0] === '88% of context remaining until auto-compact.' && !!noPoint && noPoint[0] === '90% of context remaining.',
+          'with where OpenCode compacts the conversation, the box over the ring says how much is left until then; without it, how much of the window is left', { untilCompact, noPoint });
         /* An arc with round caps reaches past each end of its dash. When the ring is nearly full, the dash is short enough
            that the caps leave a gap; with nothing used the arc is its least share (chat.js RING_LEAST), as the Claude Code
            panel draws a new conversation's ring. Each head carries the count and the window
@@ -3098,6 +3127,43 @@ async function main() {
       //    right (lib/gap-ci.js).
       const firstText = real ? '列出工作目录下的文件' : 'subtracted instead of adding';
       const reloadCtx = { page, call, ext, check, until };
+      /* A write and an edit denied on their cards, for their rows once the conversation is reopened from OpenCode's
+         history, which holds no requests: as while their turn ran, each ends in Declined, not Failed, and the edit keeps
+         Open diff, as the Claude Code panel's row of a change you declined does (a write of a new file has Open in editor
+         whatever its end, claude-write-open.js). Fake backend only: the fake asks before it writes. */
+      const DENIED_WRITE = 'declined-on-card.txt', DENIED_EDIT = 'declined-edit.txt';
+      const deniedRows = (names) => names.map((name) => {
+        const row = [...document.querySelectorAll('#log .tool')].find((t) => ((t.querySelector('.tool-summary') || {}).textContent || '').includes(name));
+        const state = row && row.querySelector('.tool-state');
+        const diff = row && row.querySelector('.tool-open-diff');
+        return row && state && state.textContent.trim()
+          ? { name, state: state.textContent.trim(), declined: state.classList.contains('declined'), button: !!diff && !diff.hidden ? diff.title : '' } : null;
+      });
+      const bothRead = (f) => until(async () => { const r = await f.evaluate(deniedRows, [DENIED_WRITE, DENIED_EDIT]); return r.every(Boolean) ? r : null; }, 15000);
+      const rowsDeclined = (r) => !!r && r.every((x) => x.state === 'Declined' && x.declined) && r[1].button === 'Open diff';
+      let deniedLive = null;
+      if (!real) {
+        fs.writeFileSync(path.join(p.folder, DENIED_EDIT), 'before\n');
+        const deniedPage = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
+        if (deniedPage) {
+          const DENY = '#log .permission:not(.settled) .perm-actions > button[data-decision="deny"]:not([hidden])';
+          const settled = () => deniedPage.evaluate(() => document.querySelectorAll('#log .permission.settled').length);
+          const from = await settled();
+          await deniedPage.fill('#input', `Use the write tool to create a file named ${DENIED_WRITE} containing exactly no, then use the edit tool to change ${DENIED_EDIT} so that it contains exactly: after Then reply with only the word declinedboth.`);
+          await deniedPage.press('#input', 'Enter');
+          for (let n = 1; n <= 2; n++) {
+            const deny = await until(() => deniedPage.$(DENY), 30000);
+            if (!deny) break;
+            await deny.click();
+            await until(async () => ((await settled()) >= from + n) || null, 10000);
+          }
+          await until(() => deniedPage.evaluate(() => (document.body.dataset.status === 'idle' && !document.querySelector('#log .permission:not(.settled)')) || null), 30000);
+          deniedLive = await bothRead(deniedPage);
+        }
+        const kept = (() => { try { return fs.readFileSync(path.join(p.folder, DENIED_EDIT), 'utf8'); } catch (_) { return null; } })();
+        check(rowsDeclined(deniedLive) && !fs.existsSync(path.join(p.folder, DENIED_WRITE)) && kept === 'before\n',
+          'a write and an edit denied on their cards change nothing, and their rows end in Declined, the edit with Open diff', { rows: deniedLive, kept });
+      }
       /* Opening a tab again under its conversation's title (extension.js retitleTab) is on for this check only: where VS
          Code names a tab after its resource alone, it replaces the page that the other steps hold. Turned on, it looks at
          the tab in front, which has had a title since before its resource could carry one; this VS Code shows the title
@@ -3156,6 +3222,11 @@ async function main() {
       const again = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
       const history = again && await until(() => again.evaluate((re) => new RegExp(re).test(document.getElementById('log').textContent), firstText), 30000);
       check(!!history, 'the restored tab shows the conversation so far');
+      if (!real) {
+        const deniedAfter = again ? await bothRead(again) : null;
+        check(rowsDeclined(deniedAfter),
+          "reopened from OpenCode's history, the write and the edit denied on their cards still end in Declined, not Failed, and the edit keeps Open diff", { live: deniedLive, reopened: deniedAfter });
+      }
       if (again && documentsSent) {
         const cards = await until(() => again.evaluate((words) => {
           const u = [...document.querySelectorAll('#log .msg.user')].find((m) => m.textContent.includes(words));
@@ -3204,7 +3275,7 @@ async function main() {
       }
       await gapCi.checkTabs(reloadCtx, reloadTabs);
       await shot('07-after-reload', { features: ['reload', 'restored history'],
-        expect: 'After the reload the editor area is split in two again. On the left, two chat tabs; the one in front shows the same conversation as before: its messages, the tool rows on the line down the left and its last reply. A question answered before the reload, where it is in view, is the same row as before: "Question" with "Answered" and a chevron at the right, and its box with the choice checked, and no plain "question" tool row. On the right, a third chat tab with "Reply with only the word charlie." and the reply "charlie".',
+        expect: 'After the reload the editor area is split in two again. On the left, two chat tabs; the one in front shows the same conversation as before: its messages, the tool rows on the line down the left and its last reply. The write of declined-on-card.txt and the edit of declined-edit.txt denied before the reload, where they are in view, each end in a grey "Declined", not a red "Failed". A question answered before the reload, where it is in view, is the same row as before: "Question" with "Answered" and a chevron at the right, and its box with the choice checked, and no plain "question" tool row. On the right, a third chat tab with "Reply with only the word charlie." and the reply "charlie".',
         part: '#workbench\\.parts\\.editor' });
       // 7b. Messages delivered while a turn runs wait behind it: a supervisor's for the user, one from another
       // conversation and a hand-off. A reload stops the turn; once the window is back, each is sent once, in the order
