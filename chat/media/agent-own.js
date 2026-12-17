@@ -359,8 +359,9 @@
   /* A Claude Code call of the editor's getDiagnostics tool (mcp__claude-vscode__getDiagnostics, as Claude Code's panel
      and this extension name it, or mcp__ide__getDiagnostics, as a terminal's claude connected to VS Code names it),
      read for its row as that panel draws it:
-     { head: { name, summary }, label, rows, more }, or null for any other call. The head is the server's name with
-     "MCP", then "get diagnostics" and the file asked about, which the page sets after a dot. Once the call is done and
+     { head: { name, summary, about }, label, rows, more }, or null for any other call. The head is the server's name
+     with "MCP", then "get diagnostics", which the page sets after a dot, and `about` the file asked about, which the
+     page writes after them in a part of its own (claude-call-heads.js); a head asked about no file has no `about`. Once the call is done and
      its result is the tool's JSON, `label` is "No problems reported" for a file or a whole editor without any, else the
      count, and `rows` the problems at most PROBLEMS_SHOWN: { line, column, severity, message, source } after a { file }
      row for each file other than the one asked about; `more` is how many are left out. `none` is whether the label is
@@ -384,7 +385,8 @@
     try { input = typeof it.input === 'string' && it.input.trim() ? JSON.parse(it.input) : (it.input && typeof it.input === 'object' ? it.input : {}); } catch (_) { input = {}; }
     if (!input || typeof input !== 'object' || Array.isArray(input)) input = {};
     const asked = typeof input.uri === 'string' ? pathOfUri(input.uri) : '';
-    const view = { head: { name: `${SERVER_NAMES[m[1]]} MCP`, summary: asked ? `get diagnostics ${asked}` : 'get diagnostics' }, label: '', rows: [], more: 0, none: false };
+    const head = { name: `${SERVER_NAMES[m[1]]} MCP`, summary: 'get diagnostics' };
+    const view = { head: asked ? { ...head, about: asked } : head, label: '', rows: [], more: 0, none: false };
     if (it.state !== 'done') return view;
     let files = null;
     try { files = JSON.parse(String(it.result || '')); } catch (_) { files = null; }

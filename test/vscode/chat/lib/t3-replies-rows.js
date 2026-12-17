@@ -42,6 +42,7 @@ function readRows() {
     const head = r.querySelector(':scope > .tool-head');
     const name = head.querySelector('.tool-name');
     const summary = head.querySelector('.tool-summary');
+    const about = head.querySelector('.tool-about');
     const state = head.querySelector('.tool-state');
     const req = head.querySelector('.tool-request');
     const inBox = r.querySelector(':scope > .tool-body > .tool-in');
@@ -51,7 +52,7 @@ function readRows() {
     const label = outBox ? outBox.querySelector(':scope > .tool-row-label') : null;
     const drawn = (n) => shown(n) && n.getBoundingClientRect().width > 2 && n.getBoundingClientRect().height > 2;
     return { outLabel: drawn(label) ? text(label) : '',
-      name: text(name), nameTip: name.title || '', summary: text(summary), dot: getComputedStyle(summary, '::before').content,
+      name: text(name), nameTip: name.title || '', summary: text(summary), about: about && !about.hidden ? text(about) : '', dot: getComputedStyle(name, '::after').content,
       state: text(state), stateOpens: state.dataset.opens || '', stateRole: state.getAttribute('role') || '',
       run: (r.className.match(/\bstate-(\w+)/) || [])[1] || '', open: r.classList.contains('open'),
       classes: ['mcp-row', 'mcp-bare', 'diag-row', 'tool-line', 'tool-card', 'req-open'].filter((c) => r.classList.contains(c)),
@@ -153,7 +154,7 @@ async function run(t) {
     // R1. The MCP call runs.
     await c.send('[turn:t3-replies-rows]');
     const running = await until(async () => { const m = mcpOf(await rows()); return m && m.run === 'running' ? m : null; }, 30000);
-    check(!!running && running.name === 'Importer MCP' && running.summary === `import details ${MCP.input.query}` && running.nameTip === MCP.name && running.dot.includes('·'),
+    check(!!running && running.name === 'Importer MCP' && running.summary === 'import details' && running.about === MCP.input.query && running.nameTip === MCP.name && running.dot.includes('·'),
       'an MCP call\'s row is "Importer MCP · import details" and what it looks up, with the tool\'s own name over its name', running || await rows());
     check(!!running && !running.open && running.classes.includes('mcp-bare') && !running.arrow && running.expanded === null && running.input === null,
       'while it runs the row has no arrow, nothing under it and no open state', running);
@@ -188,8 +189,8 @@ async function run(t) {
       'Request is pressed in a block 24px tall reaching 4px past its words, its words in the text\'s colour under the pointer', reqLit);
     await c.f.click('#log .tool.mcp-row .tool-request');
     const shownIn = await until(async () => { const m = mcpOf(await rows()); return m && m.request && m.request.expanded === 'true' ? m : null; }, 5000);
-    check(!!shownIn && shownIn.open && !!shownIn.input && shownIn.input.startsWith('IN') && shownIn.input.includes(`query: ${MCP.input.query}`) && !!shownIn.output,
-      'Request shows the call\'s input (IN) above its result, and the row stays open', shownIn || mcpOf(await rows()));
+    check(!!shownIn && shownIn.open && !!shownIn.input && shownIn.input.startsWith('IN') && shownIn.input.includes(`query${MCP.input.query}`) && !shownIn.input.includes(':') && !!shownIn.output,
+      'Request shows the call\'s input (IN, read out) above its result, a field\'s name and value with no colon between, and the row stays open', shownIn || mcpOf(await rows()));
 
     // R3. getDiagnostics asks first, in the Claude Code panel's words; each of its two calls is allowed once.
     const ask = await until(() => c.f.evaluate(readAsk), 20000);
@@ -197,7 +198,7 @@ async function run(t) {
     check(!!ask && ask.answers.map((a) => a.words).join(' | ') === `Yes | ${DIAG_SESSION} | No`, `and its answers are Yes, ${DIAG_SESSION}, and No`, ask);
     if (ask) {
       await shot('t3-diag-ask', { features: ['claude-diagnostics-findings-fetch'], part: common.EDITOR,
-        expect: `A Claude Code chat tab: the MCP row "Importer MCP · import details ${MCP.input.query}" open on its result, then a row "${DIAG_NAME} · get diagnostics" for the editor's diagnostics call, not yet run (no green dot); right above the message box a request card asking "${DIAG_ASK}", "getDiagnostics" and "claude-vscode" set apart from the words around them, and the numbered answers "Yes" (lit), "${DIAG_SESSION}" and "No", perhaps followed by a line to tell Claude what to do instead. No red error card.` });
+        expect: `A Claude Code chat tab: the MCP row "Importer MCP · import details" with a smaller grey "${MCP.input.query}" after it, open on its result, then a row "${DIAG_NAME} · get diagnostics" for the editor's diagnostics call, not yet run (no green dot); right above the message box a request card asking "${DIAG_ASK}", "getDiagnostics" and "claude-vscode" set apart from the words around them, and the numbered answers "Yes" (lit), "${DIAG_SESSION}" and "No", perhaps followed by a line to tell Claude what to do instead. No red error card.` });
     }
     const first = await answerAsk(1000);
     const again = await until(() => c.f.evaluate(readAsk), 20000);
@@ -212,7 +213,7 @@ async function run(t) {
     check(!!mcpAfter && mcpAfter.open && mcpAfter.request && mcpAfter.request.expanded === 'true', 'the MCP row stays as it was left while the turn goes on and ends', mcpAfter);
     await c.f.evaluate(() => { const r = document.querySelector('#log .tool.mcp-row'); if (r) r.scrollIntoView({ block: 'start' }); });
     await shot('t3-mcp-request', { features: ['claude-mcp-row'], part: common.EDITOR,
-      expect: `A Claude Code chat tab: the line "${OPENING}", then a call row "Importer MCP · import details ${MCP.input.query}" with a small grey "Request" and a caret pointing down at its right; under it a box whose first line is IN with the input "query: ${MCP.input.query}" and below a thin line OUT with the result "${MCP.output}". Further down other call rows. No red error card.` });
+      expect: `A Claude Code chat tab: the line "${OPENING}", then a call row "Importer MCP · import details" with a smaller grey "${MCP.input.query}" after it and a small grey "Request" and a caret pointing down at its right; under it a box whose first line is the input, "query" in grey and "${MCP.input.query}" after it, then a thin line and the result "${MCP.output}"; no "IN" or "OUT" at the box's left, no colon after "query". Further down other call rows. No red error card.` });
 
     // R5. The editor's problems.
     const diag = all.filter((r) => r.classes.includes('diag-row'));

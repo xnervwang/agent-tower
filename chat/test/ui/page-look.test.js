@@ -47,7 +47,7 @@ test("a failed command's output leaves out the exit code its row ends with, on e
   assert.match(PAGE, /const output = entry\.exitAtEnd \? P\.exitLess\(item\.name, result\) : result;/);
   assert.match(PAGE, /entry\.outBox\.hidden = !\(output \|\| feedback\) \|\| \(!!todos && item\.state !== 'error'\) \|\| silent \|\| quiet \|\|/,
     'and the row shows only its command when that was all, or all but the sentence an agent gives for printing nothing');
-  assert.match(PAGE, /const SILENT_SHELL = Object\.freeze\(\{ 'Claude Code': \/\^\\\(Bash completed with no output\\\)\$\/, OpenCode: \/\^\\\(no output\\\)\$\/, Codex: \/\^\$\/ \}\);/, "each agent's sentence for it, Codex's none");
+  assert.match(PAGE, /const SILENT_SHELL = Object\.freeze\(\{ 'Claude Code': \/\^\\\(\(\?:Bash\|PowerShell\) completed with no output\\\)\$\/, OpenCode: \/\^\\\(no output\\\)\$\/, Codex: \/\^\$\/ \}\);/, "each agent's sentence for it, Codex's none");
 });
 
 test('a command row starts open, closed while its permission request waits, as the Claude Code panel\'s new look draws a Bash row, on every page', () => {

@@ -159,7 +159,7 @@ test('an MCP call\'s row says what it works on after the tool\'s words where its
 });
 
 test('on a Claude Code page an MCP call\'s row has the panel\'s name after a dot, its tool\'s own name as its hover, and shows its result once the call has ended', () => {
-  const rows = new Function('O', 'CLOUD', 'PLAN_FILE', 'planRow', `${fnSrc('ownRow')}${fnSrc('mcpRow')} return ownRow;`)(O, null, /\.claude\/plans\/[^/]+\.md$/, () => null);
+  const rows = new Function('O', 'CLOUD', 'PLAN_FILE', 'planRow', 'HD', `${fnSrc('ownRow')}${fnSrc('mcpRow')} return ownRow;`)(O, null, /\.claude\/plans\/[^/]+\.md$/, () => null, {});
   assert.deepEqual(rows({ name: 'mcp__importer__import_details', input: '{"statement":"oct"}' }),
     { name: 'Importer MCP', summary: 'import details', tool: 'import details', about: '', mcp: true }, 'its row named by ownRow, marked');
   assert.equal(rows({ name: 'mcp__ide__getDiagnostics', input: '{}' }), null, 'the editor\'s problems keep their own row (O.diagnosticsView)');
@@ -169,7 +169,7 @@ test('on a Claude Code page an MCP call\'s row has the panel\'s name after a dot
   assert.match(PAGE, /if \(mcp && item\.state !== 'running' && !entry\.shownOnce && prompt == null\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/,
     'opened once when it ends; closed by the user it stays closed');
   assert.match(PAGE, /if \(AGENT === 'Codex' && item\.mcp && item\.state !== 'running' && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a Codex page\'s as before');
-  assert.match(CSS, /body \.tool\.mcp-row > \.tool-head \.tool-summary:not\(:empty\)::before \{\n  content: '\\00b7\\00a0' \/ ': ';\n  color: var\(--at-ink-quiet, var\(--muted\)\);\n\}/);
+  assert.match(CSS, /body \.tool\.mcp-row > \.tool-head:has\(> \.tool-lead > \.tool-summary:not\(:empty\)\) \.tool-name::after \{\n  content: '\\00a0\\00b7\\0020' \/ ': ';\n  color: var\(--at-ink-quiet, var\(--muted\)\);\n  font-weight: 400;\n\}/);
 });
 
 /* The page's wrapTables run on a reply holding one table on the page of `agent`: the box that took the table's place. */

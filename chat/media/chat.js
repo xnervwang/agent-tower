@@ -1284,8 +1284,9 @@
     return out;
   }
 
-  /* Whether a call runs a shell command, by its tool's name in OpenCode, Claude Code or Codex. */
-  const SHELLS = /^(bash|shell|exec_command|local_shell|run_terminal_cmd|terminal|command|exec)$/i;
+  /* Whether a call runs a shell command, by its tool's name in OpenCode, Claude Code or Codex: Claude Code's PowerShell
+     too, whose row the Claude Code panel draws as it draws a Bash row. */
+  const SHELLS = /^(bash|shell|exec_command|local_shell|run_terminal_cmd|terminal|command|exec|powershell)$/i;
   const isShell = (name) => SHELLS.test(String(name || ''));
 
   /* The non-zero exit code a shell call's output names on its first or last line, as the agents write it: "Exit code 2"
@@ -2830,6 +2831,9 @@
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
      its folder cut at its start (tool-file-row.js). */
   const FR = AGENT !== 'Codex' && window.ToolFileRow ? window.ToolFileRow : null;
+  /* A failed command's and an MCP call's words as one run, what an MCP call works on in a part of its own, as the
+     Claude Code panel's new look writes them on a Claude Code or OpenCode page (claude-call-heads.js). */
+  const HD = AGENT !== 'Codex' && window.ClaudeCallHeads ? window.ClaudeCallHeads : null;
   /* A shell call's command as the Claude Code panel's new look writes it on a Claude Code page: its odd characters boxed,
      the programs of a command of several parts marked (claude-shell-words.js). */
   const SW = AGENT === 'Claude Code' && window.ClaudeShellWords ? window.ClaudeShellWords : null;
@@ -4610,7 +4614,7 @@
     imageGeneration: 'Image', sleep: 'Sleep' });
   const callName = (item) => (AGENT === 'Codex' && Object.prototype.hasOwnProperty.call(CODEX_CALL_NAMES, item.name) ? CODEX_CALL_NAMES[item.name] : item.name);
   /* What each agent gives as the result of a command that printed nothing: Codex gives nothing at all. */
-  const SILENT_SHELL = Object.freeze({ 'Claude Code': /^\(Bash completed with no output\)$/, OpenCode: /^\(no output\)$/, Codex: /^$/ });
+  const SILENT_SHELL = Object.freeze({ 'Claude Code': /^\((?:Bash|PowerShell) completed with no output\)$/, OpenCode: /^\(no output\)$/, Codex: /^$/ });
   /* A Claude Code call named as the Claude Code panel's new look names it, or null for the call's own name: the file
      Claude Code keeps a plan in is "plan" on the row that writes it, which stays closed; the call that presents the plan
      is "Claude's plan" with the plan's title, which opens the plan's tab (planRow); a WebFetch is "Web fetch" and its
@@ -4635,7 +4639,8 @@
      (O.diagnosticsView). */
   function mcpRow(item) {
     const head = /^mcp__/.test(String(item.name || '')) && !O.diagnosticsView(item) ? O.mcpHead(item.name, item.input) : null;
-    return head ? { ...head, mcp: true } : null;
+    /* With HD what it works on is a part of its own after the tool's words, rather than words of theirs. */
+    return head ? { ...head, ...(HD ? { summary: head.tool } : {}), mcp: true } : null;
   }
   /* The MCP calls whose input the row shows only under Request (paintRequest), as the Claude Code panel's new look
      does: not those of the editor's own server, nor a chart's. */
@@ -6400,7 +6405,7 @@
           entry.reqFold = requestFold(entry);
           entry.state.after(entry.reqFold);
         }
-        if (FR) FR.lead(entry.name, entry.summary, document);
+        if (FR) entry.lead = FR.lead(entry.name, entry.summary, document);
         entry.bodyBox = el('div', 'tool-body');
         /* A Read's range after its file's name, in the lead with it (claude-read-lines.js). */
         if (RL) { entry.range = el('span', 'tool-range'); entry.range.hidden = true; entry.summary.after(entry.range); }
@@ -7558,6 +7563,13 @@
           const tip = FL && FL.TIPLESS && FL.TIPLESS.has(item.name) ? '' : FR.escaped(item.summary || '');
           if (entry.summary.title !== tip) entry.summary.title = tip;
         }
+        /* An MCP call's row, the editor's problems' too, keeps the tool's words together and has what the call works on
+           after them in a part of its own (HD), as the panel writes them. */
+        if (HD && (mcp || (problems && !asking))) {
+          const on = inFolder((mcp ? own.about : problems.head.about) || '');
+          HD.about(entry.summary, FR && AGENT === 'Claude Code' ? FR.escaped(on) : on, document);
+          HD.together(entry.summary, entry.summary.textContent);
+        }
         if (entry.range) { const range = RL.headWords(item); put(entry.range, range); entry.range.hidden = !range; }
         /* A web fetch's address is a link, in the colour of links, that opens the page outside the editor, as on the
            Claude Code panel (P.webAddress; the page's links open it). */
@@ -7574,6 +7586,8 @@
         const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;
         entry.exit.hidden = code == null;
         put(entry.exit, code == null ? '' : `Exit code ${code}`);
+        /* The row's words keep room for it at the right of their first line (HD.beside). */
+        if (HD) HD.beside(entry.lead, code == null ? '' : `Exit code ${code}`);
         /* That code is not written again in the output (showOutput). */
         entry.exitAtEnd = code != null;
         fromSubagent(entry.from, item.subagent);
@@ -7815,6 +7829,8 @@
              and a Monitor's box has its fields under its command (MR). */
           if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');
           monitorFields(entry, monitorCmd ? MR.fields(item.input, !!MR.started(result, item.state)) : []);
+          /* An MCP call's input under its Request is a field to a line, as the panel lists it (HD.fields). */
+          if (HD && mcp && prompt == null) HD.fields(entry.inPre, item.input, document);
         }
         /* A row that is a line opens nothing, so it says nothing of opening. */
         if (oneLine) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }

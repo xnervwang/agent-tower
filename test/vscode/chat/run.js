@@ -5050,6 +5050,11 @@ async function main() {
        page cuts them short, "Switched model" on a page 330px wide or less, on the stand-in claude program
        (lib/claude-switch-cut.js). */
     if (!real && step('claude-switch-cut')) await require('./lib/claude-switch-cut').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A failed command's and an MCP call's words as one run of text, what an MCP call works on after its tool's words,
+       a folder's zero width space written out, a PowerShell call drawn as a Bash call and an MCP call's input under
+       Request a field to a line, in Dark Modern and Light Modern, on the stand-in claude program
+       (lib/claude-call-heads.js). */
+    if (!real && step('claude-call-heads')) await require('./lib/claude-call-heads').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

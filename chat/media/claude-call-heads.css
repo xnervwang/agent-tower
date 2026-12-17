@@ -1,0 +1,160 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The words of a failed command's row and of an MCP call's row, the editor's problems' among them, on a Claude Code or
+   OpenCode page as one run of text, as the Claude Code panel's new look writes them (claude-call-heads.js), after
+   chat.css, tool-file-row.css, claude-row-look.css, claude-call-box.css and claude-call-marks.css, whose rules for
+   these rows' words it replaces. A Codex page keeps its own rows.
+
+   The run is the tool's name, its words and what an MCP call works on, set as text from the row's left: a line too
+   short for them breaks between words, and the next line starts under the tool's name. On a row with nothing at the
+   right of its first line the lines are evened out, as the panel's are. */
+body:not([data-agent="Codex"]) :where(.tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])), .tool.mcp-call > .tool-head) > .tool-lead {
+  display: flow-root;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  text-wrap: pretty;
+}
+body:not([data-agent="Codex"]) :where(.tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])), .tool.mcp-call > .tool-head) > .tool-lead > :is(.tool-name, .tool-summary) {
+  display: inline;
+  min-width: 0;
+  max-width: none;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* A failed command: its name, a space in the name's run and 3px, then what it does, as the panel's "Bash " and its 3px
+   margin. */
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) > .tool-lead > .tool-name {
+  margin-right: 3px;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) > .tool-lead > .tool-name::after {
+  content: " ";
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) > .tool-lead > .tool-summary {
+  margin-left: 0;
+  overflow-wrap: break-word;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) > .tool-lead > .tool-summary::before {
+  content: none;
+}
+
+/* An MCP call: the server's name, which wraps between its words, and the dot after it (chat.css); the tool's words,
+   kept together while they are short (data-together), so that they go whole to the next line and the dot stays at the
+   end of the line before; 3px and a space, then what the call works on in the small size, the text's weight and the
+   quiet ink, as the panel writes "Rates MCP · lookup rate  groceries". */
+body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-name {
+  overflow-wrap: anywhere;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-summary {
+  margin-right: 3px;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-summary[data-together] {
+  display: inline-block;
+  max-width: 100%;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-about {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-weight: 400;
+  color: var(--cc-quiet, var(--at-ink-quiet));
+  overflow-wrap: anywhere;
+}
+
+/* A row with words at the right of its first line, a failed command's exit code or an MCP call's Request: the run
+   spans the row and keeps room for those words on its first line only, as a float as wide as they are and 8px more
+   (the run's data-beside, or Request with its caret), and the words lie over the run's end on that line, so that the
+   lines after the first reach the row's end, as the panel lays them out. */
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])),
+body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) > .tool-lead,
+body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty) > .tool-lead {
+  grid-area: 1 / 1 / auto / -1;
+  text-wrap: wrap;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) > :is(.tool-state, .tool-request, .chev, .exit-code, .from-sub),
+body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty) > :is(.tool-state, .tool-request, .chev, .exit-code, .from-sub) {
+  grid-area: 1 / 2;
+  justify-self: end;
+  align-self: first baseline;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) > .tool-lead::before,
+body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty) > .tool-lead::before {
+  float: right;
+  height: 1px;
+  margin-left: 8px;
+  visibility: hidden;
+  white-space: pre;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+/* As wide as the exit code's pill (claude-call-marks.css). */
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) > .tool-lead::before {
+  content: attr(data-beside) / "";
+  padding: 0 .5em;
+  font-weight: 500;
+}
+/* As wide as Request, its 4px either side and its caret (chat.css, claude-row-look.css). */
+body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty) > .tool-lead::before {
+  content: "Request" / "";
+  padding: 0 calc(5px + clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)) 0 4px;
+}
+
+/* An MCP call's input under its Request and what the call got, in the one box they share (the line between them
+   stays): no IN and no OUT in sight, both still read out, each part 6px above and below and 10px at the sides inside
+   the edge, as the panel's new look draws them; the result as it is while Request is folded (claude-call-box.css). An
+   input of plain fields (claude-call-heads.js fields) is a field to a line: the names in a column as wide as the
+   longest and 2ch, in the page's font and the quiet ink, then each value in the box's font and the panel's primary
+   ink, no colon between; a copy has a tab between a name and its value. */
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > :is(.tool-in, .tool-out) {
+  padding: 6px 10px;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > :is(.tool-in, .tool-out) > .tool-row-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > :is(.tool-in, .tool-out) pre {
+  padding: 0;
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call:not(.diag-row).req-open > .tool-body > .tool-out pre {
+  font-family: var(--at-page-font);
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.5;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] {
+  display: table;
+  width: 100%;
+  border-spacing: 0;
+  color: var(--cc-primary, var(--at-ink-read));
+}
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field {
+  display: table-row;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field > .field-name {
+  display: table-cell;
+  width: 0;
+  white-space: pre;
+  color: var(--cc-quiet, var(--at-ink-quiet));
+  font-family: var(--at-page-font);
+}
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field > .field-value {
+  display: table-cell;
+  padding-left: 2ch;
+}
+
+/* Request's caret 1px lower than the middle of its block, where the panel's sits. */
+body:not([data-agent="Codex"]) .tool-head > .tool-request .thought-caret {
+  position: relative;
+  top: 1px;
+}

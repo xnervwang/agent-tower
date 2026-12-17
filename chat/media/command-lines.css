@@ -26,6 +26,10 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono::before
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono[data-shell="PowerShell"]::before {
   content: '>' / '';
 }
+/* So is the prompt before a PowerShell call's command in its row's box, where a Bash call's is "$ " (chat.css). */
+body:not([data-agent="Codex"]) .tool.cc-shell[data-tool="PowerShell"] .tool-in pre::before {
+  content: '> ';
+}
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-what.mono:not(:has(> .cmd-line)) {
   padding-left: calc(8px + 2ch);
 }
