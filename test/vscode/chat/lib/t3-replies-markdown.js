@@ -70,7 +70,7 @@ function readCopies() {
     const copy = r.querySelector(':scope > .reply-acts > .reply-copy');
     const mark = r.querySelector(':scope > .reply-acts > .reply-mark');
     return { text: (r.querySelector('.md') || r).textContent.trim().slice(0, 80), copyShown: copy ? Number(getComputedStyle(copy).opacity) : -1,
-      markShown: mark ? Number(getComputedStyle(mark).opacity) : -1, title: copy ? copy.title : '', name: copy ? copy.getAttribute('aria-label') : '',
+      markShown: mark ? Number(getComputedStyle(mark).opacity) : -1, title: copy ? copy.getAttribute('data-tip') ?? copy.title : '', name: copy ? copy.getAttribute('aria-label') : '',
       icon: copy && copy.querySelector('.codicon') ? [...copy.querySelector('.codicon').classList].find((c) => c.startsWith('codicon-') && c !== 'codicon') : '',
       copied: !!copy && copy.classList.contains('copied') };
   });

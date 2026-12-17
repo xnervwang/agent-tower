@@ -64,8 +64,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-call-parts.css'],
   /* A started Monitor's line, its words and its Show output, after claude-call-parts.css, which gives the line its font. */
   ['media', 'claude-monitor-started.css'],
-  /* Open diff's tip, drawn by the page (claude-row-tip.js). */
-  ['media', 'claude-row-tip.css'],
+  /* The tip of anything with a title, drawn by the page (claude-page-tip.js). */
+  ['media', 'claude-page-tip.css'],
   /* A command's output line by line on a Claude Code or OpenCode page, after chat.css, whose rule for the box's text
      wraps every line. */
   ['media', 'claude-out-lines.css'],
@@ -167,6 +167,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-place-menu.css'],
   /* A place's tip beside the menu of places, in claude-look.css's inks. */
   ['media', 'claude-place-tip.css'],
+  /* The answer and the fold button of a request card under the pointer, after claude-look.css and
+     claude-place-menu.css, whose rules for them it follows. */
+  ['media', 'claude-ask-hover.css'],
   /* The model button under the message box of a Claude Code or OpenCode page, after chat.css, whose rules for it it
      replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-model-pill.css'],
@@ -401,7 +404,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],
-  ['media', 'claude-row-tip.js'],
+  ['media', 'claude-page-tip.js'],
   ['media', 'claude-read-lines.js'],
   ['media', 'claude-read-row.js'],
   ['media', 'claude-status-room.js'],

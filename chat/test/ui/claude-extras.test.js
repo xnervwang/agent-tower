@@ -106,7 +106,7 @@ function page({ mode = 'default', now = () => Date.now() } = {}) {
   doc.body.dataset.cwd = '/w';
   const modelBtn = el('button');
   modelBtn.title = 'Model: opus';
-  modelBtn.dataset.tip = 'Model: opus';
+  modelBtn.dataset.tipBase = 'Model: opus';
   const input = el('textarea');
   const posted = [];
   const notes = [];
@@ -224,7 +224,7 @@ test('a change of model, effort or thinking, or a model picked, leaves the warm 
 
 test('before chat.js has written the model pill\'s tooltip, the cache\'s line is still added once', () => {
   const p = page({ now: () => 60000 });
-  delete p.modelBtn.dataset.tip;
+  delete p.modelBtn.dataset.tipBase;
   p.modelBtn.title = 'Model';
   const record = { anchorAt: 0, ttl: '5m', ttlMs: 300000 };
   p.cl.onMessage({ type: 'claudeCache', record });
@@ -708,7 +708,7 @@ test('chat.js makes the part for a Claude Code page only and hands it its messag
   assert.match(PAGE, /if \(CL && CL\.handles\(m\.type\)\) \{ CL\.onMessage\(m\); return; \}/);
   assert.match(PAGE, /case 'dialog':\n        if \(CL\) \{ CL\.createDialog\(entry\); break; \}/);
   assert.match(PAGE, /case 'dialog':\n        if \(CL\) CL\.fillDialog\(entry, item\);/);
-  assert.match(PAGE, /if \(CL\) \{\n\s+modelSel\.dataset\.tip = loading \? modelSel\.title : 'Switch model or effort';[\s\S]{0,400}?CL\.paintModel\(loading \? null : \{ key: /,
+  assert.match(PAGE, /if \(CL\) \{\n\s+modelSel\.dataset\.tipBase = loading \? modelSel\.title : 'Switch model or effort';[\s\S]{0,400}?CL\.paintModel\(loading \? null : \{ key: /,
     'the pill says what it does, as the Claude Code panel\'s does');
   assert.match(PAGE, /e\.item\.kind === 'dialog'\) && !e\.item\.decision && !e\.sent\) asksWaiting\+\+/, 'a card waiting counts as a request waiting');
   assert.ok(pageAt('claude-extras.js') > 0 && pageAt('claude-extras.js') < pageAt('chat.js'), 'loaded before chat.js');

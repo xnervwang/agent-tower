@@ -2,15 +2,18 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The tip of Open diff on a call's row of a Claude Code or OpenCode page (claude-row-tip.js), drawn as the Claude Code
+/* The tip a Claude Code or OpenCode page draws for anything with a title (claude-page-tip.js), as the Claude Code
    panel's new look draws a tip, the same as the tip of a place (claude-place-tip.css): on the raised surface inside the
    control's edge, corners of 8px and a menu's shadow, in the read ink at 12/13 of the chat's text, lines 1.4 high, 5px
-   over and under its words and 10px at their sides; as wide as its words, up to 26em and 16px less than the page;
-   taking no pointer; faded in over 0.12s unless motion is reduced. A Codex page keeps the browser's tooltip. */
+   over and under its words and 10px at their sides; as wide as its words, up to 26em and 16px less than the page, and
+   up to the page less 16px for a tip taller than a third of the page; taking no pointer; faded in over 0.12s unless
+   motion is reduced. It is a popover, over everything else on the page; the page places it. A Codex page keeps the
+   browser's tooltip. */
 
-body:not([data-agent="Codex"]) .cc-row-tip {
+body:not([data-agent="Codex"]) .cc-page-tip {
   position: fixed;
   z-index: 1000;
+  inset: auto;
   overflow: hidden;
   box-sizing: border-box;
   width: max-content;
@@ -33,21 +36,24 @@ body:not([data-agent="Codex"]) .cc-row-tip {
   unicode-bidi: isolate;
   pointer-events: none;
   user-select: none;
-  animation: cc-row-tip-in 0.12s cubic-bezier(0.165, 0.84, 0.44, 1);
+  animation: cc-page-tip-in 0.12s cubic-bezier(0.165, 0.84, 0.44, 1);
 }
-body:not([data-agent="Codex"]) .cc-row-tip[hidden],
-body[data-agent="Codex"] .cc-row-tip {
+body:not([data-agent="Codex"]) .cc-page-tip[data-wide] {
+  max-width: calc(100vw - 16px);
+}
+body:not([data-agent="Codex"]) .cc-page-tip[hidden],
+body[data-agent="Codex"] .cc-page-tip {
   display: none;
 }
-body.vscode-reduce-motion:not([data-agent="Codex"]) .cc-row-tip {
+body.vscode-reduce-motion:not([data-agent="Codex"]) .cc-page-tip {
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  body:not([data-agent="Codex"]) .cc-row-tip {
+  body:not([data-agent="Codex"]) .cc-page-tip {
     animation: none;
   }
 }
-@keyframes cc-row-tip-in {
+@keyframes cc-page-tip-in {
   from {
     opacity: 0;
   }

@@ -100,7 +100,7 @@ function page({ mode = 'default', now = () => Date.now(), extra = {} } = {}) {
   doc.body.dataset.cwd = '/w';
   const modelBtn = el('button');
   modelBtn.title = 'Model: opus';
-  modelBtn.dataset.tip = 'Model: opus';
+  modelBtn.dataset.tipBase = 'Model: opus';
   const input = el('textarea');
   const posted = [];
   const notes = [];

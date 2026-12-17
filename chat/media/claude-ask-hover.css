@@ -1,0 +1,26 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The pointer on parts of a Claude Code or OpenCode request card, as the Claude Code panel's new look draws them:
+   - the second answer gives up its hover fill while the pointer is on where it is kept or on the arrow at its end,
+     unless it has the focus or is the lit one, and the arrow is lit (the text colour at 12%) while the pointer is on
+     the place, as it is under the pointer itself (claude-look.css), so that only what a click there opens looks lit;
+   - in a high contrast theme, which has no fills, the fold button in the card's corner is ringed under the pointer by
+     a dashed line of the accent 1px inside its edge instead, as the panel rings a hovered button there.
+   The sheet comes after claude-look.css and claude-place-menu.css, whose rules for the answers and the arrow these
+   follow. A Codex page draws its cards its own way. */
+
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:not(.primary):not(:focus):has(.perm-place:hover, > .perm-more:hover) {
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:has(.perm-place-at:hover) > .perm-more {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold:hover {
+  background: transparent;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}

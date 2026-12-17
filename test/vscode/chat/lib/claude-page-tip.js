@@ -1,0 +1,298 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The tips a Claude Code page draws for anything with a title, as the Claude Code panel's new look draws them
+ * (chat/media/claude-page-tip.js), on a page 373px wide, the width the panel's own page was measured at, for
+ * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-page-tip.js) with the profile
+ * claude-look-sizes, which offers efforts; and on an OpenCode page behind the fake backend:
+ *
+ *   the buttons under the box   the first button of the row and Send, in Dark Modern, Light Modern and Default High
+ *                       Contrast, and Send on an OpenCode page: the title empty and its words in data-tip at once, the
+ *                       tip half a second after the pointer's last move or later, over the message box 6px from its
+ *                       top, centred on the button and kept within the box's sides
+ *   the look            the panel's rules over the theme's variables: the raised surface, the control's edge, corners
+ *                       of 8px, a menu's shadow, the read ink at 12/13 of the chat's text with lines 1.4 high, 5px by 10px
+ *                       round its words, taking no pointer
+ *   Copy code           under or over the block's copy button, 6px from it, centred on it and kept 8px inside the page;
+ *                       described by its tip, its name kept
+ *   a Monitor's name    its title "Monitor" taken, and no tip drawn: its own words say it whole
+ *   the card's fold     the tip "Collapse" 6px over or under the button; in Default High Contrast the button under the
+ *                       pointer ringed by a dashed line of the accent 1px inside its edge, with no fill
+ *   where it is kept    the second answer's place: the tip under the answer, 6px from it, from where the place starts;
+ *                       the answer then on no fill, the arrow at its end lit with the text colour at 12%
+ *   the effort slider   in the model menu, the tip 6px under the slider, centred on it and kept 8px inside the page;
+ *                       described by its tip, named Effort
+ *
+ * Lengths within half a pixel; colours as the page resolves them. The layout, the theme, the channel setting and the
+ * tabs are put back as they were.
+ */
+const path = require('path');
+const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
+const { TIP } = require('../helper/stand-in-turns/claude-page-tip');
+
+const WIDTH = 373;
+const NEAR = 0.5;
+/* How long the panel waits before it shows a tip; a millisecond less for the timer's own rounding. */
+const WAIT_MS = 499;
+const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
+const MESSAGE = '[turn:claude-page-tip] Check the tips.';
+const ARROW = '.permission:not(.settled) .perm-actions > button[data-decision] > .perm-more.opens-places';
+const PLACE = '.permission:not(.settled) .perm-actions > button[data-decision] .perm-place-at > .perm-place';
+const FOLD = '.permission:not(.settled) .perm-fold';
+const COPY = '#log .msg.reply .code > .copy';
+const MONITOR = '#log .tool[data-tool="Monitor"] .tool-head .tool-name';
+const SLIDER = '#modelMenu .model-effort-steps[role="slider"]';
+
+/* In the page: from now on the time of the pointer's last move and of the moment the page's tip shows. */
+function recordTip() {
+  const rec = window.__pageTip || { move: 0, shown: 0 };
+  window.__pageTip = rec;
+  rec.move = 0;
+  rec.shown = 0;
+  if (!rec.on) {
+    rec.on = true;
+    document.addEventListener('pointermove', () => { rec.move = performance.now(); rec.shown = 0; }, true);
+    new MutationObserver(() => { const t = document.querySelector('body > .cc-page-tip'); if (t && !t.hidden && !rec.shown) rec.shown = performance.now(); })
+      .observe(document.body, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
+  }
+  return true;
+}
+
+/* In the page: the element `sel` (the last one), its tip and what the panel's variables resolve to. */
+function readTip(sel) {
+  const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height }; };
+  const resolve = (prop, value) => { const p = document.createElement('div'); p.style[prop] = value; document.body.append(p); const c = getComputedStyle(p)[prop]; p.remove(); return c; };
+  const all = [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0);
+  const el = all[all.length - 1] || null;
+  const tip = document.querySelector('body > .cc-page-tip');
+  const ts = tip && getComputedStyle(tip);
+  const shown = !!tip && !tip.hidden && ts.display !== 'none';
+  const composer = document.getElementById('composer');
+  /* The top of the message box and of what stands on it: the shown cards and lines in the page's flow right over it,
+     each less than 32px over the next. */
+  let stack = composer ? composer.getBoundingClientRect().top : 0;
+  for (let e = composer && composer.previousElementSibling; e; e = e.previousElementSibling) {
+    const r = e.getBoundingClientRect();
+    const pos = getComputedStyle(e).position;
+    if (e.hidden || !r.height || pos === 'absolute' || pos === 'fixed') continue;
+    if (r.bottom > stack + 1 || stack - r.bottom >= 32) break;
+    stack = r.top;
+  }
+  const button = el && el.parentElement ? el.parentElement.closest('button') : null;
+  const rec = window.__pageTip || {};
+  const chat = parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13;
+  return {
+    view: { width: innerWidth, height: innerHeight }, theme: document.body.className,
+    el: el ? { box: box(el), title: el.getAttribute('title'), tip: el.getAttribute('data-tip'), label: el.getAttribute('aria-label'), described: el.getAttribute('aria-description'), over: el.matches(':hover') } : null,
+    button: button ? { box: box(button), bg: getComputedStyle(button).backgroundColor } : null,
+    composer: box(composer), stack,
+    tip: tip ? { shown, words: tip.textContent, box: shown ? box(tip) : null, bg: ts.backgroundColor, edge: ts.borderTopColor, edgeWidth: ts.borderTopWidth, radius: ts.borderTopLeftRadius,
+      ink: ts.color, shadow: ts.boxShadow, size: parseFloat(ts.fontSize), line: parseFloat(ts.lineHeight), pad: ts.padding, events: ts.pointerEvents } : null,
+    want: { bg: resolve('backgroundColor', 'var(--at-raised)'), edge: resolve('color', 'var(--cc-control-border)'), ink: resolve('color', 'var(--cc-ink-read)'),
+      shadow: resolve('boxShadow', 'var(--cc-menu-shadow)'), size: chat * 12 / 13, mix: resolve('backgroundColor', 'color-mix(in srgb, currentColor 12%, transparent)'),
+      accent: resolve('color', 'var(--at-accent)') },
+    waited: rec.shown && rec.move ? rec.shown - rec.move : null,
+  };
+}
+
+/* In the page: the answer `sel` is in, its arrow, and the fold button, as the pointer leaves them. */
+function readParts() {
+  const s = (e) => (e ? getComputedStyle(e) : null);
+  const place = [...document.querySelectorAll('.permission:not(.settled) .perm-actions > button[data-decision] .perm-place-at > .perm-place')].pop();
+  const answer = place ? place.closest('button') : null;
+  const arrow = answer ? answer.querySelector(':scope > .perm-more') : null;
+  const fold = document.querySelector('.permission:not(.settled) .perm-fold');
+  const probe = (c) => { const p = document.createElement('div'); p.style.color = getComputedStyle(arrow).color; p.style.backgroundColor = c; document.body.append(p); const v = getComputedStyle(p).backgroundColor; p.remove(); return v; };
+  const accent = (() => { const p = document.createElement('div'); p.style.color = 'var(--at-accent)'; document.body.append(p); const v = getComputedStyle(p).color; p.remove(); return v; })();
+  return { answer: answer ? { bg: s(answer).backgroundColor } : null, arrow: arrow ? { bg: s(arrow).backgroundColor, lit: probe('color-mix(in srgb, currentColor 12%, transparent)') } : null,
+    fold: fold ? { bg: s(fold).backgroundColor, outline: `${s(fold).outlineWidth} ${s(fold).outlineStyle}`, outlineColor: s(fold).outlineColor, offset: s(fold).outlineOffset, over: fold.matches(':hover') } : null,
+    accent };
+}
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  const single = () => call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;');
+  await theme('Default Dark Modern');
+  const c = await common.open(t, 'page-tip', { CLAUDE_STAND_IN_PROFILE: 'claude-look-sizes' });
+  if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
+  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, common.EDITOR);
+  const frameWidth = async () => { const fe = c.f ? await c.f.frameElement().catch(() => null) : null; const b = fe ? await fe.boundingBox() : null; return b ? Math.round(b.width) : 0; };
+  const pageWidth = () => (c.f ? c.f.evaluate(() => innerWidth).catch(() => 0) : 0);
+  const sizeTo = async (px) => {
+    let share = area > 0 ? Math.min(0.8, Math.max(0.1, px / area)) : 0.3;
+    let w = 0;
+    for (let i = 0; i < 6; i++) {
+      const was = await frameWidth();
+      await layout(share);
+      await c.again(5000);
+      w = await until(async () => { const v = await pageWidth(); const fw = await frameWidth(); return v && fw === v && (fw !== was || fw === px) ? v : null; }, 15000, 100) || await pageWidth();
+      if (!w || Math.abs(w - px) <= 1) break;
+      share = Math.min(0.8, Math.max(0.1, share + (px - w) / area));
+    }
+    return w;
+  };
+  /* The pointer onto `sel` of page `f` (its last one, at `pos` in it), waiting for the page's tip: the reading once it
+     shows and half a second has gone since the pointer's last move, or the last reading after 5 seconds. */
+  const tipOf = async (f, sel, pos, wantShown = true) => {
+    await pointerAway(page, f, until);
+    await f.evaluate(recordTip);
+    await f.locator(sel).last().hover(pos ? { position: pos } : {});
+    const read = () => f.evaluate(readTip, sel);
+    if (wantShown) return (await until(async () => { const x = await read(); return x && x.el && x.tip && x.tip.shown && x.waited !== null ? x : null; }, 5000, 50)) || read();
+    /* Not to show: read once the page has had longer than its wait since the pointer's last move. */
+    await until(() => f.evaluate((ms) => { const r = window.__pageTip; return r && r.move && performance.now() - r.move > ms ? true : null; }, WAIT_MS + 200), 5000, 50);
+    return read();
+  };
+  /* The tip drawn as the panel draws a tip, in the page's resolved colours. */
+  const looks = (x, what) => check(!!x && !!x.tip && x.tip.shown && x.tip.bg === x.want.bg && x.tip.edge === x.want.edge && x.tip.edgeWidth === '1px' && x.tip.ink === x.want.ink
+    && x.tip.shadow === x.want.shadow && x.tip.radius === '8px' && x.tip.pad === '5px 10px' && near(x.tip.size, x.want.size) && near(x.tip.line, x.tip.size * 1.4) && x.tip.events === 'none',
+  `${what}: drawn as the panel's tip, ${x && x.tip && `${x.tip.bg} on a ${x.tip.edge} edge, ${x.tip.ink} words ${r1(x.tip.size)}px on lines ${r1(x.tip.line)}px, shadow ${x.tip.shadow}`}`,
+  x && { tip: x.tip, want: x.want });
+  const taken = (x, words, what) => check(!!x && !!x.el && x.el.title === '' && x.el.tip === words && !!x.tip && x.tip.words === words && x.waited >= WAIT_MS,
+    `${what}: the title empty and "${words}" in data-tip while the pointer is on it, the tip "${words}" ${x && x.waited !== null ? `${Math.round(x.waited)}ms` : '?'} after the pointer's last move`,
+    x && { el: x.el, words: x.tip && x.tip.words, waited: x.waited });
+  /* Over the message box 6px from its top, centred on the button and kept within the box's sides and 8px of the page. */
+  const overBox = (x, what) => {
+    const b = x && x.el && x.el.box, p = x && x.tip && x.tip.box, box = x && x.composer;
+    const left = b && p && box ? Math.max(8, Math.min(Math.max(box.left, Math.min((b.left + b.right - p.width) / 2, box.right - p.width)), x.view.width - 8 - p.width)) : null;
+    check(!!p && near(p.bottom, x.stack - 6) && near(p.left, left),
+      `${what}: over the message box, ${p && r1(x.stack - p.bottom)}px from the top of it and what stands on it, at (${p && r1(p.left)}, ${p && r1(p.top)}) ${p && r1(p.width)}x${p && r1(p.height)}`, { tip: p, button: b, box, stack: x && x.stack, left });
+  };
+  /* 6px under `around` (or over it), centred on the element, kept 8px inside the page. */
+  const besides = (x, what, { under, from } = {}) => {
+    const b = x && x.el && x.el.box, p = x && x.tip && x.tip.box, a = (x && x.button && from === 'button') ? x.button.box : b;
+    const left = b && p ? (from === 'button' ? Math.max(8, Math.min(b.left, x.view.width - 8 - p.width)) : Math.max(8, Math.min((b.left + b.right - p.width) / 2, x.view.width - 8 - p.width))) : null;
+    const isUnder = !!p && near(p.top, a.bottom + 6);
+    const isOver = !!p && near(p.bottom, a.top - 6);
+    check(!!p && (under === true ? isUnder : under === false ? isOver : isUnder || isOver) && near(p.left, left),
+      `${what}: ${isUnder ? 'under' : isOver ? 'over' : 'neither under nor over'} it 6px from it, at (${p && r1(p.left)}, ${p && r1(p.top)}) ${p && r1(p.width)}x${p && r1(p.height)}`, { tip: p, el: b, around: a, left });
+  };
+  try {
+    const w = await sizeTo(WIDTH);
+    check(Math.abs(w - WIDTH) <= 1, `the chat's group narrowed to a page ${w}px wide (${WIDTH}px wanted)`, { w, area });
+
+    // PT1. The buttons under the message box, in each theme.
+    for (const [tag, name] of THEMES) {
+      await theme(name);
+      await c.again(5000);
+      const first = await c.f.evaluate(() => { const b = [...document.querySelectorAll('#tools button[title]')].find((e) => e.getClientRects().length > 0 && e.id !== 'send'); if (b) b.setAttribute('data-test-first', ''); return b ? b.id || b.className : null; });
+      if (first) {
+        const x = await tipOf(c.f, '#tools [data-test-first]');
+        taken(x, x && x.el && x.el.tip, `${tag}: the first button under the box (${first})`);
+        overBox(x, `${tag}: the first button's tip`);
+        looks(x, `${tag}: the first button's tip`);
+      }
+      const s = await tipOf(c.f, '#send');
+      taken(s, 'Send message', `${tag}: Send`);
+      overBox(s, `${tag}: Send's tip`);
+      looks(s, `${tag}: Send's tip`);
+      check(!!s && !!s.el && s.el.label === 'Send message' && s.el.described === null, `${tag}: Send keeps its name and gains no description from words the same as it`, s && s.el);
+      if (tag === 'dark') await shot('claude-page-tip-01-send-dark', { features: ['claude-page-tip'], part: common.EDITOR,
+        expect: `An empty Claude Code conversation in Dark Modern, its page ${WIDTH} pixels wide on the left. The pointer is on the send arrow at the right end of the row under the message box, and over the message box, 6px above its top edge and ending at the box's right side, a small box with corners rounded 8px and a thin grey edge reads "Send message" in light text on a raised dark surface. Not: the browser's yellow or system tooltip, a tip under the button, or two tips at once.` });
+      if (tag === 'light') await shot('claude-page-tip-02-send-light', { features: ['claude-page-tip'], part: common.EDITOR,
+        expect: 'The same page in Light Modern: over the message box near its right end the small rounded box "Send message", dark text on a white surface with a thin grey edge and a soft shadow. Not: a dark tip, or the system tooltip.' });
+      if (tag === 'hc') await shot('claude-page-tip-03-send-hc', { features: ['claude-page-tip'], part: common.EDITOR,
+        expect: 'The same page in Default High Contrast: over the message box the small box "Send message", white text on black inside a thin light-blue edge, with no shadow. Not: a grey tip, or the system tooltip.' });
+    }
+    await theme('Default Dark Modern');
+    await c.again(5000);
+
+    // PT2. The turn: a block of code, a Monitor and a card asking to run a command, with a place to change.
+    await c.send(MESSAGE);
+    const asked = await until(() => c.f.evaluate((s) => !!document.querySelector(s) || null, ARROW), 30000, 300);
+    if (!check(!!asked, `the turn answers with code, runs a Monitor and asks to run ${TIP.command}, its second answer with a place to change`, await c.state().catch(() => null))) return;
+
+    const copy = await tipOf(c.f, COPY);
+    taken(copy, 'Copy code', 'Copy code');
+    besides(copy, "Copy code's tip");
+    looks(copy, "Copy code's tip");
+    check(!!copy && !!copy.el && copy.el.label === 'Copy code to clipboard' && copy.el.described === 'Copy code', 'Copy code keeps its name and is described by its tip, as the panel\'s', copy && copy.el);
+    await shot('claude-page-tip-04-copy-dark', { features: ['claude-page-tip'], part: common.EDITOR,
+      expect: 'The Claude Code conversation in Dark Modern: a reply with a block of code print("tips"), the pointer on its copy button at the block\'s top right, and next to the button, 6px under or over it, the small rounded tip "Copy code" in light text on a raised dark surface. Not: the system tooltip.' });
+
+    const mon = await tipOf(c.f, MONITOR, null, false);
+    check(!!mon && !!mon.el && mon.el.title === '' && mon.el.tip === 'Monitor' && mon.el.described === null && (!mon.tip || !mon.tip.shown),
+      'a Monitor\'s name: its title "Monitor" taken, and no tip drawn, its own words saying it whole', mon && { el: mon.el, tip: mon.tip && mon.tip.shown });
+
+    const fold = await tipOf(c.f, FOLD);
+    taken(fold, 'Collapse', 'the card\'s fold button');
+    besides(fold, 'the fold button\'s tip');
+    await shot('claude-page-tip-05-fold-dark', { features: ['claude-page-tip'], part: common.EDITOR,
+      expect: 'The request card "Allow this bash command?" over the message box, the pointer on the small arrow button in its top right corner, and 6px over or under that button the small rounded tip "Collapse" in light text on a raised dark surface. Not: the system tooltip.' });
+
+    const place = await tipOf(c.f, PLACE);
+    check(!!place && !!place.tip && place.tip.shown && place.tip.words === place.el.tip && !!place.el.tip && place.el.title === '',
+      `where the answer keeps it: the tip "${place && place.tip && place.tip.words}"`, place && { el: place.el, tip: place.tip && place.tip.words });
+    besides(place, 'the place\'s tip', { under: true, from: 'button' });
+    const parts = await c.f.evaluate(readParts);
+    check(!!parts.answer && parts.answer.bg === 'rgba(0, 0, 0, 0)' && !!parts.arrow && parts.arrow.bg === parts.arrow.lit,
+      `with the pointer on the place, the answer on no fill (${parts.answer && parts.answer.bg}) and its arrow lit (${parts.arrow && parts.arrow.bg})`, parts);
+    await shot('claude-page-tip-06-place-dark', { features: ['claude-page-tip'], part: common.EDITOR,
+      expect: 'The request card in Dark Modern with the pointer on the underlined place words of its second answer ("this project (just you)" or the like): the answer row has no grey fill, only the arrow cell at its right end is lit, and under the answer, starting where the place words start, a rounded tip says where it is saved ("Saves to .claude/settings.local.json (gitignored)"). Not: the whole row lit, or the system tooltip.' });
+
+    await theme('Default High Contrast');
+    await c.again(5000);
+    await pointerAway(page, c.f, until);
+    await c.f.locator(FOLD).last().hover();
+    const hc = await until(async () => { const x = await c.f.evaluate(readParts); return x.fold && x.fold.over ? x : null; }, 5000, 50) || await c.f.evaluate(readParts);
+    check(!!hc.fold && hc.fold.outline === '1px dashed' && hc.fold.outlineColor === hc.accent && hc.fold.offset === '-1px' && hc.fold.bg === 'rgba(0, 0, 0, 0)',
+      `Default High Contrast: the fold button under the pointer ringed by a dashed 1px line of the accent 1px inside it, with no fill (${hc.fold && `${hc.fold.outline} ${hc.fold.outlineColor}`})`, hc);
+    const hcTip = await tipOf(c.f, FOLD);
+    looks(hcTip, 'Default High Contrast: the fold button\'s tip');
+    await shot('claude-page-tip-07-fold-hc', { features: ['claude-page-tip'], part: common.EDITOR,
+      expect: 'The request card in Default High Contrast, the pointer on its fold button in the top right corner: the button ringed by a thin dashed orange line just inside its edge, no fill, and next to it the tip "Collapse" in white on black inside a thin light-blue edge. Not: a grey filled square, or the system tooltip.' });
+    await theme('Default Dark Modern');
+    await c.again(5000);
+
+    // PT3. The effort slider in the model menu.
+    await pointerAway(page, c.f, until);
+    await c.f.click('#model');
+    const menu = await until(() => c.f.evaluate((s) => !!document.querySelector(s) || null, SLIDER), 10000, 100);
+    if (check(!!menu, 'the model menu opens with the effort slider', await c.f.evaluate(() => !!document.querySelector('#modelMenu:not([hidden])')))) {
+      const sl = await tipOf(c.f, SLIDER);
+      taken(sl, 'Click or drag to set effort level', 'the effort slider');
+      besides(sl, 'the slider\'s tip', { under: true });
+      check(!!sl && !!sl.el && sl.el.label === 'Effort' && sl.el.described === 'Click or drag to set effort level', 'the slider stays named Effort and is described by its tip, as the panel\'s', sl && sl.el);
+      await shot('claude-page-tip-08-effort-dark', { features: ['claude-page-tip'], part: common.EDITOR,
+        expect: 'The model menu open over the message box in Dark Modern, the pointer on the dotted effort slider, and 6px under the slider a rounded tip "Click or drag to set effort level", kept inside the page at its right, over the row under the slider. Not: the system tooltip.' });
+      await pointerAway(page, c.f, until);
+      await c.f.click('#model').catch(() => {});
+    }
+
+    // PT4. Send on an OpenCode page.
+    await pointerAway(page, c.f, until);
+    const ocTabs = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => x.input.uri.toString());');
+    await call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");');
+    const oc = await until(async () => {
+      for (const fr of page.frames()) { try { if (await fr.evaluate(() => document.body.dataset.agent === 'OpenCode' && !!document.getElementById('send') && document.visibilityState === 'visible' && innerWidth > 50)) return fr; } catch (_) { /* not ready */ } }
+      return null;
+    }, 30000, 300);
+    if (check(!!oc, 'New OpenCode Conversation opens an OpenCode page', ocTabs)) {
+      const os = await tipOf(oc, '#send');
+      taken(os, 'Send message', 'OpenCode: Send');
+      overBox(os, 'OpenCode: Send\'s tip');
+      looks(os, 'OpenCode: Send\'s tip');
+      await shot('claude-page-tip-09-opencode-send', { features: ['claude-page-tip'], part: common.EDITOR,
+        expect: 'An empty OpenCode conversation in Dark Modern, the pointer on the send arrow under its message box, and over the box 6px above its top the small rounded tip "Send message" in light text on a raised dark surface. Not: the system tooltip.' });
+      await pointerAway(page, oc, until);
+      await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.activeTabGroup.activeTab); return true;').catch(() => {});
+    }
+  } finally {
+    await single().catch(() => {});
+    if (c.f) await pointerAway(page, c.f, until).catch(() => {});
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    await c.close();
+  }
+}
+
+module.exports = { run, readTip, readParts };
