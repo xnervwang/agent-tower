@@ -161,7 +161,9 @@ test('the line of a turn\'s steps leaves out the hidden row a card stands for', 
   /* Every reply shown counts as a remark on the call after it, so that a hidden one would join the call's line. */
   const remarkRows = (shown) => new Set(log.children.filter((n) => shown(n) && n.classList.contains('reply')));
   const document = { body: node('body') };
-  new Function('document', 'log', 'earlierEl', 'AGENT', 'remarkRows', 'cardRows', `${m[1]}`)(document, log, node('div'), 'OpenCode', remarkRows, new WeakMap());
+  /* An OpenCode page marks the replies it shows Copy and Bookmark under, by the page's own helpers. */
+  const P = require('../../media/chat.js');
+  new Function('document', 'log', 'earlierEl', 'AGENT', 'remarkRows', 'cardRows', 'P', `${m[1]}`)(document, log, node('div'), 'OpenCode', remarkRows, new WeakMap(), P);
   assert.equal(call.dataset.steps, undefined, 'the call is a step alone');
   assert.equal(call.dataset.line, 'first last', 'and alone on its line');
   assert.equal(hidden.dataset.steps, undefined);

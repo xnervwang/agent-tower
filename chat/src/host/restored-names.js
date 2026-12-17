@@ -24,11 +24,12 @@
  *   vscode               the API: window.tabGroups (all, close), commands.executeCommand
  *   isChatTab(tab)       whether a tab is a chat tab
  *   sessionOf(uri)       the conversation of a chat tab's resource, or ''
- *   nameOf(uri)          the name a chat tab's resource gives it
+ *   nameOf(uri)          the name a chat tab's resource gives it, with any envelope it ends in
  *   resolved(uri)        whether a page of this extension host was made for a tab of `uri`
  *   titleOf(id)          the conversation's title, or '' when not known
- *   tabName(title)       the name a tab of that title has
- *   uriOf(id, title)     a chat tab's resource for the conversation and title
+ *   tabName(title, id)   the name a tab of that title has: with the envelope while the conversation has a reply
+ *                        unread, as the Claude Code panel's restored tab keeps it until it is clicked
+ *   uriOf(id, title)     a chat tab's resource for the conversation and title, named so
  *   viewType             the chat editor's view type
  *   log(line)            optional
  */
@@ -41,8 +42,8 @@ function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
   let off = false;
   let running = null;
   let again = false;
-  /* Conversation -> the title its tab was last opened again under here: a tab whose name still differs after that, as
-     where VS Code names it otherwise than its resource reads, is not opened again for the same title. */
+  /* Conversation -> the name its tab was last opened again under here: a tab whose name still differs after that, as
+     where VS Code names it otherwise than its resource reads, is not opened again for the same name. */
   const done = new Map();
 
   /* The name a tab should have, or '' when it is not one to rename. */
@@ -53,8 +54,8 @@ function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     const id = deps.sessionOf(uri);
     let title = '';
     try { title = id ? String(deps.titleOf(id) || '') : ''; } catch (_) { title = ''; }
-    const name = title ? deps.tabName(title) : '';
-    return name && deps.nameOf(uri) !== name && done.get(id) !== title ? title : '';
+    const name = title ? deps.tabName(title, id) : '';
+    return name && deps.nameOf(uri) !== name && done.get(id) !== name ? title : '';
   };
   const find = (group, k) => (group.tabs || []).find((t) => t && t.input && t.input.uri && key(t.input.uri) === k) || null;
 
@@ -64,7 +65,7 @@ function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     const uri = deps.uriOf(id, title);
     const k = key(uri);
     if (!Number.isInteger(group.viewColumn) || group.viewColumn < 1) return false;
-    done.set(id, title);
+    done.set(id, deps.tabName(title, id));
     await vscode.commands.executeCommand('_workbench.openWith', uri, deps.viewType,
       [group.viewColumn - 1, { inactive: true, preserveFocus: true, pinned: true, index, sticky: tab.isPinned === true }]);
     let made = find(group, k);

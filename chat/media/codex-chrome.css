@@ -1367,3 +1367,24 @@ body.cx-chrome #stop.cx-stop-armed::after {
   line-height: 1;
   user-select: none;
 }
+/* The rail beside the log's scrollbar rather than over it, as Codex Plus places its own on Codex's page: its right edge
+   at the scrollbar's left (--sb, chat.js), so the scrollbar keeps its column at the page's right edge. While the rail
+   can show, the log's right padding is its 27px and 17px beside it, so the column ends 44px short of the scrollbar, as
+   Codex's column with Codex Plus's padding for its rail does; the pinned message and an open request (--ask-w, chat.css)
+   follow that padding. With the rail off the page keeps chat.css's 35px. */
+body[data-agent="Codex"] {
+  --cx-rail-room: 44px;
+  --ask-w: min(var(--dock), calc(100% + var(--cx-rail-room) - var(--page-side) + var(--sb, 0px)));
+}
+body[data-agent="Codex"][data-off~="conversationNavigation"] {
+  --cx-rail-room: 35px;
+}
+body[data-agent="Codex"] #rail {
+  right: var(--sb, 0px);
+}
+body[data-agent="Codex"] #log {
+  padding-right: var(--cx-rail-room);
+}
+body[data-agent="Codex"] #pinned {
+  right: calc(var(--cx-rail-room) + var(--sb, 0px));
+}

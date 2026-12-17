@@ -44,6 +44,7 @@ const path = require('path');
 const vscode = require('vscode');
 const brand = require('../brand');
 const { isMessage } = require('../shared/message-line');
+const { withoutEnvelope } = require('../shared/title-marks');
 const ownId = require('./source-id');
 const { reasonOf } = require('../../../src/wait-reason');
 const { outcomeOf } = require('../../../src/delivery-receipt');
@@ -84,7 +85,13 @@ const tabTitle = (title) => {
 };
 const tabName = (title) => tabTitle(String(title || '').replace(/[\\/]/g, '\u2215').replace(/[\u0000-\u001f]/g, ' ').trim());
 const uriOf = (sessionId, title) => vscode.Uri.from({ scheme: SCHEME, path: `/${sessionId}/${tabName(title) || NO_TITLE}` });
-const nameOfUri = (uri) => String((uri && uri.path) || '').split('/').slice(2).join('/');
+/* The resource for a tab name made already, which may end in the envelope of an unread reply (chat/index.js
+   restoredName): a restored tab that has no page shows it, as the Claude Code panel's restored tab keeps its envelope
+   until it is clicked. */
+const uriOfName = (sessionId, name) => vscode.Uri.from({ scheme: SCHEME, path: `/${sessionId}/${name || NO_TITLE}` });
+const rawNameOfUri = (uri) => String((uri && uri.path) || '').split('/').slice(2).join('/');
+/* The title a resource carries, without the envelope it may end in. */
+const nameOfUri = (uri) => withoutEnvelope(rawNameOfUri(uri));
 
 const isChatTab = (tab) => !!tab && tab.input instanceof vscode.TabInputCustom && String(tab.input.viewType).endsWith(VIEW_TYPE);
 
@@ -553,7 +560,7 @@ function accept(core, source, log) {
   return { accepted: false, code, reason, registration: null };
 }
 
-module.exports = { createAgentTowerSource, register, toConversation, stateOf, waitReason, sessionOfUri, uriOf, tabName, tabTitle, nameOfUri, isChatTab, PROTOCOL, CORE_ID, VIEW_TYPE, SCHEME, EXTENSION_ID, DRAFT_MS };
+module.exports = { createAgentTowerSource, register, toConversation, stateOf, waitReason, sessionOfUri, uriOf, uriOfName, tabName, tabTitle, nameOfUri, rawNameOfUri, isChatTab, PROTOCOL, CORE_ID, VIEW_TYPE, SCHEME, EXTENSION_ID, DRAFT_MS };
 
 /* Read when asked: the id is picked at activation, after this module has loaded (src/host/source-id.js). */
 Object.defineProperty(module.exports, 'ID', { enumerable: true, get: () => ownId.current() });
