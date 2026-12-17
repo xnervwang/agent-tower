@@ -322,12 +322,13 @@ test('the lines of a folded command take the Claude Code panel\'s look', () => {
   assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre::before'), /position: absolute;\s*top: 3px;\s*left: 4px;/);
   assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines.cmd-open pre'), /--rows: 99999;/);
   const row = rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row');
-  for (const d of ['display: -webkit-box;', '-webkit-box-orient: vertical;', '-webkit-line-clamp: calc(var(--rows, 2) + var(--spare, 0));', 'overflow: hidden;']) assert.ok(row.includes(d), d);
+  for (const d of ['display: -webkit-box;', '-webkit-box-orient: vertical;', '-webkit-line-clamp: calc(var(--rows, 2) + var(--spare, 0));', 'overflow: hidden;',
+    'margin-left: -2.25ch;', 'padding-left: 2.25ch;']) assert.ok(row.includes(d), d);
   assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row[data-starts]'), /-webkit-line-clamp: calc\(var\(--rows, 4\) \+ var\(--spare, 0\)\);/);
-  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row[data-starts]::before'), /content: "\$" \/ "";/);
+  assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row[data-starts]::before'), /content: "\$" \/ "";[\s\S]*left: \.25ch;/);
   assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row::after'), /mask: var\(--wrap-mark\) 0 0 \/ 100% 1lh repeat-y;/);
   const mid = rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-mid');
-  for (const d of ['display: flex;', 'align-items: center;', 'column-gap: 8px;', 'margin: 1px 0 2px;', 'user-select: none;']) assert.ok(mid.includes(d), d);
+  for (const d of ['display: flex;', 'align-items: center;', 'column-gap: 8px;', 'margin: 1px 0 2px;', 'font-size: inherit;', 'user-select: none;']) assert.ok(mid.includes(d), d);
   assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-mid::after'), /flex: 1;\s*margin-left: -6px;\s*border-top: 1px solid var\(--at-hairline\);/);
   assert.match(rule('body:not([data-agent="Codex"]) .cmd-mid > .cmd-more'), /margin-block: -1px;\s*padding-block: 0;/);
   assert.match(rule('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-spare pre'), /padding-bottom: calc\(3px \+ 3px\);/);
