@@ -258,9 +258,6 @@ const STYLES = Object.freeze([
   /* A Claude Code page in plan mode and around a plan: the stop button's colour, a plan row's title and a failed turn's
      error words, after the sheets whose rules for these parts it replaces. */
   ['media', 'claude-plan-states.css'],
-  /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
-     after the sheets whose rules for the card and its blocks it replaces. */
-  ['media', 'claude-view-under.css'],
   /* The name of a slash command you sent in the command font (chat.js userWords). */
   ['media', 'claude-sent-command.css'],
   /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the
