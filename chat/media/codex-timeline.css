@@ -1514,6 +1514,32 @@ body.cx-tl #log .tool.cx-call:has(> .tool-body > .cx-diff) .tool-out {
   background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
 }
 
+/* A command's row keeps its words on one line, cut short with an ellipsis where the row is too narrow for them, and
+   what follows them (Command, an exit code, the arrow) whole at the row's right, as Codex's page draws a row's
+   summary; what the command ran is whole in its card and over its words (title). The words have all the room the row
+   leaves them: Copy command takes none of it. While the row is pointed at, or the button holds the keyboard's focus,
+   it is drawn 2px before the state's words, or before the arrow where there are none, on the page's fill over the end
+   of the words there, as the other agents' pages draw it: it stands with them in the row, its width and the gap after
+   it given back (margin-right), and moved back by its own width. */
+body.cx-tl #log .tool.cc-shell > .tool-head > .tool-summary {
+  white-space: nowrap;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+}
+body.cx-tl #log .tool-head > .tool-act.tool-copy:not([hidden]) {
+  order: 4;
+  box-sizing: border-box;
+  width: 30px;
+  margin: 0 calc(-30px - 6px) 0 auto;
+  translate: calc(-100% - 2px) 0;
+  background: var(--page-bg);
+  box-shadow: -8px 0 6px var(--page-bg);
+}
+body.cx-tl #log .tool-head:has(> .tool-act.tool-copy:not([hidden])) > .tool-state {
+  margin-left: 0;
+}
+
 /* The everyday detail mode (codex-timeline.js marks rows cx-noopen and the change card cx-prose-out): a command's row
    and a file change's row are lines with nothing to open, and a turn's change card is not drawn, as Codex's page draws
    them there. */
