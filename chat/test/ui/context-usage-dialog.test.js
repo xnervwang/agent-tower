@@ -40,11 +40,11 @@ test("the chat page loads the dialog's script after the kit and before chat.js, 
 });
 
 /* A Claude Code conversation on a model with a 1M window that Claude Code fills to 400k before compacting at 367k, as
-   its get_context_usage answer says. */
+   its get_context_usage answer says once it lowered the window: the model's own window is not in it (modelWindow 0). */
 const MODEL = { type: 'ui.model', model: { id: 'claude-opus-5-5', name: 'Opus 5.5', contextWindow: 1000000 } };
 const USED = { type: 'usage', input: 3, cacheRead: 18000, cacheWrite: 1885, output: 12, contextUsed: 19900 };
 const ACCOUNT = {
-  type: 'context', used: 19900, window: 400000, autoCompactAt: 367000, model: 'claude-opus-5-5',
+  type: 'context', used: 19900, window: 400000, modelWindow: 0, autoCompactAt: 367000, model: 'claude-opus-5-5',
   categories: [{ label: 'System prompt', tokens: 2400 }, { label: 'System tools', tokens: 9700 }, { label: 'Skills', tokens: 2800 },
     { label: 'Messages', tokens: 5100 }, { label: 'Autocompact buffer', tokens: 33000 }, { label: 'Free space', tokens: 347000, free: true }],
   memoryFiles: [{ path: '/home/someone/.claude/CLAUDE.md', tokens: 300 }, { path: '/w/CLAUDE.md', tokens: 900 }],
@@ -128,7 +128,7 @@ test("the account's count is the head's until a call counts again: after a compa
   assert.equal(vm.head(s).contextUsed, 13000, 'an account without a count leaves the head\'s');
 });
 
-test("a reply's figures give its share of the window the agent's account names, where there is one", () => {
+test("a reply's figures give its share of the model's whole window, also where the agent's account names a lower one", () => {
   const turn = (before) => vm.reduceAll([MODEL, ...before, { type: 'turnStart', turnId: 't1', at: 10 },
     { type: 'usage', input: 3, cacheRead: 38000, cacheWrite: 1985, output: 12, contextUsed: 40000, contextWindow: 1000000 },
     { type: 'toolCall', id: 'toolu_r', name: 'Read', input: { file_path: '/w/a.js' }, at: 12 },
@@ -138,8 +138,9 @@ test("a reply's figures give its share of the window the agent's account names, 
   const plain = turn([]);
   assert.deepEqual([figs(plain).contextPct, /ctx 4%/.test(figs(plain).text), /ctx 4%/.test(call(plain).callFigures)], [4, true, true], 'of the reply\'s window without an account');
   const counted = turn([ACCOUNT]);
-  assert.deepEqual([figs(counted).contextPct, figs(counted).contextWindow, /ctx 10%/.test(figs(counted).text), /ctx 10%/.test(call(counted).callFigures)], [10, 400000, true, true],
-    'of the account\'s window, as the ring has it');
+  assert.deepEqual([figs(counted).contextPct, figs(counted).contextWindow, /ctx 4%/.test(figs(counted).text), /ctx 4%/.test(call(counted).callFigures)], [4, 1000000, true, true],
+    'of the model\'s window, as Claude Code Plus writes it; the ring keeps the account\'s');
+  assert.equal(U.ringShare(vm.head(counted)), 10, "the ring's share is of the account's window");
 });
 
 test("the ring's name and the box's hint say what a click or Enter does, as the Claude Code panel's do", () => {

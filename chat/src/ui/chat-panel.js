@@ -433,12 +433,14 @@ function lastCompaction(state) {
 /* The view's `context` event (src/ui/view-model.js) from a conversation's contextUsage() answer (src/engines/contract.js):
    the categories it counts by their names, the space left marked `free`, those not loaded (deferred) left out; the
    parts (kind 'part', such as the work plan's injections), whose tokens are counted in another category already, apart
-   as `parts`; the memory files and the custom agents; and the model the agent counts for. null for no answer. */
+   as `parts`; the memory files and the custom agents; the model's window where the agent counts in a lower one; and the
+   model the agent counts for. null for no answer. */
 function contextEventOf(u) {
   if (!u || typeof u !== 'object' || !Array.isArray(u.categories)) return null;
   const list = (v) => (Array.isArray(v) ? v : []);
   return {
-    type: 'context', used: u.totalTokens, window: u.maxTokens, autoCompactAt: u.autoCompactAt, ...(typeof u.model === 'string' && u.model.trim() ? { model: u.model.trim() } : {}),
+    type: 'context', used: u.totalTokens, window: u.maxTokens, ...(typeof u.modelWindow === 'number' ? { modelWindow: u.modelWindow } : {}),
+    autoCompactAt: u.autoCompactAt, ...(typeof u.model === 'string' && u.model.trim() ? { model: u.model.trim() } : {}),
     categories: list(u.categories).filter((c) => c && c.kind !== 'deferred' && c.kind !== 'part')
       .map((c) => ({ label: String(c.name || ''), tokens: c.tokens, ...(c.kind === 'free' ? { free: true } : {}) })),
     parts: list(u.categories).filter((c) => c && c.kind === 'part').map((c) => ({ label: String(c.name || ''), tokens: c.tokens, count: c.count, since: c.since })),
@@ -1262,7 +1264,8 @@ ${files.scripts}
   showModel(id) {
     if (!id) return;
     const known = (this.models || []).find((m) => m && m.id === id);
-    this.dispatch({ type: 'ui.model', model: known ? { id: known.id, name: known.name, vendor: known.vendor, contextWindow: known.contextWindow } : { id, name: id } });
+    this.dispatch({ type: 'ui.model', model: known ? { id: known.id, name: known.name, vendor: known.vendor, contextWindow: known.contextWindow,
+      ...(known.resolvedModel ? { resolvedModel: known.resolvedModel } : {}) } : { id, name: id } });
     if (this.ready) this.postModels();
   }
 

@@ -63,9 +63,11 @@
  *
  * The reducer also takes a `context` event, the agent's own account of what fills the context, of which the AgentEvent
  * types of src/engines/contract.js list only the one an engine sends (the Claude engine's after a switch of model):
- *   { type: 'context', used?, window?, autoCompactAt?, categories?: [{ label, tokens, free? }], parts?: [{ label, tokens, count?,
- *     since? }], memoryFiles?: [{ path, tokens }], agents?: [{ name, tokens }] }
- * `used` and `window` are the agent's count of the context in use and of the window, `autoCompactAt` the count at which
+ *   { type: 'context', used?, window?, modelWindow?, autoCompactAt?, categories?: [{ label, tokens, free? }], parts?: [{ label,
+ *     tokens, count?, since? }], memoryFiles?: [{ path, tokens }], agents?: [{ name, tokens }] }
+ * `used` and `window` are the agent's count of the context in use and of the window, `modelWindow`, where the agent
+ * counts in a window lower than the model's to compact sooner, the model's own window, 0 when it does not say it (the
+ * share under a reply is of the model's window, shareWindow), `autoCompactAt` the count at which
  * the agent compacts on its own, `categories` what fills the window by kind (`free: true` marks the space left), `parts`
  * what is counted in one of those already (the work plan's injections, `count` of them since the start or the last
  * compaction, `since` 'start', 'compaction' or a phrase), drawn apart,
@@ -524,16 +526,18 @@ function contextDetailOf(ev) {
     .map((p) => ({ label: oneLine(p.label, 80), tokens: n(p.tokens), count: n(p.count), since: sinceText(p.since) }));
   const model = typeof ev.model === 'string' ? oneLine(ev.model.trim(), 200) : '';
   const modelId = typeof ev.modelId === 'string' ? oneLine(ev.modelId.trim(), 200) : '';
-  const d = { used: n(ev.used), window: n(ev.window), autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents,
+  const own = typeof ev.modelWindow === 'number' && isFinite(ev.modelWindow) && ev.modelWindow >= 0 ? { modelWindow: n(ev.modelWindow) } : {};
+  const d = { used: n(ev.used), window: n(ev.window), ...own, autoCompactAt: n(ev.autoCompactAt), categories, parts, memoryFiles, agents,
     ...(model ? { model } : {}), ...(modelId ? { modelId } : {}) };
   return d.used || d.window || d.autoCompactAt || categories.length || parts.length || memoryFiles.length || agents.length ? d : null;
 }
 /* Whether an account counts nothing: the window and the compaction point alone, as a switch of model gives them. */
 const countsNothing = (d) => !d.used && !d.categories.length && !d.parts.length && !d.memoryFiles.length && !d.agents.length;
-/* What still holds of the agent's account once the context changed under it: the window it counts in and the point
-   where it compacts. */
+/* What still holds of the agent's account once the context changed under it: the window it counts in, the model's
+   where it says it, and the point where it compacts. */
 function keptDetail(d) {
-  return d && (d.autoCompactAt || d.window) ? { used: 0, window: d.window || 0, autoCompactAt: d.autoCompactAt || 0, categories: [], parts: [], memoryFiles: [], agents: [] } : null;
+  return d && (d.autoCompactAt || d.window) ? { used: 0, window: d.window || 0, ...(d.modelWindow === undefined ? {} : { modelWindow: d.modelWindow }),
+    autoCompactAt: d.autoCompactAt || 0, categories: [], parts: [], memoryFiles: [], agents: [] } : null;
 }
 
 /* A model's id without the mark of the window it is offered with: Claude Code names the model of a reply
@@ -544,9 +548,16 @@ function contextPct(used, window) {
   return window > 0 && typeof used === 'number' ? Math.round((used / window) * 100) : null;
 }
 
-/* The window a reply's share of the context is of: the one the agent's own account names, where it gives one (Claude
-   Code counts in a window that may be less than the model's, as its ring does), else the turn's. */
-const shareWindow = (s, turn) => (s.contextDetail && s.contextDetail.window > 0 ? s.contextDetail.window : turn.contextWindow);
+/* The window a reply's share of the context is of: the model's whole window, the share Claude Code Plus writes under
+   the panel's replies and over its tool calls. The agent's own account names it where it gives one: its window, else
+   the model's it gives beside a lower one it counts in to compact sooner (`modelWindow`), which the ring shows, as
+   Claude Code counts 400,000 of a model's million; else, and where the account says the model's window is not the one
+   it counts in (`modelWindow` 0), the turn's, from the agent's usage. */
+const shareWindow = (s, turn) => {
+  const d = s.contextDetail;
+  const own = d && d.window > 0 ? (d.modelWindow === undefined ? d.window : d.modelWindow) : 0;
+  return own > 0 ? own : turn.contextWindow;
+};
 
 /* OpenCode's replay of a saved turn has no times and no usage, so a duration under a second and a context share
    without usage are left out; they would show as 0s and ctx 0%. A Codex turn that took any time at all says it, 0s
@@ -554,10 +565,33 @@ const shareWindow = (s, turn) => (s.contextDetail && s.contextDetail.window > 0 
 function showsDuration(f, engine) {
   return !!f && (f.durationMs >= 1000 || (engine === 'codex' && f.durationMs > 0));
 }
+const LONG_MARK = /\[1m\]$/i;
+/* A model's name without its provider's part, the geography and Anthropic in front of it or the [1m] mark:
+   claude/claude-opus-5-5[1m] and global.anthropic.claude-opus-5-5 are both claude-opus-5-5. */
+const bareModel = (m) => {
+  const name = String(m || '');
+  return unmarked(name.slice(name.lastIndexOf('/') + 1)).replace(/^(?:[a-z]+\.)?anthropic\./i, '').toLowerCase();
+};
+/* Whether `id`, a model named with the [1m] mark, is the model the conversation's pick (`pick`, its model as the list
+   row has it) resolves to without the mark: one whose own window is the long one, as Claude Code's list resolves
+   "global.anthropic.claude-opus-5-5[1m]" to "global.anthropic.claude-opus-5-5". */
+function resolvesUnmarked(id, pick) {
+  const to = pick && typeof pick.resolvedModel === 'string' ? pick.resolvedModel : '';
+  return LONG_MARK.test(String(id || '')) && !!to && !LONG_MARK.test(to) && bareModel(to) === bareModel(id);
+}
+/* { resolvedModel } of `was`, the model in use, for model `id` when it is the one `was` resolves to; {} otherwise. */
+function pickResolved(was, id) {
+  const to = was && typeof was.resolvedModel === 'string' ? was.resolvedModel : '';
+  return to && bareModel(to) === bareModel(id) ? { resolvedModel: to } : {};
+}
 /* The model as a reply's figures name it: in a Codex conversation without the openai. in front, as Codex Plus writes
-   it, and shortModel()'s name otherwise. */
-function figureModel(id, engine) {
-  return engine === 'codex' ? String(id || '').replace(/^openai\./, '') : shortModel(id);
+   it, and shortModel()'s name otherwise. In a Claude Code conversation the [1m] mark the engine gives the model of a
+   pick named with it stays only where the pick resolves to a model named with it, as Claude Code Plus names a reply's
+   model: a model whose long context is a model of its own, as "us.anthropic.claude-sonnet-4-6[1m]", and not one whose
+   own window is the long one (resolvesUnmarked). */
+function figureModel(id, engine, pick) {
+  if (engine === 'codex') return String(id || '').replace(/^openai\./, '');
+  return shortModel(engine === 'claude' && resolvesUnmarked(id, pick) ? unmarked(id) : id);
 }
 /* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
    replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
@@ -587,7 +621,7 @@ function callFigures(s) {
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const facts = {
     durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, shareWindow(s, turn)), costUsd: s.costKnown && own ? s.costUsd : null,
-    model: figureModel(turn.replyModel || turn.modelId, s.engine), effort: turn.effort || '', fast: turn.fast === true,
+    model: figureModel(turn.replyModel || turn.modelId, s.engine, s.model), effort: turn.effort || '', fast: turn.fast === true,
   };
   const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
   return { callFigures: figuresText(waits ? { ...facts, contextUsed: 0 } : facts, s.engine), callFacts: waits ? facts : null };
@@ -610,7 +644,7 @@ function newestCalls(s) {
 function rowModel(s) {
   const turn = s.turn;
   if (!turn) return '';
-  return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
+  return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine, s.model), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
 }
 
 /* The calls of the turn in progress that waited for its window, with their shares of it once it is known. */
@@ -1119,7 +1153,7 @@ function endTurn(s, ev, at) {
     turnCostUsd: turn.costKnown ? turn.costUsd : null,
     costUsd: s.costKnown && own ? s.costUsd : null,
     /* The model the reply came from, as Claude Code Plus names it, where the agent says; else the one the turn started with. */
-    model: figureModel(turn.replyModel || turn.modelId, s.engine),
+    model: figureModel(turn.replyModel || turn.modelId, s.engine, s.model),
     modelId: turn.replyModel || turn.modelId,
     /* The effort the reply ran at, where the engine says (Claude Code's turnEnd `effort`); else the one the turn started with. */
     effort: (typeof ev.effort === 'string' && ev.effort.trim() ? oneLine(ev.effort.trim(), 40) : '') || turn.effort || '',
@@ -1995,9 +2029,10 @@ function reduce(s, ev, now) {
   switch (ev.type) {
     case 'turnStart':
       if (s.turn) s = endTurn(s, { reason: 'endTurn' }, at);
-      /* turnStart names the model as <provider>/<model>; its context window comes later, with ui.model or usage. */
+      /* turnStart names the model as <provider>/<model>; its context window comes later, with ui.model or usage. The
+         model the pick resolves to stays with a turn on that model (pickResolved). */
       if (typeof ev.modelId === 'string' && ev.modelId && (!s.model || s.model.id !== ev.modelId)) {
-        s = { ...s, model: { id: ev.modelId, name: ev.modelId, vendor: '', contextWindow: 0 } };
+        s = { ...s, model: { id: ev.modelId, name: ev.modelId, vendor: '', contextWindow: 0, ...pickResolved(s.model, ev.modelId) } };
       }
       {
         const loose = s.loose;
@@ -2580,7 +2615,10 @@ function reduce(s, ev, now) {
       /* Without a window of its own, the same model keeps the one the usage events gave it, and in a Claude Code
          conversation over the one the list has (reportedFirst). */
       const kept = s.model && s.model.id === m.id && s.model.windowFromUsage && (!m.contextWindow || reportedFirst(s)) ? s.model.contextWindow : 0;
-      const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: kept || m.contextWindow || 0, ...(kept ? { windowFromUsage: true } : {}) };
+      /* `resolvedModel`: the model Claude Code's list resolves the pick to, by which a reply's figures name the model
+         with the [1m] mark or without it (figureModel); the one before stays with the model it names (pickResolved). */
+      const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: kept || m.contextWindow || 0, ...(kept ? { windowFromUsage: true } : {}),
+        ...(typeof m.resolvedModel === 'string' && m.resolvedModel ? { resolvedModel: m.resolvedModel } : pickResolved(s.model, m.id)) };
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
         ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;
