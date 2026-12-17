@@ -1,23 +1,18 @@
 # Agent Tower
 
-Agent Tower is a VS Code extension on the Visual Studio Marketplace and Open VSX. You can open its chat pages for Claude Code, Codex, and OpenCode in an editor tab or in the **Agent Tower Chat** view in the sidebar.
-
-The **Conversations** sidebar lists conversations from all three agents in your current workspace, including ones you start outside Agent Tower, such as in a terminal.
+Agent Tower is a VS Code extension that lets you open chat pages for Claude Code, Codex and OpenCode in editor tabs or in the **Agent Tower Chat** view in the sidebar. The name comes from an airport's control tower: you direct conversations for all three agents from one place. You create conversations in Agent Tower, and it runs and stops their agents. One conversation can [supervise](docs/supervisor.md) the others you choose.
 
 ![The Agent Tower sidebar, a Claude Code conversation with its plan bar, and the Conversations panel](images/shots/overview.png)
 
-## Features
+## What the Claude Code and Codex extensions don't do
 
-| Feature | What you get |
-| --- | --- |
-| [Chat pages](docs/chat.md) | Messages, attachments, `/` commands, `@` mentions and permission requests on one page for all three agents |
-| [Conversations sidebar](docs/conversations.md) | This workspace's conversations from every agent in one list, with pins, groups, title colours and read marks |
-| [Conversations in the background](docs/background.md) | Turns that keep running after you close the tab or the window |
-| [Work plan](docs/work-plan.md) and [plan bar](docs/plan-bar.md) | Each conversation's own list of what is left to do, summed up above the message box |
-| [Conversations panel](docs/conversations-panel.md) | The questions each conversation's plan asks you, with an Answer view to reply |
-| [Messages between conversations](docs/messages.md) | Conversations on one machine send each other messages, across agents |
-| [Supervisor panel](docs/supervisor.md) | One conversation that manages others for you, relays your messages and gets a notice when one needs you |
-| [Notifications and the status bar](docs/notifications.md) | A notification and a status bar count whenever a conversation needs you |
+The Claude Code and Codex extensions each work only with their own agent's conversations and run that agent as part of the VS Code window.
+
+- The [**Conversations** sidebar](docs/conversations.md) lists the current workspace's Claude Code, Codex and OpenCode conversations together, including those you start in a terminal or elsewhere outside Agent Tower.
+- By default, Agent Tower runs the agents in [its own background process](docs/background.md), so a turn keeps running after you close the conversation's tab or the VS Code window. In the Claude Code extension, closing the conversation's tab stops the turn.
+- The [**Conversations** panel](docs/conversations-panel.md) collects questions from [work plans](docs/work-plan.md) across the workspace so you can answer them there.
+- Conversations on the same machine can [message each other across agents](docs/messages.md).
+- A Claude Code, Codex or OpenCode conversation can [supervise conversations](docs/supervisor.md) of all three agents: it passes your messages on to them, reads their work plans and latest replies, and gets a notice from Agent Tower when one of them needs you. A Claude Code supervisor can also start, open and close conversations.
 
 ## Install
 
