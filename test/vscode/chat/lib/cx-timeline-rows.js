@@ -1060,25 +1060,41 @@ async function oneFileCard(t, chat, now) {
   if (!check(!!card && card.rows === 0, 'a turn that changed one file has its card with View changes and no rows of files', card)) return;
   await pointerAway(chat);
   await sleep(300);
-  await chat.evaluate(() => { const c = document.querySelector('#log .changes-card'); window.cxEnter = 0; c.addEventListener('mouseenter', () => { window.cxEnter += 1; }); });
+  /* When the pointer came on the card and when the box opened for it, in the page's own clock: the box opens on a
+     timer (codex-timeline.js PREVIEW_MS, Codex's hoverOpenDelay of 800 ms), and the window's page can have its timers
+     held to one wake-up a second, so the box is waited for rather than looked for after a fixed time, and its delay is
+     read from these two times. */
+  await chat.evaluate(() => {
+    const c = document.querySelector('#log .changes-card');
+    const open = () => { const b = document.querySelector('.cx-diff-preview'); return !!b && !b.hidden && b.cxFor === c; };
+    window.cxEnter = 0;
+    window.cxEnterAt = null;
+    window.cxOpenAt = null;
+    window.cxOpenBefore = open();
+    c.addEventListener('mouseenter', () => { window.cxEnter += 1; if (window.cxEnterAt === null) window.cxEnterAt = performance.now(); });
+    new MutationObserver((_, watch) => { if (open()) { window.cxOpenAt = performance.now(); watch.disconnect(); } })
+      .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  });
   await hoverOn(chat, '#log .changes-card .cx-changes-hit');
-  await sleep(1300);
+  await until(() => chat.evaluate(() => (window.cxOpenAt !== null ? true : null)), 4000);
   const shown = await chat.evaluate(() => {
     const c = document.querySelector('#log .changes-card');
     const box = document.querySelector('.cx-diff-preview');
+    const after = window.cxOpenAt !== null && window.cxEnterAt !== null ? Math.round(window.cxOpenAt - window.cxEnterAt) : null;
     const r = (n) => { const b = n.getBoundingClientRect(); return { left: Math.round(b.left), top: Math.round(b.top), bottom: Math.round(b.bottom), width: Math.round(b.width), height: Math.round(b.height) }; };
     const probe = document.createElement('div');
     probe.style.background = 'var(--vscode-dropdown-background)';
     document.body.append(probe);
     const dropDown = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    return { entered: window.cxEnter, hovered: c.matches(':hover'), box: !!box, hidden: box ? box.hidden : null, card: r(c), at: box && !box.hidden ? r(box) : null,
+    return { entered: window.cxEnter, hovered: c.matches(':hover'), before: window.cxOpenBefore, after, box: !!box, hidden: box ? box.hidden : null, card: r(c), at: box && !box.hidden ? r(box) : null,
       radius: box ? getComputedStyle(box).borderTopLeftRadius : null, fill: box ? getComputedStyle(box).backgroundColor : null, dropDown,
       name: box ? [...box.querySelectorAll('.cx-diff-name')].map((n) => n.textContent.trim()) : null, label: box ? box.getAttribute('aria-label') : null,
       text: box ? (box.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 120) : null };
   });
-  check(!!shown.at && shown.name && shown.name.join() === 'budget.py' && Math.abs(shown.at.bottom - shown.card.top) <= 2 && Math.abs(shown.at.width - (shown.card.width - 64)) <= 2,
-    "after a second on the card's head its file's diff is over the page, right above the card and 64px narrower than it", shown);
+  check(!!shown.at && shown.name && shown.name.join() === 'budget.py' && Math.abs(shown.at.bottom - shown.card.top) <= 2 && Math.abs(shown.at.width - (shown.card.width - 64)) <= 2
+    && shown.before === false && shown.after !== null && shown.after >= 790,
+    "once the pointer has stayed 800 ms on the card's head, and not before, its file's diff is over the page, right above the card and 64px narrower than it", shown);
   check(!!shown.at && shown.radius === '12px' && shown.fill === shown.dropDown && /\+2/.test(shown.text || '') && /-0/.test(shown.text || '') && !/new file mode/.test(shown.text || ''),
     'the box is rounded 12px on the drop-downs\' colour, its file +2 -0, git\'s new file mode line not among its lines', shown);
   /* In the counts' place meanwhile, View changes and Codex's arrow up and out after it, 14px (lib/cx-icons.js). */
