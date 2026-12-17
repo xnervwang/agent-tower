@@ -23,11 +23,11 @@ const PLAN = '# Add `--version` flag to the `expenses` CLI and print the build d
 const KEPT = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.';
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']];
 
-/* In the page: the layout of the two plan rows, the ended one and the waiting one, at the log's width `w` (px, or 0 to
-   leave the log as it is). Each title line's left and top, the name's, the ending's box and the head's inner edges. */
+/* In the page: the layout of the two plan rows, the ended one and the waiting one, with the log `w` px wide, its sides
+   included as a view of that width has it (or 0 to leave the log as it is). Each title line's left and top, the name's, the ending's box and the head's inner edges. */
 function layout(w) {
   const log = document.getElementById('log');
-  if (w) { log.style.flex = 'none'; log.style.width = `${w}px`; } else { log.style.removeProperty('flex'); log.style.removeProperty('width'); }
+  if (w) { log.style.flex = 'none'; log.style.boxSizing = 'border-box'; log.style.width = `${w}px`; } else { for (const k of ['flex', 'box-sizing', 'width']) log.style.removeProperty(k); }
   const rows = [...document.querySelectorAll('#log .tool[data-tool="ExitPlanMode"]')];
   const read = (row) => {
     if (!row) return null;
