@@ -6378,6 +6378,73 @@ exports.handle = (method, p, fake) => {
       check(!!clicked, 'clicked, the tab comes to the front and its title loses the envelope', clicked || await cxTab(id));
     });
 
+    /* A chat tab VS Code did not bring back with its window, which Agent Tower opens again from its record of the
+       window's chat tabs (chat/src/host/tab-record.js, docs/chat.md "Chat tabs after you reopen a window"), opens behind
+       the tab in front as VS Code restores a tab behind another: its page not made, the envelope of a reply not looked
+       at yet after its title and its session list row unread, 10 and 20 seconds after the reload, until it is clicked.
+       VS Code is made to drop the tab as a window does whose extension host was gone when VS Code saved its tabs: the
+       tab is closed, and once the record has followed, the record is put back as it was. */
+    await step('cx-dropped-envelope', async () => {
+      await cxClear();
+      const name = 'Dropped and reopened';
+      const id = await cxStart(name);
+      if (!check(!!id, 'a Codex conversation is started in a tab and its turn ends', await cxConvs())) return;
+      await showSessions('agentTower.sessions');
+      const read = await cxRowWait(id, (r) => !r.unread && !r.envelope, 15000);
+      if (!check(!!read, 'set up: the conversation in front has its first reply read', await cxRow(id))) return;
+      if (!check(await cxBehind(id), 'set up: notes.txt opens in front of its tab, in its group', await cxTabs())) return;
+      await sleep(1000);
+      await cxSend(id, 'Say what you found');
+      const told = await until(async () => { const x = await cxTab(id); return x && x.label.endsWith(` ${COLOUR}`) ? x : null; }, 20000, 300);
+      if (!check(!!told && !told.active, 'set up: its reply in the tab behind notes.txt puts the envelope after the tab\'s title', told || await cxTab(id))) return;
+      if (!check(!!await cxRowWait(id, (r) => r.unread && r.envelope, 15000), 'set up: and its row in the session list has the envelope', await cxRow(id))) return;
+      const before = told.label;
+      /* So that the session list still lists the conversation after the reload: the stand-in app-server lists the
+         threads written to its file, this one with its latest reply now. */
+      writeThreads([COLOURED_THREAD, { thread: cxThread(id, name, Date.now()), turn: cxTurn(id, REPLIED, Date.now()) }]);
+      const records = () => {
+        const ws = path.join(profile.user, 'User', 'workspaceStorage');
+        return (fs.existsSync(ws) ? fs.readdirSync(ws) : []).map((d) => path.join(ws, d, 'xnervwang.agent-tower', 'chat-tabs.json')).filter((f) => fs.existsSync(f));
+      };
+      const holds = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')).tabs.some((t) => t.sessionId === id); } catch (_) { return false; } };
+      const file = await until(() => records().find(holds) || null, 10000, 300);
+      if (!check(!!file, 'set up: the record of the window\'s chat tabs lists the tab', records())) return;
+      const kept = fs.readFileSync(file, 'utf8');
+      const shut = await call(`const of = ${TAB_OF}; const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs)
+          .find((x) => x.input instanceof vscode.TabInputCustom && (x.input.uri.path.split("/")[1] === arg || of(x.input.uri) === arg));
+        return { found: !!t, closed: t ? await vscode.window.tabGroups.close(t, true) : false };`, id).catch((e) => ({ error: String((e && e.message) || e) }));
+      note(`cx-dropped-envelope: closing its tab: ${JSON.stringify(shut)}`);
+      /* Where the tab stays, with notes.txt in front of its group: closing the group's other editors closes it, as the
+         tab strip's Close Others does, without bringing it to the front. */
+      if (!await until(async () => (!(await cxTab(id)) ? true : null), 3000, 300)) {
+        await exec('workbench.action.closeOtherEditors').catch(() => {});
+        note('cx-dropped-envelope: the tab was still there; Close Others was run with notes.txt in front');
+      }
+      const left = await until(async () => (!holds(file) && !(await cxTab(id)) ? true : null), 10000, 300);
+      if (!check(!!left, 'set up: its tab closes and leaves the record of the window\'s chat tabs', { tabs: await cxTabs(), record: fs.readFileSync(file, 'utf8') })) return;
+      fs.writeFileSync(`${file}.tmp`, kept);
+      fs.renameSync(`${file}.tmp`, file);
+      await sleep(1000);
+      if (!check(holds(file), 'set up: the record is back as it was, with the tab VS Code will not bring back', fs.readFileSync(file, 'utf8'))) return;
+      await cxReload();
+      const pages = () => chatTest('return t.chatPages();').catch(() => []);
+      const labels = [];
+      for (const ms of [10000, 10000]) {
+        await sleep(ms);
+        labels.push(await cxTab(id));
+      }
+      check(labels.every((x) => !!x && x.label === before && !x.active), `after the reload Agent Tower opens the dropped tab again behind notes.txt, and not clicked it still says "${before}" with the envelope, 10 and 20 seconds on`, { before, after: labels, tabs: await cxTabs() });
+      check(!(await pages()).includes(id), 'and its page has not been made: the tab was not looked at', await pages());
+      /* The session list's page is a new one after the reload. */
+      await showSessions('agentTower.sessions');
+      const row = await cxRowWait(id, (r) => r.unread && r.envelope, 20000);
+      check(!!row, 'its row in the session list is still unread, with the envelope', await cxRow(id));
+      await look('cx-dropped-envelope', { expect: `The window after a reload: notes.txt in front in the editor area, and behind it a tab titled ${before}, with the envelope after its title, that Agent Tower opened again.` });
+      await page.locator('.tabs-container .tab', { hasText: name }).first().click();
+      const clicked = await until(async () => { const x = await cxTab(id); return x && x.active && !x.label.includes(COLOUR) && !x.label.includes(TEXT) ? x : null; }, 20000, 300);
+      check(!!clicked, 'clicked, the tab comes to the front and its title loses the envelope', clicked || await cxTab(id));
+    });
+
     /* A supervisor closes the tab of a Codex conversation it leads that VS Code brought back with the window and nobody
        has looked at since: the tab has no page, and the conversation host, restarted after the reload, has not opened
        the conversation. The tab closes and the supervisor is told so, whether the window that shows the supervisor
