@@ -107,9 +107,12 @@ async function run(t) {
       await page.locator(`${MENU} .action-label`, { hasText: item }).first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
       return page.locator(`${MENU} .actions-container > li`).evaluateAll(groupsOf);
     };
+    /* Closes the menu and waits until VS Code has taken away both the menu and the layer it lays over the window to catch
+       the pointer while a menu is open: a right click that lands on that layer only closes what is left of the menu. */
     const closeMenu = async () => {
       await page.keyboard.press('Escape');
-      await page.locator(MENU).first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+      await page.waitForFunction(() => ![...document.querySelectorAll('.context-view .monaco-menu, .context-view-block')].some((e) => e.getClientRects().length > 0),
+        null, { timeout: 5000 }).catch(() => {});
     };
 
     for (const [name, idOf] of THEMES) {
@@ -163,9 +166,27 @@ async function run(t) {
     const same = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
     check(Array.isArray(opened) && opened.length === 1 && opened[0].name === 'Claude Code' && same(opened[0].icon, logo) && fs.existsSync(logo),
       'Open Claude Code in Terminal opens one terminal named Claude Code whose icon is Claude Code\'s logo packed with the extension', { opened, logo });
+    const dyn = () => page.evaluate(() => [...document.styleSheets].flatMap((sh) => { try { return [...sh.cssRules]; } catch (_) { return []; } })
+      .map((r) => r.cssText).filter((t) => /terminal-uri-icon-/.test(t)).map((t) => t.slice(0, 260)));
+    const probe = async () => {
+      const out = { rulesFirst: await dyn() };
+      for (const [tag, opts] of [['shell, focus', { location: { viewColumn: -2, preserveFocus: false } }], ['program, focus', { shellPath: process.execPath, shellArgs: HOLD.args, location: { viewColumn: -2, preserveFocus: false } }],
+        ['program, beside', { shellPath: process.execPath, shellArgs: HOLD.args, location: { viewColumn: -2 } }]]) {
+        await call(`const t = vscode.window.createTerminal({ name: arg[0], iconPath: vscode.Uri.file(arg[1]), isTransient: true, ...arg[2] }); t.show(false);
+          (globalThis.__claudePageMenuTerminals = globalThis.__claudePageMenuTerminals || []).push(t); return true;`, [tag, logo, opts]);
+        await page.waitForTimeout(1500);
+        out[tag] = { tabs: await page.evaluate(terminalTabs), rules: await dyn() };
+      }
+      await call('await vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup"); return true;');
+      await page.waitForTimeout(800);
+      await call('await vscode.commands.executeCommand("workbench.action.focusSecondEditorGroup"); return true;');
+      await page.waitForTimeout(800);
+      out.afterFocus = { tabs: await page.evaluate(terminalTabs), rules: await dyn() };
+      return out;
+    };
     const icon = await until(async () => (await page.evaluate(terminalTabs)).find((x) => x.shown && /claude\.svg/.test(x.image)) || null, 15000, 200);
     check(!!icon && icon.uri && icon.width === '16px' && icon.size === '16px', 'the terminal\'s tab draws that logo 16px wide, as the tab of Claude Code\'s panel\'s terminal does',
-      icon || { tabs: await page.evaluate(terminalTabs), rules: await page.evaluate(iconRules) });
+      icon || { tabs: await page.evaluate(terminalTabs), rules: await page.evaluate(iconRules), probe: await probe() });
     await shot('claude-page-menu-04-terminal-icon', { features: ['claude-terminal-icon'], part: EDITOR,
       expect: 'An editor tab beside the chat tab, holding a terminal: its icon is Claude Code\'s orange logo, the same as on the chat tab, not VS Code\'s terminal icon (a prompt sign in a square).' });
   } finally {
