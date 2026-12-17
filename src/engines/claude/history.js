@@ -90,10 +90,12 @@
  * A subagent's records are in a transcript of its own, <session>/subagents/agent-<id>.jsonl, beside a .meta.json that
  * names the tool call that started it (toolUseId). Its steps follow that call as `subagent` events shaped as a running
  * conversation gives them (mapper.js), and the call's result ends it: done, failed, or stopped when its metadata says it
- * did not finish. A subagent started in the background (run_in_background) goes on after its call's result, which says
+ * did not finish, one done carrying its report as its result gives it (subagent-report.js callReport()). A subagent
+ * started in the background (run_in_background) goes on after its call's result, which says
  * it was launched: it ends with the notice of its task (<task-notification>, its record or, for one the program took up
  * while a turn ran and kept only as a queued_command attachment, that), done, failed or stopped as that says, its
- * `subagent` event carrying the report it handed back before, as the running conversation's does (mapper.js); one the
+ * `subagent` event carrying the report it handed back before, as the running conversation's does (mapper.js); a report
+ * handed back after its end is the summary of that end, which a replay gives at once. One the
  * transcript does not end is stopped at its end. Its events other than its steps carry, as a running conversation's do,
  * its transcript where the file is there, its model and its tokens: the count its end gave (its call's totalTokens, the
  * <subagent_tokens> of its task's notice), else what its own transcript's last model call used (subagent-data.js); and
@@ -126,6 +128,7 @@ const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRest
 const { splitEnd } = require('../../../chat/src/notices');
 const { ASK_TOOL, settledQuestion } = require('./question-answer');
 const { withEnding, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL } = require('./background');
+const { callReport, handedReport } = require('./subagent-report');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -754,6 +757,20 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
      subagents handed back, by their agent id. */
   const inBackground = new Map();
   const reports = new Map();
+  /* The end events of the subagents that ended, by the id of their call, and the calls of subagents by their agent id
+     as their call's result names it: a report one hands back after its end is that end's summary. */
+  const endsOf = new Map();
+  const callsByAgent = new Map();
+  /* A subagent's report handed back as a message, the record `rec`: kept for the end of its subagent to come, and the
+     summary of the end it had when it finished. */
+  const handed = (rec) => {
+    const { report, taskId, named } = handedReport(rec);
+    if (!report) return;
+    reports.set(taskId, report);
+    const id = [callsByAgent.get(taskId), callOf(taskId), named].find((x) => x && endsOf.has(x));
+    const end = id ? endsOf.get(id) : null;
+    if (end && end.status === 'done') end.summary = report;
+  };
   /* What each subagent's events carry, by the id of its call: { tokens, transcript, model, resolved, asked, startedAt }. */
   const subData = new Map();
   const dataOf = (id) => { if (!subData.has(id)) subData.set(id, { tokens: 0, transcript: '', model: '', resolved: '', asked: '', startedAt: 0 }); return subData.get(id); };
@@ -785,6 +802,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     const ev = { type: 'subagent', childId: toolId, title: known ? known.title : named[1], status, toolId, ...when(timeOf(r) || lastAt) };
     if (report) ev.summary = report;
     if (status === 'failed' && (report || summary)) ev.error = report || summary;
+    endsOf.set(toolId, ev);
     const tokens = Number(tagOf(text, 'subagent_tokens'));
     if (tokens > 0) dataOf(toolId).tokens = tokens;
     return ev;
@@ -968,8 +986,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         continue;
       }
       if (qo !== 'peer' && !agents) agents = await subagentsOf(file);
-      const said = q.origin && typeof q.origin === 'object' ? q.origin : {};
-      if (qo === 'subagent-report' && typeof said.handbackReportText === 'string' && said.handbackReportText.trim()) reports.set(String(said.senderTaskId || said.from || ''), said.handbackReportText);
+      if (qo === 'subagent-report') handed(q);
       const ev = syntheticMessage(q, qo, came, { title: titleOf, callOf, dir, peerOf });
       if (open && !(answered && !working)) { out.push(ev); continue; }
       end('endTurn', lastAt);
@@ -1031,8 +1048,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       if ((o === 'subagent-report' || o === 'subagent-message') && !agents) agents = await subagentsOf(file);
       if (typeof r.uuid === 'string' && r.uuid && heard.has(r.uuid)) continue;
       if (typeof r.uuid === 'string' && r.uuid) heard.add(r.uuid);
-      const handed = r.origin && typeof r.origin === 'object' ? r.origin : {};
-      if (o === 'subagent-report' && typeof handed.handbackReportText === 'string' && handed.handbackReportText.trim()) reports.set(String(handed.senderTaskId || handed.from || ''), handed.handbackReportText);
+      if (o === 'subagent-report') handed(r);
       if (o === 'task-notification') { const done = backgroundEnd(r); if (done) out.push(done); out.push(...noticedEnds(r)); }
       const ev = syntheticMessage(r, o, at, { title: titleOf, callOf, dir, peerOf });
       /* It goes into a turn still at work; else it waits for the model's answer to begin one. */
@@ -1171,9 +1187,19 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         if (c) {
           callsOpen.delete(id);
           if (single) await fromResult(id, r.toolUseResult);
+          const agentId = single && r.toolUseResult && typeof r.toolUseResult === 'object' && typeof r.toolUseResult.agentId === 'string' ? r.toolUseResult.agentId : '';
+          if (agentId) callsByAgent.set(agentId, id);
           const launched = single && r.toolUseResult && typeof r.toolUseResult === 'object' && (r.toolUseResult.status === 'async_launched' || r.toolUseResult.isAsync === true);
           if (launched && b.is_error !== true) inBackground.set(id, { title: c.title });
-          else out.push({ type: 'subagent', childId: id, title: c.title, status: b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done', toolId: id, ...when(at) });
+          else {
+            const status = b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done';
+            const done = { type: 'subagent', childId: id, title: c.title, status, toolId: id, ...when(at) };
+            /* One that finished ends with its report: the call's result, else a report it handed back as a message. */
+            const report = status === 'done' ? callReport(single ? r.toolUseResult : null, ev.content) || reports.get(agentId) || '' : '';
+            if (report) done.summary = report;
+            out.push(done);
+            endsOf.set(id, done);
+          }
         }
       }
     }
