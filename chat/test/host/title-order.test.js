@@ -45,13 +45,18 @@ const CODEX = { group: 'navigation', title: 'Open Codex Sidebar' };
 const CODEX_PLUS = { group: 'navigation', title: 'Codex Plus: New Codex Conversation in a Tab' };
 const GITLENS = { group: 'navigation@97', title: 'Open Changes with Previous Revision' };
 
-/* The buttons a proposed change's tab shows, in package.json. */
-const DIFF = pkg.contributes.menus['editor/title'].filter((m) => /^agentTower\.chat\.diff/.test(m.command))
-  .map((m) => ({ group: m.group, title: pkg.contributes.commands.find((c) => c.command === m.command).title }));
+/* The buttons a proposed change's tab shows, in package.json: a Codex request's three, or an OpenCode request's. */
+const button = (id) => {
+  const m = pkg.contributes.menus['editor/title'].find((x) => x.command === id);
+  return { group: m.group, title: pkg.contributes.commands.find((c) => c.command === id).title };
+};
+const DIFFS = [['diffAllowOnce', 'diffAllowInProject', 'diffDeny'], ['diffYes', 'diffYesAlways', 'diffNo']]
+  .map((ids) => ids.map((id) => button(`agentTower.chat.${id}`)));
 
 test('the button is in the navigation group, with an order between none and 1', () => {
   assert.equal(ours().group, 'navigation@0.5');
-  assert.deepEqual(DIFF.map((d) => d.group), ['navigation@1', 'navigation@2', 'navigation@3']);
+  for (const DIFF of DIFFS) assert.deepEqual(DIFF.map((d) => d.group), ['navigation@1', 'navigation@2', 'navigation@3']);
+  assert.equal(pkg.contributes.menus['editor/title'].filter((m) => /^agentTower\.chat\.diff/.test(m.command)).length, 6, 'no other');
 });
 
 test('it sorts right after the Claude Code and Codex buttons, before buttons that set a sort order', () => {
@@ -60,6 +65,8 @@ test('it sorts right after the Claude Code and Codex buttons, before buttons tha
     const sorted = [GITLENS, me, codex, CLAUDE].sort(compare);
     assert.deepEqual(sorted.map((e) => e.title), [CLAUDE.title, codex.title, me.title, GITLENS.title], codex.title);
   }
-  const onDiff = [...DIFF, ours(), CLAUDE].sort(compare).map((e) => e.title);
-  assert.deepEqual(onDiff, [CLAUDE.title, ours().title, ...DIFF.map((d) => d.title)], "and before a proposed change's own buttons");
+  for (const DIFF of DIFFS) {
+    const onDiff = [...DIFF, ours(), CLAUDE].sort(compare).map((e) => e.title);
+    assert.deepEqual(onDiff, [CLAUDE.title, ours().title, ...DIFF.map((d) => d.title)], "and before a proposed change's own buttons");
+  }
 });
