@@ -4956,6 +4956,10 @@ async function main() {
     /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
        turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
     if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The header of a Claude Code conversation in the secondary side bar as the Claude Code panel's new look draws it
+       there: the title and Bookmarks alone, 28px high with no hairline, not drawn before a title; the title renamed in
+       its box, in Dark 2026 and Light 2026, on the stand-in claude program (lib/claude-side-head.js). */
+    if (!real && step('claude-side-head')) await require('./lib/claude-side-head').run({ page, call, ext, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
