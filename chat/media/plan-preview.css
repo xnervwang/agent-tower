@@ -286,3 +286,26 @@ body.plan-preview[data-look].vscode-high-contrast #content :not(pre) > code {
   color: var(--vscode-textPreformat-foreground, var(--vscode-editor-foreground));
   background: var(--vscode-textPreformat-background, rgba(127, 127, 127, 0.15));
 }
+/* Lists 1.7em in, their items 0.3em apart and a list inside an item 0.3em under its words, an item that holds
+   paragraphs 0.7em under the one before, a third level marked with a dash, as the panel's preview spaces them. */
+body.plan-preview[data-look] #content :is(ul, ol) {
+  padding-left: 1.7em;
+}
+body.plan-preview[data-look] #content li {
+  margin: 0;
+}
+body.plan-preview[data-look] #content :is(li + li, li > ul, li > ol) {
+  margin-top: 0.3em;
+}
+body.plan-preview[data-look] #content li > p:first-child {
+  margin-top: 0;
+}
+body.plan-preview[data-look] #content li:has(> p) + li {
+  margin-top: 0.7em;
+}
+body.plan-preview[data-look] #content li li ul {
+  list-style-type: "\2013\2002";
+}
+body.plan-preview[data-look] #content li::marker {
+  font-variant-numeric: tabular-nums;
+}

@@ -181,3 +181,16 @@ test("the new look's plan tab is in VS Code's markdown font, not the chat's", ()
   assert.equal(of(rulesOf(read('chat.css')), 'body')['font-family'], 'var(--at-page-font)', 'the body takes its font from that variable');
   assert.ok(compare(specificity('body.plan-preview[data-look]'), specificity('body:not([data-agent="Codex"])')) > 0, "over the chat's font a non-Codex page takes");
 });
+
+test("the new look's plan tab spaces its lists as the panel's preview: 1.7em in, items 0.3em apart", () => {
+  const rules = rulesOf(read('plan-preview.css'));
+  const at = (sel) => of(rules, `body.plan-preview[data-look] #content ${sel}`);
+  assert.equal(at(':is(ul, ol)')['padding-left'], '1.7em', '23.8px at the plan\'s 14px');
+  assert.equal(at('li').margin, '0');
+  assert.equal(at(':is(li + li, li > ul, li > ol)')['margin-top'], '0.3em');
+  assert.equal(at('li:has(> p) + li')['margin-top'], '0.7em');
+  assert.equal(at('li li ul')['list-style-type'], '"\\2013\\2002"', 'a third level marked with a dash');
+  /* Over the blocks' 0.7em of the first round and chat.css's list rules. */
+  assert.ok(compare(specificity('body.plan-preview[data-look] #content :is(li + li, li > ul, li > ol)'), specificity('body.plan-preview[data-look] #content :is(p, ul, ol, blockquote)')) > 0);
+  assert.ok(compare(specificity('body.plan-preview[data-look] #content :is(ul, ol)'), specificity('.md ul')) > 0);
+});

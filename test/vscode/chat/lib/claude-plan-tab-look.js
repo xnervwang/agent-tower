@@ -11,7 +11,8 @@
  * with only a hairline under
  * it, its hint on the same line in the quiet ink at 12/13 of the chat's size; the headings at weight 600, the first 1.6
  * and the second 1.3 of the plan's size; inline code at 0.9 of it with 1px over and under, 4px at the sides and 4px
- * corners on the control fill, a high contrast theme keeping its own pair of colours; and the whole of a plan taller
+ * corners on the control fill, a high contrast theme keeping its own pair of colours; lists 1.7em in with their items
+ * and a list inside an item 0.3em apart; and the whole of a plan taller
  * than the plan card's 360px in the tab, its last step in view at the end of the page. In Dark Modern, Light Modern and
  * Default High Contrast. Each colour is the one the tab's own variable resolves to, compared a channel off by one at
  * most; each length within half a pixel. The step gives the page a plan request as the plan preview step does
@@ -60,6 +61,13 @@ function readTab(last) {
   const fs = parseFloat(bs.fontSize);
   const fontOf = (value) => { const p = document.createElement('span'); p.style.fontFamily = value; body.append(p); const f = getComputedStyle(p).fontFamily; p.remove(); return f; };
   return {
+    lists: (() => {
+      const ol = content.querySelector(':scope > ol'), ul = content.querySelector(':scope > ul');
+      const nested = ol && ol.querySelector('li > ul');
+      const top = (e) => (e ? parseFloat(getComputedStyle(e).marginTop) : NaN);
+      return { olPad: ol ? parseFloat(getComputedStyle(ol).paddingLeft) : NaN, ulPad: ul ? parseFloat(getComputedStyle(ul).paddingLeft) : NaN,
+        first: top(ol && ol.children[0]), second: top(ol && ol.children[1]), nested: top(nested), nestedSecond: top(nested && nested.children[1]), looseSecond: top(ul && ul.children[1]) };
+    })(),
     font: bs.fontFamily, wantFont: fontOf('var(--vscode-markdown-font-family, var(--vscode-font-family))'),
     look: body.dataset.look || '', vw: document.documentElement.clientWidth, size: fs, line: parseFloat(bs.lineHeight),
     chat: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vscode-chat-font-size')) || 13,
@@ -112,6 +120,10 @@ async function run(t) {
       const hc = name === 'high contrast';
       check(x.look === 'new', `the tab of a Claude Code page is marked for the new look (${name})`, x.look);
       check(!!x.font && x.font === x.wantFont, `the plan is in VS Code's markdown font, not the chat's (${name})`, { font: x.font, want: x.wantFont });
+      const L = x.lists;
+      check(near(L.olPad, x.size * 1.7) && near(L.ulPad, x.size * 1.7), `lists are 1.7em in (${name})`, L);
+      check(near(L.first, 0) && near(L.second, x.size * 0.3) && near(L.nested, x.size * 0.3) && near(L.nestedSecond, x.size * 0.3) && near(L.looseSecond, x.size * 0.3),
+        `list items are 0.3em apart and a list inside an item 0.3em under its words (${name})`, L);
       check(near(x.size, x.chat + 1) && near(x.line, x.size * 1.6), `the plan is 1px over the chat's size on lines 1.6 high (${name})`, { size: x.size, line: x.line, chat: x.chat });
       const side = Math.min(28, Math.max(16, x.vw * 0.04));
       check(near(x.pad[0], side) && near(x.pad[1], side) && near(x.pad[2], 72), `the column is 4% of the tab in from each side, 72px over its end (${name})`, { pad: x.pad, side, vw: x.vw });
