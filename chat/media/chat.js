@@ -7502,8 +7502,9 @@
         entry.madeBox.classList.toggle('viewed', !!viewed && made === viewed);
         entry.madeBox.hidden = !made && !failed;
         /* On a Claude Code or OpenCode page a shell command of one row has its output follow it with no line between
-           them, but not a call auto mode refused, whose row says why (claude-shell-box.js, claude-row-look.css). */
-        if (AGENT !== 'Codex' && window.ClaudeShellBox) entry.inBox.classList.toggle('one-row', ccShell && !blocked && window.ClaudeShellBox.oneRow(shownInput(entry, item.input)));
+           them, but not a call auto mode refused, whose row says why, nor on a Claude Code page one a hook, a rule or
+           Don't ask mode refused (`refusedBy`), whose row says why too (claude-shell-box.js, claude-row-look.css). */
+        if (AGENT !== 'Codex' && window.ClaudeShellBox) entry.inBox.classList.toggle('one-row', ccShell && !blocked && !(AGENT === 'Claude Code' && window.ClaudeShellBox.refused(item)) && window.ClaudeShellBox.oneRow(shownInput(entry, item.input)));
         /* A shell command without a line break marks the rows it wraps onto with an arrow (claude-call-marks.css). */
         if (AGENT !== 'Codex') entry.inBox.classList.toggle('one-line', ccShell && !String(shownInput(entry, item.input) || '').trimEnd().includes('\n'));
         if (AGENT === 'Claude Code' && window.ClaudeLiveBox) window.ClaudeLiveBox.paint(entry, item, ccShell, (m) => api.postMessage(m), scheduleEnd);
@@ -11321,8 +11322,9 @@
     keep({ foldedRequests: foldedAsks });
   }
   /* A denial carries what the request's deny box holds, when the box is shown, except with `opts.withoutWords` (Esc on
-     Claude Code's card, whose words go to the message box); the plan's comments go either way. The box gives up the
-     focus first, so that the message box can take it back. */
+     Claude Code's card, whose words go to the message box); the plan's comments go either way. `opts.byEscape` says,
+     on a Claude Code page, that the user declined with Esc, as Claude Code's card tells its program. The box gives up
+     the focus first, so that the message box can take it back. */
   function answer(entry, decision, opts) {
     if (entry.approvalCard) { answerApproval(entry, decision); return; }
     entry.sent = true;
@@ -11338,7 +11340,9 @@
     /* An allow of a Claude Code command the user changed on the card runs it as changed (window.ClaudeCommandEdit). */
     const command = decision !== 'deny' && CE ? CE.changedOf(entry.item.requestId, entry.item.request || {}) : null;
     if (CE) CE.settle(entry);
-    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}), ...(place ? { destination: place } : {}), ...(command !== null ? { command } : {}), ...(read ? { readToEnd: true } : {}) });
+    const esc = decision === 'deny' && !!opts && opts.byEscape === true && !!RC && NEW_LOOK;
+    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}), ...(place ? { destination: place } : {}), ...(command !== null ? { command } : {}), ...(read ? { readToEnd: true } : {}),
+      ...(esc ? { byEscape: true } : {}) });
     noteAsks();
   }
   /* The numbers of a Claude Code command card's answers once the user changed the command (CE.answerKeys): its second
@@ -11386,7 +11390,7 @@
     input.dispatchEvent(new Event('input'));
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
-    answer(entry, 'deny', { withoutWords: true });
+    answer(entry, 'deny', { withoutWords: true, byEscape: true });
     return true;
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
@@ -11445,7 +11449,7 @@
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
       else if (act === 'abort') { e.preventDefault(); stopTurn(); }
-      else if (act === 'deny') { e.preventDefault(); answer(waiting, 'deny'); }
+      else if (act === 'deny') { e.preventDefault(); answer(waiting, 'deny', { byEscape: true }); }
       else if (act === 'cancelAsk') { e.preventDefault(); answerAsk(asked, false); }
       return;
     }

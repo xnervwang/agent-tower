@@ -370,6 +370,8 @@ const NEEDS = {
   'claude-open-read-lines': [],
   'claude-plan-states': [],
   'claude-sent-fork': [],
+  'claude-declined-again': [],
+  'claude-refusal-line': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
