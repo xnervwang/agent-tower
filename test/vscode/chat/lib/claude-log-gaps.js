@@ -22,7 +22,8 @@
  *   a failed reply           9.5px under your message; Try again at 12/13 of the chat's size, no room over and under its
  *                            words, on the secondary button's ground in Light 2026, rgb(234, 234, 234)
  *   a finished compaction    6.5px under your message
- *   a hook's block           5px over its title, the warning sign centred on the title's line
+ *   a hook's block           14.5px under your message, 5px over its title and under its last line, its lines 20px in,
+ *                            the warning sign 15px wide, 1px out to the left, centred on the title's line
  *   the worktree bar         a card 16px in from each side, 36px high, 1px edge, 12px corners on the page's ground,
  *                            Open a button 24px high with 6px corners on the controls' faint fill
  *                            at weight 500, the tree's name in code type
@@ -57,6 +58,7 @@ function lgBuild() {
     mk('<div class="notice level-error turn-error tl lg-probe lg-err"><span class="meta"></span><span class="error-words"><span class="error-head">API Error:</span> Connection refused</span><div class="error-ways"><button type="button" class="error-way">Try again</button></div></div>'),
     user('before the compaction'),
     mk('<div class="compaction status-completed lg-probe lg-cmp"><div class="compaction-line"><span class="compaction-label">Compacted · manual</span></div></div>'),
+    user('before the hook'),
     mk('<div class="notice level-warning prompt-blocked lg-probe lg-hook"><div class="blocked-head"><i class="codicon codicon-warning" aria-hidden="true"></i><span class="blocked-words"><span class="blocked-title">A hook blocked the prompt:</span> <span class="blocked-reason">not allowed here</span></span></div><div class="blocked-source">UserPromptSubmit</div></div>'),
   ];
   for (const r of rows) log.insertBefore(r, status && status.parentElement === log ? status : null);
@@ -119,7 +121,11 @@ function lgRead() {
     err: err ? { marginTop: cs(err).marginTop, fontSize: cs(way).fontSize, wantSize: probe('font-size', 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)'),
       padding: cs(way).padding, bg: cs(way).backgroundColor, secondary: probe('background-color', 'var(--vscode-button-secondaryBackground)'), height: box(way).height } : null,
     cmp: cs(q('#log .lg-cmp')) && cs(q('#log .lg-cmp')).marginTop,
-    hook: hook ? { padTop: cs(hook).paddingTop, title: title ? title.getBoundingClientRect().top - hook.getBoundingClientRect().top : null,
+    hook: hook ? { padTop: cs(hook).paddingTop, padBottom: cs(hook).paddingBottom, title: title ? title.getBoundingClientRect().top - hook.getBoundingClientRect().top : null,
+      underUser: hook.previousElementSibling && hook.previousElementSibling.matches('.msg.user') ? hook.getBoundingClientRect().top - hook.previousElementSibling.querySelector('.user-box').getBoundingClientRect().bottom : null,
+      titleIn: title ? title.getBoundingClientRect().left - hook.getBoundingClientRect().left : null,
+      sourceIn: hook.querySelector('.blocked-source') ? hook.querySelector('.blocked-source').getBoundingClientRect().left - hook.getBoundingClientRect().left : null,
+      signIn: sign ? sign.getBoundingClientRect().left - hook.getBoundingClientRect().left : null, signWidth: sign ? sign.getBoundingClientRect().width : null,
       signMid: sign ? (sign.getBoundingClientRect().top + sign.getBoundingClientRect().bottom) / 2 : null,
       titleMid: titleLine ? (titleLine.top + titleLine.bottom) / 2 : null } : null,
     bar: bar && !bar.hidden ? { box: box(bar), parent: box(barParent), radius: cs(bar).borderTopLeftRadius, edge: cs(bar).borderTopWidth,
@@ -356,6 +362,8 @@ async function run(t) {
       const k = r.hook;
       if (check(!!k, `${tag}: the hook's block is in the log`, r)) {
         check(k.padTop === '5px' && near(k.signMid, k.titleMid), `${tag}: the block has 5px over its title, the warning sign centred on the title's line (${k.signMid}, ${k.titleMid})`, k);
+        check(k.padBottom === '5px' && near(k.underUser, 14.5) && near(k.titleIn, 20) && near(k.sourceIn, 20) && near(k.signIn, -1) && near(k.signWidth, 15),
+          `${tag}: the block stands 14.5px under your message with 5px under its lines, its title and the hook's name 20px in, the sign 15px wide 1px out to the left, as the panel's (${[k.underUser, k.padBottom, k.titleIn, k.sourceIn, k.signIn, k.signWidth].join(', ')})`, k);
       }
       // LG8. The worktree bar.
       const b = r.bar;
@@ -375,7 +383,7 @@ async function run(t) {
           `${tag}: the sign is the panel's branch drawing in the quiet ink, not the codicon glyph (${g && [g.color, g.fill, g.glyph].join(', ')})`, g);
       }
       const look = { features: ['claude-log-gaps'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in ${name}: at the top, under the page's header, a rounded card with an edge reading "In worktree feature-tree" after a grey branch sign of three small rings joined by a line, and a bordered Open button at its right, 16px in from both sides of the page. In the log, after READY and two grey lines "Copied to clipboard (5 characters, 1 line)", each with a short dash before it and no time: your message, two wavy lines "Switched to Sonnet 5.5 …" one right under the other; your message, a call box saying Started in the background with little room under it, a second call box; your message, a red "API Error: Connection refused" with a small Try again button${tag === 'light' ? ' on a light grey ground' : ''}; your message, a wavy line "Compacted · manual"; a warning sign on the same line as "A hook blocked the prompt:" with "not allowed here" under it. No row overlaps another, no box runs past the page's edge.` };
+        expect: `A Claude Code chat tab in ${name}: at the top, under the page's header, a rounded card with an edge reading "In worktree feature-tree" after a grey branch sign of three small rings joined by a line, and a bordered Open button at its right, 16px in from both sides of the page. In the log, after READY and two grey lines "Copied to clipboard (5 characters, 1 line)", each with a short dash before it and no time: your message, two wavy lines "Switched to Sonnet 5.5 …" one right under the other; your message, a call box saying Started in the background with little room under it, a second call box; your message, a red "API Error: Connection refused" with a small Try again button${tag === 'light' ? ' on a light grey ground' : ''}; your message, a wavy line "Compacted · manual"; your message, a warning sign on the same line as "A hook blocked the prompt:" with "not allowed here" under it. No row overlaps another, no box runs past the page's edge.` };
       if (tag === 'dark') await shot('claude-log-gaps-01-dark', look);
       else await shot('claude-log-gaps-02-light', look);
       await c.f.evaluate(lgClear);

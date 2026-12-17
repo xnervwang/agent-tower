@@ -40,13 +40,26 @@ body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way:hover {
   background: var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover));
 }
 
-/* A message a hook blocked: its title 7px under the block's top, the warning sign centred on the title's line. */
+/* A message a hook blocked: 14.5px under your message, 5px of room over and under its lines, its title 7px under the
+   block's top and its lines 20px in; the warning sign 15px wide, 1px out to the left of the block, centred on the
+   title's line. */
 body:not([data-agent="Codex"]) .notice.prompt-blocked {
   padding-top: 5px;
+  padding-bottom: 5px;
+}
+body:not([data-agent="Codex"]) #log > .msg.user + .notice.prompt-blocked {
+  margin-top: 6.5px;
 }
 body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon {
   align-self: flex-start;
-  margin-top: calc((var(--vscode-chat-font-size, 13px) * 1.5 - 16px) / 2);
+  width: 15px;
+  height: 15px;
+  margin-left: -1px;
+  font-size: 15px;
+  margin-top: calc((var(--vscode-chat-font-size, 13px) * 1.5 - 15px) / 2);
+}
+body:not([data-agent="Codex"]) .notice.prompt-blocked .blocked-source {
+  margin-left: 20px;
 }
 
 /* The bar of a conversation in another working tree, as the panel's new look draws its banner: a card 16px in from
