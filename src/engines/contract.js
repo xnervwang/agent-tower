@@ -202,11 +202,11 @@
  *                              Promise of [{ sessionId, outcome: 'done' | 'skipped' | 'failed', reason }], 'skipped' for
  *                              a conversation Codex keeps no receipt for
  *   importSessions({ folders })   optional (Codex; Claude Code, among its remoteCalls): Promise of { archived, groups,
- *                              pinned, colors } for the session list's one-time import (docs/protocol.md importSessions),
- *                              for the conversations of `folders`: from Codex's archive, sections and Pinned section, or
- *                              null when Codex cannot list them yet; from Claude Code's archive and groups and Claude Code
- *                              Plus's pins and title colours (src/engines/claude/earlier-lists.js), or null when they
- *                              cannot be read yet
+ *                              pinned, colors, unread } for the session list's one-time import (docs/protocol.md
+ *                              importSessions), for the conversations of `folders`: from Codex's archive, sections and
+ *                              Pinned section, or null when Codex cannot list them yet; from Claude Code's archive,
+ *                              groups (each with whether it is folded) and unread marks and Claude Code Plus's pins and
+ *                              title colours (src/engines/claude/earlier-lists.js), or null when they cannot be read yet
  *   unarchive(id)              optional (Codex): Promise; takes the conversation out of Codex's archive. session() and
  *                              renameSession() do so themselves for one in it.
  *   describeDeletion(ids, { planDir })   optional (Codex): Promise of [{ sessionId, what }], what deleting each removes,
