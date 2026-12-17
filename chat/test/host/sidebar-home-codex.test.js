@@ -111,7 +111,8 @@ test('Files and folders opens VS Code\'s dialog and the files come back to the p
   h.say({ type: 'homeSettings', id: 'other' });
   h.say({ type: 'homeLearn' });
   await settle();
-  assert.deepEqual(h.executed, [['agentTower.chat.openCodexSettings'], ['workbench.action.openGlobalKeybindings', 'agentTower']]);
+  /* The view's context keys (setContext) aside, which it sets as it is shown and as its page takes the focus. */
+  assert.deepEqual(h.executed.filter((a) => a[0] !== 'setContext'), [['agentTower.chat.openCodexSettings'], ['workbench.action.openGlobalKeybindings', 'agentTower']]);
   assert.deepEqual(h.opened, ['Add', 'https://developers.openai.com/codex/concepts/sandboxing']);
   h.s.dispose();
 });

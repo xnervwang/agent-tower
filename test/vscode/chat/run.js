@@ -4785,6 +4785,10 @@ async function main() {
        lines, every line hung 2 columns past its indent, as the Claude Code panel's new look draws them, in a dark, a light
        and a high contrast theme, on the stand-in claude program (lib/claude-card-long-lines.js). */
     if (!real && step('claude-card-long-lines')) await require('./lib/claude-card-long-lines').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code page's command menu and Slash commands dialog without the program's built-in "__" commands, Up in
+       the empty box with the caret at the end of the message brought back, and Ctrl+N in the side bar's page starting a
+       new conversation there while a chat tab's opens a tab, on the stand-in claude program (lib/claude-h3-composer.js). */
+    if (!real && step('claude-h3-composer')) await require('./lib/claude-h3-composer').run({ page, call, ext, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

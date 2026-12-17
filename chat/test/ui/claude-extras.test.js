@@ -139,7 +139,8 @@ test('its words are Claude Code\'s panel\'s', () => {
   assert.equal(X.cacheHint(cold), 'Your next message can be slower and cost more (about 22k tokens).');
   assert.equal(X.cacheHint(X.cacheWindow({ anchorAt: 0, ttl: '5m' }, 9 * 60000)), 'Your next message can be slower and cost more.');
   const warm = X.cacheWindow(r, 60000);
-  assert.equal(X.cacheTip(warm), 'Prompt cache warm, about 4 min left.');
+  assert.equal(X.cacheTip(warm), 'Prompt cache expires in about 4 min.');
+  assert.equal(X.cacheHint(warm), 'After that, your next message can be slower and cost more.');
   assert.equal(X.cacheTimeLeft(warm), 'Prompt cache expires in about 4 min.');
   assert.equal(X.cacheTimeLeft(cold), '');
   assert.equal(X.cacheTip(X.cacheWindow({ ...r, compactedAt: 1 }, 2)), 'This session was compacted, so your next message can be slower.');
@@ -188,6 +189,37 @@ test('a record that comes with the page, before any reply here, leaves the clock
   assert.equal(p.modelBtn.title, 'Model: opus');
   p.cl.onMessage({ type: 'claudeCache', record });
   assert.equal(clock.hidden, false, 'after a reply');
+});
+
+test('a change of model, effort or thinking, or a model picked, leaves the warm clock and the pill\'s line out until a call made after it, as the Claude Code panel holds its cache in doubt; a cold clock stays', () => {
+  let now = 60000;
+  const p = page({ now: () => now });
+  const clock = byClass(p.tools, 'cl-cache');
+  p.cl.paintModel({ key: 'opus\nmedium\n', picked: false });
+  p.cl.onMessage({ type: 'claudeCache', record: { messageId: 'm1', anchorAt: 0, ttl: '5m', ttlMs: 300000 } });
+  assert.equal(clock.hidden, false);
+  assert.equal(clock.getAttribute('aria-label'), 'Prompt cache expires in about 4 min. After that, your next message can be slower and cost more.');
+  p.cl.paintModel({ key: 'opus\nmedium\n', picked: false });
+  assert.equal(clock.hidden, false, 'the same settings painted again');
+  p.cl.paintModel({ key: 'opus\nhigh\n', picked: false });
+  assert.equal(clock.hidden, true, 'effort changed');
+  assert.equal(p.modelBtn.title, 'Model: opus');
+  p.cl.paintModel(null);
+  assert.equal(clock.hidden, true, 'the models loading change nothing');
+  now = 80000;
+  p.cl.onMessage({ type: 'claudeCache', record: { messageId: 'm1', anchorAt: 0, ttl: '5m', ttlMs: 300000 } });
+  assert.equal(clock.hidden, true, 'a record of the call before the change');
+  p.cl.onMessage({ type: 'claudeCache', record: { messageId: 'm2', anchorAt: 70000, ttl: '5m', ttlMs: 300000 } });
+  assert.equal(clock.hidden, false, 'a call requested after the change');
+  assert.equal(p.modelBtn.title, 'Model: opus\nPrompt cache expires in about 5 min.');
+  p.cl.paintModel({ key: 'opus\nhigh\n', picked: true });
+  assert.equal(clock.hidden, true, 'a model picked since the newest reply');
+  p.cl.paintModel({ key: 'opus\nhigh\n', picked: false });
+  assert.equal(clock.hidden, false, 'a reply since');
+  now = 70000 + 9 * 60000;
+  p.cl.paintModel({ key: 'sonnet\nhigh\n', picked: true });
+  assert.equal(clock.hidden, false);
+  assert.equal(clock.dataset.cacheWindow, 'cold', 'cold, the clock shows in doubt too');
 });
 
 test('before chat.js has written the model pill\'s tooltip, the cache\'s line is still added once', () => {
@@ -676,7 +708,7 @@ test('chat.js makes the part for a Claude Code page only and hands it its messag
   assert.match(PAGE, /if \(CL && CL\.handles\(m\.type\)\) \{ CL\.onMessage\(m\); return; \}/);
   assert.match(PAGE, /case 'dialog':\n        if \(CL\) \{ CL\.createDialog\(entry\); break; \}/);
   assert.match(PAGE, /case 'dialog':\n        if \(CL\) CL\.fillDialog\(entry, item\);/);
-  assert.match(PAGE, /if \(CL\) \{ modelSel\.dataset\.tip = loading \? modelSel\.title : 'Switch model or effort'; CL\.paintModel\(\); \}/,
+  assert.match(PAGE, /if \(CL\) \{\n\s+modelSel\.dataset\.tip = loading \? modelSel\.title : 'Switch model or effort';[\s\S]{0,400}?CL\.paintModel\(loading \? null : \{ key: /,
     'the pill says what it does, as the Claude Code panel\'s does');
   assert.match(PAGE, /e\.item\.kind === 'dialog'\) && !e\.item\.decision && !e\.sent\) asksWaiting\+\+/, 'a card waiting counts as a request waiting');
   assert.ok(pageAt('claude-extras.js') > 0 && pageAt('claude-extras.js') < pageAt('chat.js'), 'loaded before chat.js');
