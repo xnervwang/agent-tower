@@ -541,7 +541,7 @@ const scanner = () => shared || (shared = createScanner());
 
 /* ---------- workers by their session ids, off Linux ---------- */
 
-/* ps -o lstart in the C locale and UTC, the form a start time may be kept in on macOS: "Sun Dec 13 21:25:44 2026". */
+/* ps -o lstart in the C locale, the form Claude Code keeps a start time in on macOS: "Sun Dec 13 21:25:44 2026". */
 const LSTART = /^\s*[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})\s+(\d{4})\s*$/;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const START_SLACK_S = 2;
@@ -550,8 +550,9 @@ const CREATED_AFTER_MS = 60000;
 
 /*
  * Whether `now`, a start time processes.js startOf() read, and `kept`, a session record's procStart, are those of the
- * same process: processes.js sameStart(), which also reads a `kept` in ps's lstart form on macOS. true, false, or null
- * when it cannot be told.
+ * same process: processes.js sameStart(), which also reads a `kept` in ps's lstart form on macOS. Claude Code writes
+ * that form in its own time zone, which is this machine's unless TZ set another, so it is read in this machine's time
+ * zone and in UTC. true, false, or null when it cannot be told.
  */
 function startsMatch(now, kept, platform = process.platform) {
   const same = sameStart(now, kept, platform);
@@ -560,7 +561,9 @@ function startsMatch(now, kept, platform = process.platform) {
   const month = m ? MONTHS.indexOf(m[1].toLowerCase()) : -1;
   const a = Number(now);
   if (month < 0 || !Number.isFinite(a) || !String(now).trim()) return null;
-  return Math.abs(a - Date.UTC(Number(m[6]), month, Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])) / 1000) <= START_SLACK_S;
+  const [year, day, hour, minute, second] = [m[6], m[2], m[3], m[4], m[5]].map(Number);
+  const near = (ms) => Math.abs(a - ms / 1000) <= START_SLACK_S;
+  return near(new Date(year, month, day, hour, minute, second).getTime()) || near(Date.UTC(year, month, day, hour, minute, second));
 }
 
 const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
