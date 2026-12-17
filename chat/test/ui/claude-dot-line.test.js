@@ -53,6 +53,13 @@ test('a Claude Code call\'s and answered question\'s dot is on the middle of the
   assert.equal(of(RULES, `${CLAUDE}::before`).top, 'calc(5px + .5lh - 3.5px)', 'half the line\'s height under the row\'s top padding, less half the dot');
   assert.equal(px(of(RULES, 'body .tl').padding.split(' ')[0]), 5, 'which is the row\'s top padding');
   assert.equal(of(RULES, `${CLAUDE}::after`)['--dot-mid'], 'calc(5px + .5lh)', 'the line goes from that middle, by the rules every page\'s line has');
+  const mid = of(RULES, `${CLAUDE}[data-steps="mid"]::after`);
+  const low = of(RULES, `${CLAUDE}[data-steps="mid"] > .meta::after`);
+  assert.deepEqual({ top: mid.top, bottom: mid.bottom, height: mid.height, background: mid.background },
+    { top: '0', bottom: 'auto', height: 'calc(var(--dot-mid) - 7px)', background: 'var(--line)' }, 'on a step between two others down to 7px over the dot, with no gradient');
+  assert.deepEqual({ content: low.content, position: low.position, left: low.left, top: low.top, bottom: low.bottom, width: low.width, background: low.background },
+    { content: "''", position: 'absolute', left: '6px', top: 'calc(5px + .5lh + 7px)', bottom: '0', width: '1px', background: 'var(--line)' }, 'and on from 7px under it, drawn by the time line\'s box');
+  assert.ok(compare(specificity(`${CLAUDE}[data-steps="mid"]::after`), specificity('body .tl[data-steps="mid"]::after')) > 0, 'over every page\'s gradient');
   assert.ok(compare(specificity(`${CLAUDE}::before`), specificity('body .tl::before')) > 0, 'and wins over every page\'s dot');
   assert.ok(compare(specificity(`${CLAUDE}::after`), specificity('body .tl::after')) > 0, 'and over every page\'s line');
   for (const sel of [...setting([...RULES, ...SCOPED], 'anchor-scope', ANCHOR), ...setting([...RULES, ...SCOPED], 'top', ANCHOR)]) {
@@ -91,7 +98,7 @@ test('the line down the rows stays 7px clear of the dot\'s middle, on a step bet
   /* The time line's box is the row's child and puts nothing in the way: its part is placed in the row as the line is. */
   assert.equal(of(RULES, '.tl').position, 'relative', 'the row is the box the line is placed in');
   for (const r of RULES.filter((x) => /\.meta$/.test(x.selector) && 'position' in x.decl)) assert.fail(`${r.selector} places the time line's box`);
-  assert.deepEqual(RULES.filter((r) => /\.meta::(before|after)$/.test(r.selector)).map((r) => r.selector), [`${ROW}[data-steps="mid"] > .meta::after`], 'nothing else draws there');
+  assert.deepEqual(RULES.filter((r) => /\.meta::(before|after)$/.test(r.selector)).map((r) => r.selector), [`${CLAUDE}[data-steps="mid"] > .meta::after`, `${ROW}[data-steps="mid"] > .meta::after`], 'nothing else draws there');
   for (const [mine, theirs] of [[`${ROW}[data-steps="first"]::after`, 'body .tl[data-steps="first"]::after'],
     [`${ROW}:is([data-steps="mid"], [data-steps="last"])::after`, 'body .tl[data-steps="mid"]::after'],
     [`${ROW}:is([data-steps="mid"], [data-steps="last"])::after`, 'body .tl[data-steps="last"]::after']]) {

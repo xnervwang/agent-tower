@@ -89,12 +89,11 @@ async function run(t) {
     const [first, mid, last] = got.rows;
     check(!!first && first.steps === 'first' && first.rail.display === 'block' && near(first.rail.top, first.dot.mid + 7),
       `${what}: the line down the rows starts 7px under the first call's dot`, first && { steps: first.steps, rail: first.rail, dot: first.dot });
-    /* On the second call the line runs down the whole row, a gradient leaving it out from 7px over the dot's middle to
-       7px under it (its stops: the line's end, the gap's start, the gap's end, the line's start again). */
-    const gap = mid && mid.rail.stops.length >= 3 ? [mid.rail.stops[0], mid.rail.stops[2]] : null;
-    check(!!mid && mid.steps === 'mid' && mid.rail.display === 'block' && near(mid.rail.top, 0) && near(mid.rail.height, mid.rail.rowHeight)
-      && !!gap && near(gap[0], mid.dot.mid - 7) && near(gap[1], mid.dot.mid + 7),
-      `${what}: on the second call it stops 7px over its dot and goes on 7px under it`, mid && { steps: mid.steps, rail: mid.rail, dot: mid.dot });
+    /* On the second call in two parts: the row's down to 7px over the dot's middle, the time line's box's from 7px
+       under it. */
+    check(!!mid && mid.steps === 'mid' && mid.rail.display === 'block' && near(mid.rail.top, 0) && near(mid.rail.height, mid.dot.mid - 7)
+      && !!mid.low && mid.low.position === 'absolute' && near(mid.low.top, mid.dot.mid + 7) && near(mid.low.left, 6) && near(mid.low.width, 1),
+      `${what}: on the second call it stops 7px over its dot and goes on 7px under it`, mid && { steps: mid.steps, rail: mid.rail, low: mid.low, dot: mid.dot });
     check(!!last && last.steps === 'last' && last.rail.display === 'block' && near(last.rail.top, 0) && near(last.rail.height, last.dot.mid - 7),
       `${what}: it ends 7px over the answered question's dot`, last && { steps: last.steps, rail: last.rail, dot: last.dot });
   };
