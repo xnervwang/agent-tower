@@ -2089,6 +2089,12 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot {
   display: block;
   margin-top: 12px;
 }
+/* 4px under what the dialog holds, inside where it scrolls and taken back outside it, as the panel's has: room for the
+   link's padding under its line, so that a dialog whose page fits does not scroll by it. */
+body:not([data-agent="Codex"]) .cl-mcp-box > .cl-dialog-content {
+  padding-bottom: 4px;
+  margin-bottom: -4px;
+}
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot > .cl-link {
   margin: -4.5px -4px;
   padding: 4.5px 4px;

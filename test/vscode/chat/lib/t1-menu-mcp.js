@@ -76,8 +76,13 @@ function readGlass() {
   if (!input || !add) return null;
   const g = getComputedStyle(input.parentElement, '::before');
   const r = add.getBoundingClientRect();
+  const words = add.querySelector('.cl-hook-add-words');
+  const content = box.querySelector(':scope > .cl-dialog-content');
   return { icon: { width: parseFloat(g.width), left: parseFloat(g.marginLeft) + 1, mask: g.maskImage !== 'none' },
-    padLeft: parseFloat(getComputedStyle(input).paddingLeft), add: { width: r.width, height: r.height } };
+    padLeft: parseFloat(getComputedStyle(input).paddingLeft),
+    /* Its words' width differs with the system's font; the rest of it is the panel's 3 + 16 + 2 + 6px. */
+    add: { width: r.width, height: r.height, rest: words ? r.width - words.getBoundingClientRect().width : null },
+    scrolls: content ? content.scrollHeight > content.clientHeight : null };
 }
 
 /* The Add MCP server form: its title, its boxes' and choices' sizes, fonts and fills, Transport's choices and the
@@ -162,7 +167,8 @@ async function run(t) {
     const glass = await f.evaluate(readGlass);
     check(!!glass && near(glass.icon.width, 16) && near(glass.icon.left, 9) && near(glass.padLeft, 29) && glass.icon.mask,
       'Filter servers… has the panel\'s magnifier 16px wide, 8px in from its edge, its words after it', glass);
-    check(!!glass && near(glass.add.width, 97.5) && near(glass.add.height, 24.2), 'Add server in the title bar is 97.5px by 24.2px, as the panel\'s', glass && glass.add);
+    check(!!glass && near(glass.add.rest, 27) && near(glass.add.height, 24.2), 'Add server in the title bar is its words and 27px (its plus, 2px, 3px and 6px round it), 24.2px high, as the panel\'s', glass && glass.add);
+    check(!!glass && glass.scrolls === false, 'the list, which fits in the dialog, does not scroll', glass);
     await f.locator('.cl-dialog-head-slot .cl-hook-add').first().click({ timeout: 5000 });
     const form = await until(async () => { const x = await f.evaluate(readForm); return x && x.boxes.length >= 4 ? x : null; }, 5000);
     const formSeen = form || await f.evaluate(readForm);

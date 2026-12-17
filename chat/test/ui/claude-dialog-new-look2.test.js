@@ -88,6 +88,8 @@ test('the form\'s button sits 16px under the fields on lines 1.4 high, Learn mor
   assert.deepEqual([foot.display, foot['margin-top'], foot['padding-top']], ['block', '12px', '12px']);
   const link = rule(`${SCOPE}.cl-mcp-box .cl-hook-foot > .cl-link`);
   assert.deepEqual([link.margin, link.padding], ['-4.5px -4px', '4.5px 4px']);
+  const room = rule(`${SCOPE}.cl-mcp-box > .cl-dialog-content`);
+  assert.deepEqual([room['padding-bottom'], room['margin-bottom']], ['4px', '-4px'], 'the link\'s padding does not make a dialog that fits scroll');
   assert.equal(rule(`${DARK}.cl-dialog-box .cl-link`).color,
     'oklab(from rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift, transparent)) r g b / calc(alpha * 2)) max(l, .76) a b / 1)');
 });
