@@ -92,3 +92,6 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-sw
 body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-switch > .menu-desc::before {
   content: "";
 }
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-switch:has(> .menu-desc) {
+  column-gap: 10px;
+}

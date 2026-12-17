@@ -43,7 +43,7 @@ function readLook() {
   const probe = (prop, value) => { const p = document.createElement('div'); p.style[prop] = value; menu.append(p); const c = getComputedStyle(p)[prop]; p.remove(); return c; };
   const resolve = (value) => rgba(probe('color', value));
   const cs = getComputedStyle(menu);
-  const rows = [...menu.querySelectorAll('.menu-item.slash.panel:not(.menu-switch)')].map((r) => {
+  const rows = [...menu.querySelectorAll('.menu-item.slash.panel')].map((r) => {
     const n = r.querySelector(':scope > .menu-name'), d = r.querySelector(':scope > .menu-desc');
     if (!n || !d || !d.textContent.trim()) return null;
     const nb = n.getBoundingClientRect(), db = d.getBoundingClientRect(), dc = getComputedStyle(d);

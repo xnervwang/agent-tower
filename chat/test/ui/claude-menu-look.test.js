@@ -104,3 +104,7 @@ test('a switch\'s words show whole or not at all, its switch staying on the name
   assert.strictEqual(d.height, d['line-height']);
   assert.strictEqual(of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel.menu-switch > .menu-desc::before`).content, '""');
 });
+
+test('a switch\'s words start 10px after its name, in the column of the other rows\' words', () => {
+  assert.strictEqual(of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel.menu-switch:has(> .menu-desc)`)['column-gap'], '10px');
+});
