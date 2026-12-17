@@ -10,6 +10,7 @@
  * variables it is worked out from, both resolved in the page.
  *
  *   "/" button   its tooltip Show command menu (/)
+ *   mode         Manual's icon the panel's raised hand, drawn on 20 units seen through 16 in 1.25px strokes
  *   "/reset"     the program's /clear alone, under Slash commands, written "/clear (reset)" in the program's words
  *   "/clear"     the program's /clear first, then Clear session under Session
  *   "/review"    the program's shorter words for its menu (menuDescription) beside the command
@@ -101,6 +102,13 @@ async function run(t) {
 
     // MW1. The "/" button's tooltip.
     check(await f.evaluate(() => document.getElementById('slashBtn').title) === 'Show command menu (/)', 'the "/" button\'s tooltip is the panel\'s, Show command menu (/)');
+    const hand = await until(() => f.evaluate(() => {
+      const svg = document.querySelector('.mode-pick svg.mode-icon');
+      const p = svg && svg.querySelector('path');
+      return p ? { view: svg.getAttribute('viewBox'), stroke: svg.getAttribute('stroke-width'), d: p.getAttribute('d').slice(0, 24), size: svg.getBoundingClientRect().width } : null;
+    }), 15000, 200);
+    check(!!hand && hand.view === '2 2 16 16' && hand.stroke === '1.25' && hand.d.startsWith('M16.375 10.35'),
+      'Manual\'s icon on the mode button is the panel\'s raised hand, on 20 units seen through 16, in 1.25px strokes', hand);
 
     // MW2. The program's /clear, found by its other names.
     const rowsOf = (m) => m.sections.flatMap((s) => s.rows.map((r) => `${s.title}: ${r.name}`));

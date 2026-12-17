@@ -156,9 +156,13 @@ test('the model in use is checked with a drawn check in the strong ink on a Clau
   assert.deepEqual([CHECK.flex, CHECK.width, CHECK.height, CHECK.color], ['none', '16px', '16px', 'var(--cc-menu-strong)']);
 });
 
-test('Plan\'s icon is a drawn page with lines across it, the other modes keeping theirs', () => {
+test('Plan\'s icon is the panel\'s page rolled up at its foot and Manual\'s its raised hand, drawn on 20 units seen through 16, the other modes keeping theirs', () => {
   const js = read('chat.js');
   assert.match(js, /plan: 'plan', auto: 'auto'/);
-  assert.match(js, /DRAWN_ICONS = Object\.freeze\(\{\n    plan: \['M4\.4 2\.2h7\.2/);
+  assert.match(js, /\n    plan: \['M14\.375 12\.62L14\.375 5\.22C/);
+  assert.match(js, /\n    hand: \['M16\.375 10\.35L16\.375 7\.406C/);
+  assert.equal((js.match(/\n    plan: \[/g) || []).length, 1, 'drawn once');
+  assert.match(js, /const DRAWN_VIEWS = Object\.freeze\(\{ hand: '2 2 16 16', plan: '2 2 16 16' \}\);/);
+  assert.match(js, /svg\.setAttribute\('stroke-width', DRAWN_VIEWS\[name\] \? '1\.25' : '1\.2'\);/, 'in the new look\'s 1.25px strokes');
   assert.match(js, /acceptEdits: 'code'/);
 });

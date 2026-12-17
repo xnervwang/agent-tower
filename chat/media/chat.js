@@ -12794,17 +12794,15 @@
    */
   const MODE_ICONS = Object.freeze({ default: 'hand', build: 'hand', acceptEdits: 'code', 'build:auto': 'code', plan: 'plan', auto: 'auto',
     bypassPermissions: 'warning', 'build:bypass': 'warning', dontAsk: 'circle-slash' });
-  /* The icons the codicons have nothing close to: a raised hand, an A in a ring, and plan mode's page with a bar down its
-     left side, as the Claude Code panel marks plan mode. */
-  /* The icons the codicons have nothing close to: a raised hand, an A in a ring, and Plan's page with lines across it in
-     place of the codicons' page with a folded corner. */
+  /* The icons the codicons have nothing close to, as the Claude Code panel's new look draws them: Manual's raised hand
+     and Plan's page rolled up at its foot, drawn on 20 units seen through 16 (DRAWN_VIEWS), and an A in a ring. */
   const DRAWN_ICONS = Object.freeze({
-    plan: ['M4.4 2.2h7.2a1 1 0 0 1 1 1v9.6a1 1 0 0 1-1 1H4.4a1 1 0 0 1-1-1V3.2a1 1 0 0 1 1-1z', 'M5.9 5.4h4.2', 'M5.9 8h4.2', 'M5.9 10.6h2.6'],
-    hand: ['M5.5 8.6V4a.8.8 0 0 1 1.6 0v3.4', 'M7.1 7.2V2.9a.8.8 0 0 1 1.6 0v4.3', 'M8.7 7.2V3.6a.8.8 0 0 1 1.6 0v3.9',
-      'M10.3 7.6V5.4a.8.8 0 0 1 1.6 0v4.2c0 2.6-1.6 4.4-4 4.4-1.5 0-2.6-.7-3.4-2L2.7 9.4a.8.8 0 0 1 1.3-.9l1.5 1.7'],
+    hand: ['M16.375 10.35L16.375 7.406C16.375 6.75 15.843 6.218 15.188 6.218C14.532 6.218 14 6.75 14 7.406L14 10.5L14 5.677C14 5.021 13.468 4.489 12.813 4.489C12.157 4.489 11.625 5.021 11.625 5.677L11.625 9.75L11.625 4.813C11.625 4.157 11.093 3.625 10.438 3.625C9.782 3.625 9.25 4.157 9.25 4.813L9.25 9.75L9.25 5.677C9.25 5.021 8.718 4.489 8.063 4.489C7.407 4.489 6.875 5.021 6.875 5.677L6.875 10.7C5.65 8.8 3.29 8.98 3.66 10.28C4.8 14.6 7.3 17.375 10.625 17.375C13.9 17.375 16.375 14.6 16.375 11.2L16.375 8.33'],
     auto: ['M8 1.9a6.1 6.1 0 1 1 0 12.2A6.1 6.1 0 0 1 8 1.9z', 'M5.7 11 8 5l2.3 6', 'M6.5 9.1h3'],
-    plan: ['M4 2.2h8a.8.8 0 0 1 .8.8v10a.8.8 0 0 1-.8.8H4a.8.8 0 0 1-.8-.8V3a.8.8 0 0 1 .8-.8z', 'M5.6 2.2v11.6', 'M7.6 5.6h3.2', 'M7.6 8h3.2', 'M7.6 10.4h2'],
+    plan: ['M14.375 12.62L14.375 5.22C14.375 4.66 14.375 4.38 14.266 4.17C14.17 3.98 14.017 3.83 13.829 3.73C13.615 3.62 13.335 3.62 12.775 3.62L6.225 3.62C5.665 3.62 5.385 3.62 5.171 3.73C4.983 3.83 4.83 3.98 4.734 4.17C4.625 4.38 4.625 4.66 4.625 5.23L4.625 13.18C4.625 14.3 4.625 14.86 4.843 15.28C5.035 15.66 5.341 15.97 5.717 16.16C6.145 16.38 6.705 16.38 7.825 16.38L14.125 16.38C14.824 16.38 15.173 16.38 15.449 16.26C15.817 16.11 16.109 15.82 16.261 15.45C16.375 15.17 16.375 14.82 16.375 14.12C16.375 13.66 16.375 13.43 16.299 13.24C16.197 13 16 12.8 15.758 12.7C15.574 12.62 15.341 12.62 14.875 12.62L9.312 12.62C8.795 12.62 8.375 13.04 8.375 13.56L8.375 14.88C8.375 15.7 7.703 16.38 6.875 16.38',
+      'M7.5 6.88L10.5 6.88M7.5 9.38L8.813 9.38'],
   });
+  const DRAWN_VIEWS = Object.freeze({ hand: '2 2 16 16', plan: '2 2 16 16' });
   function modeIcon(value) {
     const name = MODE_ICONS[value] || 'robot';
     if (!DRAWN_ICONS[name]) return icon(name);
@@ -12812,10 +12810,10 @@
     svg.setAttribute('class', 'mode-icon');
     svg.setAttribute('width', '16');
     svg.setAttribute('height', '16');
-    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('viewBox', DRAWN_VIEWS[name] || '0 0 16 16');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '1.2');
+    svg.setAttribute('stroke-width', DRAWN_VIEWS[name] ? '1.25' : '1.2');
     svg.setAttribute('stroke-linecap', 'round');
     svg.setAttribute('stroke-linejoin', 'round');
     svg.setAttribute('aria-hidden', 'true');
