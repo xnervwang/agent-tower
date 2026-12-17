@@ -13,7 +13,7 @@
  * and 1920 pixels wide (the chat's editor group a share of the editor area for the narrow ones, the window zoomed out
  * for the wide ones). At each width the log's column, your message, the Edit's box, the reply and the pinned message
  * start at that margin from the left; they end at it from the right, or, while the rail shows, at least the rail's 35px
- * from the right; the message box keeps the margin at both sides and the header's title starts at it. Measured in a dark
+ * and the scrollbar from the right, as Claude Code Plus keeps beside the panel's; the message box keeps the margin at both sides and the header's title starts at it. Measured in a dark
  * theme at every width and in a light and a high contrast theme at two; then, with agentTower.chat.conversationNavigation
  * off, the rail is gone and the column ends at the margin at a narrow width too. While the Edit's request waits, its card
  * is as wide as the message box and over it. The side bars, the layout, the zoom, the theme and the setting are put back
@@ -24,6 +24,7 @@ const path = require('path');
 const C = require('./t2-cards');
 const { roomFor } = require('./claude-two-sides');
 const { helpers } = require('./window');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-column] Give the limit a floor and a ceiling, then list some fruit.';
 /* The question an earlier step's Codex conversation can leave for later in the run, a dialog over the window that keeps
@@ -32,13 +33,15 @@ const HOOKS_ASK = 'Trust the work plan hooks in Codex?';
 /* The widths of the Claude Code panel's page its column was measured at, and how near the page is laid out to each. */
 const WIDTHS = [463, 800, 1280, 1542, 1920];
 const FIT = 3;
-/* The column's least margin, the column's widest, and the room the rail keeps at the right while it shows. */
+/* The column's least margin, the column's widest, and the room the rail keeps beside the scrollbar while it shows. */
 const EDGE = 16;
 const COLUMN = 1280;
 const RAIL_ROOM = 35;
 /* How far two lengths that should be the same may differ, in pixels. */
 const NEAR = 0.5;
-const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* Where the page puts the parts of its column, in the page's pixels from its left: the page's width (to a fraction of
    a pixel, as a zoomed page has it), the log's column
@@ -81,19 +84,21 @@ function scrollLog(where, has) {
   return true;
 }
 
-/* The panel's margin for a page `vw` wide, and where the column ends with the rail shown or not. */
+/* The panel's margin for a page `vw` wide, the right side the column keeps with the rail shown or not and a scrollbar
+   `sb` wide, and where the column ends. */
 const marginOf = (vw) => Math.max(EDGE, (vw - COLUMN) / 2);
-const endOf = (vw, rail) => vw - Math.max(marginOf(vw), rail ? RAIL_ROOM : 0);
+const rightOf = (vw, rail, sb) => Math.max(marginOf(vw), rail ? RAIL_ROOM + sb : 0);
+const endOf = (vw, rail, sb) => vw - rightOf(vw, rail, sb);
 
 /* The checks of the column read in `v`, named by `tag`. */
 function columnAs(check, v, tag) {
   if (!check(!!v && !!v.user && !!v.composer, `${tag}: the page shows its log, your message and the message box`, v)) return;
   const m = marginOf(v.vw);
   const rail = !!v.rail;
-  const end = endOf(v.vw, rail);
+  const end = endOf(v.vw, rail, v.sb);
   const detail = { vw: v.vw, margin: m, end, rail: v.rail, column: v.column, sb: v.sb, user: v.user, diff: v.diff, reply: v.reply, pinned: v.pinned, composer: v.composer, head: v.head };
   check(near(v.column.left, m) && near(v.column.right, end),
-    `${tag}: the log's column runs from ${m}px to ${rail ? `the rail's ${Math.max(m, RAIL_ROOM)}px` : `${m}px`} from the right, the scrollbar's ${v.sb}px among them`, detail);
+    `${tag}: the log's column runs from ${m}px to ${rail ? `the rail's ${rightOf(v.vw, rail, v.sb)}px` : `${m}px`} from the right, the scrollbar's ${v.sb}px among them`, detail);
   check(near(v.user.left, m) && near(v.user.right, end), `${tag}: your message is as wide as the column`, detail);
   check(!!v.diff && near(v.diff.right, end) && v.diff.left > m, `${tag}: the Edit's box ends where the column does`, detail);
   check(!!v.reply && near(v.reply.left, m) && near(v.reply.right, end), `${tag}: the reply is as wide as the column`, detail);
@@ -105,6 +110,7 @@ function columnAs(check, v, tag) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, frameWith, folder } = t;
   const { FILE, BEFORE, EDIT, REPLY } = C.turnOf('claude-column');
   /* The reply's last line, without the number a list draws before it. */
@@ -218,8 +224,9 @@ async function run(t) {
       columnAs(check, v, `dark, ${v ? v.vw : '?'}px`);
       await page.mouse.move(5, 5);
       const m = v ? marginOf(v.vw) : EDGE;
+      const r = v ? rightOf(v.vw, true, v.sb) : RAIL_ROOM;
       await dark(want, { features: ['claude-column'], ...partFor(want),
-        expect: `A Claude Code conversation about ${want} pixels wide in a dark theme${want > 1000 ? ', the window zoomed out so that the page is that wide, the conversation alone in it (the picture is larger than the window, which fills its top left, the rest blank)' : ', the chat\'s editor group at the left beside an empty one'}, scrolled to its end: your message pinned at the top of the log, the numbered list of fruit to 70. Lemon under it, and the message box at the bottom. The pinned message and the list start where the header's title and the message box start, about ${Math.round(m)} pixels from the page's left side; the pinned message ends about ${Math.round(Math.max(m, RAIL_ROOM))} pixels from the page's right side, ${m < RAIL_ROOM ? 'just left of the rail\'s buttons at the right edge, a little short of the message box\'s right edge' : 'level with the message box\'s right edge, the rail\'s buttons in the margin beyond it'}. Not: a pinned message that runs on past the message box's right edge in a wide page, or one under the rail's buttons.` });
+        expect: `A Claude Code conversation about ${want} pixels wide in a dark theme${want > 1000 ? ', the window zoomed out so that the page is that wide, the conversation alone in it (the picture is larger than the window, which fills its top left, the rest blank)' : ', the chat\'s editor group at the left beside an empty one'}, scrolled to its end: your message pinned at the top of the log, the numbered list of fruit to 70. Lemon under it, and the message box at the bottom. The pinned message and the list start where the header's title and the message box start, about ${Math.round(m)} pixels from the page's left side; the pinned message ends about ${Math.round(r)} pixels from the page's right side, ${m < r ? 'just left of the rail\'s buttons at the right edge, a little short of the message box\'s right edge' : 'level with the message box\'s right edge, the rail\'s buttons in the margin beyond it'}. Not: a pinned message that runs on past the message box's right edge in a wide page, or one under the rail's buttons.` });
     }
 
     // CO3, CO4. A light and a high contrast theme, at the narrowest and a wide width.
@@ -237,9 +244,10 @@ async function run(t) {
         await until(async () => { const v = await read(); return v && v.body.split(' ').includes(cls) ? v : null; }, 10000, 300);
         const v = await both();
         columnAs(check, v, `${which}, ${v ? v.vw : vw}px`);
+        const narrow = marginOf(want) < RAIL_ROOM + (v ? v.sb : 0);
         await page.mouse.move(5, 5);
         await other(which, want, { features: ['claude-column'], ...partFor(want),
-          expect: `The same conversation about ${want} pixels wide in a ${which} theme${want > 1000 ? ', the window zoomed out (the picture larger than the window, the rest blank)' : ''}, scrolled to its end: the pinned message and the list of fruit start where the header's title and the message box start, and the pinned message ends ${want < 1350 ? 'just left of the rail\'s buttons at the right edge' : 'level with the message box\'s right edge'}. Not: a pinned message past the message box's right edge, or under the rail.` });
+          expect: `The same conversation about ${want} pixels wide in a ${which} theme${want > 1000 ? ', the window zoomed out (the picture larger than the window, the rest blank)' : ''}, scrolled to its end: the pinned message and the list of fruit start where the header's title and the message box start, and the pinned message ends ${narrow ? 'just left of the rail\'s buttons at the right edge' : 'level with the message box\'s right edge'}. Not: a pinned message past the message box's right edge, or under the rail.` });
       }
     }
     await update('workbench', 'colorTheme', themeWas);

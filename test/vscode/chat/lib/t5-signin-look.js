@@ -30,6 +30,9 @@
 const path = require('path');
 const { helpers, frameWith } = require('./window');
 const { launcher, readSignIn } = require('./t5-signin');
+const SP = require('./screen-px');
+/* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
+let PX = 1;
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const CHANNEL = 'Look';
@@ -147,6 +150,7 @@ const round = (a) => (a ? a.map((x) => Math.round(x * 10) / 10) : a);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   if (process.platform === 'win32') {
     console.log('  note  claude-signin-look runs on Linux and macOS: its channel needs a program named claude, which on Windows would be a .cmd launcher');
@@ -196,7 +200,7 @@ async function run(t) {
     await page.keyboard.press('Tab');
     const tabbed = await until(async () => { const r = await f.evaluate(measure); return r.focused ? r : null; }, 5000);
     const ring = tabbed && tabbed.ring;
-    check(!!ring && tabbed.focused === 'Claude.ai subscription' && ring.visible && ring.color === tabbed.accent && ring.width === '1px' && ring.offset === '2px',
+    check(!!ring && tabbed.focused === 'Claude.ai subscription' && ring.visible && ring.color === tabbed.accent && SP.isEdge(ring.width, 1, PX) && SP.isEdge(ring.offset, 2, PX),
       'Tab puts the focus on Claude.ai subscription, ringed 1px in the page\'s accent 2px outside the card', tabbed || await f.evaluate(measure));
 
     // L2b. Ctrl+F on the sign-in page: no Find in session bar; in the page the key is VS Code's.

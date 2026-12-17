@@ -157,6 +157,11 @@
  *                    and with `at` the time it did. `ownId: true` says the `messageId` is the agent core's own, which
  *                    pairs the two and names the held message to takeBack() and sendNow(); it is not the agent's id
  *                    of the message, so rewinding and forking do not go by it.
+ *   userMessageTaken   the program took a message, for whoever handed it on (src/delivery-receipt.js); the page draws
+ *                    nothing for it. `messageId` names the message that began the turn in progress, from a
+ *                    conversation whose `takenSignal` is true (OpenCode's here, and Claude Code's); `clientId`, from one
+ *                    whose `steerSignal` is true (Codex's), names a message Codex took into the turn that runs, as it
+ *                    answered the message's turn/steer. src/engines/contract.js says when each comes. Live only.
  *   userMessageWithdrawn   the held message `messageId` will not be taken up, and its row goes: `reason` 'takenBack'
  *                    after takeBack(), 'discarded' when the agent dropped it (OpenCode's, when the user stops the turn
  *                    it waited behind), 'unsent' when the conversation was let go before it went. The page gives the
@@ -169,6 +174,11 @@
  *                    the window. `model`, where the agent gives it, is the model the call came from, which the reply's
  *                    figures name in place of the one picked; Claude Code's carries its [1m] mark, as turnStart's
  *                    `modelId` names the model.
+ *   turnEnd          `kept` and `unsure`, from Codex only, on the end a send() resolves with for a message its app-server
+ *                    exited without answering and that is not sent again: `kept` says Codex has the message all the
+ *                    same, `unsure` that whether it does is not known (src/engines/contract.js turnEnd). Whoever handed
+ *                    the message on takes the first as taken and the second as not known, where such an error alone
+ *                    says it was not taken.
  *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
@@ -194,6 +204,7 @@
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, origin?: Origin, from?: string, fromSession?: string, agentId?: string, wakeup?: string,
  *     attachments?: Attachment[], messageId?: string, held?: true, ownId?: true } |
  *   { type: 'userMessageTaken', messageId: string } |
+ *   { type: 'userMessageTaken', clientId: string } |
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
  *   { type: 'queue', messageIds: string[] } |
  *   { type: 'text', delta: string, at?: number } |
@@ -208,7 +219,7 @@
  *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', answer?: object } |
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
  *     model?: string } |
- *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError } |
+ *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, kept?: true, unsure?: true } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
  *   { type: 'options', options: ConfigOption[] } |
@@ -247,6 +258,10 @@
  *
  *   send             resolves with the message's turnEnd and never rejects. A message sent while a turn runs waits
  *                    for that turn, held (userMessage `held`). `extra` may also be the images array alone.
+ *   takenSignal, steerSignal   read-only; true where the conversation gives the userMessageTaken that says its program
+ *                    took a message: takenSignal for a message that begins a turn (OpenCode's here, and Claude Code's),
+ *                    steerSignal for one steered into the turn that runs (Codex's). src/engines/contract.js says when
+ *                    each comes.
  *   takeBack, sendNow, queueActions, queued   takeBack(messageId) takes a held message back: its send() resolves
  *                    with null. sendNow(messageId) stops the running turn, so that the held messages go next. Each is a
  *                    Promise of whether it did it. queueActions() is { takeBack, sendNow }, what the conversation can
@@ -259,7 +274,7 @@
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
  *   waitingKind: '' | 'permission' | 'question' | 'plan',
- *   lastUserAt: number, lastReplyAt: number,
+ *   lastUserAt: number, lastReplyAt: number, readonly takenSignal?: boolean, readonly steerSignal?: boolean,
  *   on(listener: (ev: AgentEvent) => void): () => void,
  *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[] }): Promise<AgentEvent | null>,
  *   abort(): void,

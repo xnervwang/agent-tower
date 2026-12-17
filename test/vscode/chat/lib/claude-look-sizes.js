@@ -33,6 +33,9 @@ const { LOOK } = require('../helper/stand-in-turns/claude-look-sizes');
 const PROFILE = require('../helper/stand-in-profiles/claude-look-sizes');
 const { inks, EXPECT } = require('./claude-styleset');
 const { readFloat, checkFloat } = require('./menu-float');
+const SP = require('./screen-px');
+/* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
+let PX = 1;
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 
@@ -123,6 +126,7 @@ function readDialog() {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -174,7 +178,7 @@ async function run(t) {
       const titleSize = Math.round(em * 12 / 13 * 100) / 100;
       check(!!m.title && Math.abs(parseFloat(m.title.size) - titleSize) < 0.05 && m.title.weight === '500',
         `"Model" is in ${titleSize}px, 12px at 13px, and weight 500, as the panel's header over its list`, m.title);
-      check(!!m.line && m.line.left === '12px' && m.line.right === '12px' && m.line.height === '1px' && m.line.top === '0px' && m.line.edge === '0px',
+      check(!!m.line && m.line.left === '12px' && m.line.right === '12px' && SP.near(parseFloat(m.line.height), 1, PX, 0.05) && m.line.top === '0px' && m.line.edge === '0px',
         'the line over Effort is 1px, set in by 12px at each end, with no line across the whole popup', m.line);
       const under = m.effort + m.switches;
       check(Math.abs(under - (2 * (line + 8) + 10)) <= 1, `Effort and Ultracode under the list are ${2 * (line + 8) + 10}px, 62px at 13px`, { effort: m.effort, switches: m.switches });
@@ -228,15 +232,15 @@ async function run(t) {
       const mid = (ex.view - ex.height) / 2;
       check(Math.abs(ex.top - mid) <= 1 && /\bcl-export-cover\b/.test(ex.cover),
         `its box stands in the middle of the page, up and down: its top at ${Math.round(mid)}px, as the Claude Code panel's (336px of a view 799px high)`, ex);
-      check(Math.abs(ex.w - 426) <= 0.5 && ex.pad === '16px 8px 16px 16px' && !!ex.words && Math.abs(ex.words.w - 392) <= 0.5,
+      check(SP.near(ex.w, 426, PX) && ex.pad === '16px 8px 16px 16px' && !!ex.words && SP.near(ex.words.w, 392, PX),
         'the box is 426px wide, 16px in from its left, top and foot and 8px from its right, its words 392px wide, as the panel\'s', { w: ex.w, pad: ex.pad, words: ex.words });
       const em = parseFloat(ex.words ? ex.words.size : '13');
       check(!!ex.head && Math.abs(parseFloat(ex.head.size) - (em + 2)) < 0.05 && Math.abs(parseFloat(ex.head.line) - (em + 2) * 1.5) < 0.05
         && ex.head.color === ex.strong && ex.head.color !== ex.words.color,
       `the title is in ${em + 2}px, its line ${(em + 2) * 1.5}px high, a step brighter than the words (15px and 22.5px at 13px)`, { head: ex.head, strong: ex.strong, words: ex.words && ex.words.color });
-      check(!!ex.close && ex.close.w === 28 && ex.close.h === 28 && ex.close.radius === '6px' && Math.abs(ex.right - 1 - 8 - ex.close.right) <= 0.5,
+      check(!!ex.close && SP.near(ex.close.w, 28, PX, 0.05) && SP.near(ex.close.h, 28, PX, 0.05) && ex.close.radius === '6px' && SP.near(ex.right - SP.edge(1, PX) - 8 - ex.close.right, 0, PX),
         '× is 28px square with corners of 6px, 8px from the box\'s right edge', { close: ex.close, right: ex.right });
-      check(ex.answers.length === 2 && ex.answers.every((b) => b.h === 28 && b.radius === '6px' && b.pad === '5px 8px'),
+      check(ex.answers.length === 2 && ex.answers.every((b) => SP.near(b.h, 28, PX, 0.05) && b.radius === '6px' && b.pad === '5px 8px'),
         'Copy to clipboard and Save to file are 28px high, corners of 6px, 5px and 8px round their words', ex.answers);
     }
     if (ex) {

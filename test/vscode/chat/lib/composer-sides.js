@@ -30,6 +30,7 @@ const os = require('os');
 const path = require('path');
 const { kit } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
+const SP = require('./screen-px');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
@@ -106,7 +107,7 @@ function readSides() {
   const g = rect(group), s = rect(send), t = rect(tools);
   return {
     agent: document.body.dataset.agent || '', body: document.body.className, vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth,
-    box: b && { left: b.left, right: b.right, w: b.w }, inputLeft: i && i.left - b.left,
+    dot: 1 / window.devicePixelRatio, box: b && { left: b.left, right: b.right, w: b.w }, inputLeft: i && i.left - b.left,
     textStart: i && i.left - b.left + parseFloat(cs.paddingLeft),
     textEnd: i && b.right - (i.left + input.clientLeft + input.clientWidth - parseFloat(cs.paddingRight)),
     pad: [parseFloat(cs.paddingLeft), parseFloat(cs.paddingRight)], gutter, gutterRule: cs.scrollbarGutter,
@@ -257,16 +258,19 @@ async function run(t) {
             await showFind(f, false);
           }
           if (px !== READ_AT) continue;
+          /* One screen pixel in the page's pixels: within it the sides are where they should be in a window zoomed out, as on
+             a macOS runner (screen-px.js). */
+          const dot = v.dot;
           if (ownSides) {
-            check(near(v.textStart, 12) && near(v.textEnd, 12) && v.gutter === 8 && v.gutterRule === 'stable' && !!v.marks && near(v.marks.start, 12) && near(v.marks.end, 12),
+            check(SP.near(v.textStart, 12, dot) && SP.near(v.textEnd, 12, dot) && SP.near(v.gutter, 8, dot, 0) && v.gutterRule === 'stable' && !!v.marks && SP.near(v.marks.start, 12, dot) && SP.near(v.marks.end, 12, dot),
               `composer sides, ${where}: the words and the @ marks start 12px in from the box's outer edge and end 12px from its right one, the 8px of the words' scroll bar kept`,
               { textStart: round(v.textStart), textEnd: round(v.textEnd), padding: v.pad, gutter: v.gutter, rule: v.gutterRule, marks: v.marks });
             const want = await f.evaluate(inks, QUIET[which]);
-            check(!!v.hint && near(v.hint.start, 12) && near(v.hint.end, 12) && same(v.hint.color, want.quiet),
+            check(!!v.hint && SP.near(v.hint.start, 12, dot) && SP.near(v.hint.end, 12, dot) && same(v.hint.color, want.quiet),
               `composer sides, ${where}: the placeholder${v.hint && v.hint.keys ? ' and the keys for the selection' : ''} 12px in from each side, in the panel's quiet ink`,
               { hint: v.hint && { ...v.hint, start: round(v.hint.start), end: round(v.hint.end) }, want: want.quiet });
           } else {
-            check(near(v.textStart, 15) && near(v.textEnd, 15),
+            check(SP.near(v.textStart, 15, dot) && SP.near(v.textEnd, 15, dot),
               `composer sides, ${where}: the words keep Codex's own sides, 15px in from each of the box's outer edges`, { textStart: round(v.textStart), textEnd: round(v.textEnd), padding: v.pad, gutter: v.gutter });
           }
         }
@@ -282,7 +286,7 @@ async function run(t) {
         await f.evaluate(showMode, false).catch(() => '');
       }
       await closeTab(id);
-      await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === vscode.Uri.file(arg).fsPath);
+      await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.toString() === vscode.Uri.file(arg).toString());
         await vscode.window.tabGroups.close(tabs); return true;`, file).catch(() => {});
     }
   } finally {

@@ -32,6 +32,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { kit } = require('./t1-menu');
+const SP = require('./screen-px');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
@@ -87,7 +88,7 @@ function readBox(arg) {
     edge: over(cs.borderTopColor, cs.backgroundColor), edges: [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor].every((c) => c === cs.borderTopColor),
     width: cs.borderTopWidth, style: cs.borderTopStyle, radius: cs.borderTopLeftRadius, shadow: cs.boxShadow,
     outline: cs.outlineStyle === 'none' ? 'none' : { width: cs.outlineWidth, style: cs.outlineStyle, color: paint4(cs.outlineColor).slice(0, 3), offset: cs.outlineOffset },
-    probe };
+    probe, dot: 1 / window.devicePixelRatio };
   if (modeSet) select.value = modeWas;
   if (added) added.remove();
   return out;
@@ -185,22 +186,25 @@ function ringOff(r, want, agent) {
   return off;
 }
 
-/* How box `v` differs from `want`, as lines; none when it does not. `focused` says which edge is the one to compare. */
+/* How box `v` differs from `want`, as lines; none when it does not. `focused` says which edge is the one to compare.
+   The edge's and the ring's widths and the ring's offset are compared as the screen draws them (screen-px.js): in a
+   window zoomed out, as on a macOS runner, a 1px edge is one screen pixel, 1.44px at level -2. */
 function boxOff(v, want, which, focused) {
   if (!v) return ['no message box'];
   const off = [];
   const near = (a, b) => !!a && !!b && a.every((c, i) => Math.abs(c - b[i]) <= 2);
+  const dot = typeof v.dot === 'number' && v.dot > 0 ? v.dot : 1;
   if (v.focused !== focused) off.push(focused ? 'the focus is not in the box' : 'the focus is still in the box');
   if (v.ground[3] !== 255 || !near(v.ground.slice(0, 3), want.raised)) off.push(`the ground rgba(${v.ground}), the panel's rgb(${want.raised})`);
   if (v.image !== 'none') off.push(`a background image ${v.image}`);
   const edge = focused ? want.focus : want.rest;
   if (!near(v.edge, edge)) off.push(`the edge rgb(${v.edge}) over the ground, the panel's rgb(${edge})`);
   if (!v.edges) off.push('the four sides of the edge differ');
-  if (v.width !== '1px' || v.style !== 'solid') off.push(`the edge ${v.width} ${v.style}, the panel's 1px solid`);
+  if (!SP.isEdge(v.width, 1, dot) || v.style !== 'solid') off.push(`the edge ${v.width} ${v.style}, the panel's 1px solid`);
   if (v.radius !== '12px') off.push(`corners of ${v.radius}, the panel's 12px`);
   if (v.shadow !== 'none') off.push(`the shadow ${v.shadow}, the panel's none`);
   const ring = which === 'hc' && focused;
-  if (ring && (v.outline === 'none' || v.outline.width !== '2px' || v.outline.style !== 'solid' || v.outline.offset !== '-1px' || !near(v.outline.color, edge))) {
+  if (ring && (v.outline === 'none' || !SP.isEdge(v.outline.width, 2, dot) || v.outline.style !== 'solid' || !SP.isEdge(-parseFloat(v.outline.offset), 1, dot) || !near(v.outline.color, edge))) {
     off.push(`the ring ${JSON.stringify(v.outline)}, the panel's 2px solid rgb(${edge}) 1px inside`);
   }
   if (!ring && v.outline !== 'none') off.push(`a ring ${JSON.stringify(v.outline)}, the panel's none`);

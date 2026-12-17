@@ -333,11 +333,14 @@ function start(context, log, opts = {}) {
       return alive;
     };
     return {
-      has: (sourceId, sessionId) => { try { return reader().has(String(sourceId), String(sessionId)); } catch (_) { return false; } },
+      has: (sourceId, sessionId, fresh) => { try { return reader().has(String(sourceId), String(sessionId), fresh === true); } catch (_) { return false; } },
       list: () => { try { return reader().list(); } catch (_) { return []; } },
     };
   })();
   const hostAlive = (sourceId, sessionId) => inHost.has(local(sourceId), sessionId) === true;
+  /* The same, the host's state file read now rather than as it was read up to a few seconds before: for a link to a
+     conversation, which may come right after the host began to hold it (a new conversation, its tab closed at once). */
+  const hostAliveNow = (sourceId, sessionId) => inHost.has(local(sourceId), sessionId, true) === true;
   /* Whether another VS Code window on this machine shows a conversation, read afresh from their window entries: for a
      link, a model change or a rename to a conversation whose agent goes on in the host, where shownAnywhere()'s reading
      can be up to OPEN_MS old and lists this window's own tab too, closed a moment before. This window's own tabs are
@@ -391,6 +394,7 @@ function start(context, log, opts = {}) {
   host.shownAnywhere = shownAnywhere;
   host.openAnywhere = openAnywhere;
   host.hostAlive = hostAlive;
+  host.hostAliveNow = hostAliveNow;
   host.shownElsewhereNow = shownElsewhereNow;
   host.hostAliveList = () => inHost.list();
   host.onStewards = (fn) => stewardChanges.event(fn);

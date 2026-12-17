@@ -2432,6 +2432,9 @@
   const earlierNote = el('div', 'earlier-note');
   earlierEl.append(earlierBtn, earlierNote);
   let earlierAsk = { busy: false, error: '' };
+  /* A Codex page loads them as Codex's own page does, with nothing at the top (codex-timeline.js olderDue, olderView). */
+  const OLDER = AGENT === 'Codex' && window.CodexTimeline && window.CodexTimeline.olderDue
+    ? { view: window.CodexTimeline.olderView, due: window.CodexTimeline.olderDue } : { view: P.earlierView, due: P.earlierDue };
   /* After a reset with `shift`, the row the reader was on ({ el }): the rows staged above it go in a slice at a time,
      and the log scrolls by what each adds, so that it stays where it is on the screen. */
   let held = null;
@@ -2747,9 +2750,14 @@
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
   const FL = window.ClaudeFileNameLink || null;
+  /* The new text a click on an Edit's file selects in it on a Claude Code page, as the panel opens that file
+     (claude-edit-search.js). */
+  const EQ = AGENT === 'Claude Code' && window.ClaudeEditSearch ? window.ClaudeEditSearch : null;
   /* The lines a Claude Code Read reads, after its file's name and at its row's right, as the panel's new look writes
      them (claude-read-lines.js). */
   const RL = AGENT === 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
+  /* A Claude Code Read's row, a line that opens nothing, as the panel's new look draws it (claude-read-row.js). */
+  const RR = AGENT === 'Claude Code' && window.ClaudeReadRow ? window.ClaudeReadRow : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -2954,7 +2962,9 @@
     if (ok) {
       entry.summary.dataset.path = f.path;
       if (f.line) entry.summary.dataset.line = String(f.line); else delete entry.summary.dataset.line;
-      entry.summary.title = `Open ${f.path}${f.line ? ` at line ${f.line}` : ''}`;
+      /* Its hover as the Claude Code panel gives it (FL.tipOf; entry.planFile: a row of the plan file, ownRow). */
+      const tip = FL ? FL.tipOf(AGENT, entry.item.name, f, entry.planFile === true) : `Open ${f.path}${f.line ? ` at line ${f.line}` : ''}`;
+      if (entry.summary.title !== tip || !entry.summary.hasAttribute('title')) entry.summary.title = tip;
     } else {
       delete entry.summary.dataset.path;
       delete entry.summary.dataset.line;
@@ -3379,7 +3389,7 @@
   function paintEarlier() {
     if (!(head && head.earlier === true && caps.earlier === true)) { earlierEl.remove(); earlierShown = ''; return; }
     if (log.firstChild !== earlierEl) log.prepend(earlierEl);
-    const v = P.earlierView(earlierAsk);
+    const v = OLDER.view(earlierAsk);
     const key = JSON.stringify(v);
     if (key !== earlierShown) {
       earlierShown = key;
@@ -3400,13 +3410,18 @@
     paintEarlier();
     api.postMessage({ type: 'loadEarlier' });
   }
-  /* The older messages asked for as the reader comes near the top, or scrolls up at it. */
+  /* The older messages asked for as the reader comes near the top, or scrolls up at it: `wheelUp` says the ask comes
+     from the wheel turned up, set by the listener before the one that asks. */
+  let wheelUp = false;
   function askEarlier() {
-    if (!P.earlierDue({ offered: !!(head && head.earlier === true && caps.earlier === true), busy: earlierAsk.busy, none: earlierAsk.none,
-      error: earlierAsk.error, staged: !!staged.lastChild, held: !!held, top: log.scrollTop, height: log.scrollHeight, view: log.clientHeight })) return;
+    const wheel = wheelUp;
+    wheelUp = false;
+    if (!OLDER.due({ offered: !!(head && head.earlier === true && caps.earlier === true), busy: earlierAsk.busy, none: earlierAsk.none,
+      error: earlierAsk.error, staged: !!staged.lastChild, held: !!held, top: log.scrollTop, height: log.scrollHeight, view: log.clientHeight, wheel })) return;
     loadEarlier();
   }
   earlierBtn.addEventListener('click', loadEarlier);
+  log.addEventListener('wheel', (e) => { if (e.deltaY < 0) wheelUp = true; }, { passive: true });
   log.addEventListener('scroll', askEarlier, { passive: true });
   log.addEventListener('wheel', (e) => { if (e.deltaY < 0) askEarlier(); }, { passive: true });
   /* The row at the top of the log, the one being read, and how far below the log's top it starts. */
@@ -6696,20 +6711,18 @@
     entry.what.hidden = true;
   }
 
-  /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts), and at its
-     end an arrow that opens the list of each rule and folder in full under it. */
+  /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts). */
   /* Where the request offers more than one place to keep the grant (entry.places), a click on the underlined place,
-     or on the arrow, opens the menu of those places under what was clicked, and Left or Right on the answer changes
-     it, as on Claude Code's panel; the place chosen is kept for the next request. The place's words are in a span of
-     their own, the box the menu is put under, as the panel's are. */
+     or on the arrow at the answer's end, opens the menu of those places under what was clicked, and Left or Right on
+     the answer changes it, as on Claude Code's panel; the place chosen is kept for the next request. The place's words
+     are in a span of their own, the box the menu is put under, as the panel's are. With no such choice the answer has
+     no arrow, as the panel draws one only with its menu of places. */
   function putGrant(entry, grant) {
     const b = entry.decide[1];
     const places = entry.places || [];
     const key = JSON.stringify([grant.parts, places.length > 1]);
     if (b.partsKey === key) return;
     b.partsKey = key;
-    const more = el('span', 'perm-more');
-    more.title = 'Show what this allows';
     const words = el('span', 'perm-words');
     words.append(...grant.parts.map((p) => {
       if (!p.k) return document.createTextNode(p.t);
@@ -6727,13 +6740,13 @@
       }
       return s;
     }));
-    if (places.length > 1 && RC) {
+    const more = places.length > 1 && RC ? el('span', 'perm-more opens-places') : null;
+    if (more) {
       /* The arrow says what the place means, as the place does; the keys that change it are told to a screen reader. */
       more.title = (grant.parts.find((p) => p.k === 'u') || {}).title || '';
-      more.classList.add('opens-places');
       more.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, more); });
     }
-    b.replaceChildren(words, more);
+    b.replaceChildren(words, ...(more ? [more] : []));
     if (places.length > 1) b.setAttribute('aria-description', PLACE_KEYS);
     else b.removeAttribute('aria-description');
   }
@@ -6768,17 +6781,6 @@
         entry.placeMenu = null;
         if (!left && document.hasFocus() && entry.item && !entry.item.decision && entry.decide[1] && !entry.decide[1].hidden) entry.decide[1].focus();
       } });
-  }
-  function paintGrant(entry) {
-    const b = entry.decide[1];
-    const can = !!b.partsKey && !!entry.grantText && !b.hidden;
-    if (!can) entry.grantOpen = false;
-    if (!entry.grantBox && entry.grantOpen) { entry.grantBox = el('div', 'perm-grant'); b.after(entry.grantBox); }
-    if (entry.grantBox) {
-      entry.grantBox.hidden = !entry.grantOpen;
-      if (entry.grantOpen) put(entry.grantBox, entry.grantText);
-    }
-    b.classList.toggle('grant-open', !!entry.grantOpen);
   }
   /* The answer Claude Code's card lights, which Enter gives (RC.litAnswer): the one the focus was last on, as on the
      Claude Code panel, No once all of the change was rejected, else the first; or its box for other words, marked
@@ -6877,9 +6879,10 @@
         /* A call waiting on a permission request has a grey dot and no state word, as in Claude Code. */
         const waiting = item.state === 'running' && !!item.permissionItem;
         /* The card of the request it waits on, which a change's row follows (HR): held while the card is open, freed,
-           with its count and opened once, while the card is folded to its title. */
+           with its count and opened once, while the card is folded to its title, and so once the request is answered
+           until the call's result comes (HR.answered). */
         const card = HR ? HR.cardOf(item, nodes, foldedAsks) : null;
-        const freed = !!HR && HR.freed(item, card);
+        const freed = !!HR && (HR.freed(item, card) || HR.answered(item, entry, card));
         /* A shell call opens as Claude Code's panel shows one: "$ " and the command, the output under it. */
         const ccShell = P.isShell(item.name) && prompt == null;
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}${bgRows.has(item.id) ? ' bg-runs' : ''}${backgroundEnd(item)}`;
@@ -6943,6 +6946,7 @@
         /* That code is not written again in the output (showOutput). */
         entry.exitAtEnd = code != null;
         fromSubagent(entry.from, item.subagent);
+        entry.planFile = !!own && own.planFile === true;
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         if (own && 'planLink' in own) paintPlanLink(entry, own.planLink);
         /* A call you declined or stopped, or a plan you answered, is marked so, and shows only the words you gave
@@ -6991,7 +6995,8 @@
         else if (shut && !entry.open && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
         else if (lines) entry.state.textContent = lines;
         else if (failedWord) entry.state.textContent = failedWord;
-        /* A change's row whose request's card is folded counts its lines as the panel's does then (HR.freed). */
+        /* A change's row whose request's card is folded, or whose request was answered before the call's result, counts
+           its lines as the panel's does then (HR.freed, HR.answered). */
         else if (freed && change) changeLabel(entry.state, change);
         else if (item.state === 'error' || waiting) entry.state.textContent = '';
         else if (silent) entry.state.textContent = 'No output';
@@ -7055,8 +7060,8 @@
         /* A list is read at once, so its row starts open. */
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }
-        /* So does one whose request still waits once its card is folded to its title, as the panel's does (HR.freed);
-           shut by the user, it stays shut. */
+        /* So does one whose request still waits once its card is folded to its title, as the panel's does (HR.freed),
+           and one whose request was answered, before its result comes (HR.answered); shut by the user, it stays shut. */
         if (freed && change && !entry.shownOnce) { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }
         /* The editor's problems show at once, without the call's input, as the Claude Code panel's card has them. */
         if (problems && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
@@ -7156,6 +7161,9 @@
            which gives a row that is not held its arrow back, as this hides the row's arrow for the caret's. */
         if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, change })
           || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, change }), entry.open);
+        /* A Read's row is a line whose head opens nothing, without the call's input; after HR, which gives a row its
+           head's button back (claude-read-row.js). */
+        if (RR) RR.paint(entry, item, AGENT);
         if (item.child) {
           if (!entry.childC) { entry.childC = childBox(); entry.el.appendChild(entry.childC.box); }
           entry.childC.box.hidden = false;
@@ -7295,10 +7303,8 @@
           else { entry.decide[1].partsKey = ''; put(entry.decide[1], words); }
           entry.decide[1].title = grant ? grant.title : '';
           /* What it allows in full is the answer's tooltip, but a Claude Code page's new look gives the answer none, as
-             the Claude Code panel's does: there it is the list the answer's arrow opens (paintGrant). */
-          entry.grantText = entry.decide[1].title;
+             the Claude Code panel's does: there each shortened name in it has its own. */
           if (NEW_LOOK && AGENT === 'Claude Code') entry.decide[1].title = '';
-          paintGrant(entry);
           if (RC && NEW_LOOK) paintLit(entry);
         }
         /* A Claude Code command the user changed: the answers numbered as the command now reads (commandKeys). */
@@ -12614,7 +12620,7 @@
     }
     return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
-  const slashCommands = (query, box = '') => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null, box });
+  const slashCommands = (query, box = '') => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null, idOf: CH ? CH.slashId : null, box });
   /* Every command of the command menu's Slash Commands section, by name, as the Slash commands dialog lists them: with
      words typed in the dialog (`typed`) those the menu shows only for words too, but /help, which opens the dialog. */
   const slashSection = (typed) => C.slashItems(commands, pageCommands().map((c) => (typed && c.filterOnly ? { ...c, filterOnly: false } : c)), '', { agentName: AGENT })
@@ -13541,7 +13547,8 @@
     const file = target.closest('.file-link');
     if (file && file.dataset.path) {
       e.preventDefault();
-      api.postMessage({ type: 'openFile', path: file.dataset.path, line: Number(file.dataset.line) || 0, col: Number(file.dataset.col) || 0 });
+      api.postMessage({ type: 'openFile', path: file.dataset.path, line: Number(file.dataset.line) || 0, col: Number(file.dataset.col) || 0,
+        ...(EQ ? EQ.searchFor(AGENT, file, (id) => nodes.get(id)) : {}) });
       return;
     }
     const link = target.closest('a[href]');
@@ -13576,12 +13583,6 @@
         fill(entry, entry.item);
         if (stick) scrollEnd();
       }
-      return;
-    }
-    const grantMore = target.closest('.perm-more');
-    if (grantMore) {
-      const entry = nodes.get(grantMore.closest('[data-id]').dataset.id);
-      if (entry) { entry.grantOpen = !entry.grantOpen; paintGrant(entry); }
       return;
     }
     const decision = target.closest('button[data-decision]');
@@ -13679,6 +13680,8 @@
       if (row) api.postMessage({ type: 'openFetched', itemId: row.dataset.id });
       return;
     }
+    /* A Read's head opens nothing; its file's name is a link, which opens above (claude-read-row.js). */
+    if (RR && RR.inHead(target)) return;
     const toolHead = target.closest('.tool-head');
     if (toolHead) {
       const entry = nodes.get(toolHead.closest('[data-id]').dataset.id);
@@ -13688,6 +13691,8 @@
   log.addEventListener('keydown', (e) => {
     if (e.target.matches && e.target.matches('.ask-plan-line > [role="link"]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     if (e.target.matches && e.target.matches('.msg.user .mention-chip') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
+    /* A Read's file name is a link: Enter opens it, and no key goes to its row's head (claude-read-row.js). */
+    if (RR && RR.linkKey(e)) return;
     const toolHead = e.target.closest && e.target.closest('.tool-head');
     if (!toolHead || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();

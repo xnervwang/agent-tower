@@ -2682,7 +2682,22 @@
     return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail };
   }
 
-  return { timeOfDay, replyTime, unwrapShell, shellCommand, declinedCommand, STOPPED_END, LEFT_END, clockName, DETAIL_MODES,
+  /* A long conversation's older turns on a Codex page, as Codex's own page loads them: the reader within OLDER_EDGE px of
+     the log's top, or rows that do not reach that far past the log's height, ask for the next page by themselves; while
+     they are read, and after none came or the read failed, the top of the log shows nothing. A failure is tried again
+     once the reader scrolls up at the top (`wheel`), not by itself. `s` is chat.js's { offered, busy, none, error,
+     staged, held, top, height, view, wheel }; olderView answers as chat.js's earlierView does. */
+  const OLDER_EDGE = 64;
+  function olderDue(s) {
+    const v = s && typeof s === 'object' ? s : {};
+    if (!v.offered || v.busy || v.none || v.staged || v.held || (v.error && !v.wheel)) return false;
+    return Number(v.top) <= OLDER_EDGE || Number(v.height) - Number(v.view) <= OLDER_EDGE;
+  }
+  function olderView() {
+    return { line: '', quiet: true, button: '', reason: '' };
+  }
+
+  return { timeOfDay, replyTime, unwrapShell, shellCommand, declinedCommand, STOPPED_END, LEFT_END, clockName, DETAIL_MODES, OLDER_EDGE, olderDue, olderView,
     detailLevel, everydayRequest, unshown, stoppedTurns, stopNote, imageGalleries, otherDetailShown, dividerOf,
     MODEL_CHANGE_TIP, mcpForm, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
     fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice,

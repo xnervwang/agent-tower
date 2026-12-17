@@ -29,7 +29,8 @@
  *                     one the turn ends without giving back stays, as it was sent
  *   { type: 'ui.unsent', text }   that message did not go after all (the page puts its words back in the box)
  *   { type: 'ui.reviewed', requestId, after }   request `requestId` was allowed with some of its diff's changes
- *                     rejected (chat-panel.js): the request and its call's row show the change `after` makes
+ *                     rejected (chat-panel.js): the request and its call's row show the change `after` makes, the
+ *                     call marked `reviewed: true`
  *   { type: 'ui.heldActions', messageIds, sendNow? }   at each `queue` event that names `messageIds`, the held
  *                     messages the conversation can now take back (takeBack()), and whether sendNow() works now;
  *                     head().heldActions carries them as { ids, sendNow }, or null while none can be
@@ -2688,7 +2689,8 @@ function reduce(s, ev, now) {
       const change = changeOfTexts(diff.path || (item.request && item.request.path), diff.before, ev.after);
       let next = replace(s, itemId, { change });
       const call = item.toolItem ? s.items[indexOf(item.toolItem)] : lastItem(s, (it) => it.permissionItem === itemId);
-      if (call && call.id) next = replace(next, call.id, { change });
+      /* The call is marked `reviewed`: its row waits for the result to show its change (claude-row-waits.js answered). */
+      if (call && call.id) next = replace(next, call.id, { change, reviewed: true });
       return next;
     }
 

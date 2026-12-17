@@ -43,6 +43,7 @@ const C = require('./t2-cards');
 const { inks, EXPECT } = require('./claude-styleset');
 const { learnPlace, learnTop } = require('./claude-mode-line-place');
 const PM = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-permission-mode.js'));
+const SP = require('./screen-px');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -111,13 +112,16 @@ function readLine() {
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* Two opaque colours mixed in sRGB, `p` of the first. */
 const mix = (a, b, p) => [0, 1, 2].map((i) => Math.round(a[i] * p + b[i] * (1 - p))).concat(1);
 const round = (n) => Math.round(n * 10) / 10;
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
@@ -201,19 +205,19 @@ async function run(t) {
         `${name}: the line ends 8px under its words or under Learn more on a line of its own, and the message box's words start right under it`,
         { text: at(v.text), lines: v.lines, place: fit.place, wordsHeight: round(wordsHeight), input: at(v.input), lineBottom: round(v.line.bottom - o.y) });
       if (name === 'hc') {
-        check(near(v.line.x, o.x) && near(v.line.y, o.y) && near(v.line.right, o.right) && v.line.widths.every((n) => n === 1)
+        check(near(v.line.x, o.x) && near(v.line.y, o.y) && near(v.line.right, o.right) && v.line.widths.every((n) => SP.isEdge(n, 1, PX))
           && ['top', 'left', 'right'].every((k) => same(v.line.edges[k], want.hairline)) && same(v.line.edges.bottom, o.edges.bottom) && same(o.edges.bottom, want.focus),
         'high contrast: the line is a box of its own laid over the message box\'s edge, its top and sides the contrast border, under it the message box\'s edge in the focus colour',
         { line: at(v.line), edges: v.line.edges, widths: v.line.widths, boxEdge: o.edges.bottom, want: [want.hairline, want.focus] });
         /* The ring's box from the box's padding edge, where its placing starts: its top on the line's bottom edge. */
         const r = v.ring;
         const ringTop = r ? o.y + r.edge + r.top : NaN;
-        check(v.boxOutline === 'none' && !!r && r.style === 'solid' && r.width === '2px' && r.offset === '-1px' && same(r.color, want.focus)
+        check(v.boxOutline === 'none' && !!r && r.style === 'solid' && SP.isEdge(r.width, 2, PX) && SP.isEdge(-parseFloat(r.offset), 1, PX) && same(r.color, want.focus)
           && near(ringTop, v.line.bottom - 1) && [r.left, r.right, r.bottom].every((n) => near(n, -r.edge)),
         'high contrast: with the focus in the box, a 2px ring of the focus colour round the part of the box under the line, its top on the line\'s bottom edge so the edge between them is 2px, and none round the line',
         { boxOutline: v.boxOutline, ring: r, ringTop: round(ringTop - o.y), lineBottom: round(v.line.bottom - o.y), want: want.focus });
       } else {
-        check(near(v.line.x, o.x + 1) && near(v.line.y, o.y + 1) && near(v.line.right, o.right - 1) && v.line.widths[0] === 0 && v.line.widths[2] === 1 && same(v.line.edges.bottom, want.hairline),
+        check(near(v.line.x, o.x + 1) && near(v.line.y, o.y + 1) && near(v.line.right, o.right - 1) && v.line.widths[0] === 0 && SP.isEdge(v.line.widths[2], 1, PX) && same(v.line.edges.bottom, want.hairline),
           `${name}: the line inside the message box's edge, the hairline under it`, { line: at(v.line), widths: v.line.widths, bottom: v.line.edges.bottom, want: want.hairline });
         check(v.boxOutline === 'none' && !v.ring, `${name}: no ring round the box or under the line`, { boxOutline: v.boxOutline, ring: v.ring });
       }

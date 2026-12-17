@@ -1175,6 +1175,13 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   content: '\ea71';
   color: var(--vscode-charts-red, var(--vscode-errorForeground));
 }
+/* While the message waits for the work plan plugin to be set up in Codex, before any dialog asks: the spinner of the
+   page's line while something runs (chat.css #status). */
+.cx-trust-wait.checking::before {
+  content: '\eb19';
+  animation: spin 1.4s linear infinite;
+  color: var(--vscode-progressBar-background);
+}
 .cx-winsandbox-wrap {
   container: cx-winsandbox / inline-size;
   margin-bottom: 8px;

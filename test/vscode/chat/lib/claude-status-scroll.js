@@ -27,6 +27,7 @@ const pixels = require('../../lib/pixels');
 const { kit } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
 const PROFILE = require('../helper/stand-in-profiles/claude-status-scroll');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const BOX = '.cl-cover > .cl-dialog-box.cl-status-box';
@@ -36,7 +37,12 @@ const THEMES = Object.freeze([
   ['light', 'Default Light Modern', 'vscode-light', { P: EXPECT.light.P, raised: EXPECT.light.raised, hairline: 'color-mix(in srgb, $P 11%, transparent)' }],
   ['high contrast', 'Default High Contrast', 'vscode-high-contrast', { P: 'var(--vscode-foreground)', raised: 'var(--vscode-editor-background)', hairline: 'var(--vscode-contrastBorder)' }],
 ]);
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+/* Whether a computed length `v` (such as '16px') is `w` pixels: exactly, or within one screen pixel where the window is
+   zoomed out, as a 16px part reads 15.9975px there. */
+const isLen = (v, w) => (PX > 1 ? near(parseFloat(v), w) : v === `${w}px`);
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 
@@ -101,6 +107,7 @@ function hide(which) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -122,16 +129,18 @@ async function run(t) {
     const rows = PROFILE.STATUS.sections.reduce((n, s) => n + s.rows.length, 0);
     if (!check(!!first && (await f.evaluate((s) => document.querySelectorAll(`${s} dd`).length, CONTENT)) === rows, `/status opens the Status dialog with the program's ${rows} facts`, first)) return;
 
-    /* The ink in rows [from, to) of the image of what scrolls, at its left half (the names): how far its pixels are from
-       the raised surface, summed. */
+    /* The ink in rows [from, to) of what scrolls, at its left half (the names): how far its pixels are from the raised
+       surface, summed. Read from a picture of the whole window, in which a page pixel is 1 / PX of the picture's: a
+       picture of the part alone is cut from the wrong place in a zoomed-out window, its clip taken as screen pixels. */
     const inkOf = async (from, to, raised) => {
-      const png = await f.locator(CONTENT).screenshot();
-      const img = pixels.decode(png);
-      const r = await f.evaluate((s) => { const q = document.querySelector(s).getBoundingClientRect(); return { w: q.width, h: q.height }; }, CONTENT);
-      const scale = img.width / r.w;
-      const y0 = Math.max(0, Math.round((from < 0 ? r.h + from : from) * scale)), y1 = Math.min(img.height, Math.round((to <= 0 ? r.h + to : to) * scale));
+      const r = await f.locator(CONTENT).boundingBox();
+      if (!r) return 0;
+      const img = pixels.decode(await page.screenshot());
+      const scale = 1 / PX;
+      const y0 = Math.max(0, Math.round((r.y + (from < 0 ? r.height + from : from)) * scale)), y1 = Math.min(img.height, Math.round((r.y + (to <= 0 ? r.height + to : to)) * scale));
+      const x0 = Math.max(0, Math.round((r.x + 12) * scale)), x1 = Math.min(img.width, Math.round((r.x + r.width / 2) * scale));
       let sum = 0;
-      for (let y = y0; y < y1; y++) for (let x = Math.round(12 * scale); x < Math.round(img.width / 2); x++) {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
         const i = (y * img.width + x) * 4;
         sum += Math.abs(img.data[i] - raised[0]) + Math.abs(img.data[i + 1] - raised[1]) + Math.abs(img.data[i + 2] - raised[2]);
       }
@@ -163,17 +172,17 @@ async function run(t) {
       check(!!x.close && near(B.right - x.close.right, B.edge + 8), `${name}: × 8px from the box's right edge inside its border, as in the other dialogs`, { close: x.close, right: B.right });
       check(same(C.bg, want.raised) && C.attach === 'local' && same(B.bg, want.raised), `${name}: what scrolls on the raised surface`, { content: C.bg, box: B.bg, want: want.raised });
       const A = x.after;
-      check(A.content === '""' && A.position === 'sticky' && A.height === '16px' && A.bottom === '-16px' && A.marginBottom === '-16px',
+      check(A.content === '""' && A.position === 'sticky' && isLen(A.height, 16) && A.bottom === '-16px' && A.marginBottom === '-16px',
         `${name}: a part 16px high held at the foot of what scrolls`, A);
       if (!hc) check(A.stops.length === 2 && A.stops[0][3] === 0 && A.clear === '3px' && same(A.stops[1], want.raised),
         `${name}: that fade clear for 3px and then to the raised surface`, { after: A, want: want.raised });
       else check(A.image === 'none', `${name}: no fade at the foot`, A);
       const P = x.before;
-      check(P.content === '""' && P.position === 'sticky' && P.top === '0px' && P.height === '16px' && P.marginBottom === '-16px' && P.opacity === '0',
+      check(P.content === '""' && P.position === 'sticky' && P.top === '0px' && isLen(P.height, 16) && P.marginBottom === '-16px' && P.opacity === '0',
         `${name}: a part 16px high held at the top, hidden before it is scrolled`, P);
       if (!hc) check(P.stops.length === 2 && same(P.stops[0], want.raised) && P.stops[1][3] === 0 && P.edge === 0,
         `${name}: that fade from the raised surface to clear`, { before: P, want: want.raised });
-      else check(P.image === 'none' && P.edge === 1 && P.edgeStyle === 'solid' && same(P.edgeColor, want.hairline), `${name}: in its place a hairline 1px high`, { before: P, want: want.hairline });
+      else check(P.image === 'none' && SP.isEdge(P.edge, 1, PX) && P.edgeStyle === 'solid' && same(P.edgeColor, want.hairline), `${name}: in its place a hairline 1px high`, { before: P, want: want.hairline });
 
       if (name === 'dark') {
         await shot('claude-status-scroll-01-foot', { features: ['claude-status-scroll'], part: EDITOR,
@@ -209,10 +218,14 @@ async function run(t) {
           expect: 'The Status dialog in the high contrast theme, black with a light blue border, scrolled a little: a thin light blue line runs across the top of the facts under the title, the facts under it in white, with no grey fade at the top or the foot; the last visible line at the foot is cut off sharply by the border.' });
       }
 
-      /* Scrolled to its end: 16px under its last line. */
+      /* Scrolled to its end: 16px under its last line. Its end is within a pixel of its scroll height less its height, and
+         a screen pixel more where the window is zoomed out, as it scrolls by whole screen pixels there. */
+      const END = PX > 1 ? 1 + PX : 1;
       await f.evaluate((s) => { const e = document.querySelector(s); e.scrollTop = e.scrollHeight; }, CONTENT);
-      const z = await until(async () => { const v = await f.evaluate(readStatus, SEL); return v && v.content.scrollTop >= v.content.max - 1 ? v : null; }, 5000, 100);
-      check(!!z && near(z.content.bottom - z.words.lastBottom, 16), `${name}: at its end, 16px from its last line to the box's foot`, z && { bottom: z.content.bottom, last: z.words.lastBottom });
+      const z = await until(async () => { const v = await f.evaluate(readStatus, SEL); return v && v.content.scrollTop >= v.content.max - END ? v : null; }, 5000, 100);
+      const zWas = z || await f.evaluate(readStatus, SEL);
+      check(!!z && near(z.content.bottom - z.words.lastBottom, 16), `${name}: at its end, 16px from its last line to the box's foot`,
+        zWas && { bottom: zWas.content.bottom, last: zWas.words.lastBottom, scrollTop: zWas.content.scrollTop, max: zWas.content.max });
       if (name === 'light') {
         await shot('claude-status-scroll-03-light', { features: ['claude-status-scroll'], part: EDITOR,
           expect: 'The Status dialog in the light theme, white on a dimmed page, scrolled to its end: the last section "Setup" with "Setup fact 10" and "value 4.10" as its last line, some room under it before the dialog\'s rounded foot; at the top, under the title, the line scrolled past fades out into the white. The thin scroll bar\'s thumb is at the foot of its lane.' });

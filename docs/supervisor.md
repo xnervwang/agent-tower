@@ -254,7 +254,7 @@ When VS Code windows handle requests, each window acts only for the supervisors 
 
 With all VS Code windows closed, a supervisor's list still shows what a Claude Code conversation is doing while its `claude` process runs. You can see activity for Codex and OpenCode conversations on the list only if Agent Tower's background process has them open. Other Codex and OpenCode conversations appear idle.
 
-In that state, a conversation can't rename itself. Its rename tool replies `Not renamed: <reason>. The title changes only through a VS Code window that shows <agent> conversations.`
+With all windows closed, a conversation can't rename itself. Its rename tool replies `Not renamed: <reason>. The title changes only through a VS Code window that shows <agent> conversations.`
 
 A supervisor can still rename it then. Once a window shows the conversation, it can ask to rename itself again.
 

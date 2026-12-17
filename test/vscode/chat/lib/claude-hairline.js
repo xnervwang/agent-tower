@@ -19,6 +19,7 @@
  */
 const C = require('./t2-cards');
 const { rgba } = require('./claude-diff-sides');
+const SP = require('./screen-px');
 
 /* The middling grey the theme's text colour is made. */
 const GREY = '#8c8c8c';
@@ -60,7 +61,9 @@ function blurBox() {
 }
 
 const sameInk = (a, b) => { const x = rgba(a), y = rgba(b); return !!x && !!y && x.every((v, i) => Math.abs(v - y[i]) <= SAME_INK); };
-const near = (a, b) => Math.abs(a - b) <= NEAR;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* The checks of one theme's lines `r`, named by `tag`; `grey` when the theme's text colour is the middling grey, so that
    the panel's lines are not the grey's. */
@@ -79,6 +82,7 @@ function linesAre(check, r, tag, grey) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const conf = (key) => call('return vscode.workspace.getConfiguration("workbench").inspect(arg).globalValue;', key);
   const put = (key, value) => call(`await vscode.workspace.getConfiguration("workbench").update(arg[0], arg[1] === null ? undefined : arg[1], vscode.ConfigurationTarget.Global);
