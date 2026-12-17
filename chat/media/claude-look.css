@@ -7,10 +7,10 @@
    answers, its menu of places and its box for other words), the question card, the model menu, the dialogs and the
    sign-in page's ground in a tab. The sheet comes after the page's others, so that these rules win over theirs for the
    same parts. A Codex page keeps its own (codex-*.css), but for a shell call's row and a request card's frame, title,
-   fold button, command box, the words under its question, its file's line and its change's box, drawn as here: the
-   tokens below are given to that row and that card on a Codex page, so that the rest of a Codex page keeps its own. A
-   request card's answers are drawn as here on every page too, Codex's words on them, but for the side by side answers
-   of a Codex card that opens a link (.cx-link, codex-timeline.css). */
+   fold button, command box, the words under its question, its file's line, its change's box and the fills of its
+   change's lines, drawn as here: the tokens below are given to that row and that card on a Codex page, so that the rest
+   of a Codex page keeps its own. A request card's answers are drawn as here on every page too, Codex's words on them,
+   but for the side by side answers of a Codex card that opens a link (.cx-link, codex-timeline.css). */
 
 /* ---------- tokens ---------- */
 
@@ -344,6 +344,23 @@ body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Code
   --cc-error-text: oklch(from var(--cc-error-fg) clamp(.76, l, .82) max(c, .12) h / 1);
   --cc-added-text: oklch(from var(--cc-diff-add) min(l, .82) max(c, .15) h / 1);
   --cc-removed-text: var(--cc-error-text);
+}
+/* The fills of a line added and a line removed on a Codex page's request card, as the other pages have them all over
+   (chat.css): the theme's inserted text turned from yellow towards green at .6 of its alpha and its removed text at .45
+   of its alpha or more; in a light theme its inserted and removed lines' fills, the added one at .7 of its alpha; none
+   in a high contrast theme. The rest of a Codex page, its call rows too, keeps the theme's inserted and removed lines'
+   fills (chat.css body[data-agent="Codex"]). */
+body[data-agent="Codex"] .permission {
+  --at-diff-add-bg: oklch(from oklab(from var(--vscode-diffEditor-insertedTextBackground, #9ccc2c33) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / calc(alpha * 0.6));
+  --at-diff-del-bg: oklab(from var(--vscode-diffEditor-removedTextBackground, #ff000033) l a b / max(alpha * 0.45, min(alpha * 999, 0.4, 0.041 / hypot(l - 0.25, a, b))));
+}
+body.vscode-light[data-agent="Codex"] .permission {
+  --at-diff-add-bg: oklch(from oklab(from var(--vscode-diffEditor-insertedLineBackground, #9bb95533) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)) / calc(alpha * 0.7));
+  --at-diff-del-bg: oklab(from var(--vscode-diffEditor-removedLineBackground, #ff000033) l a b / max(alpha * 0.4, min(alpha * 999, 0.4, 0.034 / hypot(l - 0.98, a, b))));
+}
+body.vscode-high-contrast[data-agent="Codex"] .permission {
+  --at-diff-add-bg: transparent;
+  --at-diff-del-bg: transparent;
 }
 /* A command in the card's dark well 2px under the title, at .99 of the card's words on lines 1.5 high, in the strong
    ink after a quiet "$", 8px in, corners of 8px; what it does under it in the quiet ink. The box scrolls once the
