@@ -27,8 +27,9 @@ const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const GOALS = path.join(ROOT, 'test', 'fake-codex', 'goals.js');
 const EDITOR = '#workbench\\.parts\\.editor';
 const QUIET = 'agentTower.notifications.waiting';
-/* The time Codex counted for the goal in the scan this was read against, so that the line is as long as there. */
-const USED = 23 * 60 + 25;
+/* The time Codex counted for the goal in the scan this was read against, less the second the stand-in counts for the
+   turn that achieves it, so that the line is as long as there: "Goal achieved in 23m 25s". */
+const USED = 23 * 60 + 24;
 
 /* The page `w` pixels wide (0 for its own width), once laid out again. */
 async function widen(w) {
@@ -46,7 +47,8 @@ function readRail() {
   const w = g.nextElementSibling && g.nextElementSibling.classList.contains('cx-where') ? g.nextElementSibling : null;
   const r = (e) => e.getBoundingClientRect();
   const n = (v) => Math.round(v * 10) / 10;
-  const edges = (e) => { const s = getComputedStyle(e); return [s.borderTopColor, s.borderRightColor, s.borderLeftColor]; };
+  /* Each of the top, right and left edges as drawn: its colour, or 'none' where it has no width. */
+  const edges = (e) => { const s = getComputedStyle(e); return [['Top', s.borderTopWidth, s.borderTopColor], ['Right', s.borderRightWidth, s.borderRightColor], ['Left', s.borderLeftWidth, s.borderLeftColor]].map(([, w, c]) => (parseFloat(w) > 0 ? c : 'none')); };
   const G = r(g), B = r(box), W = w ? r(w) : null;
   const icon = r(g.querySelector('.goal-icon')), label = r(g.querySelector('.goal-label'));
   /* What a point inside the box's top left corner, where Work locally runs on under it, shows: the box. */
@@ -59,7 +61,7 @@ function readRail() {
     boxOnTop: !!hit && !!hit.closest && !!hit.closest('#composer'), hit: hit ? (hit.id || hit.className || hit.tagName) : '',
   };
 }
-const clear = (c) => /^rgba\(\d+, \d+, \d+, 0\)$/.test(String(c)) || c === 'transparent';
+const clear = (c) => c === 'none' || /^rgba\(\d+, \d+, \d+, 0\)$/.test(String(c)) || c === 'transparent';
 const near = (a, b, d = 0.6) => typeof a === 'number' && Math.abs(a - b) <= d;
 
 /* In the page: the Goal achieved line under the reply, the row it is in and that row's buttons, and the colours it should
@@ -129,8 +131,8 @@ async function run(t) {
       'the target is 16px and the words 38px in from the box\'s left, as on Codex\'s page (x 32 and 54 there, its box at 16)', rail);
     check(!!rail && rail.barEdges.every(clear) && rail.whereEdges.length === 3 && rail.whereEdges.every(clear) && rail.radius === '16px',
       'the bar\'s and Work locally\'s edges are clear and the bar\'s top corners round at 16px, as Codex\'s rail', rail);
-    check(!!rail && near(rail.under, 12) && rail.boxOnTop,
-      'Work locally runs on 12px under the message box\'s top, behind the box\'s corners, and the box is drawn over it', rail);
+    check(!!rail && near(rail.under, 13) && rail.boxOnTop,
+      'Work locally runs on under the message box by its 12px corners besides the 1px it joins the box\'s edge by (13px under the box\'s top), and the box is drawn over it', rail);
 
     /* ── Goal achieved ── */
     /* The goal as Codex would have counted it by then, as another process would write it. */
