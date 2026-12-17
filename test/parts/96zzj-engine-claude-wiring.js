@@ -228,7 +228,9 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       eq(h.x.pageCommands().find((c) => c.name === 'feedback'), { name: 'feedback', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, aliases: ['bug'], args: true },
         '/feedback, also /bug, is offered while the program takes reports, and takes the words typed after it');
       eq([host({ conv: { ...conv, feedback: () => ({ ...field, offered: false }) } }).x.runs('feedback'), host({ conv: { ...conv, feedback: () => null } }).x.runs('bug'),
-        host({ conv: { feedback: () => field } }).x.runs('feedback')], [false, false, false], 'not while the program refuses reports, before it says, or without the call; then the program has it');
+        host({ conv: { ...conv, feedback: () => ({ ...field, offered: false, turnedOff: true, productDisabled: true }) } }).x.runs('feedback'),
+        host({ conv: { feedback: () => field } }).x.runs('feedback')], [true, true, false, false],
+        'offered while the program refuses reports and before it says, as the panel lists Report a problem; not once a turn said the organization refuses feedback, or without the call');
       eq(h.x.run('bug', '  the diff stays empty '), true, '/bug runs here');
       eq(h.of('claudeOpenDialog'), [{ kind: 'feedback', report: 'the diff stays empty', feedback: field }], 'it opens the page\'s feedback box with the words typed after it, and the box\'s words');
       h.x.onMessage({ type: 'claudeDialog', kind: 'feedback', seq: 4 });

@@ -39,6 +39,11 @@ body.plan-preview {
 #content {
   line-height: 1.5;
 }
+/* The whole plan, however long, as the Claude Code panel's preview shows it, the page scrolling over it: the chat
+   page's plan card holds a plan to its first 360px (chat.css .plan-md), which the tab is not. */
+body.plan-preview .plan-md {
+  max-height: none;
+}
 /* A link of the plan, its address kept in data-href (media/plan-preview.js draw), in the colour of a link. */
 #content a[data-href] {
   color: var(--vscode-textLink-foreground);

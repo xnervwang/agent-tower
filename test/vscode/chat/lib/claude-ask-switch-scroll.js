@@ -16,13 +16,15 @@
  *   Next question          the main button under the box at its end
  *   a header               a click on the other header, the box scrolled a little; a picked answer low on the question
  *                          it goes to is then brought into view with the focus on it
- * Scroll offsets are compared within half a pixel. How far the box scrolls is read once the card is laid out for its
+ * Scroll offsets are compared within half a pixel, or a screen pixel in a zoomed-out window, where a box scrolls by whole
+ * screen pixels (lib/screen-px.js). How far the box scrolls is read once the card is laid out for its
  * view. Each move is followed by waiting for its question to show, which the page does in the same handler that
  * scrolls the box; the theme and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-long');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
 
 const [ALPHA, BETA] = ASK.questions;
 const CARD = '.question.cc-ask.docked:not(.settled)';
@@ -59,7 +61,8 @@ function readScroll() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* Whether every element inside the questions' box, from the question shown out, and the card are at 0. */
 const innerAtTop = (r) => !!r && r.layers.length > 0 && r.layers.every((l) => near(l.top, 0)) && near(r.cardTop, 0);
 /* Whether `r` shows its question from the top: the box and each element in it at 0, the headers in view. */
@@ -71,6 +74,7 @@ const fromTop = (r) => atTop(r) || (innerAtTop(r) && r.picked && !r.fits && r.at
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
   const c = await common.open(t, 'ask-switch-scroll');

@@ -20,6 +20,7 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const cx = require('./cx-timeline-rows');
 const t3 = require('./t3-replies-common');
+const { laidOut } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* The chat's group this wide, as the Claude Code panel's was measured at. */
@@ -143,9 +144,10 @@ async function run(t) {
       const opened = await p.open();
       if (!check(!!opened && !!opened.id, `page font: a new ${p.agent} conversation opens in a tab`, opened)) { if (opened) await opened.done(); continue; }
       await besideFile();
-      await layout(await share(GROUP));
-      await sleep(800);
-      const chat = await frameWith(page, `body[data-agent="${p.agent}"] #input`, 20000, opened.id);
+      /* The page read once the layout under it is done (lib/editor-room.js). */
+      const find = () => frameWith(page, `body[data-agent="${p.agent}"] #input`, 20000, opened.id);
+      await laidOut(t, find, async () => layout(await share(GROUP)));
+      const chat = await find();
       if (!check(!!chat, `page font: the ${p.agent} page is found beside the editor`)) { await closeFile(); await opened.done(); continue; }
       await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
       const read = () => chat.evaluate(fontsOf, { reply: REPLY, lists: [PANEL_FAMILY, SET['chat.fontFamily'], SET['chat.editor.fontFamily']] }).catch(() => null);

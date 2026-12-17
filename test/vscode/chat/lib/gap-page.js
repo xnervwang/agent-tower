@@ -229,22 +229,43 @@ async function run(t) {
     console.log('  note  OpenCode 1 has no todowrite tool, so the todo list is checked on OpenCode 2 only');
   }
 
-  // G7. Your message stays pinned at the top while its reply scrolls by; a click goes back to it.
+  // G7. Your message stays pinned at the top while its turn goes by; a click goes back to it. As in the Claude Code
+  //     panel's new look, it is pinned once its box has scrolled up past where the pin stands, 10px below the top of
+  //     the log, and the next message pushes the pin up rather than taking it away.
   if (!real) await turn('Demo: page-long');
+  /* Scrolls the log to `y` and waits until the page has placed the pin for it: the page places it in the frame its
+     scroll event asks for, and a frame asked for from a listener added after the page's own comes after that one. A
+     wheel event first, as the user's own scroll, ends the hold a jump keeps on its row (chat.js holdAt()), which would
+     otherwise scroll the log back to that row. */
+  await chat.evaluate(() => {
+    window.pinScroll = (y) => new Promise((done) => {
+      const l = document.getElementById('log');
+      l.dispatchEvent(new WheelEvent('wheel'));
+      const before = l.scrollTop;
+      const on = () => requestAnimationFrame(() => done(l.scrollTop));
+      l.addEventListener('scroll', on, { once: true });
+      l.scrollTop = y;
+      if (l.scrollTop === before) { l.removeEventListener('scroll', on); done(before); }
+    });
+  });
   const pinState = () => chat.evaluate(() => {
     const p = document.getElementById('pinned');
+    const lt = document.getElementById('log').getBoundingClientRect().top;
     const box = p.dataset.item ? document.querySelector(`#log [data-id="${p.dataset.item}"] .user-box`) : null;
     const paint = (x, words) => (x ? { fill: getComputedStyle(x).backgroundColor, bar: getComputedStyle(x).borderLeftColor, line: words ? getComputedStyle(words).lineHeight : '' } : null);
     const after = getComputedStyle(p, '::after');
+    const r = p.getBoundingClientRect();
+    /* Where the pin is cut off, from the top of the log: its clip-path's inset from its top, which moves with it. */
+    const clip = /^inset\((-?[\d.]+)px/.exec(getComputedStyle(p).clipPath);
     return { shown: !p.hidden && p.getClientRects().length > 0, text: p.querySelector('.pinned-text').textContent, item: p.dataset.item || '',
+      stands: parseFloat(getComputedStyle(p).top), top: r.top - lt, bottom: r.bottom - lt, cut: clip ? r.top - lt + Number(clip[1]) : null,
       paint: paint(p, p.querySelector('.pinned-text')), message: paint(box, box && box.querySelector('.bubble')),
       agent: document.body.dataset.agent || '', hc: document.body.classList.contains('vscode-high-contrast'),
-      top: p.getBoundingClientRect().top - document.getElementById('log').getBoundingClientRect().top,
       fade: { height: parseFloat(after.height), image: after.backgroundImage } };
   });
   /* Scrolls the log so that one of your messages is just above the top: the last one that has more than 160 px of reply
      after it and is far enough from the end for the log to scroll it out of sight. */
-  const pastLast = () => chat.evaluate(() => {
+  const pastLast = () => chat.evaluate(async () => {
     const l = document.getElementById('log');
     const us = [...document.querySelectorAll('#log .msg.user')];
     const lt = l.getBoundingClientRect().top;
@@ -253,16 +274,16 @@ async function run(t) {
       const box = us[i].querySelector('.user-box').getBoundingClientRect();
       const next = us[i + 1] ? us[i + 1].getBoundingClientRect().top : l.scrollHeight + lt - l.scrollTop;
       const want = l.scrollTop + box.bottom - lt + 40;
-      if (next - box.bottom > 160 && want <= max) { l.scrollTop = want; return { index: i, text: us[i].querySelector('.bubble').textContent }; }
+      if (next - box.bottom > 160 && want <= max) { await window.pinScroll(want); return { index: i, text: us[i].querySelector('.bubble').textContent }; }
     }
     return null;
   });
   const past = await pastLast();
-  await sleep(400);
   const pinned = await pinState();
   check(!!past && pinned.shown && pinned.text === past.text, 'scrolled past your message, it stays pinned at the top of the log', { past, pinned });
   check(!!pinned.message && pinned.paint.fill === pinned.message.fill && pinned.paint.bar === pinned.message.bar && pinned.paint.line === pinned.message.line,
     'the pinned box has the same fill, bar and line height as the message it shows', pinned);
+  check(pinned.stands === 10 && Math.abs(pinned.top - 10) <= 0.5 && pinned.cut === null, 'with its turn going on below it, the pin stands 10px below the top of the log, as the panel\'s sticky message does', pinned);
   /* On a Claude Code or OpenCode page 10px under the log's top, as the Claude Code panel's sticky message, the page's
      background 4px under it and then a fade over 14px; a Codex page keeps 8px. */
   if (pinned.shown) {
@@ -277,36 +298,69 @@ async function run(t) {
     expect: 'At the top of the conversation, over its rows, a box holds your message, which has scrolled out of view. It looks like your messages: the same blue bar down its left edge, the same plainly blue fill and its small time before the text. Its reply is visible below, and at the bottom it runs on behind the message box, which floats over it: the reply\'s rows fade out over a short strip just above the box, and none show beside or below the box.' });
   if (pinned.shown) {
     await chat.click('#pinned');
-    await sleep(500);
-    const back = await chat.evaluate((id) => { const m = document.querySelector(`#log [data-id="${id}"]`); const l = document.getElementById('log');
-      return m ? { offset: Math.round(m.getBoundingClientRect().top - l.getBoundingClientRect().top), pinned: !document.getElementById('pinned').hidden } : null; }, pinned.item);
+    /* The jump holds its row for about a second; it is done once the box stays where the pin would stand. */
+    const back = await until(() => chat.evaluate((id) => { const m = document.querySelector(`#log [data-id="${id}"]`); const l = document.getElementById('log');
+      if (!m) return null;
+      const lt = l.getBoundingClientRect().top;
+      const r = { offset: Math.round(m.getBoundingClientRect().top - lt), box: m.querySelector('.user-box').getBoundingClientRect().top - lt, pinned: !document.getElementById('pinned').hidden };
+      return Math.abs(r.box - 10) <= 1 ? r : null; }, pinned.item), 5000, 100);
     check(!!back && Math.abs(back.offset) <= 40 && !back.pinned, 'a click on the pinned message scrolls back to it, and the pin goes', back);
+    check(!!back && Math.abs(back.box - 10) <= 1, 'it lands where the pin stood, as the panel\'s Previous Prompt leaves a message at the top of its turn, so it is not pinned over itself', back);
   }
-  /* The next message sits just under where the pin would be, so no line of the earlier message's turn would show
-     below the pin; nothing is pinned. */
-  const close = await chat.evaluate(() => {
+  /* Your message one pixel short of where the pin stands is not pinned; one pixel past it, it is, its box still in
+     sight under the pin, with its turn going on below. */
+  const atPin = (dy) => chat.evaluate(async (dy) => {
+    const l = document.getElementById('log');
+    const us = [...document.querySelectorAll('#log .msg.user')];
+    const lt = l.getBoundingClientRect().top;
+    for (let i = us.length - 1; i >= 0; i--) {
+      const box = us[i].querySelector('.user-box').getBoundingClientRect();
+      const next = us[i + 1] ? us[i + 1].getBoundingClientRect().top : l.scrollHeight + lt - l.scrollTop;
+      const want = l.scrollTop + box.top - lt - 10 + dy;
+      if (next - box.bottom > 160 && box.height < 60 && want >= 0 && want <= l.scrollHeight - l.clientHeight) {
+        await window.pinScroll(want);
+        return { index: i, id: us[i].dataset.id, top: us[i].querySelector('.user-box').getBoundingClientRect().top - lt };
+      }
+    }
+    return null;
+  }, dy);
+  const short = await atPin(-1);
+  const notYet = await pinState();
+  check(!!short && Math.abs(short.top - 11) <= 0.5 && !notYet.shown, 'your message a pixel short of where the pin stands is not pinned', { short, notYet });
+  const over = await atPin(1);
+  const pinnedOver = await pinState();
+  check(!!over && Math.abs(over.top - 9) <= 0.5 && pinnedOver.shown && pinnedOver.item === over.id && Math.abs(pinnedOver.top - 10) <= 0.5,
+    'a pixel past it, the message is pinned at once, its box still in sight under the pin', { over, pinnedOver });
+  /* The next message 50 px from the top: the one before it stays pinned, pushed up so that its bottom keeps 24px above
+     the next message's box, cut off at the top of the log. */
+  const close = await chat.evaluate(async () => {
     const l = document.getElementById('log');
     const us = [...document.querySelectorAll('#log .msg.user')];
     const lt = l.getBoundingClientRect().top;
     for (let i = us.length - 1; i >= 1; i--) {
       const prev = us[i - 1].querySelector('.user-box').getBoundingClientRect();
-      const top = us[i].getBoundingClientRect().top;
+      const top = us[i].querySelector('.user-box').getBoundingClientRect().top;
       const want = l.scrollTop + top - lt - 50;
-      if (top - prev.bottom > 60 && want >= 0 && want <= l.scrollHeight - l.clientHeight) { l.scrollTop = want; return { index: i }; }
+      if (top - prev.bottom > 60 && want >= 0 && want <= l.scrollHeight - l.clientHeight) {
+        await window.pinScroll(want);
+        return { index: i, prev: us[i - 1].dataset.id, next: us[i].querySelector('.user-box').getBoundingClientRect().top - lt };
+      }
     }
     return null;
   });
-  await sleep(400);
-  const covering = await pinState();
-  check(!!close && !covering.shown, "the message before one 50 px from the top is not pinned", { close, covering });
-  /* The last line of a turn 10 px under where the pin would sit, the next message well below it: less than a line of
-     the turn would show under the pin. */
-  const placeTurnEnd = (below) => chat.evaluate((below) => {
+  const pushed = await pinState();
+  check(!!close && pushed.shown && pushed.item === close.prev && Math.abs(pushed.bottom - (close.next - 24)) <= 0.5 && pushed.top < 10 && Math.abs(pushed.cut) <= 0.5,
+    'the message before one 50 px from the top stays pinned, pushed up 24px clear of it and cut off at the top of the log', { close, pushed });
+  await picture('g06d-pinned-pushed-dark', { features: ['pinned prompt pushed up'], part: EDITOR,
+    expect: 'At the top of the conversation the pinned copy of your earlier message is partly pushed up out of view: only its lower part shows, cut off cleanly at the top edge of the conversation, with nothing of it over the tab\'s header above. In the short gap below it the end of that earlier turn may show (a reply\'s small buttons), then your next message\'s box comes up, whole and unpinned, perhaps with the focus ring of the click on the pin before. No row shows between the top of the conversation and the pinned copy.' });
+  /* The last line of a turn 10 px under the pin, the next message below it: the message stays pinned, no higher than
+     where it stands and no lower than 24px over the next message's box. */
+  const placeTurnEnd = (below) => chat.evaluate(async (below) => {
     const l = document.getElementById('log');
     const p = document.getElementById('pinned');
     const wasHidden = p.hidden;
     p.hidden = false;
-    const pinBottom = p.offsetHeight + 8;
+    const pinBottom = p.offsetHeight + parseFloat(getComputedStyle(p).top);
     p.hidden = wasHidden;
     const us = [...document.querySelectorAll('#log .msg.user')];
     for (let i = us.length - 1; i >= 1; i--) {
@@ -318,18 +372,18 @@ async function run(t) {
       const end = last.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(last).paddingBottom) || 0);
       const want = l.scrollTop + (end - lt) - pinBottom - below;
       if (end - prev.bottom > pinBottom + below + 20 && want >= 0 && want <= l.scrollHeight - l.clientHeight) {
-        l.scrollTop = want;
-        return { index: i - 1, id: us[i - 1].dataset.id, gap: Math.round(us[i].getBoundingClientRect().top - end), pinBottom };
+        await window.pinScroll(want);
+        return { index: i - 1, id: us[i - 1].dataset.id, gap: Math.round(us[i].getBoundingClientRect().top - end), pinBottom,
+          next: us[i].querySelector('.user-box').getBoundingClientRect().top - l.getBoundingClientRect().top };
       }
     }
     return null;
   }, below);
   const tailOnly = await placeTurnEnd(10);
-  await sleep(400);
   const onTail = await pinState();
-  check(!!tailOnly && tailOnly.gap > 14 && !onTail.shown, 'with less than a line of its turn under where the pin would sit, the message is not pinned', { tailOnly, onTail });
+  check(!!tailOnly && onTail.shown && onTail.item === tailOnly.id && onTail.top <= 10.5 && onTail.bottom <= tailOnly.next - 24 + 0.5,
+    'with only the last line of its turn under the pin, the message stays pinned', { tailOnly, onTail });
   const aLine = await placeTurnEnd(40);
-  await sleep(400);
   const onLine = await pinState();
   check(!!aLine && onLine.shown && onLine.item === aLine.id, 'with a whole line of its turn under the pin, the message is pinned', { aLine, onLine });
   await setting('agentTower.chat.pinPrompt', false);

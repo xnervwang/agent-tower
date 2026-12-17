@@ -18,7 +18,8 @@ const sources = require('./sources');
 
 const OUTCOMES = Object.freeze(['set', 'unchanged', 'refused', 'notReceived', 'failed']);
 const MAX_TEXT = 200;
-const MAX_REASON = 300;
+/* Room for a refusal's whole list of the models a conversation can switch to (chat/src/host/set-model.js listing). */
+const MAX_REASON = 4000;
 /* How long a source has to answer its setModel(). */
 const SOURCE_MS = 12000;
 

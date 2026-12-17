@@ -9,7 +9,9 @@
  * helper/stand-in-turns/claude-ask-long.js, two questions long enough to scroll):
  *   R1  only the questions' box scrolls: the card does not, its headers and main button stay in view with the box at its
  *       end; the card's view is the column it stands in less the blocks of the bar under the log but the card, the same
- *       however tall the card is, and its room and the box's height the panel's sums of it, within half a pixel
+ *       however tall the card is, and its room and the box's height the panel's sums of it, within half a pixel (a
+ *       screen pixel in a zoomed-out window, where the box scrolls and the blocks are laid by whole screen pixels,
+ *       lib/screen-px.js)
  *   R2  with answers cut at the box's foot, the row under it says how many ("N more options" and a down arrow), hidden
  *       from a screen reader; the box's foot hairline is in the quiet ink; a click on the row's button scrolls the box
  *       on to the first answer cut, 16px under its top, the focus staying where it was
@@ -75,13 +77,14 @@ function readRoom() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const wordsFor = (n) => `${n} more option${n === 1 ? '' : 's'}`;
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
-  const PX = await SP.screenPx(page);
+  PX = await SP.screenPx(page);
   const dots = (v) => (PX > 1 ? Math.round(v / PX) : v);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);

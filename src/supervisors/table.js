@@ -702,7 +702,7 @@ function tick(dir, steward, key, { names = {}, paths = {}, title, now = Date.now
 
 /* The reason given when no conversation on a full list can make room (src/supervisors/view.js roomOf). */
 const ROOMLESS = 'none of them can make room: each is in use (open, at work, waiting for the user, asking the user a question in its plan '
-  + 'or running background work it started) or was put on the list in the last hour';
+  + 'or running background work it started), was put on the list in the last hour, or is another agent\'s closed conversation';
 /* The first conversation of `room` that is on supervisor `t`'s list and not among `keep`, or ''. */
 const roomIn = (t, room, keep = []) => (Array.isArray(room) ? room.map((x) => keys.managedId(x))
   .find((x) => x && !keep.includes(x) && t.manages.includes(x)) : '') || '';

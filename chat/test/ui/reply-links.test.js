@@ -72,7 +72,7 @@ test('a click the page took on a link stops at the document, so VS Code\'s webvi
 });
 
 test('a click on a link to a file posts openFile with its line; any other link goes to openLink', () => {
-  assert.match(PAGE, /const to = link\.classList\.contains\('image-link'\) \? null : P\.linkFile\(link\.getAttribute\('href'\)\);\n\s*if \(to\) api\.postMessage\(\{ type: 'openFile', path: to\.path, line: to\.line, col: to\.col \}\);\n\s*else api\.postMessage\(\{ type: 'openLink', href: link\.getAttribute\('href'\) \}\);/);
+  assert.match(PAGE, /const to = link\.classList\.contains\('image-link'\) && !link\.classList\.contains\('image-file'\) \? null : P\.linkFile\(link\.getAttribute\('href'\)\);\n\s*if \(to\) api\.postMessage\(\{ type: 'openFile', path: to\.path, line: to\.line, col: to\.col \}\);\n\s*else api\.postMessage\(\{ type: 'openLink', href: link\.getAttribute\('href'\) \}\);/);
 });
 
 test('the panel opens a linked file in the conversation\'s folder at its line, and an absolute one anywhere', async () => {

@@ -57,17 +57,50 @@ body:not([data-agent="Codex"]).vscode-high-contrast .tool-out.out-lined .out-mor
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-/* A listing's output shown whole, once its count under the box is pressed (claude-out-lines.js less), as the panel's
-   new look draws it: the lines it shows, the box as tall as they are and not scrolling, under the Show less at the
-   right of its first line that claude-out-tail.css draws, its words drawn here, not among the output's. Every Show less, as the panel draws its buttons of more or fewer
-   lines: under the pointer only its words change, to the text's colour, with nothing drawn behind them; its focus
-   ring is 2px inside its edge; a high contrast theme underlines it. */
+/* A listing's output once its count under the box is pressed (claude-out-lines.js less), as the panel's new look draws
+   it: its box capped at the rows the presses show (claude-out-lines.css) or, once they all show, as tall as its lines
+   and not scrolling; under it the count of the lines left, Show less, then Open in editor. Show less is drawn as the
+   count is, its arrow pointing up, 2px after the count's edge as the panel spaces its buttons of more and fewer lines,
+   or where the count was once that is gone. Every Show less, as the panel draws those buttons: under the pointer only
+   its words change, to the text's colour, with nothing drawn behind them; its focus ring is 2px inside its edge; a high
+   contrast theme underlines it. */
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-whole pre {
   max-height: none;
   overflow: visible;
 }
-body:not([data-agent="Codex"]) .tool-out button.out-less[data-out-whole]::before {
-  content: "Show less" / "";
+body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: -1px 0 -4px -4px;
+  padding: 3px 5px 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--at-ink-quiet);
+  font: inherit;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+body:not([data-agent="Codex"]) .tool-out .out-foot > .out-more:not([hidden]) + button.out-less-list {
+  margin-left: -6px;
+}
+body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list::after {
+  content: "\eab7" / "";
+  margin-right: 0;
+  font-family: codicon;
+  font-size: 12px;
+  line-height: 1;
+}
+/* Open in editor wrapped onto a row of its own under them starts a row and a half of the words and 8px under theirs,
+   as the panel's does: the gap between the rows less the 3px it stands under the count. */
+body:not([data-agent="Codex"]) .tool-out.out-lined.out-whole .out-foot {
+  row-gap: 5px;
+}
+body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list:hover {
+  color: var(--vscode-foreground);
 }
 body:not([data-agent="Codex"]) .tool-out button.out-less:hover {
   background: transparent;
@@ -93,11 +126,15 @@ body:not([data-agent="Codex"]) .tool-out.out-lined .out-foot > :is(.out-more, .o
   line-height: inherit;
 }
 /* A count under the pointer only takes the text colour, in the row of a fold or under the box; in a high contrast
-   theme a dashed line 1px inside it too, while it is not marked as focused. */
+   theme a dashed line 1px inside it too, while it is not marked as focused, and inside a listing's Show less. */
 body:not([data-agent="Codex"]) .tool-out.out-lined .out-more:hover {
   background: transparent;
 }
 body:not([data-agent="Codex"]).vscode-high-contrast .tool-out.out-lined .out-more:hover:not(:focus-visible) {
+  outline: 1px dashed var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .tool-out.out-lined .out-foot > .out-less-list:hover:not(:focus-visible) {
   outline: 1px dashed var(--vscode-focusBorder);
   outline-offset: -1px;
 }
