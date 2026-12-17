@@ -189,7 +189,7 @@ test('a path that turns out to be a file is linked without drawing the reply aga
   assert.equal(P.fileTurn(undefined, false), '', 'never linked, nothing to take away');
   assert.equal(P.fileTurn({ ok: false }, false), '');
   assert.equal(P.fileTurn({ ok: true }, true), '');
-  assert.match(PAGE, /else if \(gone\) scheduleRender\(e\);\n[^\n]*\n\s*else if \(e\.rendered === e\.text\) \{ filesSeen = e\.paths; linkFiles\(e\.body\); filesSeen = null; \}/);
+  assert.match(PAGE, /else if \(gone\) scheduleRender\(e\);\n[^\n]*\n\s*else if \(e\.rendered === e\.text\) relinkFiles\(e\);/);
 });
 
 test('the message box grows with its text by its style alone; a key saves the draft a moment later, and hiding the page saves it at once', () => {

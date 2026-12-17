@@ -3608,6 +3608,26 @@
     /* NL is undeclared where a check runs this on its own. */
     if (typeof NL !== 'undefined' && NL) NL.paint(entry, AGENT);
   }
+  /* The <wbr> each of `target`'s long words was given after it was linked (claude-word-breaks.js), which the screen
+     reader skips, taken out again: the text on the two sides of each is one text node again, so that a path in it, which
+     a break before its dot cut in two, can be found whole. */
+  function joinBreaks(target) {
+    const parents = new Set();
+    for (const w of [...target.querySelectorAll('wbr[aria-hidden="true"]')]) {
+      if (w.parentNode) parents.add(w.parentNode);
+      w.remove();
+    }
+    for (const p of parents) p.normalize();
+  }
+  /* Links the files now known in reply `e`, drawn already, where it stands. A page that breaks long words takes the
+     breaks out for the linking and puts them back after it, as renderMarkdown links a reply before it breaks its words. */
+  function relinkFiles(e) {
+    const WB = AGENT !== 'Codex' && window.ClaudeWordBreaks ? window.ClaudeWordBreaks : null;
+    if (WB) joinBreaks(e.body);
+    filesSeen = e.paths;
+    try { linkFiles(e.body); } finally { filesSeen = null; }
+    if (WB) WB.apply(e.body);
+  }
   /* A path that turns out to be a file is linked where the reply is already drawn; a reply is drawn again only to
      remove the link to a file that is gone. */
   function filesAnswered(results) {
@@ -3633,7 +3653,7 @@
       else if (!e.text) continue;
       else if (gone) scheduleRender(e);
       /* A newer text is waiting to be drawn, and drawing it links the file anyway. */
-      else if (e.rendered === e.text) { filesSeen = e.paths; linkFiles(e.body); filesSeen = null; }
+      else if (e.rendered === e.text) relinkFiles(e);
     }
   }
 
