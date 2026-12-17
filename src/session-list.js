@@ -410,13 +410,15 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         /* Where each of its processes runs, for the hover and the Supervisor panel. */
         const windowOf = (pid) => (elsewhereByKey.names && elsewhereByKey.names.has(pid) ? windowLabel({ pid, name: elsewhereByKey.names.get(pid) }) : '');
         const procs = (own.procs || []).map((p) => Object.assign({}, p, { where: processLines.placeOf(p, { shownHere: look.here.has(k), others: others.map(windowLabel), windowOf }) }));
-        /* One whose agent still runs it is not closed, whenever its tab closed: it is not in Recently closed, and its
-           row has the stripe of one running with no tab open (stripeOf). One open here is drawn as open here; the other
-           places it is open in are kept for its hover only (`alsoIn`, rowView). */
+        /* One whose agent still runs a turn in it or waits in it is not closed, whenever its tab closed: it is not in
+           Recently closed, and its row has the stripe of one running with no tab open (stripeOf). One the agent keeps
+           idle is closed from when its tab closed, as the Claude Code panel's conversation is once its process leaves
+           with the tab. One open here is drawn as open here; the other places it is open in are kept for its hover only
+           (`alsoIn`, rowView). */
         next.set(k, Object.assign({}, own, { key: k, sourceId: e.id, asks: questions > 0, questions, here: look.here.has(k), elsewhere: look.here.has(k) ? [] : elsewhere,
           alsoIn: look.here.has(k) ? elsewhere : [], procs,
           group: rec.group, archived: rec.archived, archivedAt: rec.archivedAt, archiveSetAt: rec.archiveSetAt, pinned: rec.pinned, color: rec.color,
-          seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) || own.live ? 0 : closedAt.get(k) || 0,
+          seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) || (own.live && rules.busy(own)) ? 0 : closedAt.get(k) || 0,
           temp: rec.temp, hidden: !!rec.temp || (s.hideBackground && x.kind !== 'user') }));
       }
     }
