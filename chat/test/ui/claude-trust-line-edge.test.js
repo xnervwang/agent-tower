@@ -33,7 +33,7 @@ test("at rest the line's edge is the colour the message box's edge takes at rest
   assert.ok(rest, "the message box's edge at rest");
   assert.equal(rest[1], 'var(--at-hairline-strong)');
   const line = rule(LINE, 'body:not([data-agent="Codex"]) #dock > .trust-line');
-  assert.match(line, new RegExp(`\\n  border: 1px solid ${escape(rest[1])};\\n  border-bottom: none;`));
+  assert.match(line, new RegExp(`\\n  border: 1px solid var\\(--cc-trust-at-rest, ${escape(rest[1])}\\);\\n  border-bottom: none;`));
 });
 
 test("the theme's input border is not the line's", () => {
@@ -42,7 +42,7 @@ test("the theme's input border is not the line's", () => {
 
 test('with the focus in the box the line takes the focus colour, and the warning colour in a high contrast theme', () => {
   assert.match(rule(LINE, 'body:not([data-agent="Codex"]) #dock:has(> #composer:focus-within) > .trust-line'), /border-color: var\(--vscode-focusBorder\);/);
-  assert.match(rule(LINE, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within) > .trust-line'), /border-color: var\(--cc-edge\);/);
+  assert.match(rule(LINE, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within) > .trust-line'), /border-color: var\(--cc-trust-mode, var\(--cc-edge\)\);/);
   const hc = LINE.indexOf('body.vscode-high-contrast:not([data-agent="Codex"]) #dock > .trust-line,\nbody.vscode-high-contrast:not([data-agent="Codex"]) #dock:has(> #composer:focus-within) > .trust-line {');
   assert.ok(hc >= 0, 'the high contrast rule');
   assert.match(LINE.slice(hc, LINE.indexOf('}', hc)), /border-color: var\(--cc-warning-mark\);/);

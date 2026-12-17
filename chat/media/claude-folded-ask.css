@@ -1,0 +1,22 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Claude Code question's card folded to its row of headers, as the Claude Code panel's new look folds it: 4px above
+   and below that row, which is then the headers' own height, with nothing over or under them. Open, the card keeps
+   10px above and below (chat.css) and the row 1px over and 3px under its headers (claude-look.css). */
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked.q-folded {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded > .q-card-head {
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+/* One question's header, quiet while the card is open, is in the strong ink while it is folded, as the panel draws the
+   header of the question it shows. */
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-tab.q-tab-one {
+  color: var(--at-ink-strong);
+}
