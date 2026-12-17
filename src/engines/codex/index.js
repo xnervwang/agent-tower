@@ -333,6 +333,18 @@ function createEngine(ctx = {}) {
     idleTimer = setInterval(stopIdle, Math.max(50, Math.min(30000, Math.round(serverIdleMs / 4))));
     if (typeof idleTimer.unref === 'function') idleTimer.unref();
   };
+  /* fn() run with app-server `s` in use, as a listing uses its own (listNow): the idle sweep leaves it alone meanwhile,
+     also while fn() waits with nothing on its way to it, and its idle time counts from the end, unless in a background
+     read's context. */
+  async function inUse(s, fn) {
+    const entry = entryOf.get(s);
+    if (entry) entry.busy = (entry.busy || 0) + 1;
+    try {
+      return await fn();
+    } finally {
+      if (entry) { entry.busy -= 1; if (quiet.getStore() !== true) entry.usedAt = Date.now(); }
+    }
+  }
   const open = new Map();
   const sessionListeners = new Set();
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
@@ -748,19 +760,23 @@ function createEngine(ctx = {}) {
 
   /* thread/resume of `id` on handle `s`. Codex may hold a conversation's writer lock for a while after another
      app-server let it go. With `raw`, Codex's own refusal is what fails once `waitMs` is over, as for a move between
-     channels, which is not one held elsewhere. */
-  async function resume(s, id, { cwd = '', waitMs = 0, config = null, raw = false } = {}) {
+     channels, which is not one held elsewhere. The app-server is in use until it ends (inUse), also while it waits
+     between two tries with nothing on its way to it: the conversation being opened on it, or moved to it from another
+     channel, is not open on it yet, and nothing else may keep it running. */
+  function resume(s, id, { cwd = '', waitMs = 0, config = null, raw = false } = {}) {
     const end = Date.now() + waitMs;
-    for (;;) {
-      try {
-        return await s.request('thread/resume', { threadId: id, excludeTurns: true, ...(cwd ? { cwd } : {}), ...(config ? { config } : {}) }, { timeoutMs: 120000 });
-      } catch (e) {
-        if (!isHeldError(e)) throw e;
-        if (Date.now() >= end) throw raw ? e : heldError(id, holderInfo(id, s));
-        log(`thread/resume ${id}: its lock is still held, trying again`);
-        await new Promise((r) => setTimeout(r, RESUME_RETRY_MS));
+    return inUse(s, async () => {
+      for (;;) {
+        try {
+          return await s.request('thread/resume', { threadId: id, excludeTurns: true, ...(cwd ? { cwd } : {}), ...(config ? { config } : {}) }, { timeoutMs: 120000 });
+        } catch (e) {
+          if (!isHeldError(e)) throw e;
+          if (Date.now() >= end) throw raw ? e : heldError(id, holderInfo(id, s));
+          log(`thread/resume ${id}: its lock is still held, trying again`);
+          await new Promise((r) => setTimeout(r, RESUME_RETRY_MS));
+        }
       }
-    }
+    });
   }
 
   /* The part that keeps the window Codex works with for each conversation (page-info.js), or null. */
