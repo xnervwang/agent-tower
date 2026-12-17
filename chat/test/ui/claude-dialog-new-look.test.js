@@ -108,7 +108,7 @@ test('Rewind keeps the focus on the dialog and marks its latest message current'
   assert.match(body, /mark\(0\)/);
 });
 
-test('MCP servers with none says so 24px from the line under it, and Add server is drawn as the panel\'s', () => {
+test('with no servers, MCP servers says so 24px below its line, and Add server looks as it does in the panel', () => {
   assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-none`)['padding-block'], '24px');
   assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-hook-foot > .cl-link`)['align-self'], 'flex-start', 'Learn more as wide as its words');
   assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-dialog-head-slot > .cl-hook-add`)['font-weight'], '500');
