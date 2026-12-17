@@ -8,7 +8,7 @@
  * (media/chat.js):
  *   - Stop sends only the stop (`abort`), whose call the program then reports as withdrawn before it ran, so that its
  *     row says Interrupted; the words in the request's deny box go to the message box, on a line after its draft, with
- *     the focus at their end
+ *     the focus at their end, on an OpenCode page too, whose card has the box
  *   - Esc in the deny box answers the request no without those words (answer() with withoutWords), as the panel's No
  *     does on Esc, so that its row says Declined; the plan's comments still go with a plan's no
  * The page's own code is run on stand-in elements.
@@ -40,8 +40,9 @@ test('Stop sends only the stop and gives the waiting request\'s words to the mes
     const sent = [];
     const input = field(o.draft || '');
     const asked = o.none ? null : { approvalCard: !!o.approval, denyBox: { value: o.words || '', hidden: !!o.boxHidden } };
-    const stopTurn = new Function('AGENT', 'queuedNow', 'RC', 'NEW_LOOK', 'openPermission', 'input', 'api', `${fn}\nreturn stopTurn;`)(
-      o.agent || 'Claude Code', [], o.rc === undefined ? RC : o.rc, o.newLook === undefined ? true : o.newLook, () => asked, input, { postMessage: (m) => sent.push(m) });
+    const stopTurn = new Function('AGENT', 'queuedNow', 'RC', 'CESC', 'NEW_LOOK', 'openPermission', 'input', 'api', `${fn}\nreturn stopTurn;`)(
+      o.agent || 'Claude Code', [], o.rc === undefined ? RC : o.rc, o.cesc === undefined ? RC : o.cesc, o.newLook === undefined ? true : o.newLook, () => asked, input,
+      { postMessage: (m) => sent.push(m) });
     stopTurn();
     return { sent, input, box: asked ? asked.denyBox.value : null };
   };
@@ -50,8 +51,10 @@ test('Stop sends only the stop and gives the waiting request\'s words to the mes
   assert.deepEqual([typed.input.value, typed.input.focused, typed.input.sel, typed.input.events, typed.box],
     ['draft words\nuse t8', true, [18, 18], ['input'], 'use t8'], 'the words go after the draft on a line of their own, the focus at their end, the box left as it was');
   assert.deepEqual([run({ words: 'use t2' }).input.value], ['use t2'], 'into an empty message box, the words alone');
+  const oc = run({ words: 'use t3', draft: 'draft', agent: 'OpenCode', rc: null });
+  assert.deepEqual([oc.sent, oc.input.value, oc.input.focused], [[{ type: 'abort' }], 'draft\nuse t3', true], 'an OpenCode page alike');
   for (const [o, why] of [[{ words: '  ' }, 'a box of spaces'], [{ none: true }, 'no request waiting'], [{ words: 'x', boxHidden: true }, 'a request without the box'],
-    [{ words: 'x', approval: true }, 'an approval card'], [{ words: 'x', rc: null }, 'not a Claude Code page'], [{ words: 'x', newLook: false }, 'the classic look']]) {
+    [{ words: 'x', approval: true }, 'an approval card'], [{ words: 'x', agent: 'Codex', rc: null, cesc: null }, 'a Codex page'], [{ words: 'x', newLook: false }, 'the classic look']]) {
     const r = run({ ...o, draft: 'draft' });
     assert.deepEqual([r.sent, r.input.value, r.input.focused, r.input.events], [[{ type: 'abort' }], 'draft', false, []], `${why}: the stop alone, the message box untouched`);
   }

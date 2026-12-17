@@ -54,14 +54,14 @@ function editEnded(engine, decision, result, isError, name = 'Edit', input = { f
 }
 const NO = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 
-test('an edit the user declined has Open diff on a Claude Code page, as the panel\'s row has; one that failed has none', () => {
+test('an edit the user declined has Open diff on a Claude Code page, as the panel\'s row has, and so has one that failed', () => {
   const declined = editEnded('claude', 'deny', NO, true);
   assert.ok(declined && declined.state === 'error' && declined.change && declined.change.kind === 'edit', 'a declined edit with its change');
   assert.equal((P.outcomeOf('Claude Code', declined) || {}).label, 'Declined');
   assert.equal(P.opensDiff(declined, 'Claude Code'), true, 'Open diff');
   assert.equal(P.opensDiff(declined, 'Codex'), false, "Codex's page has none");
   const failed = editEnded('claude', 'allow', 'String to replace not found in file.', true);
-  assert.equal(P.opensDiff(failed, 'Claude Code'), false, 'not an edit that failed, which changed nothing');
+  assert.equal(P.opensDiff(failed, 'Claude Code'), true, 'an edit that failed, which opens what it asked to change');
 });
 
 test('Open diff shows while the pointer is anywhere on a Claude Code row, and every call\'s box has the well\'s edge', () => {

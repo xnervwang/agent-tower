@@ -13,13 +13,16 @@
  *                        the middle of the button, in the quiet ink (--cc-quiet), the text's colour (--cc-primary)
  *                        under the pointer; no icon font glyph
  *   folded               the done Edit's change folded away: pointed at, no Open diff
+ *   an Edit that failed  pointed at, Open diff, as the panel's row of it has; it opens what the edit asked to change,
+ *                        its old text against its new, in a diff named "<file> (Claude’s edit, changed parts)", the
+ *                        file left as it was
  * and once the waiting Edit is allowed, its row has Open diff the same way.
  * The channel setting, the theme, the layout and the tab are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
-const { DONE, WAIT, END } = require('../helper/stand-in-turns/claude-open-diff');
+const { DONE, FAILED, WAIT, END } = require('../helper/stand-in-turns/claude-open-diff');
 
 const WIDTH = 346;
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
@@ -77,13 +80,14 @@ function readTip(name) {
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, folder } = t;
-  for (const e of [DONE, WAIT]) {
+  for (const e of [DONE, FAILED, WAIT]) {
     const file = path.join(folder, e.file);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, e.before);
   }
   const doneName = path.basename(DONE.file);
   const waitName = path.basename(WAIT.file);
+  const failedName = path.basename(FAILED.file);
 
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -175,7 +179,7 @@ async function run(t) {
       }
       await pointAt(doneName);
       const opts = { features: ['claude-open-diff'], part: common.EDITOR,
-        expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left. The pointer is on the row "Edit ${doneName} expenses": just before its "+1 −1" a small square with rounded corners and a tiny plus over a minus inside it, in grey, on the page's background; not two side-by-side panels and not a bare icon-font glyph. Below, the row "Edit ${waitName} expenses" whose request card waits, with nothing at its right end.` };
+        expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left. The pointer is on the row "Edit ${doneName} expenses": just before its "+1 −1" a small square with rounded corners and a tiny plus over a minus inside it, in grey, on the page's background; not two side-by-side panels and not a bare icon-font glyph. Below, the row "Edit ${failedName} expenses" that failed, and the row "Edit ${waitName} expenses" whose request card waits, with nothing at its right end.` };
       if (tag === 'dark') await shot('claude-open-diff-01-dark', opts);
       else if (tag === 'light') await shot('claude-open-diff-02-light', opts);
       else await shot('claude-open-diff-03-high-contrast', opts);
@@ -205,6 +209,28 @@ async function run(t) {
     /* The page is wider than 700px here, where the button is not drawn unless it fits before the row's words. */
     checkButton('allowed', 'the Edit allowed', allowed, { drawn: false });
     await away();
+
+    /* The Edit that failed has Open diff, which opens what it asked to change, as the panel's row of it does: on the
+       page about WIDTH wide again, where the button is drawn over the row's words. */
+    const narrow = await sizeTo(WIDTH);
+    check(Math.abs(narrow - WIDTH) <= 2, `the chat's page is about ${WIDTH} pixels wide again`, narrow);
+    const failedRow = await pointAt(failedName);
+    const fb = failedRow && failedRow.button;
+    check(!!failedRow && failedRow.open && !failedRow.waiting && !!fb && !fb.hidden && fb.display !== 'none' && fb.opacity === '1' && fb.title === 'Open diff' && fb.onTop,
+      'pointed at, the open row of the Edit that failed shows Open diff, which the pointer finds', failedRow && { open: failedRow.open, state: failedRow.state, button: fb });
+    const diffLabel = `${failedName} (Claude\u2019s edit, changed parts)`;
+    const sidesOf = () => call(`for (const g of vscode.window.tabGroups.all) for (const x of g.tabs) {
+        if (x.label !== arg || !(x.input instanceof vscode.TabInputTextDiff)) continue;
+        const text = async (u) => (await vscode.workspace.openTextDocument(u)).getText();
+        return { before: await text(x.input.original), after: await text(x.input.modified) };
+      }
+      return null;`, diffLabel);
+    await headOf(failedName).locator(':scope > .tool-open-diff').click();
+    const sides = await until(sidesOf, 15000, 200);
+    check(!!sides && sides.before === FAILED.old && sides.after === FAILED.new,
+      `its Open diff opens "${diffLabel}": the text it was to replace against the text it was to put there`, sides);
+    check(fs.readFileSync(path.join(folder, FAILED.file), 'utf8') === FAILED.before, 'the file the Edit failed on is as it was', fs.readFileSync(path.join(folder, FAILED.file), 'utf8'));
+    await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.label === arg)); return true;', diffLabel).catch(() => {});
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});

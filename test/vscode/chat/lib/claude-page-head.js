@@ -15,18 +15,22 @@
  * not drawn; under the pointer it shows "Untitled" and a pencil after it, 6px past the words, in the quiet ink. A click
  * opens a box named Session name holding "Untitled"; Escape leaves the title, a new title and Enter renames the
  * conversation, whose tab then takes the title, and the header shows it bold in the strong ink from the column's left
- * edge. Then the same in Light 2026 for a button under the pointer and the title. Colours are compared as the page
- * resolves the panel's tokens, lengths within half a pixel. The theme is put back as it was.
+ * edge. Then the same in Light 2026 for a button under the pointer and the title. Last, a new OpenCode conversation on
+ * the fake backend has the same header: "Untitled" not drawn at rest, with its pencil under the pointer, and a click and
+ * Enter rename the conversation through OpenCode's own rename, its tab and its header taking the title. Colours are
+ * compared as the page resolves the panel's tokens, lengths within half a pixel. The theme is put back as it was.
  */
 const C = require('./t2-cards');
 const { rgba } = require('./claude-diff-sides');
 const { pointerAway } = require('./pointer-away');
+const { kit } = require('./t1-menu');
 
 const NEAR = 0.5;
 const SAME_INK = 0.004;
 const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
 const sameInk = (a, b) => { const x = rgba(a), y = rgba(b); return !!x && !!y && x.every((v, i) => Math.abs(v - y[i]) <= SAME_INK); };
 const TITLE = 'Header rename';
+const OC_TITLE = 'OpenCode header rename';
 
 /* The header as the page draws it: its box, its title's parts and its buttons, with the panel's tokens resolved. */
 function readHead() {
@@ -138,6 +142,42 @@ async function run(t) {
       { button: lh.buttons[2], tokens: lh.tokens });
     await shot('claude-page-head-03-light', { features: ['claude-page-head'], part: C.EDITOR,
       expect: `The conversation in Light 2026 with the pointer on New session: "${TITLE}" in bold dark ink at the header's left, the plus on a faint grey rounded square at the right. Not: a white header with no fill under the pointer, or a pale title.` });
+    await away();
+
+    // PH6. An OpenCode conversation's header: the same title button, renaming through OpenCode.
+    const k = kit(t);
+    const known = ((await k.tabs()) || []).map((x) => x.id);
+    await call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");');
+    const ocId = await until(async () => { const x = ((await k.tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
+    try {
+      const of = ocId ? await until(() => k.pageOf(ocId), 30000) : null;
+      if (!check(!!of && (await of.evaluate(() => document.body.dataset.agent)) === 'OpenCode', 'PH6: New OpenCode Conversation opens an OpenCode page in a tab', ocId)) return;
+      const oread = () => of.evaluate(readHead);
+      await pointerAway(page, of, until);
+      const o = await until(async () => { const x = await oread(); return x && x.text ? x : null; }, 10000, 200) || await oread();
+      check(!!o && o.cc && !!o.text && !o.text.named && o.text.opacity === '0' && o.inner.words === 'Untitled' && o.edit.display === 'none'
+        && o.buttons.map((b) => b.label).join() === 'Bookmarks,Session history,New session',
+        'PH6: the OpenCode page has the same header, its "Untitled" title button there but not drawn, then Bookmarks, Session history and New session', o && { cc: o.cc, text: o.text, inner: o.inner, buttons: o.buttons.map((b) => b.label) });
+      await of.locator('#pageHead .title-group').hover();
+      const oh = await until(async () => { const x = await oread(); return x && x.text && x.text.opacity === '1' && x.edit.display === 'block' ? x : null; }, 5000, 100) || await oread();
+      check(!!oh && oh.text.opacity === '1' && oh.edit.display === 'block' && sameInk(oh.edit.color, oh.tokens.quiet), 'PH6: under the pointer "Untitled" shows with its pencil in the quiet ink',
+        oh && { text: oh.text, edit: oh.edit });
+      await of.locator('#pageHead .title-text').click();
+      const ob = await until(async () => { const x = await oread(); return x && x.box && x.box.focused ? x : null; }, 5000, 100) || await oread();
+      check(!!ob.box && ob.box.label === 'Session name' && ob.box.value === 'Untitled', 'PH6: a click opens the box named Session name holding "Untitled"', ob.box);
+      await of.locator('#pageHead .title-input').fill(OC_TITLE);
+      await of.locator('#pageHead .title-input').press('Enter');
+      const otab = await until(async () => { const l = await tabLabels(); return (l || []).some((x) => String(x).startsWith(OC_TITLE)) ? l : null; }, 20000, 300);
+      check(!!otab, `PH6: Enter renames the OpenCode conversation: its tab takes "${OC_TITLE}"`, otab || await tabLabels());
+      await pointerAway(page, of, until);
+      const on = await until(async () => { const x = await oread(); return x && x.text && x.text.named && x.inner.words === OC_TITLE ? x : null; }, 10000, 200) || await oread();
+      check(!!on && on.text.named && on.inner.words === OC_TITLE && on.text.opacity === '1' && on.inner.weight === '600' && sameInk(on.text.color, on.tokens.strong),
+        'PH6: the OpenCode page\'s header shows the title bold in the strong ink', on && { text: on.text, inner: on.inner });
+      await shot('claude-page-head-04-opencode', { features: ['claude-page-head'], part: C.EDITOR,
+        expect: `An OpenCode conversation in a tab, Light 2026, renamed from its header: "${OC_TITLE}" in bold dark ink at the header's left, the tab named "${OC_TITLE}", and at the right the same three line-drawn marks (a bookmark, a clock with an arrow turning back, a plus). Not: an empty header, a VS Code input box at the top of the window, or "Untitled".` });
+    } finally {
+      await k.close(ocId);
+    }
   } finally {
     await away().catch(() => {});
     if (changed) await put('colorTheme', themeWas).catch(() => {});

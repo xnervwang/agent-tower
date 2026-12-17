@@ -6,8 +6,8 @@
 /*
  * Parts of the chat page that Claude Code and OpenCode pages share, for test/vscode/chat/run.js on the fake backend,
  * each in a conversation of its own:
- *   - a new conversation's header has no heading before it has a title, and its buttons keep to the right; the send
- *     button is named and hovered Send message;
+ *   - a new conversation's header has no heading before it has a title, its "Untitled" title button not drawn, and its
+ *     buttons keep to the right; the send button is named and hovered Send message;
  *   - "/" alone and Enter sends nothing and leaves the list open; the list floats over the conversation, the bottom
  *     bar as high as before, its foot 7px over the box and its left end on the box's (lib/menu-float.js);
  *   - a long paste: past the message's limit (a model with a small context window) it adds nothing and the banner says
@@ -138,17 +138,20 @@ async function run(t) {
     if (!f) return;
     const head = await f.evaluate(() => {
       const h = document.getElementById('pageHead');
-      const title = h && h.querySelector('.page-title');
+      /* The title: the Claude Code panel's title button, whose words are the title once it has one, or a heading. */
+      const title = h && h.querySelector('.page-title, .title-text');
+      const button = !!title && title.classList.contains('title-text');
       const acts = h && h.querySelector('.page-acts');
       const send = document.getElementById('send');
-      const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
-      return { head: shown(h), title: title ? title.textContent : null, titleShown: shown(title), headings: [...document.querySelectorAll('h1, h2, [role="heading"]')].filter(shown).length,
+      const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0 && getComputedStyle(e).opacity !== '0';
+      return { head: shown(h), title: title ? (button && !title.hasAttribute('data-named') ? '' : title.textContent) : null, titleShown: shown(title),
+        headings: [...document.querySelectorAll('h1, h2, [role="heading"]')].filter(shown).length,
         actsRight: h && acts ? Math.round(h.getBoundingClientRect().right - acts.getBoundingClientRect().right) : null,
         buttons: acts ? [...acts.querySelectorAll('button')].filter(shown).map((b) => b.getAttribute('aria-label') || b.title) : [],
         send: send ? { title: send.title, label: send.getAttribute('aria-label') } : null };
     });
     check(head.head && head.title === '' && !head.titleShown && head.headings === 0 && head.actsRight !== null && head.actsRight >= 0 && head.actsRight <= 24 && head.buttons.length === 3,
-      'before a conversation has a title its header shows no heading, empty or not, and its three buttons stay at its right end', head);
+      'before a conversation has a title its header shows no heading, empty or not, nor its "Untitled" title, and its three buttons stay at its right end', head);
     await f.fill('#input', 'Words to send.');
     const typed = await f.evaluate(() => { const s = document.getElementById('send'); return { title: s.title, label: s.getAttribute('aria-label') }; });
     check(!!head.send && head.send.title === 'Send message' && head.send.label === 'Send message' && typed.title === 'Send message' && typed.label === 'Send message',

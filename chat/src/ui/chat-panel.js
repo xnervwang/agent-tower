@@ -156,7 +156,9 @@
  * Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js, change-bars.js,
  * decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an
  * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
- * 'deny', { message }) is called with them, and without the third argument for a denial with none.
+ * 'deny', { message }) is called with them, and without the third argument for a denial with none. An OpenCode
+ * request is denied without them, its answer having no room for them, and the words then go as the user's next
+ * message, which OpenCode holds behind the turn the denial ends (DENY_NEXT_MESSAGE_ENGINES).
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
  * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
@@ -236,10 +238,14 @@ const MERMAID = ['..', 'node_modules', '@mermaid-js', 'tiny', 'dist'];
 const MAX_PATHS = 200;
 /* Agent names by engine id (src/engines/contract.js). */
 const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
-/* The engines that tell the model the user's words when a request is denied with them: Claude Code's can_use_tool
-   answer carries a message. OpenCode's answer only picks one of the options it offered and Codex's is a decision
-   word, so a sentence for either would be dropped. */
-const DENY_MESSAGE_ENGINES = new Set(['claude']);
+/* The engines that tell the model the user's words when a request is denied with them, as the box for what to do
+   instead on Claude Code's card does: Claude Code's can_use_tool answer carries a message, and OpenCode's words go as
+   the next message (DENY_NEXT_MESSAGE_ENGINES). Codex's answer is a decision word, so a sentence would be dropped. */
+const DENY_MESSAGE_ENGINES = new Set(['claude', 'opencode']);
+/* Those whose answer only picks one of the options the agent offered, OpenCode's: the request is denied without the
+   words, and they are then sent as a message, which OpenCode holds while a turn runs until it is over
+   (src/opencode/index.js send), so that the model reads them once the turn the denial ends is over. */
+const DENY_NEXT_MESSAGE_ENGINES = new Set(['opencode']);
 const MAX_DENY_MESSAGE = 4000;
 /* The engines whose command an allow can change, and the tools whose command it changes (chat/media/claude-command-edit.js). */
 const EDIT_COMMAND_ENGINES = new Set(['claude']);
@@ -1066,9 +1072,9 @@ class ChatPanel {
        header (codex-chrome.js). A Codex conversation's header takes Codex's own buttons beside the others
        (codex-chrome.js). */
     const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
-    /* A Claude Code conversation's header is the panel's new look's (claude-page-head.js); an OpenCode one's has the
-       same buttons, its title a heading. */
-    const pageHead = engine === 'claude' ? claudePageHead.html() : engine === 'opencode' ? claudePageHead.heading()
+    /* A Claude Code or OpenCode conversation's header is the panel's new look's (claude-page-head.js), its title a
+       button that renames the conversation. */
+    const pageHead = engine === 'claude' || engine === 'opencode' ? claudePageHead.html()
       : `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
@@ -3127,6 +3133,14 @@ ${files.scripts}
         if (msg.requestId && (PERMISSION_DECISIONS.includes(msg.decision) || this.offers(String(msg.requestId), msg.decision))) {
           const requestId = String(msg.requestId);
           const message = msg.decision === 'deny' && this.denyMessages() && typeof msg.message === 'string' ? msg.message.trim().slice(0, MAX_DENY_MESSAGE) : '';
+          /* Words an OpenCode answer cannot carry go once the request is denied, as a message sent from the box goes;
+             none for a request no longer open, which they were for. */
+          if (message && DENY_NEXT_MESSAGE_ENGINES.has(this.conversation.engine)) {
+            Promise.resolve().then(() => this.respond(requestId, 'deny'))
+              .then((done) => { if (done !== false && !this.disposed) this.onMessage({ type: 'send', text: message }); })
+              .catch((err) => this.showError(err));
+            break;
+          }
           /* An allow of a diff some of whose changes were rejected makes the change its right side shows. */
           const reviewed = msg.decision === 'deny' ? null : reviewedInput(this, requestId);
           if (reviewed) this.showReviewed(requestId);

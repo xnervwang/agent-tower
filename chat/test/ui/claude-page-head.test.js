@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The header of a Claude Code conversation in a tab, as the Claude Code panel's new look has it
+ * The header of a Claude Code or OpenCode conversation in a tab, as the Claude Code panel's new look has it
  * (src/ui/claude-page-head.js, media/claude-page-head.js and .css): the title is a button that renames the
  * conversation, "Untitled" before it has one, with a pencil after it under the pointer and with the keyboard's focus;
- * Bookmarks, Session history and New session are 28px squares 2px apart with marks drawn in lines. Another agent's
- * page keeps its header (page-frame.test.js).
+ * Bookmarks, Session history and New session are 28px squares 2px apart with marks drawn in lines. A Codex page
+ * keeps its header (page-frame.test.js).
  *
  * The title button is made on the stand-in DOM of home-dom.js; chat.js and chat/index.js are read for how the page
  * and the host use it.
@@ -53,13 +53,14 @@ test('a Claude Code page in a tab has the panel\'s header: the title button, the
   assert.match(codex, /title="Open another conversation of this folder"/);
 });
 
-test('an OpenCode page in a tab has the same buttons and marks, its title a heading where the title button\'s words start', () => {
+test('an OpenCode page in a tab has the Claude Code page\'s header: the title button that renames the conversation, the same buttons and marks', () => {
   const html = pageOf('opencode');
-  assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head"><h1 class="page-title"><\/h1><div class="page-acts">/);
-  const acts = (h) => h.slice(h.indexOf('<div class="page-acts">'), h.indexOf('</header>'));
-  assert.equal(acts(html), acts(pageOf('claude')), 'the buttons, their words and marks as on a Claude Code page');
-  assert.doesNotMatch(acts(html), /codicon|Open another conversation/);
-  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) #pageHead\.cc-head > \.page-title \{\n {2}padding-left: 6px;\n\}/);
+  const header = (h) => h.slice(h.indexOf('<header'), h.indexOf('</header>') + '</header>'.length);
+  assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session">/,
+    'first on the page, the title a button, "Untitled" before the conversation has a title');
+  assert.equal(header(html), header(pageOf('claude')), 'the title button, the buttons, their words and marks as on a Claude Code page');
+  assert.doesNotMatch(header(html), /codicon|Open another conversation|page-title/);
+  assert.doesNotMatch(CSS, /#pageHead\.cc-head > \.page-title/, 'no page with this header has a heading for a title');
 });
 
 test('the header is 35px high with the buttons 3px from its top, 2px apart, as large as the words make them', () => {
@@ -179,7 +180,7 @@ test('leaving the box renames; an empty box, the same title or a key of an input
   assert.deepEqual(asked, ['Named by leaving']);
 });
 
-test('the page wires the title button to /rename with the title, and the host renames with it without asking', () => {
+test('the page wires the title button to /rename with the title, and the host renames with it without asking, whatever the agent', () => {
   assert.match(PAGE, /const PH = pageHead && window\.ClaudePageHead \? window\.ClaudePageHead\.create\(\{ head: pageHead, rename: \(title\) => api\.postMessage\(\{ type: 'pageCommand', name: 'rename', text: title \}\) \}\) : null;/);
   assert.match(PAGE, /function paintPageHead\(\) \{\n {4}if \(PH\) \{ PH\.paint\(\(head && head\.title\) \|\| ''\); return; \}/);
   assert.match(HOST, /if \(name === 'rename'\) return vscode\.commands\.executeCommand\(`\$\{brand\.prefix\}\.renameConversation`, entry\.id, typeof text === 'string' \? text : undefined\);/);

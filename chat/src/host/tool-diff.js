@@ -12,7 +12,8 @@
  *     account of the call gives (`display.patch.written`), as Claude Code's panel opens it, else the call's input;
  *   - an input cut short or not JSON: the parts its change rows (`item.change`) show.
  * A call whose permission request still waits (`item.permissionItem`) has changed nothing yet, so the file as it is now
- * says nothing of what it was: its diff is that of the request (waitingSides()).
+ * says nothing of what it was: its diff is that of the request (waitingSides()). Nor has one that ended in an error,
+ * declined or failed: its diff is what it asked to change, as Claude Code's panel opens that of an edit that failed.
  * Null for a row that changed nothing that can be shown.
  */
 const PIECE_GAP = '\n…\n';
@@ -156,8 +157,8 @@ function rowSides(item) {
 /* `asked`: the diff of the request the call waits on, if it does (waitingSides()). */
 function toolDiffSides(item, now, asked = null) {
   if (!item || item.kind !== 'tool') return null;
-  /* A call that ended in an error, as one you declined, left the file as it was: the diff is what it asked for, not
-     the file read now. */
+  /* A call that ended in an error, one you declined or one that failed, left the file as it was: the diff is what it
+     asked for, not the file read now. */
   if (item.state === 'error') now = null;
   let input = null;
   try { input = JSON.parse(String(item.input || '')); } catch (_) { input = null; }
