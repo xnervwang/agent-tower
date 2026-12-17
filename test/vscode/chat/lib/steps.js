@@ -284,6 +284,7 @@ const NEEDS = {
   'claude-ended-fold': [],
   'claude-long-lines': [],
   'claude-step-leftovers': [],
+  'claude-open-file-kinds': [],
   'claude-call-cost': [],
   'claude-deny-box-lit': [],
   'claude-suggestion-key': [],
