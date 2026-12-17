@@ -2269,14 +2269,17 @@
     return [];
   }
   /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
-     Claude Code panel's new look writes them: { title, next, fold, help }, `fold` naming the signal or exit code when
+     Claude Code panel's new look writes them: { title, next, fold, help, output? }, `fold` naming the signal or exit code when
      known. `help` is the link after Show logs on a Claude Code page, to Claude Code's troubleshooting page as that panel
      links it there; null on an OpenCode page, which has no such page. */
   const CLAUDE_TROUBLESHOOTING = 'https://code.claude.com/docs/en/vs-code#troubleshooting';
   function exitWords(agent, exited) {
     const by = exited && typeof exited.by === 'string' ? exited.by : '';
-    return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details',
-      help: agent === 'Claude Code' ? { words: 'Troubleshooting', href: CLAUDE_TROUBLESHOOTING } : null };
+    const help = agent === 'Claude Code' ? { words: 'Troubleshooting', href: CLAUDE_TROUBLESHOOTING } : null;
+    /* A program that ended with exit code 1 having written words to its error output (the head's `failed`) is an
+       ordinary error there: the panel's words for the exit, and under them, always open, `output`, that output. */
+    if (exited && exited.failed === true) return { title: `Error: ${agent || 'The agent'} process exited with code 1.`, next: '', fold: '', output: String(exited.output || ''), help };
+    return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details', help };
   }
 
   /* The hover text of Stop on a claude -p worker's card, by `os`, the system of the extension host that stops it
@@ -15157,7 +15160,8 @@
      unexpectedly.", "Send a message to continue this session.", Details with the signal or exit code, which opens to
      what the engine said, Show logs (and on a Claude Code page Troubleshooting 10px after it, to its troubleshooting page), and ×
      at the right, which closes it for that exit while the page lives. The next message takes it away (view-model
-     reduce). */
+     reduce). A program that ended with exit code 1 having written words to its error output (`failed`) is an ordinary
+     error in the same box, as the panel tells of it: its words for the exit, then that output open, then the links. */
   let exitBox = null;
   let exitClosed = null;
   function applyExit(exited) {
@@ -15217,8 +15221,17 @@
       exitBox.fold.setAttribute('aria-expanded', 'false');
     }
     exitBox.at = x.at;
-    put(exitBox.detail, String(x.details || ''));
-    exitBox.fold.hidden = !x.details;
+    /* An ordinary error's output is open under its words, a line to a row so that a line too long for the box goes on
+       under its own start, as the panel's does. */
+    const failed = typeof said.output === 'string';
+    exitBox.box.classList.toggle('exit-failed', failed);
+    exitBox.next.hidden = failed;
+    if (failed) {
+      if (exitBox.output !== said.output) exitBox.detail.replaceChildren(...said.output.split('\n').map((line) => el('span', 'exit-line', line)));
+      exitBox.detail.hidden = false;
+    } else put(exitBox.detail, String(x.details || ''));
+    exitBox.output = failed ? said.output : null;
+    exitBox.fold.hidden = failed || !x.details;
     exitBox.box.hidden = false;
   }
 

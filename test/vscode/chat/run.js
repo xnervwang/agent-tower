@@ -5168,6 +5168,11 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* The box over a Claude Code page's log once the program quits with exit code 1 having written words to its error
+       output: an ordinary error, its output open, as the Claude Code panel tells of it (lib/claude-exit-stderr.js). */
+    if (!real && step('claude-exit-stderr')) await require('./lib/claude-exit-stderr').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A copy of words holding no-break spaces on a Claude Code page takes plain spaces (lib/claude-copy-nbsp.js). */
+    if (!real && step('claude-copy-nbsp')) await require('./lib/claude-copy-nbsp').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

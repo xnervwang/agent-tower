@@ -90,8 +90,10 @@
  *   { kind: 'aborted', message: string } |
  *   { kind: 'stuck', message: string } |
  *   { kind: 'notStarted', message: string } |
- *   { kind: 'exited', message: string }
+ *   { kind: 'exited', message: string, exitCode?: number, signal?: string, stderr?: string }
  * )} ProviderError
+ * Claude Code's 'exited' error of a program that wrote to its error output has that output as its message and in
+ * `stderr`, with its `exitCode` or `signal`, which the message then no longer names.
  */
 
 /**
