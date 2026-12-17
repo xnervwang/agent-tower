@@ -6,9 +6,9 @@
 /*
  * The dot of a Claude Code page's row that waits for your answer (a call whose permission request is asked, the row of
  * a question being asked, the line of such a call in the focus view), as the Claude Code panel's new look draws the dot
- * of a row that needs input (media/chat.css): the panel's pending blue #3b82f6 made lighter in a dark theme, at an
- * OKLCH lightness of .7 and a chroma of .16, and darker in a light one, at an OKLab lightness of .55, the high contrast
- * themes following their kind, with a ring of the same blue 1px wide, 1.5px off the dot, the page between. A Codex page
+ * of a row that needs input (media/chat.css): the panel's waiting mark (media/claude-look.css), its pending blue #3b82f6
+ * made lighter in a dark theme, at an OKLCH lightness of .7 and a chroma of .16, and darker in a light one, at an OKLab
+ * lightness of .55, the high contrast themes following their kind, with a ring of the same blue 1px wide, 1.5px off the dot, the page between. A Codex page
  * keeps its own ringed dot in the theme's focus colour, an OpenCode page its grey one, and the dots of the other states
  * stay as they were.
  */
@@ -102,18 +102,24 @@ const CX_ROW = 'body[data-agent="Codex"] .tl.state-running.waiting::before';
 const CX_ASK = 'body[data-agent="Codex"] .tool.asking::before';
 
 test("a Claude Code page's waiting row has the panel's pending blue, a lighter one in a dark theme and a darker one in a light one", () => {
-  const page = decls('body[data-agent="Claude Code"]');
+  /* claude-look.css has the two on the body of every page but a Codex one, a Claude Code page's among them. */
+  const LOOK = rules(fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8')).filter((r) => !r.media);
+  const look = (selector) => Object.assign({}, ...LOOK.filter((x) => x.selectors.includes(selector)).map((x) => x.decls));
+  const page = look('body:not([data-agent="Codex"])');
   assert.equal(page['--cc-status-pending'], '#3b82f6', "the panel's pending blue");
   assert.equal(page['--cc-waiting-mark'], 'oklch(from var(--cc-status-pending) .7 .16 h)', 'lighter in a dark theme');
-  const light = decls('body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="Claude Code"]');
-  assert.equal(light['--cc-waiting-mark'], 'oklab(from var(--cc-status-pending) .55 a b)', 'darker in a light theme, the light high contrast one too');
+  for (const sel of ['body.vscode-light:not([data-agent="Codex"])', 'body.vscode-high-contrast-light:not([data-agent="Codex"])']) {
+    assert.equal(look(sel)['--cc-waiting-mark'], 'oklab(from var(--cc-status-pending) .55 a b)', `darker in a light theme, the light high contrast one too: ${sel}`);
+  }
   const dark = waitingMark(page['--cc-waiting-mark'], page['--cc-status-pending']);
-  const lit = waitingMark(light['--cc-waiting-mark'], page['--cc-status-pending']);
+  const lit = waitingMark(look('body.vscode-light:not([data-agent="Codex"])')['--cc-waiting-mark'], page['--cc-status-pending']);
   assert.ok(near(dark, PANEL_DARK), `in a dark theme the blue the panel draws: ${dark} against ${PANEL_DARK}`);
   assert.ok(near(lit, PANEL_LIGHT), `in a light theme the blue the panel draws: ${lit} against ${PANEL_LIGHT}`);
   /* No rule of a dark or a high contrast theme of its own: the dark high contrast theme takes the dark blue. */
-  assert.ok(!RULES.some((r) => r.decls['--cc-waiting-mark'] && r.selectors.some((s) => /vscode-(dark|high-contrast)\b(?!-light)/.test(s))),
+  assert.ok(!LOOK.some((r) => r.decls['--cc-waiting-mark'] && r.selectors.some((s) => /vscode-(dark|high-contrast)\b(?!-light)/.test(s))),
     'no other value for a dark or a high contrast theme');
+  /* chat.css declares neither: the row's dot is in claude-look.css's mark. */
+  assert.ok(!rules(CSS).some((r) => '--cc-status-pending' in r.decls || '--cc-waiting-mark' in r.decls), 'chat.css declares neither');
 });
 
 test('the dot is that blue with a ring of it 1px wide, 1.5px off the dot, the page showing between, for a call and a question alike', () => {

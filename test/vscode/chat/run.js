@@ -4522,6 +4522,11 @@ async function main() {
        diff", in the row's quiet ink and, pointed at, the text's colour, in a dark, a light and both high contrast themes,
        on the stand-in claude program (lib/claude-count-fold.js). */
     if (!real && step('claude-count-fold')) await require('./lib/claude-count-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The one waiting mark of a Claude Code and an OpenCode page: declared once among the page's style rules, the
+       waiting row's dot and the folded card's dot of a Claude Code page in it in Dark 2026, Light 2026 and both high
+       contrast themes, an OpenCode page's folded card's dot in it and its waiting row's dot grey, on the stand-in
+       claude program and a made-up OpenCode turn (lib/claude-waiting-mark.js). */
+    if (!real && step('claude-waiting-mark')) await require('./lib/claude-waiting-mark').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
