@@ -149,7 +149,7 @@ test('the slash menu says how full the context is under Compact, and Branch chat
 
 test('the chat page loads the file before chat.js, with its stylesheet', () => {
   assert.ok(pageAt('codex-chrome.js') > 0 && pageAt('chat.js') > pageAt('codex-chrome.js'));
-  assert.match(OWN, /it reads them when\s+it first needs them/, 'loaded before the kit and the ring\'s file, it reads them once they have loaded');
+  assert.match(OWN, /looks up\s+their APIs only when it first needs them/, 'loaded before the kit and the ring\'s file, it reads them once they have loaded');
   assert.ok(pageAt('codex-chrome.css') > 0);
   assert.match(COMPOSER_HOST, /return chrome\.onMessage\(msg\);/, 'the host hands it the page\'s messages its other parts do not take');
 });
