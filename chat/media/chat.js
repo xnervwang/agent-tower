@@ -1040,6 +1040,31 @@
     const u = (Array.isArray(items) ? items : []).find((it) => it && it.kind === 'user' && it.turn === turn && !it.sender && !it.supervisor && !it.wakeup);
     return u && typeof u.text === 'string' ? u.text : '';
   }
+  /* What Try again under a failed turn sends, of `items` (the log's items in order), as the Claude Code panel's new look
+     sends it: "Try again" while every turn so far is a message of yours that ended in an error (with its notices and
+     its figures, which a failed turn's row does not draw), and once a turn did not,
+     the panel's words asking the agent to go on from where it was cut off, which its hover gives. */
+  const AGAIN_WORDS = 'Try again';
+  const AGAIN_GO_ON = 'The server or the connection failed. Continue from where you left off. This doesn\u2019t approve anything new.';
+  function againWords(items) {
+    const list = (Array.isArray(items) ? items : []).filter((it) => it && typeof it === 'object');
+    const failed = new Set(list.filter((it) => it.kind === 'notice' && it.turnError === true).map((it) => it.turn));
+    const onlyFailed = list.every((it) => (it.kind === 'user' ? !it.sender && !it.supervisor && !it.wakeup && failed.has(it.turn)
+      : it.kind === 'notice' || it.kind === 'aside' || it.kind === 'figures'));
+    return onlyFailed ? AGAIN_WORDS : AGAIN_GO_ON;
+  }
+  /* Of `rows`, the log's rows in order as { fail, later } (fail: the row of an error a turn ended with; later: a row
+     after which an earlier error is not the conversation's latest, a reply, a step of a turn or a message of yours not
+     still queued), the index of the failed row no such row follows, under which a Claude Code or OpenCode page keeps
+     Copy and the way on (Switch model, Try again) at rest, as the panel's new look offers them under the latest reply
+     only; -1 for none. */
+  function latestFailure(rows) {
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (rows[i].fail) return i;
+      if (rows[i].later) return -1;
+    }
+    return -1;
+  }
   /* Whether Tab takes the prompt suggestion: there is one, and the box is empty. */
   const takesSuggestion = (value, suggestion) => !!suggestion && !String(value || '');
   /* The page command `text` names bare ("/model"), of those in `page` that stand in for the agent's (`over`), or one of
@@ -2317,7 +2342,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure };
 }));
 
 (function () {
@@ -3508,6 +3533,12 @@
         return { reply: c.contains('msg') && c.contains('reply'), ends: ends(c) };
       })).map((i) => kids[i]));
       for (const n of kids) if (n.classList.contains('msg') && n.classList.contains('reply')) n.classList.toggle('last-reply', last.has(n));
+      /* And the latest failed row, which alone keeps Copy and the way on at rest (P.latestFailure, chat.css .last-fail). */
+      const latest = P.latestFailure(kids.map((n) => {
+        const c = n.classList;
+        return { fail: c.contains('turn-error'), later: shown(n) && n !== statusEl && n !== queuedEl && (ends(c) || (c.contains('msg') && c.contains('reply'))) };
+      }));
+      for (const n of kids) if (n.classList.contains('turn-error')) n.classList.toggle('last-fail', n === kids[latest]);
       /* And the room Copy and Bookmark keep under the other replies (P.replyRooms, claude-reply-room.css). */
       const rooms = P.replyRooms(kids.map((n) => {
         const c = n.classList, reply = c.contains('msg') && c.contains('reply');
@@ -5779,7 +5810,9 @@
   /* The error a turn ended with, on every agent's page, as the Claude Code panel's new look draws a failed
      reply: a red dot, the time and the delay after the turn's message, the error's first words in red (P.errorHead) and
      the rest in the text's colour; under it Copy, and Switch model, which opens the model list, or Try again, which
-     sends the turn's message once more while the conversation is idle, where the error calls for one (P.errorWays). */
+     sends what P.againWords gives while the conversation is idle, where the error calls for one (P.errorWays); under
+     an earlier failed row than the latest, as on the panel, Copy only while the pointer or the focus is on it and no
+     way on (.last-fail, markLines). */
   function fillTurnError(entry, item) {
     if (entry.sys) { entry.sys = null; entry.el.replaceChildren(); }
     if (!entry.fail) {
@@ -5798,7 +5831,7 @@
       };
       const model = way('error-model', 'Switch model', () => { if (modelMenu.hidden) openModels(); });
       const again = way('error-again', 'Try again', () => {
-        const asked = P.turnMessage(userEntries.map((u) => u.item), entry.item && entry.item.turn);
+        const asked = P.againWords(ordered.map((x) => x.item));
         if (asked && (!head || head.status === 'idle')) api.postMessage({ type: 'send', text: asked });
       });
       const ways = el('div', 'error-ways');
@@ -5814,10 +5847,13 @@
     const ways = P.errorWays(item);
     entry.fail.model.hidden = !ways.includes('model') || modelSel.hidden;
     entry.fail.again.hidden = !ways.includes('again') || !P.turnMessage(userEntries.map((u) => u.item), item.turn);
+    /* This row's entry is in the log's order before its item is set (upsert), so its own item is given. */
+    const asked = P.againWords(ordered.map((x) => (x === entry ? item : x.item)));
+    entry.fail.again.title = asked === P.AGAIN_WORDS ? '' : `Sends \u201c${asked}\u201d`;
   }
 
-  /* Under a turn that failed, as on the Claude Code panel: Copy error, Try again, which sends the turn's message once
-     more while the conversation is idle, and Show Logs. */
+  /* Under a turn that failed, as on the Claude Code panel: Copy error, Try again, which sends what P.againWords gives
+     while the conversation is idle, and Show Logs. */
   function errorActions(item) {
     const row = el('span', 'error-acts');
     const btn = (label, fn) => {
@@ -5832,7 +5868,7 @@
       setTimeout(() => { b.textContent = 'Copy error'; }, 1200);
     }));
     const asked = P.turnMessage(userEntries.map((u) => u.item), item.turn);
-    if (asked) row.append(btn('Try again', () => { if (!head || head.status === 'idle') api.postMessage({ type: 'send', text: asked }); }));
+    if (asked) row.append(btn('Try again', () => { if (!head || head.status === 'idle') api.postMessage({ type: 'send', text: P.againWords(ordered.map((x) => x.item)) }); }));
     row.append(btn('Show Logs', () => api.postMessage({ type: 'showLogs' })));
     return row;
   }
@@ -8714,7 +8750,7 @@
     }
     const note = loadingNote(img);
     if (note) note.remove();
-    if (got.state === 'ok') { img.hidden = false; img.src = got.url; img.title = img.alt || src; }
+    if (got.state === 'ok') { img.hidden = false; img.src = got.url; img.title = img.alt || src; whenLaidOut(img); }
     /* An image the page cannot show says why, as the Claude Code panel does, on every agent's page. */
     else img.replaceWith(imageNote(src, got.reason));
   }
@@ -8738,7 +8774,7 @@
       /* Decoded first: markdown-it writes a Windows path's backslashes as %5C. */
       if (!caps.replyImages && C.imageKind(src, true) !== 'link') { img.replaceWith(imageOff(src, img.alt)); continue; }
       const kind = C.imageKind(src, caps.replyImages);
-      if (kind === 'data') continue;
+      if (kind === 'data') { whenLaidOut(img); continue; }
       /* One the page does not read, at a web address or a relative path, is a link (P.imageLink). */
       if (kind === 'link') {
         const shown = P.imageLink(raw, img.alt, AGENT);
@@ -8990,6 +9026,21 @@
      on every agent's page. */
   function opensLarger(img) {
     return !!img.getAttribute('src') && P.imageShrunk(img);
+  }
+  /* A reply's image that opens larger is reached from the keyboard as the Claude Code panel's image, a link, is: Tab
+     stops on it, with the focus ring (chat.css), and Enter or Space opens it (the log's keydown); one that does not
+     leaves the Tab order. */
+  function zoomKeys(img) {
+    const on = !img.hidden && opensLarger(img);
+    img.classList.toggle('zoomable', on);
+    if (on) { if (img.tabIndex !== 0) img.tabIndex = 0; }
+    else if (img.hasAttribute('tabindex')) img.removeAttribute('tabindex');
+  }
+  /* Judged each time the image is laid out at a new size: once it loads, once a reply drawn off the page goes into the
+     log, and when the panel changes width. */
+  const zoomSizes = typeof ResizeObserver === 'function' ? new ResizeObserver((seen) => { for (const r of seen) zoomKeys(r.target); }) : null;
+  function whenLaidOut(img) {
+    if (zoomSizes) zoomSizes.observe(img);
   }
   function openImage(img) {
     if (!imageView) buildImageView();
@@ -14929,6 +14980,7 @@
     }
   });
   log.addEventListener('keydown', (e) => {
+    if (e.target.matches && e.target.matches('.md img.zoomable') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     if (e.target.matches && e.target.matches('.ask-plan-line > [role="link"]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     if (e.target.matches && e.target.matches('.msg.user .mention-chip') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     /* A Read's file name is a link: Enter opens it, and no key goes to its row's head (claude-read-row.js). */

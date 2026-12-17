@@ -4910,6 +4910,9 @@ async function main() {
     if (!real && step('opencode-request-escape')) await require('./lib/opencode-request-escape').run({ page, call, check, shot, until });
     /* A reply's local images on a Codex page held to the 8 MB limit of the other pages (lib/cx-replyimg.js). */
     if (!real && step('cx-replyimg')) await require('./lib/cx-replyimg').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* A reply's image that opens larger reached from the keyboard: Tab with the focus ring, Enter and Space open it, Esc
+       gives the focus back (lib/replyimg-keys.js). */
+    if (!real && step('replyimg-keys')) await require('./lib/replyimg-keys').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A Codex conversation opened again with no message sent keeps the time of its last message (lib/cx-reopentime.js). */
     if (!real && step('cx-reopentime')) await require('./lib/cx-reopentime').run({ page, call, ext, check, shot, until, frameWith });
     /* The rail on the right of a Codex page beside the log's scrollbar, its buttons' sizes and the column ending clear of
@@ -4949,6 +4952,9 @@ async function main() {
        at the start of the words' line at 600 and 500 pixels, a heading-first reply's time in the strong ink and an image's
        4px corner, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-tail.js). */
     if (!real && step('claude-reply-tail')) await require('./lib/claude-reply-tail').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code conversation's failed turns: only the latest failed row keeps Copy and Try again at rest, and Try
+       again sends what the panel sends, on the stand-in claude program (lib/claude-failed-rows.js). */
+    if (!real && step('claude-failed-rows')) await require('./lib/claude-failed-rows').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The keys and the folding of a Claude Code question's card, on the stand-in program (lib/claude-ask-keys-fold.js). */
     if (!real && step('claude-ask-keys-fold')) await require('./lib/claude-ask-keys-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The room of a Claude Code question's card over the message box, its questions scrolling in their own box, on the
