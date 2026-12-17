@@ -56,6 +56,55 @@ function readLine(tool, name) {
     theme: document.body.classList.contains('vscode-high-contrast') ? 'high-contrast' : document.body.classList.contains('vscode-light') ? 'light' : 'dark' };
 }
 
+/* In the page: the time line of the last call row named `tool` whose summary is `name`, narrowed a pixel at a time from
+   its row's width down to the widest of what cannot break, and put back: { full, least, dots, starts }, `dots` the
+   widths at which the "·" before a figure is on another line than the part before it, `starts` those at which the
+   figures' first box, which holds the "·" after the delay, is on another line than the delay. A line that begins with
+   a "·" is one of those, whatever the machine's fonts make of the widths the step's checks use. What cannot break is a
+   part with the " · " after it, and the time with the delay and the " · " after that, which have no break between
+   them; narrower than that a line breaks where it must, anywhere. */
+function dotsAcross([tool, name]) {
+  const rows = [...document.querySelectorAll('#log .tool.tl')].filter((r) => {
+    const h = r.querySelector(':scope > .tool-head');
+    return h && (h.querySelector('.tool-name') || {}).textContent === tool && (h.querySelector('.tool-summary') || {}).textContent === name;
+  });
+  const meta = rows.length ? rows[rows.length - 1].querySelector(':scope > .meta') : null;
+  const stamp = meta && meta.querySelector(':scope > .stamp');
+  const figures = stamp && stamp.querySelector(':scope > .call-figures');
+  if (!figures) return null;
+  const elapsed = stamp.querySelector(':scope > .elapsed');
+  const seps = [...figures.querySelectorAll(':scope > :is(.fig-sep, .dur-sep)')];
+  const mid = (b) => (b.top + b.bottom) / 2;
+  const last = (e) => { const r = [...e.getClientRects()].filter((b) => b.width > 0); return r[r.length - 1] || null; };
+  const first = (e) => [...e.getClientRects()].filter((b) => b.width > 0)[0] || null;
+  const was = meta.style.width;
+  const full = Math.floor(meta.getBoundingClientRect().width);
+  const width = (e) => (e ? e.getBoundingClientRect().width : 0);
+  const sep = seps.length ? width(seps[0]) : 0;
+  const time = stamp.querySelector(':scope > .time');
+  const lead = time && elapsed && getComputedStyle(elapsed).display !== 'none' ? elapsed.getBoundingClientRect().right - time.getBoundingClientRect().left : width(time);
+  const least = Math.ceil(Math.max(lead + sep, ...[...figures.querySelectorAll(':scope > :is(.fig, .dur)')].map((e) => width(e) + sep))) + 2;
+  const dots = [], starts = [];
+  for (let w = full; w >= least; w--) {
+    meta.style.width = `${w}px`;
+    for (const s of seps) {
+      const text = s.firstChild;
+      const at = text ? text.nodeValue.indexOf('\u00b7') : -1;
+      if (at < 0) continue;
+      const r = document.createRange();
+      r.setStart(text, at);
+      r.setEnd(text, at + 1);
+      const before = last(s.previousElementSibling);
+      if (before && Math.abs(mid(r.getBoundingClientRect()) - mid(before)) > 4) dots.push(`${w}px after ${s.previousElementSibling.textContent}`);
+    }
+    const delay = elapsed && getComputedStyle(elapsed).display !== 'none' ? last(elapsed) : null;
+    const lead = first(figures);
+    if (delay && lead && Math.abs(mid(lead) - mid(delay)) > 4) starts.push(w);
+  }
+  meta.style.width = was;
+  return { full, least, dots, starts };
+}
+
 /* The reply's line: the figures under the turn's last row of text. */
 function readReply() {
   const metas = [...document.querySelectorAll('#log .meta.with-figures')];
@@ -174,6 +223,11 @@ async function run(t) {
         const w = await sizeTo(px);
         check(Math.abs(w - px) <= 2, `${label}: the chat's page is about ${px} pixels wide`, w);
         checkLine(`${label}, ${px} wide`, await lineOf('Edit', editName));
+        if (label === 'dark' && px === WIDTHS[0]) {
+          const across = await c.f.evaluate(dotsAcross, ['Edit', editName]);
+          check(!!across && across.full > across.least && !across.dots.length && !across.starts.length,
+            `${label}: the Edit's time line narrowed a pixel at a time, from ${across ? across.full : '?'}px to ${across ? across.least : '?'}px, keeps each "·" on the line of the part before it, so that no line of it begins with one`, across);
+        }
       }
       await sizeTo(WIDTHS[0]);
       const opts = { features: ['claude-call-cost'], part: common.EDITOR,
@@ -189,4 +243,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readLine };
+module.exports = { run, readLine, dotsAcross };

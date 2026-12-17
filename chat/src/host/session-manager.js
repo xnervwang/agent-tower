@@ -460,9 +460,17 @@ function createSessionManager(deps) {
           const transcript = text(ev.transcript, 1000) || (was ? text(was.transcript, 1000) : '');
           const model = text(ev.model, 200) || (was ? text(was.model, 200) : '');
           if (report) {
-            keepEnded(e, key, { kind: 'subagent', id: String(ev.childId || ''), title: String(ev.title || '') || (was ? was.title : ''), pid: 0,
-              since: num(ev.startedAt) || (was ? was.since : at), status: ['done', 'failed', 'stopped'].includes(ev.status) ? ev.status : 'done', summary: report, endedAt: at,
-              ...(counted ? { tokens: counted } : {}), ...(transcript ? { transcript } : {}), ...(model ? { model } : {}) });
+            /* A report that comes once the subagent has ended (one Claude Code's subagent handed back as a message)
+               keeps when it started and ended, its tokens, transcript and model as its end had them. */
+            const prior = had ? null : e.ended.get(key);
+            const tokens = counted || (prior ? num(prior.tokens) : 0);
+            const file = transcript || (prior ? text(prior.transcript, 1000) : '');
+            const named = model || (prior ? text(prior.model, 200) : '');
+            const b = { kind: 'subagent', id: String(ev.childId || ''), title: String(ev.title || '') || (was ? was.title : prior ? prior.title : ''), pid: 0,
+              since: num(ev.startedAt) || (was ? was.since : prior ? prior.since : at), status: ['done', 'failed', 'stopped'].includes(ev.status) ? ev.status : 'done', summary: report,
+              endedAt: prior ? prior.endedAt : at, ...(tokens ? { tokens } : {}), ...(file ? { transcript: file } : {}), ...(named ? { model: named } : {}) };
+            if (prior && JSON.stringify(prior) === JSON.stringify(b)) return;
+            keepEnded(e, key, b);
             break;
           }
           /* A Claude Code conversation keeps every subagent that ended, one it waited for and one with no report too, as

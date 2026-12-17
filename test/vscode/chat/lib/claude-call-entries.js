@@ -22,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const { kit, sentIn, STAND_IN } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
+const { programFolder } = require('./windows-text');
 const { ENTRIES, searches } = require('../helper/stand-in-turns/claude-call-entries');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -80,7 +81,8 @@ async function run(t) {
   const tabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => x.label);');
   const editorText = () => call('return vscode.window.visibleTextEditors.map((e) => e.document.getText());');
   const closeTabs = (re) => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => new RegExp(arg).test(x.label)); await vscode.window.tabGroups.close(t); return t.length;`, re).catch(() => 0);
-  const want = searches(`${folder}/${ENTRIES.folder}`);
+  /* The results as the program gives them, its paths in the folder it works in (windows-text.js programFolder). */
+  const want = searches(`${programFolder(folder)}/${ENTRIES.folder}`);
   let id = '';
   try {
     await k.setting('agentTower.chat.claude.channels', [{ name: 'Stand-in entries', program: process.execPath, args: [STAND_IN],
@@ -117,7 +119,7 @@ async function run(t) {
     // CE2. A click on "3 lines" opens "Grep output", the call's whole result; Enter on "4 files" opens "Glob output".
     await f.locator('#log .tool[data-tool="Grep"] > .tool-head > .tool-state').first().click();
     const grepOpen = await until(async () => ((await tabs()) || []).some((l) => l.trim() === 'Grep output') && ((await editorText()) || []).includes(want.lines.text) || null, 15000, 200);
-    check(!!grepOpen, 'a click on "3 lines" opens a tab labelled "Grep output" alone, holding the Grep\'s whole result', { tabs: await tabs() });
+    check(!!grepOpen, 'a click on "3 lines" opens a tab labelled "Grep output" alone, holding the Grep\'s whole result', { tabs: await tabs(), texts: await editorText(), want: want.lines.text });
     const stillOne = (await read()).counts[0];
     check(stillOne.text === want.lines.words, 'the row is as it was', stillOne);
     await closeTabs('^Grep output');
@@ -125,7 +127,7 @@ async function run(t) {
     await f.locator('#log .tool[data-tool="Glob"] > .tool-head > .tool-state').last().focus();
     await page.keyboard.press('Enter');
     const globOpen = await until(async () => ((await tabs()) || []).some((l) => l.trim() === 'Glob output') && ((await editorText()) || []).includes(want.glob.text) || null, 15000, 200);
-    check(!!globOpen, 'Enter on "4 files" opens a tab labelled "Glob output" alone, holding the Glob\'s whole result', { tabs: await tabs() });
+    check(!!globOpen, 'Enter on "4 files" opens a tab labelled "Glob output" alone, holding the Glob\'s whole result', { tabs: await tabs(), texts: await editorText(), want: want.glob.text });
     await closeTabs('^Glob output');
     await call('return vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup");');
 
