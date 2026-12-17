@@ -144,9 +144,8 @@ body:not([data-agent="Codex"]) .mode-menu-keys kbd {
   text-align: center;
   vertical-align: baseline;
 }
-/* A mode's line breaks where it reads best; the check of the mode in use is 16px wide, as the panel's, and its line
-   runs on under it and the row's 10px gap before it (chat.css), as wide as another mode's line, as the panel's line
-   runs on under the column of its check. */
+/* A mode's line breaks where it reads best, as the panel's. How far the line of the mode in use runs on under its
+   check is set with the row's layout at the top of this sheet. */
 body:not([data-agent="Codex"]) .mode-menu .mode-row .menu-desc {
   text-wrap: pretty;
 }
@@ -154,9 +153,6 @@ body:not([data-agent="Codex"]) .mode-menu .mode-row > .codicon-check {
   flex: none;
   width: 16px;
   text-align: center;
-}
-body:not([data-agent="Codex"]) .mode-menu .mode-row.current .menu-desc {
-  margin-right: calc(-10px - 16px);
 }
 
 /* The message box keeps its focus edge while the mode menu, which takes the focus, is open over it. */
