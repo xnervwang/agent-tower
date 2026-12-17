@@ -2779,6 +2779,8 @@ function start(context, log, gate, channel, core) {
   const nudge = () => { if (!soon) soon = setTimeout(() => { soon = null; listChanged.fire(); }, 200); };
   subs.push(listChanged, { dispose: () => clearTimeout(soon) }, manager.onDidChange(nudge), backend.onDidChangeSessions(nudge));
   subs.push(listChanged.event(() => links.refresh()));
+  /* An empty page left open lists the conversations made since it opened (chat-panel.js recentChanged). */
+  subs.push(listChanged.event(() => { for (const c of chats) if (typeof c.recentChanged === 'function') c.recentChanged(); }));
   /* Renames the conversation in OpenCode, and in this window at once when it is open here. */
   const renameConversation = async (id, title) => {
     const plain = plainTitle(title);

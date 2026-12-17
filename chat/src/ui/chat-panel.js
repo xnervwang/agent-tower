@@ -876,6 +876,8 @@ class ChatPanel {
     this.startingAnew = false;
     /* recent() and openRecent(id): the folder's latest other conversations, listed on an empty page. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
+    /* The latest conversations last given to the page (postRecent), as JSON. */
+    this.recentGiven = '';
     this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
     /* modelsChanged(): the agent's model list changed (its modelsChanged event), for the other tabs to list it again. */
     this.modelsChanged = typeof opts.modelsChanged === 'function' ? opts.modelsChanged : null;
@@ -3811,12 +3813,26 @@ ${files.scripts}
     }, () => {});
   }
 
-  /* The latest conversations under an empty page's mark. */
-  postRecent() {
+  /* The latest conversations under an empty page's mark. With `changed`, only when they differ from the ones last
+     given, so that the rows are not drawn again (and a focused row does not lose the focus) for nothing. */
+  postRecent(changed = false) {
     if (!this.recent) return;
     Promise.resolve().then(() => this.recent()).then((items) => {
-      if (!this.disposed && Array.isArray(items)) this.post({ type: 'recent', items: items.slice(0, 5) });
+      if (this.disposed || !Array.isArray(items)) return;
+      const shown = items.slice(0, 5);
+      const words = JSON.stringify(shown);
+      if (changed && words === this.recentGiven) return;
+      this.recentGiven = words;
+      this.post({ type: 'recent', items: shown });
     }, () => {});
+  }
+
+  /* The folder's conversations changed: a ready page with nothing of its conversation in it, where the list shows
+     under the mark, is given the latest ones again, as Claude Code's panel lists one made since the page opened. */
+  recentChanged() {
+    if (this.disposed || !this.ready || !this.recent) return;
+    if (this.state && (this.state.earlier || (Array.isArray(this.state.items) && this.state.items.length))) return;
+    this.postRecent(true);
   }
 
   /* The banner of a page that shows a history only (the readOnly option); a page that has none is not given one. */
