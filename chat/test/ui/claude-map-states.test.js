@@ -57,7 +57,7 @@ test('the compaction line takes the primary ink under the pointer', () => {
   assert.match(rule('.compaction.has-summary > .compaction-line:hover'), /color:\s*var\(--cc-primary\)/);
 });
 
-test('no page rule keeps the plan bar\'s border under the pointer, so its own focus colour shows there in every theme', () => {
+test('no page rule sets the plan bar\'s border on hover, so its own focus colour shows in every theme', () => {
   assert.doesNotMatch(CSS, /\[data-agent-tower-plan-bar\]:hover/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'plan-bar.js'), 'utf8'),
     /\[' \+ MARK \+ '\]:hover\{border-color:var\(--vscode-focusBorder, #007fd4\)\}/);

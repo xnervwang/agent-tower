@@ -130,7 +130,8 @@ test("the answer keeps room at its right end only for the arrow, as the panel's 
   assert.match(base.body, /padding: 5px 8px;/, 'the other answers 8px');
   assert.ok(base.at < second.at && second.at < arrowed.at, 'in that order, so that each wins over the one before, being as heavy');
   /* [ids, classes and attributes, types] of a selector, for the two that set the second answer's right padding. */
-  /* :not() with a list counts as its most specific argument; each argument here is one class, so the first gives the count. */
+  /* :not() with a list counts as its most specific argument; each argument here is one class, so the first gives the
+     count. */
   const one = (s) => s.replace(/:not\(([^()]*),[^()]*\)/g, ':not($1)');
   const weight = (x) => { const s = one(x); return [0, (s.match(/\.[\w-]+|\[[^\]]+\]|:(?!not\(|has\()[a-z-]+/g) || []).length, (s.match(/(^|[\s>])[a-z]+/g) || []).length]; };
   assert.deepEqual([weight(BASE), weight(SECOND), weight(ARROWED)], [[0, 5, 2], [0, 6, 2], [0, 6, 2]]);

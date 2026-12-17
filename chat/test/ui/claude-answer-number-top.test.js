@@ -7,7 +7,7 @@
  * On open request cards, the Claude Code and OpenCode pages follow the Claude Code panel's design: the answer number
  * sits at the top of the button's content area, just below its 5px top padding, and is one line of text high so it
  * aligns with the first line when the text wraps. In media/claude-look.css, the answer row keeps its text, Esc and
- * arrow vertically centered. The test resolves the cascade for an answer on each card type in each theme, using the
+ * arrow vertically centred. The test resolves the cascade for an answer on each card type in each theme, using the
  * media/*.css load order from chat/src/ui/page-files.js, rule specificity and source order; Codex request cards use the
  * same number alignment, while Codex cards that open links have unnumbered answers side by side.
  */

@@ -73,7 +73,7 @@ test("over Learn Claude Code the wordmark is as high as on the empty page and 21
   assert.doesNotMatch(CHAT_CSS, /#welcome:has\(> #learn:not\(\[hidden\]\)\)[^{]*\{[^}]*--wordmark\s*:/, 'no wordmark of its own size over Learn Claude Code');
   /* chat.css's rules for the wordmark over Learn Claude Code name two ids, this sheet's one. */
   assert.match(CHAT_CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) \.welcome-words > \.wordmark \{\n\s*margin-bottom: 20px;\n\}/);
-  assert.match(CHAT_CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) > \.welcome-words \{\n\s*margin-bottom: -12px;\n\}/, 'the block takes back the gap after it');
+  assert.match(CHAT_CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) > \.welcome-words \{\n\s*margin-bottom: -12px;\n\}/, 'the block\'s negative margin cancels the gap after it');
   const learnTop = /\n#learn \{\n([^}]*)\}/.exec(CHAT_CSS)[1];
   assert.match(learnTop, /\n\s*margin-top: 0;\n/, 'the checklist has no margin of its own above it');
   assert.match(CHAT_CSS, /\n#welcome > \.welcome-words::after \{\n\s*content: "";\n\s*height: 1px;\n\}/, 'the block\'s 1px end');

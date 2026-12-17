@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * /* On Claude Code and OpenCode pages, media/claude-box-foot.css follows the Claude Code panel's spacing below an open
+ * On Claude Code and OpenCode pages, media/claude-box-foot.css follows the Claude Code panel's spacing below an open
  * call box: the next row starts 9.5px below the box, its name sits 16.5px below the box, and reply text starts 26.5px
  * below the box (12px into the reply row); a thinking row that follows the call and a reply that comments on the call
- * each keep their own spacing, while Codex pages use the spacing from chat.css. /* In a high contrast theme,
+ * each keep their own spacing, while Codex pages use the spacing from chat.css. In a high contrast theme,
  * media/claude-call-marks.css keeps the contrast border on declined and stopped command boxes and uses the error text
  * colour for the border on a failed command box.
  */

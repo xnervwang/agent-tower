@@ -10,7 +10,7 @@
  * header for the displayed question has a 2px underline with a 1px line inside it. In a declined row, the pill's font
  * size is 12/13 of the chat's font size. The name and questions use medium weight. The arrow points right while the box
  * is open. The box contains only the questions, with 8px of vertical padding, 10px of horizontal padding and 8px
- * between questions. No rule reaches a Codex page. No rule reaches a Codex page.
+ * between questions. No rule reaches a Codex page.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -36,7 +36,7 @@ test('the question and the answers\' descriptions use text-wrap: pretty, as in t
   assert.doesNotMatch(body, /balance/);
 });
 
-test('in a high contrast theme the answers stand 8px under the question, 1px more than in other themes', () => {
+test('in a high contrast theme the answers are 8px below the question, 1px more than in other themes', () => {
   assert.match(rule(LOOK, `${OPEN} legend`), /margin-bottom: 7px;/);
   assert.match(rule(LOOK, `body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-field legend`), /margin-bottom: 8px;/);
 });
@@ -64,12 +64,12 @@ test('its arrow points right while its box is shown, and down once the box is cl
   assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut .q-state .chev::before'), /content: '\\eab4';/);
 });
 
-test('opened, its box stays and shows every answer of each question, Other only where it was written in', () => {
+test('once opened, its box stays open and shows each question\'s answers, with Other only where text was typed into it', () => {
   assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut > .q-box'), /display: block;/);
   assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut .q-box .q-option:not(.q-other-row):has(input:not(.q-other))'), /display: grid;/);
 });
 
-test('its box holds the questions with nothing over the first or under the last but its padding', () => {
+test('its box holds only the questions, with just its padding above the first and below the last', () => {
   assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined .q-box > .q-form'), /margin: 0;/);
   assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined .q-box .q-field:last-of-type'), /margin-bottom: 0;/);
   const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');

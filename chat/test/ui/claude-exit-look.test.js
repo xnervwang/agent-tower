@@ -78,7 +78,7 @@ test('the sheet is loaded after chat.css and claude-row-look.css, and every rule
   assert.ok(pageAt('claude-exit-look.css') >= 0, 'the page loads it');
   assert.ok(pageAt('chat.css') < pageAt('claude-exit-look.css'), 'after chat.css, whose box rules it adds to');
   assert.ok(pageAt('claude-row-look.css') < pageAt('claude-exit-look.css'), 'after claude-row-look.css, which places the box in the column');
-  assert.ok(pageAt('claude-look.css') < pageAt('claude-exit-look.css'), 'after claude-look.css, whose inks it takes');
+  assert.ok(pageAt('claude-look.css') < pageAt('claude-exit-look.css'), 'after claude-look.css, whose text colours it uses');
   assert.ok(pageAt('claude-error-ink.css') < pageAt('claude-exit-look.css'), 'after claude-error-ink.css, whose error colour it takes');
   assert.ok(RULES.length > 0);
   assert.deepEqual(RULES.filter((r) => !r.selector.startsWith(`${P} `) && !/^body(\.[\w-]+|:not\(\.[\w-]+\))*:not\(\[data-agent="Codex"\]\) /.test(r.selector)).map((r) => r.selector), [],

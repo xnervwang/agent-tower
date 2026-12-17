@@ -5,8 +5,8 @@
 'use strict';
 /*
  * In media/chat.css, dot placement for calls and answered questions depends on which agent the page uses. The Claude
- * Code page follows the Claude Code panel by centering the dot .5lh from the top of the first line (the time and
- * figures above the name, or the name itself when settings hide those details) and leaving 7px between the dot's center
+ * Code page follows the Claude Code panel by centring the dot .5lh from the top of the first line (the time and
+ * figures above the name, or the name itself when settings hide those details) and leaving 7px between the dot's centre
  * and the vertical line above and below it (--dot-mid). On the OpenCode page, the row's name anchors both the dot and
  * the vertical line connecting the rows. These placement rules apply only to those rows on Claude Code and OpenCode
  * pages and exclude subagent rows.

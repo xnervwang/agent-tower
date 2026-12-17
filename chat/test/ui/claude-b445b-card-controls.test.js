@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * /* Claude Code and OpenCode pages use media/claude-card-states.css to match the Claude Code panel's current design
+ * Claude Code and OpenCode pages use media/claude-card-states.css to match the Claude Code panel's current design
  * for request cards: keyboard focus gives a fold button a faint fill and a ring 2px inside its edge; in high contrast,
  * hovered fold buttons and a hovered question card close button have no fill and a dashed outline in the focus colour
  * 1px inside the edge; in high contrast, an answer button with keyboard focus uses the main button's colours; hovering
@@ -75,8 +75,8 @@ test('in a high contrast theme an answer with keyboard focus is in the main butt
   const dark = of(STATES, `${HC_DARK} ${ANSWER}:focus:enabled`);
   assert.equal(dark.background, 'var(--cc-main-fill)');
   assert.equal(dark.color, 'var(--cc-main-text)');
-  /* At least as specific as claude-look.css's high contrast rules for an answer, the primary answer and a hovered answer.
-     claude-look.css sets those rules on request cards of every page except a Codex link card (.cx-link). */
+  /* At least as specific as claude-look.css's high contrast rules for an answer, the primary answer and a hovered
+     answer. claude-look.css sets those rules on request cards of every page except a Codex link card (.cx-link). */
   const LOOK_HC = 'body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link)';
   for (const over of [`${LOOK_HC} ${ANSWER}`, `${LOOK_HC} .perm-actions > button.primary[data-decision]`, `${LOOK_HC} ${ANSWER}:hover:enabled`]) {
     assert.ok(LOOK.some((r) => r.selector === over), over);

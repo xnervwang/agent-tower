@@ -111,7 +111,7 @@ test('a folder boxes at most BOXES_MAX escapes, the rest as plain words', () => 
   assert.ok(runs[runs.length - 1].includes('\\u{200B}'), 'the escapes after them are in the last run of words');
 });
 
-test('about() writes what an MCP call works on after the tool\'s words, a space before it, hidden while it has none', () => {
+test('about() writes an MCP call\'s target after the tool\'s text with a space before it, and hides the part while there is no target', () => {
   const doc = fakeDoc();
   const lead = doc.createElement('span');
   const name = doc.createElement('span');
@@ -149,7 +149,7 @@ test('fields() writes an input a field to a line, its name, a space and its valu
   assert.equal(HD.fields(pre, JSON.stringify(input), doc), true);
   const words = (f) => f.children.map((c) => c.textContent).join('');
   assert.deepEqual(pre.children.map(words), ['query groceries', 'limit 3', 'on true', 'x null', 'nested {"a":1}', 'blank " "', 'lines one\ntwo'],
-    'a value that is not text, or only blanks, is its JSON; text is as it is');
+    'a value that is not text, or is only blanks, is written as JSON; other text is written unchanged');
   assert.deepEqual(pre.children.map((f) => [f.className, f.children[0].className, f.children[0].children[0].textContent]).slice(0, 1), [['field', 'field-name', 'query']]);
   const first = pre.children;
   HD.fields(pre, JSON.stringify(input), doc);
@@ -168,7 +168,7 @@ test('fields() puts the names in a column as the panel does: up to 16 characters
   HD.fields(pre, JSON.stringify({ query: 'q', include_archived_rates: true, a_name_far_too_long_for_any_column: 'x', ['r\u00e9gion']: 'y' }), doc, { measure });
   assert.deepEqual(pre.children.map((f) => [f.hasAttribute('data-past'), f.hasAttribute('data-wide')]), [[false, true], [true, true], [true, false], [true, false]]);
   assert.deepEqual([...pre.children[0].style.props], [['--names', 'calc(2.50em + 2ch)'], ['--all-names', 'calc(11.00em + 2ch)']],
-    'the column of names of up to 16 characters, and of those of up to 28 plain ASCII ones, each the widest one\'s width and 2ch');
+    'the name column, for names of up to 16 characters and for plain ASCII names of up to 28, is as wide as the widest name plus 2ch');
   assert.deepEqual(HD.columns(['ab', 'abcd'], null), { names: '4ch', all: '4ch' }, 'without a measure, the longest name\'s length in ch');
 });
 

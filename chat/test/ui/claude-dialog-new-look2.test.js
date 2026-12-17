@@ -89,7 +89,7 @@ test('the form\'s button sits 16px under the fields on lines 1.4 high, Learn mor
   const link = rule(`${SCOPE}.cl-mcp-box .cl-hook-foot > .cl-link`);
   assert.deepEqual([link.margin, link.padding], ['-4.5px -4px', '4.5px 4px']);
   const room = rule(`${SCOPE}.cl-mcp-box > .cl-dialog-content`);
-  assert.deepEqual([room['padding-bottom'], room['margin-bottom']], ['4px', '-4px'], 'the link\'s padding does not make a dialog that fits scroll');
+  assert.deepEqual([room['padding-bottom'], room['margin-bottom']], ['4px', '-4px'], 'the link\'s padding does not make a dialog scroll when it fits');
   assert.equal(rule(`${DARK}.cl-dialog-box .cl-link`).color,
     'oklab(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift, transparent)) max(l, .76) a b / 1)');
 });
@@ -138,7 +138,7 @@ test('the MCP filter and the Plugins search are each in a box that draws the pan
   assert.match(rule(`${SCOPE}.cl-dialog-box`)['--cl-sign-search'], /M10\.361 10\.36L13\.375 13\.38/);
 });
 
-test('Permission rules: 24px over and under the empty state, each heading 12px under the last, Add rule as the panel\'s', () => {
+test('Permission rules: 24px above and below the empty state, each heading 12px below the previous one, Add rule as in the panel', () => {
   const B = `${SCOPE}.cl-cover > .cl-settings-box`;
   const empty = rule(`${B} .cl-rule-empty`);
   assert.deepEqual([empty.margin, empty.padding, empty['text-wrap']], ['0', '24px 0', 'balance']);

@@ -79,7 +79,7 @@ test('a dialog\'s close button takes the panel\'s hover fill under the pointer',
   assert.equal(rule(LOOK, `${SCOPE}.cl-cover .cl-dialog-head > .cl-icon-btn:hover`).background, 'var(--at-fill-hover)');
 });
 
-test('Account and usage is 426px wide, the sign-in read from its start, the rows 3px over and under with no gap', () => {
+test('Account and usage is 426px wide, the sign-in value read from its start, and the rows have 3px above and below with no gap', () => {
   assert.equal(rule(LOOK, `${SCOPE}.cl-cover > .cl-dialog-box.cl-usage-box`).width, 'min(426px, calc(100vw - 32px))');
   assert.equal(rule(LOOK, `${SCOPE}.cl-usage-box .cl-usage-account > .cl-value`)['text-align'], 'start');
   assert.equal(rule(LOOK, `${SCOPE}.cl-usage-box .cl-rows`)['row-gap'], '0');
@@ -116,7 +116,7 @@ test('MCP servers with none says so 24px from the line under it, and Add server 
   assert.deepEqual([hover.background, hover['text-decoration']], ['var(--at-fill-hover)', 'none']);
 });
 
-test('the box over the ring with its breakdown is drawn as Claude Code Plus draws its own', () => {
+test('the box over the ring and its breakdown look as Claude Code Plus draws them', () => {
   const b = rule(FOOT, `${SCOPE}#ctxBox:not(.ctx-brief)`);
   assert.deepEqual([b.padding, b['border-radius'], b['box-shadow'], b['font-size']], ['8px 10px', '5px', '0 4px 14px rgba(0, 0, 0, 0.5)', 'calc(var(--vscode-chat-font-size, 13px) - 2px)']);
   assert.equal(b.border, '1px solid var(--vscode-editorHoverWidget-border, var(--at-float-border))');
