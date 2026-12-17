@@ -16,9 +16,11 @@
  *       and leaves the side bar's conversation as it was
  *
  * The channels, the engine for new conversations and the shortcut's setting are put back as they were.
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const path = require('path');
 const { kit, readMenu } = require('./t1-menu');
+const { sideLeftAsFound } = require('./editor-room');
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -131,4 +133,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run };
+module.exports = { run: sideLeftAsFound(run) };
