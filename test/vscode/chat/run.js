@@ -5181,6 +5181,10 @@ async function main() {
        row, as the other pages do; a sub-agent's card on the agent map has a hover text that says the time its second
        line says as that line ticks, on a Codex, a Claude Code and an OpenCode page (lib/cx-mapquiet.js). */
     if (!real && step('cx-mapquiet')) await require('./lib/cx-mapquiet').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Open config.toml in the Codex Settings tab of a conversation whose group is locked: config.toml opens as one more
+       tab of that group, as Codex's settings page opens it in its own group, with no new group beside it
+       (lib/cx-configopen.js). */
+    if (!real && step('cx-configopen')) await require('./lib/cx-configopen').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
