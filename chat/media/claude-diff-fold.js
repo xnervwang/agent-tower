@@ -524,7 +524,18 @@
       }
       box.appendChild(row);
     }
-    return { hold, opens, fold: foldBox, foot, foldRow, recheck, showAll, painterOf, dressOf };
+    /* What paints the lines of a request card's change `change` (media/chat.js drawChange, a box of cc-card), which the
+       fold does not hold: `painter`, then each line dressed as a call row's are (dressOf), its long words breaking as a
+       row of the card's box `box` holds, reckoned as a call row's box of that width is, `notApplied` whether the change
+       is not applied, as the panel reckons its card's lines by the card's own width. */
+    function cardDressOf(box, change, painter, notApplied = false) {
+      if (!LC || !change || !Array.isArray(change.rows)) return painter;
+      const width = box.clientWidth || (widthOf ? widthOf(box) : 0) || 0;
+      const z = sized({ opts: { notApplied: !!notApplied } }, width);
+      return LC.painterOf(doc, change.rows, painter, false,
+        { longest: longestOf(width, z.wordSize || z.fontSize), path: typeof change.path === 'string' ? change.path : '' });
+    }
+    return { hold, opens, fold: foldBox, foot, foldRow, recheck, showAll, painterOf, dressOf, cardDressOf };
   }
 
   /* The painter (media/chat.js drawChange's: the rows to what paints row i's text) of the rows a fold `kept` shows of a
