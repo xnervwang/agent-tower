@@ -4,15 +4,16 @@
 
 'use strict';
 /*
- * The room a Claude Code page keeps under the row its log ends with, scrolled to its end, as the Claude Code panel's new
- * look keeps it over its message box (media/chat.js markLines, media/chat.css), for test/vscode/chat/run.js on the
- * stand-in claude program (lib/t3-replies-common.js), in an editor tab in Dark 2026:
- *   LE1  after a reply, its Copy and Bookmark 51.25px over the message box's top, the reply marked as the log's end
- *   LE2  after /copy, its note (no time) 28.5px over the box, the note marked and the reply no longer
- *   LE3  after a finished compaction, the middle of its line 81.4px over the box, the line marked
+ * The room a Claude Code page keeps under the row its log ends with at rest, scrolled to its end (media/chat.js
+ * markLines, media/chat.css), for test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js), in
+ * an editor tab in Dark 2026: the same room under each kind of row, clear of the bar's fading strip, so that the
+ * conversation's end does not sit on it.
+ *   LE1  after a reply, the reply marked as the log's end, its row's foot 40px over the message box's top
+ *   LE2  after /copy, its note marked and the reply no longer, the note's foot as far over the box
+ *   LE3  after a finished compaction, its line's row marked, its foot as far over the box
  *   LE4  rows put in after them as the page builds them: under a call whose subagent's steps are not shown and under an
- *        answered question's form 14.5px of room before a reply, as under an open call's box, and 9.6px before
- *        another row; with no room of the end under any of them, as none is a kind that has it
+ *        answered question's form as much room before a reply as under an open call's box, and before another call as
+ *        much as before; none of them marked as the log's end
  * A block as high as two pages goes in at the log's start first, so that the log scrolls and its end is at the bar.
  * Lengths within a pixel, as the log's end is laid out at whole pixels of the bar's height. What is put in is taken
  * out again, the theme put back as it was.
@@ -22,6 +23,8 @@ const { pointerAway } = require('./pointer-away');
 
 const SUMMARY = 'The user asked for one word, and it was given.';
 const near = (a, b, d = 1) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* The bar's fading strip (24px) and the room over it. */
+const ROOM = 40;
 
 /* In the page: the log scrolled to its end, the message box's top, the row the log ends with and its mark, the last
    reply's row and its Copy button, the last note of the panel's own and the last compaction's line; null while a turn
@@ -40,8 +43,8 @@ function readEnd() {
   const note = last(':scope > .notice.panel-note');
   const line = last(':scope > .compaction.status-completed > .compaction-line');
   const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, mid: (b.top + b.bottom) / 2 }; };
-  const marked = [...log.querySelectorAll(':scope > [data-log-end]')].map((e) => `${e.className.split(' ').slice(0, 3).join('.')}:${e.dataset.logEnd}`);
-  return { boxTop: box.top, end: end ? { cls: end.className, mark: end.dataset.logEnd || '', margin: getComputedStyle(end).marginBottom, ...r(end) } : null,
+  const marked = [...log.querySelectorAll(':scope > [data-log-end]')].map((e) => e.className.split(' ').slice(0, 3).join('.'));
+  return { boxTop: box.top, end: end ? { cls: end.className, mark: end.hasAttribute('data-log-end'), margin: getComputedStyle(end).marginBottom, ...r(end) } : null,
     reply: r(reply), copy: r(copy), copyShown: copy ? getComputedStyle(copy).opacity : '', note: r(note), line: r(line), marked, atEnd: log.scrollTop + log.clientHeight >= log.scrollHeight - 1 };
 }
 
@@ -68,7 +71,7 @@ function probeRooms() {
     log.insertBefore(reply, status);
     log.insertBefore(other, status);
     log.insertBefore(call, status);
-    out[name] = { reply: getComputedStyle(before).paddingBottom, row: getComputedStyle(other).paddingBottom, mark: before.dataset.logEnd || other.dataset.logEnd || '' };
+    out[name] = { reply: getComputedStyle(before).paddingBottom, row: getComputedStyle(other).paddingBottom, mark: before.hasAttribute('data-log-end') || other.hasAttribute('data-log-end') };
   }
   return out;
 }
@@ -106,12 +109,13 @@ async function run(t) {
     await c.f.evaluate(padStart);
 
     // LE1. A reply at the end.
-    const a = await settle((x) => x.end.mark === 'reply');
+    const a = await settle((x) => x.end.mark && /\breply\b/.test(x.end.cls));
     if (check(!!a, 'the reply the log ends with is marked as its end', a || await c.f.evaluate(readEnd).catch(() => null))) {
-      check(near(a.boxTop - a.copy.bottom, 51.25) && a.copyShown === '1', `its Copy and Bookmark, shown at rest, 51.25px over the message box as on the panel (${(a.boxTop - a.copy.bottom).toFixed(2)}px)`,
+      check(near(a.boxTop - a.end.bottom, ROOM) && a.copyShown === '1' && a.boxTop - a.copy.bottom > 24 + 8,
+        `its row's foot ${ROOM}px over the message box (${(a.boxTop - a.end.bottom).toFixed(2)}px), Copy and Bookmark shown at rest clear of the bar's fading strip`,
         { boxTop: a.boxTop, copy: a.copy, reply: a.reply, margin: a.end.margin });
       await shot('log-end-room-01-reply', { features: ['log-end-room'], part: common.EDITOR,
-        expect: 'A Claude Code chat tab in Dark 2026 after one turn, scrolled to its end: the message "Reply with the single word READY", the reply "READY" with its Copy and Bookmark buttons under it, and between those buttons and the message box a clear gap about twice the height of the buttons. Not: the buttons pressed against the fading strip over the box.' });
+        expect: 'A Claude Code chat tab in Dark 2026 after one turn, scrolled to its end: the message "Reply with the single word READY", the reply "READY" with its Copy and Bookmark buttons under it, and between those buttons and the message box a clear gap, wider than the buttons are high. Not: the buttons pressed against the message box or half faded into the strip over it.' });
     }
 
     // LE2. /copy's note at the end.
@@ -119,20 +123,21 @@ async function run(t) {
     await c.f.press('#input', 'Enter');
     await until(async () => ((await c.f.evaluate(() => { const m = document.getElementById('menu'); return !m || m.hidden || !m.getClientRects().length; }).catch(() => false)) ? true : null), 10000, 100);
     if ((await c.f.evaluate(() => document.getElementById('input').value).catch(() => '')).trim()) await c.f.press('#input', 'Enter');
-    const b = await settle((x) => x.end.mark === 'note');
+    const b = await settle((x) => x.end.mark && /\bpanel-note\b/.test(x.end.cls));
     if (check(!!b, "the note /copy leaves at the end is marked as the log's end, and the reply over it no longer", b || await c.f.evaluate(readEnd).catch(() => null))) {
       check(b.marked.length === 1, 'one row marked', b.marked);
-      check(near(b.boxTop - b.note.bottom, 28.5), `the note 28.5px over the message box as on the panel (${(b.boxTop - b.note.bottom).toFixed(2)}px)`, { boxTop: b.boxTop, note: b.note, margin: b.end.margin });
+      check(near(b.boxTop - b.note.bottom, ROOM), `the note's foot as far over the message box as the reply's was (${(b.boxTop - b.note.bottom).toFixed(2)}px)`, { boxTop: b.boxTop, note: b.note, margin: b.end.margin });
     }
 
     // LE3. A finished compaction at the end.
     await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id: c.id, ev: { type: 'compaction', status: 'completed', trigger: 'manual', preTokens: 21000, summary: SUMMARY } });
-    const d = await settle((x) => x.end.mark === 'compaction' && !!x.line);
+    const d = await settle((x) => x.end.mark && /\bcompaction\b/.test(x.end.cls) && !!x.line);
     if (check(!!d, "a finished compaction's line at the end is marked as the log's end", d || await c.f.evaluate(readEnd).catch(() => null))) {
       check(d.marked.length === 1, 'one row marked', d.marked);
-      check(near(d.boxTop - d.line.mid, 81.4), `the middle of its line 81.4px over the message box as on the panel (${(d.boxTop - d.line.mid).toFixed(2)}px)`, { boxTop: d.boxTop, line: d.line, margin: d.end.margin });
+      check(near(d.boxTop - d.end.bottom, ROOM) && d.boxTop - d.line.bottom > 24 + 8, `its row's foot as far over the message box (${(d.boxTop - d.end.bottom).toFixed(2)}px), its line clear of the bar's fading strip`,
+        { boxTop: d.boxTop, line: d.line, row: d.end, margin: d.end.margin });
       await shot('log-end-room-02-compaction', { features: ['log-end-room'], part: common.EDITOR,
-        expect: 'The same tab scrolled to its end: under the reply "READY" the grey line "Copied to clipboard (5 characters, 1 line)" with a short dash before it, then a centred grey line between two wavy lines saying the conversation was compacted, and under it a clear gap about three lines high before the message box. Not: the compaction\'s line pressed against the box.' });
+        expect: 'The same tab scrolled to its end: under the reply "READY" the grey line "Copied to clipboard (5 characters, 1 line)" with a short dash before it, then a centred grey line between two wavy lines saying the conversation was compacted, and under it a clear gap before the message box. Not: the compaction\'s line pressed against the box or faded into the strip over it.' });
     }
 
     // LE4. The room under boxed rows before a reply.

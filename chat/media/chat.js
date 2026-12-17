@@ -3685,12 +3685,13 @@
         const line = !!rooms[i] && !!n.nextElementSibling && n.nextElementSibling.classList.contains('switch-line');
         if (line !== n.hasAttribute('data-acts-line')) n.toggleAttribute('data-acts-line', line);
       });
-      /* And the row the log ends with while nothing shows after it, the working line and the queue included, by its
-         kind (data-log-end): 'reply', 'note' for a note of the panel's own with no time (/copy's), 'compaction' for a
-         finished compaction's line; no other row is marked. The page keeps room under it as the Claude Code panel's
-         new look keeps it under the end of its log (chat.css). The figures of a turn the page does not show and the
-         rows of a quiet turn are passed over, as nothing of them shows. renderStatus marks the rows again as the
-         working line shows or hides. */
+      /* And the row the log ends with at rest, while nothing shows after it, the working line and the queue included
+         (data-log-end): a reply, a note or a grey line, a compaction's line, a failed reply, a turn's Interrupted row or
+         its figures. The page keeps the same room under each of them over the message box (chat.css), so that the end
+         of the conversation does not sit on the bar's fading strip. A request or a question waiting for its answer
+         keeps its own place over the box, and a call's row is not the end of a turn at rest. The figures of a turn the
+         page does not show and the rows of a quiet turn are passed over, as nothing of them shows. renderStatus marks
+         the rows again as the working line shows or hides. */
       const figuresOff = String(document.body.dataset.off || '').split(' ').includes('turnFigures');
       let end = null;
       for (let i = kids.length - 1; i >= 0 && !end; i--) {
@@ -3700,12 +3701,11 @@
         end = n;
       }
       const c = end && end !== statusEl && end !== queuedEl ? end.classList : null;
-      const kind = !c ? '' : c.contains('msg') && c.contains('reply') && !c.contains('remark') ? 'reply'
-        : c.contains('notice') && c.contains('panel-note') ? 'note'
-          : c.contains('compaction') && c.contains('status-completed') ? 'compaction' : '';
+      const rests = !!c && ((c.contains('msg') && c.contains('reply') && !c.contains('remark')) || c.contains('notice') || c.contains('compaction')
+        || c.contains('turn-error') || c.contains('interrupted-row') || c.contains('figures-row'));
       for (const n of kids) {
-        const v = n === end ? kind : '';
-        if (v) { if (n.dataset.logEnd !== v) n.dataset.logEnd = v; } else if (n.dataset.logEnd !== undefined) delete n.dataset.logEnd;
+        const on = rests && n === end;
+        if (on !== n.hasAttribute('data-log-end')) n.toggleAttribute('data-log-end', on);
       }
     }
   }

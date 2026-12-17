@@ -9362,21 +9362,12 @@ body:not([data-agent="Codex"]) :is(.tool.has-prompt:not(:has(> .child:not([hidde
   body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="reply"]:not(:has(+ .msg.reply.remark)) {
   padding-bottom: 14.5px;
 }
-/* The room under the row the log ends with (chat.js markEnd puts its kind in data-log-end), scrolled to its end, as the
-   Claude Code panel's new look leaves it over the message box: Copy and Bookmark under a reply 51.25px over the box's
-   top, a note of the panel's own with no time (/copy's) 28.5px over it and the middle of a finished compaction's line
-   81.4px over it. The log's room under its last row already takes it to the bar's fading strip, 24px over the box, so
-   these are what is left: 26px under a reply, whose row ends with its Copy and Bookmark (claude-reply-room.css), 4px
-   under the note's 26px row and 40px under the compaction's 34px row, whose line is in its middle. Any other row
-   keeps the bar's room alone, and a Codex page its own. */
-body:not([data-agent="Codex"]) #log > .msg.reply[data-log-end="reply"] {
-  margin-bottom: 26px;
-}
-body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note[data-log-end="note"] {
-  margin-bottom: 4px;
-}
-body:not([data-agent="Codex"]) #log > .compaction[data-log-end="compaction"] {
-  margin-bottom: 40px;
+/* The room under the row the log ends with at rest (chat.js markLines puts data-log-end on it), scrolled to its end:
+   16px over the bar's fading strip, so 40px over the message box, the same under a reply, a note, a compaction's line,
+   a failed reply or a turn's end, in place of the row's own room under it, so that the conversation's end does not sit
+   on the strip. Any other row keeps the bar's room alone, and a Codex page its own. */
+body:not([data-agent="Codex"]) #log > [data-log-end]:not(#status, #queued) {
+  margin-bottom: 16px;
 }
 body:not([data-agent="Codex"]) .msg.reply:not(.remark) + details.reasoning.tl {
   margin-top: 7.8px;

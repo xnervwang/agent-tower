@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The room a Claude Code or OpenCode page keeps under the row its log ends with and under a boxed row before a reply,
- * as the Claude Code panel's new look keeps them (media/chat.js markLines and renderStatus, media/chat.css):
- *   - markLines marks the row the log ends with, while nothing shows after it, by its kind in data-log-end: a reply,
- *     a note of the panel's own with no time, a finished compaction's line; nothing else, and not on a Codex page;
- *   - the room under each, scrolled to the end, from the bar's fading strip: Copy and Bookmark under a reply 51.25px
- *     over the message box, the note 28.5px over it, the middle of the compaction's line 81.4px over it;
- *   - under a call whose subagent's steps are not shown and an answered question's form, a reply's words 26.5px under
- *     the box, as under an open call's box (claude-box-foot.css).
+ * The room a Claude Code or OpenCode page keeps under the row its log ends with and under a boxed row before a reply
+ * (media/chat.js markLines and renderStatus, media/chat.css):
+ *   - markLines marks the row the log ends with at rest, while nothing shows after it (data-log-end): a reply, a note
+ *     or a grey line, a compaction's line, a failed reply, a turn's Interrupted row or its figures; not a call's row,
+ *     a request waiting for its answer or your message, and nothing on a Codex page;
+ *   - each of them has the same room under it, so that the conversation's end does not sit on the bar's fading strip;
+ *   - under a call whose subagent's steps are not shown and an answered question's form, a reply's words are as far
+ *     under the box as under an open call's box (claude-box-foot.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -57,23 +57,20 @@ function marker(agent, rows, { status, queued, off = '' } = {}) {
 const row = (cls, id) => { const r = el('div', cls); r.dataset.id = id; return r; };
 const user = (id) => row('msg user', id);
 const reply = (id) => { const r = row('msg reply tl', id); r.append(el('div', 'reply-acts')); return r; };
-const marks = (rows) => rows.filter((r) => r.dataset.logEnd !== undefined).map((r) => `${r.dataset.id}:${r.dataset.logEnd}`);
+const marks = (rows) => rows.filter((r) => r.hasAttribute('data-log-end')).map((r) => r.dataset.id);
 
-test('the row the log ends with is marked by its kind on a Claude Code or OpenCode page', () => {
+test('the row the log ends with at rest is marked on a Claude Code or OpenCode page', () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
-    const a = [user('u1'), reply('r1')];
-    marker(agent, a).mark();
-    assert.deepEqual(marks(a), ['r1:reply'], `${agent}: a reply`);
-    const b = [user('u1'), row('notice level-local panel-note', 'n1')];
-    marker(agent, b).mark();
-    assert.deepEqual(marks(b), ['n1:note'], `${agent}: a note of the panel's own`);
-    const c = [user('u1'), row('compaction status-completed', 'c1')];
-    marker(agent, c).mark();
-    assert.deepEqual(marks(c), ['c1:compaction'], `${agent}: a finished compaction's line`);
-    for (const other of [row('tool tl', 't1'), row('notice level-local', 'g1'), row('compaction status-failed', 'c2'), user('u2')]) {
-      const d = [user('u1'), reply('r1'), other];
-      marker(agent, d).mark();
-      assert.deepEqual(marks(d), [], `${agent}: no other row (${other.className}), and not the reply before it`);
+    for (const end of [reply('e'), row('notice level-local panel-note', 'e'), row('notice level-local', 'e'), row('compaction status-completed', 'e'),
+      row('compaction status-failed', 'e'), row('notice turn-error tl state-error', 'e'), row('interrupted-row tl', 'e'), row('figures-row', 'e')]) {
+      const rows = [user('u1'), reply('r1'), end];
+      marker(agent, rows).mark();
+      assert.deepEqual(marks(rows), ['e'], `${agent}: ${end.className}`);
+    }
+    for (const other of [row('tool tl', 't1'), row('permission tl', 'p1'), row('question tl', 'q1'), user('u2')]) {
+      const rows = [user('u1'), reply('r1'), other];
+      marker(agent, rows).mark();
+      assert.deepEqual(marks(rows), [], `${agent}: not ${other.className}, nor the reply before it`);
     }
   }
 });
@@ -87,25 +84,22 @@ test('nothing is marked while the working line or a queued message shows after t
   assert.deepEqual(marks(b), [], 'a queued message');
   const c = [user('u1'), reply('r1')];
   marker('Claude Code', c, { status: false, queued: false }).mark();
-  assert.deepEqual(marks(c), ['r1:reply'], 'the hidden working line and the empty queue are passed over');
+  assert.deepEqual(marks(c), ['r1'], 'the hidden working line and the empty queue are passed over');
 });
 
-test('the rows that show nothing after it are passed over, a shown row of figures is not', () => {
+test('the rows that show nothing after it are passed over', () => {
   const quiet = row('figures-row quiet', 'f1');
   const a = [user('u1'), row('compaction status-completed', 'c1'), quiet];
   marker('Claude Code', a).mark();
-  assert.deepEqual(marks(a), ['c1:compaction'], "a quiet turn's figures");
+  assert.deepEqual(marks(a), ['c1'], "a quiet turn's figures");
   const hidden = row('tool tl', 't1');
   hidden.hidden = true;
   const b = [user('u1'), reply('r1'), hidden];
   marker('Claude Code', b).mark();
-  assert.deepEqual(marks(b), ['r1:reply'], 'a hidden row');
-  const c = [user('u1'), reply('r1'), row('figures-row', 'f2')];
-  marker('Claude Code', c).mark();
-  assert.deepEqual(marks(c), [], 'the figures of a turn that ended with something else');
+  assert.deepEqual(marks(b), ['r1'], 'a hidden row');
   const d = [user('u1'), reply('r1'), row('figures-row', 'f3')];
   marker('Claude Code', d, { off: 'cost turnFigures' }).mark();
-  assert.deepEqual(marks(d), ['r1:reply'], 'with the turn figures turned off');
+  assert.deepEqual(marks(d), ['r1'], 'figures with the turn figures turned off');
 });
 
 test('the mark moves to the new end and a Codex page marks nothing', () => {
@@ -118,7 +112,7 @@ test('the mark moves to the new end and a Codex page marks nothing', () => {
   m.log.children.splice(2, 0, u2);
   u2.parent = m.log;
   m.mark();
-  assert.equal(rows[1].dataset.logEnd, undefined, 'the reply is no longer the end');
+  assert.ok(!rows[1].hasAttribute('data-log-end'), 'the reply is no longer the end');
   const cx = [user('u1'), reply('r1')];
   marker('Codex', cx).mark();
   assert.deepEqual(marks(cx), [], 'Codex');
@@ -133,25 +127,19 @@ test('renderStatus marks the rows again as the working line shows or hides, not 
   assert.equal(again.length, sets.length, 'each place it shows or hides the line');
 });
 
-test('the room under the end, from the bar\'s fading strip, is the panel\'s over the message box', () => {
+test('the room under the end is the same under each, clear of the bar\'s fading strip', () => {
   const fade = px(/\n {2}--fade: ([^;]+);/.exec(CSS)[1]);
   assert.equal(fade, 24, 'the bar keeps the log 24px over the box (chat.css #bottom)');
-  const end = (sel) => px(of(CHAT, `${PAGES} #log > ${sel}`)['margin-bottom']);
-  /* The last reply's row ends with its Copy and Bookmark (claude-reply-room.css, nothing under them as the last), their
-     buttons' foot a pixel over the row's; the window step log-end-room measures it. */
-  assert.ok(Math.abs(fade + 1 + end('.msg.reply[data-log-end="reply"]') - 51.25) <= 0.5, 'Copy and Bookmark 51.25px over the box');
-  /* The note's row is 26px high as the panel's, 3px over and 5px under its 18px line (claude-log-gaps.css). */
-  const note = of(GAPS, `${PAGES} #log > .notice.level-local.panel-note`);
-  assert.equal(note.padding, '3px 0 5px 20px');
-  assert.ok(Math.abs(fade + end('.notice.level-local.panel-note[data-log-end="note"]') - 28.5) <= 1, 'the note 28.5px over the box');
-  assert.ok(compare(specificity(`${PAGES} #log > .notice.level-local.panel-note[data-log-end="note"]`), specificity(`${PAGES} #log > .notice.level-local.panel-note`)) > 0,
-    'over the note\'s own margin');
-  /* The compaction's row: 8px over and under its 18px line. */
-  assert.equal(of(CHAT, `${PAGES} .compaction`).padding, '8px 0');
-  assert.equal(of(CHAT, `${PAGES} .compaction-line`)['line-height'], '18px');
-  assert.ok(Math.abs(fade + end('.compaction[data-log-end="compaction"]') + 17 - 81.4) <= 0.5, "the middle of the compaction's line 81.4px over the box");
-  const own = CSS.split('\n').filter((l) => /data-log-end/.test(l));
-  assert.ok(own.length >= 3 && own.every((l) => !/:last-child|:has\(~|:has\(\+/.test(l)), 'no rule asks a row about the rows after it');
+  const sel = `${PAGES} #log > [data-log-end]:not(#status, #queued)`;
+  const room = px(of(CHAT, sel)['margin-bottom']);
+  assert.ok(room > 0, `${room}px over the strip`);
+  /* Over every rule that gives a row that can end the log its own room under it, such as the note's (claude-log-gaps.css). */
+  for (const own of [`${PAGES} #log > .notice.level-local.panel-note`]) {
+    assert.ok(compare(specificity(sel), specificity(own)) > 0, own);
+  }
+  const lines = CSS.split('\n').filter((l) => /data-log-end/.test(l) && /\{\s*$/.test(l));
+  assert.equal(lines.length, 1, 'one rule, the same room for every row it marks');
+  assert.ok(lines.every((l) => !/:last-child|:has\(~|:has\(\+/.test(l)), 'no rule asks a row about the rows after it');
 });
 
 test('under a subagent\'s call or an answered question\'s form a reply\'s words are as far down as under an open call\'s box', () => {

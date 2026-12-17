@@ -12,8 +12,8 @@
  *   HR2  a Read row with a range 150px wide: the range wraps between its words
  *   HR3  an Edit row with a long file name and a Declined state 180px wide: the file's name whole on two lines or more,
  *        the state on the first line
- *   HR4  a row wide enough for its words: one line, the state 6px after them as before, the name, a space and 3px,
- *        then the words
+ *   HR4  a row wide enough for its words: one line, the state after them on it, the words 3px after the name's box,
+ *        which ends with its space
  * Lengths within half a pixel. The rows are taken out again and the theme put back as it was.
  */
 const common = require('./t3-replies-common');
@@ -81,10 +81,10 @@ async function run(t) {
     // HR3.
     check(r.edit.lines >= 2 && !r.edit.cut && near(r.edit.stateTop, r.edit.nameTop, 2), "an Edit's long file name whole on two lines or more, Declined on the first line", r.edit);
     // HR4.
-    check(r.wide.lines === 1 && near(r.wide.stateLeft - r.wide.leadRight, 6) && r.wide.wordsLeft - r.wide.nameRight > 3 && r.wide.wordsLeft - r.wide.nameRight < 9,
-      'a row wide enough: one line, the state 6px after the words, the words a space and 3px after the name', r.wide);
+    check(r.wide.lines === 1 && r.wide.stateLeft >= r.wide.leadRight + 5.5 && near(r.wide.stateTop, r.wide.nameTop, 2) && near(r.wide.wordsLeft - r.wide.nameRight, 3),
+      "a row wide enough: one line, the state after the words on it, the words 3px after the name's box, which ends with its space", r.wide);
     await shot('call-head-run-01-dark', { features: ['call-head-run'], part: common.EDITOR,
-      expect: 'A Claude Code chat tab in Dark 2026 after one reply, with four narrow call rows at the end of the log: "Grep expense_total_for_the_month expenses" wrapped onto a second line that starts under "Grep", with "3 files" at the end of the first line; "Read report.py (from line 20)" with the range wrapped between its words; "Edit" with a long file name written whole over two lines and "Declined" at the end of the first; "Glob *.ts  2 files" on one line. Not: any of the words cut short with "…".' });
+      expect: 'A Claude Code chat tab in Dark 2026 after one reply, with four narrow call rows at the end of the log: "Grep expense_total_for_the_month expenses" wrapped onto a second line that starts under "Grep", with "3 files" at the end of the first line; "Read report.py (from line 20)" with the range wrapped between its words; "Edit" with a long file name written whole over two lines and "Declined" at the end of the first; "Glob *.ts" on one line with "2 files" at its right. Not: any of the words cut short with "…".' });
   } finally {
     await c.f.evaluate(clearRuns).catch(() => {});
     await c.close();

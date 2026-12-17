@@ -1721,11 +1721,15 @@ async function main() {
               while (n && !n.getClientRects().length) n = n.nextElementSibling;
               if (!n || !n.classList.contains('tl')) return null;
               const dot = n.getBoundingClientRect().top + (parseFloat(getComputedStyle(n, '::before').top) || 0) + 3.5;
-              return { next: n.classList.contains('reply') ? 'reply' : 'row', gap: dot - t.querySelector('.tool-body').getBoundingClientRect().bottom };
+              return { next: n.classList.contains('reply') ? 'reply' : 'row', gap: dot - t.querySelector('.tool-body').getBoundingClientRect().bottom, codex: document.body.dataset.agent === 'Codex' };
             }).filter(Boolean));
+            /* Where a reply's dot or another row's would be under an open call's box: on a Codex page 50.5px and 34.5px, on
+               another page 45px (the reply's words 26.5px under the box) and 24.1px, as the Claude Code panel's new look
+               starts a row there. */
+            const underBox = (g) => (g.codex ? (g.next === 'reply' ? 50.5 : 34.5) : (g.next === 'reply' ? 45 : 24.1));
             if (!foldGaps.length) console.log('  note  no folded subagent call is followed by a row here, so the gap below its box is not checked');
-            else check(foldGaps.every((g) => Math.abs(g.gap - (g.next === 'reply' ? 50.5 : 34.5)) <= 1.5),
-              "below a folded subagent call's box the next reply's dot is 50.5px down and another row's 34.5px, as below an open call's box", foldGaps);
+            else check(foldGaps.every((g) => Math.abs(g.gap - underBox(g)) <= 1.5),
+              "below a folded subagent call's box the next reply's dot and another row's are as far down as below an open call's box", foldGaps);
             await chat.evaluate(() => { const t = document.querySelector('#log .tool.sub-fold') || document.querySelector('#log .tool'), l = document.getElementById('log'); if (t) l.scrollTop += t.getBoundingClientRect().top - l.getBoundingClientRect().top - 8; });
             await shot('04f3-subagents-hidden', { features: ['subagent filter'],
               expect: 'Under the message box a lit pill "Main". The log scrolled up toward the subagent\'s task row, as far as it goes: the row keeps its framed IN and OUT box, with no times, "Finished" line or steps under it; the subagent\'s shell row and its permission row are gone; the parent\'s own messages, replies and notice are there.',
@@ -2415,12 +2419,15 @@ async function main() {
               while (n && !n.getClientRects().length) n = n.nextElementSibling;
               const all = c && c.querySelector('.q-show-all');
               const end = (c && c.querySelector('.q-box')) || (all && !all.hidden && all.getClientRects().length ? all : c && c.querySelector('.q-form'));
-              return n && n.classList.contains('tl') ? { next: n.classList.contains('reply') ? 'reply' : 'row', end: end.className,
+              return n && n.classList.contains('tl') ? { next: n.classList.contains('reply') ? 'reply' : 'row', end: end.className, codex: document.body.dataset.agent === 'Codex',
                 gap: n.getBoundingClientRect().top + (parseFloat(getComputedStyle(n, '::before').top) || 0) + 3.5 - end.getBoundingClientRect().bottom } : null;
             });
+            /* As under an open call's box: on a Codex page a reply's dot 50.5px down and another row's 34.5px, on another
+               page 45px and 24.1px. */
+            const formWant = !formGap ? 0 : formGap.codex ? (formGap.next === 'reply' ? 50.5 : 34.5) : (formGap.next === 'reply' ? 45 : 24.1);
             if (!formGap) console.log('  note  no row follows the answered question, so the gap below its form is not checked');
-            else check(Math.abs(formGap.gap - (formGap.next === 'reply' ? 50.5 : 34.5)) <= 1.5,
-              "below the answered question's box, the next reply's dot is 50.5px down and another row's dot 34.5px, as below an open call's box", formGap);
+            else check(Math.abs(formGap.gap - formWant) <= 1.5,
+              "below the answered question's box, the next reply's dot and another row's are as far down as below an open call's box", formGap);
             const answeredGap = await logGap();
             check(answeredGap < 2, 'once the question is answered, the log is at its end and shows the reply', { answeredGap });
             await shot('12b-answered', { features: ['question answered'],
