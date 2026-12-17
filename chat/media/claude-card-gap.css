@@ -1,0 +1,40 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Claude Code page's request card waiting in the log stands 6px over the message box, open or folded to its title, as
+   the Claude Code panel's new look holds a card that folds: the part of its stack that holds the card has a 6px bottom
+   margin, the box comes under it, and the stack is the page's ground under the card, which the card's shadow falls on.
+
+   The card stands on the log's bottom padding, which is the bar's height (media/chat.js floatH) and so takes in the
+   strip at the bar's top where the log fades out (chat.css #bottom, --fade). The card reaches down into that strip by
+   its bottom inset, which holds it there. Its bottom margin reaches 1px further, so that its place in the log's flow
+   is never over the place the inset holds it at: a log scrolled to its end, its scroll in whole pixels, can leave its
+   content's end up to a pixel over its padding's edge, which would leave the card there too, as sticky only ever lifts
+   a box. Neither changes how far the log scrolls.
+
+   The bar lies over the log, so while the log holds such a card (media/claude-card-gap.js marks the bar) its strip is
+   clear and does not fade the card out. The ground in the gap is the card's own lowest shadow: its shape grown by the
+   gap and moved down by it, in the page's background, under the card's shadow and as wide as the card and the gap at
+   either side. Its corners are the card's grown by the gap, so they still cover the gap's at the card's edges while the
+   gap is at least 0.42 of the card's radius (5px for its 12px). Nothing of the log shows between the card and the box. The button to the latest message stands 8px over the card, as the panel's
+   stands 8px over its stack. */
+
+body[data-agent="Claude Code"] {
+  --cc-card-gap: 6px;
+}
+body[data-agent="Claude Code"] #log > .permission:not(.settled) {
+  bottom: calc(var(--cc-card-gap) - var(--fade));
+  margin-bottom: calc(var(--cc-card-gap) - var(--fade) - 1px);
+  box-shadow: var(--cc-card-shadow), 0 var(--cc-card-gap) 0 var(--cc-card-gap) var(--page-bg);
+}
+/* A high contrast theme's card has no shadow of its own (claude-look.css --cc-card-shadow), only the ground. */
+body.vscode-high-contrast[data-agent="Claude Code"] #log > .permission:not(.settled) {
+  box-shadow: 0 var(--cc-card-gap) 0 var(--cc-card-gap) var(--page-bg);
+}
+body[data-agent="Claude Code"] #bottom.cc-holds-card {
+  background: linear-gradient(transparent var(--fade), var(--page-bg) 0) left top / calc(100% - var(--sb, 0px)) 100% no-repeat;
+}
+body[data-agent="Claude Code"] #bottom.cc-holds-card #toBottom {
+  bottom: calc(var(--float-h, var(--fade)) - var(--fade) + var(--cc-card-gap) + var(--cc-held-card, 0px) + 8px);
+}

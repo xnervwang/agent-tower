@@ -171,6 +171,9 @@ const STYLES = Object.freeze([
   /* The dot before a folded card's title on a Claude Code or OpenCode page, after chat.css and claude-look.css, whose
      rules for the folded title it adds to. */
   ['media', 'claude-folded-dot.css'],
+  /* A Claude Code page's request card 6px over the message box, after chat.css, whose rules for the card's place, the
+     bar's fade and the button to the latest message it replaces. */
+  ['media', 'claude-card-gap.css'],
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
   ['media', 'claude-menu-hover.css'],
@@ -275,6 +278,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-grant-shown.js'],
   ['media', 'claude-thumb-colors.js'],
   ['media', 'claude-ended-fold.js'],
+  /* Marks the bar under the log while a request card waits there, for claude-card-gap.css; it starts itself. */
+  ['media', 'claude-card-gap.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
