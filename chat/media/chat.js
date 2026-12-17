@@ -8892,14 +8892,14 @@
   log.setAttribute('role', 'region');
   log.setAttribute('aria-label', AGENT === 'Codex' ? 'Conversation' : `${AGENT} session`);
   const lastFocus = { place: '', el: null };
-  let pressedAt = -1, leftAt = 0, pressedButton = 0;
+  let pressedAt = -1, leftAt = 0;
   document.addEventListener('focusin', (e) => {
     const t = e.target;
     if (t === input) { lastFocus.place = 'box'; lastFocus.el = null; return; }
     if (t && typeof t.closest === 'function' && t.closest('.cc-place-cover')) { lastFocus.place = 'card'; lastFocus.el = null; return; }
     if (waitingAsk(t)) { lastFocus.place = 'card'; lastFocus.el = t; }
   });
-  window.addEventListener('pointerdown', (e) => { pressedAt = performance.now(); pressedButton = e.button; }, true);
+  window.addEventListener('pointerdown', () => { pressedAt = performance.now(); }, true);
   window.addEventListener('blur', () => { leftAt = performance.now(); });
   window.addEventListener('focus', () => { setTimeout(focusBack, 0); });
   /* The request still waiting whose card holds `at`, or with no `at` the first one waiting: a permission request, a
@@ -8919,10 +8919,6 @@
     if (!document.hasFocus()) return;
     const at = document.activeElement;
     const pressed = pressedAt > leftAt;
-    /* A right press that brought the focus back opens the page menu on what it is on: the focus stays where the press
-       put it, as moving it into the message box would drop the words selected in a reply under it. Windows sends the
-       contextmenu event only once the button is let go, after this has run. */
-    if (pressed && pressedButton === 2) return;
     if (at && at !== document.body && at !== document.documentElement && !(at === log && pressed && AGENT !== 'Codex')) return;
     if ([...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
     const waiting = waitingAsk();
