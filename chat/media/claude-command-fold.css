@@ -4,8 +4,8 @@
 
 /* A long shell command of one line folded in its call's box on a Claude Code or OpenCode page (claude-command-fold.js),
    as the Claude Code panel's new look folds it: its first rows, four, or as many as its presses of Show more show, the
-   last ending in "…", with no scroll bar of its own; one row more while that is all that is left (--spare). A Codex
-   page keeps chat.css's box. */
+   last ending in "…", with no scroll bar of its own; one row more while that is all that is left (--spare). A command
+   of several lines is folded by its lines (`cmd-lines`, below). A Codex page keeps chat.css's box. */
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-folds {
   flex-wrap: wrap;
 }
@@ -18,8 +18,9 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-folds pre {
   overflow: hidden;
 }
 
-/* The row under it while some of it is hidden or once it was unfolded: Show more where the command's words start (past
-   the box's "$ ", 2ch of its font in), then Show less, and Open in editor at the right, in the quiet ink and the chat's
+/* The row under it while some of it is hidden or once it was unfolded: Show more, or the count of the lines hidden,
+   where the command's words start (past the box's "$ ", 2ch of its font in), then Show less, and Open in editor at the
+   right, in the quiet ink and the chat's
    font at its .85, a row and a half high, 3px under the command's last row; once both buttons show they are 8px apart
    from a second line of the row. The buttons are in the page's font (--at-page-font). */
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-in > .cmd-foot {
@@ -44,7 +45,7 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-in > .cmd-foot[hidden],
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-in > .cmd-foot > [hidden] {
   display: none;
 }
-body:not([data-agent="Codex"]) .cmd-foot > :is(.cmd-more, .cmd-open) {
+body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > :is(.cmd-more, .cmd-open) {
   font-family: var(--at-page-font);
   font-size: inherit;
   font-variant-numeric: tabular-nums;
@@ -57,7 +58,7 @@ body:not([data-agent="Codex"]) .cmd-foot > :is(.cmd-more, .cmd-open) {
    under the pointer only their words change, to the text's colour; their focus ring 2px inside their edge; in a high
    contrast theme underlined, and a dashed line 1px inside them under the pointer while they are not marked as
    focused. */
-body:not([data-agent="Codex"]) .cmd-foot > .cmd-more {
+body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-more {
   display: inline-flex;
   align-items: center;
   margin: -4px 0 -4px -8px;
@@ -66,35 +67,36 @@ body:not([data-agent="Codex"]) .cmd-foot > .cmd-more {
   border-radius: 6px;
   background: transparent;
 }
-body:not([data-agent="Codex"]) .cmd-foot > .cmd-more::after {
+body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-more::after {
   content: '\eab4';
   margin: 0 1px 0 3px;
   font-family: codicon;
   font-size: 12px;
   line-height: 1;
 }
-body:not([data-agent="Codex"]) .cmd-foot > .cmd-more.cmd-less::after {
+body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-more.cmd-less::after {
   content: '\eab7';
 }
-body:not([data-agent="Codex"]) .cmd-foot > .cmd-more:hover {
+body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-more:hover {
   color: var(--cc-primary, var(--vscode-foreground));
   background: transparent;
 }
-body:not([data-agent="Codex"]) .cmd-foot > :is(.cmd-more, .cmd-open):focus-visible {
+body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > :is(.cmd-more, .cmd-open):focus-visible {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -2px;
 }
-body:not([data-agent="Codex"]).vscode-high-contrast .cmd-foot > .cmd-more {
+body:not([data-agent="Codex"]).vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-more {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-body:not([data-agent="Codex"]).vscode-high-contrast .cmd-foot > .cmd-more:hover:not(:focus-visible) {
+body:not([data-agent="Codex"]).vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-more:hover:not(:focus-visible) {
   outline: 1px dashed var(--vscode-focusBorder);
   outline-offset: -1px;
 }
-/* Open in editor at the row's right, underlined 2px under its words in 75% of their ink, the whole of it in a high
-   contrast theme; its words in the text's colour under the pointer or while it has the focus. */
-body:not([data-agent="Codex"]) .cmd-foot > .cmd-open {
+/* Open in editor at the row's right, underlined 2px under its words in 75% of their ink; in a high contrast theme in
+   the text's colour, underlined in the whole of it; its words in the text's colour under the pointer or while it has
+   the focus. */
+body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-open {
   order: 1;
   margin: 0 0 0 auto;
   padding: 0;
@@ -103,9 +105,107 @@ body:not([data-agent="Codex"]) .cmd-foot > .cmd-open {
   text-decoration: underline color-mix(in srgb, currentColor 75%, transparent);
   text-underline-offset: 2px;
 }
-body:not([data-agent="Codex"]).vscode-high-contrast .cmd-foot > .cmd-open {
+body:not([data-agent="Codex"]).vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-open {
+  color: var(--cc-primary, var(--vscode-foreground));
   text-decoration-color: currentColor;
 }
-body:not([data-agent="Codex"]) .cmd-foot > .cmd-open:is(:hover, :focus-visible) {
+body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-open:is(:hover, :focus-visible) {
   color: var(--cc-primary, var(--vscode-foreground));
+}
+
+/* A command of one line or of several with its one hidden row shown (--spare) has 3px under it, as the panel's: the
+   box has none of its own there on these pages (claude-row-look.css). */
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-spare pre {
+  padding-bottom: 3px;
+}
+
+/* A command of several lines folded by its lines (claude-command-fold.js, `cmd-lines` on the box), as the panel's new
+   look folds one: the box as tall as the lines it shows, with no scroll bar, the "$ " of chat.css out of the first
+   line's run in the 2ch before the words, level with that line (its place in the run); each line a block of its own (`cmd-row`) from 2.25ch before its words,
+   showing two rows at most, the last ending in "…", the rows a long line wraps onto starting under its first word
+   with a ↳ 1.5ch wide at the block's left in the control edge's ink; a line that starts a statement after a
+   here-document four rows, with a quiet "$" .25ch into its block; every row of every line once the lines are unfolded
+   (`cmd-open`), but those of a line held to its share (`--rows` on it). */
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-folds.cmd-lines pre {
+  position: relative;
+  display: block;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  max-height: none;
+  overflow: hidden;
+  padding-left: calc(4px + 2ch);
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre::before {
+  position: absolute;
+  top: auto;
+  left: 4px;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines.cmd-open pre {
+  --rows: 99999;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row {
+  position: relative;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: calc(var(--rows, 2) + var(--spare, 0));
+  line-clamp: calc(var(--rows, 2) + var(--spare, 0));
+  overflow: hidden;
+  margin-left: -2.25ch;
+  padding-left: 2.25ch;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row[data-starts] {
+  -webkit-line-clamp: calc(var(--rows, 4) + var(--spare, 0));
+  line-clamp: calc(var(--rows, 4) + var(--spare, 0));
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row[hidden] {
+  display: none;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row::after {
+  content: "";
+  position: absolute;
+  top: 1lh;
+  bottom: 0;
+  left: 0;
+  width: 1.5ch;
+  background: var(--cc-control-border, var(--at-hairline-strong));
+  -webkit-mask: var(--wrap-mark) 0 0 / 100% 1lh repeat-y;
+  mask: var(--wrap-mark) 0 0 / 100% 1lh repeat-y;
+  pointer-events: none;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row[data-starts]::before {
+  content: "$" / "";
+  position: absolute;
+  top: 0;
+  left: .25ch;
+  color: var(--muted);
+}
+
+/* The count between the lines of a command whose last lines stay under it (`cmd-mid`): a row 1px under the line over
+   it and 2px over the line under it, the count where the words start, then a line across the box in the page's
+   hairline from 2px after the count, and Open in editor at the right, 8px after the line; its buttons as tall as the
+   row's words, in the quiet ink and the chat's text at .85 of its size, the command's own, as the row under the box. */
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-mid {
+  display: flex;
+  align-items: center;
+  column-gap: 8px;
+  margin: 1px 0 2px;
+  color: var(--cc-quiet, var(--at-ink-quiet));
+  font-size: inherit;
+  line-height: 1.5;
+  white-space: nowrap;
+  user-select: none;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-mid[hidden],
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-mid > [hidden] {
+  display: none;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-mid::after {
+  content: "";
+  flex: 1;
+  margin-left: -6px;
+  border-top: 1px solid var(--at-hairline);
+}
+body:not([data-agent="Codex"]) .cmd-mid > .cmd-more {
+  margin-block: -1px;
+  padding-block: 0;
 }

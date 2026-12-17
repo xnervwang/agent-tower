@@ -174,7 +174,7 @@ test('it is measured again once laid out, and keeps its presses while the comman
   assert.equal(entry.cmdPresses, 0, 'another command starts folded');
 });
 
-test('a short command, or one of several lines, is left as it was, and a folded one is unfolded', () => {
+test('a short command, or one of three short lines, is left as it was, and a folded one is unfolded', () => {
   const rows = { value: 30 };
   const page = fakePage(rows);
   const entry = { inBox: page.box, inPre: page.pre };
@@ -182,7 +182,7 @@ test('a short command, or one of several lines, is left as it was, and a folded 
   assert.ok(!page.box.classList.contains('cmd-folds'));
   assert.equal(entry.cmdFoot, undefined);
   CF.paint(entry, LONG, { win: page.win });
-  CF.paint(entry, `${LONG}\necho two`, { win: page.win });
+  CF.paint(entry, 'echo one\necho two\necho three', { win: page.win });
   assert.ok(!page.box.classList.contains('cmd-folds'));
   assert.equal(page.pre.style.getPropertyValue('--rows'), '');
   assert.equal(entry.cmdFoot.hidden, true);
@@ -192,7 +192,7 @@ test('a short command, or one of several lines, is left as it was, and a folded 
 test('chat.js folds a shell call\'s command on a Claude Code or OpenCode page after writing it, and a folded box opens the command', () => {
   assert.match(PAGE, /const CFD = AGENT !== 'Codex' && window\.ClaudeCommandFold \? window\.ClaudeCommandFold : null;/);
   const sw = PAGE.indexOf("if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');");
-  const fold = PAGE.indexOf("if (CFD && ccShell) CFD.paint(entry, shownInput(entry, item.input), { win: window, open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'command' }); } });");
+  const fold = PAGE.indexOf("if (CFD && ccShell) CFD.paint(entry, shownInput(entry, item.input), { win: window, bash: item.name !== 'PowerShell', open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'command' }); } });");
   assert.ok(sw > 0 && fold > sw, 'after the command is written');
   assert.match(PAGE, /else if \(CFD\) CFD\.clear\(entry\);/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: part === 'input' && CFD && CFD\.folds\(entry\) \? 'command' : part \}\);/);
@@ -239,16 +239,16 @@ test('the folded command and the row under it take the Claude Code panel\'s look
   for (const d of ['display: flex;', 'flex: 0 0 100%;', 'align-items: baseline;', 'column-gap: 10px;', 'row-gap: 8px;', 'margin-top: 3px;',
     'padding: 0 4px 0 calc(4px + 2ch);', 'color: var(--cc-quiet, var(--at-ink-quiet));', 'font-family: var(--mono);', 'font-size: var(--small);',
     'line-height: 1.5;', 'white-space: nowrap;', 'user-select: none;']) assert.ok(foot.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]) .cmd-foot > :is(.cmd-more, .cmd-open)'), /font-family: var\(--at-page-font\);/);
-  const more = rule('body:not([data-agent="Codex"]) .cmd-foot > .cmd-more');
+  assert.match(rule('body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > :is(.cmd-more, .cmd-open)'), /font-family: var\(--at-page-font\);/);
+  const more = rule('body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-more');
   for (const d of ['margin: -4px 0 -4px -8px;', 'padding: 3px 5px 3px 7px;', 'border: 1px solid transparent;', 'border-radius: 6px;', 'background: transparent;']) assert.ok(more.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]) .cmd-foot > .cmd-more::after'), /content: '\\eab4';\s*margin: 0 1px 0 3px;[\s\S]*font-size: 12px;/);
-  assert.match(rule('body:not([data-agent="Codex"]) .cmd-foot > .cmd-more.cmd-less::after'), /content: '\\eab7';/);
-  assert.match(rule('body:not([data-agent="Codex"]) .cmd-foot > .cmd-more:hover'), /color: var\(--cc-primary, var\(--vscode-foreground\)\);/);
-  const open = rule('body:not([data-agent="Codex"]) .cmd-foot > .cmd-open');
+  assert.match(rule('body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-more::after'), /content: '\\eab4';\s*margin: 0 1px 0 3px;[\s\S]*font-size: 12px;/);
+  assert.match(rule('body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-more.cmd-less::after'), /content: '\\eab7';/);
+  assert.match(rule('body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-more:hover'), /color: var\(--cc-primary, var\(--vscode-foreground\)\);/);
+  const open = rule('body:not([data-agent="Codex"]) :is(.cmd-foot, .cmd-mid) > .cmd-open');
   for (const d of ['order: 1;', 'margin: 0 0 0 auto;', 'text-decoration: underline color-mix(in srgb, currentColor 75%, transparent);', 'text-underline-offset: 2px;']) assert.ok(open.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]).vscode-high-contrast .cmd-foot > .cmd-open'), /text-decoration-color: currentColor;/);
-  assert.match(rule('body:not([data-agent="Codex"]).vscode-high-contrast .cmd-foot > .cmd-more'), /text-decoration: underline;/);
+  assert.match(rule('body:not([data-agent="Codex"]).vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-open'), /text-decoration-color: currentColor;/);
+  assert.match(rule('body:not([data-agent="Codex"]).vscode-high-contrast :is(.cmd-foot, .cmd-mid) > .cmd-more'), /text-decoration: underline;/);
 });
 
 test('the page loads the module before chat.js and its sheet after the sheets whose rules for the box it replaces', () => {

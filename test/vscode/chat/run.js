@@ -5146,6 +5146,11 @@ async function main() {
        name, folder or empty room does nothing and the pointer there is the page's own, on a Claude Code page in a dark
        and a light theme and on an OpenCode page, on the stand-in claude program (lib/claude-head-click.js). */
     if (!real && step('claude-head-click')) await require('./lib/claude-head-click').run({ page, call, check, shot, until, sleep, folder: p.folder, root, frameWith });
+    /* Shell commands of several lines folded by their lines: three lines and a count of the others with Open in editor,
+       a script's lines after its here-document kept under a count between the lines, a long line held to two rows
+       under Show more, in a dark, a light and a high contrast theme; the counts, Show less and Open in editor, on the
+       stand-in claude program (lib/claude-command-lines.js). */
+    if (!real && step('claude-command-lines')) await require('./lib/claude-command-lines').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
