@@ -921,7 +921,7 @@ Agent Tower starts with its own chat pages, which register the `claude-code`, `c
 
 | Rule | Detail |
 | --- | --- |
-| Marketplace version | Not tied to the protocol major, which the core's package.json gives as `agentTower.protocol`: 0.9.0 implements protocol 1 |
+| Marketplace version | Not tied to the protocol major, which the core's package.json gives as `agentTower.protocol`: 1.0.0 implements protocol 1 |
 | Adding | A new member goes under a feature name and is used only when the other side lists it; the major stays |
 | Breaking | Removing a member or changing its meaning takes a new major |
 | A source | Implements one major |
