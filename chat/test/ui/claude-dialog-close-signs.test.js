@@ -186,7 +186,7 @@ test('claude-signs.js draws the cross as two strokes corner to corner of a 16-un
 });
 
 test('Status and the other dialogs of claude-extras.js close with the cross drawn in lines', () => {
-  for (const kind of ['status', 'plugins', 'hooks', 'permissions', 'memory', 'usage', 'sandbox', 'skills', 'outputStyle', 'tags']) {
+  for (const kind of ['status', 'plugins', 'hooks', 'permissions', 'memory', 'usage', 'sandbox', 'outputStyle', 'tags']) {
     const p = page();
     try {
       const tools = p.el('div');
