@@ -104,7 +104,8 @@ test("on every agent's page: no other rule puts either menu back in the flow or 
   const placing = [];
   for (const [file, css] of SHEETS) {
     for (const r of rules(css)) {
-      const hits = r.selectors.filter((s) => subjectIs(s, 'menu') || subjectIs(s, 'modelMenu'));
+      /* A layer a menu draws of its own (::before, ::after) is not the menu. */
+      const hits = r.selectors.filter((s) => !/::[\w-]+$/.test(s) && (subjectIs(s, 'menu') || subjectIs(s, 'modelMenu')));
       const placed = PLACING.filter((p) => p in r.decls);
       if (hits.length && placed.length) placing.push(`${file}: ${hits.join(', ')} { ${placed.join(', ')} }`);
     }
