@@ -8,11 +8,19 @@
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-call-outputs.js;
  * chat/media/claude-out-hints.js, claude-out-hints.css), in Dark Modern, in an editor tab:
  *   OC1 a git add and commit that first warns of five files' line endings: one line over the rest, "5 line ending
- *       warnings" at the box's left where the box's first line is, 2px higher than a first line of output, Open in
+ *       warnings" at the box's left where the box's first line is, 2px lower than a first line of output (1.5px either
+ *       way, as the button's font sits in it), its next line 20.5px under the top of a first line, Open in
  *       editor at its right, the commit's two lines under it; pressed, it reads Show less over the five warnings and
  *       the commit's lines, and pressed again folds them.
  *   OC2 git status of fourteen lines: seven of git's own lines show, its advice and blank lines among them left out,
  *       over "7 more lines"; pressed, all fourteen show.
+ *   OC3 git diff of one hunk: its first line, then "4 more lines" 17.6px under it (1.5px either way) with Open in
+ *       editor at its right, then the hunk from 36.1px under the first line, a line each 16.575px, the lines about
+ *       the file in the quiet ink; a line of the hunk from one edge of the box to the other, its sign 3 characters
+ *       wide, the line removed on rgba(255, 0, 0, 0.09) with its sign in rgb(230, 153, 155), the line added on
+ *       rgba(58, 214, 123, 0.12) with its sign in rgb(146, 189, 157); the box 164px tall with nothing to scroll
+ *       sideways; pressed, all twelve lines show over Show less at the box's left and Open in editor, the box
+ *       230.3px tall; Show less folds it again.
  * Lengths within half a pixel. The theme and the channel setting are put back.
  */
 const { kit, sentIn } = require('./t1-menu');
@@ -57,6 +65,33 @@ function readOutputs() {
   });
 }
 
+/* In the page: the diff's box (the third of the turn's rows), its lines in sight with their kinds, tops from the
+   top of the first, their edges, their fill and their sign's colour, its count and the buttons in sight. */
+function readDiff() {
+  const row = [...document.querySelectorAll('#log .tool.cc-shell')].filter((r) => r.getClientRects().length).slice(-4)[2];
+  if (!row) return null;
+  const out = row.querySelector(':scope > .tool-body > .tool-out');
+  const pre = out.querySelector('pre');
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = 'rgba(0, 0, 0, 0)'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].join(','); };
+  const textAt = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); return [...rg.getClientRects()].find((x) => x.width > 0) || null; };
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const box = out.getBoundingClientRect();
+  const lines = [...out.querySelectorAll('.out-line')].filter(shown);
+  const first = lines.length ? textAt(lines[0]).top : 0;
+  const count = [...out.querySelectorAll('.out-more')].find((b) => shown(b) && /more lines/.test(b.textContent));
+  return {
+    height: box.height, sideways: pre.scrollWidth - pre.clientWidth, lessTop: shown(out.querySelector('.out-less-top')),
+    lines: lines.map((l) => { const r = l.getBoundingClientRect(); const sign = l.querySelector('.diff-sign'); const cs = getComputedStyle(l); return {
+      text: l.textContent.replace(/\n$/, ''), kind: l.dataset.diffLine || '', top: textAt(l).top - first, left: r.left - box.left, right: box.right - r.right,
+      fill: rgba(cs.backgroundColor), ink: rgba(cs.color), sign: sign ? { width: sign.getBoundingClientRect().width, ink: rgba(getComputedStyle(sign).color) } : null }; }),
+    count: count ? { text: count.textContent, top: textAt(count).top - first, open: shown(count.parentElement.querySelector('.out-open')) } : null,
+    foot: [...out.querySelectorAll('.out-foot > button')].filter(shown).map((b) => ({ text: b.textContent, left: b.getBoundingClientRect().left - box.left })),
+  };
+}
+
 async function run(t) {
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
@@ -86,7 +121,7 @@ async function run(t) {
     const count = commit.texts.find((x) => x.text === '5 line ending warnings');
     const next = commit.texts.find((x) => x.text.startsWith('[main'));
     const statusFirst = status.texts[0];
-    check(!!count && !!next && !!statusFirst && near(count.top, statusFirst.top + 2) && near(next.top, count.top + 18.5, 1) && near(count.left, statusFirst.left),
+    check(!!count && !!next && !!statusFirst && near(count.top, statusFirst.top + 2, 1.5) && near(next.top, statusFirst.top + 20.5, 1) && near(count.left, statusFirst.left),
       'the count stands where the box\'s first line is, 2px lower than a first line of output, the commit\'s lines under it', { count, next, statusFirst });
     await f.click('#log .tool.cc-shell .out-warn .out-more');
     const opened = await until(async () => { const x = await f.evaluate(readOutputs); return x && x[0].warn && x[0].warn.count === 'Show less' ? x[0] : null; }, 5000, 100);
@@ -106,6 +141,30 @@ async function run(t) {
     await f.evaluate(() => [...document.querySelectorAll('#log .tool.cc-shell')][1].querySelector('.out-foot .out-more').click());
     const all = await until(async () => { const x = await f.evaluate(readOutputs); return x && x[1].lines.length === 14 ? x[1] : null; }, 5000, 100);
     check(!!all, 'pressed, all fourteen of its lines show', all && all.lines);
+    // OC3. The diff.
+    const diff = OUTPUTS.diff.output.split('\n');
+    const d = await f.evaluate(readDiff);
+    check(!!d && JSON.stringify(d.lines.map((l) => l.text)) === JSON.stringify([diff[0], ...diff.slice(5)]) && !!d.count && d.count.text === '4 more lines' && d.count.open
+      && near(d.count.top, 17.6, 1.5) && d.lines.slice(1).every((l, i) => near(l.top, 36.1 + 16.575 * i)),
+      'git diff shows its first line, "4 more lines" with Open in editor, then its hunk', d && { lines: d.lines.map((l) => [l.text, l.top]), count: d.count });
+    const [removed, added] = d ? [d.lines.find((l) => l.kind === 'removed'), d.lines.find((l) => l.kind === 'added')] : [];
+    const signed = d ? d.lines.filter((l) => l.sign) : [];
+    check(!!d && d.lines[0].kind === 'about' && d.lines[0].ink === '164,164,164,255' && signed.length === 7 && signed.every((l) => near(l.left, 0) && near(l.right, 0) && near(l.sign.width, 19.97))
+      && !!removed && removed.fill === '255,0,0,23' && removed.sign.ink === '230,153,155,255' && !!added && added.fill === '58,214,123,31' && added.sign.ink === '146,189,157,255'
+      && near(d.height, 164) && d.sideways === 0,
+      'its first line in the quiet ink, the hunk\'s lines from edge to edge, the line removed and the line added on their fills with their signs\' colours, nothing to scroll sideways', d && { first: d.lines[0], removed, added, height: d.height, sideways: d.sideways });
+    await pointerAway(page, f, until);
+    await f.evaluate(() => { const r = [...document.querySelectorAll('#log .tool.cc-shell')][2]; if (r) r.scrollIntoView({ block: 'start' }); });
+    await shot('claude-call-outputs-02-diff-dark', { features: ['claude-call-outputs'], part: EDITOR,
+      expect: 'A Claude Code chat tab in Dark Modern: the row "Bash Show the change to the sum" open on "$ git diff src/sum.js", under it "diff --git a/src/sum.js b/src/sum.js" in grey, then "4 more lines" with a caret at the left and "Open in editor" at the right, then " function sum(list) {", the line "-  let total = 0;" on a dark red band across the whole box with its minus sign in pink, "+  let total = 0.0;" on a dark green band with its plus sign in green, then the four unchanged lines down to " module.exports = sum;". The signs stand apart from the code by two spaces.' });
+    await f.evaluate(() => [...[...document.querySelectorAll('#log .tool.cc-shell')][2].querySelectorAll('.out-more')].find((b) => /more lines/.test(b.textContent)).click());
+    const whole = await until(async () => { const x = await f.evaluate(readDiff); return x && x.lines.length === 12 ? x : null; }, 5000, 100);
+    check(!!whole && JSON.stringify(whole.lines.map((l) => l.text)) === JSON.stringify(diff) && JSON.stringify(whole.foot.map((b) => b.text)) === '["Show less","Open in editor"]'
+      && near(whole.foot[0].left, 2) && !whole.lessTop && near(whole.height, 230.3),
+      'pressed, all twelve lines show over Show less at the box\'s left and Open in editor', whole && { foot: whole.foot, lessTop: whole.lessTop, height: whole.height });
+    await f.evaluate(() => [...document.querySelectorAll('#log .tool.cc-shell')][2].querySelector('.out-foot .out-more').click());
+    const again = await until(async () => { const x = await f.evaluate(readDiff); return x && x.count && x.lines.length === 8 ? x : null; }, 5000, 100);
+    check(!!again, 'Show less folds it again over "4 more lines"', again && again.lines.map((l) => l.text));
   } finally {
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});
@@ -113,4 +172,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readOutputs };
+module.exports = { run, readOutputs, readDiff };

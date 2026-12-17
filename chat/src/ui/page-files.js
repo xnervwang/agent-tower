@@ -285,6 +285,9 @@ const STYLES = Object.freeze([
   /* The line a git command's warnings about line endings fold into over its output, after chat.css and
      claude-call-marks.css, whose .out-more and .out-open it takes. */
   ['media', 'claude-out-hints.css'],
+  /* A unified diff's lines in their colours, after chat.css and claude-out-lines.css, whose rules for the box's lines
+     it adds to. */
+  ['media', 'claude-out-diff.css'],
   /* Your message's box, its fold, its code, its button and its pinned copy on a Claude Code or OpenCode page, after
      chat.css and claude-row-look.css, whose rules for them it replaces there. */
   ['media', 'claude-own-message.css'],
@@ -376,6 +379,9 @@ const SCRIPTS = Object.freeze([
   /* A git command's warnings about line endings folded into one line and git status's advice left out of a folded
      output (claude-out-hints.css), before chat.js, which reads it as window.ClaudeOutHints. */
   ['media', 'claude-out-hints.js'],
+  /* A unified diff's lines marked by kind and its lines about the file folded (claude-out-diff.css), before chat.js,
+     which reads it as window.ClaudeOutDiff. */
+  ['media', 'claude-out-diff.js'],
   ['media', 'claude-search-row.js'],
   ['media', 'claude-cloud.js'],
   ['media', 'claude-slash-dialog.js'],

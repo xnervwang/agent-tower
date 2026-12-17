@@ -234,7 +234,7 @@ test('a Claude Code or OpenCode page folds a command that did not fail with fold
   assert.match(body, /const OL = AGENT !== 'Codex' && shell && it\.state !== 'error' \? window\.ClaudeOutLines : null;/, 'not a Codex page, nor a failed command');
   assert.match(body, /const CF = OL;/, 'the page that draws the lines folds them');
   assert.match(body, /if \(CF\) result = CF\.trimmed\(result\);/);
-  assert.match(body, /const foldOf = \(text\) => \(CF \? CF\.foldOf\(command, text, ps\) : P\.headFold\(text\)\);/, 'any other page keeps its fold');
+  assert.match(body, /const foldOf = \(text\) => \{\n\s*if \(!CF\) return P\.headFold\(text\);\n\s*const base = OH \? OH\.fold\(command, text, CF\.foldOf\(command, text, ps\)\) : CF\.foldOf\(command, text, ps\);\n\s*return diffKinds \? OD\.fold\(command, text, base\) : base;\n\s*\};/, 'any other page keeps its fold; git status\'s advice and a diff\'s head fold on a Claude Code or OpenCode page (claude-out-hints.js, claude-out-diff.js)');
   assert.match(body, /put\(entry\.outMore, CF \? CF\.moreWords\(fold\.hidden\) : `\$\{fold\.hidden\} more line\$\{fold\.hidden === 1 \? '' : 's'\}`\);/);
   assert.match(body, /CF \? \{ total: fold \? fold\.total : CF\.linesOf\(result\)\.length, tail: fold && fold\.tail, rest: fold && fold\.rest, \.\.\.\(ps \? \{ ps: CF\.linesOf\(result\) \} : \{\}\) \} : undefined\);/,
     'the lines under the row and those it leaves out go to the box');

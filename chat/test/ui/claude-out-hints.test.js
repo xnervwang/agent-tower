@@ -109,8 +109,8 @@ test('paintWarnings() draws the count and Open in editor over the output, the co
 test('chat.js draws them on a Claude Code or OpenCode page only, for a command that did not fail', () => {
   assert.match(PAGE, /const OH = CF && window\.ClaudeOutHints \? window\.ClaudeOutHints : null;\n\s*const warned = OH \? OH\.warnings\(command, result\) : null;\n\s*if \(warned\) result = warned\.rest;/);
   assert.match(PAGE, /if \(window\.ClaudeOutHints && AGENT !== 'Codex'\) window\.ClaudeOutHints\.paintWarnings\(entry, warned, /);
-  assert.match(PAGE, /const foldOf = \(text\) => \(CF \? \(OH \? OH\.fold\(command, text, CF\.foldOf\(command, text, ps\)\) : CF\.foldOf\(command, text, ps\)\) : P\.headFold\(text\)\);/);
-  assert.match(PAGE, /fold = fold\.hints \? null : CF\.unfold\(fold, entry\.outPresses\);/, 'a press of the count of a status with its advice left out shows it whole');
+  assert.match(PAGE, /const base = OH \? OH\.fold\(command, text, CF\.foldOf\(command, text, ps\)\) : CF\.foldOf\(command, text, ps\);/);
+  assert.match(PAGE, /fold = fold\.hints \|\| fold\.diff \? null : CF\.unfold\(fold, entry\.outPresses\);/, 'a press of the count of a status with its advice left out shows it whole');
   assert.match(PAGE, /if \(OH\) OH\.hide\(entry\.outPre, fold\);/);
   assert.match(SHEET, /\.tool-out \.out-warn \{\n\s*display: flex;[\s\S]*?margin: -2px 0 2px;/);
   assert.match(SHEET, /\.tool-out \.out-line\.out-hint\[hidden\] \{\n\s*display: none;/);

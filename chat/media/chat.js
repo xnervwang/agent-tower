@@ -4520,7 +4520,15 @@
     const warned = OH ? OH.warnings(command, result) : null;
     if (warned) result = warned.rest;
     if (window.ClaudeOutHints && AGENT !== 'Codex') window.ClaudeOutHints.paintWarnings(entry, warned, () => api.postMessage({ type: 'openToolPart', itemId: it.id, part: 'output' }));
-    const foldOf = (text) => (CF ? (OH ? OH.fold(command, text, CF.foldOf(command, text, ps)) : CF.foldOf(command, text, ps)) : P.headFold(text));
+    /* A unified diff a listing command printed has its lines marked by kind, and the lines about its file folded over
+       its hunk, as the panel draws it (window.ClaudeOutDiff). */
+    const OD = CF && window.ClaudeOutDiff && OL.listsOnly(command, true) ? window.ClaudeOutDiff : null;
+    const diffKinds = OD ? OD.kinds(command, result.split('\n')) : null;
+    const foldOf = (text) => {
+      if (!CF) return P.headFold(text);
+      const base = OH ? OH.fold(command, text, CF.foldOf(command, text, ps)) : CF.foldOf(command, text, ps);
+      return diffKinds ? OD.fold(command, text, base) : base;
+    };
     /* A command still running on a Codex page shows all it printed so far, which the Codex timeline keeps to its end
        (CodexTimeline paintLiveOutput): it is written once, not first folded here. */
     const live = !!CT && shell && it.state === 'running';
@@ -4534,7 +4542,7 @@
     let fold = shell && !entry.outAll && !live ? foldOf(result) : null;
     /* On a Claude Code page each press of a listing's count shows some more of its lines left out (ClaudeOutLines.unfold). */
     entry.outSteps = !!CF;
-    if (fold && CF && entry.outPresses && !fold.tail) { fold = fold.hints ? null : CF.unfold(fold, entry.outPresses); if (!fold) entry.outAll = true; }
+    if (fold && CF && entry.outPresses && (!fold.tail || fold.diff)) { fold = fold.hints || fold.diff ? null : CF.unfold(fold, entry.outPresses); if (!fold) entry.outAll = true; }
     /* What a command that failed printed, a PowerShell call's too, is drawn line by line there, its errors in the error
        ink (window.ClaudeFailedOut). */
     const FO = AGENT !== 'Codex' && it.state === 'error' && window.ClaudeFailedOut
@@ -4560,12 +4568,14 @@
       OL.paint(entry, fold ? fold.head : result, command, !!fold, !!entry.outAll,
         CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest, ...(ps ? { ps: CF.linesOf(result) } : {}) } : undefined);
       if (OH) OH.hide(entry.outPre, fold);
+      if (window.ClaudeOutDiff) window.ClaudeOutDiff.paint(entry.outPre, result.split('\n'), diffKinds, fold);
     }
     if (tailed) TF.footOf(entry, again);
     /* On a Claude Code or OpenCode page (CF) a listing's output, folded under the box, is drawn as tall as the lines
        it shows once its count is pressed, all of them or some more at each press, under Show less
-       (ClaudeOutLines.less); an output folded over its middle has ClaudeOutTail's. */
-    if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result)) || (fold && entry.outPresses > 0 && !fold.tail)));
+       (ClaudeOutLines.less); an output folded over its middle has ClaudeOutTail's, and a diff whose lines about its
+       file were folded the foot's Show less (ClaudeOutLess.foot). */
+    if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result) && !foldOf(result).diff) || (fold && entry.outPresses > 0 && !fold.tail)));
     if (FO) FO.paint(entry, { text: fold ? fold.head : result, all: result, folded: !!fold, whole: !!entry.outAll, opens: FO.opens(it.result) });
     /* Under the whole output of any other command on a Claude Code page, a short listing's or a failed one's, the count's
        button says Show less (ClaudeOutLess.foot). */
