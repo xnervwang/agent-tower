@@ -57,8 +57,9 @@ async function run(t) {
     if (!check(!!chat, 'cx-hostreopen: New Codex Conversation opens a Codex tab', { standbyId })) return;
     await chat.fill('#input', 'Hello from a background window');
     await chat.press('#input', 'Enter');
+    /* The conversation the message starts takes over the page it was typed on, which names it (lib/cx-firstsend.js). */
     const done = await until(async () => {
-      const id = await activeId();
+      const id = await chat.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
       const s = id && id !== standbyId ? await snap(id) : null;
       return s && s.activity !== 'working' && s.activity !== 'waiting' && Number(s.lastReplyAt) > 0 ? { id, s } : null;
     }, 40000);
