@@ -162,7 +162,7 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | `/feedback`, `/bug` | Claude Code's Report a problem box, when Claude Code offers it. With a sign-in whose reports stay on this computer, such as Amazon Bedrock, it saves the report there and **Show folder** shows it |
 | `/help` | Claude Code's Slash commands dialog |
 | `/clear`, **Clear session** in the `/` menu | Starts a new session in this page's place, in the same folder and channel; the conversation you leave stays in the conversation list. While Claude is working or waiting for your answer, it asks first (`Start a new session?`) |
-| `/terminal`, **Open Claude in Terminal** in the `/` menu | Starts a new `claude` in a terminal at the bottom of the window, in the conversation's folder and with its channel. It is a session of its own, not this conversation |
+| `/terminal`, **Open Claude in Terminal** in the `/` menu | Starts a new `claude` in a terminal at the bottom of the window, in the conversation's folder and with its channel. It is a session of its own, not this conversation. It runs in your shell: the terminal closes when `claude` exits with code 0, and otherwise stays open at the shell |
 | `/model`, `/effort` | The model list: [Model and effort](#model-and-effort) |
 | `/context` | The Context usage dialog: [Context usage](#context-usage) |
 | `/mcp`, **MCP servers** in the `/` menu | Claude Code's MCP servers dialog: [MCP servers](#mcp-servers) |

@@ -174,15 +174,6 @@
     return lines.join('');
   }
 
-  /* What a code block's copy button puts on the clipboard, from the block's text (`text`, its <pre>'s) on the page of
-     `agent`. On a Codex page it is the code between the fences, as Codex's panel copies the text its markdown lexer gives
-     the block: without the line break before the closing fence, which markdown-it keeps in the block. On the other pages
-     it is the block's text as it is. */
-  function codeCopyText(text, agent) {
-    const s = String(text || '');
-    return agent === 'Codex' ? s.replace(/\n$/, '') : s;
-  }
-
   /* Paces the drawing of a reply that is still streaming. A key is drawn again no sooner than max(16 ms, four times
      what its last drawing took), with the text it has by then, so the last change is always drawn; flush() draws
      what waits at once. */
@@ -2256,6 +2247,32 @@
     try { const u = new URL(s); return u.protocol === 'http:' || u.protocol === 'https:' ? s : ''; } catch (_) { return ''; }
   }
 
+  /* The words a code block's copy button puts on the clipboard, as the Claude Code panel copies a block: its text without
+     the line breaks and spaces at its end, so that a line pasted into a terminal is not run there and then; a diff or a
+     patch, known by its language or by its first lines, whole. `className` is the class of the block's <code>. */
+  function codeCopyText(text, className) {
+    const t = text == null ? '' : String(text);
+    if (/\blanguage-(?:diff|patch)\b/i.test(String(className || ''))) return t;
+    if (/^(?:diff --git |(?:(?:Index:|diff) [^<\n]*\n|=+\n)*--- .*\n\+\+\+ )/.test(t)) return t;
+    return t.trimEnd();
+  }
+
+  /* How a reply shows an image it names by an address the page does not read, a web address or a relative path, on the
+     page of `agent`: { text, title, file }. One at a web address is a link that opens it in the browser, its hover saying
+     why, in OpenCode Agent Plus's words. One at a path is a link that opens the file in the editor (`file`), as the
+     Claude Code panel opens it: on a Claude Code page named "[Image: <its words or its file's name>]" with no hover, as
+     the panel's new look draws it; on another page by its words, its path the hover, as OpenCode Agent Plus has it. One
+     at another scheme is its words, its address the hover. */
+  function imageLink(raw, alt, agent) {
+    const src = String(raw || '');
+    const words = String(alt || '');
+    if (webAddress(src)) return { text: words || src, title: WEB_IMAGE_TIP, file: false };
+    const to = linkFile(src);
+    if (!to) return { text: words || src, title: src, file: false };
+    if (agent === 'Claude Code') return { text: `[Image: ${words || to.path.split(/[\\/]/).pop()}]`, title: '', file: true };
+    return { text: words || src, title: src, file: true };
+  }
+
   /* A turn's error as the Claude Code panel's new look draws a failed reply: { head, rest }, `head` the words it colours
      as the error ("API Error", "API Error: 529", or the words before the first ": " or ". "), `rest` the words after
      them; no head for words that start otherwise. */
@@ -2297,7 +2314,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeCopyText, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
 }));
 
 (function () {
@@ -2744,7 +2761,7 @@
     const fileEl = t && t.closest('.file-link');
     const a = !fileEl && t ? t.closest('a[href]') : null;
     const href = a ? a.getAttribute('href') || '' : '';
-    const to = a && !a.classList.contains('image-link') ? P.linkFile(href) : null;
+    const to = a && (!a.classList.contains('image-link') || a.classList.contains('image-file')) ? P.linkFile(href) : null;
     const selected = replyWords() || pressedWords;
     pressedWords = '';
     const file = fileEl && fileEl.dataset.path ? fileEl.dataset.path : to ? to.path : '';
@@ -3352,8 +3369,8 @@
     convLinksHere = AGENT !== 'Codex' || (!!e.item && e.item.kind === 'text' && !writing);
     if (AGENT === 'Codex' && e.item && e.item.kind === 'text' && writing) unlinked.add(e); else unlinked.delete(e);
     try {
-      /* A quiet reply (only a dash or [[quiet]]) shows as written: as Markdown a lone dash would be an empty list. A Codex
-         page draws it as Markdown, as Codex's panel does (codex-messages.css draws that empty list as a dim dash). */
+      /* A quiet reply (only a dash or [[quiet]]) is hidden on every page (.msg.reply.quiet); it is drawn as written, as
+         Markdown a lone dash would be an empty list, but for a Codex page, whose replies are all drawn as Markdown. */
       if (e.item && e.item.quiet === true && !CM) { e.body.textContent = e.text; e.body.classList.add('plain'); }
       else { e.body.classList.remove('plain'); renderMarkdown(e.body, e.text, open); }
     } catch (err) {
@@ -8717,10 +8734,12 @@
       if (!caps.replyImages && C.imageKind(src, true) !== 'link') { img.replaceWith(imageOff(src, img.alt)); continue; }
       const kind = C.imageKind(src, caps.replyImages);
       if (kind === 'data') continue;
+      /* One the page does not read, at a web address or a relative path, is a link (P.imageLink). */
       if (kind === 'link') {
-        const a = el('a', 'image-link', img.alt || raw);
+        const shown = P.imageLink(raw, img.alt, AGENT);
+        const a = el('a', shown.file ? 'image-link image-file' : 'image-link', shown.text);
         a.setAttribute('href', raw);
-        a.title = P.WEB_IMAGE_TIP;
+        if (shown.title) a.title = shown.title;
         img.replaceWith(a);
         continue;
       }
@@ -10589,6 +10608,17 @@
   function tickMap() {
     for (const meta of bgList.querySelectorAll('.map-meta[data-lead]')) fillMeta(meta);
     for (const meta of bgList.querySelectorAll('.map-meta[data-ticked]')) if (typeof meta.parts === 'function') metaParts(meta, meta.parts());
+    /* Then the hover text of each card whose line ticks says the same time (tipAgain). */
+    for (const meta of bgList.querySelectorAll('.map-meta[data-ticked]')) if (meta.parentNode && meta.parentNode.classList.contains('map-card')) tipAgain(meta.parentNode);
+  }
+  /* Card `c`'s hover text written again from what its lines say now, as mapCard and asRow first write it: its title,
+     note and second line, then the numbers at its right where it has them (.map-nums). Its second line ticks, and the
+     hover text says the same time. */
+  function tipAgain(c) {
+    const lines = [...c.children].filter((x) => x.classList.contains('map-meta'));
+    const meta = lines.find((x) => !x.classList.contains('map-nums'));
+    const nums = lines.find((x) => x.classList.contains('map-nums'));
+    if (meta) hoverOn(c, [cardTitle(c, meta), nums ? nums.textContent : ''].filter(Boolean).join(' · '));
   }
 
   /* `dot` is working, background, waiting or stopped, as on the chat tab, or timer or idle for a wake-up and a goal;
@@ -11083,9 +11113,10 @@
   /* The context this conversation uses, as the Claude Code panel's card and details write it: "0 tokens in context"
      before the first reply. */
   const meTokens = () => `${KIT.kfmt(head && head.contextUsed > 0 ? head.contextUsed : 0)} tokens in context`;
-  /* The dot of a Claude Code or OpenCode conversation's row and of its details, as the Claude Code panel draws it there:
-     working while its turn runs, waiting on you included, else idle, also while only work it started runs. */
-  const meDot = (me, m) => (MS ? MS.meDot(me, entriesOf(m), m ? listOf(m.subagents) : []) : me.dot === 'working' || me.dot === 'waiting' ? 'working' : 'stopped');
+  /* The dot of a Claude Code or OpenCode conversation's row and of its details. A Claude Code conversation's is the one the
+     Claude Code panel draws there (claude-map-states.js meDot). An OpenCode conversation's is its tab's dot, as
+     OpenCode Agent Plus drew it: red while a request waits on you, a ring while only work it started runs. */
+  const meDot = (me, m) => (MS ? MS.meDot(me, entriesOf(m), m ? listOf(m.subagents) : []) : ['working', 'waiting', 'background'].includes(me.dot) ? me.dot : 'stopped');
   /* A subagent's state as the Claude Code panel counts it in this conversation's details (ME_COUNTS). */
   const subState = (e) => (e.ended ? (e.status === 'failed' ? 'failed' : e.status === 'stopped' ? 'stopped' : 'finished')
     : subWaiting(e) ? 'waiting' : e.parked === true ? 'parked' : 'working');
@@ -14700,8 +14731,9 @@
     const link = target.closest('a[href]');
     if (link) {
       e.preventDefault();
-      /* A link to a file opens it in the editor, at its line; any other goes to the extension, which opens a web one. */
-      const to = link.classList.contains('image-link') ? null : P.linkFile(link.getAttribute('href'));
+      /* A link to a file opens it in the editor, at its line, an image's at a path too; any other goes to the extension,
+         which opens a web one. */
+      const to = link.classList.contains('image-link') && !link.classList.contains('image-file') ? null : P.linkFile(link.getAttribute('href'));
       if (to) api.postMessage({ type: 'openFile', path: to.path, line: to.line, col: to.col });
       else api.postMessage({ type: 'openLink', href: link.getAttribute('href') });
       return;
@@ -14714,7 +14746,8 @@
     const copy = target.closest('button.copy');
     if (copy) {
       const pre = copy.parentElement.querySelector('pre');
-      api.postMessage({ type: 'copy', text: P.codeCopyText(pre ? pre.textContent : '', AGENT) });
+      const code = pre && pre.querySelector('code');
+      api.postMessage({ type: 'copy', text: pre ? P.codeCopyText(pre.textContent, code ? code.className : '') : '' });
       copy.classList.add('copied');
       copy.replaceChildren(icon('check'));
       copy.title = 'Copied';
