@@ -7134,6 +7134,18 @@
         /* So does one whose request still waits once its card is folded to its title, as the panel's does (HR.freed),
            and one whose request was answered, before its result comes (HR.answered); shut by the user, it stays shut. */
         if (freed && change && !entry.shownOnce) { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }
+        /* A row with no request opens on its own once its call has run 3.2 seconds with no result, as the panel's does;
+           the wait ends with the call's result. */
+        if (unasked && change && !entry.shownOnce && !entry.unaskedWait) {
+          entry.unaskedWait = setTimeout(() => {
+            entry.unaskedWait = null;
+            const now = entry.item;
+            if (!now || now.state !== 'running' || now.permissionItem || entry.shownOnce || entry.open) return;
+            entry.shownOnce = true;
+            setOpen(entry, true);
+            fill(entry, now);
+          }, 3200);
+        } else if (!unasked && entry.unaskedWait) { clearTimeout(entry.unaskedWait); entry.unaskedWait = null; }
         /* The editor's problems show at once, without the call's input, as the Claude Code panel's card has them. */
         if (problems && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         /* A command shows what it ran and its output from the start, as the Claude Code panel shows a Bash row. */

@@ -35,3 +35,14 @@ test('the page counts a running edit or write with no request on a Claude Code p
     .map((x) => PAGE.indexOf(x));
   assert.ok(order.every((i) => i > 0) && order[0] < order[1] && order[1] < order[2], 'a write keeps its lines; the count before a running row\'s empty word');
 });
+
+test('such a row opens on its own once its call has run 3.2 seconds with no result; the wait ends with the result', () => {
+  const at = PAGE.indexOf('if (unasked && change && !entry.shownOnce && !entry.unaskedWait) {');
+  assert.ok(at > 0);
+  const block = PAGE.slice(at, PAGE.indexOf("} else if (!unasked && entry.unaskedWait) { clearTimeout(entry.unaskedWait); entry.unaskedWait = null; }", at));
+  assert.match(block, /}, 3200\);$/m, 'after 3.2 seconds');
+  assert.match(block, /if \(!now \|\| now\.state !== 'running' \|\| now\.permissionItem \|\| entry\.shownOnce \|\| entry\.open\) return;/,
+    'not once the call has its result, a request, or the row was opened');
+  assert.match(block, /setOpen\(entry, true\);\n\s+fill\(entry, now\);/, 'opened and drawn as a click opens it');
+  assert.ok(PAGE.indexOf("} else if (!unasked && entry.unaskedWait)", at) > at, 'cleared once the row is no longer such a row');
+});
