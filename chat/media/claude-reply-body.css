@@ -83,14 +83,15 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .msg.reply > .reply-acts > .
   outline-offset: -1px;
 }
 /* In a page no wider than 380px each is 20px wide, its 16px icon 2px in from each side, and the row starts 3px left of
-   the words, as the panel narrows them there. */
+   the words, as the panel narrows them there. The class named twice weighs as much as claude-reply-room.css's rules
+   for a reply's row, which this sheet comes after, without reading their mark. */
 @media (max-width: 380px) {
   body:not([data-agent="Codex"]) .msg.reply > .reply-acts,
-  body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts {
+  body:not([data-agent="Codex"]) .msg.reply.tl.tl > .reply-acts {
     margin-left: -3px;
   }
   body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act,
-  body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act {
+  body:not([data-agent="Codex"]) .msg.reply.tl.tl > .reply-acts > .reply-act {
     width: 20px;
   }
 }

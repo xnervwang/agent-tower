@@ -121,9 +121,9 @@ test('Copy and Bookmark take the hover fill, a dashed frame in high contrast, an
   assert.equal(value(hc, 'outline'), '1px dashed var(--at-accent)');
   assert.equal(value(hc, 'outline-offset'), '-1px');
   const q = '(max-width: 380px)';
-  const row = `${NOT_CX} .msg.reply > .reply-acts, ${NOT_CX} .msg.reply.tl[data-acts-room] > .reply-acts`;
+  const row = `${NOT_CX} .msg.reply > .reply-acts, ${NOT_CX} .msg.reply.tl.tl > .reply-acts`;
   assert.equal(value(row, 'margin-left', q), '-3px');
-  const btn = `${NOT_CX} .msg.reply > .reply-acts > .reply-act, ${NOT_CX} .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act`;
+  const btn = `${NOT_CX} .msg.reply > .reply-acts > .reply-act, ${NOT_CX} .msg.reply.tl.tl > .reply-acts > .reply-act`;
   assert.equal(value(btn, 'width', q), '20px');
   /* Wider, the 24px buttons stay. */
   assert.equal(value(btn, 'width'), null);
