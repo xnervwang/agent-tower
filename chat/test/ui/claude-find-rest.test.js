@@ -273,7 +273,7 @@ function foldPage() {
       return m ? this.children.find((c) => c.classList.contains(m[1])) || null : null;
     }
   }
-  const doc = { activeElement: null, createElement: (t) => new El(t), createTextNode: (data) => ({ nodeType: 3, data }) };
+  const doc = { activeElement: null, createElement: (t) => new El(t), createElementNS: (ns, t) => new El(t), createTextNode: (data) => ({ nodeType: 3, data }) };
   doc.body = new El('body');
   const win = { document: doc, innerWidth: 1242, innerHeight: 899, navigator: { userAgent: 'Linux' },
     getComputedStyle: (e) => (e === doc.body ? { fontSize: '13px', getPropertyValue: () => '' } : { overflowY: 'visible' }) };
