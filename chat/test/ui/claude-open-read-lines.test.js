@@ -59,14 +59,14 @@ test('the host picks the group for a Claude Code page only; any other page opens
   assert.match(HOST, /if \(this\.state\.engine === 'claude'\) \{\n\s*const column = claudeOpenColumn\.openColumn\(this\.vscode, this\.chatTab\(\), Uri\.file\(file\), \{ lock: this\.groupOptions\(\)\.lock, last: diffGroup\.lastEditorColumn\(\) \}\);\n\s*if \(column !== undefined\) options\.viewColumn = column;\n\s*\} else if \(ViewColumn\) options\.viewColumn = ViewColumn\.Beside;/);
 });
 
-test('a Read\'s file name selects the lines its limit asks for; with no limit none', () => {
+test('a Read\'s file name selects the lines its limit asks for; with an offset alone its line, with neither none', () => {
   const read = (input) => ({ kind: 'tool', name: 'Read', input: JSON.stringify(input) });
   assert.deepEqual(RL.linkLines(read({ file_path: '/w/a.js', limit: 5 })), { line: 1, end: 5 });
   assert.deepEqual(RL.linkLines(read({ file_path: '/w/a.js', offset: 10, limit: 4 })), { line: 10, end: 13 });
-  assert.equal(RL.linkLines(read({ file_path: '/w/a.js', offset: 10 })), null);
+  assert.deepEqual(RL.linkLines(read({ file_path: '/w/a.js', offset: 10 })), { line: 10 });
   assert.equal(RL.linkLines(read({ file_path: '/w/a.js' })), null);
   assert.equal(RL.linkLines({ kind: 'tool', name: 'Edit', input: '{"limit":5}' }), null);
-  assert.match(PAGE, /const span = RL \? RL\.linkLines\(entry\.item\) : null;\n\s*if \(span\) \{ entry\.summary\.dataset\.line = String\(span\.line\); entry\.summary\.dataset\.end = String\(span\.end\); \} else delete entry\.summary\.dataset\.end;/);
+  assert.match(PAGE, /const span = RL \? RL\.linkLines\(entry\.item\) : null;\n\s*if \(span\) entry\.summary\.dataset\.line = String\(span\.line\);\n\s*if \(span && span\.end !== undefined\) entry\.summary\.dataset\.end = String\(span\.end\); else delete entry\.summary\.dataset\.end;/);
   assert.match(PAGE, /\.\.\.\(file\.dataset\.end \? \{ end: Number\(file\.dataset\.end\) \|\| 0 \} : \{\}\)/);
 });
 

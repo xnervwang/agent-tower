@@ -8,7 +8,10 @@
  * program (helper/stand-in-turns/claude-read-lines.js), as the Claude Code panel opens it (chat/media/claude-read-lines.js
  * linkLines, chat/src/ui/chat-panel.js openFile, chat/src/host/claude-open-column.js):
  *   the lines it read     a limit of 5 selects lines 1-5, an offset of 10 with a limit of 4 lines 10-13; an offset alone
- *                         puts the cursor at the start of its line, a read of the whole file at the start of line 1
+ *                         puts the cursor at the start of its line, a read of the whole file at the start of line 1;
+ *                         in an editor already open on the file, a whole file's read leaves its selection and an offset
+ *                         of 0 with no limit puts the cursor at the start of line 1
+ *                         (helper/stand-in-turns/claude-read-offset-zero.js)
  *   the group             with the chat alone in its group, the file opens beside it; open already in the second group
  *                         with the focus there, a click on a Read's row in the chat opens it in that group again, no
  *                         third group
@@ -18,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { FILES, READS, LEDGER_LINES, BIG_LINES, textOf, DONE } = require('../helper/stand-in-turns/claude-read-lines');
+const ZERO = require('../helper/stand-in-turns/claude-read-offset-zero');
 
 const ROWS = '#log .tool.tl[data-tool="Read"]';
 /* In the extension host, after a round trip to the workbench: whether the active text editor is of file `arg`, its
@@ -79,6 +83,30 @@ async function run(t) {
     check(!!again && again.col === 2 && again.groups === 2, 'a click on the first Read\'s file name in the chat opens it in the second group again, no third group', again || await editor());
     await shot('claude-open-read-lines-02-same-group-dark', { features: ['claude-open-read-lines'], part: common.EDITOR,
       expect: 'Dark 2026: two editor groups, the chat on the left and ledger/accounts.txt on the right with lines 1 to 5 selected. Not: a third group, or the file open twice.' });
+
+    // OR3. In an editor already open on the file: a whole file's read leaves its selection, an offset of 0 puts the
+    // cursor at the start of line 1, as the panel gives the editor line 1 for any read with an offset.
+    await c.send('[turn:claude-read-offset-zero]');
+    const again2 = await c.ended(ZERO.DONE);
+    if (!check(!!again2, 'a second turn of three Reads of the ledger ends', again2 && again2.log.slice(-400))) return;
+    const first2 = (await c.f.locator(ROWS).count()) - ZERO.READS.length;
+    /* Clicks the file name of the `n`th Read of the second turn once the chat has the focus and no text editor is
+       active; the editor of the ledger once it is active again. */
+    const reopen = async (n) => {
+      await call('await vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup"); return true;');
+      await until(async () => (await editor()) === null, 10000, 200);
+      await c.f.locator(ROWS).nth(first2 + n).locator(':scope > .tool-head .tool-summary').click();
+      return until(async () => { const x = await editor(); return x && x.mine ? x : null; }, 15000, 200);
+    };
+    await closeLedger();
+    const lit = await reopen(0);
+    check(!!lit && same(lit.sel, [9, 0, 13, 0]), 'the second turn\'s first Read (an offset of 10 and a limit of 4): lines 10-13 selected', lit);
+    const whole = await reopen(1);
+    check(!!whole && same(whole.sel, [9, 0, 13, 0]), 'a click on a whole file\'s Read with the ledger open: lines 10-13 still selected', whole);
+    const zero = await reopen(2);
+    check(!!zero && same(zero.sel, [0, 0, 0, 0]), 'a click on a Read with an offset of 0 and no limit: the cursor at the start of line 1, nothing selected', zero);
+    await shot('claude-open-read-lines-03-offset-zero-dark', { features: ['claude-read-offset-zero'], part: common.EDITOR,
+      expect: 'Dark 2026: the chat on the left with the second turn\'s three Read rows, the last "Read accounts.txt (from line 1)"; on the right ledger/accounts.txt with the cursor at the start of line 1 and nothing selected. Not: lines 10 to 13 still selected.' });
   } finally {
     await closeLedger();
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});

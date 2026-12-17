@@ -1301,4 +1301,7 @@
 ,{ "id": "claude-worktree-follow", "what": "The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, as the Claude Code panel follows it: once the turn that entered it ends, the bar at the top reads In worktree and its name, with Open (Open worktree for a screen reader, its tip Open <name> in a new window), for a worktree Claude Code made inside the folder too; a turn that left it takes the bar away",
   "steps": ["claude-worktree-follow"], "looks": ["claude-worktree-follow-01-entered"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-read-offset-zero", "what": "A click on the file a Claude Code Read's row names, in an editor already open on that file with lines selected, as the Claude Code panel opens it: a read of the whole file leaves the selection as it was, a read with an offset of 0 and no limit puts the cursor at the start of line 1 with nothing selected, as any read with an offset or a limit gives the editor its first line",
+  "steps": ["claude-open-read-lines"], "looks": ["claude-open-read-lines-03-offset-zero-dark"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
