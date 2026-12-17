@@ -548,7 +548,9 @@ function createEngine(ctx = {}) {
           /* The conversations loaded in it: another app-server of the same channel, started after its settings changed,
              runs turns of its own. */
           for (const [tid, c] of open) {
-            if ((entry.handle ? c._server !== entry.handle : c._channel !== key) || c.status === 'idle' || c.turnRunning === false) continue;
+            if (entry.handle ? c._server !== entry.handle : c._channel !== key) continue;
+            /* One with no turn running may still hold a sub-agent's request (conversation.js turnEnd). */
+            if (c.status === 'idle' || c.turnRunning === false) { if (typeof c._serverGone === 'function') c._serverGone(); continue; }
             c._onNotification('turn/completed', { threadId: tid, turn: { id: '', status: 'failed', error: { message: 'Codex stopped (codex app-server exited)' } } });
           }
         },

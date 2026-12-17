@@ -7,8 +7,10 @@
  * A Codex sub-agent that asks to run a command once the turn of the parent that started it is over, on the parent's
  * page: the request card names the sub-agent and the background agents panel is put away under it; answered, the panel
  * lists the sub-agent again, with Stop all, and the parent shows no turn at work (no Working line, the send button);
- * after Stop all the panel goes with the stopped sub-agent and the parent still runs nothing. The events are those the
- * Codex engine gives for that order on the stand-in app-server (test/fake-codex/cxbgstop.js).
+ * after Stop all the panel goes with the stopped sub-agent and the parent still runs nothing. Then a sub-agent that asks
+ * while its parent's turn runs, and the turn ends: the card stays open after that turn, with its answers, and answered,
+ * the panel is back and the parent runs nothing. The events are those the Codex engine gives for each order on the
+ * stand-in app-server (test/fake-codex/cxbgstop.js, "bgask spawn" and "bgask inturn").
  */
 const CTR = require('./cx-timeline-rows');
 
@@ -33,17 +35,26 @@ const ASK = { type: 'permission', requestId: '1000', subagent: { childId: CHILD,
   request: { kind: 'command', tool: 'Bash', summary: 'sleep 40', command: 'sleep 40', detail: 'Sleep for 40 seconds', cwd: '/w' } };
 const ANSWERED = { type: 'permissionSettled', requestId: '1000', decision: 'allowOnce' };
 const STOPPED = { type: 'subagent', childId: CHILD, title: 'Sleep task', status: 'stopped', noLine: true };
+/* The request as the engine gives it while the parent's turn runs, before the turn's reply and its end. */
+const ASK_IN_TURN = { type: 'permission', requestId: '1000', toolId: 'cmd-sleep', subagent: { childId: CHILD, title: 'Sleep task' },
+  request: { kind: 'command', tool: 'Bash', summary: 'sleep 40', command: 'sleep 40', detail: 'Sleep for 40 seconds', heading: 'Terminal', title: 'Sleep for 40 seconds', cwd: '/w',
+    choices: [{ id: 'accept', label: 'Allow once' }, { id: 'decline', label: 'Deny' }, { id: 'cancel', label: 'Deny and stop the turn' }] } };
+const IN_TURN = [...SPAWN.slice(0, -2), ASK_IN_TURN, ...SPAWN.slice(-2)];
+const ANSWERED_IN_TURN = { type: 'permissionSettled', requestId: '1000', decision: 'allowOnce', choice: 'accept' };
 const agents = (active) => ({ type: 'codexAgents', canStop: true, agents: [{ id: CHILD, name: 'Hume', status: active ? 'active' : 'done' }] });
 
-/* What the parent's page shows: the request card's tag, the panel (its line, whether it is open, its rows and Stop all),
-   the Working line of a turn at work, and which of send and stop the message box shows. */
+/* What the parent's page shows: the request card's tag and the answers of the open one, the panel (its line, whether it
+   is open, its rows and Stop all), the Working line of a turn at work, and which of send and stop the message box
+   shows. */
 function readPage() {
   const vis = (n) => !!n && !n.hidden && n.getClientRects().length > 0 && n.getBoundingClientRect().height > 0;
   const t = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const box = document.querySelector('.cx-agents');
   const from = [...document.querySelectorAll('.from-sub')].filter(vis).map(t);
+  const open = [...document.querySelectorAll('#log .permission:not(.settled)')].filter(vis).pop();
   return {
     from,
+    card: open ? [...open.querySelectorAll('.perm-actions button[data-decision]')].filter((b) => vis(b) && !b.disabled).map(t) : [],
     panel: vis(box),
     line: box ? t(box.querySelector('.cx-agents-title')) : '',
     open: !!box && !!box.querySelector('.cx-agents-toggle[aria-expanded="true"]'),
@@ -98,6 +109,22 @@ async function run(t) {
     await CTR.pointerAway(chat);
     await shot('cx-bgstop-2-stopped', { features: ['codex-subagent-ask-panel'], part: editor, settle: 300,
       expect: 'The same Codex conversation after Stop all: no background agents panel over the message box, no Working line in the log, and the message box shows the send arrow, not a stop button.' });
+
+    /* ── asked while the parent's turn runs, which then ends ── */
+    await post(chat, view(IN_TURN));
+    await say(chat, agents(true));
+    const kept = await until(() => chat.evaluate(readPage).then((r) => (r.card.length ? r : null)), 10000) || await chat.evaluate(readPage);
+    check(kept.from.some((s) => s === 'from subagent Sleep task') && kept.card.includes('Allow once') && kept.card.includes('Deny'),
+      "asked while the parent's turn ran, the card stays open once that turn is over: from subagent Sleep task, with Allow once and Deny", kept);
+    check(!kept.panel && !kept.working, 'the panel is put away under it, and the parent shows no Working line', kept);
+    await CTR.pointerAway(chat);
+    await shot('cx-bgstop-3-asked-in-turn', { features: ['codex-subagent-ask-panel'], part: editor, settle: 300,
+      expect: 'A Codex conversation: the message "Start a sub-agent that sleeps for 40 seconds, then says done.", the sub-agent\'s row, and the reply "A sub-agent is sleeping." with the turn over; a request card for the command sleep 40 that says it is from subagent Sleep task, with the buttons Allow once, Deny and Deny and stop the turn. No background agents panel over the message box and no Working line in the log.' });
+    await post(chat, view([...IN_TURN, ANSWERED_IN_TURN]));
+    await say(chat, agents(true));
+    const after = await until(() => chat.evaluate(readPage).then((r) => (r.panel ? r : null)), 10000) || await chat.evaluate(readPage);
+    check(after.panel && /^1 background agent/.test(after.line) && after.stopAll && !after.card.length, 'answered, the card is no longer open and the panel is back, with Stop all', after);
+    check(!after.working && after.send && !after.stop, 'and the parent shows no turn at work: no Working line, the send button', after);
   } finally {
     await closeTab(call, opened.uri);
     await CTR.dropStandIn(call);

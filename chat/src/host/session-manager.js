@@ -26,7 +26,7 @@ const { createQuietTurn } = require('./quiet-turn');
 const { createTurnOwner } = require('./turn-owner');
 const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
 const { receive } = require('../../../src/delivery-receipt');
-const { requestsOutliveTurns } = require('../../../src/agent-host/journal');
+const { requestsOutliveTurns, requestOutlivesTurn } = require('../../../src/agent-host/journal');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The kinds of `background` event the agent map draws in sections of their own (src/engines/claude/background.js and
@@ -272,8 +272,17 @@ function createSessionManager(deps) {
     if (last) { e.waitingTool = last.tool; e.waitingKind = last.kind; } else if (e.state === 'waiting') { e.state = own && !e.turnRuns ? 'stopped' : 'working'; e.waitingTool = ''; e.waitingKind = ''; }
   }
 
-  /* A request a sub-agent sent (the engine names it, `ev.subagent`): marked `sub` among those open. */
-  const subAsked = (ev) => (ev.subagent && typeof ev.subagent.childId === 'string' && ev.subagent.childId ? { sub: true } : {});
+  /* A request a sub-agent sent (the engine names it, `ev.subagent`): marked `sub` among those open, and `outlives` when
+     it outlives the turn it came in (journal.js requestOutlivesTurn), as a Codex sub-agent's does. */
+  const subAsked = (e, ev) => {
+    if (!(ev.subagent && typeof ev.subagent.childId === 'string' && ev.subagent.childId)) return {};
+    let engine = '';
+    try { engine = String((e.conversation && e.conversation.engine) || ''); } catch (_) { engine = ''; }
+    return requestOutlivesTurn(engine, ev) ? { sub: true, outlives: true } : { sub: true };
+  };
+  /* Whether open request `a` (an entry of `e.asking`) outlives the turn: any of an engine whose requests outlive their
+     turn, and one marked `outlives`. */
+  const askOutlives = (e, a) => outliveTurns(e) || !!(a && a.outlives);
 
   /* The wait for the answer to a question a reply left ends when a message comes or a turn starts; a turn that ends
      with the question still open says so again (turnEnd.waitingFor). */
@@ -283,12 +292,12 @@ function createSessionManager(deps) {
     if (e.state === 'waiting' && !e.asking.size) { e.state = 'stopped'; e.waitingTool = ''; e.waitingKind = ''; }
   }
 
-  /* What each open permission request is about, by request id. A turn's end ends the requests of an engine whose
-     requests end with their turn. */
+  /* What each open permission request is about, by request id. A turn's end ends the requests that do not outlive it
+     (askOutlives). */
   function noteInput(e, ev) {
     if (ev.type === 'permission') e.inputs.set(ev.requestId, inputOfRequest(ev, e.conversation));
     else if (ev.type === 'permissionSettled') e.inputs.delete(ev.requestId);
-    else if (ev.type === 'turnEnd' && !outliveTurns(e)) e.inputs.clear();
+    else if (ev.type === 'turnEnd') for (const k of [...e.inputs.keys()]) { if (!askOutlives(e, e.asking.get(k))) e.inputs.delete(k); }
     if (ev.type === 'permission' || ev.type === 'turnStart' || ev.type === 'turnEnd') e.infoInput = '';
   }
 
@@ -300,7 +309,7 @@ function createSessionManager(deps) {
       case 'turnStart':
         endWaitAfterTurn(e);
         /* A request that outlived the turn before still waits for the user while this one runs. */
-        e.state = e.asking.size && outliveTurns(e) ? 'waiting' : 'working'; e.lastActiveAt = at; e.turnRuns = true;
+        e.state = [...e.asking.values()].some((a) => askOutlives(e, a)) ? 'waiting' : 'working'; e.lastActiveAt = at; e.turnRuns = true;
         e.quiet.event(ev);
         e.owner.event(ev);
         break;
@@ -333,7 +342,7 @@ function createSessionManager(deps) {
         const r = ev.request || {};
         const kind = typeof r.plan === 'string' ? 'plan' : typeof r.url === 'string' && r.url ? 'choice' : 'permission';
         const tool = kind === 'choice' ? '' : r.tool || '';
-        e.asking.set(ev.requestId, { tool, kind, ...subAsked(ev) });
+        e.asking.set(ev.requestId, { tool, kind, ...subAsked(e, ev) });
         e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = kind; break;
       }
       /* A question the agent answers by itself when nobody does (`blocking` false) leaves the conversation working; one
@@ -343,7 +352,7 @@ function createSessionManager(deps) {
         if (ev.settled || ev.blocking === false) break;
         const approval = ev.approval && typeof ev.approval === 'object';
         const tool = approval ? String(ev.approval.tool || '') : 'question';
-        e.asking.set(ev.requestId, { tool, kind: approval ? 'permission' : 'question', ...subAsked(ev) });
+        e.asking.set(ev.requestId, { tool, kind: approval ? 'permission' : 'question', ...subAsked(e, ev) });
         e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = approval ? 'permission' : 'question'; break;
       }
       /* A box the agent's interface shows and waits on (Claude Code's auto mode Continue / Stop, Session paused, an MCP
@@ -368,8 +377,8 @@ function createSessionManager(deps) {
         break;
       }
       case 'turnEnd':
-        /* The requests still open where they outlive their turn keep the conversation waiting for the user. */
-        if (!outliveTurns(e)) e.asking.clear();
+        /* The requests still open that outlive their turn keep the conversation waiting for the user. */
+        for (const [k, a] of [...e.asking]) if (!askOutlives(e, a)) e.asking.delete(k);
         e.waitingTool = ''; e.waitingKind = '';
         e.state = 'stopped'; e.lastActiveAt = at; e.afterTurn = false; e.turnRuns = false;
         if (e.asking.size) { e.state = 'waiting'; stillAsking(e); }

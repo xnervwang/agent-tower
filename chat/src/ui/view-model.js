@@ -1187,11 +1187,10 @@ function endTurn(s, ev, at) {
     const item = s.items[indexOf(otherId)];
     if (item && item.state === 'running') s = replace(s, otherId, { state: stopped ? 'aborted' : 'done', doneAt: at });
   }
-  /* A request of a Claude Code subagent's outlives the turn: the subagent runs on in the background, and Claude Code
-     waits for the answer whatever the order it sends the request and the turn's end in. */
+  /* A request of a sub-agent's that outlives the turn (outlivesTurn) waits on. */
   const kept = {};
   for (const [requestId, itemId] of Object.entries(s.pending)) {
-    if (s.engine === 'claude' && subagentAsk(s.items[indexOf(itemId)])) { kept[requestId] = itemId; continue; }
+    if (outlivesTurn(s, s.items[indexOf(itemId)])) { kept[requestId] = itemId; continue; }
     s = replace(unwait(s, itemId), itemId, { decision: 'cancelled' });
   }
   s = { ...s, pending: kept };
@@ -1375,6 +1374,16 @@ function childAsking(s, toolId) {
    not hold (`forCall`), a subagent's whose step has not come yet. */
 function subagentAsk(it) {
   return !!it && (it.kind === 'permission' || it.kind === 'question') && !!(it.subagent || it.forCall);
+}
+
+/* Whether request item `it` of conversation `s` outlives the turn it came in, as src/agent-host/journal.js
+   requestOutlivesTurn has it for the host: a Claude Code subagent's, which runs on in the background, and Claude Code
+   waits for the answer whatever the order it sends the request and the turn's end in; and a Codex sub-agent's, which
+   belongs to the sub-agent's own thread and turn, as on Codex's page, so the end of the parent's turn leaves it open.
+   An OpenCode subagent's ends with the turn: its engine cancels it then (chat/src/opencode/index.js finish). */
+function outlivesTurn(s, it) {
+  if (s.engine === 'claude') return subagentAsk(it);
+  return s.engine === 'codex' && subagentAsk(it) && !!it.subagent;
 }
 
 function toolItemOf(s, toolId) {
