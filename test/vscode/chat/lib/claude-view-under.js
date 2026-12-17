@@ -85,8 +85,29 @@ function readCard() {
       lowest: window.ClaudeCardRise ? window.ClaudeCardRise.lowestOf(card, window) : null,
       answersBase: answers ? answers.offsetHeight - px(getComputedStyle(answers).paddingBottom) : 0,
       why: (() => { const w = card.querySelector(':scope > .perm-reason'); return w && w.getClientRects().length ? w.offsetHeight + px(getComputedStyle(w).marginTop) + px(getComputedStyle(w).marginBottom) : 0; })(),
-      scrolls: card.scrollHeight - card.clientHeight > 1 };
+      scrolls: card.scrollHeight - card.clientHeight > 1, hold: holdOf(answers) };
   };
+  /* How the row stands held over the answers, as the panel holds its row: all of it kept while a line and a half of the
+     box shows over it from the box's top unscrolled, else its button's line with as much room over it as under it,
+     else none, the rest sunk under the answers; over the box's end while that is under where it is held. With what
+     the page marks on the row and draws under it. */
+  function holdOf(answers) {
+    const row = card.querySelector(':scope > .cmd-row:not([hidden])');
+    const more = row && row.querySelector('.cmd-more');
+    if (!row || !more || !answers || getComputedStyle(row).position !== 'sticky') return null;
+    const line = px(b.lineHeight);
+    const l = row.offsetHeight, c = Math.min(l, 2 * more.offsetTop + more.offsetHeight);
+    const a = answers.getBoundingClientRect(), x = box.getBoundingClientRect(), w = row.getBoundingClientRect();
+    const floor = a.top - 4 + 1;
+    const room = floor - x.top - card.scrollTop - 1.5 * line;
+    const kept = room >= l ? l : room + 1 >= c ? c : 0;
+    const shows = Math.min(x.bottom, floor - kept);
+    const top = card.getBoundingClientRect().top + card.clientTop;
+    return { line, l, c, floor, kept, sunk: l - kept, covers: x.bottom - shows > 2, inView: Math.round(shows - Math.max(x.top, top)),
+      rowTop: w.top, rowBottom: w.bottom, answersTop: a.top, cssInView: px(row.style.getPropertyValue('--in-view')), cssSunk: px(row.style.getPropertyValue('--sunk')),
+      marks: { sunk: row.hasAttribute('data-sunk'), covers: row.hasAttribute('data-covers'), noFoot: row.hasAttribute('data-no-foot'), risen: row.dataset.risen || '' },
+      shadow: getComputedStyle(row).boxShadow, foot: getComputedStyle(row, '::after').content, tab: more.tabIndex };
+  }
   return {
     page: innerHeight, width: innerWidth, view: px(card.style.getPropertyValue('--view')), under: card.getAttribute('data-view-under'),
     size: px(c.fontSize), around: px(c.getPropertyValue('--around')), max: px(c.maxHeight), padTop: px(c.paddingTop), padBottom: px(c.paddingBottom),
@@ -227,7 +248,41 @@ async function run(t) {
     };
     let gapOver = null;
     const risenSeen = [];
-    const checkAt = (y, aim) => {
+    /* The views at which the row was held over the box's end, and whether the wheel was stepped over it at one. */
+    const heldSeen = [];
+    let wheeled = false;
+    /* The wheel over the box of the card risen with its row held over the box's end, as the panel steps it: down, the
+       card first until the box's end shows under the row, then the box; up, the box back to its top first, then the
+       card. Each wheel is more than what shows of the box, so the page's own scrolling never takes it. */
+    const wheelChecks = async (name) => {
+      const steps = await f.evaluate(async () => {
+        const box = document.querySelector('.permission:not(.settled) .perm-what.mono');
+        const card = box.closest('.permission');
+        const row = card.querySelector(':scope > .cmd-row');
+        const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        card.scrollTop = 0; box.scrollTop = 0;
+        await frame();
+        const out = [{ card: 0, box: 0, covered: box.getBoundingClientRect().bottom - row.getBoundingClientRect().top }];
+        for (const dy of [...Array(10).fill(400), ...Array(14).fill(-400)]) {
+          const e = new WheelEvent('wheel', { deltaY: dy, bubbles: true, cancelable: true });
+          box.dispatchEvent(e);
+          out.push({ dy, card: card.scrollTop, box: box.scrollTop, prevented: e.defaultPrevented });
+          await frame();
+          out[out.length - 1].covered = box.getBoundingClientRect().bottom - row.getBoundingClientRect().top;
+        }
+        card.scrollTop = 0; box.scrollTop = 0;
+        return out;
+      });
+      const down = steps.slice(1, 11), up = steps.slice(11);
+      check(down[0].card > 0 && down[0].box === 0 && down[0].prevented, `${name} the wheel down over the box scrolls the card first, the box's end being under the row`, steps.slice(0, 3));
+      const firstBox = down.findIndex((x) => x.box > 0);
+      check(firstBox > 0 && steps[firstBox].covered <= 2 && down[down.length - 1].box > down[firstBox].box,
+        `${name} then, the box's end showing under the row, the box itself`, down);
+      const backFirst = up.every((x, i) => { const was = i ? up[i - 1] : down[down.length - 1]; return x.card >= was.card - 0.5 || x.box === 0; });
+      check(backFirst && up[up.length - 1].card === 0 && up[up.length - 1].box === 0,
+        `${name} and the wheel up scrolls the box back to its top before the card`, up);
+    };
+    const checkAt = async (y, aim) => {
       const s = stepsFor(y.view, y.size);
       const name = `at the view ${round(y.view)}px (aimed at ${aim}px)`;
       check(y.under === s.join(' '), `${name} the card lists the steps "${s.join(' ')}"`, { under: y.under, view: y.view, size: y.size });
@@ -251,7 +306,21 @@ async function run(t) {
           && !!e.buttons && near(e.buttons.bottom, e.card.bottom - e.border - e.padBottom),
           `${name} its answers are 4px under what is over them and all in view at its foot, the last one ending at the card's padding`, { answers: e.answers, buttons: e.buttons, card: e.card, top: e.answersTop, position: e.answersPos });
         check(e.scrolls || (!!e.over && e.over.bottom <= e.answers.top - 4 + 0.5), `${name} ${e.scrolls ? 'the card scrolls under its answers' : 'the answers stand 4px under the block over them, covering none of it'}`, { over: e.over, answers: e.answers, scrolls: e.scrolls });
-        check(!e.row || e.row.bottom <= e.answers.top - 4 + 0.5, `${name} the row under the command's box stands over the answers${e.scrolls ? ' while the card scrolls' : ''}`, { row: e.row, answers: e.answers, scrolls: e.scrolls });
+        const h = e.hold;
+        check(!e.row || e.row.bottom <= e.answers.top - 4 + (h ? h.sunk : 0) + 0.5, `${name} the row under the command's box stands over the answers${h && h.sunk > 0.5 ? `, all but the ${Math.round(h.sunk)}px of it sunk under them` : ''}${e.scrolls ? ' while the card scrolls' : ''}`, { row: e.row, answers: e.answers, scrolls: e.scrolls, hold: h });
+        if (h) {
+          if (h.covers) heldSeen.push(round(y.view));
+          const kept = h.kept === h.l ? 'all of itself' : h.kept > 0 ? 'its button\'s line' : 'none of itself';
+          check(near(h.rowBottom, h.floor - 1 + h.sunk, 1) && h.marks.sunk === h.sunk > 0.5 && near(h.cssSunk, h.sunk > 0.5 ? h.sunk : 0, 0.5) && h.marks.noFoot === (h.kept === 0) && h.tab === (h.kept === 0 ? -1 : 0),
+            `${name} the row keeps ${kept} over the answers, a line and a half of the box over it, the rest sunk under them${h.sunk > 0.5 && h.kept > 0 ? ' with a foot drawn where it stops showing' : ''}`, h);
+          check(h.marks.covers === h.covers && (!h.covers || /\b8px\b/.test(h.shadow)) && near(h.cssInView, h.inView, 1) && !h.marks.risen,
+            `${name} ${h.covers ? 'the row is over the box\'s end, the card\'s ground 8px under it so that none of the box shows between it and the answers' : 'the box ends over the row'}, ${h.inView}px of the box in view`, h);
+          if (h.sunk > 0.5 && h.kept > 0) check(h.foot === '""', `${name} the row's sunk part has a foot drawn where it stops showing`, h.foot);
+          if (h.covers && !wheeled) {
+            wheeled = true;
+            await wheelChecks(name);
+          }
+        }
       } else {
         check(!e.on, `${name} the card does not rise${y.view < 360 ? ', what is over its answers having too little room to give way' : ''}`, { on: e.on, lowest: e.lowest, room: round(room), answers: e.answersBase, why: e.why });
       }
@@ -274,7 +343,7 @@ async function run(t) {
         { row: y.row, desc: y.desc });
       seen[s.join(' ')] = y;
     };
-    checkAt(whole, 'the editor area');
+    await checkAt(whole, 'the editor area');
     /* The group's share for a view in the step of `aim`: first from the page's height less the view on the whole group,
        then moved by what the view read is off its aim, as the bar under the log and the page's head need not take the
        same height on every group, until the view is in the aim's step. */
@@ -297,11 +366,11 @@ async function run(t) {
     for (const aim of AIMS) {
       const { y, high } = await aimAt(aim);
       if (!check(listed(y), `on a group ${Math.round(high * 100)}% as high the card lists the steps of its view`, y)) continue;
-      checkAt(y, aim);
+      await checkAt(y, aim);
       if (!shotRisen && y.rise.on && y.rise.scrolls) {
         shotRisen = true;
-        await shot('claude-view-under-04-risen', { features: ['claude-view-under-rise'], part: EDITOR,
-          expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern, very low (a view of about ${Math.round(y.view)} pixels), with the card "Allow this bash command?" reaching up nearly to the top of the chat, over the messages: under its title the command's box with a few lines of the letters abcdefghij and, right over the answers, the row with "More" and "End of command", then the answers 1 to 4, all four whole at the card's foot, a thin scroll bar at the card's right. Not: the answers cut by the card's foot or by the message box; not: the card ending well under the top of the chat with its answers out of sight; not: the answers drawn over the bottom of the row or of the description.` });
+        await shot('claude-view-under-04-risen', { features: ['claude-view-under-rise', 'claude-command-row-held'], part: EDITOR,
+          expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern, very low (a view of about ${Math.round(y.view)} pixels), with the card "Allow this bash command?" reaching up nearly to the top of the chat, over the messages: under its title the command's box with a few lines of the letters abcdefghij and, right over the answers, the row with "More" and "End of command", then the answers 1 to 4, all four whole at the card's foot, a thin scroll bar at the card's right. Not: the answers cut by the card's foot or by the message box; not: the card ending well under the top of the chat with its answers out of sight; not: the answers drawn over the bottom of the row or of the description; not: letters of the command showing in a gap between the row and the answers.` });
       }
       if (!shotDark && y.under === '600 480') {
         shotDark = true;
@@ -310,6 +379,7 @@ async function run(t) {
       }
     }
     check(risenSeen.length > 0, 'under 360 the card rose at some view', risenSeen);
+    check(heldSeen.length > 0 && wheeled, 'risen, the row was held over the box\'s end at some view, and the wheel stepped there', heldSeen);
     for (const want of ['', '600', '600 480', '600 480 400 360', '600 480 400 360 330', '600 480 400 360 330 300']) {
       check(!!seen[want], `the card was laid out under the steps "${want || 'none'}"`, Object.keys(seen));
     }

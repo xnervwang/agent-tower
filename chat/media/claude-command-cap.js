@@ -280,6 +280,61 @@
     return { above, below, uncounted, goesOn, inView: Math.round(bottom - top), left: Math.round(whole - into),
       fade: clamp(Math.round((into / (whole || 1) - 0.2) * 100) / 10, 0, 1) };
   }
+  /*
+   * How the row stands while it is held at the foot of what shows of the card (sticky, over a risen card's answers):
+   * `box` the command's box on the page, `floor` a pixel under where the row's foot stands held, `top` where what
+   * shows of the card starts, `scroll` how far the card is scrolled, `row` the row's height, `button` the height its
+   * button takes with as much room over it as under it, `line` the box's line height. The row keeps all of itself
+   * (`kept`) when that leaves a line and a half of the box over it from the box's top unscrolled, else its button's
+   * part, else none, the rest sinking under the floor (`sunk`). `bottom` is where what shows of the box ends; `covers`
+   * that the row is over the box's end; `risen` that the box ends over the floor with the row under it, 'all' once all
+   * of the row is up, else 'part', and '' while it is not; `sliver` that under half a line of the box shows over it;
+   * `low` that the card is scrolled past the box's end or the box is under six lines high, when the wheel steps
+   * between the box and the card (wheelStep).
+   */
+  function rowHold({ box, floor, top, scroll, row, button, line }) {
+    const room = floor - box.top - scroll - 1.5 * line;
+    const kept = room >= row ? row : room + 1 >= button ? button : 0;
+    const shows = Math.max(box.top, top);
+    const bottom = Math.min(box.bottom, floor - kept);
+    const gap = floor - kept - box.bottom;
+    return { kept, sunk: row - kept, bottom, covers: box.bottom - bottom > 2,
+      risen: kept === row || Math.min(gap, scroll) <= 2 ? '' : gap > row - kept - 2 ? 'all' : 'part',
+      sliver: kept > 0 && shows === box.top && bottom - shows < line / 2,
+      low: scroll - gap > 2 || box.bottom - box.top < 6 * line };
+  }
+  /*
+   * A wheel's step over a low card (rowHold), as the panel takes it: up, the box first and then the card; down, the card
+   * until the box's end under the row shows, then the box; and once the card is scrolled past the box's end while the
+   * box goes on, the card back first. Each step is at most what shows of the box over the row less half a line, in
+   * whole lines, ending at the start of a line. `up` and `inBox` (the wheel over the box), the wheel's `dy`, `dx` and
+   * `mode` (pixels, lines or pages) and the page's `dpr`; `line` the box's line height and `offsetAt(y)` how far into its
+   * line point y is and that line's height; `box` the box on the page, `rowTop` the row's top, `top` where what shows of
+   * the card's content starts, inside its padding; `floor` and `kept` as rowHold gives them; `cardScroll` and `boxScroll` how far each is scrolled and
+   * `boxEnd` that the box is at its end. Gives { card, box }, how far to scroll each, or null to leave the wheel be.
+   */
+  function wheelStep({ up, inBox, dy, dx, mode, dpr, line, offsetAt: at, box, rowTop, top, floor, kept, cardScroll, boxScroll, boxEnd }) {
+    const over = top + 1;
+    const from = Math.max(box.top + 1, over);
+    const shows = Math.min(box.bottom, rowTop) - from;
+    const unit = Math.max(line, at(from)[1]);
+    const page = Math.max(1, Math.floor(shows / unit - 0.5)) * unit;
+    const by = Math.max(Math.abs(dy) * [1, unit, 1000][mode || 0], 1 / (dpr || 1));
+    const under = box.bottom - 1 - rowTop;
+    const past = Math.min(cardScroll, floor - 1 - kept - rowTop);
+    const back = past > 2 && (up || !boxEnd);
+    if (inBox && !back && !(!up && under > 2) && (by <= page || Math.abs(dy) <= Math.abs(dx))) return null;
+    if (back) return { card: -(up && past - by > 2 ? by : past), box: 0 };
+    if (up) {
+      const [into, high] = at(from - page + 2);
+      const step = Math.min(by, page + into - 2 - (into > 6 ? high : 0));
+      return { card: -Math.max(0, step - boxScroll), box: -step };
+    }
+    const [into] = at((under > 2 ? over : from) + page + 2);
+    const step = Math.min(by, page - into + 2);
+    const card = under > 2 ? Math.min(under, step) : 0;
+    return { card, box: boxEnd ? 0 : step - card };
+  }
   /* The button's words, its label for a screen reader, its arrow ('down', 'up', '') and whether it can be pressed. */
   function rowWords(state) {
     const down = state.below > 0;
@@ -368,11 +423,27 @@
     const top = r.top + s.card.clientTop;
     return { top, bottom: top + s.card.clientHeight };
   }
+  /* A pixel under where the row's foot stands while held (sticky): the foot of what shows of the card less its padding
+     and the row's offset from there, the part it has sunk (--sunk) left out; null while the row is not held. */
+  function floorOf(s, area) {
+    const r = styleOf(s, s.row);
+    if (r.position !== 'sticky') return null;
+    return area.bottom - (parseFloat(styleOf(s, s.card).paddingBottom) || 0) - (parseFloat(r.bottom) || 0) - s.sunk + 1;
+  }
   function measures(s) {
     const c = styleOf(s, s.box);
-    return { box: s.box.getBoundingClientRect(), area: areaOf(s), lines: linesOf(s.box, s.doc), line: lineOf(s), edge: s.box.clientTop,
+    const m = { box: s.box.getBoundingClientRect(), area: areaOf(s), lines: linesOf(s.box, s.doc), line: lineOf(s), edge: s.box.clientTop,
       scroll: { top: s.box.scrollTop, height: s.box.scrollHeight, client: s.box.clientHeight }, pad: [parseFloat(c.paddingTop) || 0, parseFloat(c.paddingBottom) || 0],
-      editable: s.box.isContentEditable === true, edited: s.box.hasAttribute('data-edited') };
+      editable: s.box.isContentEditable === true, edited: s.box.hasAttribute('data-edited'), hold: null };
+    const floor = floorOf(s, m.area);
+    if (floor !== null) {
+      const row = s.row.offsetHeight;
+      m.hold = { floor, ...rowHold({ box: m.box, floor, top: m.area.top, scroll: s.card.scrollTop, row,
+        button: Math.min(row, 2 * s.more.offsetTop + s.more.offsetHeight), line: m.line }) };
+      /* What shows of the box ends over the row held. */
+      m.area = { top: m.area.top, bottom: m.hold.floor - m.hold.kept };
+    }
+    return m;
   }
 
   /* The card's view, from the page around it. */
@@ -408,6 +479,22 @@
     s.shown = false;
     s.state = null;
     s.row.hidden = true;
+    paintHold(s, null);
+  }
+  /* How the row stands held (rowHold), or not held (`h` null): sunk under the floor by --sunk with a foot drawn where
+     it shows while some of it is kept (data-sunk, data-no-foot), over the box's end (data-covers), with under half a
+     line of the box over it (data-sliver), under a box that ends over the floor (data-risen); its button out of the
+     tab order while none of it is kept; the wheel stepped while the card is low. */
+  function paintHold(s, h) {
+    s.sunk = h ? h.sunk : 0;
+    s.low = !!h && h.low;
+    if (s.sunk > 0) s.row.style.setProperty('--sunk', `${s.sunk}px`); else s.row.style.removeProperty('--sunk');
+    s.row.toggleAttribute('data-sunk', s.sunk > 0);
+    s.row.toggleAttribute('data-no-foot', !!h && h.kept === 0);
+    s.row.toggleAttribute('data-covers', !!h && h.covers);
+    s.row.toggleAttribute('data-sliver', !!h && h.sliver);
+    if (h && h.risen) s.row.dataset.risen = h.risen; else delete s.row.dataset.risen;
+    if (h && h.kept === 0) s.more.tabIndex = -1; else s.more.removeAttribute('tabindex');
   }
 
   function drawEnd(s) {
@@ -457,11 +544,16 @@
   function update(s) {
     if (!s.box.isConnected) return;
     if (overflows(s.box)) s.box.setAttribute('data-full', '');
-    const st = rowState(measures(s));
+    const of = () => { const m = measures(s); return { ...rowState(m), hold: m.hold }; };
+    let st = of();
     if (!s.shown && st.below === 0) { s.row.hidden = true; return; }
+    const hidden = s.row.hidden;
     s.shown = true;
     s.state = st;
     paintRow(s, st);
+    /* A row held but not shown until now had no height to measure it by. */
+    if (hidden && st.hold) { st = of(); s.state = st; paintRow(s, st); }
+    paintHold(s, st.hold);
   }
   /* Lays the card out for its view: on a new command, and once the view, the card's width or its text size changes while
      the box and the card are at their tops, the takes again, and the row away unless the focus is on the card. A card not
@@ -522,10 +614,42 @@
     }
     return s.box.scrollTop + s.card.scrollTop !== was;
   }
+  /* Whether `target`, outside the box, is in a box of its own between it and the card that can scroll on the way the
+     wheel goes (`up`), which the wheel is left to. */
+  function scrollsOwn(s, target, up) {
+    for (let e = target; e && e !== s.card; e = e.parentElement) {
+      if (e.scrollHeight <= e.clientHeight + 1) continue;
+      const y = styleOf(s, e).overflowY;
+      if ((y === 'auto' || y === 'scroll') && (up ? e.scrollTop > 0 : e.scrollTop + e.clientHeight < e.scrollHeight - 1)) return true;
+    }
+    return false;
+  }
+  /* The wheel over a low card but its answers, stepped between the box and the card (wheelStep); a wheel that only
+     goes sideways a little does nothing. */
+  function wheel(s, e) {
+    const h = s.state && s.state.hold;
+    if (!s.low || !h || s.row.hidden || !e.cancelable || e.ctrlKey || e.shiftKey) return;
+    const target = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement;
+    const inBox = !!target && s.box.contains(target);
+    const up = e.deltaY < 0;
+    if (!inBox && target && (target.closest('.perm-actions') || scrollsOwn(s, target, up))) return;
+    if (e.deltaY === 0) { if (Math.abs(e.deltaX) <= 2) e.preventDefault(); return; }
+    const lines = linesOf(s.box, s.doc);
+    const line = lineOf(s);
+    const boxEnd = s.box.scrollTop + s.box.clientHeight >= s.box.scrollHeight - 2;
+    const step = wheelStep({ up, inBox, dy: e.deltaY, dx: e.deltaX, mode: e.deltaMode, dpr: s.doc.defaultView.devicePixelRatio, line,
+      offsetAt: (y) => offsetAt(lines, y, line), box: s.box.getBoundingClientRect(), rowTop: s.row.getBoundingClientRect().top,
+      top: areaOf(s).top + (parseFloat(styleOf(s, s.card).paddingTop) || 0), floor: h.floor, kept: h.kept, cardScroll: s.card.scrollTop, boxScroll: s.box.scrollTop, boxEnd });
+    if (!step) return;
+    const was = s.box.scrollTop + s.card.scrollTop;
+    if (step.card) s.card.scrollTop += step.card;
+    if (step.box) s.box.scrollTop += step.box;
+    if (s.box.scrollTop + s.card.scrollTop !== was || !(inBox || up || boxEnd)) e.preventDefault();
+  }
 
   function start(card, box, doc) {
     const el = (tag, cls) => { const e = doc.createElement(tag); if (cls) e.className = cls; return e; };
-    const s = { card, box, doc, text: null, view: null, shape: '', shown: false, state: null, ends: [], endKey: '', frame: 0, anew: false,
+    const s = { card, box, doc, text: null, view: null, shape: '', shown: false, state: null, ends: [], endKey: '', frame: 0, anew: false, sunk: 0, low: false,
       row: el('div', 'cmd-row'), more: el('button', 'cmd-more'), words: el('span', 'cmd-more-words'), arrow: el('span', 'cmd-more-arrow'),
       label: el('span', 'cmd-end-label'), fadeEl: el('span', 'cmd-top-fade') };
     s.more.type = 'button';
@@ -579,6 +703,7 @@
     box.addEventListener('input', () => { s.text = textOf(box); update(s); });
     box.addEventListener('scroll', () => soon(s), { passive: true });
     card.addEventListener('scroll', () => soon(s), { passive: true });
+    card.addEventListener('wheel', (e) => wheel(s, e), { passive: false });
     held.set(box, s);
     return s;
   }
@@ -620,5 +745,5 @@
   }
 
   return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, UNDER, BLOCKS, stepsOf, markLast, paintUnder, clearUnder, viewOf, underOf, innerOf, jumpOf, asksOnly, asksTop, watchRows, viewFor, wantsRoom, endWidth, endPiece, endLines, endWords,
-    firstAt, offsetAt, rowState, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
+    firstAt, offsetAt, rowState, rowHold, wheelStep, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
 }));

@@ -159,7 +159,7 @@ test('a risen card is at most --risen high, its answers 4px under what is over t
   assert.deepEqual([answers.position, answers.bottom, answers['margin-top'], answers['margin-bottom'], answers['padding-bottom'], answers.background],
     ['sticky', '-8px', '4px', '-8px', '8px', 'inherit'], 'over the card\'s 8px padding under 360, in its fill, which a sticky box is held inside of');
   const row = of(rules, `${CARD}:not(.folded)[data-rises] > .cmd-row`);
-  assert.deepEqual([row.position, row.bottom], ['sticky', 'calc(var(--answers, 0px) - 8px)']);
+  assert.deepEqual([row.position, row.bottom], ['sticky', 'calc(var(--answers, 0px) - 8px - var(--sunk, 0px))'], 'less what of it sinks under them');
   /* Over the 360 step's own height and margin. */
   const low = `${CARD}:not(.folded)[data-view-under~="360"]`;
   assert.ok(of(rules, low)['max-height'], 'the 360 step holds the card to its room');
@@ -321,4 +321,55 @@ test('a shell call\'s name and what it does are one run of words from the row\'s
   const generic = of(sheet('tool-file-row.css'), 'body:not([data-agent="Codex"]) .tool-lead');
   assert.equal(generic.display, 'contents', 'every other row keeps its name and words as parts of the row');
   assert.ok(compare(specificity(ROW), specificity('body:not([data-agent="Codex"]) .tool-lead')) > 0);
+});
+
+test('a row held at a low card\'s foot keeps all of itself, its button\'s part or none, as the panel\'s', () => {
+  const C = require('../../media/claude-command-cap.js');
+  /* Measures from the panel's card on pages 379 and 339 high: the row 48.7px high, its button's part 22.7px, the box's
+     lines 18px, the box 54px over the floor at the first and 82.5px at the second. */
+  const row = 48.7, button = 22.7, line = 18;
+  const tall = C.rowHold({ box: { top: 69, bottom: 136.6 }, floor: 151.5, top: 45, scroll: 0, row, button, line });
+  assert.deepEqual([tall.kept, tall.sunk, tall.covers, tall.risen, tall.sliver], [row, 0, true, '', false]);
+  assert.equal(Math.round(tall.bottom - 69), 34, 'what shows of the box, the panel\'s --in-view');
+  const low = C.rowHold({ box: { top: 92.5, bottom: 190.5 }, floor: 146.5, top: 68.5, scroll: 0, row, button, line });
+  assert.equal(low.kept, button);
+  assert.equal(Math.round(low.sunk), 26);
+  assert.deepEqual([low.covers, low.risen, Math.round(low.bottom - 92.5)], [true, '', 31]);
+  /* Scrolled to its end: the box ends 2px over where the row's top would be held, the row all up under it. */
+  const end = C.rowHold({ box: { top: -21.5, bottom: 76.5 }, floor: 146.5, top: 68.5, scroll: 114, row, button, line });
+  assert.deepEqual([end.kept, end.covers, end.risen, end.low], [button, false, 'all', true]);
+  /* Too low for its button's part with a line and a half of the box: none of it, a sliver of the box shows. */
+  const none = C.rowHold({ box: { top: 100, bottom: 200 }, floor: 120, top: 90, scroll: 0, row, button, line });
+  assert.deepEqual([none.kept, none.sunk, none.covers], [0, row, true]);
+  assert.equal(low.sliver || none.sliver, false, 'a line and a half of a shell box shows over a row that keeps any of itself');
+  /* A box under half a line high under a row that keeps itself is a sliver. */
+  const sliver = C.rowHold({ box: { top: 100, bottom: 105 }, floor: 200, top: 90, scroll: 0, row, button, line });
+  assert.deepEqual([sliver.kept, sliver.covers, sliver.sliver], [row, false, true]);
+  assert.equal(tall.low, true, 'a box the row is over');
+  assert.equal(C.rowHold({ box: { top: 0, bottom: 110 }, floor: 200, top: -10, scroll: 0, row, button, line }).low, false, 'a box six lines high ending over the row, the card at its top');
+});
+
+test('the wheel over a low card steps between its box and the card in whole lines, as the panel\'s', () => {
+  const C = require('../../media/claude-command-cap.js');
+  const line = 18;
+  const at = (y) => [((y - 100) % line + line) % line, line];
+  const base = { inBox: true, dx: 0, mode: 0, dpr: 1, line, offsetAt: at, top: 50, floor: 200, kept: 40, boxScroll: 0, boxEnd: false };
+  /* The box's lines start at 100, 118, 136 and so on. The box from 100 to 250 under a row from 160: down, the card
+     first, by at most the page what shows of the box gives (59px less half a line, in whole lines: 36px), ending at the
+     start of a line a page under the card's top (7px into its line there: 31px), the rest of the box under the row being
+     89px. */
+  const down = C.wheelStep({ ...base, up: false, dy: 100, box: { top: 100, bottom: 250 }, rowTop: 160, cardScroll: 0 });
+  assert.deepEqual(down, { card: 31, box: 0 });
+  /* With the box's end in view, a wheel of no more than that page in the box is left to the box itself. */
+  assert.equal(C.wheelStep({ ...base, up: false, dy: 30, box: { top: 100, bottom: 160 }, rowTop: 160, cardScroll: 0 }), null);
+  /* Then a larger one is held to the page, in the box, to the start of a line (3px into its line a page under the box's
+     top). */
+  assert.deepEqual(C.wheelStep({ ...base, up: false, dy: 100, box: { top: 100, bottom: 160 }, rowTop: 160, cardScroll: 0 }), { card: 0, box: 35 });
+  /* The card scrolled past the box's end while the box goes on: down takes the card back first. */
+  assert.deepEqual(C.wheelStep({ ...base, up: false, dy: 100, box: { top: 0, bottom: 100 }, rowTop: 100, cardScroll: 80 }), { card: -59, box: 0 });
+  /* Up: the box by a page to the start of a line (3px into its line a page over the box's top), and the card for what
+     the box cannot take. */
+  assert.deepEqual(C.wheelStep({ ...base, up: true, dy: -100, box: { top: 100, bottom: 160 }, rowTop: 160, cardScroll: 30, boxScroll: 10 }), { card: -27, box: -37 });
+  /* A wheel that only steps a little in the box with its end in view is the box's own. */
+  assert.equal(C.wheelStep({ ...base, up: true, dy: -20, box: { top: 100, bottom: 160 }, rowTop: 160, cardScroll: 0, boxScroll: 10 }), null);
 });

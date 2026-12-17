@@ -101,7 +101,8 @@ body:not([data-agent="Codex"]) .permission:not(.settled)[data-view-under~="480"]
    at most --risen high, up to 2px under the top of the log, rather than its room; its answers 4px under what is over
    them and kept at its foot while what is over them scrolls, reaching over its 8px padding there, which a sticky box
    in a scrolling box is held inside of; the row under a command's box stopping over them (--answers, the answers and
-   the margin over them) once the rest of the box is scrolled under it. */
+   the margin over them) once the rest of the box is scrolled under it, less what of it sinks under them (--sunk,
+   claude-command-cap.js rowHold) when the card is too low to show it all with a line and a half of the box. */
 body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises] {
   max-height: var(--risen);
 }
@@ -116,7 +117,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises
 }
 body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded)[data-rises] > .cmd-row {
   position: sticky;
-  bottom: calc(var(--answers, 0px) - 8px);
+  bottom: calc(var(--answers, 0px) - 8px - var(--sunk, 0px));
   z-index: 1;
 }
 
