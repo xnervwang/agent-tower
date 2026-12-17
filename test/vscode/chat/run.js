@@ -4701,6 +4701,9 @@ async function main() {
        once it is answered, the next request opened after one answered there, with their views, groups, focus and keys, in
        a dark and a light theme, on the stand-in claude program (lib/claude-card-states.js). */
     if (!real && step('claude-card-states')) await require('./lib/claude-card-states').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A click on the file a Read's row names on a Claude Code page: the lines it read selected, in the group Claude Code's
+       panel picks, on the stand-in claude program (lib/claude-open-read-lines.js). */
+    if (!real && step('claude-open-read-lines')) await require('./lib/claude-open-read-lines').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
