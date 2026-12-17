@@ -158,6 +158,7 @@ function fakePage() {
       get isConnected() { let n = e; while (n.parentNode) n = n.parentNode; return n === doc.root; },
       contains(k) { for (let n = k; n; n = n.parentNode) if (n === e) return true; return false; },
       getBoundingClientRect: () => e.rect || { left: 0, right: 0, top: 0, bottom: 0 },
+      getClientRects: () => (e.gone ? [] : [e.getBoundingClientRect()]),
       offsetHeight: 0, scrollHeight: 0, clientHeight: 0,
       matches: (s) => s === '[data-command-takes~="top"]' && /\btop\b/.test(e.dataset.commandTakes || ''),
     };

@@ -559,6 +559,13 @@ const shareWindow = (s, turn) => {
   const own = d && d.window > 0 ? (d.modelWindow === undefined ? d.window : d.modelWindow) : 0;
   return own > 0 ? own : turn.contextWindow;
 };
+/* The window a row's share is of while its turn runs: shareWindow's, but not the model list's alone, which in a Claude
+   Code conversation says 200,000 for a model it knows no window of (reportedFirst, the turn's `windowGuessed`). Until
+   the agent reports one, a call waits for it (callShares), as Claude Code Plus writes no share without a window. */
+const callWindow = (s, turn) => {
+  const w = shareWindow(s, turn);
+  return turn.windowGuessed && w === turn.contextWindow ? 0 : w;
+};
 
 /* OpenCode's replay of a saved turn has no times and no usage, so a duration under a second and a context share
    without usage are left out; they would show as 0s and ctx 0%. A Codex turn that took any time at all says it, 0s
@@ -642,7 +649,7 @@ function callFigures(s) {
   const own = s.engine !== 'claude' || turn.contextUsed != null;
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const facts = {
-    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, shareWindow(s, turn)), costUsd: s.costKnown && own ? s.costUsd : null,
+    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, callWindow(s, turn)), costUsd: s.costKnown && own ? s.costUsd : null,
     model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true,
   };
   const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
@@ -698,10 +705,10 @@ function figuresPatch(s, id, figures) {
    (rowFigures), with their shares of it once it is known. */
 function callShares(s) {
   const turn = s.turn;
-  if (!turn || !turn.unwindowed || !(turn.contextWindow > 0)) return s;
+  if (!turn || !turn.unwindowed || !(turn.contextWindow > 0) || !(callWindow(s, turn) > 0)) return s;
   for (const it of s.items) {
     if (!it || it.turn !== turn.id || !it.callFacts || !['tool', 'text', 'reasoning'].includes(it.kind)) continue;
-    const text = figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, shareWindow(s, turn)) }, s.engine);
+    const text = figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, callWindow(s, turn)) }, s.engine);
     s = replace(s, it.id, it.kind === 'tool' ? { callFigures: text, callFacts: null } : { rowModel: text, callFacts: null });
   }
   return { ...s, turn: { ...s.turn, unwindowed: false } };
@@ -1044,6 +1051,7 @@ function startTurn(s, id, at, effort) {
       effort: typeof effort === 'string' ? effort : '',
       modelId: model ? model.id : '',
       contextWindow: model ? model.contextWindow || 0 : 0,
+      windowGuessed: !!model && model.contextWindow > 0 && !model.windowFromUsage && reportedFirst(s),
       tools: {},
       others: [],
       costUsd: 0,
@@ -1062,9 +1070,12 @@ function ensureTurn(s, at) {
 /* The turn a request (a permission, a question, a dialog) belongs to: the one in progress, which it starts when none
    has. A Claude Code request that comes while no turn runs, as one before the conversation's first message or a
    background subagent's once its turn is over, starts none: the Claude Code panel keeps its requests out of its
-   messages and is not busy while one waits on its own (runs()). Its item has no turn. */
-function askTurn(s, at) {
-  return s.engine === 'claude' && !s.turn ? s : ensureTurn(s, at);
+   messages and is not busy while one waits on its own (runs()). Its item has no turn. So does a request a sub-agent
+   sends (`ev.subagent`, a Codex sub-agent's once the turn that started it is over): the sub-agent's own turn asks, and
+   no turn of the conversation's starts or ends for it, as on Codex's page, where the latest turn stays the one that
+   started the sub-agent and the conversation runs nothing. */
+function askTurn(s, at, ev) {
+  return !s.turn && (s.engine === 'claude' || subagentOf(ev)) ? s : ensureTurn(s, at);
 }
 
 /* Whether conversation `s` runs: a turn, or a message on its way to a Claude Code program, which counts from the
@@ -1121,6 +1132,12 @@ function hookWentOn(s, at) {
    between tool calls, 'final_answer' for the answer; '' when the agent does not say. */
 const PHASES = new Set(['commentary', 'partial_answer', 'final_answer']);
 const phaseOf = (ev) => (PHASES.has(ev.phase) ? ev.phase : '');
+
+/* Whether the user answered Deny on the permission request the call asked (an OpenCode call's card). */
+function deniedOnCard(s, callId) {
+  const asked = lastItem(s, (it) => it.kind === 'permission' && it.toolItem === callId);
+  return !!asked && asked.decision === 'deny';
+}
 
 /* Clears `permissionItem` on the call that asked, if it still names this request. */
 function unwait(s, permissionId) {
@@ -1197,11 +1214,10 @@ function endTurn(s, ev, at) {
     const item = s.items[indexOf(otherId)];
     if (item && item.state === 'running') s = replace(s, otherId, { state: stopped ? 'aborted' : 'done', doneAt: at });
   }
-  /* A request of a Claude Code subagent's outlives the turn: the subagent runs on in the background, and Claude Code
-     waits for the answer whatever the order it sends the request and the turn's end in. */
+  /* A request of a sub-agent's that outlives the turn (outlivesTurn) waits on. */
   const kept = {};
   for (const [requestId, itemId] of Object.entries(s.pending)) {
-    if (s.engine === 'claude' && subagentAsk(s.items[indexOf(itemId)])) { kept[requestId] = itemId; continue; }
+    if (outlivesTurn(s, s.items[indexOf(itemId)])) { kept[requestId] = itemId; continue; }
     s = replace(unwait(s, itemId), itemId, { decision: 'cancelled' });
   }
   s = { ...s, pending: kept };
@@ -1385,6 +1401,16 @@ function childAsking(s, toolId) {
    not hold (`forCall`), a subagent's whose step has not come yet. */
 function subagentAsk(it) {
   return !!it && (it.kind === 'permission' || it.kind === 'question') && !!(it.subagent || it.forCall);
+}
+
+/* Whether request item `it` of conversation `s` outlives the turn it came in, as src/agent-host/journal.js
+   requestOutlivesTurn has it for the host: a Claude Code subagent's, which runs on in the background, and Claude Code
+   waits for the answer whatever the order it sends the request and the turn's end in; and a Codex sub-agent's, which
+   belongs to the sub-agent's own thread and turn, as on Codex's page, so the end of the parent's turn leaves it open.
+   An OpenCode subagent's ends with the turn: its engine cancels it then (chat/src/opencode/index.js finish). */
+function outlivesTurn(s, it) {
+  if (s.engine === 'claude') return subagentAsk(it);
+  return s.engine === 'codex' && subagentAsk(it) && !!it.subagent;
 }
 
 function toolItemOf(s, toolId) {
@@ -2436,6 +2462,9 @@ function reduce(s, ev, now) {
         const found = s.items[indexOf(itemId)];
         if (s.engine === 'codex' && found && found.todos && typeof ev.content === 'string' && ev.content.trim()) patch.explanation = clip(ev.content.trim(), 4000);
         if (s.engine === 'claude' && !ev.isError) s = taskCreated(s, found, ev.content);
+        /* An OpenCode call the user denied on its card ends failed, in OpenCode's own words; it is marked declined, as
+           Claude Code says of a call the user declined, so that its row says Declined rather than Failed. */
+        if (s.engine === 'opencode' && patch.state === 'error' && !patch.outcome && deniedOnCard(s, itemId)) patch.outcome = 'declined';
         s = replace(s, itemId, patch);
         const asked = s.items[indexOf(itemId)].questionItem;
         if (asked) s = replace(s, asked, { doneAt: at });
@@ -2447,7 +2476,7 @@ function reduce(s, ev, now) {
     }
 
     case 'permission': {
-      s = askTurn(s, at);
+      s = askTurn(s, at, ev);
       const req = ev.request || {};
       const { diff, ...rest } = req;
       const named = typeof ev.toolId === 'string' && ev.toolId ? toolItemOf(s, ev.toolId) : null;
@@ -2495,7 +2524,7 @@ function reduce(s, ev, now) {
     }
 
     case 'question': {
-      s = askTurn(s, at);
+      s = askTurn(s, at, ev);
       let callId = typeof ev.toolId === 'string' && ev.toolId ? toolItemOf(s, ev.toolId) : null;
       const settled = ev.settled === 'accept' ? 'answered' : ev.settled === 'decline' || ev.settled === 'cancel' ? 'dismissed' : null;
       if (!callId && s.turn && asksAlone(s, ev)) {
@@ -2652,7 +2681,12 @@ function reduce(s, ev, now) {
       const choice = typeof ev.choice === 'string' && ev.choice ? { choice: ev.choice } : {};
       /* A plan the user kept planning on that brought the conversation back to plan mode (Claude Code). */
       const back = ev.backToPlan === true ? { backToPlan: true } : {};
-      return settle({ ...replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice, ...back }), pending });
+      let next = replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice, ...back });
+      /* An OpenCode call whose failure came before the user's Deny was settled is marked declined then. */
+      const asked = next.items[indexOf(itemId)];
+      const call = s.engine === 'opencode' && ev.decision === 'deny' && asked && asked.toolItem ? next.items[indexOf(asked.toolItem)] : null;
+      if (call && call.kind === 'tool' && call.state === 'error' && !call.outcome) next = replace(next, call.id, { outcome: 'declined' });
+      return settle({ ...next, pending });
     }
 
     case 'other':
@@ -2692,6 +2726,7 @@ function reduce(s, ev, now) {
           turn: {
             ...s.turn,
             contextWindow: win || s.turn.contextWindow,
+            ...(win ? { windowGuessed: false } : {}),
             contextUsed: used,
             costUsd: s.turn.costUsd + (cost || 0),
             costKnown: s.turn.costKnown || cost != null,
@@ -2793,7 +2828,8 @@ function reduce(s, ev, now) {
       const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: kept || m.contextWindow || 0, ...(kept ? { windowFromUsage: true } : {}) };
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
-        ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;
+        ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow,
+          windowGuessed: kept ? false : model.contextWindow > 0 ? reportedFirst(s) : !!s.turn.windowGuessed } : s.turn;
       /* The account stays with the model: the same model with or without its window's mark is one model, as a Claude Code
          conversation names it with the mark while a turn runs and without it between turns. One the agent gave for the
          model now picked (`modelId`, after its switch) stays too, should it come before the pick does. */

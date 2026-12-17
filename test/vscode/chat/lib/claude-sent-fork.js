@@ -8,7 +8,8 @@
  * the stand-in claude program (profile t1-menu-picks, writing its transcript as Claude Code does), in Dark Modern and
  * Light Modern (media/chat.js userWords and the slash menu's pick, media/page-extras.js, claude-sent-command.css):
  *   the name   the message "/init" sent from the menu starts with its name in the command font: the editor's font at
- *              weight 600, nine tenths of the chat font, with 2px after it, the message's other words as before
+ *              weight 600, nine tenths of the chat font, with 2px after it, the message's other words as before; the
+ *              message marks one name, not a second one drawn over the first
  *   /fork      Enter on the lit /fork row forks the whole conversation at once: the box is left empty, not holding
  *              "/fork ", and the copy opens in a tab of its own
  * Each size within half a pixel. The channel setting, the theme and the tabs are put back as they were.
@@ -34,7 +35,8 @@ function readName() {
   if (!name) return { found: false, exp, words: user ? user.textContent : '' };
   const c = getComputedStyle(name);
   const body = getComputedStyle(name.parentElement);
-  return { found: true, exp, words: name.textContent, command: name.dataset.commandName, size: parseFloat(c.fontSize), family: c.fontFamily, weight: c.fontWeight,
+  return { found: true, exp, words: name.textContent, command: name.dataset.commandName, names: user.querySelectorAll('[data-command-name]').length,
+    size: parseFloat(c.fontSize), family: c.fontFamily, weight: c.fontWeight,
     after: parseFloat(c.marginInlineEnd), bodySize: parseFloat(body.fontSize), chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13 };
 }
 
@@ -72,7 +74,7 @@ async function run(t) {
       await theme(idOf);
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
       const n = await until(async () => { const x = await f.evaluate(readName); return x.found ? x : null; }, 10000, 200) || await f.evaluate(readName);
-      if (!check(n.found && n.words === '/init' && n.command === 'init', `the message "/init" starts with its name in a span of its own (${name})`, n)) continue;
+      if (!check(n.found && n.words === '/init' && n.command === 'init' && n.names === 1, `the message "/init" starts with its name in a span of its own, drawn once (${name})`, n)) continue;
       check(n.weight === '600' && n.family === n.exp.family && near(n.size, n.exp.size) && near(n.size, n.chat * 0.9) && near(n.after, 2),
         `the name is in the panel's command font: the editor's font at 600, ${n.exp.size}px (nine tenths of the chat font ${n.chat}px), 2px after it (${name})`, n);
       check(n.bodySize > n.size + 0.5, `the message's other words keep the message's size, larger than the name (${name})`, { name: n.size, message: n.bodySize });

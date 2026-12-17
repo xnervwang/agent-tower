@@ -1,0 +1,76 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The box over the log of a Claude Code page once the claude program quits while a turn runs, for
+ * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-exit-help.js): as the Claude Code
+ * panel's new look draws it, "Claude Code stopped unexpectedly.", "Send a message to continue this session.",
+ * Details · SIGKILL, and under them Show logs and Troubleshooting 10px apart, Troubleshooting a link to Claude Code's troubleshooting
+ * page that a click asks VS Code to open (its prompt for an outside website, which is then cancelled). The tab is put
+ * back.
+ */
+const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
+
+const HELP = 'https://code.claude.com/docs/en/vs-code#troubleshooting';
+
+/* The box as the page draws it, or null while it is hidden. */
+function readBox() {
+  const b = document.getElementById('exitBox');
+  if (!b || b.hidden) return null;
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const help = b.querySelector('.exit-help');
+  return { title: text(b.querySelector('.exit-title')), next: text(b.querySelector('.exit-next')), fold: text(b.querySelector('.exit-fold')),
+    acts: text(b.querySelector('.exit-acts')), logs: text(b.querySelector('.exit-logs')), help: help ? { words: text(help), href: help.getAttribute('href') } : null,
+    gap: help ? Math.round(help.getBoundingClientRect().left - b.querySelector('.exit-logs').getBoundingClientRect().right) : null,
+    row: help ? Math.abs(help.getBoundingClientRect().top - b.querySelector('.exit-logs').getBoundingClientRect().top) < 2 : false,
+    sizes: { title: parseFloat(getComputedStyle(b.querySelector('.exit-title')).fontSize), logs: parseFloat(getComputedStyle(b.querySelector('.exit-logs')).fontSize),
+      help: help ? parseFloat(getComputedStyle(help).fontSize) : 0 },
+    status: document.body.dataset.status || '' };
+}
+
+/* The words of VS Code's dialog, when one is open. */
+const dialogWords = () => {
+  const d = document.querySelector('.monaco-dialog-box');
+  return d ? d.textContent.replace(/\s+/g, ' ').trim() : null;
+};
+
+/* t: { page, call, check, shot, until, folder, root } */
+async function run(t) {
+  const { page, check, shot, until } = t;
+  const c = await common.open(t, 'exit-help');
+  if (!c) return;
+  try {
+    await c.send('[turn:claude-exit-help] Write a little, then quit.');
+    const box = await until(async () => { const b = await c.f.evaluate(readBox).catch(() => null); return b && b.status === 'idle' ? b : null; }, 30000, 200);
+    check(!!box && box.title === 'Claude Code stopped unexpectedly.' && box.next === 'Send a message to continue this session.' && box.fold === 'Details · SIGKILL',
+      'the claude program killed in its turn: a box over the log says Claude Code stopped unexpectedly, naming the signal', box);
+    check(!!box && box.logs === 'Show logs' && !!box.help && box.help.words === 'Troubleshooting' && box.help.href === HELP && box.acts === 'Show logsTroubleshooting'
+      && box.row && box.gap >= 9 && box.gap <= 11,
+      'under it Show logs and, 10px after it on its line, Troubleshooting, a link to Claude Code\'s troubleshooting page, as the Claude Code panel\'s new look has them', box);
+    check(!!box && box.sizes.help === box.sizes.logs && Math.abs(box.sizes.logs - box.sizes.title * 0.85) < 0.6,
+      'the two links in one size, the box\'s small size, not made smaller again', box && box.sizes);
+    if (box) {
+      await pointerAway(page, c.f, until);
+      await shot('claude-exit-help-01-box', { features: ['claude-exit-help'], part: common.EDITOR, settle: 0,
+        expect: 'A Claude Code chat tab with a box over the log, a thin red border on a dark red ground: a red error mark, "Claude Code stopped unexpectedly." and under it "Send a message to continue this session.", then "Details · SIGKILL" with an arrow, then on one line an underlined "Show logs" and, a short gap after it with no dot between, an underlined "Troubleshooting"; × at its top right.' });
+      await c.f.click('#exitBox .exit-help');
+      const asked = await until(async () => { const w = await page.evaluate(dialogWords).catch(() => null); return w && w.includes('code.claude.com') ? w : null; }, 8000, 200);
+      check(!!asked, 'a click on Troubleshooting asks VS Code to open Claude Code\'s troubleshooting page', asked || await page.evaluate(dialogWords).catch(() => null));
+      if (asked) {
+        await page.keyboard.press('Escape');
+        await until(async () => ((await page.evaluate(dialogWords).catch(() => null)) ? null : true), 3000, 200);
+      }
+      const still = await c.f.evaluate(readBox).catch(() => null);
+      check(!!still, 'and the box stays', still);
+    }
+    const s = await c.state().catch(() => null);
+    common.drewCleanly(check, s, 'the box of a program that quit');
+  } finally {
+    await c.close();
+  }
+}
+
+module.exports = { run };

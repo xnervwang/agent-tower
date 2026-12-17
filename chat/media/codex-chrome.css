@@ -492,6 +492,13 @@ body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
 .cx-where-btn:hover, .cx-where-btn[aria-expanded="true"] {
   background: var(--pill);
 }
+/* On a page no wider than 440px, where Codex's composer gives up the words of its lesser controls, Work locally shows
+   its icon alone; its hover and the name a screen reader gives it stay the same. */
+@media (max-width: 440px) {
+  .cx-where-btn > span:not(.codicon) {
+    display: none;
+  }
+}
 
 /* The approval mode's button, where the Claude Code panel has its mode and drawn as its mode is (chat.css .mode-pick):
    the mode's icon, then its name where the row is wider than 440px and has room for it whole (below), no fill but
@@ -1407,6 +1414,19 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
    page lists them under its header's history button. */
 body.cx-chrome #tools #historyBtn {
   display: none;
+}
+/* The agent map's pill ("goal paused", "1 timer") goes on a line of its own under the row, at its right end, as Codex
+   Plus puts it on the line it adds under Codex's composer footer: the row keeps the room it has without the pill, so
+   nothing in it is cut short, wraps or runs past the box because of it. */
+body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo)) {
+  position: relative;
+  padding-bottom: 27px;
+}
+body.cx-chrome #tools > #background:not([hidden]):not(.solo) {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  max-width: calc(100% - 14px);
 }
 /* The stop button a first Esc armed shows "Esc" in place of its mark until a second press stops the turn, as Codex's
    does (codex-chrome.js escapeStep). */

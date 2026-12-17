@@ -19,6 +19,7 @@
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-less');
+const { pointerAway } = require('./pointer-away');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -103,7 +104,7 @@ async function run(t) {
       if (!p) return false;
       const o = await (await c.f.frameElement()).boundingBox();
       await page.mouse.click(o.x + p.x, o.y + p.y);
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       return true;
     };
     /* The foot of `key` as the accessibility tree has it, or null with a Playwright that cannot read it. */
@@ -162,7 +163,7 @@ async function run(t) {
       check(lessNow(cat) && cat.lines.length === 3 && cat.lines.every((l) => l === 'out-line out-wraps') && !!cat.open && cat.focus
         && cat.more.color === cat.want.quiet && cat.more.after === UP && cat.more.deco === 'none',
       `${tag}: Show more under the listing shows its three lines whole, then Show less with the focus and Open in editor`, cat);
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const look = { features: ['claude-out-less'], part: common.EDITOR,
         expect: hc
           ? `A Claude Code conversation in Default High Contrast, black with white text, its page about ${WIDTH} pixels wide on the left. In view, the box of "cat short.txt": its three lines whole, the long one wrapping, and under them "Show less" with a small arrow pointing up, the words underlined and the arrow not, and "Open in editor" underlined in white at the right. Not: "Show more" under that box, an underline under the arrow, a line ending in "…".`

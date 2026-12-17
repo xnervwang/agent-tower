@@ -346,6 +346,7 @@ const NEEDS = {
   'claude-row-carets': [],
   'claude-forced-box-ring': [],
   'claude-card-folder-climbs': [],
+  'claude-exit-help': [],
   'claude-card-gap': [],
   'claude-ask-first-state': [],
   'claude-start-scroll': [],
@@ -409,6 +410,10 @@ const NEEDS = {
   'claude-ask-over-keys': [],
   'claude-user-marks': [],
   'claude-ended-subagents': [],
+  'claude-monitor-started': [],
+  'cx-goalpill': [],
+  'cx-bgstop': [],
+  'claude-switch-cut': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

@@ -109,15 +109,15 @@ async function run(t) {
     const logs = b.querySelector('.exit-logs');
     return { title: b.querySelector('.exit-title').textContent, next: b.querySelector('.exit-next').textContent, fold: b.querySelector('.exit-fold').textContent.trim(),
       detail: b.querySelector('.exit-detail').hidden ? null : b.querySelector('.exit-detail').textContent, logs: !!logs && !logs.hidden && logs.textContent,
-      close: !!b.querySelector('.exit-close'), overLog: b.nextElementSibling === document.getElementById('middle'), border: getComputedStyle(b).borderTopColor,
+      help: !!b.querySelector('.exit-help'), close: !!b.querySelector('.exit-close'), overLog: b.nextElementSibling === document.getElementById('middle'), border: getComputedStyle(b).borderTopColor,
       boxTop: Math.round(b.getBoundingClientRect().bottom), logTop: Math.round(document.getElementById('log').getBoundingClientRect().top) };
   });
   const before = await chat.evaluate(() => document.querySelectorAll('#log .notice.level-error').length);
   await send('Write a little, then quit.');
   const quit = await until(async () => { const b = await box(); return b && (await chat.evaluate(() => document.body.dataset.status === 'idle')) ? b : null; }, 20000, 100);
   check(!!quit && quit.title === 'OpenCode stopped unexpectedly.' && quit.next === 'Send a message to continue this session.' && quit.fold === 'Details · SIGKILL'
-    && quit.logs === 'Show logs' && quit.close && quit.overLog && quit.boxTop <= quit.logTop + 1 && reddish(quit.border),
-  'a program that quit while its turn ran is a red box over the log, naming the signal, with Show logs and ×', quit);
+    && quit.logs === 'Show logs' && !quit.help && quit.close && quit.overLog && quit.boxTop <= quit.logTop + 1 && reddish(quit.border),
+  'a program that quit while its turn ran is a red box over the log, naming the signal, with Show logs (no Troubleshooting, which is Claude Code\'s page) and ×', quit);
   const notices = await chat.evaluate(() => document.querySelectorAll('#log .notice.level-error').length);
   check(notices === before, 'and no error in the log', { before, notices });
   check(!(await figuresShown()) && !(await chat.evaluate(() => { const r = [...document.querySelectorAll('#log .msg.reply')].pop(); return !!r && !!r.querySelector('.figures'); })),

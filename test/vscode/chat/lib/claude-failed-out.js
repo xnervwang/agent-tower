@@ -35,6 +35,7 @@ const cx = require('./cx-timeline-rows');
 const { INK } = require('./claude-error-ink');
 const { FAILED } = require('../helper/stand-in-turns/claude-failed-out');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
+const { pointerAway } = require('./pointer-away');
 
 /* The chat's page this wide, as the panel's page in a window 1100 pixels wide with the side bar beside it. */
 const WIDTH = 742;
@@ -198,7 +199,7 @@ async function run(t) {
         const row = [...document.querySelectorAll('#log .tool')].find((r) => (r.querySelector('.tool-in pre') || {}).textContent === cmd);
         if (row) row.scrollIntoView({ block: 'start' });
       }, call('rows').command);
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const look = kind === 'dark' ? 'a dark page' : kind === 'light' ? 'a white page' : 'a black page with its bright edges';
       const take = { dark: (o) => shot('claude-failed-out-01-dark', o), light: (o) => shot('claude-failed-out-03-light', o), hc: (o) => shot('claude-failed-out-04-high-contrast', o) }[kind];
       await take({ ...opts,
@@ -235,7 +236,7 @@ async function run(t) {
       check(b.lines[4].red.length === 1 && same(b.lines[4].red[0].color, v.want), 'Show more: the line that opens with "error:" is still in the error ink', b.lines[4].red);
       check(!b.more, 'Show more: the button is gone once the whole output shows', b.more);
     }
-    await page.mouse.move(2, 450);
+    await pointerAway(page, c.f, until);
     await shot('claude-failed-out-05-shown', { features: ['claude-failed-out'], part: common.EDITOR,
       expect: 'The Default High Contrast conversation after Show more under the five long lines: each of them whole, wrapping onto all the rows it needs (seven each), none ending in "…", the last one in red; no Show more under the box. Not: a line cut short, the wrapped rows starting at the box\'s left edge.' });
   } finally {
@@ -330,7 +331,7 @@ async function pages(t) {
             check(!!x && x.classes.includes(cls) && x.rows >= 2 && x.drawn === 0 && x.outs.every((o) => o.kids === 0),
               `${p.agent}, ${name}: the page keeps its own box, the output's text as one run, nothing in the error ink`, x);
             if (kind === 'dark') {
-              await page.mouse.move(2, 450);
+              await pointerAway(page, chat, until);
               await shot('claude-failed-out-07-codex', { features: ['claude-failed-out'], part: common.EDITOR,
                 expect: `A Codex conversation in Dark 2026, its page about ${WIDTH} pixels wide, with the two failed commands as Codex's own page draws them; any output shown is plain text in the text colour. Not: any of it in red, lines cut short with "…", "Show more" under a box.` });
             }
@@ -358,7 +359,7 @@ async function pages(t) {
           }
           if (kind === 'dark') {
             await chat.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = 0; }).catch(() => {});
-            await page.mouse.move(2, 450);
+            await pointerAway(page, chat, until);
             await shot('claude-failed-out-06-opencode', { features: ['claude-failed-out'], part: common.EDITOR,
               expect: `An OpenCode conversation in Dark 2026, its page about ${WIDTH} pixels wide. The row "bash List a missing path" with its exit code at the right: its box has "ls: cannot access missing-dir: " and then "No such file or directory" in red. Under it "bash Run the fail-rows script": "step one…" on six rows, "step two…" and "step three…" on four, "step four…" on two, "error: the build stopped…" on four rows in red, each ending in "…", "Show more" and "Open in editor" under them. Not: an "Exit code: 1" line in the box, the lines wrapping whole, red outside those words.` });
           }

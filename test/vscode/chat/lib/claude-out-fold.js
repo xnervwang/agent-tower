@@ -253,7 +253,7 @@ async function run(t) {
       'Show less is first in the box, its words not among the output\'s, in the quiet ink', open.less && { ...open.less, quiet: open.quiet });
     check(!!open.less && near(open.less.top, open.less.lineTop - 3) && near(open.less.right, open.less.linesRight + 6),
       'Show less reaches 3px over the first line and 6px past the lines\' right', open.less);
-    await page.mouse.move(2, 450);
+    await pointerAway(page, c.f, until);
     await shot('claude-output-controls-01-whole', { features: ['claude-output-controls'], part: common.EDITOR,
       expect: 'A Dark Modern conversation: the row "Bash Print twelve.txt" and its box, "$ cat twelve.txt" then all twelve lines "row 1 of 12 prints a few words" to "row 12 of 12 prints a few words", the box as tall as they are with no scroll bar, and at the right of the first line "Show less" with a small up arrow, in grey. Under the box only "Open in editor". Not: "7 more lines", a scroll bar in the box, the box cut short.' });
     await c.f.hover(`${LISTING} .tool-out pre > .out-less[data-out-whole]`);

@@ -335,7 +335,8 @@ test('the note over the box and its button are the panel\'s notes on the card', 
 
 test('the page lays out the card\'s lines once its folder line is drawn and before the box is held', () => {
   const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
-  const file = src.indexOf('        paintFileCard(entry, file);');
+  /* An OpenCode page draws its own file line there instead (paintOcFileLine), so the call may follow an else. */
+  const file = src.search(/\n {8}(?:else )?paintFileCard\(entry, file\);/);
   const call = src.indexOf("if (RC && window.ClaudeBoxCap) window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: () => { const text = window.ClaudeBoxCap.proposedText(call && call.item ? call.item.input : null); return text ? () => api.postMessage({ type: 'openProposedChange', text }) : null; } });");
   const hold = src.indexOf("if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);");
   assert.ok(file > 0 && call > file && hold > call, 'after the folder line and its note, before the box is held');

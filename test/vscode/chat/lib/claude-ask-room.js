@@ -16,6 +16,9 @@
  *   R3  in Light Modern the same, the box at its end: its top hairline in the quiet ink
  *   R4  in a window 600px high the card is under the steps 600, 480 and 400 of its view and its sums follow them
  *   R5  answered, the card goes back to the log with no row, no view and no marks
+ * While it holds the card the page's body is marked (cc-ask-held) and the page itself does not scroll, so that the
+ * window shrinking to 600px shows no scroll bar of the page's own for a frame and the page logs no error; answered, the
+ * mark goes.
  * Each scroll, click or resize is followed by waiting for what it changes; the theme, the window's size and the channel
  * setting are put back as they were.
  */
@@ -147,6 +150,10 @@ async function run(t) {
     await until(async () => SP.near(await page.evaluate(() => window.innerHeight), 600, PX, 1) || null, 5000, 100);
     const low = await when((x) => x.under.includes(600) && near(x.view, x.viewFor));
     if (check(!!low, 'in a window 600px high the card is under the steps of its view below 600', low || await now())) sums(low, 'a window 600px high');
+    const still = await c.f.evaluate(() => ({ held: document.body.classList.contains('cc-ask-held'), overflow: getComputedStyle(document.body).overflow,
+      scrolled: document.scrollingElement ? document.scrollingElement.scrollTop : 0, bar: document.scrollingElement ? document.scrollingElement.clientWidth === innerWidth : true }));
+    check(still.held && still.overflow === 'hidden' && still.scrolled === 0 && still.bar,
+      'while it holds the card the page itself does not scroll: no scroll bar of its own as the window shrinks', still);
     await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) });
     await until(async () => SP.near(await page.evaluate(() => window.innerHeight), sized[1], PX, 1) || null, 5000, 100);
     sized = null;
@@ -160,6 +167,8 @@ async function run(t) {
     const ended = await c.ended(ASK.done);
     const left = await c.f.evaluate(() => { const card = document.querySelector('.question.cc-ask.settled'); return card && { row: !!card.querySelector('.q-more-options'), view: card.style.getPropertyValue('--view'), under: card.getAttribute('data-view-under'), marks: card.querySelector('.q-form').className }; });
     check(!!ended && !!left && !left.row && !left.view && left.under === null && !/q-more-/.test(left.marks), 'answered, the card goes back to the log with no row, view or marks of the room', left);
+    const free = await c.f.evaluate(() => ({ held: document.body.classList.contains('cc-ask-held'), overflow: getComputedStyle(document.body).overflow }));
+    check(!free.held && free.overflow !== 'hidden', 'and the page no longer holds a card', free);
     common.drewCleanly(check, ended, 'the question card\'s room');
   } finally {
     if (sized) await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) }).catch(() => {});

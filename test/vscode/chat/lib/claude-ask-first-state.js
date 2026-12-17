@@ -10,11 +10,14 @@
  *   Dark Modern    the card says under its command what the call says it does, in the quiet ink the card's other
  *                  quiet words take; the conversation does not run: the message box says "Ask Claude" with the send
  *                  button and no stop button, and no working line shows; the status bar says the conversation needs
- *                  the user; the empty page, its mark and its words, stays over the card and ends at the card's top
+ *                  the user; the empty page, its mark and its words, stays over the card and ends at the card's top;
+ *                  the pixel figure on the card's top edge (media/claude-perch.js) is the card's, not a row: right
+ *                  before it, hidden from a screen reader, taking no pointer, as the panel's figure is outside its
+ *                  list of messages
  *   Light Modern   the same
  *   No             in the frame the card is answered, the card staying in the log as a row, the auto mode line and the
- *                  empty page go, though the program writes nothing and no other row comes; the conversation still
- *                  does not run, and the status bar no longer says it needs the user
+ *                  empty page and the card's figure go, though the program writes nothing and no other row comes; the
+ *                  conversation still does not run, and the status bar no longer says it needs the user
  * Every length within half a pixel, colours as the page works out its own. The line's closed state an earlier step kept
  * is cleared first and put back after; the channel setting and the theme are put back.
  */
@@ -32,6 +35,13 @@ const PROFILE = 't2-cards-auto';
    to; the message box and its buttons, the working line, the auto mode line; the empty page and its parts. */
 function readState() {
   const r = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, height: b.height }; };
+  /* The pixel figure on the open card's top edge (media/claude-perch.js), which is the card's and no row of its own. */
+  const perchOf = (c) => {
+    const p = document.querySelector('#log > .cc-perch');
+    if (!p) return null;
+    return { before: !!c && c.previousElementSibling === p, hidden: p.getAttribute('aria-hidden') === 'true', pointer: getComputedStyle(p).pointerEvents,
+      off: p.dataset.off || '', cut: p.querySelector('.cc-perch-stage') ? p.querySelector('.cc-perch-stage').hasAttribute('data-cut') : null };
+  };
   const card = [...document.querySelectorAll('#log .permission')].find((c) => !c.hidden) || null;
   const open = card && !card.classList.contains('settled') ? card : null;
   const desc = open ? open.querySelector(':scope > .perm-desc') : null;
@@ -47,7 +57,8 @@ function readState() {
   const status = document.getElementById('status');
   const line = document.querySelector('#composer > .cl-mode-line');
   return {
-    rows: [...document.getElementById('log').children].filter((e) => e.id !== 'status' && e.id !== 'queued' && !e.hidden).map((e) => e.className),
+    rows: [...document.getElementById('log').children].filter((e) => e.id !== 'status' && e.id !== 'queued' && !e.hidden && !e.classList.contains('cc-perch')).map((e) => e.className),
+    perch: perchOf(open),
     card: r(open), box: open ? r(open.querySelector(':scope > .perm-what.mono')) : null,
     desc: desc ? { text: desc.textContent, shown: !desc.hidden && desc.getClientRects().length > 0, top: desc.getBoundingClientRect().top, color: getComputedStyle(desc).color, quiet } : null,
     placeholder: document.getElementById('input').placeholder,
@@ -71,7 +82,8 @@ function denyAndRead() {
       watch.disconnect();
       requestAnimationFrame(() => {
         const line = document.querySelector('#composer > .cl-mode-line');
-        resolve({ rows: [...document.getElementById('log').children].filter((e) => e.id !== 'status' && e.id !== 'queued' && !e.hidden).map((e) => e.className),
+        resolve({ rows: [...document.getElementById('log').children].filter((e) => e.id !== 'status' && e.id !== 'queued' && !e.hidden && !e.classList.contains('cc-perch')).map((e) => e.className),
+          perch: !!document.querySelector('#log > .cc-perch'),
           line: !!line && line.getClientRects().length > 0, welcome: document.getElementById('welcome').className });
       });
     });
@@ -115,6 +127,11 @@ async function run(t) {
     const first = await T2.open(t, { channel: `${CHANNEL} (clear)`, profile: PROFILE });
     if (!first) return;
     await first.f.evaluate((keys) => { for (const k of keys) localStorage.removeItem(k); }, Object.values(PM.KEYS));
+    /* A new conversation starts in the mode used last (chat/src/host/claude-settings.js), which an earlier step may have
+       left other than Auto: the first page picks Auto, as the user would, and the program on it takes it. */
+    await first.f.selectOption('#mode', 'auto');
+    const picked = await until(() => first.f.evaluate(() => (document.getElementById('mode').value === 'auto' && !!document.querySelector('#composer > .cl-mode-line')) || null), 15000, 100);
+    check(!!picked, 'Auto picked on the first page, its line shows, for the conversation the step opens to start in it', await first.f.evaluate(() => document.getElementById('mode').value));
     await first.close();
 
     await theme('Default Dark Modern');
@@ -129,6 +146,8 @@ async function run(t) {
     const ready = (x) => askAlone(x) && !!x.desc && x.desc.shown && x.line && overCard(x);
     const x = await until(async () => { const y = await f.evaluate(readState); return y.dark && ready(y) ? y : null; }, 30000, 300) || await f.evaluate(readState);
     if (!check(askAlone(x), 'before any message the program asks to run its Bash command, its card alone in the log', x.rows)) return;
+    check(!x.perch || (x.perch.before && x.perch.hidden && x.perch.pointer === 'none'),
+      'the figure on the card\'s top edge, if drawn, stands right before the card, hidden from a screen reader and taking no pointer, as the panel\'s', x.perch);
     check(!!x.desc && x.desc.shown && x.desc.text === ASK.input.description && !!x.box && x.desc.top >= x.box.bottom - 0.5,
       `under the command's box the card says what the call says it does: "${ASK.input.description}"`, { desc: x.desc, box: x.box });
     check(!!x.desc && !!x.desc.quiet && x.desc.color === x.desc.quiet, 'in the card\'s quiet ink, as the theme works it out', x.desc);
@@ -150,8 +169,8 @@ async function run(t) {
 
     /* No: the helper keeps the answer from the program, which writes nothing, so no row comes after it. */
     const at = await f.evaluate(denyAndRead);
-    check(!!at && at.rows.length === 1 && /\bsettled\b/.test(at.rows[0]) && !at.line && /\blog-has-rows\b/.test(at.welcome),
-      'in the frame the card is answered, the card staying as a row, the auto mode line and the empty page go, with no other row', at);
+    check(!!at && at.rows.length === 1 && /\bsettled\b/.test(at.rows[0]) && !at.perch && !at.line && /\blog-has-rows\b/.test(at.welcome),
+      'in the frame the card is answered, the card staying as a row, its figure, the auto mode line and the empty page go, with no other row', at);
     const answered = await until(() => {
       let text = '';
       try { text = require('fs').readFileSync(asks, 'utf8'); } catch (_) { return null; }

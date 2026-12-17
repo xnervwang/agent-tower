@@ -17,6 +17,9 @@
  * - A question with words besides its title (hasText) is marked `data-question-text`: its box is not held to the
  *   list's cap.
  * - The box is marked while there is more of it above (`q-more-above`) or below (`q-more-below`) what shows.
+ * - The page's body is marked while it holds a card (`cc-ask-held`, HOLDS), for the sheet to keep the page itself from
+ *   scrolling: as the window shrinks, the log keeps the bar's old height as its bottom padding until the page lays the
+ *   bar out again, and a scroll bar the page showed for that frame would change the width of all it holds.
  * - While answers of the question shown are cut by the box, a row under it says how many are below ("2 more options ↓"),
  *   or once none is below, how many are above ("1 more option ↑"); its button scrolls the box on to the next answer cut
  *   at its foot, or back to its top (stepOf). The row is hidden from a screen reader and a press on it keeps the focus.
@@ -93,6 +96,14 @@
   }
 
   const held = new WeakMap();
+  /* The page's body is marked while it holds a card (HOLDS, claude-ask-room.css), with the number of cards it holds. */
+  const HOLDS = 'cc-ask-held';
+  const holding = new WeakMap();
+  function hold(doc, by) {
+    const n = Math.max(0, (holding.get(doc) || 0) + by);
+    holding.set(doc, n);
+    if (doc.body && doc.body.classList) doc.body.classList.toggle(HOLDS, n > 0);
+  }
   const rectOf = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
   function shownField(s) {
     for (const f of s.form.querySelectorAll('.q-field')) if (!f.hidden) return f;
@@ -164,7 +175,8 @@
   function measure(s) {
     s.frame = 0;
     const card = s.card;
-    if (s.stopped || !card.isConnected) return;
+    if (s.stopped) return;
+    if (!card.isConnected) { stop(s); return; }
     const win = s.doc.defaultView;
     const view = viewFor(card, s.doc);
     /* The blocks' heights are whole pixels and the card's is not: the view the card's own new height gives can differ by
@@ -204,6 +216,7 @@
     s.onScroll = () => { paintEdges(s); paintMore(s); };
     form.addEventListener('scroll', s.onScroll, { passive: true });
     held.set(card, s);
+    hold(doc, 1);
     return s;
   }
   function stop(s) {
@@ -219,6 +232,7 @@
     s.card.style.removeProperty('--view');
     for (const a of ['data-view-under', 'data-question-text', 'data-more-row']) s.card.removeAttribute(a);
     held.delete(s.card);
+    hold(s.doc, -1);
   }
   /*
    * Holds question card `card` (a page's document `doc`, the card's form `form`) while it waits over the message box;
@@ -231,5 +245,5 @@
     if (!s) s = start(card, form, doc);
     soon(s);
   }
-  return { TIERS, TITLE_MOST, EDGE, tiersOf, hasText, moreOf, wordsOf, stepOf, viewFor, paint };
+  return { TIERS, TITLE_MOST, EDGE, HOLDS, tiersOf, hasText, moreOf, wordsOf, stepOf, viewFor, paint };
 }));

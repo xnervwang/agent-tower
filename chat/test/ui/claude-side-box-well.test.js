@@ -36,9 +36,12 @@ const RULES = SHEETS.flatMap((f, sheet) => rulesOf(fs.readFileSync(path.join(MED
   .map((r, at) => ({ ...r, sheet, at, file: f })));
 
 /* The forms of selector that pick each element out, once the page's root and body are taken off. */
-const COPY = ['.code .copy', '.code > .copy', '.code > .copy:not(.copied)'];
-const COPY_BLOCK = [...COPY, '.code:hover .copy', '.code:is(:hover, :focus-within) > .copy', '.code:is(:hover, :focus-within) > .copy:not(:hover)'];
-const COPY_POINTED = [...COPY, '.code:hover .copy', '.code:is(:hover, :focus-within) > .copy', '.code > .copy:hover', '.code > .copy:not(.copied):hover'];
+/* A reply's code block is in its markdown (.md), so the forms that name that are a code block's copy button too. */
+const COPY = ['.code .copy', '.code > .copy', '.code > .copy:not(.copied)', '.md .code .copy', '.md .code > .copy', '.md .code > .copy:not(.copied)'];
+const COPY_BLOCK = [...COPY, '.code:hover .copy', '.code:is(:hover, :focus-within) > .copy', '.code:is(:hover, :focus-within) > .copy:not(:hover)',
+  '.md .code:hover .copy', '.md .code:is(:hover, :focus-within) > .copy', '.md .code:is(:hover, :focus-within) > .copy:not(:hover)'];
+const COPY_POINTED = [...COPY, '.code:hover .copy', '.code:is(:hover, :focus-within) > .copy', '.code > .copy:hover', '.code > .copy:not(.copied):hover',
+  '.md .code:hover .copy', '.md .code:is(:hover, :focus-within) > .copy', '.md .code > .copy:hover', '.md .code > .copy:not(.copied):hover'];
 const TAILS = Object.freeze({
   bash: ['.tool-body', '.tool.cc-shell > .tool-body'],
   change: ['.tool-body', '.tool-body:has(> .tool-diff.cc-row:not([hidden]))'],

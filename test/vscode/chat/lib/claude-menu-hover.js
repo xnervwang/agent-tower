@@ -16,8 +16,8 @@
  *                              border while another row is lit, and the @ list's row on the list's fill of the
  *                              selection; a key then lights the row after the one the pointer lit, the mark goes and
  *                              that row is ringed 2px wide 2px inside its edge in the focus colour. In Dark Modern the
- *                              row the pointer lit is filled, the / list's inside a 1px ring of the accent and the @
- *                              list's without its ring; the model
+ *                              row the pointer lit is filled with no ring in the / and @ lists, the / list's row a key
+ *                              lit then ringed 1px inside its edge in the accent (claude-menu-look.css); the model
  *                              list's row a key lit then ringed 1px inside its edge in the panel's accent
  *                              (model-menu-focus.css).
  *   the mode menu              opened with the pointer, the mode in use has the focus with no ring of the keys and, in a
@@ -177,11 +177,11 @@ async function run(t) {
         const over = await rowsWhen(LIST, '#menu', (x) => x.marked && x.rows[1].lit);
         const lit = over.rows[1];
         const fill = kind === 'at' && high ? same(lit.bg, want.selected) : true;
-        /* Outside a high contrast theme the / list's lit row keeps its 1px ring of the accent under the pointer too, as the
-           panel's command menu frames its lit row (claude-menu-look.css). */
-        const framed = kind === 'slash' && !high ? line(lit.outline, 'solid', 1, want.accent, -1) : dashed(lit);
+        /* Outside a high contrast theme the row the pointer lit is filled with no ring, as the panel's command menu drops
+           its lit row's ring under the pointer and while the pointer leads (claude-menu-look.css). */
+        const framed = high ? dashed(lit) : lit.outline.style === 'none';
         check(over.marked && lit.lit && over.rows.filter((r) => r.lit).length === 1 && framed && fill && (high || !clear(lit.bg)),
-          `the ${kind === 'at' ? '@' : '/'} list in ${label}, the pointer on "${lit.name}": that row lit${high ? ', framed by the dashed line of the focus colour' : kind === 'slash' ? ', filled inside a 1px ring of the accent' : ', filled and not framed'}${kind === 'at' && high ? ', on the list\'s fill of the selection' : ''}, the list marked`, { lit, want });
+          `the ${kind === 'at' ? '@' : '/'} list in ${label}, the pointer on "${lit.name}": that row lit${high ? ', framed by the dashed line of the focus colour' : ', filled and not framed'}${kind === 'at' && high ? ', on the list\'s fill of the selection' : ''}, the list marked`, { lit, want });
         if (name === 'hc' && kind === 'slash') {
           await shot('claude-menu-hover-02-commands', { features: ['claude-menu-hover-high-contrast'],
             expect: 'Default High Contrast: the command menu open over the message box with its sections. The pointer is on the second row, which is inside a thin dashed orange line and has no fill; no other row is framed or filled.' });
@@ -193,8 +193,11 @@ async function run(t) {
         await page.keyboard.press('ArrowDown');
         const keyed = await rowsWhen(LIST, '#menu', (x) => !x.marked && x.rows[2].lit);
         const next = keyed.rows[2];
-        check(!keyed.marked && next.lit && (high ? line(next.outline, 'solid', 2, want.focus, -2) : true),
-          `the ${kind === 'at' ? '@' : '/'} list in ${label}: Down lights the row after the one the pointer lit, the mark gone${high ? ', that row ringed 2px wide in the focus colour' : ''}`, { next, marked: keyed.marked });
+        /* Outside a high contrast theme the / list's row the keys lit, not under the pointer, takes its 1px ring of the
+           accent. */
+        const ringed = high ? line(next.outline, 'solid', 2, want.focus, -2) : kind === 'slash' ? !next.hover && line(next.outline, 'solid', 1, want.accent, -1) : true;
+        check(!keyed.marked && next.lit && ringed,
+          `the ${kind === 'at' ? '@' : '/'} list in ${label}: Down lights the row after the one the pointer lit, the mark gone${high ? ', that row ringed 2px wide in the focus colour' : kind === 'slash' ? ', that row ringed 1px inside its edge in the accent' : ''}`, { next, marked: keyed.marked, want });
         await page.keyboard.press('Escape');
         await f.fill('#input', '');
       }

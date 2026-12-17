@@ -25,8 +25,8 @@
  *                     high in the read ink, 6px over the question; one over 240 characters as that paragraph
  *   one question      while the open card fits, its header cut to 1px, the row of its fold and cancel buttons 8px in
  *                     from the card's top right corner and the question 12px under the card's top, 56px clear of its
- *                     right side; folded, the header in its row again; one tall enough for the card to scroll keeps
- *                     its header in its row, in the quiet ink
+ *                     right side; folded, the header in its row again; one too tall to fit, its questions' box
+ *                     scrolling and the card not (media/claude-ask-room.js), keeps its header in its row, in the quiet ink
  * Colours are compared with the panel's formulas worked out from the theme's colours in the page, a channel off by one
  * at most; lengths within half a pixel. Each click and key is followed by waiting for the card to show it; the theme
  * and the channel setting are put back as they were.
@@ -80,6 +80,8 @@ function readParts() {
     em: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     card: { ...rect(card), border: parseFloat(cs.borderTopWidth), borderRight: parseFloat(cs.borderRightWidth), padTop: parseFloat(cs.paddingTop), scrolls: card.scrollHeight > card.clientHeight + 1,
       cut: card.dataset.oneHead === 'cut', folded: card.classList.contains('q-folded') },
+    /* The card's questions' box, which scrolls in place of the card once they do not fit (media/claude-ask-room.js). */
+    form: (() => { const q = card.querySelector('.q-form'); return q ? { scrolls: q.scrollHeight > q.clientHeight + 1 } : null; })(),
     head: head ? { ...rect(head), position: getComputedStyle(head).position } : null,
     shown: legend ? legend.textContent.replace(/\s+/g, ' ').trim() : '',
     main: main ? { ...rect(main), words: (main.firstChild && main.firstChild.nodeType === 3 ? main.firstChild.data : main.textContent).trim(), enabled: !main.disabled,
@@ -310,14 +312,14 @@ async function run(t) {
     await pick('Seattle', (r) => r.main.enabled);
     await c.f.locator(`${CARD} .perm-actions button.q-submit`).first().click();
 
-    // P6. One tall question: the card scrolls and keeps its header in its row, in the quiet ink.
+    // P6. One tall question: its questions' box scrolls, not the card, and it keeps its header in its row, in the quiet ink.
     const [TALL] = WORDS.TALL;
-    const tall = await once((r) => r.shown.startsWith('Line 01:') && r.card.scrolls);
-    check(!!tall && tall.card.scrolls && !tall.card.cut && tall.head.position !== 'absolute' && !!tall.one && tall.one.w > 10 && tall.one.clip === 'none' && same(tall.one.color, want.quiet)
+    const tall = await once((r) => r.shown.startsWith('Line 01:') && !!r.form && r.form.scrolls);
+    check(!!tall && !!tall.form && tall.form.scrolls && !tall.card.scrolls && !tall.card.cut && tall.head.position !== 'absolute' && !!tall.one && tall.one.w > 10 && tall.one.clip === 'none' && same(tall.one.color, want.quiet)
       && near(tall.legend.padRight, 56),
-      'one question tall enough for the card to scroll: its header in its row in the quiet ink, the question 56px clear of the card\'s right side', tall && { card: tall.card, one: tall.one, head: tall.head, legend: tall.legend, want: want.quiet });
+      'one question too tall to fit, its questions\' box scrolling and not the card: its header in its row in the quiet ink, the question 56px clear of the card\'s right side', tall && { card: tall.card, form: tall.form, one: tall.one, head: tall.head, legend: tall.legend, want: want.quiet });
     await shot('claude-ask-card-parts-06-dark-tall-question', { features: ['claude-ask-card-parts'], part: EDITOR,
-      expect: 'A Claude Code tab in Dark Modern, the question card over the message box with a scroll bar: at its top left the header "Tall" in grey, the chevron and × at the top right of that row, and under the row the long question starting "Line 01: filler text for a layout check.", its answers under it, the one under the pointer on a faint fill. Not: the header missing, the chevron and × over the question\'s words.' });
+      expect: 'A Claude Code tab in Dark Modern, the question card over the message box, the box of its questions with a scroll bar and the headers and main button of the card fixed: at its top left the header "Tall" in grey, the chevron and × at the top right of that row, and under the row the long question starting "Line 01: filler text for a layout check.", its answers under it, the one under the pointer on a faint fill. Not: the header missing, the chevron and × over the question\'s words, or a scroll bar down the whole card.' });
     await c.f.locator(`${CARD} .q-field:not([hidden]) label.q-option`, { hasText: TALL.options[0].label }).first().click();
     await once((r) => r.main.enabled);
     await c.f.locator(`${CARD} .perm-actions button.q-submit`).first().click();

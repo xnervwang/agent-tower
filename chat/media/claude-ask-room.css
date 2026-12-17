@@ -156,3 +156,11 @@ body.vscode-high-contrast[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
+
+/* While the page holds such a card (claude-ask-room.js marks its body), the page itself does not scroll. As the window
+   shrinks, the log keeps the bar's old height, the card's among it, as its bottom padding until the page lays the bar
+   out again, and for that frame the log reaches past the page's foot; a scroll bar shown for it would narrow everything
+   on the page and widen it again in the same frame, which the page's size watchers cannot all be told of. */
+body[data-agent="Claude Code"].cc-ask-held {
+  overflow: hidden;
+}

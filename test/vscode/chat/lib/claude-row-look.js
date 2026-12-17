@@ -26,6 +26,7 @@ const path = require('path');
 const common = require('./t3-replies-common');
 const { ROW, ASK } = require('../helper/stand-in-turns/claude-row-look');
 const SP = require('./screen-px');
+const { rgba } = require('./claude-diff-sides');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat; and narrower, where an Edit's
    folder has least room. */
@@ -35,6 +36,9 @@ const DARK = 'Default Dark Modern';
 const LIGHT = 'Default Light Modern';
 /* How far two edges may be apart and still be the same edge. */
 const NEAR = 0.5;
+/* Two inks the same as resolved, whatever form the page gives each in: a dark theme's link ink mixed in srgb
+   (claude-call-marks.css --cm-link) comes as color(srgb …), the theme's as rgb(…). Within a step of a channel. */
+const sameInk = (a, b) => { const x = rgba(a), y = rgba(b); return !!x && !!y && x.every((v, i) => Math.abs(v - y[i]) <= 1 / 255 + 1e-6); };
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
 
@@ -56,6 +60,19 @@ function readColumn() {
       if (r) return r1(r.left);
     }
     return null;
+  };
+  /* Where the lines of words drawn in `e` start: the leftmost of them. A reply's first line starts after its time line,
+     which stands at the start of that line (claude-time-line.css); its other lines start at the column's edge. */
+  const linesLeft = (e) => {
+    const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    let n, left = null;
+    while ((n = walker.nextNode())) {
+      if (!n.textContent.trim() || !n.parentElement.getClientRects().length) continue;
+      const rg = document.createRange();
+      rg.selectNodeContents(n);
+      for (const r of rg.getClientRects()) if (r.width > 0 && (left === null || r.left < left)) left = r1(r.left);
+    }
+    return left;
   };
   /* The left edge of `e`'s ::before or ::after, from its `left` in the box it is placed in. */
   const mark = (e, which) => { const c = getComputedStyle(e, which); return c.display === 'none' || c.content === 'none' ? null : r1(e.getBoundingClientRect().left + parseFloat(c.left)); };
@@ -94,7 +111,7 @@ function readColumn() {
   return { width: innerWidth, theme: document.body.className.match(/vscode-(dark|light|high-contrast)/)?.[1] || '', link: colour('var(--vscode-textLink-foreground)'),
     column, user: box(user), userBox: box(user && user.querySelector('.user-box')), dock: box(dock),
     reasoning: reasoning ? { row: box(reasoning), dot: mark(reasoning, '::before'), words: box(reasoning.querySelector(':scope > summary')) } : null,
-    reply: reply ? { row: box(reply), words: wordsLeft(reply.querySelector('.md') || reply) } : null, rows };
+    reply: reply ? { row: box(reply), words: linesLeft(reply.querySelector('.md') || reply) } : null, rows };
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -201,7 +218,7 @@ async function run(t) {
         `${tag}: ${r ? r.tool : 'a call'}'s row has its dot 3px and its line 6px into the column, its words 20px in, and its box 4px past them at either side`, r && { row: r.row, head: r.head, content: r.content, dot: r.dot, line: r.line, column: col });
         check(!!r && !!r.summary && r.summary.weight === '500', `${tag}: ${r ? r.tool : 'a call'}'s words after its name are in weight 500`, r && r.summary);
       }
-      check(!!read && read.summary.link && read.summary.colour === got.link && !!edit && edit.summary.link && edit.summary.colour === got.link,
+      check(!!read && read.summary.link && sameInk(read.summary.colour, got.link) && !!edit && edit.summary.link && sameInk(edit.summary.colour, got.link),
         `${tag}: the file's name of the Read and of the Edit is in the colour of links`, { read: read && read.summary, edit: edit && edit.summary, link: got.link });
       check(!!bash && bash.summary.text === ROW.description, `${tag}: Bash says what the command does`, bash && bash.summary);
       for (const r of [read, bash]) {

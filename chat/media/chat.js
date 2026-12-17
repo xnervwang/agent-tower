@@ -2267,10 +2267,14 @@
     return [];
   }
   /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
-     Claude Code panel's new look writes them: { title, next, fold }, `fold` naming the signal or exit code when known. */
+     Claude Code panel's new look writes them: { title, next, fold, help }, `fold` naming the signal or exit code when
+     known. `help` is the link after Show logs on a Claude Code page, to Claude Code's troubleshooting page as that panel
+     links it there; null on an OpenCode page, which has no such page. */
+  const CLAUDE_TROUBLESHOOTING = 'https://code.claude.com/docs/en/vs-code#troubleshooting';
   function exitWords(agent, exited) {
     const by = exited && typeof exited.by === 'string' ? exited.by : '';
-    return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
+    return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details',
+      help: agent === 'Claude Code' ? { words: 'Troubleshooting', href: CLAUDE_TROUBLESHOOTING } : null };
   }
 
   /* The hover text of Stop on a claude -p worker's card, by `os`, the system of the extension host that stops it
@@ -2819,6 +2823,8 @@
      its answers it declines the request, and in the box for other words a Claude Code card has, the box's words go to
      the message box (claude-request-card.js escapeWords, cardEscape). */
   const CESC = AGENT !== 'Codex' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
+  /* An OpenCode write's or edit's line under its question, as Claude Code's card has it (paintOcFileLine). */
+  const OCFILE = AGENT === 'OpenCode' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
   /* The words a count has before its numbers there ("3 lines · ", "Up to "; claude-count-lead.js). */
   const CLEAD = AGENT !== 'Codex' && window.ClaudeCountLead ? window.ClaudeCountLead : null;
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
@@ -2829,6 +2835,9 @@
   const SW = AGENT === 'Claude Code' && window.ClaudeShellWords ? window.ClaudeShellWords : null;
   /* A Monitor's row as the Claude Code panel's new look draws it on a Claude Code page (claude-monitor-row.js). */
   const MR = AGENT === 'Claude Code' && window.ClaudeMonitorRow ? window.ClaudeMonitorRow : null;
+  /* A started Monitor's line, its words opening the call's whole text and its Show output the task's details
+     (claude-monitor-started.js). */
+  const MST = MR && window.ClaudeMonitorStarted ? window.ClaudeMonitorStarted : null;
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
      its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
@@ -4522,6 +4531,9 @@
       if (window.ClaudeOutLines) window.ClaudeOutLines.clear(entry);
       if (!FO) setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
     }
+    /* A started Monitor's line has its links (MST). */
+    if (began && MST) MST.paint(entry.outPre, began, monitorLinks(entry));
+    else if (MR && MST && entry.outPre) MST.clear(entry.outPre);
     /* A failed command's output on a Claude Code or OpenCode page, a line at a time (window.ClaudeShellFailure), where
        ClaudeFailedOut does not draw it. */
     if (!OL && !FO && AGENT !== 'Codex' && shell && it.state === 'error' && !fold && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
@@ -4536,10 +4548,10 @@
         CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest, ...(ps ? { ps: CF.linesOf(result) } : {}) } : undefined);
     }
     if (tailed) TF.footOf(entry, again);
-    /* On a Claude Code page a listing's output, folded under the box, is drawn as tall as the lines it shows once its
-       count is pressed, all of them or some more at each press, under Show less (ClaudeOutLines.less); an output folded
-       over its middle has ClaudeOutTail's. */
-    if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, AGENT === 'Claude Code' && !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result)) || (fold && entry.outPresses > 0 && !fold.tail)));
+    /* On a Claude Code or OpenCode page (CF) a listing's output, folded under the box, is drawn as tall as the lines
+       it shows once its count is pressed, all of them or some more at each press, under Show less
+       (ClaudeOutLines.less); an output folded over its middle has ClaudeOutTail's. */
+    if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result)) || (fold && entry.outPresses > 0 && !fold.tail)));
     if (FO) FO.paint(entry, { text: fold ? fold.head : result, all: result, folded: !!fold, whole: !!entry.outAll, opens: FO.opens(it.result) });
     /* Under the whole output of any other command on a Claude Code page, a short listing's or a failed one's, the count's
        button says Show less (ClaudeOutLess.foot). */
@@ -5033,13 +5045,26 @@
     entry.lineBody.replaceChildren(...(lead ? [el('b', 'warning-head', lead)] : []), ...spans(said.slice(lead.length)));
     entry.el.replaceChildren(entry.lineTime, icon('warning'), entry.lineBody);
   }
-  /* A Claude Code or OpenCode page's switch line, as the Claude Code panel's new look draws it: its words a button with
-     a chevron after them that opens them whole, wrapped, and closes them again; on a page 330px wide or less the short
-     words "Switched model" (switch-line.css). */
+  /* A Claude Code or OpenCode page's switch line, as the Claude Code panel's new look draws it: plain words while they
+     fit on their line; once they are cut short, for good, a button with a chevron after them that opens them whole,
+     wrapped, and closes them again, which on a page 330px wide or less reads "Switched model" while closed
+     (switch-line.css). One observer watches every line's words until they are cut short or leave the page. */
+  const switchCut = typeof ResizeObserver === 'function'
+    ? new ResizeObserver((list) => { for (const r of list) openWhenCut(r.target); })
+    : null;
   function openableSwitch(entry) {
-    const label = entry.lineLabel;
     entry.lineFull = el('span', 'switch-full');
-    label.append(entry.lineFull, el('span', 'switch-short', 'Switched model'), el('span', 'switch-chevron'));
+    entry.lineLabel.append(entry.lineFull);
+    if (switchCut) switchCut.observe(entry.lineLabel);
+  }
+  /* Words cut short, as the panel tells them: the extent of their text wider than the box that shows it. */
+  function openWhenCut(label) {
+    if (!label.isConnected) { switchCut.unobserve(label); return; }
+    const words = document.createRange();
+    words.selectNodeContents(label);
+    if (words.getBoundingClientRect().width <= label.getBoundingClientRect().width) return;
+    switchCut.unobserve(label);
+    label.append(el('span', 'switch-short', 'Switched model'), el('span', 'switch-chevron'));
     label.classList.add('openable');
     label.setAttribute('role', 'button');
     label.tabIndex = 0;
@@ -7215,6 +7240,36 @@
     entry.what.hidden = true;
   }
 
+  /* An OpenCode write or edit request's line under its question, as Claude Code's panel draws it for a Write or an
+     Edit (OCFILE.fileCard): its folder at the left, cut in its middle when long, and at the right what a write does to
+     the file, or an edit's lines added and removed; none once the request is answered. Its change shows as before. */
+  function paintOcFileLine(entry, req, change) {
+    const tool = req.kind === 'write' ? 'Write' : req.kind === 'edit' ? 'Edit' : '';
+    const file = tool && req.path ? OCFILE.fileCard({ ...req, tool }, change, null, false, inFolder, null, winCwds.length > 0) : null;
+    if (!file) {
+      if (entry.fileLine) { entry.fileLine.hidden = true; OCFILE.paintFolder(entry.fileDir, '', document); }
+      return;
+    }
+    if (!entry.fileLine) {
+      entry.fileLine = el('div', 'cc-file-line');
+      entry.fileDir = el('span', 'cc-file-dir');
+      entry.fileEffect = el('span', 'cc-file-effect');
+      entry.fileLine.append(entry.fileDir, entry.fileEffect);
+      entry.cardDiff.before(entry.fileLine);
+    }
+    entry.fileLine.hidden = false;
+    entry.fileLine.classList.toggle('has-words', !!file.effect);
+    if (file.named) entry.fileLine.setAttribute('data-has-name', '');
+    else entry.fileLine.removeAttribute('data-has-name');
+    OCFILE.paintFolder(entry.fileDir, file.folder, document);
+    entry.fileDir.title = OCFILE.pathShown(req.path);
+    entry.fileDir.setAttribute('aria-label', entry.fileDir.title);
+    const said = [...(file.effect ? [document.createTextNode(file.effect)] : []),
+      ...OCFILE.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
+    entry.fileEffect.replaceChildren(...said.flatMap((n, i) => (i ? [document.createTextNode(' '), n] : [n])));
+    entry.fileEffect.hidden = !said.length;
+  }
+
   /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts). */
   /* Where the request offers more than one place to keep the grant (entry.places), a click on the underlined place,
      or on the arrow at the answer's end, opens the menu of those places under what was clicked, and Left or Right on
@@ -7382,15 +7437,9 @@
           entry.body.replaceChildren(...P.supervisorParts(item.text).map((part) => (part.own ? el('span', 'sup-own', part.text) : document.createTextNode(part.text))));
         } else {
           if (entry.sup) { entry.sup.box.remove(); entry.sup = null; }
-          /* Its words as the user's are drawn, with a long one folded as theirs is (paintFold). */
+          /* Its words as the user's are drawn, with a long one folded as theirs is (paintFold); a slash command's name
+             in the command font (userWords). */
           entry.body.replaceChildren(...userWords(item.text));
-          /* A slash command's name in the command style, as the Claude Code panel draws a message that runs one. */
-          const cmd = MS ? MS.commandParts(item.text, commands) : null;
-          if (cmd) {
-            const name = el('span', null, cmd.name);
-            name.dataset.commandName = '';
-            entry.body.replaceChildren(name, ...userWords(cmd.rest, false));
-          }
         }
         if (item.sender) paintSender(entry);
         else if (entry.peer) {
@@ -7858,6 +7907,10 @@
           }
           else if (mcpAsk) Object.assign(lines, { label: 'Allow MCP tool', tool: '', what: lines.what.toLowerCase() === mcpAsk.tool.toLowerCase() || lines.what === tool ? '' : lines.what });
         }
+        /* An OpenCode page asks for a file's write or edit in the same words, its file named once. */
+        else if (NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines.headed && /^(write|edit)$/.test(String(req.kind || '')) && req.path) {
+          Object.assign(lines, { label: req.kind === 'write' ? 'Allow write to' : 'Make this edit to', tool: `${P.pathParts(req.path).name}?`, file: P.pathParts(req.path).name });
+        }
         /* An OpenCode page asks about a command in the same words: "Allow this bash command?" for its bash tool, "Allow
            this shell command?" for its other shell tool. */
         if (NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines.headed && req.command && P.isShell(req.tool)) {
@@ -8012,7 +8065,8 @@
         /* The box a group, Proposed change, and its lines one named for the file, as on the Claude Code panel's card
            (claude-diff-name.js); drawn here alone, so named again each time. */
         if (DN) DN.nameCard(entry.cardDiff, shown, { wf: WF, isNew: AGENT === 'Claude Code' && req.hasDiff === true, notApplied: !!file && file.notApplied });
-        paintFileCard(entry, file);
+        if (OCFILE) paintOcFileLine(entry, NEW_LOOK && !decided ? req : {}, change);
+        else paintFileCard(entry, file);
         /* Its lines laid out as a call row's are, a long removed one cut with a note over the box unless they all fit, when
            the box holds more of them, as the Claude Code panel's new look draws them (claude-box-cap.js lines). The
            note's Open in editor opens the call's own change as text beside the conversation, as the panel's does in
@@ -11245,6 +11299,9 @@
       if (n && n.el && n.item && n.item.kind === 'tool') n.el.classList.toggle('bg-runs', rows.has(id));
     }
     bgRows = rows;
+    /* A started Monitor's Show output follows whether its watch still runs: the rows drawn running and those that run
+       now (monitorLive). */
+    if (MST) for (const id of new Set([...liveMonitors, ...rows])) monitorLive(nodes.get(id));
     const key = bgItems.map((b) => `${b.kind}:${b.id}:${b.itemId || ''}`).join('\n');
     if (key === bgKey) return;
     bgKey = key;
@@ -11263,6 +11320,43 @@
     setMapTicker();
     const dlg = bgList.querySelector('.map-dialog');
     if (dlg) dlg.focus();
+  }
+  /* The rows of the started Monitors whose Show output was last drawn running (monitorLinks). */
+  const liveMonitors = new Set();
+  /* The background item of the task call row `item` started, while it runs (head().background), or null. */
+  const taskOfRow = (item) => (item && item.id ? bgItems.find((b) => b.kind === 'shell' && b.itemId === item.id) || null : null);
+  /* What a started Monitor's line needs (MST.paint): whether its watch runs in the background now, the name of its Show
+     output, a click on its words, which opens the call's input and what the program said in an editor, and one on Show
+     output, which opens the agent map on the task's details (showTaskOf). */
+  function monitorLinks(entry) {
+    const it = entry.item || {};
+    let input = it.input;
+    if (typeof input === 'string') { try { input = JSON.parse(input); } catch (_) { input = null; } }
+    const said = input && typeof input === 'object' ? MST.label(input.description, input.command) : '';
+    const live = !!taskOfRow(it);
+    if (live) liveMonitors.add(it.id); else liveMonitors.delete(it.id);
+    return {
+      live, said,
+      open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'output', whole: true }); },
+      show: () => showTaskOf(entry.item),
+    };
+  }
+  /* The agent map, open on the details of the background task call row `item` started; on its list when the map does
+     not list that task. */
+  function showTaskOf(item) {
+    const b = taskOfRow(item);
+    if (!b || bgEl.hidden) return;
+    const task = agentMap ? listOf(agentMap.background).find((x) => x.kind === 'command' && x.id === b.id) : null;
+    bgEl.open = true;
+    if (task) showDetail(task.key);
+  }
+  /* A started Monitor's line on row `entry` again, after the background work changed: its Show output follows whether
+     the watch still runs. */
+  function monitorLive(entry) {
+    const it = entry && entry.item;
+    if (!MST || !it || it.name !== 'Monitor' || !entry.outPre || !entry.outBox || !entry.outBox.classList.contains('started-line')) return;
+    const began = MR.started(it.result, it.state);
+    if (began) MST.paint(entry.outPre, began, monitorLinks(entry));
   }
   bgEl.addEventListener('toggle', () => {
     if (!bgEl.open) {
@@ -14989,8 +15083,9 @@
   /* The head's `exited` ({ at, by, details }) on a Claude Code or OpenCode page: the agent's program quit while a turn
      ran, and a red box over the log says so, as the Claude Code panel's new look does: its error mark, "<agent> stopped
      unexpectedly.", "Send a message to continue this session.", Details with the signal or exit code, which opens to
-     what the engine said, Show logs, and × at the right, which closes it for that exit while the page lives. The next
-     message takes it away (view-model reduce). */
+     what the engine said, Show logs (and on a Claude Code page Troubleshooting 10px after it, to its troubleshooting page), and ×
+     at the right, which closes it for that exit while the page lives. The next message takes it away (view-model
+     reduce). */
   let exitBox = null;
   let exitClosed = null;
   function applyExit(exited) {
@@ -15019,6 +15114,13 @@
       logs.addEventListener('click', () => api.postMessage({ type: 'showLogs' }));
       const acts = el('div', 'exit-acts');
       acts.append(logs);
+      const help = P.exitWords(AGENT, null).help;
+      if (help) {
+        const link = el('a', 'exit-help', help.words);
+        link.setAttribute('href', help.href);
+        link.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); api.postMessage({ type: 'openLink', href: help.href }); });
+        acts.append(link);
+      }
       words.append(title, next, fold, detail, acts);
       const close = el('button', 'exit-close');
       close.type = 'button';

@@ -13,3 +13,10 @@ body[data-agent="Claude Code"] #bottom[data-covered] {
 body[data-agent="Claude Code"] #bottom[data-covered] #composer {
   display: none;
 }
+/* The card opened there stands on the bar itself, its foot where the box's foot was: the bar has no strip at its top
+   for the card to reach down into, which the card's place over the message box takes (claude-card-gap.css), so it is
+   held at the log's bottom padding, which is the bar's height, its margin reaching the 1px further. */
+body[data-agent="Claude Code"] #log > .permission[data-card-state="opened"]:not(.settled) {
+  bottom: 0;
+  margin-bottom: -1px;
+}
