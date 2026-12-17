@@ -293,7 +293,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #tools .mode-pick:hover:not(
 }
 body:not([data-agent="Codex"]) #tools .mode-pick:has(select:focus-visible) {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
-  outline-offset: -1px;
+  outline-offset: -2px;
 }
 body:not([data-agent="Codex"]) #tools .mode-pick select:focus-visible {
   outline: none;

@@ -295,7 +295,7 @@ test('the page draws each held message as your message\'s box with Queued, and i
   for (const words of ["'Remove from queue'", "'Edit'", "'Send all now'", "'Send now'", "'Answer first, then send.'", "`${label}. ${AGENT === 'Claude Code' ? 'Claude' : AGENT} may stop what it’s doing.`",
     "remove: 'Removing…', edit: 'Moving…', send: 'Sending…'", 'const row = queuedBox(it);',
     "if (busy) { row.dataset.busy = busy; state.textContent = HELD_BUSY[busy]; } else row.dataset.canChange = '';",
-    "api.postMessage({ type: 'heldAction', action, id: it.messageId })", "if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
+    "api.postMessage({ type: 'heldAction', action, id: it.messageId })", "if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
     'if (h.heldActions.sendNow && it === changeable[changeable.length - 1]) {', "m.type === 'heldSettled'",
     'const rows = [...heldRows(h), ...(h.queued || []).map(queuedBox)];',
     "rows.forEach((row, i) => { if (i < rows.length - 1 && !rows[i + 1].dataset.busy) row.dataset.saidBelow = ''; });",

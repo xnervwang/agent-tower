@@ -12115,9 +12115,9 @@
       const thinking = AGENT === 'Claude Code' && Number.isInteger(head.thinkingTokens) ? P.thinkingWords(head.thinkingTokens) : '';
       paintWorking(lead, [P.workedWords(worked.ms), thinking].filter(Boolean).join(' · '), tail);
       paintFocusClock(right);
-      paintStopHint();
       /* A retry whose reason the program names says it instead of the word and the time, with the note under it. */
       if (RN) RN.paint(statusEl, r, now);
+      paintStopHint();
     }
   }
   /* What the working line last told a screen reader of a retry (media/retry-note.js speech). */
