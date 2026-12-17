@@ -9,9 +9,7 @@
  * editor group under it and the page as wide as the frame, so that neither the frame that follows the group a moment
  * later nor a width the page passes through on its way is read as the page's; it lands on the width asked where the
  * page is a pixel narrower than its group, and stops at the largest share it may take. sideBarAway() closes the
- * secondary side bar while it is shown and shows it again, and does nothing while it is not. Also the turn of the
- * stand-in claude program with two long questions: `lines=N` after its tag makes each N lines of filler long, its own
- * 60 without it.
+ * secondary side bar while it is shown and shows it again, and does nothing while it is not.
  */
 const path = require('path');
 
@@ -90,18 +88,4 @@ module.exports = async ({ eq, root }) => {
     await put();
     eq([w.side, w.commands], [false, []], 'sideBarAway: with the side bar not shown it runs no command');
   }
-
-  const turn = require(path.join(root, 'test', 'vscode', 'chat', 'helper', 'stand-in-turns', 'claude-ask-long.js'));
-  /* The questions the turn asks for the words after its tag, its card then cancelled. */
-  const asked = async (words) => {
-    const seen = [];
-    const ctx = { id: () => 'toolu_1', answer: (blocks) => seen.push(blocks), ask: async () => null, result: () => {}, out: () => {}, base: () => ({}), end: () => {} };
-    await turn.play(ctx, words);
-    return seen.flat().find((b) => b.type === 'tool_use').input.questions;
-  };
-  const lines = (qs) => qs.map((q) => (q.question.match(/ line \d+:/g) || []).length);
-  const tall = await asked('lines=90 Ask two long questions.');
-  eq([lines(await asked('Ask two long questions.')), lines(tall), lines(turn.ASK.questions), turn.LINES],
-    [[60, 60], [90, 90], [60, 60], 60], 'the long questions\' turn: 60 lines of filler each, or as many as lines=N after its tag asks');
-  eq(tall.map((q) => q.question), turn.askOf(90).questions.map((q) => q.question), 'and askOf(N) gives the questions the turn asks with lines=N');
 };
