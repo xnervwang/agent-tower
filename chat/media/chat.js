@@ -6675,20 +6675,18 @@
     entry.what.hidden = true;
   }
 
-  /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts), and at its
-     end an arrow that opens the list of each rule and folder in full under it. */
+  /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts). */
   /* Where the request offers more than one place to keep the grant (entry.places), a click on the underlined place,
-     or on the arrow, opens the menu of those places under what was clicked, and Left or Right on the answer changes
-     it, as on Claude Code's panel; the place chosen is kept for the next request. The place's words are in a span of
-     their own, the box the menu is put under, as the panel's are. */
+     or on the arrow at the answer's end, opens the menu of those places under what was clicked, and Left or Right on
+     the answer changes it, as on Claude Code's panel; the place chosen is kept for the next request. The place's words
+     are in a span of their own, the box the menu is put under, as the panel's are. With no such choice the answer has
+     no arrow, as the panel draws one only with its menu of places. */
   function putGrant(entry, grant) {
     const b = entry.decide[1];
     const places = entry.places || [];
     const key = JSON.stringify([grant.parts, places.length > 1]);
     if (b.partsKey === key) return;
     b.partsKey = key;
-    const more = el('span', 'perm-more');
-    more.title = 'Show what this allows';
     const words = el('span', 'perm-words');
     words.append(...grant.parts.map((p) => {
       if (!p.k) return document.createTextNode(p.t);
@@ -6706,13 +6704,13 @@
       }
       return s;
     }));
-    if (places.length > 1 && RC) {
+    const more = places.length > 1 && RC ? el('span', 'perm-more opens-places') : null;
+    if (more) {
       /* The arrow says what the place means, as the place does; the keys that change it are told to a screen reader. */
       more.title = (grant.parts.find((p) => p.k === 'u') || {}).title || '';
-      more.classList.add('opens-places');
       more.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openPlaces(entry, more); });
     }
-    b.replaceChildren(words, more);
+    b.replaceChildren(words, ...(more ? [more] : []));
     if (places.length > 1) b.setAttribute('aria-description', PLACE_KEYS);
     else b.removeAttribute('aria-description');
   }
@@ -6747,17 +6745,6 @@
         entry.placeMenu = null;
         if (!left && document.hasFocus() && entry.item && !entry.item.decision && entry.decide[1] && !entry.decide[1].hidden) entry.decide[1].focus();
       } });
-  }
-  function paintGrant(entry) {
-    const b = entry.decide[1];
-    const can = !!b.partsKey && !!entry.grantText && !b.hidden;
-    if (!can) entry.grantOpen = false;
-    if (!entry.grantBox && entry.grantOpen) { entry.grantBox = el('div', 'perm-grant'); b.after(entry.grantBox); }
-    if (entry.grantBox) {
-      entry.grantBox.hidden = !entry.grantOpen;
-      if (entry.grantOpen) put(entry.grantBox, entry.grantText);
-    }
-    b.classList.toggle('grant-open', !!entry.grantOpen);
   }
   /* The answer Claude Code's card lights, which Enter gives (RC.litAnswer): the one the focus was last on, as on the
      Claude Code panel, No once all of the change was rejected, else the first; or its box for other words, marked
@@ -7271,10 +7258,8 @@
           else { entry.decide[1].partsKey = ''; put(entry.decide[1], words); }
           entry.decide[1].title = grant ? grant.title : '';
           /* What it allows in full is the answer's tooltip, but a Claude Code page's new look gives the answer none, as
-             the Claude Code panel's does: there it is the list the answer's arrow opens (paintGrant). */
-          entry.grantText = entry.decide[1].title;
+             the Claude Code panel's does: there each shortened name in it has its own. */
           if (NEW_LOOK && AGENT === 'Claude Code') entry.decide[1].title = '';
-          paintGrant(entry);
           if (RC && NEW_LOOK) paintLit(entry);
         }
         /* A Claude Code command the user changed: the answers numbered as the command now reads (commandKeys). */
@@ -13552,12 +13537,6 @@
         fill(entry, entry.item);
         if (stick) scrollEnd();
       }
-      return;
-    }
-    const grantMore = target.closest('.perm-more');
-    if (grantMore) {
-      const entry = nodes.get(grantMore.closest('[data-id]').dataset.id);
-      if (entry) { entry.grantOpen = !entry.grantOpen; paintGrant(entry); }
       return;
     }
     const decision = target.closest('button[data-decision]');

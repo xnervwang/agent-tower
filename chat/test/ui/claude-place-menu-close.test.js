@@ -125,7 +125,7 @@ test('closed in any other way, the menu stops watching the focus, and the focus 
 
 test('the page gives the second answer the focus again once the menu closes, unless the focus left the menu or the page does not have it', () => {
   const from = PAGE.indexOf('  function openPlaces(entry, anchor) {');
-  const to = PAGE.indexOf('  function paintGrant(entry) {', from);
+  const to = PAGE.indexOf("  /* The answer Claude Code's card lights", from);
   assert.ok(from > 0 && to > from, 'the page has openPlaces');
   let onClose = null;
   let has = true;
