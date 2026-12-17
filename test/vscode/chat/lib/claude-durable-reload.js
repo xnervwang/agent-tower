@@ -101,8 +101,10 @@ async function run(t) {
         `${tag}: as one that will be delivered: an orange dot, ${map ? map.orange : '?'}, and no reason it will not`, map || await read());
       check(quiet(), `${tag}: the program has still been sent no message`, c.received());
       await pointerAway(page, c.f, until);
-      await shot(`claude-durable-reload-0${tag === 'dark' ? 1 : 2}-${tag}`, { features: ['claude-durable-reload'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in a ${tag} theme after a window reload, with the Agent map open near its top: the title "Agent map", a close cross and this conversation's row, and under it a card "${TITLE}" with an orange dot and, on its second line, its daily schedule and "never fired". Behind the dimmed page, the message "${FIRST}" and the reply READY. Not: an Agent map with no card, or a card with a grey dot.` });
+      const opts = { features: ['claude-durable-reload'], part: common.EDITOR,
+        expect: `A Claude Code chat tab in a ${tag} theme after a window reload, with the Agent map open near its top: the title "Agent map", a close cross and this conversation's row, and under it a card "${TITLE}" with an orange dot and, on its second line, its daily schedule and "never fired". Behind the dimmed page, the message "${FIRST}" and the reply READY. Not: an Agent map with no card, or a card with a grey dot.` };
+      if (tag === 'dark') await shot('claude-durable-reload-01-dark', opts);
+      else await shot('claude-durable-reload-02-light', opts);
       await c.f.click('#background .map-close').catch(() => {});
       await when((r) => !r.open, 10000);
     }
