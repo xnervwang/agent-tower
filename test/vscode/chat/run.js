@@ -4820,6 +4820,10 @@ async function main() {
        Fork or rewind on pointing at it and the pinned copy's room, in a dark and a light theme, on the stand-in claude
        program (lib/claude-own-message.js). */
     if (!real && step('claude-own-message')) await require('./lib/claude-own-message').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A new Claude Code conversation's context ring named 0% used, the box over it with only what is left and what a
+       click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
+       contrast theme, on the stand-in claude program (lib/claude-ring-empty.js). */
+    if (!real && step('claude-ring-empty')) await require('./lib/claude-ring-empty').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
