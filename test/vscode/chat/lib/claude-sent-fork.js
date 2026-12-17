@@ -63,7 +63,9 @@ async function run(t) {
     await f.press('#input', 'Enter');
     const went = await k.readIn(log, (w) => w === '/init', 15000);
     check(!!went && sentIn(log).length > before, 'Enter sends /init to the program', sentIn(log).slice(before));
-    const idle = await until(async () => (await f.evaluate(() => document.body.dataset.status === 'idle' && !!document.querySelector('#log .msg.user'))) || null, 60000, 300);
+    /* The turn's last reply, so that /fork below does not meet a turn still running. */
+    const idle = await until(async () => (await f.evaluate(() => document.body.dataset.status === 'idle' && !!document.querySelector('#log .msg.user')
+      && document.getElementById('log').innerText.includes('All three calls ran.'))) || null, 60000, 300);
     if (!check(!!idle, 'the turn for /init ends', await f.evaluate(() => document.body.innerText.slice(-300)))) return;
 
     for (const [name, idOf, kind] of THEMES) {
