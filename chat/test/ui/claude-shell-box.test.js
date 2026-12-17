@@ -144,7 +144,8 @@ test('the page loads claude-shell-box.js before chat.js, and chat.js marks a she
   assert.equal(lines.length, 1, 'one line of chat.js reads it');
   const line = lines[0].trim();
   assert.match(line, /^if \(AGENT !== 'Codex' && window\.ClaudeShellBox\) entry\.inBox\.classList\.toggle\('one-row', /, 'on a page but a Codex one, the input row\'s `one-row`');
-  assert.match(line, /ccShell && !blocked && window\.ClaudeShellBox\.oneRow\(shownInput\(entry, item\.input\)\)\);$/, 'for a shell call\'s row, not one auto mode refused, from the command it shows');
+  assert.match(line, /ccShell && !blocked && !\(AGENT === 'Claude Code' && window\.ClaudeShellBox\.refused\(item\)\) && window\.ClaudeShellBox\.oneRow\(shownInput\(entry, item\.input\)\)\);$/,
+    'for a shell call\'s row, not one auto mode refused, nor on a Claude Code page one a hook, a rule or Don\'t ask mode refused, from the command it shows');
   const at = CHAT_JS.indexOf(lines[0]);
   assert.ok(at > CHAT_JS.indexOf('const blocked = CL ? CL.blockOf(item) : null;') && at > CHAT_JS.indexOf('const ccShell = P.isShell(item.name) && prompt == null;'), 'after the row knows whether it is a shell call\'s and whether auto mode refused it');
 });
@@ -210,4 +211,24 @@ test('no sheet after it draws a shell call\'s box\'s edge, or the line over its 
     }
   }
   assert.deepEqual(over, []);
+});
+
+test('outside a high contrast theme the line over a longer command\'s output is drawn: no rule that takes it away wins', () => {
+  const DRAW = `${BASE} .tool.cc-shell > .tool-body > .tool-row + .tool-row`;
+  assert.equal(of(ROW, DRAW)['border-top'], '1px solid var(--cc-box-divider)');
+  assert.ok(!atLeast(specificity(DRAW), specificity(ONE_ROW)), `${ONE_ROW} over ${DRAW}, which comes after it`);
+  const drawAt = [pageAt('claude-row-look.css'), rulesOf(ROW).findIndex((r) => r.selector === DRAW)];
+  const removes = (d) => ['border-top', 'border'].some((k) => /^(?:none|0(?:px)?)\b/.test(d[k] || ''))
+    || /^(?:none|hidden)$/.test(d['border-top-style'] || '') || /^0(?:px)?$/.test(d['border-top-width'] || '');
+  const beats = [];
+  for (const f of ORDER.filter((x) => x.endsWith('.css') && !/^codex-/.test(x) && fs.existsSync(path.join(ROOT, 'media', x)))) {
+    rulesOf(read(f)).forEach((r, i) => {
+      if (!/\.cc-shell\b.*\.tool-row$/.test(r.selector) || /one-row|data-agent="Codex"\]|\.cx-tl\b/.test(r.selector) || /^body\.vscode-high-contrast\b/.test(r.selector) || !removes(r.decl)) return;
+      const a = specificity(r.selector), b = specificity(DRAW);
+      const higher = atLeast(a, b) && !atLeast(b, a);
+      const later = atLeast(a, b) && atLeast(b, a) && (pageAt(f) > drawAt[0] || (pageAt(f) === drawAt[0] && i > drawAt[1]));
+      if (higher || later) beats.push(`${f}: ${r.selector}`);
+    });
+  }
+  assert.deepEqual(beats, []);
 });

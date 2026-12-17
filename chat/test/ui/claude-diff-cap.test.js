@@ -379,7 +379,8 @@ test('a card\'s change is held to 40% of the view or 13.5 lines (11 when long), 
   assert.equal(box['max-height'], 'calc(min(var(--view, 100vh) * .4, var(--vscode-chat-font-size, 13px) * var(--cap, 13.5)) + var(--spare))');
   assert.equal(box['--spare'], 'calc(var(--vscode-chat-font-size, 13px) * 1.85)');
   assert.equal(box['overflow-y'], 'auto');
-  assert.deepEqual([box['flex-shrink'], box['min-height']], ['1', 'calc-size(max-content, min(size, 5.25em))'], 'what gives way on the card');
+  assert.deepEqual([box['flex-shrink'], box['min-height']], ['1', 'calc-size(max-content, min(size, var(--vscode-chat-font-size, 13px) * .99 * 5.25))'],
+    'what gives way on the card, keeping 5.25 lines of the panel\'s box, whose text is .99 of the chat\'s size');
   assert.equal(declOf(CAP, `${CARD} > .perm-diff[data-long]`)['--cap'], '11');
   assert.equal(declOf(CAP, `${CARD} > .perm-diff[data-full]`)['--spare'], '0px');
   const lines = declOf(CAP, `${CARD} > .perm-diff > .diff-rows`);

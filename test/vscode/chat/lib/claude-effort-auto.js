@@ -25,6 +25,7 @@ const { kit } = require('./t1-menu');
 const { inks } = require('./claude-styleset');
 const { readSlider, FORMULAS } = require('./claude-effort-slider');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
@@ -109,13 +110,13 @@ async function run(t) {
     await when((r) => !r.open, 5000);
 
     // EA3. The model whose entry leaves supportsEffort out: no level on its button, no Effort row in the popup.
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await f.click('#model');
     await when((r) => r.open, 10000);
     await f.click(`#modelMenu .model-row[data-model-id="${QUICK}"]`);
     const quick = await when((r) => r.current === QUICK && /^Quick\b/.test(r.name || '') && r.effort === null);
     check(!!quick, 'picked, the model whose entry leaves supportsEffort out is named on the button alone, "Quick", with no level after it', quick || await pill());
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await f.click('#model');
     /* The options that took the level off the button are the page's already, and the popup draws its rows from them as
        it opens. */

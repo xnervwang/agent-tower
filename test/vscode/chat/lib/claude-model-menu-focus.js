@@ -31,6 +31,7 @@ const { inks, EXPECT } = require('./claude-styleset');
 const SP = require('./screen-px');
 /* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
 let PX = 1;
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'dark'], ['light', 'Default Light Modern', 'light'], ['hc', 'Default High Contrast', 'high-contrast']]);
@@ -147,7 +148,7 @@ async function run(t) {
       await theme(idOf);
       await when((x) => x.theme === kind);
       await shut();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       /* The keyboard's focus on the button: from the stop before it with Tab. */
       await f.focus('#model');
       await page.keyboard.press('Shift+Tab');
@@ -214,11 +215,11 @@ async function run(t) {
     check(!!gone && !gone.open && !!out && gone.keys === out && !gone.pill.ad, `and Tab from the slider on to the stop after the model button (${out}), the menu closing`, gone || await read());
 
     // MF3. Opened with a click: no ring till a key; Tab, Shift+Tab back to the button with the menu open, again out.
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
     await f.click('#model');
     const clicked = await when((x) => x.open && !!x.lit);
     check(!!clicked && clicked.keys === 'model' && clicked.lit.ring.style === 'none', 'a click opens the menu, the button keeping the keys, and no ring round the lit row until a key moves it', clicked || await read());
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
     await page.keyboard.press('ArrowUp');
     const keyed = await when((x) => !!x.lit && x.lit.ring.style === 'solid');
     check(!!keyed && same(keyed.lit.ring.ink, accent), 'Up lights the row before it, ringed', keyed || await read());
@@ -244,7 +245,7 @@ async function run(t) {
     if (check(!!o, 'New Conversation opens an OpenCode page', oid)) {
       const ready = await until(async () => (await o.evaluate(() => (document.querySelector('#model .model-effort') || {}).textContent || '')) || null, 30000, 300);
       check(!!ready, 'the OpenCode page\'s model button names an effort', await o.evaluate(() => (document.querySelector('#model') || {}).textContent));
-      await page.mouse.move(2, 2);
+      await pointerAway(page, o, until);
       await o.click('#model');
       const op = await when((x) => x.open && !!x.lit, o);
       check(!!op && op.keys === 'filter' && op.holder.role === 'combobox' && op.holder.controls === 'modelList' && op.holder.ad === op.lit.id && op.pill.role !== 'combobox',

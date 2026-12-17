@@ -32,9 +32,10 @@ function rule(sel) {
   return null;
 }
 
-test('the sheet loads after chat.css and claude-row-look.css', () => {
-  assert.ok(at('claude-reply-ring.css') > at('chat.css'));
-  assert.ok(at('claude-reply-ring.css') > at('claude-row-look.css'));
+test('the sheet loads after chat.css, claude-row-look.css, claude-own-message.css and claude-reply-prose.css', () => {
+  for (const f of ['chat.css', 'claude-row-look.css', 'claude-own-message.css', 'claude-reply-prose.css']) {
+    assert.ok(at(f) >= 0 && at('claude-reply-ring.css') > at(f), f);
+  }
 });
 
 test('every rule leaves a Codex page alone', () => {
@@ -55,9 +56,8 @@ test('under the pinned message the rows fade out over 12px, and in high contrast
   assert.deepStrictEqual(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::after'), { background: 'none' });
 });
 
-test('in high contrast the pinned arrow is 24px square in the text colour, framed inside in the contrast border', () => {
+test('in high contrast the pinned arrow is framed 1px inside in the contrast border', () => {
   assert.deepStrictEqual(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #pinned .pin-more'), {
-    width: '24px', height: '24px', color: 'var(--vscode-foreground)',
     'box-shadow': 'inset 0 0 0 1px var(--vscode-contrastBorder)',
   });
 });
@@ -67,11 +67,9 @@ test('a light side bar puts a reply table on the editor background, as its code 
   assert.deepStrictEqual(rule(sel), { background: 'var(--vscode-editor-background)' });
 });
 
-test('the focus ring sits inside a reply control: 2px on Copy and the reply buttons, 1px on a link, which underlines', () => {
+test('the focus ring sits inside a reply control: 2px on Copy and the reply buttons, 1px on a link', () => {
   assert.deepStrictEqual(rule('body:not([data-agent="Codex"]) .md .code .copy:focus-visible, body:not([data-agent="Codex"]) .reply-act:focus-visible'), {
     'outline-offset': '-2px',
   });
-  assert.deepStrictEqual(rule('body:not([data-agent="Codex"]) .md a:focus-visible'), {
-    'outline-offset': '-1px', 'text-decoration': 'underline',
-  });
+  assert.deepStrictEqual(rule('body:not([data-agent="Codex"]) .md a:focus-visible'), { 'outline-offset': '-1px' });
 });

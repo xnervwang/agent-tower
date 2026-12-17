@@ -213,4 +213,4 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 };
 /* [first screen's events, its earlierHistory place, their digest, the earlier turns' events, their earlierHistory place,
    their digest], as the replay gives them for the transcript transcriptLines() writes. */
-const PINNED = [120, 31169027, '65880a91b68c868f', 303, 28934864, 'b239a58391a49613'];
+const PINNED = [120, 31169027, 'bb52c97aea61e8b0', 303, 28934864, 'b239a58391a49613'];

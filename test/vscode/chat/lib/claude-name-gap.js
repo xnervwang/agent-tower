@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { FILE, DONE } = require('../helper/stand-in-turns/claude-name-gap');
+const { pointerAway } = require('./pointer-away');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -114,7 +115,7 @@ async function run(t) {
         const gap = (r) => r.fileStart - r.nameEnd;
         check(Math.abs(gap(rows[0]) - gap(rows[1])) <= SLACK, `${tag}: the Read's and the Edit's rows leave the same room after the name`, rows.map(gap));
       }
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const opts = { features: ['claude-row-name-gap'], part: common.EDITOR,
         expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left, an empty group on the right. In the log, after the message: "Read store.py ledger" and then "Edit store.py ledger" with "+1" at its right end, each with a word space and a little more between the tool's name and store.py, which is in the link colour, the same room on both rows, then "ledger" in smaller grey words; and the reply "${DONE}". No file name touching its tool's name, and none set off by a gap as wide as two spaces.` };
       if (which === DARK) await shot('claude-name-gap-01-dark', opts);
