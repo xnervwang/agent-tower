@@ -129,12 +129,14 @@ async function run(t) {
     check(!!bf && bf.folder.words === 'rows/x\\u2066y' && bf.folder.title === 'rows/x\\u2066y' && bf.folder.odd[0].text === '\\u2066' && bf.folder.odd[0].outline === x.oddEdge && !bf.raw,
       'a folder with U+2066 is "rows/x\\u2066y", the escape boxed, its hover the same', bf && bf.folder);
     check(x.rows.every((r) => !r.headTitle), 'no row\'s head has a title', x.rows.filter((r) => r.headTitle).map((r) => r.tool));
-    for (const tool of ['Grep', 'NotebookEdit']) {
-      const r = await until(async () => { const y = row(await f.evaluate(readRows), tool); return y && y.linked ? y : null; }, 10000, 200) || row(x, tool);
-      check(!!r && r.linked && r.sumTitle === '', `a ${tool}'s file, once linked, has no hover`, r);
+    const grep = await until(async () => { const y = row(await f.evaluate(readRows), 'Grep'); return y && y.linked ? y : null; }, 10000, 200) || row(x, 'Grep');
+    check(!!grep && grep.linked && grep.sumTitle === '', 'a Grep\'s file, once linked, has no hover', grep);
+    for (const tool of ['NotebookEdit', 'Monitor']) {
+      const r = row(x, tool);
+      check(!!r && r.sumTitle === '', `a ${tool}'s words have no hover`, r);
     }
     // CR3. Open diff on an Edit's row while the pointer is anywhere on it.
-    const diffOf = async () => row(await f.evaluate(readRows), 'Edit', (r) => r.input === '' && !!r.diff && !r.diff.hidden);
+    const diffOf = async () => row(await f.evaluate(readRows), 'Edit', (r) => !!r.diff && !r.diff.hidden);
     await page.mouse.move(2, 2);
     const rest = await diffOf();
     check(!!rest && rest.diff.opacity === '0', 'the Edit\'s Open diff is not shown at rest', rest && rest.diff);

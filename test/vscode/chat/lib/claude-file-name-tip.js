@@ -111,8 +111,10 @@ async function run(t) {
         else {
           const trees = [];
           for (let i = 0; i < await heads.count(); i++) trees.push(await heads.nth(i).ariaSnapshot({ timeout: 5000 }).catch((e) => `(${e.message})`));
-          check(trees.some((s) => s.includes(`Read ${path.basename(TIPS.read)} tips`)), `a screen reader hears "Read ${path.basename(TIPS.read)} tips" for the first Read`, trees);
-          check(trees.some((s) => outside && s.includes(`${outside.words} ${outside.folder && outside.folder.words}`)), 'and the name and the whole folder for the Read outside the folder', trees);
+          /* A Read's head is a line of words and a link, not a button (claude-read-row.js): what is heard is its parts in turn. */
+          const heard = trees.map((s) => s.split('\n').map((l) => l.replace(/^\s*- (?:text: |link |button )/, '').replace(/^"|"(?: \[.*\])?:?$/g, '')).join(' '));
+          check(heard.some((s) => s.includes(`Read ${path.basename(TIPS.read)} tips`)), `a screen reader hears "Read ${path.basename(TIPS.read)} tips" for the first Read`, trees);
+          check(heard.some((s) => outside && s.includes(`${outside.words} ${outside.folder && outside.folder.words}`)), 'and the name and the whole folder for the Read outside the folder', trees);
           check(trees.every((s) => !/Open \//.test(s)), 'with no "Open <path>" in any of them', trees);
         }
       }

@@ -29,8 +29,9 @@
   }
 
   /* The calls of a Claude Code page whose row the panel draws without a hover on its file either: a NotebookEdit's,
-     whose file's name is a link without one, and a Grep's and a Glob's, whose path is words and no link. */
-  const TIPLESS = new Set(['NotebookEdit', 'Grep', 'Glob']);
+     whose file's name is a link without one, a Grep's and a Glob's, whose path is words and no link, and a Monitor's,
+     whose words are its description. */
+  const TIPLESS = new Set(['NotebookEdit', 'Grep', 'Glob', 'Monitor']);
 
   /* The hover of the linked file `file` ({ path, line? }) on a row of call `name` on agent `agent`'s page, `planFile`
      when the row is an Edit's or a Write's of Claude's plan file: the plan file's whole path there; '' on any other row
@@ -44,5 +45,5 @@
     return `Open ${path}${file.line ? ` at line ${file.line}` : ''}`;
   }
 
-  return { linksAlways, tipOf };
+  return { linksAlways, tipOf, TIPLESS };
 }));

@@ -6940,7 +6940,8 @@
           put(entry.summary, FR.escaped(kept ? kept.name + kept.rest : shown));
           if (entry.dirWords) FR.paintFolder(entry.dir, entry.dirWords, kept ? kept.dir : '', !!kept && (whole || FR.isWhole(item.file.path, at)), true);
           entry.dir.hidden = !(kept && kept.dir);
-          const tip = FR.escaped(item.summary || '');
+          /* A NotebookEdit's, a Grep's, a Glob's and a Monitor's words have no hover, as the panel's have none. */
+          const tip = FL && FL.TIPLESS && FL.TIPLESS.has(item.name) ? '' : FR.escaped(item.summary || '');
           if (entry.summary.title !== tip) entry.summary.title = tip;
         }
         if (entry.range) { const range = RL.headWords(item); put(entry.range, range); entry.range.hidden = !range; }
