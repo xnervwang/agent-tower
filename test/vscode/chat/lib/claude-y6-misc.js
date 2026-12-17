@@ -37,9 +37,9 @@ function tableWidths(width) {
   box.innerHTML = `<table><tr>${words.map((w) => `<th>${w}</th>`).join('')}</tr><tr>${words.map((w) => `<td>${w}</td>`).join('')}</tr></table>`;
   document.body.append(box);
   const table = box.querySelector('table');
-  const before = table.getBoundingClientRect().width;
+  const before = Math.max(table.getBoundingClientRect().width, box.scrollWidth, table.scrollWidth);
   const added = window.ClaudeWordBreaks ? window.ClaudeWordBreaks.apply(box) : -1;
-  const after = table.getBoundingClientRect().width;
+  const after = Math.max(table.getBoundingClientRect().width, box.scrollWidth, table.scrollWidth);
   const wbr = box.querySelectorAll('wbr[aria-hidden="true"]').length;
   const text = table.textContent;
   box.remove();
@@ -106,7 +106,7 @@ async function run(t) {
     // Y3. Needs input is the panel's pill.
     const pill = await f.evaluate(needsStyle);
     check(pill.weight === '500' && near(pill.padL, pill.font / 2) && near(pill.padR, pill.font / 2) && near(pill.radius, pill.font) && pill.color === pill.ink
-      && /^rgba\(/.test(pill.background) && pill.background !== 'rgba(0, 0, 0, 0)',
+      && /(?:\/ 0\.1[57]\)|, 0\.1[57]\))$/.test(pill.background),
     'Needs input in the list of recent conversations is a pill: weight 500, half its size of room at each side, its ends round, in the reading ink on a fill of it', pill);
 
     // Y5. /clear with words, in a conversation with a reply: a new conversation, the words not sent, the line about them.
