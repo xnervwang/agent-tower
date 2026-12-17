@@ -4658,6 +4658,9 @@ async function main() {
       };
       await sb.run({ check, shot, until, sleep, open: ownWindow, home: homeS, log });
     }
+    /* /review with agentTower.chat.codex.reviewDelivery at 'detached' on a Codex page: the review's conversation opens
+       in a tab of its own, and the row left where /review was typed brings it to the front (lib/cx-reviewopen.js). */
+    if (!real && step('cx-reviewopen')) await require('./lib/cx-reviewopen').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

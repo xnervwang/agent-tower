@@ -9,8 +9,9 @@
  * 'review' whose detail names the new conversation) is folded into the page's items as the view model does
  * (chat/src/ui/view-model.js) and drawn by the page's timeline part (chat/media/codex-timeline.js) as chat.js would.
  * The new conversation opens in its tab by itself when the row appears, as Codex's page goes to the review's
- * conversation once it has started; a click on the row opens it again, through the page's openConversation message, the
- * one a row of the conversation list sends; the row has no details to show.
+ * conversation once it has started; a click on the row opens it again, or brings its tab to the front, through the
+ * page's openSibling message, the one the line a forked conversation starts with sends for the conversation it names;
+ * the row has no details to show.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -64,7 +65,7 @@ function page(items, now) {
   return { posted, rows, paint };
 }
 
-const opens = (posted) => posted.filter((m) => m.type === 'openConversation');
+const opens = (posted) => posted.filter((m) => m.type === 'openSibling');
 
 test('the row names the review\'s conversation for the page, not as details to show', () => {
   const [row] = itemsOf([STARTED], 1000);
@@ -75,7 +76,7 @@ test('the row names the review\'s conversation for the page, not as details to s
 
 test('the review\'s conversation opens in its tab when the row appears, once', () => {
   const p = page(itemsOf([STARTED], 1000), 1500);
-  assert.deepEqual(opens(p.posted), [{ type: 'openConversation', sourceId: 'codex', sessionId: 'th-review' }]);
+  assert.deepEqual(opens(p.posted), [{ type: 'openSibling', sessionId: 'th-review' }]);
   p.paint();
   assert.equal(opens(p.posted).length, 1, 'a row painted again opens nothing more');
 });
@@ -86,7 +87,7 @@ test('a click on the row opens the review\'s conversation', () => {
   const r = p.rows[0];
   assert.ok(r.el.classList.contains('cx-review-chat'));
   r.head.click();
-  assert.deepEqual(opens(p.posted), [{ type: 'openConversation', sourceId: 'codex', sessionId: 'th-review' }]);
+  assert.deepEqual(opens(p.posted), [{ type: 'openSibling', sessionId: 'th-review' }]);
   assert.equal(r.head.getAttribute('aria-label'), 'Open the review chat');
 });
 

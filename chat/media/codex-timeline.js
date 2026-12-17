@@ -1535,12 +1535,13 @@
     }
 
     /* A review started in a conversation of its own (reviewDelivery 'detached'; item.reviewChat, its session id): its
-       row opens that conversation in its tab, as a row of the conversation list does, and the row does so by itself
-       when it appears, as Codex's page goes to the review's conversation once it has started. A row drawn again from
-       the log, after a reload, opens nothing by itself. */
+       row opens that conversation in its tab, or brings its tab to the front, as the line a forked conversation starts
+       with opens the conversation it names (openSibling), and the row does so by itself when it appears, as Codex's
+       page goes to the review's conversation once it has started. A row drawn again from the log, after a reload,
+       opens nothing by itself. */
     const REVIEW_CHAT_FRESH_MS = 10000;
     const reviewChatsSeen = new Set();
-    const openReviewChat = (id) => { if (id && deps.api) deps.api.postMessage({ type: 'openConversation', sourceId: 'codex', sessionId: id }); };
+    const openReviewChat = (id) => { if (id && deps.api) deps.api.postMessage({ type: 'openSibling', sessionId: id }); };
     function paintReviewChat(entry, item) {
       const id = item.otherKind === 'review' && typeof item.reviewChat === 'string' ? item.reviewChat : '';
       entry.el.classList.toggle('cx-review-chat', !!id);
