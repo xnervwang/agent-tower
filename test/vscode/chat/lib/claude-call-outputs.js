@@ -89,12 +89,11 @@ function readDiff() {
   const lines = [...out.querySelectorAll('.out-line')].filter(shown);
   const first = lines.length ? textAt(lines[0]).top : 0;
   const count = [...out.querySelectorAll('.out-more')].find((b) => shown(b) && /more lines/.test(b.textContent));
-  /* A character of the box's font: the width of 100 of them in a line of the hunk, over 100. */
+  /* A character of the box's font, as CSS counts one (1ch), in a line of the hunk. */
   const ch = (() => {
     const at = lines.find((l) => l.querySelector('.diff-sign')) || pre;
     const p = document.createElement('span');
-    p.style.cssText = 'position:absolute;white-space:pre';
-    p.textContent = 'x'.repeat(100);
+    p.style.cssText = 'position:absolute;display:inline-block;width:100ch;height:0';
     at.append(p);
     const w = p.getBoundingClientRect().width / 100;
     p.remove();
