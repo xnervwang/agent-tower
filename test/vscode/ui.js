@@ -6253,6 +6253,154 @@ exports.handle = (method, p, fake) => {
       await dialogPress('Cancel');
       check(await noToast('Downloading Python', 4000), 'Cancel downloads nothing', await toasts());
     });
+
+    /* The chat tabs of this window, in their groups' order: the conversation each shows, its label, and whether it is
+       the tab in front of its group. */
+    const cxTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
+      .map((x) => ({ id: x.input.uri.path.split("/")[1], label: x.label, active: x.isActive }));`).catch(() => []);
+    const cxTab = async (id) => (await cxTabs()).find((x) => x.id === id) || null;
+    /* Opens notes.txt in the group of the chat tab of `id`, which keeps its group locked to itself, so that the tab is
+       behind it: true once it is. */
+    const cxBehind = async (id) => {
+      await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((x) => ({ x, g }))).find(({ x }) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg.id);
+        await vscode.window.showTextDocument(vscode.Uri.file(arg.file), { preview: false, viewColumn: t ? t.g.viewColumn : undefined }); return true;`, { id, file: path.join(CXW, 'notes.txt') });
+      return !!await until(async () => { const x = await cxTab(id); return x && !x.active ? true : null; }, 10000, 200);
+    };
+    /* Closes every editor and leaves one group, for a step that counts tabs. */
+    const cxClear = async () => { await exec('workbench.action.closeAllEditors'); await exec('workbench.action.editorLayoutSingle'); await sleep(500); };
+    /* Reloads the window and waits for the chat pages to have done what they do to their tabs as they start. */
+    const cxReload = async () => {
+      const before = Date.now();
+      await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+      await sleep(2000);
+      await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+      await w.hostUp(before);
+      await chatTest('await t.registered; await t.startTabs(); return true;').catch(() => false);
+    };
+
+    /* A chat tab VS Code brings back with its window keeps the envelope of a reply not looked at yet after its title,
+       until it is clicked, as Claude Code's restored tab does (chat/index.js, chat/src/host/restored-names.js): read in
+       the tab strip without clicking it, 10 and 20 seconds after the reload, as the acceptance check read it. */
+    await step('cx-restored-envelope', async () => {
+      await cxClear();
+      const id = await cxStart('Envelope check');
+      if (!check(!!id, 'a Codex conversation is started in a tab and its turn ends', await cxConvs())) return;
+      await showSessions('agentTower.sessions');
+      const read = await cxRowWait(id, (r) => !r.unread && !r.envelope, 15000);
+      if (!check(!!read, 'set up: the conversation in front has its first reply read', await cxRow(id))) return;
+      if (!check(await cxBehind(id), 'set up: notes.txt opens in front of its tab, in its group', await cxTabs())) return;
+      await sleep(1000);
+      await cxSend(id, 'Say what you found');
+      const told = await until(async () => { const x = await cxTab(id); return x && x.label.endsWith(` ${COLOUR}`) ? x : null; }, 20000, 300);
+      if (!check(!!told && !told.active, 'its reply in the tab behind notes.txt puts the envelope after the tab\'s title', told || await cxTab(id))) return;
+      check(!!await cxRowWait(id, (r) => r.unread && r.envelope, 15000), 'and its row in the session list has the envelope', await cxRow(id));
+      const before = told.label;
+      await cxReload();
+      const pages = () => chatTest('return t.chatPages();').catch(() => []);
+      const labels = [];
+      for (const ms of [10000, 10000]) {
+        await sleep(ms);
+        labels.push(await cxTab(id));
+      }
+      check(labels.every((x) => !!x && x.label === before && !x.active), `after the reload the tab restored behind notes.txt, not clicked, still says "${before}" with the envelope, 10 and 20 seconds on`, { before, after: labels });
+      check(!(await pages()).includes(id), 'and its page has not been made: the tab was not looked at', await pages());
+      /* The stand-in app-server lists only the threads written to its file, not one it started, so after the reload
+         the session list has no row for the conversation until its tab is opened; the row is not read here. */
+      await look('cx-restored-envelope', { expect: `The window after a reload: notes.txt in front in the editor area, and among the tabs one titled ${before}, behind it, with the envelope after its title.` });
+      await page.locator('.tabs-container .tab', { hasText: 'Envelope check' }).first().click();
+      const clicked = await until(async () => { const x = await cxTab(id); return x && x.active && !x.label.includes(COLOUR) && !x.label.includes(TEXT) ? x : null; }, 20000, 300);
+      check(!!clicked, 'clicked, the tab comes to the front and its title loses the envelope', clicked || await cxTab(id));
+    });
+
+    /* A supervisor closes the tab of a Codex conversation it leads that VS Code brought back with the window and nobody
+       has looked at since: the tab has no page, and the conversation host, restarted after the reload, has not opened
+       the conversation. The tab closes and the supervisor is told so, whether the window that shows the supervisor
+       carries the request out or the host asks that window (src/agent-host/host-supervisors.js close), as the Claude Code
+       and Codex sources close such a tab (chat/src/host/engine-source.js close). The supervisor is a Claude Code
+       conversation of the stand-in claude program; a Claude Code supervisor closes a tab with the shared
+       steward-relay.py --close from its Bash tool, which the stand-in runs as Claude Code would
+       (test/vscode/chat/helper/stand-in-turns/claude-steward-close.js), and the request is confirmed from that call. The
+       supervisors' table names it the Codex conversation's lead, as the Supervisor panel writes it. */
+    await step('cx-close-restored', async () => {
+      const host = await chatTest('return t.usesHost();').catch(() => null);
+      if (!check(host === true, 'the chat pages run their conversations in the conversation host, as agentTower.chat.runInBackground has them by default', host)) return;
+      const cp = require('child_process');
+      const python = ['python3', 'python'].find((p) => { try { return cp.spawnSync(p, ['-c', 'import sys; assert sys.version_info >= (3, 7)'], { env }).status === 0; } catch (_) { return false; } });
+      if (!python) { note('cx-close-restored: no Python 3.7 or later here, which steward-relay.py needs; not run'); return; }
+      const STAND_IN = path.join(REPO, 'test', 'vscode', 'chat', 'helper', 'claude-stand-in.js');
+      const SCRIPT = path.join(REPO, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks', 'steward-relay.py');
+      const sup = path.join(profile.shared, 'supervisors');
+      const said = path.join(cxRoot, 'cx-close-said.txt');
+      const channelsWas = await userValue('agentTower.chat.claude.channels');
+      try {
+        /* The stand-in has no account: no sign-in page over its conversation, as Claude Code's own setting has it. */
+        await setting('agentTower.chat.claude.disableLoginPrompt', true);
+        await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN], env: { CLAUDE_STAND_IN_LOG: path.join(cxRoot, 'cx-claude-stand-in.jsonl') } }]);
+        const trust = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
+          return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, CXW).catch(() => false);
+        check(trust === true, 'set up: the project folder is trusted for Claude Code, as Claude Code records it', trust);
+        await cxClear();
+        /* The Codex conversation first, then the supervisor's in a tab of its own in front of it. */
+        const cx = await cxStart('Restored and closed');
+        if (!check(!!cx, 'a Codex conversation is started in a tab and its turn ends', await cxConvs())) return;
+        /* Codex lists the conversations it has had, which the stand-in app-server lists from its file: so after the
+           reload the window still knows the tab is a Codex conversation's. */
+        writeThreads([COLOURED_THREAD, { thread: cxThread(cx, 'Restored and closed', Date.now()), turn: cxTurn(cx, REPLIED, Date.now()) }]);
+        await exec('agentTower.chat.newClaudeConversation');
+        const opened = await until(async () => { const x = (await cxTabs()).find((y) => y.active && y.id !== cx); return x ? x.id : null; }, 20000, 300);
+        const lf = opened ? await cxPage('editor', opened) : null;
+        const agent = lf ? await lf.evaluate(() => document.body.dataset.agent || '').catch(() => '') : '';
+        if (!check(!!lf && agent === 'Claude Code', 'New Claude Code Conversation opens a Claude Code conversation in a tab', { opened, agent })) return;
+        await cxType(lf, 'Reply with the single word ready.');
+        const ready = await until(() => lf.evaluate(() => (document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .msg.reply')].some((r) => /ready/.test(r.textContent))) || null).catch(() => null), 30000, 300);
+        if (!check(!!ready, 'the Claude Code conversation answers', null)) return;
+        const leadId = await until(async () => { const x = (await cxTabs()).find((y) => y.active && y.id !== cx); return x ? x.id : null; }, 5000, 300);
+        await chatTest('return t.rename(arg[0], arg[1]);', [leadId, 'Close lead']).catch(() => false);
+        /* The supervisors' table in Agent Tower's shared folder, in the form the Supervisor panel writes it: a Claude Code
+           conversation is named by its session id alone. */
+        const cxKey = `codex:${cx}`;
+        fs.mkdirSync(sup, { recursive: true });
+        fs.writeFileSync(path.join(sup, 'stewards.json.tmp'), JSON.stringify({ version: 5,
+          stewards: { [leadId]: { manages: [cxKey], at: Date.now(), title: 'Close lead', names: { [cxKey]: 'Restored and closed' }, paths: {} } },
+          leads: { [cxKey]: { lead: leadId, term: 1, at: Date.now(), why: 'first' } }, tickets: {} }));
+        fs.renameSync(path.join(sup, 'stewards.json.tmp'), path.join(sup, 'stewards.json'));
+        if (!check(await cxBehind(cx), 'set up: notes.txt opens in front of the Codex tab, in its group', await cxTabs())) return;
+        await sleep(1000);
+        await cxReload();
+        /* The host may still hold the Codex conversation from before the reload. Restarted, it leaves with what it held
+           and the next one opens only what a window asks it for, the supervisor once its tab is clicked, as after VS Code
+           was quit and opened again: the Codex conversation is not running there. It asks first only while a
+           conversation is busy. */
+        await clearToasts();
+        await start('agentTower.chat.restartBackgroundHost');
+        const restarting = await until(async () => {
+          if (await dialog()) { await dialogPress('Restart').catch(() => {}); return null; }
+          return (await toasts()).find((x) => x.text.includes('The background host is restarting')) || null;
+        }, 30000, 250);
+        if (!check(!!restarting, 'set up: Restart Background Process restarts the conversation host', { toasts: await toasts() })) return;
+        await sleep(3000);
+        const restored = await cxTab(cx);
+        const pages = await chatTest('return t.chatPages();').catch(() => []);
+        if (!check(!!restored && !restored.active && !pages.includes(cx), 'after the reload the Codex conversation\'s tab is back behind notes.txt, its page not made', { restored, pages })) return;
+        await page.locator('.tabs-container .tab', { hasText: 'Close lead' }).first().click();
+        const lead = await cxPage('editor', leadId, 30000);
+        if (!check(!!lead, 'clicked, the supervisor\'s tab shows its page', await cxTabs())) return;
+        fs.rmSync(said, { force: true });
+        await cxType(lead, `[turn:claude-steward-close] ${JSON.stringify({ python, script: SCRIPT, key: cxKey, out: said,
+          env: { AGENT_TOWER_SUPERVISORS: sup, CLAUDE_CONFIG_DIR: path.join(profile.home, '.claude') } })}`);
+        const words = await until(() => { try { return fs.readFileSync(said, 'utf8'); } catch (_) { return null; } }, 120000, 300);
+        note(`cx-close-restored: steward-relay.py --close said: ${JSON.stringify(words)}`);
+        check(!!words && /^Closed: the conversation's tab was closed/m.test(words), `the supervisor's steward-relay.py --close ${cxKey} says the tab was closed`, words);
+        const gone = await until(async () => ((await cxTab(cx)) ? null : true), 20000, 300);
+        check(!!gone, 'and the Codex conversation\'s tab, restored and never clicked, is closed', await cxTabs());
+        await look('cx-close-restored', { expect: 'The supervisor\'s Claude Code conversation in front, a crown after its tab\'s title: its message "[turn:claude-steward-close] {…}" and under it a Bash row whose command runs steward-relay.py with --close codex:…, its output starting Closed: the conversation\'s tab was closed, then the reply Asked Agent Tower to close that tab. Among the tabs no Restored and closed tab, only the supervisor\'s and notes.txt.' });
+      } finally {
+        writeThreads([COLOURED_THREAD]);
+        fs.rmSync(path.join(sup, 'stewards.json'), { force: true });
+        await setting('agentTower.chat.claude.channels', channelsWas === null ? undefined : channelsWas);
+        await setting('agentTower.chat.claude.disableLoginPrompt', undefined);
+      }
+    });
   }
   await agentHostWatch.stop();
   if (agentHostCleared) note(`VS Code's notice that its Agent Host failed to start was cleared ${agentHostCleared} time(s)`);
