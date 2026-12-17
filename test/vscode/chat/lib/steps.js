@@ -320,6 +320,7 @@ const NEEDS = {
   'claude-cut-colors': [],
   'claude-figures-window': [],
   'claude-card-escape': [],
+  'claude-diff-box-edge': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

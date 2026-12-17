@@ -106,7 +106,7 @@ const STYLES = Object.freeze([
   ['media', 'claude-line-cut.css'],
   /* The edge round a row's change drawn by its box rather than the row's body, after chat.css, whose edge of the body
      it moves, and claude-line-cut.css, whose focus ring of the box it puts right inside that edge. */
-  ['media', 'claude-diff-edge.css'],
+  ['media', 'claude-diff-box-edge.css'],
   /* A row's removed lines folded to a row of their own, after claude-diff-fold.css, whose rules for its button it adds
      to. */
   ['media', 'claude-removed-fold.css'],
