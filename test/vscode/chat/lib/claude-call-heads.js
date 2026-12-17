@@ -24,6 +24,7 @@
  * and the channel setting are put back.
  */
 const { kit, sentIn } = require('./t1-menu');
+const { pointerAway } = require('./pointer-away');
 const { HEADS } = require('../helper/stand-in-turns/claude-call-heads');
 const path = require('path');
 
@@ -125,7 +126,7 @@ function narrow(w) {
 }
 
 async function run(t) {
-  const { check, shot, until, folder, root, call } = t;
+  const { page, check, shot, until, folder, root, call } = t;
   const k = kit(t);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -163,7 +164,7 @@ async function run(t) {
       check(v.ps.classes.includes('cc-shell') && v.ps.open && v.ps.prompt === '"> "' && v.ps.command === HEADS.psCommand && v.ps.output.includes('Hello from PowerShell') && v.ps.copy,
         `${kind}: the PowerShell call is open on its command after "> " and its output, Copy command on its row, as a Bash call is`, v.ps);
       if (kind === 'dark') {
-        await f.evaluate(() => { const r = document.querySelector('#log .tool.cc-shell.state-error'); if (r) r.scrollIntoView({ block: 'start' }); });
+        await f.evaluate(() => { const r = document.querySelector('#log .tool.cc-shell.state-error'); if (r) (r.previousElementSibling || r).scrollIntoView({ block: 'start' }); });
         await shot('claude-call-heads-01-wide-dark', { features: ['claude-call-heads'], part: EDITOR,
           expect: 'A Claude Code chat tab after one turn in Dark Modern: a Bash row "Import a module that is not installed to see how a failed command reads" with a red "Exit code 1" pill at its right and its box; the row "Rates MCP · lookup rate" with a smaller grey "groceries" after it and "Request" at the right, its box with three result lines; the row "Claude-vscode MCP · get diagnostics" with a smaller grey "src/bad.ts" after it and its box with one problem; a Read row "todo.txt notes\\u{200B}dir" where "\\u{200B}" is drawn in a thin amber box; a PowerShell row "List the source folder" open on a box with "> Get-ChildItem src" and the lines "Hello from PowerShell", "sum.js", "table.js". No bare invisible gap in the folder, no "$" before the PowerShell command, no closed PowerShell row.' });
       }
@@ -183,7 +184,7 @@ async function run(t) {
         }
         check(!!n.mcp.req && n.mcp.req.bottom <= n.mcp.summary.top + 6 && n.mcp.req.left > n.mcp.name.right, `${kind}: the MCP call's Request stays at the end of the first line`, { req: n.mcp.req, name: n.mcp.name, words: n.mcp.summary });
         if (kind === 'dark') {
-          await f.evaluate(() => { const r = document.querySelector('#log .tool.cc-shell.state-error'); if (r) r.scrollIntoView({ block: 'start' }); });
+          await f.evaluate(() => { const r = document.querySelector('#log .tool.cc-shell.state-error'); if (r) (r.previousElementSibling || r).scrollIntoView({ block: 'start' }); });
           await shot('claude-call-heads-02-narrow-dark', { features: ['claude-call-heads'], part: EDITOR,
             expect: 'The same turn with its rows narrowed to about 214 pixels: the Bash row reads "Bash Import a" with the red "Exit code 1" at the right of that first line, then "module that is not installed to see", "how a failed command reads" on lines starting under "Bash", the second line reaching past where the pill starts; the MCP row reads "Rates MCP ·" with "Request" at the right end, then "lookup rate groceries" on the next line from the row\'s left; the problems\' row reads "Claude-vscode MCP ·" and then "get diagnostics src/bad.ts". No "…", no line that starts with "·".' });
         }
@@ -208,13 +209,14 @@ async function run(t) {
           check(r.outText.includes('rate: 0.07'), `${kind}: the result is under the input`, r.outText);
           const h = await f.evaluate(readHeads);
           check(!!h && !!h.mcp.caret && near(h.mcp.caret.top - h.mcp.nameLines[0].top, 2), `${kind}: Request's caret is 2px under the top of the row's words`, h && { caret: h.mcp.caret, name: h.mcp.nameLines[0] });
-          await f.evaluate(() => { const x = document.querySelector('#log .tool.mcp-row'); if (x) x.scrollIntoView({ block: 'start' }); });
+          await pointerAway(page, f, until);
+          await f.evaluate(() => { const x = document.querySelector('#log .tool.mcp-row'); if (x) (x.previousElementSibling || x).scrollIntoView({ block: 'start' }); });
           await shot('claude-call-heads-03-request-dark', { features: ['claude-call-heads'], part: EDITOR,
             expect: 'The MCP row "Rates MCP · lookup rate groceries" with "Request" and a caret turned down at its right; under it one box: three lines "query groceries", "region us-west", "limit 3" with the names in grey proportional type and the values in brighter monospace lined up in one column, a thin line, then "category: groceries", "rate: 0.07", "currency: USD" in the reply\'s proportional font. No grey "IN" or "OUT" on the box\'s left, no colon after the names.' });
         }
       }
       if (kind === 'light') {
-        await f.evaluate(() => { const r = document.querySelector('#log .tool.cc-shell.state-error'); if (r) r.scrollIntoView({ block: 'start' }); });
+        await f.evaluate(() => { const r = document.querySelector('#log .tool.cc-shell.state-error'); if (r) (r.previousElementSibling || r).scrollIntoView({ block: 'start' }); });
         await shot('claude-call-heads-04-wide-light', { features: ['claude-call-heads'], part: EDITOR,
           expect: 'The same turn in Light Modern: the MCP row "Rates MCP · lookup rate" with the smaller grey "groceries" after it, its box open on the fields and the result; the problems\' row with the smaller grey "src/bad.ts"; the Read row\'s "\\u{200B}" in a thin dark amber box; the PowerShell box with "> Get-ChildItem src". No dark page.' });
       }
