@@ -1187,13 +1187,19 @@ button.cl-skill-state:hover:not(:disabled) {
 }
 
 /* /rewind's list (claude-extras.js drawRewind): a narrower box of rows, each message on up to two lines with how long
-   ago it was sent at the right, the row in focus framed. */
+   ago it was sent at the right; the current row and the one under the pointer on the list's hover fill (the text colour
+   at 10%), a row the keyboard's focus reached framed. Each row reaches 8px into the box's padding at either side, at
+   least 28px high, the time a step smaller than the message. */
 .cl-dialog-box.cl-rewind-box {
   width: min(534px, calc(100vw - 32px));
 }
 .cl-rewind-box .cl-dialog-content {
-  padding-left: 0;
+  margin-inline: -8px;
+  padding-inline: 8px;
   overflow-y: auto;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-rewind-box > .cl-dialog-content {
+  margin-right: 0;
 }
 .cl-rewind-list {
   display: flex;
@@ -1205,9 +1211,12 @@ button.cl-skill-state:hover:not(:disabled) {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  width: 100%;
+  box-sizing: border-box;
+  width: calc(100% + 16px);
+  min-height: 28px;
+  margin: 0 -8px;
   padding: 4px 8px;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--at-ink-read);
@@ -1215,13 +1224,15 @@ button.cl-skill-state:hover:not(:disabled) {
   font: inherit;
   cursor: pointer;
 }
-.cl-rewind-row:hover {
-  background: var(--at-fill-hover);
+.cl-rewind-row:hover, .cl-rewind-row.cl-current {
+  background: var(--at-fill-control);
 }
-.cl-rewind-row:focus-visible, .cl-rewind-row:focus {
-  border-color: var(--vscode-focusBorder);
-  background: var(--at-fill-hover);
+.cl-rewind-row:focus {
   outline: none;
+}
+.cl-rewind-row:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
 }
 .cl-rewind-text {
   display: -webkit-box;
@@ -1233,7 +1244,7 @@ button.cl-skill-state:hover:not(:disabled) {
 }
 .cl-rewind-ago {
   flex: none;
-  font-size: var(--small);
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
   color: var(--at-ink-quiet);
   white-space: nowrap;
 }
@@ -1807,10 +1818,28 @@ body:not([data-agent="Codex"]) .cl-usage-counts > span {
 }
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
   margin-bottom: 12px;
-  padding-bottom: 12px;
+  padding-block: 24px;
   border-bottom: 1px solid var(--at-hairline);
   color: var(--at-ink-quiet);
   text-align: center;
+}
+/* Learn more about MCP takes the width of its words alone. Add server in the title bar as the panel's: its words at
+   500, 4px either side of them, 3px over and under; under the pointer the panel's hover fill and no line under it.
+   In a high contrast theme the link and Add server are underlined. */
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot > .cl-link {
+  align-self: flex-start;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add {
+  padding: 3px 4px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add:hover {
+  background: var(--at-fill-hover);
+  text-decoration: none;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-foot > .cl-link, .cl-dialog-head-slot > .cl-hook-add) {
+  text-decoration: underline;
 }
 .cl-mcp-list {
   display: flex;

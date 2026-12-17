@@ -2438,8 +2438,28 @@
         if (next) next.focus();
       });
       dialog.content.replaceChildren(ul);
-      const first = ul.querySelector('.cl-rewind-row');
-      if (first) first.focus();
+      /* The latest message is the current one, on the list's hover fill, while the focus stays on the dialog as the
+         panel's new look keeps it there: the arrows move the current one, Enter picks it, the pointer makes the one
+         under it current. */
+      const rows = [...ul.querySelectorAll('.cl-rewind-row')];
+      let now = 0;
+      const mark = (i) => {
+        now = Math.max(0, Math.min(rows.length - 1, i));
+        rows.forEach((r, j) => r.classList.toggle('cl-current', j === now));
+        ul.setAttribute('aria-activedescendant', rows[now].id);
+        if (typeof rows[now].scrollIntoView === 'function') rows[now].scrollIntoView({ block: 'nearest' });
+      };
+      rows.forEach((r, j) => {
+        r.id = `cl-rewind-${dialog.seq}-${j}`;
+        r.addEventListener('mousemove', () => { if (now !== j) mark(j); });
+      });
+      mark(0);
+      const box = dialog.box;
+      box.addEventListener('keydown', (e) => {
+        if (e.target !== box || !box.contains(ul)) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark(now + (e.key === 'ArrowDown' ? 1 : -1)); }
+        else if (e.key === 'Enter') { e.preventDefault(); rows[now].click(); }
+      });
     }
     /* ---------- the dialogs' changes: each goes to the host and comes back under its number ---------- */
 

@@ -260,6 +260,50 @@ body:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-pct {
     padding-right: 0;
   }
 }
+/* Compact as the panel's new look sets its button beside the count: 4px under the top, 10px either side of its word,
+   corners of 4px, and no fill of its own when the pointer is over it. The table starts 12px under the bar, the gap
+   between the dialog's parts. The two counts take the width of their words, the share at least 3.4 of its own size;
+   in a view at least 340px wide 8px more before the share, and in a narrower one the counts in the secondary size. */
+body:not([data-agent="Codex"]) .cu-compact {
+  top: 4px;
+  padding: 0 10px;
+  border-radius: 4px;
+}
+body:not([data-agent="Codex"]) .cu-compact:hover {
+  background: var(--at-quiet-button-fill);
+}
+body:not([data-agent="Codex"]) .cu-table {
+  margin-top: 12px;
+}
+body:not([data-agent="Codex"]) .cu-row {
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
+}
+body:not([data-agent="Codex"]) .cu-row > .cu-pct {
+  min-width: 3.4em;
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+}
+@media (min-width: 340px) {
+  body:not([data-agent="Codex"]) .cu-row > .cu-pct {
+    margin-left: 8px;
+  }
+}
+@media (max-width: 339.98px) {
+  body:not([data-agent="Codex"]) .cu-row:not(.cu-head) > .cu-tokens {
+    font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+  }
+}
+/* The space kept free for compacting in the dialog's quiet ink, opaque, and Free space's swatch the stronger hairline,
+   as the panel's new look colours them; in a high contrast theme the space kept free is the text colour at 55% over the
+   page. */
+body:not([data-agent="Codex"]) .cu-box .sw-buffer {
+  background: var(--at-ink-quiet);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cu-box .sw-buffer {
+  background: color-mix(in srgb, var(--vscode-foreground) 55%, var(--at-bg));
+}
+body:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"]) {
+  background: var(--at-hairline-strong);
+}
 /* In a high contrast theme the bar and Free space's swatch are an edge of the theme's contrast border with no ground. */
 body.vscode-high-contrast:not([data-agent="Codex"]) .cu-track,
 body.vscode-high-contrast:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"]) {
