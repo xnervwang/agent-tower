@@ -147,9 +147,12 @@ test("a reply's share is of the model's window the account gives beside its lowe
   const ev = (u) => ({ type: 'context', used: u.totalTokens, window: contextOf(u).maxTokens, modelWindow: contextOf(u).modelWindow, autoCompactAt: 1 });
   const run = (account) => vm.reduceAll([...START, OPUS, account,
     ...turn('t1', 'claude/claude-opus-5-5[1m]', 19726)], vm.initialState(), 6000);
+  const midway = vm.reduceAll([...START, OPUS, ev(AHEAD), { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5[1m]', effort: 'medium' },
+    { type: 'toolCall', id: 'm1', name: 'Read', input: { file_path: 'README.md' }, at: 1100 }, usage(19726, { model: 'claude/claude-opus-5-5[1m]' })], vm.initialState(), 1200);
+  assert.deepEqual(rows(midway), [['Read', 'ctx 2% · opus-5-5 medium']], "before the turn's result the call has its share of the million the account gives");
   const ahead = run(ev(AHEAD));
   assert.deepEqual(rows(ahead), [['Read', 'ctx 2% · opus-5-5 medium'], ['reply', '4s · ctx 2% · cost $0.054 · opus-5-5 medium']],
-    "the call has its share at once, of the model's million");
+    "the call's share is of the model's million");
   assert.equal(U.ringShare(vm.head(ahead)), 5, "the ring's is of the 400,000 the program counts in");
   const lowered = run(ev(LOWERED));
   assert.deepEqual(rows(lowered), [['Read', 'ctx 2% · opus-5-5 medium'], ['reply', '4s · ctx 2% · cost $0.054 · opus-5-5 medium']],
