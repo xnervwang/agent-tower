@@ -2532,9 +2532,10 @@ function reduce(s, ev, now) {
         s = { ...r.s, compaction: r.id };
       }
       /* `ringReset`: a Claude Code conversation's ring stands at 0% from a finished compaction until a call counts the
-         context again, as the Claude Code panel zeroes its ring's count at a compact boundary; the count it held then
-         (`stale`), which the turn's own end may report again, does not count. */
-      const reset = status === 'completed' && s.engine === 'claude' ? { ringReset: { stale: s.contextUsed } } : {};
+         context again, as the Claude Code panel zeroes its ring's count at a compact boundary; the counts it held then
+         (`stale`: the head's and the last call's, `callContext`), which the turn's own end may report again, do not
+         count. */
+      const reset = status === 'completed' && s.engine === 'claude' ? { ringReset: { stale: [s.contextUsed, s.callContext] } } : {};
       return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}), ...reset };
     }
 
@@ -2606,8 +2607,8 @@ function reduce(s, ev, now) {
          Claude Code conversation the reported window replaces the list's too: Claude Code's list says 200,000 for a model
          it knows no window of, which may have a million (reportedFirst). */
       const win = typeof ev.contextWindow === 'number' && isFinite(ev.contextWindow) && ev.contextWindow > 0 ? ev.contextWindow : 0;
-      s = { ...s, contextUsed: used, retry: null };
-      if (s.ringReset && used > 0 && used !== s.ringReset.stale) s = { ...s, ringReset: null };
+      s = { ...s, contextUsed: used, retry: null, ...(typeof ev.contextUsed === 'number' ? { callContext: ev.contextUsed } : {}) };
+      if (s.ringReset && used > 0 && !s.ringReset.stale.includes(used)) s = { ...s, ringReset: null };
       const parts = usageParts(ev);
       if (parts) s = { ...s, usage: parts };
       const meter = meterOf(s.meter, ev);

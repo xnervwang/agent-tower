@@ -38,6 +38,12 @@ test('after a compaction a Claude Code ring stands at 0%, through the account re
   assert.equal(U.ringShare(again), 0, 'the account after the compaction and the stale count at the turn end leave it at 0%');
 });
 
+test('the last call\'s count repeated at the turn end leaves the ring at 0% though the account counted otherwise before', () => {
+  const h = headOf('claude', USED, { ...ACCOUNT, used: 17000 }, ...COMPACTED, USED);
+  assert.equal(h.contextReset, true);
+  assert.equal(U.ringShare(h), 0);
+});
+
 test('the next call that counts the context brings the ring back', () => {
   const h = headOf('claude', USED, ACCOUNT, ...COMPACTED, { ...USED, cacheRead: 4000, contextUsed: 6000 });
   assert.equal(h.contextReset, undefined);
