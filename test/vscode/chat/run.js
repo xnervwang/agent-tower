@@ -4944,6 +4944,9 @@ async function main() {
        at the start of the words' line at 600 and 500 pixels, a heading-first reply's time in the strong ink and an image's
        4px corner, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-tail.js). */
     if (!real && step('claude-reply-tail')) await require('./lib/claude-reply-tail').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code conversation's failed turns: only the latest failed row keeps Copy and Try again at rest, and Try
+       again sends what the panel sends, on the stand-in claude program (lib/claude-failed-rows.js). */
+    if (!real && step('claude-failed-rows')) await require('./lib/claude-failed-rows').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The keys and the folding of a Claude Code question's card, on the stand-in program (lib/claude-ask-keys-fold.js). */
     if (!real && step('claude-ask-keys-fold')) await require('./lib/claude-ask-keys-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The room of a Claude Code question's card over the message box, its questions scrolling in their own box, on the
