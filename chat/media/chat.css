@@ -2896,6 +2896,10 @@ body:not([data-agent="Codex"]) .compaction-label {
   text-align: center;
   text-wrap: balance;
 }
+/* The arrow after the words stays inside their 18px line. */
+body:not([data-agent="Codex"]) .compaction.has-summary .compaction-label::after {
+  line-height: 1;
+}
 body:not([data-agent="Codex"]) .compaction-line::before,
 body:not([data-agent="Codex"]) .compaction-line::after {
   flex: 1 1 0;
