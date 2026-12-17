@@ -109,3 +109,9 @@ Claude Code caret
 The arrow of Show more and Show less on a long message of yours (chat/media/claude-own-message.css) is the CaretDown
 drawing of the icon set in webview/index.js of the Claude Code extension for VS Code (anthropic.claude-code) version
 2.1.347, copied unchanged, drawn at the stroke width the extension gives its small icons. Copyright Anthropic PBC.
+
+Claude Code changes mark
+
+The mark that stands in for the figures of Review changes in the header of a narrow Claude Code conversation
+(chat/media/claude-page-head.css) is the Changes drawing the Claude Code extension for VS Code (anthropic.claude-code)
+version 2.1.347 shows in its own header there, copied unchanged. Copyright Anthropic PBC.

@@ -5326,6 +5326,9 @@ async function main() {
     /* The cards over a Claude Code conversation's message box on one row, the one that does not fit cut short, as the
        Claude Code panel's pills (lib/claude-attach-row.js). */
     if (!real && step('claude-attach-row')) await require('./lib/claude-attach-row').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Review changes in the header of a Claude Code conversation, the first of its buttons, as the Claude Code panel's new
+       look puts its own after the title (lib/claude-review-head.js). */
+    if (!real && step('claude-review-head')) await require('./lib/claude-review-head').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

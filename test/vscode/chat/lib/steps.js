@@ -459,6 +459,7 @@ const NEEDS = {
   'claude-card-box-typing': [],
   'claude-empty-tips': [],
   'claude-attach-row': [],
+  'claude-review-head': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

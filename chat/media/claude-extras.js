@@ -1628,7 +1628,10 @@
     const post = (m) => { try { api.postMessage(m); } catch (_) { /* the page is going */ } };
     const at = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
 
-    /* The session's changes, after the spacer at the start of the right-hand buttons. */
+    /* The session's changes, first of the header's buttons, as the Claude Code panel's new look puts its own after the
+       title; on a page with no header, after the spacer at the start of the message box's right-hand buttons. */
+    const headActs = deps.headActs || (typeof document !== 'undefined' && typeof document.querySelector === 'function'
+      ? document.querySelector('#pageHead .page-acts') : null);
     const reviewBtn = el('button', 'cl-review');
     reviewBtn.type = 'button';
     reviewBtn.hidden = true;
@@ -1648,8 +1651,10 @@
     clock.append(clockTip);
     clock.addEventListener('mouseenter', () => { clockTip.hidden = !clockTip.textContent; });
     clock.addEventListener('mouseleave', () => { clockTip.hidden = true; });
-    if (deps.spacer && deps.spacer.parentNode) deps.spacer.after(reviewBtn, clock);
-    else if (deps.tools) deps.tools.append(reviewBtn, clock);
+    const below = headActs ? [clock] : [reviewBtn, clock];
+    if (headActs) headActs.insertBefore(reviewBtn, headActs.childNodes[0] || null);
+    if (deps.spacer && deps.spacer.parentNode) deps.spacer.after(...below);
+    else if (deps.tools) deps.tools.append(...below);
 
     function paintChanges(t) {
       const b = changesButton(t);
@@ -1659,7 +1664,14 @@
       if (b.files) parts.push(el('span', 'cl-files', b.files));
       if (b.added) parts.push(el('span', 'n-add', b.added));
       if (b.removed) parts.push(el('span', 'n-del', b.removed));
-      reviewBtn.replaceChildren(...parts);
+      /* In the header, the panel's Changes mark stands in for the figures on a narrow page (claude-page-head.css). */
+      if (headActs) {
+        const mark = el('span', 'cl-review-mark');
+        mark.setAttribute('aria-hidden', 'true');
+        const stats = el('span', 'cl-review-stats');
+        stats.append(...parts);
+        reviewBtn.replaceChildren(mark, stats);
+      } else reviewBtn.replaceChildren(...parts);
       reviewBtn.title = b.title;
       reviewBtn.setAttribute('aria-label', b.label);
     }
