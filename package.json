@@ -1217,7 +1217,7 @@
         },
         {
           "command": "agentTower.chat.logOutOfCodex",
-          "when": "isWorkspaceTrusted"
+          "when": "!agentTower.chat.codexLogOutHidden && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.logOutOfClaude",
