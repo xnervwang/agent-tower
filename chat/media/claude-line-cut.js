@@ -14,11 +14,16 @@
  *   end as "… N more characters", with ", with changes" when that part is not the same as the end of the line across,
  *   and ", including hidden characters" when it holds characters that do not show. The row then says "Show more" under
  *   its lines when no line is left out (claude-diff-fold.js footWords).
- * - The rows a line wraps onto start 2 columns past its indent, the indent counted to HANG columns at most, a tab as
- *   two (hangOf, as `--hang`).
+ * - The indent all the lines drawn share takes no room (sharedIndent, span.diff-indent): the tabs and then spaces each
+ *   line starts with, of the lines that are not blank and not cut off their start. A line keeps the rest of its indent
+ *   and the rows it wraps onto start 2 columns past it, counted to HANG columns at most, a tab as two (indentOf, as
+ *   `--hang`). A line whose own indent is HANG columns or less, all spaces or all tabs, with no changed word in it,
+ *   that holds a word of LONG_WORD characters or more in its first WORD_REACH, has that indent drawn as room instead
+ *   (.diff-padded), so that the long word starts its first row; an unchanged line of an edit never does.
  *
  * claude-diff-fold.js cuts a row's change with cut before it counts the lines it takes; media/chat.js drawChange draws
- * each line of what is shown and dress then cuts the text it was painted with and adds the words. The tests require
+ * each line of what is shown and dress then cuts the text it was painted with, takes off the indent and adds the
+ * words. The tests require
  * this file; the page loads it as window.ClaudeLineCut after claude-card-diff.js, whose partners it uses, and before
  * claude-diff-fold.js.
  */
@@ -35,6 +40,12 @@
   const WORD = 16;
   /* The most columns of indent the rows a line wraps onto keep. */
   const HANG = 8;
+  /* A line of spaces and tabs only, which neither sets the indent the lines share nor loses it. */
+  const BLANK = /^[ \t]*\r?$/;
+  /* The characters of a word long enough to have a line's indent drawn as room, and how far into a line one counts. */
+  const LONG_WORD = 20;
+  const WORD_REACH = 500;
+  const LONG_RUN = new RegExp(`\\S{${LONG_WORD},}`);
   /* Characters that do not show: tags, the marks that set the direction of text, those of no width, and the selectors
      of a form of the character before them; and those of them written as escapes in code. */
   const HIDDEN = /[\u{E0000}-\u{E007F}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069\u200B\u200C\u2060\uFEFF\u180B-\u180D\u180F\u{E0100}-\u{E01EF}]|(?<![\p{Extended_Pictographic}\p{Emoji_Presentation}])[\u200D\uFE00-\uFE0F]/u;
@@ -115,12 +126,67 @@
     return n ? `… ${n.toLocaleString('en-US')} more ${n === 1 ? 'character' : 'characters'}${SUFFIX[c[2]] || ''}` : '';
   }
 
-  /* The columns of indent the rows line `text` wraps onto keep before the 2 past it: its tabs and then spaces, a tab two
-     columns, and one more for an odd count of spaces after tabs, HANG at most. */
-  function hangOf(text) {
-    const lead = /^\t* */.exec(String(text || ''))[0];
-    const cols = lead.replaceAll('\t', '  ').length;
+  /* The tabs and then spaces line `text` starts with. */
+  const leadOf = (text) => /^\t* */.exec(String(text || ''))[0];
+
+  /* The columns indent `lead` (tabs and then spaces) takes, a tab two. */
+  const colsOf = (lead) => lead.replaceAll('\t', '  ').length;
+  /* The columns of indent the rows a line wraps onto keep before the 2 past it, for its indent `lead`: its columns and
+     one more for an odd count of spaces after tabs, HANG at most. */
+  function hangOfLead(lead) {
+    const cols = colsOf(lead);
     return Math.min(cols + (lead.includes('\t') ? cols % 2 : 0), HANG);
+  }
+  /* The same for line `text` by all its indent. */
+  function hangOf(text) {
+    return hangOfLead(leadOf(text));
+  }
+
+  /* The indent the lines of `rows` share: the longest start of the tabs and then spaces of each that all of them have,
+     of those that are not blank and not cut off their start; '' when none is left. */
+  function sharedIndent(rows) {
+    let shared;
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (!isLine(r) || (r.cut && r.cut[0] > 0)) continue;
+      const text = textOf(r);
+      if (BLANK.test(text)) continue;
+      if (shared === undefined) shared = leadOf(text);
+      while (!text.startsWith(shared)) shared = shared.slice(0, -1);
+    }
+    return shared || '';
+  }
+
+  /*
+   * How line `row` of lines that share indent `shared` is drawn: { skip, hang, padded }, `skip` its first characters
+   * that take no room, `hang` its `--hang`, `padded` whether its own indent is drawn as room. `whole`: the line is one of
+   * a whole file; `changedAt`: where its first changed word starts, as drawn.
+   */
+  function indentOf(row, shared = '', { whole = false, changedAt = Infinity } = {}) {
+    const text = textOf(row);
+    const fromStart = !!(row && row.cut && row.cut[0] > 0);
+    const s = fromStart || BLANK.test(text) ? 0 : String(shared || '').length;
+    const own = leadOf(text).slice(s);
+    const padded = !(row && row.k === ' ' && !whole) && !fromStart && colsOf(own) <= HANG && /^(?: *|\t*)$/.test(own)
+      && LONG_RUN.test(text.slice(0, WORD_REACH)) && !(changedAt < s + own.length);
+    return { skip: s + (padded ? own.length : 0), hang: hangOfLead(own), padded };
+  }
+
+  /* Where the first changed word (.cc-word, claude-card-diff.js paintText) under node `node` starts in its text;
+     Infinity for none. */
+  function changedAtOf(node) {
+    let at = 0;
+    const walk = (n) => {
+      for (const c of Array.from(n.childNodes || [])) {
+        if (c.nodeType === 3) { at += String(c.nodeValue || '').length; continue; }
+        if (c.nodeType !== 1) continue;
+        if (c.classList && c.classList.contains('cc-word')) return at;
+        const found = walk(c);
+        if (found !== undefined) return found;
+      }
+      return undefined;
+    };
+    const found = walk(node);
+    return found === undefined ? Infinity : found;
   }
 
   /* Keeps of the text under node `node` only its characters `from` to `to`, dropping what is left empty. */
@@ -145,38 +211,48 @@
   }
 
   /*
-   * Dresses `span`, the text of line `row` of what a row shows (cut's), with document `doc`: its `--hang`; for a line
-   * cut, its text, which may have been painted from the whole line, cut to what is left, "… " before it for what was
-   * cut off its start (span.diff-cut) and the end words after it (span.diff-cut.diff-cut-end).
+   * Dresses `span`, the text of line `row` of what a row shows (cut's), with document `doc`, the lines shown sharing
+   * indent `shared` (sharedIndent), `whole` whether they are a whole file's: for a line cut, its text, which may have
+   * been painted from the whole line, cut to what is left; its `--hang`; the characters of its indent that take no room
+   * in span.diff-indent before the rest, and .diff-padded where its own indent is drawn as room (indentOf); for a line
+   * cut, "… " before it for what was cut off its start (span.diff-cut) and the end words after it
+   * (span.diff-cut.diff-cut-end).
    */
-  function dress(doc, span, row) {
+  function dress(doc, span, row, shared = '', whole = false) {
     if (!span || !row) return;
     const text = textOf(row);
-    span.style.setProperty('--hang', String(hangOf(text)));
     const c = row.cut;
-    if (!c) return;
-    if (String(span.textContent).length > text.length) clip(span, c[0], c[0] + text.length);
+    if (c && String(span.textContent).length > text.length) clip(span, c[0], c[0] + text.length);
     const mark = (cls, words) => {
       const e = doc.createElement('span');
       e.className = cls;
       e.textContent = words;
       return e;
     };
+    const { skip, hang, padded } = indentOf(row, shared, { whole, changedAt: changedAtOf(span) });
+    span.style.setProperty('--hang', String(hang));
+    if (skip > 0) {
+      clip(span, skip, text.length);
+      span.insertBefore(mark('diff-indent', text.slice(0, skip)), span.firstChild);
+    }
+    if (padded) span.className = `${span.className} diff-padded`.trim();
+    if (!c) return;
     if (c[0] > 0) span.insertBefore(mark('diff-cut', '… '), span.firstChild);
     if (c[1] > 0) span.appendChild(mark('diff-cut diff-cut-end', endWords(c)));
   }
 
   /* What paints the lines `rows` a row shows (media/chat.js drawChange's painter): `painter`'s colours, if any, then each
-     line dressed. */
-  function painterOf(doc, rows, painter) {
+     line dressed, the indent they share taken once from them; `whole` whether they are a whole file's. */
+  function painterOf(doc, rows, painter, whole = false) {
     return (given) => {
       const paint = painter ? painter(given) : null;
+      const shared = sharedIndent(rows);
       return (i, span) => {
         if (paint) paint(i, span);
-        dress(doc, span, rows[i]);
+        dress(doc, span, rows[i], shared, whole);
       };
     };
   }
 
-  return { LONG, KEEP, AROUND, WORD, HANG, cut, cutTo, endWords, hangOf, clip, dress, painterOf };
+  return { LONG, KEEP, AROUND, WORD, HANG, LONG_WORD, WORD_REACH, cut, cutTo, endWords, hangOf, sharedIndent, indentOf, changedAtOf, clip, dress, painterOf };
 }));

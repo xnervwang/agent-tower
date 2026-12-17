@@ -18,6 +18,16 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-text {
   padding-left: calc((var(--hang, 0) + 2) * 1ch);
   text-indent: calc((var(--hang, 0) + 2) * -1ch);
 }
+/* The indent the lines drawn share takes no room, nor does the indent of a line drawn as room instead, whose first row
+   then starts where that indent ends and the rows it wraps onto 2 columns past it (claude-line-cut.js indentOf). */
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-indent {
+  tab-size: 0;
+  white-space: pre;
+  font-size: 0;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-text.diff-padded {
+  text-indent: -2ch;
+}
 /* A whole file's place of a sign is one and a half columns (claude-whole-file.css). */
 body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows.whole-file .diff-text {
   width: calc(round(down, 100% - (var(--digits) + 1.5) * 1ch, 1ch) + .5ch);

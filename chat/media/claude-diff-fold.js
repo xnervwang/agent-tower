@@ -350,9 +350,9 @@
       if (!!s.notApplied() !== s.opts.notApplied || (s.footed && !!(s.open && s.open()) !== s.opened)) s.draw();
     }
     /* What paints the lines fold `kept` shows (media/chat.js drawChange's painter): `painter`, then each line dressed
-       (claude-line-cut.js). */
+       (claude-line-cut.js), as a whole file's where it is one. */
     function dressOf(kept, painter) {
-      return LC ? LC.painterOf(doc, kept.change.rows, painter) : painter;
+      return LC ? LC.painterOf(doc, kept.change.rows, painter, !!(kept.opts && kept.opts.whole)) : painter;
     }
     function showAll(box) {
       const s = state.get(box);
