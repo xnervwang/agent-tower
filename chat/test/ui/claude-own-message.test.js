@@ -45,6 +45,11 @@ test('Show more and Show less are on a row of their own, 24px high, in the text 
   assert.strictEqual(rule(`${P} .msg.user .fold-less .codicon`, true), 'transform: rotate(180deg);');
 });
 
+test('in a high contrast theme Show more and Show less are underlined words, the pointer giving a 1px dashed ring of the focus colour', () => {
+  assert.strictEqual(rule('body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .fold-less'), 'box-shadow: none; text-decoration: underline; text-underline-offset: 2px;');
+  assert.strictEqual(rule('body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .fold-less:hover:not(:focus-visible)'), 'outline: 1px dashed var(--at-accent); outline-offset: -1px;');
+});
+
 test('an opened message scrolls inside a box at most two fifths of the window high, Show less held at its foot', () => {
   assert.strictEqual(rule(`${P} .msg.user .user-box:has(> .fold-less:not([hidden]))`), 'box-sizing: border-box; max-height: max(40vh, 224px); overflow-y: auto; padding-right: 3px; scrollbar-gutter: stable;');
   assert.strictEqual(rule(`${P} .msg.user .user-box > .fold-less`), 'position: sticky; bottom: -3px;');
