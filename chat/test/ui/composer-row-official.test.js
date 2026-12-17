@@ -81,7 +81,7 @@ test('a Claude Code page queue row has Remove from queue and Send now only', () 
   assert.match(PAGE, /if \(it\.typed && AGENT !== 'Claude Code'\) acts\.append\(act\('edit', 'edit', 'Edit', 'Edit'\)\);/);
 });
 
-test('while a turn runs a typed Claude Code box has the send button alone and the line says Esc stops it', () => {
+test('while a turn runs and the Claude Code box has text, the box shows only the send button and the line says Esc stops the turn', () => {
   assert.match(PAGE, /stopBtn\.hidden = !busy \|\| \(typed && AGENT === 'Claude Code'\);/);
   assert.match(PAGE, /words\.append\(el\('kbd', null, 'Esc'\), ' to stop'\);/);
   assert.match(PAGE, /document\.hasFocus\(\) && document\.activeElement === input;/);
