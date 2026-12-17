@@ -8,25 +8,28 @@
  * window: widthTo() takes the page's width only once the layout under it is done, its webview's frame as wide as the
  * editor group under it and the page as wide as the frame, so that neither the frame that follows the group a moment
  * later nor a width the page passes through on its way is read as the page's; it lands on the width asked where the
- * page is a pixel narrower than its group, and stops at the largest share it may take. sideBarAway() closes the
- * secondary side bar while it is shown and shows it again, and does nothing while it is not.
+ * page is a pixel narrower than its group, and stops at the largest share it may take; in a window zoomed out, where the
+ * page can be a pixel and more narrower than its frame, it lands there too. sideBarAway() closes the secondary side bar
+ * while it is shown and shows it again, and does nothing while it is not.
  */
 const path = require('path');
 
 /* A window whose editor area is `area` pixels wide, its chat's group `share` of it once a layout runs: the webview's
    frame follows the group after `lag` reads of it, and the page passes through `via` (a share of its last width and
    its next) for one read before it takes the frame's width, a pixel narrower than the group. Each read of the frame
-   is one moment of the window. */
-function fakeWindow({ area = 1088, lag = 2, via = 0.5, start = 393, side = false } = {}) {
-  const w = { area, group: start + 1, frame: start, page: start, pending: null, side, layouts: [], commands: [] };
+   is one moment of the window. `dot` is one screen pixel in page pixels (1.44 in a window zoomed out to level -2),
+   and the frame is `over` pixels wider than the page it holds, as a zoomed-out window lays the frame out on screen
+   pixels and the page takes the whole page pixels inside it. */
+function fakeWindow({ area = 1088, lag = 2, via = 0.5, start = 393, side = false, dot = 1, over = 0 } = {}) {
+  const w = { area, group: start + 1, frame: start + over, page: start, pending: null, side, dot, layouts: [], commands: [] };
   const step = () => {
     const p = w.pending;
     if (!p) return;
     p.reads++;
     if (p.reads <= lag) return;
-    if (w.frame !== w.group - 1) { w.frame = w.group - 1; return; }
-    if (!p.passed) { p.passed = true; w.page = Math.round(w.page + (w.frame - w.page) * via); return; }
-    w.page = w.frame;
+    if (w.frame !== w.group - 1 + over) { w.frame = w.group - 1 + over; return; }
+    if (!p.passed) { p.passed = true; w.page = Math.round(w.page + (w.group - 1 - w.page) * via); return; }
+    w.page = w.group - 1;
     w.pending = null;
   };
   const main = { parentFrame: () => null };
@@ -34,6 +37,7 @@ function fakeWindow({ area = 1088, lag = 2, via = 0.5, start = 393, side = false
   const f = { parentFrame: () => outer, evaluate: async () => w.page };
   const page = {
     evaluate: async (fn, arg) => {
+      if (typeof fn === 'function' && /devicePixelRatio/.test(String(fn))) return w.dot;
       if (typeof arg === 'string' && arg.includes('auxiliarybar')) return w.side;
       if (typeof arg === 'string') return w.area;
       return w.group;
@@ -68,6 +72,12 @@ module.exports = async ({ eq, root }) => {
     const { f, t } = fakeWindow({ lag: 0, via: 0.9 });
     const got = await room.widthTo(t, f, 742);
     eq(got.width, 742, 'widthTo: a page that passes close by the width first still lands on it');
+  }
+  {
+    const { w, f, t } = fakeWindow({ dot: 1.44, over: 1.00004, start: 800 });
+    const got = await room.widthTo(t, f, 463);
+    eq([got.width, w.page], [463, 463], 'widthTo: in a window zoomed out, a page 800px wide in a frame 801.00004px wide is laid out to 463px');
+    eq(got.tried.every((x) => [462, 463].includes(x.page)), true, 'widthTo: and there too no width from the middle of a layout is taken');
   }
   {
     const { w, f, t } = fakeWindow({ area: 790 });
