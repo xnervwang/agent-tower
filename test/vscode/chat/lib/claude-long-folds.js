@@ -8,10 +8,9 @@
  * look does, for test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-long-folds.js;
  * chat/media/claude-out-tail.js, claude-line-cut.js capped). On a page about 565 pixels wide, in Dark Modern, Light
  * Modern and Default High Contrast:
- *   the output of 30 lines   its first 3 lines, a row "22 more lines" with a line across in the hairline ink and Open in
- *       editor at the right, a line and a half of the meta size high, 1px under the head and 2px over the tail, then
- *       its last 5 lines, the last wrapping; pressed, more of the middle and Show less at the top right and beside the
- *       count; Show less folds it again.
+ *   the output of 30 lines   folded about a row with "22 more lines" (its look is lib/claude-out-fold.js's); pressed,
+ *       more of the middle, Show less at the top right and beside the count, the box growing with what it shows; Show
+ *       less folds it again.
  *   the output of 11 lines    all of it, no row between.
  *   the output of cat         its first 5 lines and "5 more lines" under them, as before.
  *   the Edit of early.py      its lines of 951 and 953 characters, shown and "… N more characters" making the line's
@@ -46,7 +45,9 @@ function readOutput(command) {
   return {
     order: [...wrap.children].filter(shown).map((c) => (c === foot ? 'row' : c.classList.contains('out-tail') ? 'tail' : 'head')),
     boxes: pres.map(lines),
-    fold: foot.classList.contains('out-fold'),
+    fold: foot.classList.contains('out-midrow'),
+    docked: !!wrap.querySelector(':scope > pre > .out-fold'),
+    count: more.hidden ? '' : more.textContent,
     row: { h: foot.getBoundingClientRect().height, top: parseFloat(fs.marginTop), bottom: parseFloat(fs.marginBottom), size: parseFloat(getComputedStyle(more).fontSize) },
     hair: { width: after.borderTopWidth, color: after.borderTopColor, want: probe(foot, 'var(--at-hairline)'), content: after.content },
     ink: { more: getComputedStyle(more).color, want: probe(foot, 'var(--at-ink-quiet)') },
@@ -113,7 +114,6 @@ async function run(t) {
       }
       return w;
     };
-    const near = (a, b) => Math.abs(a - b) <= 0.5;
     const outIn = async (command, want) => (await until(async () => { const v = await c.f.evaluate(readOutput, command); return v && want(v) ? v : null; }, 20000, 200)) || c.f.evaluate(readOutput, command);
     const diffIn = async (file, want) => (await until(async () => { const v = await c.f.evaluate(readDiff, file); return v && want(v) ? v : null; }, 20000, 200)) || c.f.evaluate(readDiff, file);
     const away = async () => {
@@ -132,23 +132,14 @@ async function run(t) {
     for (const [name, tag] of THEMES) {
       if (tag !== 'dark') await theme(name);
       await c.f.evaluate(bringIn, LONG);
-      // LF1. The output of 30 lines: head, the row, tail.
-      const o = await outIn(LONG, (v) => v.fold && v.boxes.length === 2);
-      check(!!o && JSON.stringify(o.order) === '["head","row","tail"]', `${tag}: the output's head, the row and its tail, in that order`, o && o.order);
-      check(!!o && o.boxes[0].map((l) => l.text).join() === 'row01,row02,row03' && o.boxes[0].every((l) => l.cls === 'out-line'),
-        `${tag}: its first 3 lines, each on one row`, o && o.boxes[0]);
-      check(!!o && o.boxes[1].map((l) => l.text).join() === 'row26,row27,row28,row29,row30' && o.boxes[1][4].cls === 'out-line out-wraps out-clamp' && o.boxes[1].slice(0, 4).every((l) => l.cls === 'out-line'),
-        `${tag}: its last 5 lines, the last wrapping to two rows at most`, o && o.boxes[1]);
-      check(!!o && o.words.join('|') === '22 more lines|Open in editor', `${tag}: the row says "22 more lines" and Open in editor`, o && o.words);
-      check(!!o && near(o.row.h, o.row.size * 1.5) && near(o.row.top, 1) && near(o.row.bottom, 2),
-        `${tag}: the row a line and a half of its words high, 1px under the head and 2px over the tail`, o && o.row);
-      check(!!o && o.hair.width === '1px' && o.hair.color === o.hair.want && o.hair.content === '""', `${tag}: a line across it in the hairline ink`, o && o.hair);
-      check(!!o && o.ink.more === o.ink.want, `${tag}: the count in the quiet ink`, o && o.ink);
+      // LF1. The output of 30 lines folded by the page (claude-out-lines.js; its look in lib/claude-out-fold.js).
+      const o = await outIn(LONG, (v) => v.docked);
+      check(!!o && o.docked && o.count === '22 more lines' && !o.top, `${tag}: the output folded about a row with "22 more lines"`, o && { docked: o.docked, count: o.count });
       // LF2. The output of 11 lines whole, the output of cat folded as before.
       const short = await outIn(`python3 rows.py ${FOLD.short} 40`, (v) => v.boxes.length === 1);
-      check(!!short && !short.fold && short.boxes.length === 1 && short.boxes[0].length === FOLD.short, `${tag}: the output of ${FOLD.short} lines shows whole, no row between`, short && { fold: short.fold, lines: short.boxes.map((b) => b.length) });
+      check(!!short && !short.fold && !short.docked && short.boxes.length === 1 && short.boxes[0].length === FOLD.short, `${tag}: the output of ${FOLD.short} lines shows whole, no row between`, short && { fold: short.fold, lines: short.boxes.map((b) => b.length) });
       const listed = await outIn(`cat ${FOLD.list}`, (v) => v.boxes.length === 1);
-      check(!!listed && !listed.fold && listed.boxes[0].length === 5 && listed.words[0] === '5 more lines', `${tag}: the output of cat, its first 5 lines and "5 more lines" under them`, listed && { lines: listed.boxes[0].length, words: listed.words });
+      check(!!listed && !listed.fold && !listed.docked && listed.boxes[0].length === 5 && listed.words[0] === '5 more lines', `${tag}: the output of cat, its first 5 lines and "5 more lines" under them`, listed && { lines: listed.boxes[0].length, words: listed.words });
       if (tag === 'dark') {
         await away();
         await shot('claude-long-folds-01-output-dark', { features: ['claude-long-folds'], part: common.EDITOR,
@@ -164,8 +155,8 @@ async function run(t) {
         await shot('claude-long-folds-02-output-open-dark', { features: ['claude-long-folds'], part: common.EDITOR,
           expect: 'The same row pressed: "Show less" with an arrow up at the box\'s top right, the first lines wrapping onto several rows each, further down a grey count of the lines left, or none when all show, then "Show less" and "Open in editor". Not: the three first lines alone above the count, or a scroll bar inside the box.' });
         await c.f.locator('#log .tool.cc-shell', { hasText: LONG }).locator('.out-less-top').click();
-        const again = await outIn(LONG, (v) => !v.top && v.fold);
-        check(!!again && again.boxes[0].length === 3 && again.words.join('|') === '22 more lines|Open in editor', 'Show less folds it again', again && again.words);
+        const again = await outIn(LONG, (v) => !v.top && v.docked);
+        check(!!again && again.docked && again.count === '22 more lines' && !again.fold, 'Show less folds it again, as the page folds it', again && { docked: again.docked, count: again.count, words: again.words });
       }
       if (tag === 'light') {
         await away();

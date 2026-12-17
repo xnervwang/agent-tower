@@ -87,9 +87,14 @@ test("the folder grows into the rest of the line, so the words that fit beside i
   const effect = declOf('.cc-file-effect');
   assert.equal(effect['margin-left'], 'auto', "an edit's counts keep to the right end even under the folder");
   assert.equal(effect['max-width'], '100%', 'words longer than the line wrap within it');
-  /* The other style sheets leave the line's layout to these rules: they set its inks and margins only. */
+  /* The other style sheets leave the line's layout to these rules: they set its inks and margins only, but for the
+     folder of a write's line on a card whose view is under 600, at most 9em wide (claude-view-under.css). */
   const LAYOUT = ['flex', 'flex-basis', 'flex-grow', 'flex-shrink', 'flex-wrap', 'margin-left', 'column-gap', 'gap', 'justify-content', 'order', 'width', 'max-width'];
+  const under600 = (s, r) => s.file === 'claude-view-under.css' && /\[data-view-under~="600"\] \.cc-file-line\.has-words > \.cc-file-dir$/.test(r.selector)
+    && Object.keys(r.decl).every((p) => p === 'flex-basis');
   const elsewhere = SHEETS.filter((s) => s.file !== 'chat.css').flatMap((s) => rulesOf(s.text)
-    .filter((r) => /\.cc-file-(line|dir|effect)\b/.test(r.selector) && LAYOUT.some((p) => p in r.decl)).map((r) => `${s.file}: ${r.selector}`));
+    .filter((r) => /\.cc-file-(line|dir|effect)\b/.test(r.selector) && LAYOUT.some((p) => p in r.decl) && !under600(s, r)).map((r) => `${s.file}: ${r.selector}`));
   assert.deepEqual(elsewhere, []);
+  const steps = SHEETS.filter((s) => s.file === 'claude-view-under.css').flatMap((s) => rulesOf(s.text).filter((r) => under600(s, r)).map((r) => r.decl['flex-basis']));
+  assert.deepEqual(steps.sort(), ['9em', 'calc-size(max-content, min(size, 9em))'], "under 600 a write's folder is at most 9em wide beside its words");
 });

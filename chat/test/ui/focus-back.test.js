@@ -9,7 +9,10 @@
  * Code's and OpenCode's pages, back on the card of the permission request that waits when the focus was last on that
  * card rather than in the message box (the answer it was last on, else the one the card lights, or the box of words to
  * deny with when it holds words), else in the message box; on Codex's page, in the message box while nothing waits
- * and nowhere while a request waits.
+ * or while the focus was last in it, and nowhere while a request waits. A press on the log that brings the focus back
+ * counts as nothing focused on Claude Code's and OpenCode's pages and keeps it on the log on Codex's, as each panel's
+ * list of messages does. A character typed with the focus on the log or nowhere while no request waits goes to the
+ * message box on Claude Code's and OpenCode's pages, as on Claude Code's panel.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -30,8 +33,8 @@ function target(extra = {}) {
 }
 
 /* A page of `agent` with a request card waiting: the document and window, the message box, an element outside the card
-   (a button of the page's header), and the card with its command, its three answers (the first lit), its box of words
-   to deny with and the cover of the menu of places. Elements take the focus as a page's do, firing focusin. */
+   (a button of the page's header), the log, and the card with its command, its three answers (the first lit), its box
+   of words to deny with and the cover of the menu of places. Elements take the focus as a page's do, firing focusin. */
 function page(agent, { kind = 'permission' } = {}) {
   const doc = target({ activeElement: null, focused: true, dialogs: [] });
   const view = target();
@@ -52,6 +55,7 @@ function page(agent, { kind = 'permission' } = {}) {
   doc.querySelectorAll = (sel) => (sel === '[aria-modal="true"]' ? doc.dialogs : []);
   const input = node('textarea', '', doc.body);
   const header = node('button', 'icon-btn', doc.body);
+  const log = node('main', '', doc.body);
   const card = node('div', kind === 'permission' ? 'permission' : 'question', doc.body);
   const command = node('div', 'perm-detail', card);
   const decide = ['allowOnce', 'allowSession', 'deny'].map((d, i) => {
@@ -76,15 +80,19 @@ function page(agent, { kind = 'permission' } = {}) {
   assert.ok(from > 0 && to > from, 'the page has its focus-back block');
   let now = 1000;
   const perf = { now: () => now };
-  const run = new Function('document', 'window', 'performance', 'setTimeout', 'input', 'nodes', 'AGENT', 'RC', 'NEW_LOOK',
+  const run = new Function('document', 'window', 'performance', 'setTimeout', 'input', 'nodes', 'AGENT', 'RC', 'NEW_LOOK', 'log',
     `${PAGE.slice(from, to)}\nreturn { focusBack, lastFocus };`);
-  const api = run(doc, view, perf, (fn) => fn(), input, nodes, agent, agent === 'Claude Code' ? RC : null, true);
+  const api = run(doc, view, perf, (fn) => fn(), input, nodes, agent, agent === 'Claude Code' ? RC : null, true, log);
   /* VS Code's focus going to another part of the window, the page left with nothing focused, then given back. */
   const leave = () => { now += 10; doc.focused = false; doc.activeElement = doc.body; view.fire('blur'); };
   const back = () => { now += 10; doc.focused = true; view.fire('focus', { target: view }); return doc.activeElement; };
   const away = () => { leave(); return back(); };
   const press = () => { now += 1; view.fire('pointerdown'); };
-  return { doc, view, input, header, card, command, decide, denyBox, placeItem, entry, api, leave, back, away, press };
+  /* A press on the log's empty room, which gives the log the focus. */
+  const pressLog = () => { press(); log.focus(); };
+  /* A key pressed where the focus is; the element that has the focus after. */
+  const key = (k, ev = {}) => { view.fire('keydown', { key: k, defaultPrevented: false, ...ev }); return doc.activeElement; };
+  return { doc, view, input, header, log, card, command, decide, denyBox, placeItem, entry, api, leave, back, away, press, pressLog, key };
 }
 
 test('Claude Code: the focus last on the card of the request that waits goes back to the answer the card lights', () => {
@@ -192,4 +200,98 @@ test('Codex: the message box while nothing waits, nothing while a request waits 
   assert.equal(p.back(), p.doc.body, 'a press on the page brought the focus back: it stays where the press put it');
   p.leave();
   assert.equal(p.back(), p.input, 'and the next time back without a press, the message box');
+});
+
+test('Claude Code: a press on the log that brought the focus back counts as nothing focused, as on the panel', () => {
+  const p = page('Claude Code');
+  p.decide[1].focus();
+  p.leave();
+  p.pressLog();
+  assert.equal(p.back(), p.decide[1], 'the answer the focus was last on');
+  p.denyBox.focus();
+  p.denyBox.value = 'use another folder';
+  p.leave();
+  p.pressLog();
+  assert.equal(p.back(), p.denyBox, 'the box of words to deny with, holding words');
+  p.denyBox.value = '';
+  p.input.focus();
+  p.leave();
+  p.pressLog();
+  assert.equal(p.back(), p.input, 'the message box, the focus last in it');
+  p.decide[1].focus();
+  p.pressLog();
+  p.leave();
+  p.pressLog();
+  assert.equal(p.back(), p.decide[1], 'the log between the answer and the leaving does not count');
+  p.entry.item.decision = 'allowOnce';
+  p.leave();
+  p.pressLog();
+  assert.equal(p.back(), p.input, 'nothing waits: the message box');
+  const q = page('Claude Code');
+  q.decide[1].focus();
+  q.pressLog();
+  assert.equal(q.doc.activeElement, q.log, 'a press on the log with the page focused leaves the focus on the log');
+  q.leave();
+  assert.equal(q.back(), q.decide[1], 'and back by the tab, the answer the focus was last on');
+});
+
+test('OpenCode: a press on the log that brought the focus back counts as nothing focused too', () => {
+  const p = page('OpenCode');
+  p.decide[2].focus();
+  p.leave();
+  p.pressLog();
+  assert.equal(p.back(), p.decide[2], 'Deny had it: Deny');
+  p.input.focus();
+  p.leave();
+  p.pressLog();
+  assert.equal(p.back(), p.input, 'the message box had it: the message box');
+});
+
+test('Codex: a press on the log keeps the focus there; while a request waits, the message box when the focus was last in it', () => {
+  const p = page('Codex');
+  p.decide[0].focus();
+  p.leave();
+  p.pressLog();
+  assert.equal(p.back(), p.log, "a request waits: the log keeps the focus the press gave it, as on Codex's panel");
+  p.input.focus();
+  assert.equal(p.away(), p.input, 'a request waits, the focus last in the box this page keeps under it: the box');
+  p.decide[0].focus();
+  assert.equal(p.away(), p.doc.body, 'the focus last on the card: nothing');
+  p.entry.item.decision = 'allowOnce';
+  p.input.focus();
+  p.leave();
+  p.pressLog();
+  assert.equal(p.back(), p.log, 'nothing waits: the log keeps it too');
+});
+
+test('Claude Code and OpenCode: a character typed with the focus on the log or nowhere goes to the message box while no request waits', () => {
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const p = page(agent);
+    p.entry.item.decision = 'allowOnce';
+    p.log.focus();
+    assert.equal(p.key('b'), p.input, `${agent}: a letter on the log`);
+    p.doc.activeElement = p.doc.body;
+    assert.equal(p.key('B', { shiftKey: true }), p.input, `${agent}: one with Shift, nowhere`);
+    p.log.focus();
+    assert.equal(p.key(','), p.input, `${agent}: a comma no handler took`);
+    for (const [k, ev, why] of [['7', {}, 'a digit'], [' ', {}, 'a space'], ['Enter', {}, 'Enter'], ['b', { ctrlKey: true }, 'one with Ctrl'],
+      ['b', { metaKey: true }, 'one with Cmd'], ['b', { altKey: true }, 'one with Alt'], ['b', { isComposing: true }, 'one composing'],
+      ['.', { defaultPrevented: true }, 'one a handler took']]) {
+      p.log.focus();
+      assert.equal(p.key(k, ev), p.log, `${agent}: not ${why}`);
+    }
+    p.header.focus();
+    assert.equal(p.key('b'), p.header, `${agent}: on a button the key stays there`);
+    p.doc.dialogs = [{ hidden: false, getClientRects: () => [{}] }];
+    p.log.focus();
+    assert.equal(p.key('b'), p.log, `${agent}: nor while a dialog of the page's is open`);
+    p.doc.dialogs = [];
+    p.entry.item.decision = null;
+    p.log.focus();
+    assert.equal(p.key('b'), p.log, `${agent}: nor while a request waits`);
+  }
+  const c = page('Codex');
+  c.entry.item.decision = 'allowOnce';
+  c.log.focus();
+  assert.equal(c.key('b'), c.log, "Codex: the key stays on the log, as on Codex's panel");
 });

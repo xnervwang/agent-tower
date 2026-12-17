@@ -2,42 +2,42 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A long output folded between its first and last lines on a Claude Code page (claude-out-tail.js), as the Claude Code
-   panel's new look draws it. After chat.css and claude-out-lines.css, whose rules for the box and its lines these add
-   to. */
+/* A long output folded between its first and last lines on a Claude Code page once its count is pressed
+   (claude-out-tail.js), as the Claude Code panel's new look draws it. After chat.css and claude-out-lines.css, whose
+   rules for the box and its lines these add to. */
 /* The row between the head and the tail: the count, a line across in the hairline ink, and Open in editor at the right. */
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold {
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow {
   align-items: center;
   margin: 1px 0 2px;
 }
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold::after {
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow::after {
   content: '';
   flex: 1;
   margin-left: -6px;
   border-top: 1px solid var(--at-hairline);
 }
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold > .out-open {
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow > .out-open {
   order: 1;
 }
 /* Its words a line and a half of their own size high, as the panel's row is; the count's box reaching 8px before its
    words, its arrow 3px after them, as the panel's does. */
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold > :is(.out-more, .out-open, .out-less) {
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow > :is(.out-more, .out-open, .out-less) {
   line-height: 1.5em;
 }
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold > .out-more {
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow > .out-more {
   margin: -1px 0 -1px -4px;
   padding: 0 5px 0 7px;
   border: 1px solid transparent;
   gap: 3px;
 }
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold > .out-more::after {
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow > .out-more::after {
   margin-right: 1px;
 }
 /* The head and the tail meet the row with no room of their own between. */
 body[data-agent="Claude Code"] .tool-out.out-tailed .out-wrap > pre.out-head {
   padding-bottom: 0;
 }
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold + pre.out-tail {
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow + pre.out-tail {
   padding-top: 0;
 }
 /* Show less at the top right of an unfolded output, the lines going round it, and beside the count (right after its

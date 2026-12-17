@@ -11,6 +11,8 @@
  *   - a write: the file as it was against what it wrote (writeSides()), what it wrote being the text Claude Code's
  *     account of the call gives (`display.patch.written`), as Claude Code's panel opens it, else the call's input;
  *   - an input cut short or not JSON: the parts its change rows (`item.change`) show.
+ * A call whose permission request still waits (`item.permissionItem`) has changed nothing yet, so the file as it is now
+ * says nothing of what it was: its diff is that of the request (waitingSides()).
  * Null for a row that changed nothing that can be shown.
  */
 const PIECE_GAP = '\n…\n';
@@ -124,13 +126,43 @@ function writtenOf(item) {
   return p && typeof p === 'object' && typeof p.written === 'string' ? p.written : null;
 }
 
-function toolDiffSides(item, now) {
+/*
+ * The diff of a call whose request waits: the request's own `asked` ({ before, after }, the diff the engine gave it,
+ * view-model.js rememberDiff), the file as it is against the file with the change made, whole unless it is only the
+ * call's own strings, as the engine gives an edit whose whole file it cannot work out (src/engines/claude/
+ * edit-preview.js); else the call's own pieces, or what it writes against the file its request's change says it was;
+ * else the parts its change rows show.
+ */
+function waitingSides(item, input, asked) {
+  const pieces = input ? piecesOf(input) : [];
+  if (asked && typeof asked === 'object' && typeof asked.after === 'string') {
+    const before = typeof asked.before === 'string' ? asked.before : '';
+    const own = pieces.length === 1 && pieces[0].before === before && pieces[0].after === asked.after;
+    return { before, after: asked.after, whole: !own };
+  }
+  if (pieces.length) return { before: pieces.map((p) => p.before).join(PIECE_GAP), after: pieces.map((p) => p.after).join(PIECE_GAP), whole: false };
+  if (input && typeof input.content === 'string' && WRITES.test(String(item.name || ''))) return writeSides(fileChange(item), input.content);
+  return rowSides(item);
+}
+
+/* The parts the rows of a call's change show, null for a call with none. */
+function rowSides(item) {
+  const rows = item.change && Array.isArray(item.change.rows) ? item.change.rows : [];
+  if (!rows.length || (item.change.kind !== 'edit' && item.change.kind !== 'write')) return null;
+  const side = (keep) => rows.filter((r) => r.k === '~' || r.k === ' ' || r.k === keep).map((r) => (r.k === '~' ? '…' : String(r.t || ''))).join('\n');
+  return { before: item.change.kind === 'write' ? '' : side('-'), after: side('+'), whole: false };
+}
+
+/* `asked`: the diff of the request the call waits on, if it does (waitingSides()). */
+function toolDiffSides(item, now, asked = null) {
   if (!item || item.kind !== 'tool') return null;
-  const written = WRITES.test(String(item.name || '')) ? writtenOf(item) : null;
-  if (written !== null) return writeSides(item.change, written);
   let input = null;
   try { input = JSON.parse(String(item.input || '')); } catch (_) { input = null; }
-  if (input && typeof input === 'object') {
+  if (input && typeof input !== 'object') input = null;
+  if (item.permissionItem) return waitingSides(item, input, asked);
+  const written = WRITES.test(String(item.name || '')) ? writtenOf(item) : null;
+  if (written !== null) return writeSides(item.change, written);
+  if (input) {
     const pieces = piecesOf(input);
     if (pieces.length) {
       const before = typeof now === 'string' ? wholeBefore(now, pieces) : null;
@@ -144,10 +176,7 @@ function toolDiffSides(item, now) {
     const before = beforeWrite(now, item.change);
     if (before !== null) return { before, after: now, whole: true };
   }
-  const rows = item.change && Array.isArray(item.change.rows) ? item.change.rows : [];
-  if (!rows.length || (item.change.kind !== 'edit' && item.change.kind !== 'write')) return null;
-  const side = (keep) => rows.filter((r) => r.k === '~' || r.k === ' ' || r.k === keep).map((r) => (r.k === '~' ? '…' : String(r.t || ''))).join('\n');
-  return { before: item.change.kind === 'write' ? '' : side('-'), after: side('+'), whole: false };
+  return rowSides(item);
 }
 
 module.exports = { toolDiffSides };

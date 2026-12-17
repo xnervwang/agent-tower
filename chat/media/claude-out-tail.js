@@ -12,8 +12,8 @@
  *   left to the middle, are its head; the lines between, when there are any, fold behind a row between head and tail
  *   ("N more lines", a line across, Open in editor at the right; foldOf). An output whose tail would start in its
  *   first LEAST lines, or whose head would reach its tail, is not folded.
- * - Folded, the head's and the tail's lines keep one row each, cut short at the box's edge; the last line wraps, two
- *   rows at most, unless the last two lines are laid out in columns (claude-out-lines.js wrapsFrom).
+ * - Folded, it is drawn by claude-out-lines.js (foldOf, the row its `out-fold` with the page's count and Open in editor
+ *   docked in it); this module draws it once that count is pressed (press).
  * - The row's button shows STEP lines of the middle, from its top, then 3 STEP, 7 STEP... in all, a line counted in the
  *   rows it takes at the box's width (a line far longer than the box's width counts as part of a row: shownOf); once
  *   no more than LEAST are left it shows them all. Unfolded, every line wraps; Show less at the box's top right and
@@ -89,13 +89,6 @@
     return n > 0 && middle.length - n <= LEAST ? middle.length : n;
   }
 
-  /* The index of the first line of `lines` that wraps while the output is folded: the last line's, or none
-     (lines.length) when the last two are laid out in columns (claude-out-lines.js wrapsFrom). */
-  function wrapsFromOf(lines) {
-    const from = OL.wrapsFrom('', lines, false);
-    return from === 0 ? lines.length - 1 : from;
-  }
-
   /* ---------- the page ---------- */
 
   const make = (doc, tag, cls, text) => {
@@ -126,7 +119,7 @@
   function partsOf(entry, redraw) {
     if (entry.outTailParts) { entry.outTailParts.redraw = redraw; return entry.outTailParts; }
     const doc = entry.outPre.ownerDocument;
-    const parts = { redraw };
+    const parts = { redraw, foot: entry.outMore.parentElement };
     parts.tail = make(doc, 'pre', 'out-tail');
     parts.tail.hidden = true;
     entry.outMore.parentElement.after(parts.tail);
@@ -159,7 +152,7 @@
     parts.top.hidden = true;
     parts.top.remove();
     parts.beside.hidden = true;
-    entry.outMore.parentElement.classList.remove('out-fold', 'out-folded');
+    parts.foot.classList.remove('out-midrow');
     entry.outPre.classList.remove('out-head');
     entry.outBox.classList.remove('out-tailed', 'out-unfolded');
     entry.outTailKey = '';
@@ -167,22 +160,22 @@
 
   /*
    * Draws `text`, the output of `command` (one that does not only list), in the box of `entry` (its outPre, outBox,
-   * outMore and outOpen), as the panel folds it, `redraw` drawing it again: folded behind the row between its head and
-   * tail, or as much of its middle as the presses of that row's button show (`entry.outPresses`); true when it folds,
-   * else false with nothing drawn, for the page to draw it as a whole, after which footOf gives its foot.
+   * outMore and outOpen), once the count of its fold has been pressed: as much of its middle as the presses of that
+   * count show (`entry.outPresses`), `redraw` drawing it again; true when it drew it, else false with nothing drawn,
+   * for the page to draw it folded (claude-out-lines.js) or whole, after which footOf gives its foot.
    */
   function show(entry, text, command, redraw) {
-    const fold = foldOf(text);
+    const presses = entry.outPresses > 0 ? entry.outPresses : 0;
+    const fold = presses ? foldOf(text) : null;
     if (!fold) { clear(entry); return false; }
     const parts = partsOf(entry, redraw);
     const { lines, head, tail } = fold;
-    const presses = entry.outPresses > 0 ? entry.outPresses : 0;
     const middle = lines.slice(head, tail);
     const cs = entry.outPre.ownerDocument.defaultView.getComputedStyle(entry.outPre);
     const inner = entry.outPre.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
     if (presses && !entry.outColumns) entry.outColumns = columnsOf(inner, parseFloat(cs.fontSize));
     const columns = entry.outColumns || STEP;
-    const shown = presses ? shownOf(middle, presses, columns, sharersOf(lines, columns)) : 0;
+    const shown = shownOf(middle, presses, columns, sharersOf(lines, columns));
     const left = middle.length - shown;
     const foot = entry.outMore.parentElement;
     /* Drawn again only when what it shows changes. */
@@ -192,36 +185,32 @@
     OL.clear(entry);
     entry.outShown = null;
     entry.outBox.classList.add('out-lined', 'out-tailed');
-    if (!presses) {
-      /* Folded: the head kept, the row, the tail kept and its last line wrapping. */
-      fill(entry.outPre, lines.slice(0, head), 0, Infinity, false);
-      fill(parts.tail, lines.slice(tail), tail, wrapsFromOf(lines), true);
-    } else {
-      /* Unfolded: every line wrapping, one longer than the rows shown cut to them, Show less at the top right. */
-      const most = Math.ceil(rowsOf(presses) / sharersOf(lines, columns));
-      fill(entry.outPre, lines.slice(0, left ? head + shown : lines.length), 0, 0, false, most, columns);
-      fill(parts.tail, left ? lines.slice(tail) : [], 0, 0, false, most, columns);
-      entry.outPre.prepend(parts.top);
-    }
-    parts.top.hidden = !presses;
-    parts.tail.hidden = !!presses && !left;
-    foot.classList.toggle('out-fold', !!left || !presses);
-    foot.classList.toggle('out-folded', !presses);
-    entry.outPre.classList.toggle('out-head', !!left || !presses);
-    entry.outMore.hidden = !(left || !presses);
-    const count = presses ? left : middle.length;
-    if (!entry.outMore.hidden) {
-      const words = `${count.toLocaleString('en-US')} more ${count === 1 ? 'line' : 'lines'}`;
+    /* Every line wrapping, one longer than the rows shown cut to them, Show less at the top right; while lines are left,
+       the row with their count between the head and the tail (out-midrow). */
+    const most = Math.ceil(rowsOf(presses) / sharersOf(lines, columns));
+    fill(entry.outPre, lines.slice(0, left ? head + shown : lines.length), 0, 0, false, most, columns);
+    fill(parts.tail, left ? lines.slice(tail) : [], 0, 0, false, most, columns);
+    entry.outPre.prepend(parts.top);
+    parts.top.hidden = false;
+    parts.tail.hidden = !left;
+    foot.classList.toggle('out-midrow', !!left);
+    entry.outPre.classList.toggle('out-head', !!left);
+    entry.outMore.hidden = !left;
+    if (left) {
+      const words = `${left.toLocaleString('en-US')} more ${left === 1 ? 'line' : 'lines'}`;
       if (entry.outMore.textContent !== words) entry.outMore.textContent = words;
       entry.outMore.title = '';
     }
-    parts.beside.hidden = !presses;
+    parts.beside.hidden = false;
     entry.outOpen.hidden = false;
     return true;
   }
-  /* Presses the button of a folded output of `entry`: true when it is one this module draws, whose presses it counts. */
+  /* Presses the count of a fold over the middle of the output of `entry`, as claude-out-lines.js draws it or as this
+     module does once pressed: true when it is one, whose presses it counts. */
   function press(entry) {
-    if (!entry.outTailParts || !entry.outBox.classList.contains('out-tailed')) return false;
+    const folded = !!(entry.outPre.querySelector && entry.outPre.querySelector(':scope > .out-fold'))
+      || (entry.outBox.classList.contains('out-tailed') && !entry.outMore.hidden);
+    if (!folded) return false;
     entry.outPresses = (entry.outPresses > 0 ? entry.outPresses : 0) + 1;
     if (entry.outPresses === 1) entry.outColumns = 0;
     return true;
@@ -238,5 +227,5 @@
     return true;
   }
 
-  return { TAIL, HEAD, LEAST, STEP, CHAR_EM, SPARE_COLUMNS, WIDE_ROWS, SHARERS, SHOW_LESS, linesOf, lastFrom, foldOf, columnsOf, sharersOf, rowsOf, shownOf, wrapsFromOf, show, clear, press, footOf };
+  return { TAIL, HEAD, LEAST, STEP, CHAR_EM, SPARE_COLUMNS, WIDE_ROWS, SHARERS, SHOW_LESS, linesOf, lastFrom, foldOf, columnsOf, sharersOf, rowsOf, shownOf, show, clear, press, footOf };
 }));

@@ -18,8 +18,9 @@
  * the real backend gives it (src/opencode/index.js documentBlocks), and a Pasted text with its words, as an engine that
  * gives them does (src/engines/contract.js Attachment `text`). Prompts that a window test would send to a real model get scripted answers like
  * a model's (PROMPTS below): a turn may write files in the folder, start a subagent, move a
- * command to the background, ask a question, wait a while before it asks to run a command, or start a turn of its own
- * when its background work ends. A command
+ * command to the background, ask a question, wait a while before it asks to run a command, run a command in the
+ * foreground that Run in background moves (runInBackground()), or start a turn of its own when its background work
+ * ends. A command
  * started "in the background for <n> seconds" ends on its own between turns, and the turn for its end begins a moment
  * later, as Claude Code's does; the conversation host's program then holds that session for a few seconds after the
  * host lets go of it, as a Claude Code program does until it exits (runningElsewhere() in a window says so).
@@ -232,6 +233,8 @@ const BACKGROUND_MS = 8000;
 /* How long after a command started "in the background for <n> seconds" ends the agent begins its turn for that end, as
    Claude Code tells the model of it a moment after the command's end. */
 const NOTICE_GAP_MS = 200;
+/* How long a command moved to the background (Run in background) runs on there before it ends. */
+const MOVED_MS = 5000;
 /* How long the conversation host's program still holds such a session once the host let go of it, as a Claude Code
    program exits within the 3 s its engine waits once its input closed (src/engines/claude/conversation.js endInput). */
 const HOLD_MS = 3000;
@@ -590,6 +593,20 @@ const PROMPTS = [
       () => t.later(BACKGROUND_MS, [{ ...bg, status: 'done' }, ...streamText(`The background command has ended: ${m[1].split(/;\s*echo\s+/).pop()}`, 12)]),
     ];
   }],
+  /* A command in the foreground that Run in background can move, as Claude Code offers once it has run a few seconds (a
+     `foreground` event): moved, the turn goes on at once and the command ends in the background MOVED_MS later. */
+  [/^Use the shell tool to run the command "([^"]+)" in the foreground for (\d{1,3}) seconds, then reply with only the word (\w+)\.$/, (m, t) => {
+    const call = t.id('fg');
+    const bg = { type: 'background', id: call, kind: 'shell', title: m[1], pid: 0 };
+    return [
+      { type: 'toolCall', id: call, name: 'bash', input: { command: m[1], description: 'Run the command' } },
+      { type: 'foreground', toolId: call },
+      () => t.foreground(call, Number(m[2]) * 1000).then((moved) => (moved
+        ? [{ type: 'toolResult', id: call, content: 'Command was moved to the background.', isError: false }, { ...bg, status: 'running' }, ...streamText(m[3], 12),
+          () => { t.after(MOVED_MS, { ...bg, status: 'done', outcome: 'completed' }); return null; }]
+        : [{ type: 'toolResult', id: call, content: '', isError: false }, ...streamText(m[3], 12)])),
+    ];
+  }],
   [/^Use the shell tool to run the command "([^"]+)" in the foreground/, (m, t) => [
     { type: 'toolCall', id: t.id('bash'), name: 'bash', input: { command: m[1], description: 'Run the command and wait for it' } },
     { wait: 600000 },
@@ -780,6 +797,8 @@ function createOpenCode(opts = {}) {
     let asking = 0;
     /* The user message whose turn is playing; rewinding to before it puts back the files that turn writes. */
     let current = '';
+    /* The calls running in the foreground that runInBackground() can move, by id: each ends its wait, true once moved. */
+    const movable = new Map();
     let seq = 0;
     const t = {
       session: saved.id,
@@ -797,6 +816,15 @@ function createOpenCode(opts = {}) {
           setTimeout(() => { if (!c.disposed) c.start(steps); }, NOTICE_GAP_MS);
         }, ms);
       },
+      /* Call `call` in the foreground for `ms`: true once runInBackground() moves it, false once its time is up or the
+         turn is stopped. */
+      foreground: (call, ms) => new Promise((resolve) => {
+        const done = (moved) => { clearTimeout(timer); movable.delete(call); resolve(moved); };
+        const timer = setTimeout(() => done(false), ms);
+        movable.set(call, done);
+      }),
+      /* Event `ev` after `ms`, between turns. */
+      after: (ms, ev) => { setTimeout(() => { if (!c.disposed) c.emit({ ...ev, at: Date.now() }); }, ms); },
       /* The session is held by the conversation host's program for HOLD_MS once the host lets go of it. */
       lingers: () => { const db = read(); if (db.sessions[saved.id]) { db.sessions[saved.id].lingers = true; write(db); } },
       /* Writes (or, with `edit`, edits) each file in the folder once its permission request is allowed, then says `reply`. */
@@ -842,6 +870,7 @@ function createOpenCode(opts = {}) {
       history: async () => replayed(saved.events),
       reload: async () => replayed((read().sessions[saved.id] || saved).events),
       checkBackground: () => {},
+      runInBackground: (toolId) => { const done = movable.get(String(toolId || '')); if (!done) return 'notFound'; done(true); return 'moved'; },
       getModel: () => model,
       setModel: (m) => { model = typeof m === 'string' ? m : m.id; const db = read(); if (db.sessions[saved.id]) { db.sessions[saved.id].model = model; write(db); } },
     });
@@ -891,6 +920,9 @@ function createOpenCode(opts = {}) {
         setOption: (id, value) => { if (OPTION_VALUES[id]) { picked[id] = value; c.emit({ type: 'options', options: c.options() }); } },
       });
     }
+    /* A stop ends a call's wait in the foreground, as it ends any other wait of the turn. */
+    const stop = c.abort;
+    c.abort = (...a) => { for (const done of [...movable.values()]) done(false); return stop.apply(c, a); };
     const send = c.send;
     let said = 0;
     c.send = (text, extra) => {

@@ -50,26 +50,12 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state.ef-
   color: var(--cc-error-text);
 }
 
-/* After Failed, while the row shows the change's lines that it folds, the arrow is in the row's flow 3px after the word,
-   always shown, as after a change's counts (claude-row-look.css), also while the head shows a button of its own (Open in
-   editor, claude-write-open.js), as the panel's head has both; no other arrow shows before the word. */
+/* After Failed, while the row shows the change's lines that it folds, the word and the new look's caret after it are
+   one button that folds them (claude-ended-fold.js, claude-ended-fold.css), as after Declined, also while the head shows
+   a button of its own (Open in editor, claude-write-open.js), as the panel's head has both; no other arrow shows before
+   the word. */
 body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word::before {
   display: none;
-}
-body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev {
-  width: auto;
-  margin: 0 -2px 0 -3px;
-  direction: ltr;
-}
-body:not([data-agent="Codex"]) .tool.ef-failed:not(.shut-row:not(.open)):has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev::before {
-  content: '\eab6';
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  opacity: 1;
-}
-body:not([data-agent="Codex"]) .tool.open.ef-failed:not(.shut-row:not(.open)):has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev::before {
-  content: '\eab4';
 }
 
 /* The result's words above the change's lines in one box, a rule between them; their OUT label is for a screen reader

@@ -25,6 +25,10 @@ const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default 
 const SLACK = 0.5;
 const call = (key) => OUT.calls.find((c) => c.key === key);
 const linesOf = (key) => call(key).output.split('\n');
+/* The key that copies a selection, and how a copy ends its lines: Chromium puts a copied selection on the clipboard
+   with CRLF line breaks on Windows. */
+const COPY_KEY = process.platform === 'darwin' ? 'Meta+C' : 'Control+C';
+const COPIED_EOL = process.platform === 'win32' ? '\r\n' : '\n';
 
 /* In the page: each command's box, its lines and their sizes, how far its text runs past it sideways, its foot. */
 function readOut() {
@@ -157,9 +161,9 @@ async function run(t) {
         check(picked.left === 0, 'Dark Modern: the listing\'s box does not scroll sideways when asked to', picked.left);
         check(picked.text === want.join('\n'), 'Dark Modern: the selected lines are the five lines whole', picked.text);
         await api('await vscode.env.clipboard.writeText(""); return true;');
-        await page.keyboard.press('Control+C');
+        await page.keyboard.press(COPY_KEY);
         const copied = await until(async () => { const x = await api('return vscode.env.clipboard.readText();'); return x ? x : null; }, 5000, 100);
-        check(copied === want.join('\n'), 'Dark Modern: a copy of them has the five lines whole', copied);
+        check(copied === want.join(COPIED_EOL), 'Dark Modern: a copy of them has the five lines whole', JSON.stringify(copied));
         await c.f.evaluate(() => getSelection().removeAllRanges());
         /* The log from its top, your message over the listing's row, which a row scrolled to the top would be under. */
         await c.f.evaluate(() => { const log = document.getElementById('log'); if (log) log.scrollTop = 0; });

@@ -25,6 +25,13 @@
  *   that holds a word of LONG_WORD characters or more in its first WORD_REACH, has that indent drawn as room instead
  *   (.diff-padded), so that the long word starts its first row; an unchanged line of an edit never does, nor does any
  *   line while the page is laid out for a screen reader.
+ * - A line breaks where its text allows and, in a word of LONG_WORD characters or more (in its first WORD_REACH) that
+ *   is longer than a row holds (`longest`, claude-diff-fold.js longestOf), also after "(", after "," not before a
+ *   digit, after "/" not after "<", and before the "." (or "?.") of a member, each not before a closing character
+ *   (breaksOf, a <wbr> each). An arrow or the dashes of a flag with the character after them (joinsOf) are kept on one
+ *   row (span.diff-whole) where the word they are in reaches past three quarters of a row, a <wbr> before an arrow
+ *   after four word characters or a closing bracket. None of it for an unchanged line of an edit, nor while the page
+ *   is laid out for a screen reader; no arrow kept whole in a line of right-to-left text or of a prose file (PROSE).
  *
  * claude-diff-fold.js cuts a row's change with capped and then cut before it counts the lines it takes, and a box it
  * does not fold with capped alone; media/chat.js drawChange draws each line of what is shown and dress then cuts the
@@ -53,6 +60,23 @@
   const LONG_WORD = 20;
   const WORD_REACH = 500;
   const LONG_RUN = new RegExp(`\\S{${LONG_WORD},}`);
+  const LONG_RUNS = new RegExp(`\\S{${LONG_WORD},}`, 'g');
+  /* Where a long word may break: after "(", after "," not before a digit, after "/" not after "<", none of them before a
+     closing character or a mark; and before the "." or "?." of a member that is not a file's name in quotes. */
+  const BREAK = /(?:\(|,(?!\d)|[^<]\/)(?=[^),/*>=\p{M}])|[\w)\]](?=\??\.[A-Za-z_$](?!\w*['"`]))/gu;
+  /* An arrow, or one or two dashes with the character after them (its first group), each with the word after it if
+     that is long; a long word of word characters and dashes, matched so that its own dashes are not taken for a
+     flag's. */
+  const JOINED = /\w[\w-]{18,}\w|(\??-{1,2}>|-{1,2}[\w=])(?!\p{M})(?:[\w-]{18,}\w)?/gu;
+  /* What, just before an arrow, lets a line break before it. */
+  const BEFORE_ARROW = /[\w$]{4}|[)\]}]$/;
+  /* The part of a row the word an arrow or a flag is in must reach past for it to be kept whole, and the most a line
+     keeps whole. */
+  const JOIN_REACH = 0.75;
+  const JOINS = 40;
+  /* Right-to-left text, and the names of files of prose. */
+  const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u;
+  const PROSE = /\.(md|markdown|txt)$/i;
   /* Characters that do not show: tags, the marks that set the direction of text, those of no width, and the selectors
      of a form of the character before them; and those of them written as escapes in code. */
   const HIDDEN = /[\u{E0000}-\u{E007F}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069\u200B\u200C\u2060\uFEFF\u180B-\u180D\u180F\u{E0100}-\u{E01EF}]|(?<![\p{Extended_Pictographic}\p{Emoji_Presentation}])[\u200D\uFE00-\uFE0F]/u;
@@ -185,6 +209,13 @@
     return shared || '';
   }
 
+  /* The characters of the indent `shared` the lines share that line `row` drops: none for a blank line or one cut off
+     its start. */
+  function sharedOf(row, shared = '') {
+    const text = textOf(row);
+    return (row && row.cut && row.cut[0] > 0) || BLANK.test(text) ? 0 : String(shared || '').length;
+  }
+
   /*
    * How line `row` of lines that share indent `shared` is drawn: { skip, hang, padded }, `skip` its first characters
    * that take no room, `hang` its `--hang`, `padded` whether its own indent is drawn as room. `whole`: the line is one of
@@ -194,7 +225,7 @@
   function indentOf(row, shared = '', { whole = false, changedAt = Infinity, spoken = false } = {}) {
     const text = textOf(row);
     const fromStart = !!(row && row.cut && row.cut[0] > 0);
-    const s = fromStart || BLANK.test(text) ? 0 : String(shared || '').length;
+    const s = sharedOf(row, shared);
     const own = leadOf(text).slice(s);
     const padded = !spoken && !(row && row.k === ' ' && !whole) && !fromStart && colsOf(own) <= HANG && /^(?: *|\t*)$/.test(own)
       && LONG_RUN.test(text.slice(0, WORD_REACH)) && !(changedAt < s + own.length);
@@ -240,16 +271,118 @@
     walk(node);
   }
 
+  /* Where line `text` may break besides where its text allows, a row holding `longest` characters: in each word of
+     LONG_WORD characters or more in its first WORD_REACH that is longer than that, after each BREAK in it. */
+  function breaksOf(text, longest = Infinity) {
+    const s = String(text || '').slice(0, WORD_REACH);
+    return [...s.matchAll(LONG_RUNS)].flatMap(({ 0: run, index }) => (run.length > longest
+      ? Array.from(run.matchAll(BREAK), (b) => index + b.index + b[0].length) : []));
+  }
+
+  /* The arrows and a flag's dashes with the character after them in line `text` that are kept on one row, a row
+     holding `longest` characters, the line drawn from its character `from` on: [{ at, end, before }], the characters
+     `at` to `end`, `before` whether the line may break before them. Each is in its first WORD_REACH characters, in a
+     word that reaches past JOIN_REACH of a row after `from`; JOINS of them at most. */
+  function joinsOf(text, longest = Infinity, from = 0) {
+    const s = String(text || '');
+    const reach = from + (longest === Infinity ? 0 : longest * JOIN_REACH);
+    const out = [];
+    for (const m of s.slice(0, WORD_REACH).matchAll(JOINED)) {
+      if (!m[1] || m.index + s.slice(m.index).search(/\s|$/) <= reach) continue;
+      out.push({ at: m.index, end: m.index + m[1].length, before: m[1].endsWith('>') && BEFORE_ARROW.test(s.substring(m.index - 4, m.index)) });
+      if (out.length === JOINS) break;
+    }
+    return out;
+  }
+
+  /* Makes character `at` of the text under node `node` start one of its children, splitting the child it falls in, with
+     document `doc`: the index of that child. */
+  function cutAt(doc, node, at) {
+    const kids = Array.from(node.childNodes || []);
+    let seen = 0;
+    for (let i = 0; i < kids.length; i++) {
+      if (at <= seen) return i;
+      const len = String(kids[i].textContent || '').length;
+      if (at < seen + len) {
+        node.insertBefore(splitOff(doc, kids[i], at - seen), kids[i + 1] || null);
+        return i + 1;
+      }
+      seen += len;
+    }
+    return kids.length;
+  }
+  /* Splits node `node` at character `at` of its text: it keeps what is before, and the rest, in a copy of it, is what
+     is returned. A changed word's copy starts no word and its first part ends none (claude-card-diff.js paintText). */
+  function splitOff(doc, node, at) {
+    if (node.nodeType === 3) {
+      const s = String(node.nodeValue || '');
+      node.nodeValue = s.slice(0, at);
+      return doc.createTextNode(s.slice(at));
+    }
+    const copy = doc.createElement(String(node.tagName || 'span').toLowerCase());
+    copy.className = node.className;
+    for (const a of Array.from(node.attributes || [])) if (a.name !== 'class' && a.name !== 'data-start') copy.setAttribute(a.name, a.value);
+    if (node.getAttribute('data-end') !== null) {
+      copy.setAttribute('data-end', node.getAttribute('data-end'));
+      node.removeAttribute('data-end');
+    }
+    const from = cutAt(doc, node, at);
+    for (const c of Array.from(node.childNodes).slice(from)) {
+      node.removeChild(c);
+      copy.appendChild(c);
+    }
+    return copy;
+  }
+  /* Keeps characters `from` to `to` of the text under node `node` on one row, in a span.diff-whole of its own. */
+  function keepWhole(doc, node, from, to) {
+    const i = cutAt(doc, node, from);
+    const j = cutAt(doc, node, to);
+    const kids = Array.from(node.childNodes).slice(i, j);
+    if (!kids.length) return;
+    const whole = doc.createElement('span');
+    whole.className = 'diff-whole';
+    node.insertBefore(whole, kids[0]);
+    for (const c of kids) {
+      node.removeChild(c);
+      whole.appendChild(c);
+    }
+  }
+  /* Lets the text under node `node` break before its character `at`: a <wbr>, which a screen reader skips, right after
+     the character before it. */
+  function breakAt(doc, node, at) {
+    const wbr = doc.createElement('wbr');
+    wbr.setAttribute('aria-hidden', 'true');
+    let seen = 0;
+    const walk = (n) => {
+      const kids = Array.from(n.childNodes || []);
+      for (let i = 0; i < kids.length; i++) {
+        const c = kids[i];
+        const len = String(c.textContent || '').length;
+        if (!len || seen + len < at) { seen += len; continue; }
+        if (c.nodeType === 1) return walk(c);
+        let after = kids[i + 1] || null;
+        if (at - seen < len) after = n.insertBefore(splitOff(doc, c, at - seen), after);
+        n.insertBefore(wbr, after);
+        return true;
+      }
+      return false;
+    };
+    walk(node);
+  }
+
   /*
    * Dresses `span`, the text of line `row` of what a row shows (cut's), with document `doc`, the lines shown sharing
    * indent `shared` (sharedIndent), `whole` whether they are a whole file's: for a line cut, its text, which may have
    * been painted from the whole line, cut to what is left; its `--hang`; the characters of its indent that take no room
    * in span.diff-indent before the rest, and .diff-padded where its own indent is drawn as room (indentOf, none while
-   * the page's body says it is laid out for a screen reader); for a line cut, "… " before it for what was cut off its
-   * start (span.diff-cut) and the end words after it (span.diff-cut.diff-cut-end). `bare`: only the cut and its words,
-   * for a box that draws its lines' indent as it is.
+   * the page's body says it is laid out for a screen reader); where a line added or removed or of a whole file may
+   * break besides where its text allows, a row holding `longest` characters (Infinity for a box too narrow to reckon
+   * it), a <wbr>, and its arrows and flags kept on one row unless it is a line of `prose` or of right-to-left text
+   * (breaksOf, joinsOf; neither while laid out for a screen reader, nor without `longest`); for a line cut, "… "
+   * before it for what was cut off its start (span.diff-cut) and the end words after it (span.diff-cut.diff-cut-end).
+   * `bare`: only the cut and its words, for a box that draws its lines' indent as it is.
    */
-  function dress(doc, span, row, shared = '', whole = false, bare = false) {
+  function dress(doc, span, row, shared = '', whole = false, { longest = null, prose = false, bare = false } = {}) {
     if (!span || !row) return;
     const text = textOf(row);
     const c = row.cut;
@@ -273,24 +406,49 @@
       span.insertBefore(mark('diff-indent', text.slice(0, skip)), span.firstChild);
     }
     if (padded) span.className = `${span.className} diff-padded`.trim();
+    if (longest != null && !spoken && !(row.k === ' ' && !whole)) {
+      const joins = prose || RTL.test(text) ? [] : joinsOf(text, longest, sharedOf(row, shared));
+      for (const j of joins) keepWhole(doc, span, j.at, j.end);
+      const at = new Set([...breaksOf(text, longest), ...joins.filter((j) => j.before).map((j) => j.at)]);
+      for (const p of at) if (p > skip && p < text.length) breakAt(doc, span, p);
+    }
     if (!c) return;
     if (c[0] > 0) span.insertBefore(mark('diff-cut', '… '), span.firstChild);
     if (c[1] > 0) span.appendChild(mark('diff-cut diff-cut-end', endWords(c)));
   }
 
+  /* The file each of `rows` is of, those of a change of file `path`: its own, or the one the head row before it names
+     (claude-card-diff.js stretchesOf). */
+  function filesOf(rows, path = '') {
+    const out = rows.map(() => String(path || ''));
+    if (CD && typeof CD.stretchesOf === 'function') for (const [file, from, to] of CD.stretchesOf(rows, path)) out.fill(file, from, to);
+    return out;
+  }
+
   /* What paints the lines `rows` a row shows (media/chat.js drawChange's painter): `painter`'s colours, if any, then each
-     line dressed, the indent they share taken once from them; `whole` whether they are a whole file's; `bare` dresses
-     only the cut lines, with their words (dress). */
-  function painterOf(doc, rows, painter, whole = false, bare = false) {
+     line dressed, the indent they share taken once from them; `whole` whether they are a whole file's; `longest` the
+     characters a row holds, `path` the file of the change (dress); `bare` dresses only the cut lines, with their words. */
+  function painterOf(doc, rows, painter, whole = false, { longest = null, path = '', bare = false } = {}) {
     return (given) => {
       const paint = painter ? painter(given) : null;
       const shared = bare ? '' : sharedIndent(rows);
+      const files = filesOf(Array.isArray(rows) ? rows : [], path);
       return (i, span) => {
         if (paint) paint(i, span);
-        dress(doc, span, rows[i], shared, whole, bare);
+        dress(doc, span, rows[i], shared, whole, { longest, prose: PROSE.test(files[i] || ''), bare });
       };
     };
   }
 
-  return { LIMIT, LONG, KEEP, AROUND, WORD, HANG, LONG_WORD, WORD_REACH, capped, cut, cutTo, endWords, hangOf, sharedIndent, indentOf, changedAtOf, clip, dress, painterOf };
+  /* What decides where the lines `rows` a row shows may break, a row holding `longest` characters, `whole` whether they
+     are a whole file's: the same text for the same breaks and arrows kept whole (claude-diff-fold.js, its `sig`). */
+  function breaksKey(rows, longest = Infinity, whole = false) {
+    const list = Array.isArray(rows) ? rows : [];
+    const shared = sharedIndent(list);
+    return list.map((r) => (!isLine(r) || (r.k === ' ' && !whole) ? ''
+      : `${breaksOf(r.t, longest).join('.')}/${joinsOf(textOf(r), longest, sharedOf(r, shared)).map((j) => j.at).join('.')}`)).join(',');
+  }
+
+  return { LIMIT, LONG, KEEP, AROUND, WORD, HANG, LONG_WORD, WORD_REACH, JOIN_REACH, JOINS, capped, cut, cutTo, endWords, hangOf, sharedIndent, indentOf,
+    changedAtOf, clip, breaksOf, joinsOf, breaksKey, dress, painterOf };
 }));

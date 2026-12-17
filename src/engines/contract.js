@@ -765,6 +765,11 @@
  *                    place of `messageId`: Codex took the message it was sent under `clientId` (its userMessage's) into
  *                    the turn that runs, as it answered the message's turn/steer; once, and none for a message Codex
  *                    did not take into the turn or for one that begins a turn. The page draws nothing for it. Live only.
+ *   userMessageTime  (Claude Code) { messageId, at }: the program recorded the message `messageId`, given already
+ *                    without `held`, at `at`, as its replay of the message says, which differs from the `at` it was
+ *                    given; the time its transcript keeps, so a replay of the transcript gives the message that time.
+ *                    The page gives the message's row that time, and measures the delays of its turn's rows from it,
+ *                    as the Claude Code panel takes the time of the message's replay.
  *   userMessageRecorded   (Codex) { clientId, messageId }: Codex recorded the message sent under `clientId` as
  *                    `messageId`, once for each. The page gives that id to the message's row (bookmarks and rewinding
  *                    go by it) and adds no row. Live only.
@@ -1009,6 +1014,7 @@
  *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, held?: true, goal?: true } |
  *   { type: 'userMessageTaken', messageId: string } |
  *   { type: 'userMessageTaken', clientId: string } |
+ *   { type: 'userMessageTime', messageId: string, at: number } |
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
@@ -1263,6 +1269,9 @@
  *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to
  *                    'moved', 'notFound' (it no longer runs in the foreground, or the program does not run), 'disabled'
  *                    (the session runs nothing in the background) or 'failed' (worth trying again).
+ *   commandOutput    optional (Claude Code): Promise of what the command a `foreground` event named has printed so far,
+ *                    { output, totalBytes, truncated } (`output` its end when `truncated`), or null when the call is no
+ *                    such command any more, the program does not run or does not answer.
  *   contextUsage     optional (Claude Code): Promise of what fills the context window, or null while the program does
  *                    not run: { model, totalTokens, maxTokens, modelWindow?, percentage, autoCompactAt, categories: [{
  *                    id, name, tokens, kind: 'used' | 'free' | 'buffer' | 'deferred' | 'part', count?, chars?, since? }],
@@ -1395,6 +1404,7 @@
  *   runsUnasked?(): boolean | null,
  *   hasThread?(): boolean,
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,
+ *   commandOutput?(toolId: string): Promise<{ output: string, totalBytes: number, truncated: boolean } | null>,
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,
  *   stopAllBackground?(): Promise<{ ok: boolean, said: string }>,

@@ -1,0 +1,106 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What a Claude Code page's request card waiting in the log needs from the bar under the log to stand 6px over the
+ * message box, as the Claude Code panel's new look holds its card (media/claude-card-gap.css). The tests require this
+ * file; the page loads it as window.ClaudeCardGap, and it starts itself there on a Claude Code page.
+ *
+ * - heldCard: the request card in the log that waits for its answer (a .permission there, not settled and not hidden),
+ *   null while there is none.
+ * - follow: marks the bar (#bottom) with HOLDS while the log holds such a card, and gives the button to the latest
+ *   message (#toBottom) the card's height as HEIGHT, which the sheet stands the button over the card with; again as the
+ *   log gains or loses a row, as a card there changes its classes or is hidden or shown, and as the held card is
+ *   resized. The height is the one the resize observer gives (the card's border box), so no layout is read here.
+ */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else {
+    root.ClaudeCardGap = api;
+    const doc = root.document;
+    if (doc && doc.body && doc.body.dataset.agent === 'Claude Code') api.follow(doc, root.MutationObserver, root.ResizeObserver);
+  }
+}(typeof self !== 'undefined' ? self : this, () => {
+  const HOLDS = 'cc-holds-card';
+  const HEIGHT = '--cc-held-card';
+
+  const isCard = (e) => !!e && e.nodeType === 1 && !!e.classList && e.classList.contains('permission');
+
+  /* The request card in log `log` waiting for its answer, or null. */
+  function heldCard(log) {
+    if (!log || !log.children) return null;
+    for (const e of Array.from(log.children)) if (isCard(e) && !e.classList.contains('settled') && !e.hidden) return e;
+    return null;
+  }
+
+  /* The border box height a resize observer's entry `entry` gives, or null. */
+  function heightOf(entry) {
+    const box = entry && entry.borderBoxSize;
+    const size = Array.isArray(box) ? box[0] : box;
+    return size && typeof size.blockSize === 'number' ? size.blockSize : null;
+  }
+
+  /* Follows page `doc`'s log with `Mutations` (a MutationObserver) and `Sizes` (a ResizeObserver). Returns { card, stop },
+     or null on a page without a log or a bar. */
+  function follow(doc, Mutations, Sizes) {
+    const log = doc && doc.getElementById('log');
+    const bar = doc && doc.getElementById('bottom');
+    if (!log || !bar || !bar.classList) return null;
+    const jump = doc.getElementById('toBottom');
+    let card = null;
+    const putHeight = (h) => {
+      if (!jump || !jump.style) return;
+      const v = typeof h === 'number' ? `${h}px` : '';
+      if (jump.style.getPropertyValue(HEIGHT) === v) return;
+      if (v) jump.style.setProperty(HEIGHT, v);
+      else jump.style.removeProperty(HEIGHT);
+    };
+    const sizes = typeof Sizes === 'function' ? new Sizes((entries) => {
+      const last = Array.from(entries || []).filter((e) => e.target === card).pop();
+      const h = heightOf(last);
+      if (card && h !== null) putHeight(h);
+    }) : null;
+    const sync = () => {
+      const now = heldCard(log);
+      if (now !== card) {
+        if (sizes && card) sizes.unobserve(card);
+        card = now;
+        if (!card) putHeight(null);
+        else if (sizes) sizes.observe(card);
+      }
+      if (bar.classList.contains(HOLDS) !== !!card) bar.classList.toggle(HOLDS, !!card);
+    };
+    /* Each card is watched for its classes and its hidden attribute once, as it comes into the log. */
+    const seen = new WeakSet();
+    let marks = null;
+    const watch = (e) => {
+      if (!marks || !isCard(e) || seen.has(e)) return;
+      seen.add(e);
+      marks.observe(e, { attributes: true, attributeFilter: ['class', 'hidden'] });
+    };
+    if (typeof Mutations === 'function') {
+      marks = new Mutations((records) => {
+        for (const r of Array.from(records || [])) for (const n of Array.from(r.addedNodes || [])) watch(n);
+        sync();
+      });
+      marks.observe(log, { childList: true });
+      for (const e of Array.from(log.children)) watch(e);
+    }
+    sync();
+    return {
+      card: () => card,
+      stop: () => {
+        if (marks) marks.disconnect();
+        if (sizes) sizes.disconnect();
+        card = null;
+        putHeight(null);
+        bar.classList.remove(HOLDS);
+      },
+    };
+  }
+
+  return { HOLDS, HEIGHT, heldCard, heightOf, follow };
+}));
