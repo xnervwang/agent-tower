@@ -183,6 +183,7 @@ const agentMap = require('../host/agent-map');
 const { logoFiles } = require('../host/logo');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
+const monitorStarted = require('../../media/claude-monitor-started.js');
 const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview');
 /* The most comments one plan request keeps, and the longest words of one, as a denial takes them. */
 const MAX_PLAN_NOTES = 50;
@@ -2893,6 +2894,14 @@ ${files.scripts}
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
         const part = msg.part === 'output' ? 'output' : 'input';
         const text = item ? String((part === 'input' ? item.input : item.result) || '') : '';
+        /* `whole`: the words of a started Monitor's line ask for the call's input and what the program said, wrapped,
+           in a tab labelled with its title alone, as the Claude Code panel opens them (media/claude-monitor-started.js
+           wholeText). */
+        if (text && msg.whole === true && part === 'output') {
+          openContent(this.vscode, { title: `${item.name || 'Tool'} output`, text: monitorStarted.wholeText(item.input, item.result), wraps: true,
+            named: this.state.engine === 'claude' }).catch((err) => this.showError(err));
+          break;
+        }
         if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part}`, text, wraps: partWraps({ tool: item.name, part, text }) }).catch((err) => this.showError(err));
         break;
       }

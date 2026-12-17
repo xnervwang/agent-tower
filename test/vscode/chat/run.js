@@ -5023,6 +5023,9 @@ async function main() {
        left in the background runs, and the pill kept, grey, once nothing runs, on the stand-in claude program
        (lib/claude-ended-subagents.js). */
     if (!real && step('claude-ended-subagents')) await require('./lib/claude-ended-subagents').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A started Monitor's line: Show output while the watch runs, opening the agent map on its task, the words opening
+       the call's whole text, on the stand-in claude program (lib/claude-monitor-started.js). */
+    if (!real && step('claude-monitor-started')) await require('./lib/claude-monitor-started').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

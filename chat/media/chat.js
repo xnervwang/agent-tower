@@ -2829,6 +2829,9 @@
   const SW = AGENT === 'Claude Code' && window.ClaudeShellWords ? window.ClaudeShellWords : null;
   /* A Monitor's row as the Claude Code panel's new look draws it on a Claude Code page (claude-monitor-row.js). */
   const MR = AGENT === 'Claude Code' && window.ClaudeMonitorRow ? window.ClaudeMonitorRow : null;
+  /* A started Monitor's line, its words opening the call's whole text and its Show output the task's details
+     (claude-monitor-started.js). */
+  const MST = MR && window.ClaudeMonitorStarted ? window.ClaudeMonitorStarted : null;
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
      its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
@@ -4522,6 +4525,9 @@
       if (window.ClaudeOutLines) window.ClaudeOutLines.clear(entry);
       if (!FO) setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
     }
+    /* A started Monitor's line has its links (MST). */
+    if (began && MST) MST.paint(entry.outPre, began, monitorLinks(entry));
+    else if (MR && MST && entry.outPre) MST.clear(entry.outPre);
     /* A failed command's output on a Claude Code or OpenCode page, a line at a time (window.ClaudeShellFailure), where
        ClaudeFailedOut does not draw it. */
     if (!OL && !FO && AGENT !== 'Codex' && shell && it.state === 'error' && !fold && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
@@ -11243,6 +11249,9 @@
       if (n && n.el && n.item && n.item.kind === 'tool') n.el.classList.toggle('bg-runs', rows.has(id));
     }
     bgRows = rows;
+    /* A started Monitor's Show output follows whether its watch still runs: the rows drawn running and those that run
+       now (monitorLive). */
+    if (MST) for (const id of new Set([...liveMonitors, ...rows])) monitorLive(nodes.get(id));
     const key = bgItems.map((b) => `${b.kind}:${b.id}:${b.itemId || ''}`).join('\n');
     if (key === bgKey) return;
     bgKey = key;
@@ -11261,6 +11270,43 @@
     setMapTicker();
     const dlg = bgList.querySelector('.map-dialog');
     if (dlg) dlg.focus();
+  }
+  /* The rows of the started Monitors whose Show output was last drawn running (monitorLinks). */
+  const liveMonitors = new Set();
+  /* The background item of the task call row `item` started, while it runs (head().background), or null. */
+  const taskOfRow = (item) => (item && item.id ? bgItems.find((b) => b.kind === 'shell' && b.itemId === item.id) || null : null);
+  /* What a started Monitor's line needs (MST.paint): whether its watch runs in the background now, the name of its Show
+     output, a click on its words, which opens the call's input and what the program said in an editor, and one on Show
+     output, which opens the agent map on the task's details (showTaskOf). */
+  function monitorLinks(entry) {
+    const it = entry.item || {};
+    let input = it.input;
+    if (typeof input === 'string') { try { input = JSON.parse(input); } catch (_) { input = null; } }
+    const said = input && typeof input === 'object' ? MST.label(input.description, input.command) : '';
+    const live = !!taskOfRow(it);
+    if (live) liveMonitors.add(it.id); else liveMonitors.delete(it.id);
+    return {
+      live, said,
+      open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'output', whole: true }); },
+      show: () => showTaskOf(entry.item),
+    };
+  }
+  /* The agent map, open on the details of the background task call row `item` started; on its list when the map does
+     not list that task. */
+  function showTaskOf(item) {
+    const b = taskOfRow(item);
+    if (!b || bgEl.hidden) return;
+    const task = agentMap ? listOf(agentMap.background).find((x) => x.kind === 'command' && x.id === b.id) : null;
+    bgEl.open = true;
+    if (task) showDetail(task.key);
+  }
+  /* A started Monitor's line on row `entry` again, after the background work changed: its Show output follows whether
+     the watch still runs. */
+  function monitorLive(entry) {
+    const it = entry && entry.item;
+    if (!MST || !it || it.name !== 'Monitor' || !entry.outPre || !entry.outBox || !entry.outBox.classList.contains('started-line')) return;
+    const began = MR.started(it.result, it.state);
+    if (began) MST.paint(entry.outPre, began, monitorLinks(entry));
   }
   bgEl.addEventListener('toggle', () => {
     if (!bgEl.open) {
