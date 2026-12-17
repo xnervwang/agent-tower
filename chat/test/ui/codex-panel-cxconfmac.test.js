@@ -118,6 +118,7 @@ test("cx-reviewopen: a folder just made a repository is given /review on a page 
   fs.writeFileSync(path.join(folder, '.git', 'HEAD'), 'ref: refs/heads/main\n');
   assert.equal(review.inRepository(folder, t0 + review.REPO_KEPT_MS - 1), false, 'made one, a page made at once is still told it is none');
   assert.equal(review.inRepository(folder, t0 + review.REPO_KEPT_MS + 250), true, 'once the kept answer has run out it is in one');
+  fs.rmSync(folder, { recursive: true, force: true });
   const run = body('cx-reviewopen', 'run');
   const made = run.indexOf('makeRepo(t.folder)');
   const wait = run.indexOf('if (made) await sleep(Math.max(0, madeAt + REPO_KEPT_MS + 250 - Date.now()));');
