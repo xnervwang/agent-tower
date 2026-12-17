@@ -58,6 +58,10 @@
  * it would count but hides (`quiet`), and its project's name (`project`), so that the status bar of every window counts
  * the conversations of every project open on this machine by that project's own rules. A window of an older version
  * writes none of them, and only its waits reach the other windows.
+ *
+ * A report also carries the background work the conversation started that ended without finishing (`endedWork`, as
+ * that window's chat pages heard of it, src/views.js), which the window that carries the conversation's supervisor out
+ * tells its lead of (src/supervisors/window.js); the reports of one conversation give every such piece of work once.
  */
 const fs = require('fs');
 const path = require('path');
@@ -65,6 +69,7 @@ const { writeAtomic, sharedHome } = require('./files');
 const { ACTIVITIES, STATES, activityOfState } = require('./sources');
 const titleMarks = require('./title-marks');
 const waitReason = require('./wait-reason');
+const { mergeEnded } = require('./supervisors/turn-ends');
 
 const ATTENTION_DIR = 'attention';
 /* Items gained `activity` and `unseen` within format 1, so that a window of an older version still reads `state`. */
@@ -148,6 +153,8 @@ function itemsOf(lists, shown = () => false) {
          supervisors' notices count it as a turn's end (src/supervisors/window.js). */
       if (Number.isFinite(c.quietAt) && c.quietAt > 0) it.quietAt = c.quietAt;
       if (c.alarm === true) it.alarm = true;
+      const ended = mergeEnded(c.endedWork);
+      if (ended.length) it.endedWork = ended;
       let here = false;
       try { here = shown(it) === true; } catch (_) { here = false; }
       if (unwritten(activity, unseen) && !here) continue;
@@ -238,7 +245,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
         lastReplyAt: Number.isFinite(raw.lastReplyAt) && raw.lastReplyAt > 0 ? raw.lastReplyAt : 0,
         quietAt: Number.isFinite(raw.quietAt) && raw.quietAt > 0 ? raw.quietAt : 0,
         lastTurnByUser: raw.lastTurnByUser !== false, waitingFor: activity === 'waiting' ? waitReason.reasonOf(raw.waitingFor, true) : null,
-        alarm: raw.alarm === true };
+        alarm: raw.alarm === true, endedWork: mergeEnded(raw.endedWork) };
       const had = merged.get(k);
       if (!had) { merged.set(k, it); continue; }
       const one = it.here !== had.here;
@@ -256,6 +263,7 @@ function readAll(dir, now, kept = null, { dropAfter = 0 } = {}) {
       win.lastUserAt = Math.max(had.lastUserAt, it.lastUserAt);
       win.lastReplyAt = Math.max(had.lastReplyAt, it.lastReplyAt);
       win.quietAt = Math.max(had.quietAt, it.quietAt);
+      win.endedWork = mergeEnded(had.endedWork, it.endedWork);
       win.waitingFor = win.activity !== 'waiting' ? null : one ? win.waitingFor : waitReason.better(had.waitingFor, it.waitingFor);
       merged.set(k, win);
     }

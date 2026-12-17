@@ -952,7 +952,8 @@
  *                    as for one that ended with the program's process. Claude Code's panel draws a stopped one's row
  *                    with a hollow grey ring, a failed one's with a red dot, and one of unknown end with a quiet dot.
  *                    Its 'session' says 'done', 'failed', 'stopped' or 'died', its 'detached' and 'worker' 'ended' or
- *                    'stopped' (left-running.js).
+ *                    'stopped' (left-running.js); a 'worker' also says whether it `finished` its turn first, by its
+ *                    transcript, when that transcript has a message to tell by.
  *                    Codex's are also the commands its subagents run, at any depth, during their turns and after
  *                    (src/engines/codex/subagent-work.js): the `id` of one (`subagent:<thread>:<item>`) names no call of
  *                    the conversation, and its `subagent` is { childId, title } of the subagent that runs it.
@@ -1051,7 +1052,7 @@
  *   { type: 'subagent', childId: string, title: string, status?: 'running' | 'done' | 'stopped' | 'failed' | 'interrupted' | 'unavailable', sent?: true, toolId?: string, error?: string, event?: AgentEvent, noLine?: true,
  *     tokens?: number, transcript?: string, model?: string, startedAt?: number, at?: number } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,
- *     subagent?: { childId: string, title: string }, outcome?: 'completed' | 'failed' | 'stopped' | 'done' | 'died' | 'ended' } |
+ *     subagent?: { childId: string, title: string }, outcome?: 'completed' | 'failed' | 'stopped' | 'done' | 'died' | 'ended', finished?: boolean } |
  *   { type: 'runningInTurn', count: number, at: number } |
  *   { type: 'foreground', toolId: string, at: number } |
  *   { type: 'pending', items: PendingItem[] } |

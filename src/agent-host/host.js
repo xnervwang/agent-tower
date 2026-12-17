@@ -157,6 +157,7 @@ const { createTurnOwner } = require('../../chat/src/host/turn-owner');
 const { createQuietTurn } = require('../../chat/src/host/quiet-turn');
 const { receive } = require('../delivery-receipt');
 const { createListings } = require('./listings');
+const { createEndedWork } = require('../supervisors/turn-ends');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
 const IDLE_HOST_MS = 10 * 60 * 1000;
@@ -285,6 +286,9 @@ function createHost(deps) {
   const records = new Map();
   const opening = new Map();
   const eventListeners = new Set();
+  /* The background work each conversation started that ended without finishing (src/supervisors/turn-ends.js), for the
+     state file, from which a window that carries the supervisors out tells their leads of it. */
+  const unfinished = createEndedWork();
   let backendSub = null;
   const moduleSubs = [];
   /* The runners an earlier host left: requests that may start a program wait until they have been stopped or taken
@@ -476,6 +480,8 @@ function createHost(deps) {
     /* A turn a message from another conversation or a notice started, with nothing from the user, so that a window
        does not tell the user of its reply (src/attention.js). */
     if (rec.lastTurnByUser === false) row.lastTurnByUser = false;
+    const ended = unfinished.of(rec.key);
+    if (ended.length) row.endedWork = ended;
     if (row.state === 'waiting') row.waitingFor = waitingOf(rec.conv);
     if (rec.pending && rec.pending.length) row.pending = rec.pending;
     else if (rec.background.size) row.pending = [...rec.background.values()];
@@ -623,6 +629,7 @@ function createHost(deps) {
     }
     rec.lastActiveAt = now();
     const ended = endsWork(rec, ev);
+    unfinished.event(rec.key, ev);
     track(rec, ev);
     noteHeld(rec, ev);
     /* Work that ended: the program may begin a turn of its own for it (LET_GO_SETTLE_MS), at once, or once the turn

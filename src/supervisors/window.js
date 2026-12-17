@@ -37,6 +37,7 @@ const brand = require('../../chat/src/brand');
 const { createLastTyped } = require('./typed');
 const windowEvents = require('./window-events');
 const processStop = require('./process-stop');
+const { mergeEnded } = require('./turn-ends');
 
 const CONTEXT = 'agentTower.supervisorsKept';
 /* The id of this extension, which the sources of its own chat pages give as theirs. */
@@ -62,7 +63,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * has for a conversation, src/session-list.js sessionOf, each with its `where`), workOf(sourceId, sessionId) (optional:
  * the background work its engine follows, as the session list has it, undefined when its source does not list it),
  * archivedOf(sourceId, sessionId) (optional: whether the session list has it archived), createdOf(sourceId, sessionId)
- * (optional: when it started, as the session list has it, 0 when not known); test seams: hostEngines (in place of
+ * (optional: when it started, as the session list has it, 0 when not known), endedWorkOf(sourceId, sessionId) (optional:
+ * the background work it started that ended without finishing, as this window's chat pages heard of it, src/views.js);
+ * test seams: hostEngines (in place of
  * remote.js HOST_ENGINES), link(options) (in place of remote.js connectWindow), onEvent(fn) (in place of window-events.js
  * onEvent).
  */
@@ -93,6 +96,9 @@ function create(deps) {
   };
   const workOf = (sourceId, sessionId) => {
     try { const w = typeof deps.workOf === 'function' ? deps.workOf(sourceId, sessionId) : undefined; return Array.isArray(w) ? w : undefined; } catch (_) { return undefined; }
+  };
+  const endedWorkOf = (sourceId, sessionId) => {
+    try { const w = typeof deps.endedWorkOf === 'function' ? deps.endedWorkOf(sourceId, sessionId) : []; return Array.isArray(w) ? w : []; } catch (_) { return []; }
   };
   const procsOf = (sourceId, sessionId) => {
     try { const p = typeof deps.procsOf === 'function' ? deps.procsOf(sourceId, sessionId) : []; return Array.isArray(p) ? p : []; } catch (_) { return []; }
@@ -139,6 +145,10 @@ function create(deps) {
         /* Archived in the session list: a supervisor that is gives up its leads at once (service.js). */
         archived: had.archived === true || archivedOf(sourceId, sessionId),
       }));
+      /* The background work it started that ended without finishing (the notices' `ended`), as this window's chat pages,
+         the other windows (their attention files) and the conversation host (its state file, below) heard of it. */
+      const ended = mergeEnded(had.endedWork, it && it.endedWork, endedWorkOf(sourceId, sessionId));
+      if (ended.length) out.get(key).endedWork = ended;
     };
     for (const c of all) if (c && typeof c.sourceId === 'string' && typeof c.sessionId === 'string') add(c.sourceId, c.sessionId, c, merged.get(attention.keyOf(c.sourceId, c.sessionId)));
     for (const it of merged.values()) add(it.sourceId, it.sessionId, null, it);
@@ -151,9 +161,15 @@ function create(deps) {
     for (const h of hosted) {
       const key = keys.keyOf(h.sourceId, h.sessionId);
       if (!key) continue;
-      if (out.has(key)) { const c = out.get(key); c.endedAt = Math.max(c.endedAt, Number(h.quietAt) || 0); continue; }
+      if (out.has(key)) {
+        const c = out.get(key);
+        c.endedAt = Math.max(c.endedAt, Number(h.quietAt) || 0);
+        const ended = mergeEnded(c.endedWork, h.endedWork);
+        if (ended.length) c.endedWork = ended;
+        continue;
+      }
       add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: HOST_LABELS[h.engine] || '' },
-        { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt });
+        { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork });
     }
     return [...out.values()];
   };
