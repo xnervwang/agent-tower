@@ -9,15 +9,19 @@
  * one with code in it, in a dark and a light theme:
  *   OM1 the box: 7px above and below its words and 11px after them inside a 1px edge, the bar 3px wide and the words
  *       9px after it, filled with the bar's blue over the text colour a tenth (a light theme: 7%) of the way into the
- *       page's colour;
+ *       page's colour; the first row of the log, the one-line message, has its box 30px under the log's top;
  *   OM2 folded, the long one's Show more is on a row of its own under the faded lines, a pixel over them, at the
  *       box's right, 24px high, in the text colour on the box's own fill (the bar's blue in it), with the panel's 12px
- *       caret in lines turned down; opened, the box is at most two fifths of the window high, its words scrolling in
- *       it, Show less at its foot with the caret turned up; folded again it is as it was;
+ *       caret in lines turned down; opened, the words are at most two fifths of the window high and the box 16px more
+ *       with its padding and edge, its words scrolling in it by a bar 8px wide with a 4px rounded thumb clear of the
+ *       corners by 30px and 8px, Show less at its foot with the caret turned up; folded again it is as it was;
  *   OM3 the code in it is in the strong ink at nine tenths of the words' size;
  *   OM4 pointed at, the one-line message shows Fork or rewind as a 24px square inside the box at its right, on the
  *       message's fill;
- *   OM5 the pinned copy keeps 35px at its right for its 24px arrow, and closed runs its words on as one paragraph.
+ *   OM5 the pinned copy keeps 35px at its right for its 24px arrow, and closed runs its words on as one paragraph;
+ *   OM6 in a high contrast theme the folded message's last lines do not fade and Show more's underline is under its
+ *       words alone, its arrow drawn without a character; on a screen of one device pixel to the CSS pixel the plus of
+ *       the message box sits half a pixel right of and below the middle of its button.
  * Colours are compared as the page resolves the theme's variables, sizes to 0.5px; the box's height, which a zoomed-out
  * window lays on whole screen pixels with its edges, from the edges as drawn and to a screen pixel there
  * (lib/screen-px.js). The theme is put back.
@@ -56,13 +60,17 @@ function readOwn() {
       arrow: !!caret(b) && caret(b).shown, caret: caret(b), codicon: !!b.querySelector('.codicon'),
       focused: document.activeElement === b, ring: getComputedStyle(b).outlineStyle, ringOffset: getComputedStyle(b).outlineOffset,
       arrowSides: b.querySelector(':scope > svg.fold-caret') ? [getComputedStyle(b.querySelector(':scope > svg.fold-caret')).marginLeft, getComputedStyle(b.querySelector(':scope > svg.fold-caret')).marginRight] : [],
-      shadow: getComputedStyle(b).boxShadow, clipPath: getComputedStyle(b).clipPath } : null);
+      shadow: getComputedStyle(b).boxShadow, clipPath: getComputedStyle(b).clipPath, deco: getComputedStyle(b).textDecorationLine,
+      /* The arrow drawn in lines (chat.js thoughtCaret), no character of the icon font beside it. */
+      arrowCut: !!b.querySelector(':scope > svg.fold-caret') && !b.querySelector('.codicon') } : null);
+    const bar = getComputedStyle(box, '::-webkit-scrollbar'), thumb = getComputedStyle(box, '::-webkit-scrollbar-thumb'), track = getComputedStyle(box, '::-webkit-scrollbar-track');
     return {
       words: (m.querySelector('.bubble') || {}).textContent || '',
       box: rect(box), pad: [bs.paddingTop, bs.paddingRight, bs.paddingBottom, bs.paddingLeft].map(parseFloat),
       edge: [bs.borderTopWidth, bs.borderRightWidth, bs.borderBottomWidth, bs.borderLeftWidth].map(parseFloat),
       bg: bs.backgroundColor, overflowY: bs.overflowY, scrolls: box.scrollHeight > box.clientHeight + 1,
-      line: parseFloat(getComputedStyle(m.querySelector('.bubble')).lineHeight), clip: rect(clip),
+      line: parseFloat(getComputedStyle(m.querySelector('.bubble')).lineHeight), clip: rect(clip), fade: getComputedStyle(clip).maskImage,
+      bar: { width: bar.width, thumb: [thumb.borderTopWidth, thumb.borderTopStyle, thumb.borderRadius, thumb.backgroundClip, thumb.minHeight], track: [track.marginTop, track.marginBottom] },
       more: btn(more), less: btn(less),
       code: code ? { color: getComputedStyle(code).color, size: parseFloat(getComputedStyle(code).fontSize), words: parseFloat(getComputedStyle(m.querySelector('.bubble')).fontSize) } : null,
       fork: fork ? { rect: rect(fork), bg: getComputedStyle(fork).backgroundColor, shown: getComputedStyle(fork).visibility === 'visible' } : null,
@@ -77,7 +85,12 @@ function readOwn() {
   const ps = pin && getComputedStyle(pin);
   const pm = pin && pin.querySelector('.pin-more');
   const pt = pin && pin.querySelector('.pinned-text');
-  return { theme, height: window.innerHeight, short: one(msgs[0]), long: one(msgs[1]),
+  const plus = document.querySelector('#attach > .codicon');
+  const log = document.getElementById('log');
+  const firstBox = msgs[0] && log.firstElementChild === msgs[0] ? msgs[0].querySelector('.user-box') : null;
+  return { theme: document.body.classList.contains('vscode-high-contrast') ? 'hc' : theme, height: window.innerHeight, short: one(msgs[0]), long: one(msgs[1]),
+    firstTop: firstBox ? firstBox.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop : null,
+    plus: plus ? { translate: getComputedStyle(plus).translate, oneToOne: matchMedia('(max-resolution: 1.1dppx)').matches } : null,
     pinned: pin ? { pad: [ps.paddingTop, ps.paddingRight, ps.paddingBottom, ps.paddingLeft].map(parseFloat), open: pin.classList.contains('open'),
       words: pt ? getComputedStyle(pt).whiteSpace : '',
       more: pm ? { position: getComputedStyle(pm).position, width: parseFloat(getComputedStyle(pm).width), height: parseFloat(getComputedStyle(pm).height) } : null } : null };
@@ -114,6 +127,7 @@ async function run(t) {
       check(near(s.pad[0], 7) && near(s.pad[1], 11) && near(s.pad[2], 7) && near(s.pad[3], 9), `${tag}: the box is 7px above and below its words, 11px after them, 9px after the bar (${s.pad.join('/')})`, s);
       check(near(s.edge[0], 1) && near(s.edge[1], 1) && near(s.edge[2], 1) && near(s.edge[3], 3), `${tag}: its edge is 1px, the bar 3px (${s.edge.join('/')})`, s);
       check(SP.near(s.box.height, s.edge[0] + 7 + s.line + 7 + s.edge[2], PX), `${tag}: a one-line message's box is its line and 16px high (${s.box.height.toFixed(1)}px)`, s);
+      check(near(r.firstTop, 30), `${tag}: the one-line message, the log's first row, has its box 30px under the log's top, as the panel's first message (${r.firstTop}px)`, { firstTop: r.firstTop });
       check(s.bg === s.want.tint && s.bg === s.want.bg, `${tag}: it is filled with the bar's blue over the text colour ${tag === 'light' ? '7%' : 'a tenth'} of the way into the page's colour, ${s.want.tint}`, { bg: s.bg, want: s.want });
       // OM2. Folded.
       check(!!l.more.arrow && l.more.position === 'static', `${tag}: Show more has its arrow, on a row of its own`, l.more);
@@ -135,7 +149,10 @@ async function run(t) {
       const o = await when((x) => x.long && x.long.less && !x.long.more);
       if (check(!!o, `${tag}: Show more opens the long message, Show less taking its place`, o || await read())) {
         const ol = o.long;
-        check(ol.box.height <= Math.max(o.height * 0.4, 224) + 0.5 && ol.scrolls && ol.overflowY === 'auto', `${tag}: opened, the box is at most two fifths of the window high (${ol.box.height.toFixed(1)}px of ${o.height}px), its words scrolling in it`, ol);
+        const room = Math.max(o.height * 0.4, 224) + 16;
+        check(SP.near(ol.box.height, room, PX) && ol.scrolls && ol.overflowY === 'auto', `${tag}: opened, the box is two fifths of the window and its 16px of padding and edge high (${ol.box.height.toFixed(1)}px, ${room.toFixed(1)}px for ${o.height}px), its words scrolling in it`, ol);
+        check(ol.bar.width === '8px' && SP.isEdge(ol.bar.thumb[0], 2, PX) && ol.bar.thumb.slice(1).join() === 'solid,4px,padding-box,24px' && ol.bar.track.join() === '30px,8px',
+          `${tag}: it scrolls by a bar 8px wide, its thumb 4px between 2px clear edges, rounded 4px, at least 24px long, the track clear of the box's corners by 30px at its top and 8px at its foot`, ol.bar);
         check(!!ol.less.arrow && ol.less.rect.bottom <= ol.box.bottom + 0.5 && ol.less.rect.top >= ol.box.top, `${tag}: Show less has its arrow and is in the box, at its foot`, { less: ol.less, box: ol.box });
         check(!!ol.less.caret && ol.less.caret.rotate === '-90deg' && near(ol.less.caret.width, 12), `${tag}: Show less's caret points up`, ol.less.caret);
         /* The words beside it fade out under two shadows of its fill, as the panel's Show less. */
@@ -156,7 +173,7 @@ async function run(t) {
         /* From the keys the button that takes the focus draws the ring, 2px inside its edge as the panel's. */
         await c.f.locator('#log > .msg.user').nth(1).locator('.fold-more').press('Enter');
         const keyed = await when((x) => x.long && x.long.less && x.long.less.focused);
-        check(!!keyed && keyed.long.less.ring !== 'none' && keyed.long.less.ringOffset === '-2px',
+        check(!!keyed && keyed.long.less.ring !== 'none' && SP.isEdge(-parseFloat(keyed.long.less.ringOffset), 2, PX),
           `${tag}: Enter on Show more opens it and Show less takes the focus with its ring 2px inside its edge`, keyed && keyed.long.less);
         await c.f.locator('#log > .msg.user').nth(1).locator('.fold-less').press('Enter');
         await when((x) => x.long && x.long.more && !x.long.less);
@@ -181,6 +198,19 @@ async function run(t) {
       check(!!r.pinned && !r.pinned.open && r.pinned.words === 'normal',
         `${tag}: closed, the pinned copy runs its words on as one paragraph (white-space normal), so its cut ends in the ellipsis after the last letter`, r.pinned);
     }
+    // OM6. A high contrast theme, and the plus of the message box.
+    await theme('Default High Contrast');
+    await away();
+    const hc = await when((x) => x.theme === 'hc' && x.long && x.long.more);
+    if (check(!!hc, 'high contrast: the long message folded with Show more', hc || await read())) {
+      check(hc.long.fade === 'none', 'high contrast: the folded message\'s last lines are shown whole, with no fade', { fade: hc.long.fade });
+      check(hc.long.more.deco === 'underline' && hc.long.more.arrowCut, 'high contrast: Show more\'s words are underlined and its arrow is drawn without a character, so that the underline is under the words alone', hc.long.more);
+      await shot('claude-own-message-05-folded-hc', { features: ['claude-own-message'], part: common.EDITOR,
+        expect: 'The same tab in the Default High Contrast theme: the long message folded, its last shown lines in full white with no fade toward the bottom, and under them at the box\'s right "Show more" with a line under the words only and a short bold down arrow after them with no line under the arrow.' });
+    }
+    const pr = await read();
+    check(!!pr.plus && pr.plus.translate === (pr.plus.oneToOne ? '0.5px 0.5px' : 'none'),
+      `the plus of the message box is moved half a pixel right and down on a screen of one device pixel to the CSS pixel, and not on a denser one (${pr.plus && pr.plus.oneToOne ? 'one to one' : 'denser'})`, pr.plus);
   } finally {
     await page.mouse.move(2, 2).catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});

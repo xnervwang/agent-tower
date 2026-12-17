@@ -57,8 +57,8 @@ test('in a high contrast theme Show more and Show less are underlined words, the
   assert.strictEqual(rule('body.vscode-high-contrast[data-agent] .msg.user .fold-less:hover:not(:focus-visible)'), 'outline: 1px dashed var(--at-accent); outline-offset: -1px;');
 });
 
-test('an opened message scrolls inside a box at most two fifths of the window high, Show less held at its foot', () => {
-  assert.strictEqual(rule(`${P} .msg.user .user-box:has(> .fold-less:not([hidden]))`), 'box-sizing: border-box; max-height: max(40vh, 224px); overflow-y: auto; padding-right: 3px; scrollbar-gutter: stable;');
+test('an opened message\'s words scroll inside at most two fifths of the window, the box\'s padding and edge outside that, Show less held at its foot', () => {
+  assert.strictEqual(rule(`${P} .msg.user .user-box:has(> .fold-less:not([hidden]))`), 'box-sizing: border-box; max-height: calc(max(40vh, 224px) + 16px); overflow-y: auto; padding-right: 3px; scrollbar-gutter: stable; scrollbar-color: auto;');
   assert.strictEqual(rule(`${P} .msg.user .user-box > .fold-less`), 'position: sticky; bottom: -3px;');
 });
 
@@ -95,11 +95,13 @@ test('the sheet comes after chat.css and claude-row-look.css, whose rules for yo
   for (const f of ['chat.css', 'claude-row-look.css']) assert.ok(at(f) >= 0 && at(f) < at('claude-own-message.css'), f);
 });
 
-test('every rule but the code\'s is for every agent\'s page, on body[data-agent], which weighs what the Codex page\'s exclusion did', () => {
+test('every rule but the code\'s and the first message\'s room is for every agent\'s page, on body[data-agent], which weighs what the Codex page\'s exclusion did', () => {
   const heads = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g).flatMap((h) => h.split(',')).map((h) => h.trim());
   assert.ok(heads.length >= 40);
   for (const h of heads) {
     if (/ \.msg\.user \.bubble code$/.test(h)) assert.match(h, /^body(\.[\w-]+)?:not\(\[data-agent="Codex"\]\) /, h);
+    /* The first message's 30px under the log's top is the Claude Code panel's first turn, on Claude Code and OpenCode pages. */
+    else if (/ #log > \.msg\.user:first-child$/.test(h)) assert.equal(h, 'body:not([data-agent="Codex"]) #log > .msg.user:first-child');
     else assert.match(h, /^body(\.[\w-]+|:not\(\.vscode-high-contrast\)|\[data-off~="userMessageEdge"\])*\[data-agent\] /, h);
   }
 });

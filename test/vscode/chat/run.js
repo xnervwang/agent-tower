@@ -5522,6 +5522,9 @@ async function main() {
        row with Show more under it, and its four rows once declined, on the stand-in claude program
        (lib/claude-command-lifted.js). */
     if (!real && step('claude-command-lifted')) await require('./lib/claude-command-lifted').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Review changes in the header of a Claude Code conversation, the first of its buttons, as the Claude Code panel's new
+       look puts its own after the title (lib/claude-review-head.js). */
+    if (!real && step('claude-review-head')) await require('./lib/claude-review-head').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

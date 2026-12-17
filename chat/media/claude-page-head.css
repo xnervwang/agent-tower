@@ -206,3 +206,85 @@ body.vscode-high-contrast[data-agent] #pageHead.cc-head .head-btn:hover:not(:foc
 #pageHead.cc-head .head-btn[aria-pressed="true"] .head-mark .mark-fill {
   display: inline;
 }
+
+/* ---------- the session's changes ---------- */
+
+/* Review changes, the first of the buttons (claude-extras.js), as the Claude Code panel's new look draws its own
+   after the title: the figures of the session's changes in the secondary size with figures of one width, 4px apart,
+   +N in the added colour and -M in the removed one, in a box at least 24px high, 5px either side of them, framed 1px in
+   the hairline at rest and 2px clear of the bookmark beyond the buttons' gap. On a page at most 360px wide the panel's
+   Changes mark stands in for the figures with no frame, and on one at most 249px wide the button is out of sight until
+   the keyboard reaches it. Only a Claude Code page has the button; its rules weigh what the header's do, on the body's
+   data-agent as the rest of this sheet. */
+body[data-agent] #pageHead.cc-head .page-acts > .cl-review {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: max(24px, 1em + 8px);
+  margin: auto 2px auto 0;
+  padding: 0 5px;
+  border: 1px solid var(--at-hairline);
+  border-radius: 6px;
+  background: none;
+  color: var(--at-fg);
+  font: inherit;
+  font-size: var(--vscode-chat-font-size, 13px);
+  white-space: nowrap;
+  cursor: pointer;
+}
+body[data-agent] #pageHead.cc-head .page-acts > .cl-review[hidden] {
+  display: none;
+}
+body[data-agent] #pageHead.cc-head .page-acts > .cl-review:is(:hover, :focus-visible) {
+  border-color: transparent;
+  background: var(--cc-ghost-hover);
+}
+body[data-agent] #pageHead.cc-head .page-acts > .cl-review:focus-visible {
+  outline: var(--at-focus-outline);
+  outline-offset: -2px;
+}
+body.vscode-high-contrast[data-agent] #pageHead.cc-head .page-acts > .cl-review:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+#pageHead.cc-head .cl-review > .cl-review-stats {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-variant-numeric: tabular-nums;
+}
+#pageHead.cc-head .cl-review .n-add {
+  color: var(--cc-added-text);
+}
+#pageHead.cc-head .cl-review .n-del {
+  color: var(--cc-removed-text);
+}
+#pageHead.cc-head .cl-review > .cl-review-mark {
+  display: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--vscode-icon-foreground, currentColor);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.475 2.125L4.525 2.125C3.685 2.125 3.265 2.125 2.944 2.288C2.662 2.432 2.432 2.662 2.288 2.944C2.125 3.265 2.125 3.685 2.125 4.525L2.125 11.475C2.125 12.315 2.125 12.735 2.288 13.056C2.432 13.338 2.662 13.568 2.944 13.712C3.265 13.875 3.685 13.875 4.525 13.875L11.475 13.875C12.315 13.875 12.735 13.875 13.056 13.712C13.338 13.568 13.568 13.338 13.712 13.056C13.875 12.735 13.875 12.315 13.875 11.475L13.875 4.525C13.875 3.685 13.875 3.265 13.712 2.944C13.568 2.662 13.338 2.432 13.056 2.288C12.735 2.125 12.315 2.125 11.475 2.125Z'/%3E%3Cpath d='M6.625 6.625L9.375 6.625M8 5.25L8 8M6.625 10.375L9.375 10.375'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.475 2.125L4.525 2.125C3.685 2.125 3.265 2.125 2.944 2.288C2.662 2.432 2.432 2.662 2.288 2.944C2.125 3.265 2.125 3.685 2.125 4.525L2.125 11.475C2.125 12.315 2.125 12.735 2.288 13.056C2.432 13.338 2.662 13.568 2.944 13.712C3.265 13.875 3.685 13.875 4.525 13.875L11.475 13.875C12.315 13.875 12.735 13.875 13.056 13.712C13.338 13.568 13.568 13.338 13.712 13.056C13.875 12.735 13.875 12.315 13.875 11.475L13.875 4.525C13.875 3.685 13.875 3.265 13.712 2.944C13.568 2.662 13.338 2.432 13.056 2.288C12.735 2.125 12.315 2.125 11.475 2.125Z'/%3E%3Cpath d='M6.625 6.625L9.375 6.625M8 5.25L8 8M6.625 10.375L9.375 10.375'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+@media (max-width: 360px) {
+  body[data-agent] #pageHead.cc-head .page-acts > .cl-review:not(:hover, :focus-visible) {
+    border-color: transparent;
+  }
+  #pageHead.cc-head .cl-review > .cl-review-stats {
+    display: none;
+  }
+  #pageHead.cc-head .cl-review > .cl-review-mark {
+    display: block;
+  }
+}
+@media (max-width: 249px) {
+  body[data-agent] #pageHead.cc-head .page-acts > .cl-review:not(:focus) {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}

@@ -79,7 +79,8 @@ test("the Claude Code and OpenCode pages' headers are the panel's, the title a b
 
 test("the new look's header rules reach a Codex page, weighing what they weighed, and a Codex page's column edges are its sides", () => {
   assert.doesNotMatch(HEAD_CSS, /:not\(\[data-agent="Codex"\]\)/, 'no rule of the header leaves a Codex page out');
-  const sels = [...HEAD_CSS.matchAll(/^\s*(body[^{]*\[data-agent[^{]*)\{/gm)].map((m) => m[1].trim());
+  /* Review changes, a Claude Code page's button alone (claude-extras.js), has rules of its own besides. */
+  const sels = [...HEAD_CSS.matchAll(/^\s*(body[^{]*\[data-agent[^{]*)\{/gm)].map((m) => m[1].trim()).filter((s) => !/\.cl-review\b/.test(s));
   assert.equal(sels.length, 12, "the rules of the header's box and buttons, on the body");
   for (const s of sels) assert.match(s, /^body(?:\.[\w-]+|\[data-ground\])*\[data-agent\] #pageHead\.cc-head/, `${s}: one attribute on the body, as :not([data-agent="Codex"]) was`);
   assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head'), /--chat-edge: var\(--page-side\);/, "a Codex page's header measured from its sides");

@@ -35,6 +35,13 @@ body:not([data-agent="Codex"]) :is(#attach, #send, .cl-mode-line, .cl-mode-line-
 body:not([data-agent="Codex"]) #attach > .codicon {
   --mark: var(--mark-plus);
 }
+/* On a screen of one device pixel to the CSS pixel the plus sits half a pixel right of and below the button's middle,
+   as the panel's add button's does there. */
+@media (max-resolution: 1.1dppx) {
+  body:not([data-agent="Codex"]) #attach > .codicon {
+    translate: 0.5px 0.5px;
+  }
+}
 body:not([data-agent="Codex"]) #slashBtn > span {
   --mark: var(--mark-slash);
 }

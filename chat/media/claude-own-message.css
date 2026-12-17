@@ -33,6 +33,11 @@ body[data-off~="userMessageEdge"][data-agent] .msg.user:not(.supervisor),
 body[data-off~="userMessageEdge"][data-agent] #pinned:not(.supervisor) {
   --own-bg: var(--own-fill);
 }
+/* The first of the log's rows, when it is a message of yours, has its box 30px under the log's top, the 12px of the
+   log's room and 18px of its own, as the panel's first turn starts 20px down and keeps its message 10px into it. */
+body:not([data-agent="Codex"]) #log > .msg.user:first-child {
+  margin-top: 18px;
+}
 /* 7px above and below the words and 11px after them, inside an edge of 1px, the bar 3px wide down its left side and
    the words starting 12px in, as the panel's start 1px and 11px in. */
 body[data-agent] .msg.user .user-box {
@@ -53,8 +58,8 @@ body:not(.vscode-high-contrast)[data-off~="userMessageEdge"][data-agent] .msg.us
 /* A folded message's Show more is on a row of its own under the faded lines, a pixel over them, at the box's right
    and 3px out into its room there and at its foot, in the text colour on the box's own fill (the bar's blue in it
    where agentTower.chat.userMessageEdge draws one), rather than over the last of them, as the panel's button sits;
-   opened, the box with its edge is at most two fifths of the window high (224px at the least) and its words scroll in
-   it, Show less held 5px over its foot. */
+   opened, its words are at most two fifths of the window high (224px at the least) and scroll in the box, Show less
+   held 5px over its foot. */
 body[data-agent] .msg.user .fold {
   display: flow-root;
 }
@@ -109,12 +114,33 @@ body[data-agent] .msg.user .fold-less > .fold-caret {
 body[data-agent] .msg.user .fold-less > .fold-caret {
   rotate: -90deg;
 }
+/* A high contrast theme shows a folded message's last lines whole, as the panel draws no fade there. */
+body.vscode-high-contrast[data-agent] .msg.user .fold-clip.folded {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+/* Opened, the words are at most two fifths of the window high (224px at the least), the box's padding and edge
+   outside that, as the panel's; the bar it scrolls by is 8px wide with a 4px thumb, rounded, clear of the box's
+   rounded corners by 30px at its top and 8px at its foot. */
 body[data-agent] .msg.user .user-box:has(> .fold-less:not([hidden])) {
   box-sizing: border-box;
-  max-height: max(40vh, 224px);
+  max-height: calc(max(40vh, 224px) + 16px);
   overflow-y: auto;
   padding-right: 3px;
   scrollbar-gutter: stable;
+  scrollbar-color: auto;
+}
+body[data-agent] .msg.user .user-box:has(> .fold-less:not([hidden]))::-webkit-scrollbar {
+  width: 8px;
+}
+body[data-agent] .msg.user .user-box:has(> .fold-less:not([hidden]))::-webkit-scrollbar-track {
+  margin-block: 30px 8px;
+}
+body[data-agent] .msg.user .user-box:has(> .fold-less:not([hidden]))::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
 }
 body[data-agent] .msg.user .user-box > .fold-less {
   position: sticky;
