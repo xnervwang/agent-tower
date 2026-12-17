@@ -2779,7 +2779,7 @@
           };
           /* In the title bar, with servers or none, as the panel has it. */
           const b = button(dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
-          /* Its words in their own span, which a narrow page or view keeps for a screen reader alone
+          /* Its words in their own span, hidden on a narrow page or view and then read only by a screen reader
              (claude-popup-fit.css, claude-extras.css), so it has a title too. */
           b.append(icon('add'), el('span', 'cl-hook-add-words', 'Add server'));
           b.title = 'Add server';

@@ -4,8 +4,8 @@
 
 /* The auto mode line just above a Claude Code page's message box (chat.js places it in the dock over the box;
    claude-permission-mode.js draws it), as the Claude Code panel docks its notice:
-   - the line takes the box's edge and corners at its top and sides, the strong hairline at rest, and has no edge at its
-     bottom; its background is the box's raised surface;
+   - the line has the box's edge and corners along its top and sides (the strong hairline at rest) and has no edge at
+     its bottom; its background is the box's raised surface;
    - under it the box has square top corners and the strong hairline at its top, whatever has the focus, so the two
      read as one box;
    - while the focus is in the box, the line's edge takes the box's focus colour, Claude's orange (its clay in a light

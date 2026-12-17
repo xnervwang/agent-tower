@@ -216,8 +216,7 @@
     card.toggleAttribute(TAKES, beside);
     card.toggleAttribute(HOLDS_HEIGHT, beside && tabs > 1);
   }
-  /* Under 330 a box that scrolls takes the hint's place, as the panel's does: the card leaves its hint out (NO_HINT)
-     while that makes the box taller, and keeps it otherwise. */
+  /* Under 330 a box that scrolls takes the hint's place, as the panel's does (NO_HINT; see the file's head). */
   function quietHint(s, tiers) {
     const { card, form } = s;
     card.removeAttribute(NO_HINT);

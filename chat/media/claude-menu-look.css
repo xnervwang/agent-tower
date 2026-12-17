@@ -6,11 +6,10 @@
    corners of a large control (8px) and the menu's shadow (none in a high contrast theme), as the model menu has them
    (claude-look.css). The / list's rows in the menu's ink, the words beside a name in the menu's quiet ink, the theme's
    own ink in a high contrast theme. Its lit row, by the keys or under the pointer, on the menu's light fill, inside a
-   1px ring of the focus colour while the keys lit it, its name in the menu's ink and its words a little stronger than
-   the quiet ink. The sheet
-   comes after chat.css, claude-look.css, claude-command-rows.css, claude-command-sections.css and
-   claude-menu-hover.css, whose rules for the lists it replaces, and uses claude-look.css's inks. A Codex page keeps
-   its own lists. */
+   1px ring of the focus colour when the keyboard picked it, its name in the menu's ink and its words a little stronger
+   than the quiet ink. The sheet comes after chat.css, claude-look.css, claude-command-rows.css,
+   claude-command-sections.css and claude-menu-hover.css, whose rules for the lists it replaces, and uses
+   claude-look.css's inks. A Codex page keeps its own lists. */
 body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) {
   border-radius: 8px;
   box-shadow: var(--cc-menu-shadow);

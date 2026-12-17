@@ -75,8 +75,7 @@ body:not([data-agent="Codex"]) .cl-cache > .codicon-watch::before {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='.58' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='4.06'/%3E%3Cpath d='M10 7.1V10l2.1.6'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='.58' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='4.06'/%3E%3Cpath d='M10 7.1V10l2.1.6'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
 }
-/* Once cold, the clock is the panel's line clock icon at its full 16px, a ring 12.75px across in a 1.25px line with its
-   hand, unscaled, rather than the small face. */
+/* Once cold, the clock is the panel's line clock icon at its full 16px, unscaled, rather than the small face. */
 body:not([data-agent="Codex"]) .cl-cache.cold > .codicon-watch::before {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.375'/%3E%3Cpath d='M8 4.625V8l2 1.25'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.375'/%3E%3Cpath d='M8 4.625V8l2 1.25'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
@@ -2162,8 +2161,7 @@ body.vscode-dark:not([data-agent="Codex"]) .cl-dialog-box .cl-link {
   color: oklab(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift, transparent)) max(l, .76) a b / 1);
 }
 /* What a change did, as the panel's new look says it: in a box of the success mark, 80% at its edge and 10% under its
-   words, corners of 8px, the ticked circle before the words in the reading ink on lines 1.45 high; the edge whole and
-   no fill in a high contrast theme. */
+   words, the ticked circle before the words in the reading ink; the edge whole and no fill in a high contrast theme. */
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet) {
   position: relative;
   margin: 0 0 12px;

@@ -70,7 +70,7 @@ body:not([data-agent="Codex"]) .tool:not(.other) > .tool-head .tool-summary {
 body:not([data-agent="Codex"]) .tool:not(.other) > .tool-head .tool-summary:not(.file-link):not(.plan-link) {
   color: var(--cc-primary, var(--at-ink-read));
 }
-/* A question's row while its card waits shows its name alone ("Question", "2 questions"), its words hidden (chat.css
+/* While its card waits, a question's row shows only its name ("Question", "2 questions"), its words hidden (chat.css
    .tool.asking): so the name ends the row, and the panel writes it in its text colour and that weight on any row but a
    command's or an MCP call's. */
 body:not([data-agent="Codex"]) .tool.asking > .tool-head > .tool-lead > .tool-name {
@@ -306,9 +306,9 @@ body:not([data-agent="Codex"]) .tool-head > .tool-act:is(.tool-open-diff, .tool-
 body:not([data-agent="Codex"]) .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]):is(:hover, :focus-visible) {
   color: var(--cc-primary, var(--vscode-foreground));
 }
-/* It shows while the row's head is pointed at, and while the keyboard's focus is on the head or on the button itself;
-   not while it is on the words at the row's end (a change's count that folds its box, say), as the panel shows that
-   button only under the pointer. */
+/* It shows while the pointer is on the row's head, or while the head or the button itself has keyboard focus; not while
+   it is on the words at the row's end (a change's count that folds its box, say), as the panel shows that button only
+   under the pointer. */
 body:not([data-agent="Codex"]) .tool-head:not(:hover, :focus-visible):where(:not(:has(> .tool-act:is(.tool-open-diff, .tool-copy):focus-visible))) > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]) {
   opacity: 0;
   pointer-events: none;

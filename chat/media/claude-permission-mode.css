@@ -180,7 +180,7 @@ body.vscode-high-contrast .cl-mode-line-link {
   text-decoration-color: currentColor;
 }
 /* The focus ring of a high contrast theme goes round the message box under the line only, as the panel rings its input
-   under a notice: 2px of the focus colour over the box's edge, one inside it and one outside, its top on the box's top
+   under a notice: 2px of the focus colour over the box's edge, 1px inside it and 1px outside, its top on the box's top
    edge under the line, so the line keeps its own edge and the two meet in the ring. The ring is drawn on a box laid
    over that part, from the line's bottom edge to the box's outer edge, with the box's bottom corners. While the focus
    is in the line itself the box has no ring and its edges at rest. */

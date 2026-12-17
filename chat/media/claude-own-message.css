@@ -118,9 +118,9 @@ body.vscode-high-contrast[data-agent] .msg.user .fold-clip.folded {
   -webkit-mask-image: none;
   mask-image: none;
 }
-/* When the message is opened, its words are at most two fifths of the window high (224px at the least), the box's
-   padding and edge outside that, as the panel's; the bar it scrolls by is 8px wide with a 4px thumb, rounded, clear of
-   the box's rounded corners by 30px at its top and 8px at its foot. */
+/* When the message is opened, its words are at most two fifths of the window high (224px at the least), with the box's
+   padding and edge outside that, as on the panel; its scroll bar is 8px wide with a 4px thumb, rounded, clear of the
+   box's rounded corners by 30px at its top and 8px at its foot. */
 body[data-agent] .msg.user .user-box:has(> .fold-less:not([hidden])) {
   box-sizing: border-box;
   max-height: calc(max(40vh, 224px) + 16px);

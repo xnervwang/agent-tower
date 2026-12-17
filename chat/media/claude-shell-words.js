@@ -209,9 +209,9 @@
   const RUN = /\S{20}/;
   const SLASHES = 300;
 
-  /* The parts of `text`, a stretch of a line of the command outside its odd characters, as the panel writes it:
-     [{ text }, { text, word: true }, { wbr: true }]. `line` is the whole line, `seen` what the run of RUN is looked for
-     in: the line's first LONG characters, or on a line with odd characters the stretch itself. */
+  /* The parts of `text`, a stretch of a line of the command outside its odd characters, as the panel writes it: [{ text
+     }, { text, word: true }, { wbr: true }]. `line` is the whole line and `seen` the text searched for a run of RUN:
+     the line's first LONG characters, or on a line with odd characters the stretch itself. */
   function breaks(text, line = text, seen = line) {
     const sep = DRIVE.test(line) ? DRIVE_SLASH : SLASH;
     const may = RUN.test(seen);

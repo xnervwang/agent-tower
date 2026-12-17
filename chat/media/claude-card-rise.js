@@ -51,8 +51,8 @@
     return answers.offsetHeight + (parseFloat(win.getComputedStyle(answers).marginTop) || 0);
   }
   /* The least the panel keeps under 360 of the part of card `card` over its answers: its title with the room under it,
-     at most 7.5 of its lines, and for a command the larger of 1.8 lines and the command's first rows (up to four) with
-     its box's edges, at most 3.85 lines. */
+     at most 7.5 of its lines, and for a command 1.8 lines or, more, the command's first rows up to four and its box's
+     edges, at most 3.85 lines. */
   function lowestOf(card, win) {
     const px = (v) => parseFloat(v) || 0;
     const em = px(win.getComputedStyle(card).fontSize) || 13;

@@ -4,7 +4,7 @@
 
 /* A reply's words, tables and the buttons under it on a Claude Code or OpenCode page, as the Claude Code panel's new
    look draws them: after chat.css, claude-reply-prose.css, claude-reply-room.css and claude-reply-tail.css, whose rules
-   for these parts it replaces there. A Codex page keeps chat.css's rules. */
+   for these parts it replaces on these pages. A Codex page keeps chat.css's rules. */
 
 /* A link to a web page ends in the panel's arrow-out-of-box icon (its [data-outward] mark), as wide as its small icon,
    in the link's colour; the word joiner keeps it on the line of that word. */
@@ -81,9 +81,9 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .msg.reply > .reply-acts > .
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
-/* In a page no wider than 380px each is 20px wide, its 16px icon 2px in from each side, and the row starts 3px left of
-   the words, as on the panel at that width. Naming the class twice gives these rules the specificity of
-   claude-reply-room.css's rules for a reply's row, which this sheet comes after, without matching their mark. */
+/* In a page no wider than 380px the buttons narrow and the row starts 3px left of the words, as on the panel at that
+   width. Naming the class twice gives these rules the specificity of claude-reply-room.css's rules for a reply's row,
+   which this sheet comes after, without matching their mark. */
 @media (max-width: 380px) {
   body:not([data-agent="Codex"]) .msg.reply > .reply-acts,
   body:not([data-agent="Codex"]) .msg.reply.tl.tl > .reply-acts {

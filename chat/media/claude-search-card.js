@@ -17,8 +17,8 @@
  *   no folder the card can show (a Windows pattern on another system, or one given together with its own path).
  * - Skill: "Use skill /<name>?", then "Claude may use instructions, code, or files from this skill.", the skill's own
  *   description as the program lists its commands, and a box of its Arguments when it has any.
- * - The path or name in the title is written with its characters that do not show by their codes, "<U+XXXX>", and may
- *   wrap where a name on the card does (claude-name-breaks.js).
+ * - The path or name in the title is written with its invisible characters as their codes, "<U+XXXX>", and may wrap
+ *   where a name on the card does (claude-name-breaks.js).
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
@@ -66,7 +66,7 @@
    * The folder a Glob input's absolute pattern searches in, `win` true when the conversation's folders are on Windows:
    * the pattern up to its first wildcard, less its last name (a pattern with no wildcard names a file, whose folder it
    * is). undefined for a pattern that is not absolute; '' for one the card shows no folder for, a Windows pattern on
-   * another system or beside a path of its own among them.
+   * another system or one given together with its own path.
    */
   function globFolder(input, win) {
     const pattern = input && input.pattern;

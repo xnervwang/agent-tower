@@ -83,9 +83,9 @@
     return null;
   }
 
-  /* The pill a background command's row says Running in, made once at the head of the row's name and words, so that
-     only their first line makes room for it, as the panel's does; after the row's state in a row with no such part. It
-     shows while the row is marked bg-runs (claude-running-rows.css). */
+  /* The pill in which a background command's row shows Running, made once at the head of the row's name and words, so
+     that only their first line makes room for it, as the panel's does; after the row's state in a row with no such
+     part. It shows while the row is marked bg-runs (claude-running-rows.css). */
   function paintBg(entry, item) {
     if (!entry || !entry.head || !entry.state || !item || !SHELLS.has(String(item.name || ''))) return;
     if (entry.bgWord) return;

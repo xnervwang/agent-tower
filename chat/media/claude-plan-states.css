@@ -48,7 +48,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .ask-plan-line > [role="link
   text-decoration: underline;
 }
 /* A plan call's row runs its title on in the line of "Claude's plan", as the panel's row does, and the lines it wraps
-   onto start at the row's start, not under the title. How the call ended (Stayed in plan mode) then stands at the right
+   onto start at the row's start, not under the title. The call's outcome (Stayed in plan mode) then sits at the right
    of the last line it fits beside, or on a line of its own under the title. The row is laid out this way while the call
    has not ended and, whatever it ended with, on a log narrower than 33 letters; on a wider log a row that ended keeps
    its title in a column of its own between "Claude's plan" and the ending, as the panel's does there. The name and the

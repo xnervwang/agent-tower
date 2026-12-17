@@ -74,8 +74,8 @@ body[data-agent="Codex"] .tool.cc-shell > .tool-head:has(> .exit-code) > .exit-c
   align-self: baseline;
 }
 /* The row of the editor's problems call has nothing at its end while it lists problems, so its arrow takes no place
-   among the head's parts: a lead whose words wrap fills the head's width, and the arrow after it would have a line to
-   itself. It is drawn over the end of the head's first line instead, as any row's arrow is. */
+   among the head's parts: a lead with wrapping words takes the head's full width, and the arrow after it would have a
+   line to itself. It is drawn over the end of the head's first line instead, as any row's arrow is. */
 body:not([data-agent="Codex"]) .tool.diag-row > .tool-head:has(> .tool-state:empty) > .chev {
   position: absolute;
   top: 0;

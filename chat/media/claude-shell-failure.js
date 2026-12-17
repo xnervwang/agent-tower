@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * What a failed command printed, in its box on a Claude Code or OpenCode page, a line at a time as the Claude Code
- * panel's new look draws it (media/claude-call-marks.css draws the lines): each line wraps onto the rows it needs, the
- * rows after its first set in under it as a kept command's output is (ClaudeOutLines.hang), and its last line that has
- * words is the failing one, in the error text's colour.
+ * What a failed command printed, in its box on every page, a line at a time as the Claude Code panel's new look draws
+ * it (media/claude-call-marks.css draws the lines): each line wraps onto the rows it needs, the rows after its first
+ * set in under it as a kept command's output is (ClaudeOutLines.hang), and its last line that has words is the failing
+ * one, in the error text's colour.
  *
  * shapes has no DOM, so the tests can require it. The pages load it as window.ClaudeShellFailure.
  */

@@ -98,12 +98,12 @@ body[data-agent] .permission:not(.settled)[data-view-under~="480"] > .perm-reaso
 }
 
 /* A card in a view under 360 that rises over the log (claude-card-rise.js data-rises), as the panel's card does over
-   its messages: at most --risen high, up to 2px under the top of the log, rather than its room; its answers 4px under
-   the content above them and kept at its foot while that content scrolls, reaching over its 8px padding there, since a
-   sticky box stays inside its scrolling box's padding; the row under a command's box stops above them (--answers, the
-   answers and the margin over them) once the rest of the box has scrolled under it, less the part of the row that sinks
-   under them (--sunk, claude-command-cap.js rowHold) when the card is too low to show it all with a line and a half of
-   the box. */
+   its messages: its height at most --risen, up to 2px under the top of the log, instead of its usual room; its answers
+   4px under the content above them and kept at its foot while that content scrolls, reaching over its 8px padding
+   there, since a sticky box stays inside its scrolling box's padding; the row under a command's box stops above them
+   (--answers, the answers and the margin over them) once the rest of the box has scrolled under it, less the part of
+   the row that sinks under them (--sunk, claude-command-cap.js rowHold) when the card is too low to show it all with a
+   line and a half of the box. */
 body[data-agent] .permission:not(.settled):not(.folded)[data-rises] {
   max-height: var(--risen);
 }

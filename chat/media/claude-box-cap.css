@@ -135,8 +135,8 @@ body[data-agent] .permission:not(.settled) > .box-row > .box-top-fade {
 body[data-agent] .permission:not(.settled) > .perm-diff:focus-visible + .box-row > .box-top-fade {
   --edge: 1px;
 }
-/* The button in the read ink; its arrow the panel's small one (claude-panel-icons.css) in the quiet ink, as the
-   command's row draws it (claude-command-cap.css); it takes its hover fill when the pointer is anywhere in a hit area
+/* The button is in the read ink, and its arrow is the panel's small one (claude-panel-icons.css) in the quiet ink, as
+   on the command's row (claude-command-cap.css); it takes its hover fill when the pointer is anywhere in a hit area
    larger than the button. With nothing to scroll to, it is quiet and cannot be pressed. */
 body[data-agent] .permission:not(.settled) .box-more {
   position: relative;
