@@ -8708,6 +8708,11 @@ body .msg.reply.tl > .reply-acts {
     height: auto;
     margin: 0;
   }
+  /* On a Claude Code page a row of words' line has the context share and the cost before the model (view-model
+     rowFigures) and may wrap there: its lines are as far apart as a call's, as Claude Code Plus spaces its stamp's. */
+  body[data-agent="Claude Code"] .msg.reply.tl > .meta:not(.with-figures) {
+    line-height: 16px;
+  }
 }
 /* The error a turn ended with (chat.js fillTurnError), as the Claude Code panel's new look draws a failed reply: a red
    dot, the time and the delay as over a call, the error's first words in red and the rest in the text's colour, and

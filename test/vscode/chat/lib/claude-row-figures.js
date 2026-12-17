@@ -59,6 +59,8 @@ function readRows() {
       time: time && shown(time) ? style(time, row) : null,
       left: reach.length ? Math.min(...reach.map((b) => b.left)) : null, right: reach.length ? Math.max(...reach.map((b) => b.right)) : null,
       lines: new Set(reach.map((b) => Math.round(b.top + b.height / 2))).size,
+      /* How far apart the line's lines are: the tops of its figures' boxes, one per line. */
+      tops: [...new Set(parts.flatMap((p) => [...p.getClientRects()]).filter((b) => b.width > 0).map((b) => Math.round(b.top * 10) / 10))].sort((x, y) => x - y),
       want: { ink: probe(line, 'color', 'var(--at-ink-read)'), size: parseFloat(probe(line, 'fontSize', 'var(--at-stamp-size)')), opacity: Number(probe(line, 'opacity', 'var(--at-stamp-opacity)')) },
     });
   }
@@ -171,6 +173,13 @@ async function run(t) {
           `${px} pixels wide: the line over ${what} keeps each figure whole and stays inside the log's column`, r && { column: [v.left, v.right], row: { left: r.left, right: r.right, lines: r.lines, parts: r.parts.map((p) => [p.text, p.lines]) } });
       }
       check(!v.sideways, `${px} pixels wide: the log does not scroll sideways`, v.sideways);
+      /* At the narrower width the words' line and the Read's beside them both wrap, their lines as far apart. */
+      const words = rowOf(v, 'words', WORDS.again), beside = rowsOf(v, 'call', `Read ${path.basename(FILES[0].file)}`).pop();
+      const gap = (r) => (r && r.tops.length >= 2 ? Math.round((r.tops[1] - r.tops[0]) * 10) / 10 : null);
+      if (px === WIDTHS[0]) {
+        check(gap(words) != null && gap(beside) != null && Math.abs(gap(words) - gap(beside)) <= NEAR,
+          `${px} pixels wide: the line over the words "${WORDS.again}" wraps with its lines as far apart as the Read's beside them`, { words: words && words.tops, read: beside && beside.tops });
+      }
       if (px === WIDTHS[0]) await shot('claude-row-figures-04-narrow', { features: ['claude-row-figures'], part: common.EDITOR,
         expect: `The chat about ${px} pixels wide in Dark 2026 beside an empty group. The line over the words "${WORDS.one}", over the thinking row and over the words "${WORDS.again}" wraps, if it must, only between its parts (the time, the delay, "ctx …", "cost …", "stand-in-1"), each part whole, nothing running past the conversation's right edge. Not: a part split across two lines, a scrollbar under the log.` });
     }
