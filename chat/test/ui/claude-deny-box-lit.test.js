@@ -241,7 +241,7 @@ test('Esc in the box on a Claude Code page declines the request as No does with 
     const no = { dataset: { decision: 'deny', esc: o.esc === undefined ? 'Esc' : o.esc } };
     const entry = { decide: [{ dataset: { decision: 'allowOnce' } }, { dataset: { decision: 'allowSession' } }, no], denyBox: { value: o.words || '' }, item: { decision: o.decided || null }, sent: false };
     global.Event = global.Event || class { constructor(type) { this.type = type; } };
-    const escapeFromDeny = new Function('RC', 'NEW_LOOK', 'C', 'head', 'composerSet', 'input', 'stopTurn', 'answer', `${fn}\nreturn escapeFromDeny;`)(
+    const escapeFromDeny = new Function('CESC', 'NEW_LOOK', 'C', 'head', 'composerSet', 'input', 'stopTurn', 'answer', `${fn}\nreturn escapeFromDeny;`)(
       o.rc === undefined ? RC : o.rc, true, C, { status: o.status || 'waiting' }, { escapeStops: o.stops === undefined ? true : o.stops }, input,
       () => calls.push('stop'), (e, d, op) => calls.push(`answer ${d}${op && op.withoutWords ? ' without words' : ''}`));
     const took = escapeFromDeny(entry);
@@ -254,13 +254,13 @@ test('Esc in the box on a Claude Code page declines the request as No does with 
   const empty = run({});
   assert.deepEqual([empty.took, empty.calls, empty.input.value, empty.input.focused], [true, ['answer deny without words'], '', true], 'an empty box: declined all the same');
   assert.deepEqual(run({ words: 'x', stops: false }).calls, ['answer deny without words'], 'where Esc does not stop the turn, the same');
-  for (const [o, why] of [[{ esc: '' }, 'No says nothing of Esc'], [{ rc: null }, 'not a Claude Code page'], [{ decided: 'allowOnce' }, 'an answered request']]) {
+  for (const [o, why] of [[{ esc: '' }, 'No says nothing of Esc'], [{ rc: null }, 'a Codex page'], [{ decided: 'allowOnce' }, 'an answered request']]) {
     const r = run({ ...o, words: 'kept' });
     assert.deepEqual([r.took, r.calls, r.box], [false, [], 'kept'], `${why}: Esc only leaves the box`);
   }
   assert.match(PAGE, /if \(act === 'leave'\) \{ if \(!escapeFromDeny\(entry\)\) input\.focus\(\); \}/, 'the box\'s Esc');
-  assert.match(PAGE, /no\.dataset\.esc = AGENT === 'Claude Code' \|\| AGENT === 'Codex' \|\| composerSet\.escapeStops === false \? 'Esc' : '';/,
-    "a Claude Code card's No says Esc");
+  assert.match(PAGE, /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/,
+    "a Claude Code or OpenCode card's No says Esc");
 });
 
 test('the box\'s rules: "Enter" or "Enter to send" while it has the focus and words, the room they take, its light, and "Esc to cancel"', () => {
@@ -284,6 +284,6 @@ test('the box\'s rules: "Enter" or "Enter to send" while it has the focus and wo
   assert.deepEqual(one('body:not(.vscode-high-contrast):not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within)'), { 'border-color': 'var(--cc-control-border)' }, 'lit, its edge in the control border');
   assert.deepEqual(one('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row[data-lit]:not(:focus-within)'), { 'border-color': 'var(--vscode-focusBorder)' }, 'in the focus colour in a high contrast theme');
   assert.deepEqual(one('body[data-agent="Claude Code"]:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"]::after'), { content: '"Esc to cancel"' },
-    'on a Claude Code page alone, where Esc in the box cancels');
+    'on a Claude Code page alone, where the card has the box and Esc in it cancels');
   for (const r of LOOK_RULES.filter((x) => /perm-deny-row/.test(x.selector))) assert.ok(!/^body(?:\.[\w-]+)*(?:\[data-agent="Codex"\]|:not\(\[data-agent="Claude Code"\]\))/.test(r.selector) && r.selector.includes(':not([data-agent="Codex"])'), `${r.selector} leaves a Codex page out`);
 });

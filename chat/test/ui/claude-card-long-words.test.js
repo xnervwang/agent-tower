@@ -57,13 +57,34 @@ test('a narrow card breaks a long word where a call row of its width would', () 
   assert.equal(s.textContent, LINE, 'its text unchanged');
 });
 
+test('a card draws its lines\' indent as it is: no indent of its own, its cut words kept', () => {
+  const { s } = drawn(265);
+  const all2 = (n) => n.children.flatMap((c) => [c, ...all2(c)]);
+  assert.equal(all2(s).filter((c) => c.className === 'diff-indent').length, 0, 'no indent taken out of the line');
+});
+
 test('a card too narrow to reckon, or not laid out, breaks none', () => {
   assert.equal(wbrs(drawn(0).s), 0);
   assert.equal(wbrs(drawn(200).s), 0, 'under 20 whole characters');
 });
 
 test('the page dresses a card\'s lines only where the fold does not hold the box', () => {
-  assert.match(PAGE, /else if \(!kept && typeof DF !== 'undefined' && DF && DF\.cardDressOf && box\.classList && box\.classList\.contains\('cc-card'\)\)/);
+  assert.match(PAGE, /\n    if \(!kept && typeof DF !== 'undefined' && DF && DF\.cardDressOf && box\.classList && box\.classList\.contains\('cc-card'\)\)\n\s+painter = DF\.cardDressOf\(box, change, painter, box\.classList\.contains\('not-applied'\), !!whole\);\n\s+else if \(capped\) painter = DF\.cutWordsOf\(capped, painter\);/,
+    'a card\'s lines, cut or not, dressed once: with their cut\'s words and their long words\' breaks');
   assert.match(PAGE, /entry\.cardDiff\.classList\.toggle\('not-applied', !!file && file\.notApplied\);\n\s+entry\.cardDiff\.classList\.toggle\('cc-card', !!file\);\n\s+if \(entry\.change !== shown\)/,
     'a card says whether its change is applied before it is drawn');
+});
+
+test('a line dressed bare breaks its long words only where it is given the characters a row holds', () => {
+  const L = require('../../media/claude-line-cut.js');
+  const line = () => { const s = new El('span'); s.className = 'diff-text'; s.append(new Text(LINE)); return s; };
+  const given = line();
+  L.dress(doc, given, { k: '+', t: LINE }, '', false, { longest: 25, bare: true });
+  assert.ok(wbrs(given) > 0, 'with them');
+  const none = line();
+  L.dress(doc, none, { k: '+', t: LINE }, '', false, { bare: true });
+  assert.equal(wbrs(none), 0, 'without them, the cut\'s words alone as before');
+  const same = line();
+  L.dress(doc, same, { k: ' ', t: LINE }, '', false, { longest: 25, bare: true });
+  assert.equal(wbrs(same), 0, 'nor on an unchanged line of an edit');
 });

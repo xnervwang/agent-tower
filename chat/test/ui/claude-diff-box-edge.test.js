@@ -28,8 +28,7 @@ test('while the change\'s box is all the body shows, the body draws no edge and 
   assert.deepEqual(of(SHEET, `${ONLY} > .tool-diff.cc-row`),
     { 'border-width': '1px', 'border-style': 'inherit', 'border-color': 'inherit', 'border-radius': 'inherit', overflow: 'hidden' },
     'the panel\'s 1px, and whatever the rules for the body make of its edge (a dashed one under the pointer, a failed call\'s colour)');
-  assert.deepEqual(SHEET.map((r) => r.selector), [ONLY, `${ONLY} > .tool-diff.cc-row`, `${P} .tool > .tool-body:where(:has(> .tool-diff.cc-row))`],
-    'nothing else, and only where the box is all the body shows, but for the edge\'s colour (claude-diff-well-border.test.js)');
+  assert.deepEqual(SHEET.map((r) => r.selector), [ONLY, `${ONLY} > .tool-diff.cc-row`], 'nothing else, and only where the box is all the body shows');
   for (const r of SHEET) assert.ok(r.selector.startsWith(P), `a Codex page keeps chat.css's edge: ${r.selector}`);
 });
 

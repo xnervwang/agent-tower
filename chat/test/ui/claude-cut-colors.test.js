@@ -111,17 +111,18 @@ test('a call row colours a line over LINE_CHARS from what it keeps of it, and th
   assert.deepEqual(kinds(drawn.get(2)), ['control', 'number'], 'the line before it on its side');
   assert.deepEqual(kinds(drawn.get(0)).slice(0, 2), ['declaration', 'function']);
   const pressed = F.fold(change, { width: 600, fontSize: FONT, more: 1 });
-  assert.deepEqual([pressed.shortened, pressed.change.rows[3].t], [false, LONG], 'Show more draws it whole');
-  assert.deepEqual([0, 1, 2, 3].map((i) => CD.colorsOf(hl, change, pressed.change.rows).has(i)), [false, true, false, false], 'and then over LINE_CHARS as drawn');
+  const kept500 = pressed.change.rows[3];
+  assert.deepEqual([pressed.shortened, kept500.t.length <= 500, kept500.cut && kept500.cut[1] > 0], [false, true, true], 'Show more keeps the cut to 500 characters the panel makes as it builds a change');
+  assert.deepEqual([0, 1, 2, 3].map((i) => CD.colorsOf(hl, change, pressed.change.rows).has(i)), [true, true, true, true], 'and colours what it keeps');
 });
 
-test('a line still over LINE_CHARS as a call row cuts it stays plain, and only it', { skip: NO_HL }, () => {
+test('a line a box wide enough for more is still cut to 500 characters, and coloured from them', { skip: NO_HL }, () => {
   const change = edit(numbers(400));
   const kept = F.fold(change, { width: 1400, fontSize: FONT });
   const cut = kept.change.rows[3];
-  assert.ok(cut.cut && cut.cut[0] === 0 && cut.t.length > CD.LINE_CHARS, `cut to ${cut.t.length} characters`);
+  assert.ok(cut.cut && cut.cut[0] === 0 && cut.t.length <= CD.LINE_CHARS, `cut to ${cut.t.length} characters`);
   const drawn = CD.colorsOf(hl, change, kept.change.rows);
-  assert.deepEqual([0, 1, 2, 3].map((i) => drawn.has(i)), [true, true, true, false]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => drawn.has(i)), [true, true, true, true]);
 });
 
 test('a line whose start a call row cuts off stays plain and is no part of its side', { skip: NO_HL }, () => {
@@ -164,6 +165,23 @@ test('the fold paints each line it shows with the colours of the lines as drawn,
   plain.colorsOf = () => new Map();
   F.painterOf({ index: [0, 1], change: { rows: all.slice(0, 2) } }, () => plain, all)()(1, 'z');
   assert.deepEqual(same, [[1, 'z', []]], 'a fold that shows the first rows as they are is coloured as drawn too');
+});
+
+test('each drawing works the colours out again from the lines it shows, the painter it is given made once', () => {
+  const all = Array.from({ length: 4 }, (_, i) => ({ k: '+', t: `r${i}` }));
+  const asked = [];
+  const made = [];
+  const paint = () => {};
+  paint.colorsOf = (shown) => { asked.push(shown.map((r) => r.t)); return new Map(); };
+  const once = () => { made.push(1); return paint; };
+  const given = (() => { const p = once(); return () => p; })();
+  const first = F.painterOf({ index: [0, 1], change: { rows: all.slice(0, 2) } }, given, all);
+  const wider = F.painterOf({ index: [0, 1, 2], change: { rows: all.slice(0, 3) } }, given, all);
+  first();
+  wider();
+  first();
+  assert.equal(made.length, 1, 'the painter made once');
+  assert.deepEqual(asked, [['r0', 'r1'], ['r0', 'r1', 'r2'], ['r0', 'r1']], 'the colours of the lines drawn, each time');
 });
 
 test('a call row\'s cut line is drawn in its colours, its marks those of the whole change, clipped to what is kept', { skip: NO_HL }, () => {

@@ -150,8 +150,10 @@ test('an arrow in the row\'s flow after those words keeps its place after them a
   const lookCounts = 'body:not([data-agent="Codex"]) .tool-head:has(> .tool-state > :is(.n-add, .n-del)) > .chev';
   const lookFailed = 'body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev';
   assert.equal(of(LOOK, lookCounts).margin, '0 -2px 0 -3px', 'the row look\'s arrow 3px after the words, 2px past the column');
-  assert.equal(of(EFAIL, lookFailed).margin, '0 -2px 0 -3px');
-  assert.ok(compare(specificity(counts), specificity(lookCounts)) > 0 && compare(specificity(failed), specificity(lookFailed)) > 0);
+  /* A failed edit's head has the new look's caret as its fold button (claude-edit-failure.css), with no margin of its own
+     for the arrow to win over. */
+  assert.equal(of(EFAIL, lookFailed).margin, undefined);
+  assert.ok(compare(specificity(counts), specificity(lookCounts)) > 0);
   /* The arrow's box: 6px of the row's gap and its -18px margin put its left 12px before the folder's right edge, its 12px
      its right edge at it with no room taken, as the panel's; the words' 15px margin leaves 3px between them. */
   assert.equal(6 - 18 + 12, 0);

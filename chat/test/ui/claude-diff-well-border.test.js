@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The colour of the edge round an edit's or a write's change on its call row, on a Claude Code or OpenCode page, is the
- * Claude Code panel's well border, as on its diff box (media/claude-diff-box-edge.css, --cc-well-border of
- * claude-row-look.css): unseen on a page lighter than .2, the hairline in a light theme, the contrast border in a high
+ * Claude Code panel's well border, as on its diff box (media/claude-call-box.css, which every call's box has, and
+ * claude-diff-box-edge.css, whose box takes it from the body; --cc-well-border of claude-row-look.css): unseen on a page lighter than .2, the hairline in a light theme, the contrast border in a high
  * contrast one; a failed call's error colour and the box under the pointer in a high contrast theme still win over it.
  */
 const test = require('node:test');
@@ -18,12 +18,14 @@ const { rulesOf, of, specificity, compare } = require('./css-rules');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const P = 'body:not([data-agent="Codex"])';
 const sheet = (name) => rulesOf(fs.readFileSync(path.join(MEDIA, name), 'utf8'));
-const WELL = `${P} .tool > .tool-body:where(:has(> .tool-diff.cc-row))`;
+const WELL = `${P} .tool:where(:not(.has-prompt)) > .tool-body`;
 const FAILED = 'body.vscode-high-contrast:not([data-agent="Codex"]) .tool.ef-failed > .tool-body';
 const HOVER = 'body.vscode-high-contrast:not([data-agent="Codex"]) .tool:not(.ef-failed) > .tool-body:has(> .tool-diff.cc-row[tabindex]:hover:not(:focus-visible))';
 
 test('a call row\'s change has the well border\'s colour, defined for every theme on a Claude Code or OpenCode page', () => {
-  assert.deepEqual(of(sheet('claude-diff-box-edge.css'), WELL), { 'border-color': 'var(--cc-well-border)' });
+  assert.equal(of(sheet('claude-call-box.css'), WELL)['border-color'], 'var(--cc-well-border)');
+  assert.equal(of(sheet('claude-diff-box-edge.css'), `${P} .tool > .tool-body:has(> .tool-diff.cc-row:not([hidden])):not(:has(> :not(.tool-diff):not([hidden]))) > .tool-diff.cc-row`)['border-color'],
+    'inherit', 'the change\'s box takes it from the body');
   const look = sheet('claude-row-look.css');
   assert.equal(of(look, P)['--cc-well-border'], 'oklab(from var(--at-bg) .32 a b / clamp(0, (.2 - l) * 99, 1))', 'dark: unseen on a page lighter than .2');
   assert.equal(of(look, `${P}.vscode-light`)['--cc-well-border'], 'var(--at-hairline)', 'light: the hairline, 11%');
