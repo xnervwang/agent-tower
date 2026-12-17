@@ -10832,10 +10832,11 @@
       || (AGENT === 'Codex' ? (entry.decide || []).find((b) => b.dataset.decision === 'decline') : null);
     if (no && (NEW_LOOK || AGENT === 'Codex')) no.dataset.esc = AGENT === 'Claude Code' || AGENT === 'Codex' || composerSet.escapeStops === false ? 'Esc' : '';
   }
-  /* Esc in the deny box of Claude Code's card, whose No then says "Esc to cancel" (claude-look.css): as on the Claude
-     Code panel, the request is declined as its No declines it with the box empty, which ends the turn, so that its row
-     says Declined and not Interrupted; the box's words go to the message box instead, on a line of their own after
-     what it holds, with the focus at their end (RC.escapeWords). False on other pages, where Esc only leaves the box. */
+  /* Esc in the deny box of Claude Code's card, whose No then says "Esc to cancel" (claude-look.css), or on the card
+     itself (RC.cardEscape): as on the Claude Code panel, the request is declined as its No declines it with the box
+     empty, which ends the turn, so that its row says Declined and not Interrupted; the box's words go to the message
+     box instead, on a line of their own after what it holds, with the focus at their end (RC.escapeWords). False on
+     other pages, where Esc only leaves the box. */
   function escapeFromDeny(entry) {
     const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny');
     if (!RC || !NEW_LOOK || !no || no.dataset.esc !== 'Esc' || !entry.item || entry.item.decision || entry.sent) return false;
@@ -10890,6 +10891,13 @@
       const asked = waiting ? null : dockedAsk();
       const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle', stops: composerSet.escapeStops !== false,
         request: !!waiting, ask: !!asked });
+      /* With the focus on Claude Code's waiting card, Esc is the card's own, as on the Claude Code panel (RC.cardEscape):
+         it declines the request as Esc in the card's box does (escapeFromDeny()), not stopping the turn, and does
+         nothing on a folded card or while the key is held down. */
+      const onCard = RC && NEW_LOOK && (act === 'abort' || act === 'deny') ? openPermission(document.activeElement) : null;
+      const cardKey = onCard && !onCard.approvalCard ? RC.cardEscape({ onCard: true, inText: P.inTextField(document.activeElement),
+        folded: foldedAsks.includes(onCard.item.requestId), repeat: e.repeat, alt: e.altKey }) : '';
+      if (cardKey === 'claim' || (cardKey === 'decline' && escapeFromDeny(onCard))) { e.preventDefault(); return; }
       /* In a subagent's details Esc goes back to the map's list first, as on the Claude Code panel. */
       if (act === 'closeBox' && bgEl.open && mapDetail) { e.preventDefault(); showDetail(''); }
       else if (act === 'closeBox') { e.preventDefault(); closeInfo(); bgEl.open = false; closeSubMenu(false); closeCtxBox(); }

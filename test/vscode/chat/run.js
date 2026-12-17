@@ -4522,6 +4522,11 @@ async function main() {
        diff", in the row's quiet ink and, pointed at, the text's colour, in a dark, a light and both high contrast themes,
        on the stand-in claude program (lib/claude-count-fold.js). */
     if (!real && step('claude-count-fold')) await require('./lib/claude-count-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Esc with the focus on a waiting Claude Code card's answers declines it as Esc in its box does, the row ending in
+       Declined and the box's words going to the message box; on a folded card, and for a held key's repeat, it does
+       nothing; in a dark and a light theme and opened again from the transcript, on the stand-in claude program
+       (lib/claude-card-escape.js). */
+    if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

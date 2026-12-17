@@ -38,6 +38,8 @@
  *   anywhere else, the card lights its first answer again (litOnLeaving). While it is lit, Enter from the empty message
  *   box denies with its words (enterDecision). Esc in it, where Esc declines the request, leaves its words to the
  *   message box (escapeWords).
+ * - Esc with the focus on the card, out of its text fields, declines the request as Esc in that box does, and does
+ *   nothing while the card is folded or the key is held down (cardEscape).
  */
 (function (root, factory) {
   const api = factory();
@@ -745,7 +747,17 @@
     if (!w) return t;
     return t.trim() ? `${t}\n${w}` : w;
   }
+  /* What Esc does with the focus on a waiting card (`onCard`), as the panel's card takes the key: '' leaves it to the
+     page, with the focus off the card or in a text field on it, or with Alt held; 'claim' takes it and does nothing,
+     while the key is held down (a repeat) or the card is folded to its title; 'decline' declines the request as Esc in
+     the box for other words does, on any of its answers as on the card itself. */
+  function cardEscape({ onCard = false, inText = false, folded = false, repeat = false, alt = false } = {}) {
+    if (!onCard || inText) return '';
+    if (repeat) return 'claim';
+    if (alt) return '';
+    return folded ? 'claim' : 'decline';
+  }
 
   return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
-    menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, litOnLeaving, enterDecision, escapeWords, REASON, MENU_ORDER, MENU_WORDS, tipSide, tipSpot, TIP_WAIT, TIP_KEPT };
+    menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, litOnLeaving, enterDecision, escapeWords, cardEscape, REASON, MENU_ORDER, MENU_WORDS, tipSide, tipSpot, TIP_WAIT, TIP_KEPT };
 }));
