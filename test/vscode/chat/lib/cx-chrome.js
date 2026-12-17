@@ -20,9 +20,12 @@
  *                       over the question
  *   cx-chrome-settings  the Codex Settings tab with a ChatGPT sign-in: the sections with their names and the button that
  *                       folds them, the choices as small buttons with a list, Speed in General, Codex instructions,
- *                       Reload hooks only in Hooks, Usage & billing as Codex's page has it; the banner of a
- *                       retiring model naming both models as Codex's composer names them; and the tab opened from the
- *                       Settings menu of a conversation whose group is locked, in that group and as wide as it
+ *                       Reload hooks only in Hooks, Usage & billing as Codex's page has it; in groups 390 and 250
+ *                       pixels wide the list of sections still unfolded, giving way in the narrower one, and no section
+ *                       scrolling sideways or with a button past its column, Review delivery's choice under its words;
+ *                       the banner of a retiring model naming both models as Codex's composer names them; and the tab
+ *                       opened from the Settings menu of a conversation whose group is locked, in that group and as
+ *                       wide as it
  */
 const fs = require('fs');
 const path = require('path');
@@ -582,6 +585,84 @@ function readUsage() {
   return { groups, descs: [...document.querySelectorAll('.group-desc')].map(text), cards, available: text(document.querySelector('.reset-count')),
     resets: [...document.querySelectorAll('.row .row-title')].map(text) };
 }
+/* In the Codex Settings tab: whether the page scrolls sideways; what of the section shown sticks out past its column or
+   the page (its buttons, choices, switches, fields and the conversation it is for); the list's width and whether it is
+   unfolded; and Review delivery's row, its choice and the choice's buttons, with how wide its words are. */
+function readNarrow() {
+  const se = document.scrollingElement || document.documentElement;
+  const room = document.documentElement.clientWidth;
+  const main = document.getElementById('main');
+  const nav = document.getElementById('nav');
+  if (!main || !nav) return null;
+  const m = main.getBoundingClientRect();
+  const out = [];
+  for (const e of main.querySelectorAll('button, .seg, .pick, select, input, .switch, .for')) {
+    const r = e.getBoundingClientRect();
+    if (!r.width) continue;
+    if (r.left < m.left - 1 || r.right > m.right + 1 || r.right > room + 0.5) out.push(`${String(e.className || e.tagName).slice(0, 24)} "${(e.textContent || '').trim().slice(0, 20)}" ${Math.round(r.left)}-${Math.round(r.right)}`);
+  }
+  const box = (e) => { const r = e.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom) }; };
+  const row = [...main.querySelectorAll('.row')].find((r) => { const t = r.querySelector('.row-title'); return t && t.textContent === 'Review delivery'; });
+  const seg = row && row.querySelector('.seg');
+  const fold = document.querySelector('.nav-fold');
+  return { page: innerWidth, scroll: se.scrollWidth > se.clientWidth + 1, column: { left: Math.round(m.left), right: Math.round(m.right) }, nav: Math.round(nav.getBoundingClientRect().width),
+    unfolded: !!fold && fold.getAttribute('aria-expanded') === 'true', names: document.querySelectorAll('.nav-item .nav-name').length,
+    title: (main.querySelector('header.head h1') || {}).textContent || '', loading: /Loading…/.test(main.textContent),
+    out, review: row && seg ? { row: box(row), words: box(row.querySelector('.row-text')), seg: box(seg), items: [...seg.querySelectorAll('.seg-item')].map(box) } : null };
+}
+
+/* The Codex Settings tab `tab` in a group 390 pixels wide and in one 250 pixels wide, an empty group beside it, its
+   list of sections unfolded as it opens: Codex's page keeps its list unfolded at any width, so the tab does too, and
+   gives the section its room by laying out its rows and head anew, the list giving way where the page is too narrow
+   for it and 160px of section. `visit(label)` shows a section and waits for it. */
+async function narrowSettings(t, tab, visit) {
+  const { page, call, check, until, sleep } = t;
+  const EDITOR = '#workbench\\.parts\\.editor';
+  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  /* The tab's group the share of the editor area that leaves its page `want` pixels wide. */
+  const widthTo = async (want) => {
+    const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
+    let share = area > 0 ? Math.min(0.85, Math.max(0.1, want / area)) : 0.3;
+    let w = 0;
+    for (let i = 0; i < 4; i++) {
+      await layout(share);
+      w = await until(async () => { const x = await tab.evaluate(() => innerWidth); return Math.abs(x - share * area) < share * area * 0.2 ? x : null; }, 5000, 200) || await tab.evaluate(() => innerWidth);
+      if (Math.abs(w - want) <= 2) break;
+      share = Math.min(0.85, Math.max(0.1, share * want / w));
+    }
+    await sleep(400);
+    return w;
+  };
+  const shown = async (label) => { await visit(label); await sleep(200); return tab.evaluate(readNarrow); };
+  const clear = (n) => !!n && !n.scroll && !n.out.length;
+  const inRow = (r) => !!r && r.seg.left >= r.row.left - 1 && r.seg.right <= r.row.right + 1 && r.items.every((i) => i.left >= r.row.left - 1 && i.right <= r.row.right + 1);
+  try {
+    const at390 = await widthTo(390);
+    if (!check(Math.abs(at390 - 390) <= 2, 'the Codex Settings tab in a group 390 pixels wide', { page: at390 })) return;
+    const general = await shown('General');
+    check(!!general && general.unfolded && general.names > 0 && general.nav >= 140,
+      'at 390 pixels the list of sections is unfolded, its names beside its icons, as Codex\'s list is at any width', general && { unfolded: general.unfolded, names: general.names, nav: general.nav });
+    check(clear(general) && inRow(general.review) && general.review.seg.top >= general.review.words.bottom - 1 && general.review.words.right - general.review.words.left >= 150,
+      'at 390 pixels General does not scroll sideways, and Review delivery\'s Inline and Detached are in its row, under its words, which have the row\'s width', general);
+    const sections = {};
+    for (const label of ['Configuration', 'Personalization', 'Usage & billing', 'MCP servers', 'Hooks', 'Plugins']) sections[label] = await shown(label);
+    check(Object.values(sections).every(clear), 'at 390 pixels no section scrolls sideways or has a button past its column', sections);
+    const at250 = await widthTo(250);
+    if (!check(Math.abs(at250 - 250) <= 2, 'the Codex Settings tab in a group 250 pixels wide', { page: at250 })) return;
+    const plugins = await shown('Plugins');
+    check(clear(plugins) && plugins.unfolded && plugins.nav < general.nav && plugins.column.right - plugins.column.left >= 150,
+      'at 250 pixels Plugins does not scroll sideways, Browse directory and Add in its column; the list stays unfolded, giving way so that the section keeps its room', plugins);
+    const narrow = await shown('General');
+    check(clear(narrow) && inRow(narrow.review), 'at 250 pixels General does not scroll sideways and Review delivery\'s choice is in its row', narrow);
+    const rest = {};
+    for (const label of ['Configuration', 'Personalization', 'Usage & billing', 'MCP servers', 'Hooks']) rest[label] = await shown(label);
+    check(Object.values(rest).every(clear), 'at 250 pixels no section scrolls sideways or has a button past its column', rest);
+  } finally {
+    await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{}] }); return true;').catch(() => {});
+    await sleep(400);
+  }
+}
+
 /* The retiring model's banner on a Codex page. */
 function readUpgrade() {
   const b = document.querySelector('.cx-upgrade');
@@ -689,6 +770,8 @@ async function runSettings(t) {
       await shot('cxt3-codex-usage-billing', { features: ['cx-chrome-usage-billing'], part: '#workbench\\.parts\\.editor',
         expect: 'Usage & billing in the Codex Settings tab: under the title the subtitle "Track your usage and check your limits"; "Plan limits" with the grey line "Shared across Codex, Work, Workspace Agents, and ChatGPT for Excel. Chat conversations are not included. To increase usage, upgrade your plan" under it, the last three words a link; one framed box with two rows, "5-hour limit" and "Weekly limit", each its name, then a line with "Resets in ..." at the left and "58% left" or "93% left" at the right, then a bar under that line. Then "Your plan" with "ChatGPT Plus" and View plans, and "Usage limit resets" with its grey line, an "Available 1" pill, and a "Weekly reset" row with its expiry and a Use reset button.' });
     }
+    /* The tab in narrow groups, as when it is dragged into one beside the conversation. */
+    await narrowSettings(t, tab, visit);
     await closeTabs(call, { label: 'Codex Settings' });
 
     /* The banner of the retiring model on a Codex page. */

@@ -546,6 +546,15 @@
       b.append(el('span', 'pick-now', cur.label), icon('chevron-down'));
       return b;
     };
+    /* A list under its button, which opens at the button's right: one that would stick out past the page's left or
+       right edge, as in a narrow column where the button went under its words, is moved along until it is in view. */
+    const keepInView = (m) => {
+      const room = doc.documentElement ? doc.documentElement.clientWidth : 0;
+      if (!(room > 0)) return;
+      const r = m.getBoundingClientRect();
+      const shift = r.left < 0 ? -r.left : r.right > room ? room - r.right : 0;
+      if (shift) m.style.right = `${-Math.round(shift)}px`;
+    };
     function openChoices(anchor, label, choices, now, onPick, disabled) {
       const was = doc.querySelector('.menu');
       if (was) {
@@ -587,6 +596,7 @@
         } else if (e.key === 'Tab') close(false);
       });
       anchor.parentNode.append(m);
+      keepInView(m);
       anchor.setAttribute('aria-expanded', 'true');
       off = (e) => { if (!m.contains(e.target) && !anchor.contains(e.target)) close(false); };
       doc.addEventListener('mousedown', off, true);
@@ -645,6 +655,7 @@
         draw();
       }));
       anchor.parentNode.append(m);
+      keepInView(m);
       const off = (e) => { if (!m.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) { m.remove(); doc.removeEventListener('mousedown', off, true); } };
       doc.addEventListener('mousedown', off, true);
     }
