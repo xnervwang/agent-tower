@@ -44,20 +44,13 @@ function groupsOf(items) {
   return groups.filter((g) => g.length);
 }
 
-/* In the workbench: the tab named `name`, whether it is shown, and the images its label and the label's ::before draw. */
-function tabIcon(name) {
-  const tab = [...document.querySelectorAll('.tabs-container .tab')].find((t) => {
-    const l = t.querySelector('.label-name');
-    return !!l && l.textContent.trim() === name;
+/* In the workbench: the editor tabs of terminals, each whether it is shown and the image its icon draws (VS Code draws a
+   terminal's own icon on its label's ::before, as for Claude Code's panel's terminal), with that image's width and size. */
+function terminalTabs() {
+  return [...document.querySelectorAll('.tabs-container .tab')].map((tab) => tab.querySelector('.monaco-icon-label.terminal-tab')).filter(Boolean).map((l) => {
+    const b = getComputedStyle(l, '::before');
+    return { shown: l.getClientRects().length > 0, image: b.backgroundImage, width: b.width, size: b.backgroundSize, uri: l.classList.contains('terminal-uri-icon') };
   });
-  if (!tab) return null;
-  const images = [];
-  for (const e of [tab, ...tab.querySelectorAll('*')]) {
-    for (const s of [getComputedStyle(e), getComputedStyle(e, '::before')]) {
-      for (const v of [s.backgroundImage, s.maskImage, s.webkitMaskImage]) if (v && v !== 'none') images.push(v);
-    }
-  }
-  return { shown: tab.getClientRects().length > 0, images };
 }
 
 /* t: { page, call, check, shot, until, folder, root } */
@@ -154,10 +147,11 @@ async function run(t) {
     const same = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
     check(Array.isArray(opened) && opened.length === 1 && opened[0].name === 'Claude Code' && same(opened[0].icon, logo) && fs.existsSync(logo),
       'Open Claude Code in Terminal opens one terminal named Claude Code whose icon is Claude Code\'s logo packed with the extension', { opened, logo });
-    const icon = await until(() => page.evaluate(tabIcon, 'Claude Code'), 15000, 200);
-    check(!!icon && icon.shown && icon.images.some((v) => /claude\.svg/.test(v)), 'the terminal\'s tab draws that logo', icon);
+    const icon = await until(async () => (await page.evaluate(terminalTabs)).find((x) => x.shown && /claude\.svg/.test(x.image)) || null, 15000, 200);
+    check(!!icon && icon.uri && icon.width === '16px' && icon.size === '16px', 'the terminal\'s tab draws that logo 16px wide, as the tab of Claude Code\'s panel\'s terminal does',
+      icon || await page.evaluate(terminalTabs));
     await shot('claude-page-menu-04-terminal-icon', { features: ['claude-terminal-icon'], part: EDITOR,
-      expect: 'An editor tab titled Claude Code beside the chat tab, holding a terminal: its icon is Claude Code\'s orange logo, the same as on the chat tab, not VS Code\'s terminal icon (a prompt sign in a square).' });
+      expect: 'An editor tab beside the chat tab, holding a terminal: its icon is Claude Code\'s orange logo, the same as on the chat tab, not VS Code\'s terminal icon (a prompt sign in a square).' });
   } finally {
     await call('for (const x of globalThis.__claudePageMenuTerminals || []) x.dispose(); delete globalThis.__claudePageMenuTerminals; return true;').catch(() => {});
     await page.keyboard.press('Escape').catch(() => {});
@@ -168,4 +162,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, groupsOf, tabIcon };
+module.exports = { run, groupsOf, terminalTabs };
