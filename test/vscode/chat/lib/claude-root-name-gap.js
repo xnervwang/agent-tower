@@ -9,7 +9,8 @@
  * (lib/t3-replies-common.js, helper/stand-in-turns/claude-root-name-gap.js), as the Claude Code panel's new look leaves
  * it after "Read " and its 3px margin (chat/media/tool-file-row.css): on a Read's, an Edit's, a Write's and a
  * NotebookEdit's row of such a file, the file's name starts a space of the name's font and 3px after the name's last
- * letter, on the name's line, as on the Read's row of a file in a folder, the name's words still only the tool's name;
+ * letter, on the name's line, as on the Read's row of a file in a folder, the name's words still only the tool's name
+ * (a NotebookEdit's "Edit notebook cell", its words the notebook's name and the cell's id);
  * the file's name is where it was first drawn once the file is found to exist and is linked; in a dark theme and then a
  * light one. The channel setting, the theme, the layout and the tab are put back as they were.
  */
@@ -25,7 +26,9 @@ const DARK = 'Default Dark Modern';
 const LIGHT = 'Default Light Modern';
 /* How far a measured position may be from the expected one. */
 const SLACK = 0.5;
-const TOP_ROWS = [['Read', FILES.top], ['Edit', FILES.top], ['Write', FILES.created], ['NotebookEdit', FILES.notebook]];
+const TOP_ROWS = [['Read', FILES.top], ['Edit', FILES.top], ['Write', FILES.created], ['NotebookEdit', `${FILES.notebook}:${FILES.cell}`]];
+/* The words a row's name says: the tool's name, but a NotebookEdit's, which the panel names for what it does. */
+const NAMES = Object.freeze({ NotebookEdit: 'Edit notebook cell' });
 
 /* Each call row of the page: its tool, its name's words, the file's name and its folder, where the name's last letter
    ends and the file's name starts, how wide a space is in the name's font, and whether the file's name is a link. */
@@ -147,7 +150,7 @@ async function run(t) {
       const deep = got.rows.find((r) => r.tool === 'Read' && r.file === path.basename(FILES.deep) && r.folder.replace(/\\/g, '/') === path.dirname(FILES.deep));
       check(!!deep, `${tag}: the Read of a file in a folder names the file and its folder`, got.rows.map((r) => [r.tool, r.file, r.folder]));
       const rows = TOP_ROWS.map(([tool, file]) => got.rows.find((r) => r.tool === tool && r.file === file && !r.folder) || null);
-      check(rows.every(Boolean) && rows.every((r) => r.name === r.tool),
+      check(rows.every(Boolean) && rows.every((r) => r.name === (NAMES[r.tool] || r.tool)),
         `${tag}: a Read's, an Edit's, a Write's and a NotebookEdit's row of a file at the top name the file and no folder, the name's words only the tool's name`,
         got.rows.map((r) => [r.tool, r.name, r.file, r.folder]));
       for (const r of rows.filter(Boolean)) {
@@ -162,7 +165,7 @@ async function run(t) {
       }
       await pointerAway(page, c.f, until);
       const opts = { features: ['claude-root-row-name-gap'], part: common.EDITOR,
-        expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left, an empty group on the right. In the log, after the message: "Read notes.md", "Read books.py ledger", "Edit notes.md" with "+2" at its right end, "Write agenda.md" with "+1", and "NotebookEdit sheet.ipynb", then the reply "${DONE}". On every one of those rows a word space and a little more between the tool's name and the file's name, the same room on the rows with no folder as on the row with "ledger" after its file; the Read's, the Edit's and the Write's file names in the link colour, sheet.ipynb in the text's. No file name touching its tool's name, and none set off by a gap as wide as two spaces.` };
+        expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left, an empty group on the right. In the log, after the message: "Read notes.md", "Read books.py ledger", "Edit notes.md" with "+2" at its right end, "Write agenda.md" with "+1", and "Edit notebook cell sheet.ipynb:c1", then the reply "${DONE}". On every one of those rows a word space and a little more between the tool's name and the file's name, the same room on the rows with no folder as on the row with "ledger" after its file; the Read's, the Edit's and the Write's file names and sheet.ipynb in the link colour, ":c1" in grey. No file name touching its tool's name, and none set off by a gap as wide as two spaces.` };
       if (which === DARK) await shot('claude-root-name-gap-01-dark', opts);
       else await shot('claude-root-name-gap-02-light', opts);
     }

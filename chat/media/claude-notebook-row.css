@@ -1,0 +1,9 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The colon and the cell's id at the end of a NotebookEdit's link on a Claude Code page (claude-notebook-row.js), in
+   the quiet ink, as the Claude Code panel's new look writes them; the rest of the link keeps the link's colour. */
+body[data-agent="Claude Code"] .tool-head .tool-summary > .tool-cell {
+  color: var(--cc-quiet, var(--at-ink-quiet));
+}

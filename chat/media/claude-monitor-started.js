@@ -17,6 +17,9 @@
  *                agent map, its output among them (`show`). Once a watch that was seen running ends, the link stays,
  *                hidden, and keeps its room; a watch never seen running has none.
  *
+ * A Bash or PowerShell call that runs on in the background has the same line in its OUT box (claude-bg-started.js
+ * began() gives what it says), with its own words, its task's id as their hover, and Show output on the same terms.
+ *
  * The page loads it as window.ClaudeMonitorStarted before chat.js; the tests require it with a document of their own.
  */
 (function (root, factory) {
@@ -49,15 +52,19 @@
     return said ? `${SHOW}: ${cut(said, LABEL_MOST)}` : '';
   }
 
-  /* The parts of the line `began` says ({ taskId, note }), in their order: [kind, text]. */
+  /* The parts of the line `began` says ({ taskId, note }), in their order: [kind, text]. A background command's line
+     (claude-bg-started.js) also gives its own `words`, hides the id it has as their hover (`hidesId`), and keeps what
+     the program said (`said`, then the lines after it, `rest`). */
   function parts(began) {
-    const out = [['words', WORDS]];
+    const out = [['words', began.words || WORDS]];
     if (began.note) out.push(['note', ` · ${began.note}`]);
-    if (began.taskId) out.push(['id', began.taskId]);
+    if (began.taskId) out.push([began.hidesId ? 'hidden-id' : 'id', began.taskId]);
+    if (began.said) out.push(['said', ` ${began.said}`]);
+    if (Array.isArray(began.rest) && began.rest.length) out.push(['rest', `\n${began.rest.join('\n')}`]);
     return out;
   }
 
-  const keyOf = (began) => `${began.taskId}\n${began.note}`;
+  const keyOf = (began) => JSON.stringify(parts(began));
 
   function build(pre, began, st) {
     const doc = pre.ownerDocument;
@@ -84,7 +91,9 @@
       st.link.append(st.anchor);
       nodes.push(st.link);
     }
-    for (const [kind, text] of parts(began)) {
+    const all = parts(began);
+    const said = all.some(([kind]) => kind === 'said');
+    for (const [kind, text] of all) {
       if (kind === 'words') {
         st.words = span('opens-said', text);
         st.words.setAttribute('data-open-words', '');
@@ -95,10 +104,20 @@
           if (st.open) st.open();
         });
         nodes.push(st.words);
-      } else if (kind === 'note') {
+      } else if (kind === 'note' || kind === 'rest') {
         nodes.push(text);
+      } else if (kind === 'hidden-id') {
+        /* Not written, but the words' hover, as the panel keeps it for a background command. */
+        const wrap = span('notice-id-hidden', ` · ${text}`);
+        wrap.hidden = true;
+        if (st.words) st.words.title = `ID: ${text}`;
+        nodes.push(wrap);
+      } else if (kind === 'said') {
+        /* What the program said, out of sight but read out after the words. */
+        nodes.push(span('notice-said', text));
       } else {
         const wrap = span();
+        if (said) wrap.setAttribute('aria-hidden', 'true');
         wrap.append(' · ', span('notice-id', text));
         nodes.push(wrap);
       }

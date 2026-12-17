@@ -2902,7 +2902,10 @@ ${files.scripts}
             named: this.state.engine === 'claude' }).catch((err) => this.showError(err));
           break;
         }
-        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part}`, text, wraps: partWraps({ tool: item.name, part, text }) }).catch((err) => this.showError(err));
+        /* A Claude Code Grep's or Glob's result, which its count at the row's right opens (media/claude-search-count.js),
+           is in a tab labelled with its title alone, "Grep output", as the panel labels it. */
+        const named = this.state.engine === 'claude' && part === 'output' && (item.name === 'Grep' || item.name === 'Glob');
+        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part}`, text, wraps: partWraps({ tool: item.name, part, text }), ...(named ? { named } : {}) }).catch((err) => this.showError(err));
         break;
       }
       /* A text an editor command attached, clicked on its card above the message box: the text in an editor of its own,

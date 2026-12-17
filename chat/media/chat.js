@@ -2838,6 +2838,13 @@
   /* A started Monitor's line, its words opening the call's whole text and its Show output the task's details
      (claude-monitor-started.js). */
   const MST = MR && window.ClaudeMonitorStarted ? window.ClaudeMonitorStarted : null;
+  /* The same line, with its Show output, for a Bash or PowerShell call that runs on in the background
+     (claude-bg-started.js). */
+  const BGS = MST && window.ClaudeBgStarted ? window.ClaudeBgStarted : null;
+  /* What a Grep or a Glob found, at its row's right, a button that opens its whole result (claude-search-count.js). */
+  const SCT = AGENT === 'Claude Code' && window.ClaudeSearchCount ? window.ClaudeSearchCount : null;
+  /* A NotebookEdit's row named as the panel names it, its notebook and cell a link (claude-notebook-row.js). */
+  const NBR = AGENT === 'Claude Code' && window.ClaudeNotebookRow ? window.ClaudeNotebookRow : null;
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
      its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
@@ -4491,6 +4498,9 @@
     /* A Monitor that started shows the panel's one line for it in place of what the program said (MR). */
     const began = MR && it.name === 'Monitor' && MR.command(it.input) ? MR.started(result, it.state) : null;
     if (began) result = MR.startedLine(began);
+    /* So does a Bash or PowerShell call that runs on in the background, its Show output the task's details (BGS, which
+       is undeclared where a check runs this on its own). */
+    if (!began && typeof BGS !== 'undefined' && BGS && backgroundLine(entry, it, result)) return;
     if (entry.outBox) entry.outBox.classList.toggle('started-line', !!began);
     /* The exit code the row ends with is not written again here (P.exitLess). */
     if (entry.exitAtEnd) result = P.exitLess(it.name, result);
@@ -4626,6 +4636,9 @@
     if (item.name === 'EnterPlanMode') return { name: 'Plan mode', summary: '', entered: true };
     /* A Monitor is named by what it watches, its description (MR.said), as the panel names it. */
     if (item.name === 'Monitor' && MR) { const s = MR.said(item.input); return { name: 'Monitor', summary: s ? s.text : '', monitor: true }; }
+    /* A NotebookEdit is named for what it does to the cell, its words the notebook's path and the cell's id, split as a
+       file's are into its name and folder (NBR). */
+    if (item.name === 'NotebookEdit' && NBR) { const h = NBR.head(item.input); return { name: h.name, summary: h.words, notebook: h }; }
     const mcp = mcpRow(item);
     if (mcp) return mcp;
     return CLOUD ? CLOUD.ownRow(item) : null;
@@ -7559,6 +7572,12 @@
           if (entry.summary.title !== tip) entry.summary.title = tip;
         }
         if (entry.range) { const range = RL.headWords(item); put(entry.range, range); entry.range.hidden = !range; }
+        /* After a NotebookEdit's link, the cell an inserted one goes after (NBR.head), in the range's words. */
+        if (NBR) {
+          const after = named && named.notebook ? named.notebook.after : '';
+          if (after && !entry.cellAfter) { entry.cellAfter = el('span', 'tool-range'); entry.summary.after(entry.cellAfter); }
+          if (entry.cellAfter) { put(entry.cellAfter, after); entry.cellAfter.hidden = !after; }
+        }
         /* A web fetch's address is a link, in the colour of links, that opens the page outside the editor, as on the
            Claude Code panel (P.webAddress; the page's links open it). */
         const href = own && item.name === 'WebFetch' ? P.webAddress(item.summary) : '';
@@ -7569,6 +7588,7 @@
           entry.summary.replaceChildren(a);
         } else if (!href && webLink && webLink.classList.contains('web-link')) entry.summary.textContent = webLink.textContent;
         if (SR) SR.paint(entry.summary, search ? SR.patternParts(said, item.input) : null, document);
+        if (NBR && named && named.notebook) NBR.cellPart(entry.summary, named.notebook.cell, document);
         /* A shell command that ended with a non-zero exit code says which at the end of its row, in red. */
         const given = O.failedCode(item.display);
         const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;
@@ -7624,6 +7644,8 @@
         /* A Read's lines at its row's right (claude-read-lines.js). */
         entry.readLines = RL ? RL.endWords(item) : '';
         entry.state.classList.toggle('read-lines', !!entry.readLines);
+        /* What a Grep or a Glob found, at its row's right (SCT). */
+        entry.countEnd = SCT && !declined ? SCT.endOf(item) : null;
         if (declined) entry.state.textContent = declined.label;
         /* On a Claude Code or OpenCode page Command stays while its request waits with the row open on the command, as
            the panel's button that shows the command does; not on the row the card folded to its title opened (heldShut),
@@ -7641,6 +7663,8 @@
         /* A card of findings says how many, or No findings. */
         else if (review && review.view) entry.state.textContent = review.view.label;
         else if (own && own.entered && item.state === 'done') entry.state.textContent = 'Entered';
+        /* What a done Grep or Glob found (SCT). */
+        else if (entry.countEnd) entry.state.textContent = entry.countEnd.words;
         /* A call that runs has no word on any agent's page, as the Claude Code panel's new look draws one: its dot says
            it. */
         else if (item.state === 'running') entry.state.textContent = '';
@@ -7659,7 +7683,9 @@
         entry.el.classList.toggle('tool-line', oneLine);
         const opensWords = oneLine && problems ? 'output' : !!review && !!review.view && !review.view.findings.length ? 'input' : '';
         if (opensWords) { entry.state.dataset.opens = opensWords; entry.state.setAttribute('role', 'link'); entry.state.tabIndex = 0; }
-        else if (entry.state.dataset.opens) { delete entry.state.dataset.opens; entry.state.removeAttribute('role'); entry.state.removeAttribute('tabindex'); }
+        else if (entry.state.dataset.opens && !(entry.countEnd && entry.countEnd.opens)) { delete entry.state.dataset.opens; entry.state.removeAttribute('role'); entry.state.removeAttribute('tabindex'); }
+        /* SCT is undeclared where a check runs this on its own. */
+        if (typeof SCT !== 'undefined' && SCT) SCT.mark(entry.state, opensWords ? null : entry.countEnd);
         /* The editor's problems and a card of findings are open from the start, with their arrow only while the row is
            pointed at; the problems' box has no OUT, as the Claude Code panel's new look draws them. */
         entry.el.classList.toggle('diag-row', !!problems && AGENT !== 'Codex');
@@ -11350,12 +11376,36 @@
     bgEl.open = true;
     if (task) showDetail(task.key);
   }
-  /* A started Monitor's line on row `entry` again, after the background work changed: its Show output follows whether
-     the watch still runs. */
+  /* Row `entry`'s OUT box as the line a Bash or PowerShell call `it` that runs on in the background shows in place of
+     what the program said of it (BGS.began, from `result`), with its links (MST.paint); false, the box left as it is,
+     for any other call or result. The box then has nothing under it: no count, no Open in editor. */
+  function backgroundLine(entry, it, result) {
+    const began = BGS.began(it.name, result, it.state);
+    if (!began || !entry.outPre || !entry.outBox) return false;
+    if (window.ClaudeOutTail) window.ClaudeOutTail.clear(entry);
+    if (window.ClaudeFailedOut) window.ClaudeFailedOut.clear(entry);
+    if (window.ClaudeOutLines) { window.ClaudeOutLines.clear(entry); if (window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, false); }
+    if (OF) OF.foot(entry, false);
+    entry.outSteps = false;
+    entry.outBox.classList.add('started-line');
+    setText(entry, 'outShown', entry.outPre, BGS.line(began));
+    MST.paint(entry.outPre, began, monitorLinks(entry));
+    entry.outMore.hidden = true;
+    entry.outOpen.hidden = true;
+    return true;
+  }
+  /* What the line in call `it`'s OUT box says of its task once it runs in the background, from its result `result`: a
+     Monitor's watch (MR.started), a Bash's or a PowerShell's command (BGS.began); null for any other. */
+  function startedOf(it, result) {
+    if (MR && it.name === 'Monitor') return MR.command(it.input) ? MR.started(result, it.state) : null;
+    return BGS ? BGS.began(it.name, result, it.state) : null;
+  }
+  /* A started Monitor's or background command's line on row `entry` again, after the background work changed: its
+     Show output follows whether the task still runs. */
   function monitorLive(entry) {
     const it = entry && entry.item;
-    if (!MST || !it || it.name !== 'Monitor' || !entry.outPre || !entry.outBox || !entry.outBox.classList.contains('started-line')) return;
-    const began = MR.started(it.result, it.state);
+    if (!MST || !it || !entry.outPre || !entry.outBox || !entry.outBox.classList.contains('started-line')) return;
+    const began = startedOf(it, it.result);
     if (began) MST.paint(entry.outPre, began, monitorLinks(entry));
   }
   bgEl.addEventListener('toggle', () => {

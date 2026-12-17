@@ -117,6 +117,9 @@ const STYLES = Object.freeze([
   /* A Claude Code Read's range after its file's name, after tool-file-row.css, whose rules for the row's words it adds
      to. */
   ['media', 'claude-read-lines.css'],
+  /* The cell's id in a Claude Code NotebookEdit's link, after tool-file-row.css, whose colour for the link it sets
+     again for the id. */
+  ['media', 'claude-notebook-row.css'],
   /* A Claude Code Read's row that opens nothing, after chat.css, whose pointer for a call's head it replaces, and
      claude-file-name-link.css, whose link it adds the keyboard's ring to. */
   ['media', 'claude-read-row.css'],
@@ -424,6 +427,13 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-monitor-row.js'],
   /* The line of a Claude Code Monitor that started, with its links, which chat.js reads as window.ClaudeMonitorStarted. */
   ['media', 'claude-monitor-started.js'],
+  /* The line of a Claude Code Bash or PowerShell call that runs on in the background, which claude-monitor-started.js
+     paints; chat.js reads it as window.ClaudeBgStarted. */
+  ['media', 'claude-bg-started.js'],
+  /* What a Claude Code Grep or Glob found, at its row's right, which chat.js reads as window.ClaudeSearchCount. */
+  ['media', 'claude-search-count.js'],
+  /* A Claude Code NotebookEdit's row's name and link, which chat.js reads as window.ClaudeNotebookRow. */
+  ['media', 'claude-notebook-row.js'],
   ['media', 'claude-diff-name.js'],
   ['media', 'claude-row-waits.js'],
   ['media', 'claude-count-lead.js'],
