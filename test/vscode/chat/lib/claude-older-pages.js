@@ -61,8 +61,8 @@ function transcriptLines(id, cwd, half = false) {
 }
 
 /* In the page: the log's rows in order, 'compaction' for a compaction's line and the number of the question for a
-   message of the user's; and where the log is scrolled. */
-function rowsOf() {
+   message of the user's; and where the log is scrolled. `next` is the question after a half turn (0 for none). */
+function rowsOf(next = 0) {
   const log = document.getElementById('log');
   const rows = [];
   for (const n of log ? log.querySelectorAll('.msg.user, .compaction') : []) {
@@ -74,7 +74,7 @@ function rowsOf() {
   const text = log ? log.innerText : '';
   const empty = log ? [...log.querySelectorAll('.msg.user')].filter((n) => !(n.textContent || '').trim()).length : -1;
   const at = (re) => { const m = re.exec(text); return m ? m.index : -1; };
-  const half = { reply: at(/after the compaction\./), line: at(/Conversation compacted|Compacted/i), next: at(new RegExp(`Question ${BEFORE + 2}\\b`)) };
+  const half = { reply: at(/after the compaction\./), line: at(/Conversation compacted|Compacted/i), next: next ? at(new RegExp(`Question ${next}\\b`)) : -1 };
   return { rows, top: log ? log.scrollTop : -1, status: document.body.dataset.status || '', empty, half };
 }
 
@@ -129,7 +129,7 @@ async function run(t, { half = false } = {}) {
     await call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "agentTower.chat.chat", { preview: false }); return true;', tab.uri);
     const f = await frameWith(page, '#input', 30000, id);
     if (!check(!!f, 'the conversation opens again in a tab of its own', { id })) return;
-    const read = () => f.evaluate(rowsOf);
+    const read = () => f.evaluate(rowsOf, half ? BEFORE + 2 : 0);
     const opened = await until(async () => { const v = await read(); return same(v.rows, ['compaction', ...after]) ? v : null; }, 30000, 300) || await read();
     check(same(opened.rows, ['compaction', ...after]), `it opens from its last compaction: the compaction's line, then questions ${after[0]} to ${after[after.length - 1]}, and none of the ${cut} before it`, opened);
     if (half) {
