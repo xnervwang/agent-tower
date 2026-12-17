@@ -146,18 +146,18 @@ test('the row\'s words stand at the end of the folder\'s first line, as wide as 
 test('an arrow in the row\'s flow after those words keeps its place after them and takes no room; the words stand in by it', () => {
   const counts = `${CC} .tool-head:has(> ${WHOLE}):has(> .tool-state > :is(.n-add, .n-del)) > .chev:not([hidden])`;
   const failed = `${CC} .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> ${WHOLE}):has(> .tool-state.ef-word) > .chev:not([hidden])`;
-  for (const s of [counts, failed]) assert.deepEqual(of(SHEET, s), { margin: '0 -2px 0 -16px' });
+  for (const s of [counts, failed]) assert.deepEqual(of(SHEET, s), { margin: '0 0 0 -18px' });
   const lookCounts = 'body:not([data-agent="Codex"]) .tool-head:has(> .tool-state > :is(.n-add, .n-del)) > .chev';
   const lookFailed = 'body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev';
   assert.equal(of(LOOK, lookCounts).margin, '0 -2px 0 -3px', 'the row look\'s arrow 3px after the words, 2px past the column');
   assert.equal(of(EFAIL, lookFailed).margin, '0 -2px 0 -3px');
   assert.ok(compare(specificity(counts), specificity(lookCounts)) > 0 && compare(specificity(failed), specificity(lookFailed)) > 0);
-  /* The arrow's box: 6px of the row's gap and its -16px margin put its left 10px before the folder's right edge, its 12px
-     and -2px its right edge 2px past it with no room taken; the words' 13px margin leaves 3px between them. */
-  assert.equal(6 - 16 + 12 - 2, 0);
+  /* The arrow's box: 6px of the row's gap and its -18px margin put its left 12px before the folder's right edge, its 12px
+     its right edge at it with no room taken, as the panel's; the words' 15px margin leaves 3px between them. */
+  assert.equal(6 - 18 + 12, 0);
   const wordsCounts = `${CC} .tool-head:has(> ${WHOLE}):has(> .chev:not([hidden])) > .tool-state:not(.ended-fold):has(> :is(.n-add, .n-del))`;
   const wordsFailed = `${CC} .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> ${WHOLE}):has(> .chev:not([hidden])) > .tool-state.ef-word`;
-  for (const s of [wordsCounts, wordsFailed]) assert.deepEqual(of(SHEET, s), { 'margin-right': '13px' });
+  for (const s of [wordsCounts, wordsFailed]) assert.deepEqual(of(SHEET, s), { 'margin-right': '15px' });
 });
 
 test('the folder\'s anchor is kept to its row with the names the row look keeps there, and nothing applies where it cannot be', () => {
