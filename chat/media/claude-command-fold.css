@@ -118,10 +118,10 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-spare pre {
 
 /* A command of several lines folded by its lines (claude-command-fold.js, `cmd-lines` on the box), as the panel's new
    look folds one: the box as tall as the lines it shows, with no scroll bar, the "$ " of chat.css out of the first
-   line's run in the 2ch before the words; each line a block of its own (`cmd-row`) showing two rows at most, the last
-   ending in "…", the rows a long line wraps onto starting under its first word with a ↳ before each in the control
-   edge's ink (claude-call-marks.css draws a line of one the same way); a line that starts a statement after a
-   here-document four rows, with a quiet "$" before it; every row of every line once the lines are unfolded
+   line's run in the 2ch before the words; each line a block of its own (`cmd-row`) from 2.25ch before its words,
+   showing two rows at most, the last ending in "…", the rows a long line wraps onto starting under its first word
+   with a ↳ 1.5ch wide at the block's left in the control edge's ink; a line that starts a statement after a
+   here-document four rows, with a quiet "$" .25ch into its block; every row of every line once the lines are unfolded
    (`cmd-open`), but those of a line held to its share (`--rows` on it). */
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-folds.cmd-lines pre {
   position: relative;
@@ -147,8 +147,8 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row 
   -webkit-line-clamp: calc(var(--rows, 2) + var(--spare, 0));
   line-clamp: calc(var(--rows, 2) + var(--spare, 0));
   overflow: hidden;
-  margin-left: -2ch;
-  padding-left: 2ch;
+  margin-left: -2.25ch;
+  padding-left: 2.25ch;
 }
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row[data-starts] {
   -webkit-line-clamp: calc(var(--rows, 4) + var(--spare, 0));
@@ -162,7 +162,7 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row:
   position: absolute;
   top: 1lh;
   bottom: 0;
-  left: .25ch;
+  left: 0;
   width: 1.5ch;
   background: var(--cc-control-border, var(--at-hairline-strong));
   -webkit-mask: var(--wrap-mark) 0 0 / 100% 1lh repeat-y;
@@ -173,21 +173,21 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-row[
   content: "$" / "";
   position: absolute;
   top: 0;
-  left: 0;
+  left: .25ch;
   color: var(--muted);
 }
 
 /* The count between the lines of a command whose last lines stay under it (`cmd-mid`): a row 1px under the line over
    it and 2px over the line under it, the count where the words start, then a line across the box in the page's
    hairline from 2px after the count, and Open in editor at the right, 8px after the line; its buttons as tall as the
-   row's words, in the quiet ink and the chat's text at .85 of its size, as the row under the box. */
+   row's words, in the quiet ink and the chat's text at .85 of its size, the command's own, as the row under the box. */
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.cmd-lines pre > .cmd-mid {
   display: flex;
   align-items: center;
   column-gap: 8px;
   margin: 1px 0 2px;
   color: var(--cc-quiet, var(--at-ink-quiet));
-  font-size: var(--small);
+  font-size: inherit;
   line-height: 1.5;
   white-space: nowrap;
   user-select: none;
