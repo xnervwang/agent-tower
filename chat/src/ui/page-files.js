@@ -185,6 +185,12 @@ const STYLES = Object.freeze([
   ['media', 'claude-command-sections.css'],
   /* The colours of a Claude Code or OpenCode page's scroll bar thumbs, from claude-look.css's inks. */
   ['media', 'claude-scrollbar-colors.css'],
+  /* A Claude Code page's log and list of files where the system's scroll bars float, after claude-scrollbar-colors.css
+     and claude-file-rows.css, whose bars it turns off and narrows there. */
+  ['media', 'claude-standing-bars.css'],
+  /* A Claude Code page's empty page scrolling as the panel's column, after chat.css, whose rules for it and the parts
+     in it it replaces there. */
+  ['media', 'claude-start-scroll.css'],
   /* The line across the log where the model switched between turns, in chat.css's inks; the date line keeps chat.css's
      rules. */
   ['media', 'switch-line.css'],
@@ -200,6 +206,11 @@ const SCRIPTS = Object.freeze([
   /* The ground of a page whose theme has its editor or side bar background on the other side of its kind, first, so
      that the scripts after it start on the body it gives the page. */
   ['media', 'page-ground.js'],
+  /* Whether the system's scroll bars take room on a Claude Code page (the body's data-standing-bars), before chat.js,
+     which measures the log's bar. */
+  ['media', 'claude-standing-bars.js'],
+  /* Whether a Claude Code page's empty page holds more than it shows (its data-overflows). */
+  ['media', 'claude-start-scroll.js'],
   ['media', 'codex-agents.js'],
   ['media', 'codex-ask.js'],
   ['media', 'codex-hooks.js'],
