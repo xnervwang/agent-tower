@@ -222,7 +222,8 @@ async function run(t) {
       probe.style.cssText = 'position:absolute;color:var(--vscode-foreground)';
       const probe2 = document.createElement('span');
       probe2.style.cssText = 'position:absolute;color:var(--at-ink-quiet)';
-      document.body.append(probe, probe2);
+      document.body.append(probe);
+      pre.parentElement.append(probe2);
       const fg = getComputedStyle(probe).color, quiet = getComputedStyle(probe2).color;
       probe.remove();
       probe2.remove();
@@ -246,7 +247,7 @@ async function run(t) {
     const open = await until(async () => { const x = await controls(listingCmd); return x.lines === 12 && x.less ? x : null; }, 10000, 100) || await controls(listingCmd);
     check(open.lines === 12 && open.whole && open.maxH === 'none' && !open.scrolls, 'pressed, the listing\'s twelve lines are drawn whole, the box as tall as they are, not scrolling', open);
     check(!!open.less && open.first === 'out-less' && open.less.label === 'Show less' && open.less.words === '"Show less"' && open.less.color === open.quiet,
-      'Show less is first in the box, in the quiet ink', open.less);
+      'Show less is first in the box, in the quiet ink', open.less && { ...open.less, quiet: open.quiet });
     check(!!open.less && near(open.less.top, open.less.lineTop - 3) && near(open.less.right, open.less.linesRight + 6),
       'Show less reaches 3px over the first line and 6px past the lines\' right', open.less);
     await page.mouse.move(2, 450);
