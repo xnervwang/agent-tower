@@ -39,6 +39,8 @@ const SESSION = ['Mark as Unread', 'Rename Conversation', 'Add to Group...', 'Fo
 const REPLY_ITEMS = ['Quote Reply Text', 'Ask Side Question About Reply Text'];
 const WORDS = REPLY.split('\n').pop();
 const MENU = '.context-view .monaco-menu';
+/* A length VS Code computes as 16px, within half a pixel: a window zoomed out, as a small one is, gives 15.9975px. */
+const sixteen = (css) => Math.abs(parseFloat(css) - 16) <= 0.5;
 /* A channel whose program waits until it is stopped, so that the terminal it runs in stays open to be looked at. */
 const HOLD = Object.freeze({ name: 'Stand-in hold', program: process.execPath, args: ['-e', 'setInterval(() => {}, 60000)'], env: {} });
 
@@ -222,7 +224,7 @@ async function run(t) {
     check(Array.isArray(opened) && opened.length === 1 && opened[0].name === 'Claude Code' && same(opened[0].icon, logo) && fs.existsSync(logo),
       'Open Claude Code in Terminal opens one terminal named Claude Code whose icon is Claude Code\'s logo packed with the extension', { opened, logo });
     const icon = await until(async () => (await page.evaluate(terminalTabs)).find((x) => x.shown && /claude\.svg/.test(x.image)) || null, 15000, 200);
-    check(!!icon && icon.uri && icon.width === '16px' && icon.size === '16px', 'Dark Modern: the terminal\'s tab draws that logo 16px wide, as the tab of Claude Code\'s panel\'s terminal does',
+    check(!!icon && icon.uri && sixteen(icon.width) && sixteen(icon.size), 'Dark Modern: the terminal\'s tab draws that logo 16px wide, as the tab of Claude Code\'s panel\'s terminal does',
       icon || { tabs: await page.evaluate(terminalTabs), rules: await page.evaluate(iconRules) });
     await shot('claude-page-menu-04-terminal-icon', { features: ['claude-terminal-icon'], part: EDITOR,
       expect: 'In Dark Modern, an editor tab beside the chat tab, holding a terminal: its icon is Claude Code\'s orange logo, the same as on the chat tab, not VS Code\'s terminal icon (a prompt sign in a square).' });
@@ -232,7 +234,7 @@ async function run(t) {
       const order = await page.evaluate(sheetOrder);
       const drawn = await until(async () => (await page.evaluate(terminalTabs)).find((x) => x.shown && /claude\.svg/.test(x.image)) || null, 3000, 200);
       if (kind !== 'vs') {
-        check(!!drawn && drawn.width === '16px' && drawn.size === '16px', `${tag}: the terminal's tab draws that logo 16px wide, as the tab of Claude Code's panel's terminal does`,
+        check(!!drawn && sixteen(drawn.width) && sixteen(drawn.size), `${tag}: the terminal's tab draws that logo 16px wide, as the tab of Claude Code's panel's terminal does`,
           drawn || { tabs: await page.evaluate(terminalTabs), order, rules: await page.evaluate(iconRules) });
       } else {
         check(order.fileIcons >= 0 && order.terminals >= 0 && !!drawn === order.fileIcons < order.terminals,
