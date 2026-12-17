@@ -20,7 +20,9 @@
  *   ArrowDown    the lit row's words in the quiet ink mixed toward the strong ink, as the panel lights them
  *   scrolled     the list faded 16px at an end it can still scroll past: at its foot at the top, at its top at the end
  *   /help        the Slash commands dialog: /review in the program's shorter words; each name in a 12.5em column with
- *                its line beside it where the list is 40em wide or more, its line under it where it is narrower
+ *                its line beside it where the list is 40em wide or more, its line under it where it is narrower; a
+ *                command's row 4px over and under its words and 8px at its sides with no room between the rows, the
+ *                name on lines 1.5 high and 12px clear of its line
  *   Effort       the row's tooltip Set how hard the model tries, none on its label; the slider's tooltip drawn by the
  *                page under it once the pointer rests on it, gone once the pointer leaves
  *   mode menu    its head 4px over and under "Mode" and the keys, on one baseline, "Mode" on 18px lines, the keys in the
@@ -110,7 +112,10 @@ function readDialog() {
   const n = row.querySelector('.cl-skill-name').getBoundingClientRect(), d = row.querySelector('.cl-skill-desc'), db = d.getBoundingClientRect(), wb = row.getBoundingClientRect();
   return { open: true, row: true, glass, words: d.textContent, wide: content.clientWidth / parseFloat(getComputedStyle(content).fontSize),
     em: parseFloat(getComputedStyle(row).fontSize), gap: parseFloat(getComputedStyle(row).columnGap), pad: parseFloat(getComputedStyle(row).paddingLeft),
-    from: db.left - wb.left, under: db.top >= n.bottom - 0.5, level: Math.abs(n.top - db.top) };
+    from: db.left - wb.left, under: db.top >= n.bottom - 0.5, level: Math.abs(n.top - db.top),
+    rowH: wb.height, padY: [getComputedStyle(row).paddingTop, getComputedStyle(row).paddingBottom], padX: getComputedStyle(row).paddingRight,
+    listGap: getComputedStyle(row.closest('.cl-skill-list')).rowGap, nameLine: getComputedStyle(row.querySelector('.cl-skill-name')).lineHeight,
+    nameEnd: getComputedStyle(row.querySelector('.cl-skill-name')).paddingRight, descLines: Math.round(db.height / parseFloat(getComputedStyle(d).lineHeight)) };
 }
 
 /* In the page: the Effort row's tooltips, the slider's box and the page's tip of it. */
@@ -271,6 +276,9 @@ async function run(t) {
           'the filter has a 16px magnifier 8px in from its left and its words 29px in, as the panel\'s', g);
         check(dlg.wide >= 40 ? near(dlg.from, dlg.pad + 12.5 * dlg.em + dlg.gap) && !dlg.under && dlg.level < 4 : dlg.under && near(dlg.from, dlg.pad),
           `the list is ${dlg.wide.toFixed(1)}em wide: ${dlg.wide >= 40 ? 'each line beside its name on its baseline, after a 12.5em column' : 'each line under its name'}, as the panel lays it out`, dlg);
+        check(dlg.padY[0] === '4px' && dlg.padY[1] === '4px' && dlg.padX === '8px' && dlg.listGap === '0px' && near(parseFloat(dlg.nameLine), 1.5 * dlg.em) && dlg.nameEnd === '12px'
+          && (dlg.descLines !== 1 || dlg.under || near(dlg.rowH, 28, 1)),
+        `a command's row is ${dlg.rowH.toFixed(1)}px high: 4px over and under its words and 8px at its sides, no room between the rows, the name on lines 1.5 high and 12px clear of its line, as the panel's (28px with a line of one line where the list is wide)`, dlg);
         await shot('menu-words-05-slash-dialog', { features: ['claude-menu-words'], part: EDITOR,
           expect: 'The Slash commands dialog over the conversation: a filter field at the top, then the commands, each name with its words beside it in one column where the dialog is wide (under it where narrow); /review says "Review a pull request". No word squeezed one per line.' });
         await f.press('.cl-slash-box .cl-search', 'Escape');
