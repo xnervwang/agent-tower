@@ -2875,6 +2875,24 @@ body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit
   font-size: var(--small);
   overflow-wrap: anywhere;
 }
+/* On a Claude Code or OpenCode page, as the Claude Code panel draws it: the title in the strong ink at weight 500, the
+   reason on a line of its own in the chat's ink, the hook under them in the quiet ink at the chat's size, and the sign
+   in the panel's warning colour. */
+body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon {
+  color: var(--cc-warning-mark, var(--vscode-editorWarning-foreground));
+}
+body:not([data-agent="Codex"]) .notice.level-warning .blocked-title {
+  color: var(--at-ink-strong);
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .notice.level-warning .blocked-reason {
+  display: block;
+  color: var(--at-fg);
+}
+body:not([data-agent="Codex"]) .notice.level-warning .blocked-source {
+  color: var(--at-ink-quiet);
+  font-size: 1em;
+}
 .notice.level-error {
   padding: 4px 10px;
   color: var(--vscode-errorForeground);

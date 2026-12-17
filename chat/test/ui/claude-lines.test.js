@@ -32,9 +32,31 @@ test('a local command is a line and a blocked message a warning, each in its own
   assert.deepEqual(O.blockedPrompt({ text: two }), { reason: '[a.sh]: first\n  [b.sh]: second', source: 'UserPromptSubmit' }, 'two scripts keep their names in the reason');
   assert.deepEqual(O.blockedPrompt({ text: '', title: 'A UserPromptSubmit hook blocked this message: no tokens' }), { reason: 'no tokens', source: '' });
   assert.deepEqual(O.blockedPrompt({ text: '', title: 'A UserPromptSubmit hook blocked this message.' }), { reason: '', source: '' });
-  assert.match(PAGE, /`A hook blocked the prompt\$\{b\.reason \? `: \$\{b\.reason\}` : ''\}`/);
+  assert.match(PAGE, /words\.append\(el\('span', 'blocked-title', `A hook blocked the prompt\$\{b\.reason \? ':' : ''\}`\)\);\n\s*if \(b\.reason\) words\.append\(' ', el\('span', 'blocked-reason', b\.reason\)\);/,
+    'the title, then the reason in an element of its own');
   assert.match(CSS, /\.notice\.level-local \{[^}]*color: var\(--muted\);/);
   assert.match(CSS, /\.notice\.level-warning \.blocked-source \{/);
+});
+
+test('on a Claude Code page a blocked message is three lines, in the inks and the warning colour of the Claude Code panel', () => {
+  const rule = (sel) => {
+    const at = CSS.indexOf(`${sel} {`);
+    assert.ok(at >= 0, `${sel} has a rule`);
+    return CSS.slice(at, CSS.indexOf('}', at));
+  };
+  const P = 'body:not([data-agent="Codex"]) .notice.level-warning';
+  assert.match(rule(`${P} .blocked-head .codicon`), /color: var\(--cc-warning-mark, var\(--vscode-editorWarning-foreground\)\);/);
+  const title = rule(`${P} .blocked-title`);
+  assert.match(title, /color: var\(--at-ink-strong\);/);
+  assert.match(title, /font-weight: 500;/);
+  const reason = rule(`${P} .blocked-reason`);
+  assert.match(reason, /display: block;/, 'the reason under the title');
+  assert.match(reason, /color: var\(--at-fg\);/);
+  const source = rule(`${P} .blocked-source`);
+  assert.match(source, /color: var\(--at-ink-quiet\);/);
+  assert.match(source, /font-size: 1em;/, "the hook at the chat's size");
+  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'command-odd.css'), 'utf8'), /body:not\(\[data-agent="Codex"\]\) \{[^}]*--cc-warning-mark: #e1c08d;/,
+    'the warning colour is defined for these pages');
 });
 
 test("a Claude Code pill says Ultracode while it is on, and the command menu's Model section has Thinking and Switch models with their switches", () => {
