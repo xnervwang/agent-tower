@@ -27,6 +27,10 @@ body:not([data-agent="Codex"]) .tool-out.out-failed .out-exit {
 body:not([data-agent="Codex"]) .tool-out.out-failed .out-error {
   color: var(--cc-error-text);
 }
+/* The spaces a line starts with and its first character, on one row with it. */
+body:not([data-agent="Codex"]) .tool-out.out-failed .out-word {
+  white-space: pre;
+}
 body:not([data-agent="Codex"]) .tool-out.out-held .out-fail {
   display: -webkit-box;
   -webkit-box-orient: vertical;

@@ -9,7 +9,8 @@
  *
  *   a line      wraps onto the rows it needs, each row after its first set in under it by the spaces the line starts
  *               with and two characters more, HANG_MOST + 2 at most, two for a line with a tab in it (`out-fail`,
- *               --hang)
+ *               --hang); a long path in it may break after its separators, and the spaces it starts with stay with
+ *               its first word (`out-word`)
  *   its error   the part of it that reports the failure, in the error ink (`out-error`): a line that opens with ERROR,
  *               fatal, FAIL, npm ERR! and the like to its end, words such as "error:", "3 failed", "HTTP 404" or a
  *               closing "No such file or directory", a test run's or a build's count of failures (errorParts); none
@@ -385,19 +386,57 @@
     observer.observe(pre);
   }
 
-  /* `line` as the box draws it, in document `doc`: its text, its error parts in spans of the error ink. */
+  /* Where a long run of characters may break, in a line with a run of LONG_RUN: after a path's separator that starts
+     the part or follows three characters, before three more, in each part's first START_SCAN characters. */
+  const BREAK_AFTER = /((?:^|\S{3})[\\/])(?=[^\s\\/]{3})/g;
+  const LONG_RUN = /\S{20}/;
+  /* The spaces or the tab a line starts with and its first character, kept on one row before twelve more. */
+  const LEAD = /^(?: {1,12}|\t)\S(?=\S{12})/u;
+
+  /* `text` into `el`, a break opportunity after each place BREAK_AFTER finds where `breaks`. */
+  function textInto(doc, el, text, breaks) {
+    let at = 0;
+    if (breaks) {
+      const head = text.slice(0, START_SCAN);
+      BREAK_AFTER.lastIndex = 0;
+      for (let m = BREAK_AFTER.exec(head); m; m = BREAK_AFTER.exec(head)) {
+        const end = m.index + m[0].length;
+        el.append(doc.createTextNode(text.slice(at, end)), doc.createElement('wbr'));
+        at = end;
+      }
+    }
+    if (at < text.length) el.append(doc.createTextNode(text.slice(at)));
+  }
+
+  /* `line` as the box draws it, in document `doc`: its text, its error parts in spans of the error ink; in its first
+     SCAN characters a long path may break after a separator, and the spaces it starts with stay with its first
+     word (`out-word`). */
   function lineNode(doc, line, parts, last) {
     const span = doc.createElement('span');
+    const head = line.slice(0, SCAN);
+    const breaks = LONG_RUN.test(head);
+    const pieces = [];
     let at = 0;
     for (const [from, to] of parts) {
-      if (from > at) span.append(doc.createTextNode(line.slice(at, from)));
-      const err = doc.createElement('span');
-      err.className = 'out-error';
-      err.textContent = line.slice(from, to);
-      span.append(err);
+      pieces.push([head.slice(at, from), false], [head.slice(from, to), true]);
       at = to;
     }
-    if (at < line.length) span.append(doc.createTextNode(line.slice(at)));
+    pieces.push([head.slice(at), false]);
+    const first = pieces.findIndex(([text]) => text);
+    pieces.forEach(([text, red], i) => {
+      if (!text) return;
+      let el = span;
+      if (red) { el = doc.createElement('span'); el.className = 'out-error'; span.append(el); }
+      const lead = i === first ? LEAD.exec(text) : null;
+      if (lead) {
+        const word = doc.createElement('span');
+        word.className = 'out-word';
+        word.textContent = lead[0];
+        el.append(word);
+      }
+      textInto(doc, el, lead ? text.slice(lead[0].length) : text, breaks);
+    });
+    if (line.length > SCAN) span.append(doc.createTextNode(line.slice(SCAN)));
     if (!last) span.append(doc.createTextNode('\n'));
     return span;
   }

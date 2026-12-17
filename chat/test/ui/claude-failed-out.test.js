@@ -247,6 +247,22 @@ test('the box draws a block per line with its errors in spans of their own, its 
   assert.equal(entry.outFailed, null);
 });
 
+test('a long path may break after its separators, and the spaces a line starts with stay with its first word', () => {
+  const { entry, pre } = fakeBox();
+  const path = 'fatal: could not copy \'C:\\build\\output\\release\\packages\\nested\\notes.txt\'.';
+  F.paint(entry, { text: `${path}\n      Microsoft.PowerShell.Commands.CopyItemCommand\nshort words only`, all: '', folded: false, whole: false, opens: false });
+  const [line, lead, plain] = pre.children;
+  const red = line.kids.find((k) => k.className === 'out-error');
+  assert.deepEqual(red.kids.filter((k) => k.tagName === 'WBR').length, 6, 'a break after C:\\ and after each folder');
+  assert.equal(red.textContent, path, 'the breaks add no text');
+  assert.equal(red.kids[0].textContent, 'fatal: could not copy \'C:\\');
+  assert.equal(lead.kids[0].className, 'out-word');
+  assert.equal(lead.kids[0].textContent, '      M', 'the six spaces and the first character together');
+  assert.equal(lead.textContent, '      Microsoft.PowerShell.Commands.CopyItemCommand\n');
+  assert.ok(plain.kids.every((k) => k.tagName !== 'WBR' && k.className !== 'out-word'), 'a line with no long run has neither');
+  assert.equal(pre.textContent, `${path}\n      Microsoft.PowerShell.Commands.CopyItemCommand\nshort words only`);
+});
+
 test('a PowerShell call\'s exit code is the box\'s first line, not one of its lines, and its record\'s message is red', () => {
   const { entry, pre } = fakeBox();
   const text = `Exit code 1\n${GET_ITEM.join('\n')}\n `;
@@ -320,6 +336,7 @@ test('every line wraps set in, its errors in the error ink, a held one to its ro
     'text-indent': 'max(var(--hang, 2ch), 2ch) hanging' });
   assert.deepEqual(of(rules, `${P}.out-failed .out-error`), { color: 'var(--cc-error-text)' });
   assert.deepEqual(of(rules, `${P}.out-failed .out-exit`), { display: 'block', color: 'var(--cc-quiet)' });
+  assert.deepEqual(of(rules, `${P}.out-failed .out-word`), { 'white-space': 'pre' });
   const clamp = (n) => ({ '-webkit-line-clamp': `calc(var(--out-rows, ${n}) + var(--out-spare, 0))`, 'line-clamp': `calc(var(--out-rows, ${n}) + var(--out-spare, 0))` });
   assert.deepEqual(of(rules, `${P}.out-held .out-fail`), { display: '-webkit-box', '-webkit-box-orient': 'vertical', ...clamp(2), overflow: 'hidden' });
   assert.deepEqual(of(rules, `${P}.out-held .out-fail.out-erring`), clamp(4));
