@@ -114,7 +114,7 @@ async function run(t) {
       if (name === 'dark') {
         await shot('claude-focus-hides-number-01-deny-dark', { features: ['claude-focus-hides-number'], part: EDITOR,
           expect: `A Claude Code chat tab in Dark Modern, its request card for getDiagnostics over the message box: the answers 1, 2 and 3, and under them the box for other words with the focus in it, ringed in blue, empty, showing the grey placeholder "Tell Claude what to do instead" (or the start of it). The left end of the box before the placeholder is empty: no 4 there, and the placeholder starts as far in as the answers' words do. Not: a 4 at the left of the box, or the placeholder moved to the box's left edge.` });
-        /* The keys: 4 takes the focus to the box, a 4 typed there is typed, Esc gives the focus back to the message box. */
+        /* The keys: 4 takes the focus to the box, a 4 typed there is typed, and the focus taken to the message box. */
         await rest();
         await read('deny', (r) => !r.focused && shownAll(r));
         await page.keyboard.press('4');
