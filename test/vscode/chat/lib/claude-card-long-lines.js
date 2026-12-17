@@ -180,7 +180,7 @@ async function run(t) {
     //      opens it in VS Code; the chat's group is brought to the front first.
     const want = B.proposedText({ old_string: CARD.old, new_string: CARD.new });
     const proposed = () => call(`const groups = vscode.window.tabGroups.all;
-      const chat = groups.find((g) => g.tabs.some((t) => t.input instanceof vscode.TabInputWebview));
+      const chat = groups.find((g) => g.tabs.some((t) => t.input && typeof t.input.viewType === 'string'));
       for (const g of groups) for (const t of g.tabs) {
         if (t.label.trim() !== arg || !t.input || !t.input.uri) continue;
         const d = vscode.workspace.textDocuments.find((x) => x.uri.toString() === t.input.uri.toString());
@@ -193,7 +193,7 @@ async function run(t) {
     const opened = await until(async () => { const x = await proposed(); return x && x.active && x.text !== null ? x : null; }, 15000, 200);
     check(!!none && tapped && !!opened && opened.text === want && opened.chat !== null && opened.column !== opened.chat && opened.scheme !== 'file' && opened.scheme !== 'untitled',
       `${B.OPEN_WORDS} over the box opens the Edit's change as text titled ${B.PROPOSED}, in front beside the chat, its old text after "- " over its new after "+ "`,
-      { none: !!none, tapped, opened: opened && { ...opened, text: opened.text && opened.text.slice(0, 80) }, want: want.slice(0, 80), diffs: await C.diffTabs(call) });
+      { none: !!none, tapped, opened: opened && { ...opened, text: opened.text && opened.text.slice(0, 80), same: opened.text === want }, want: want.slice(0, 80), diffs: await C.diffTabs(call) });
     await away();
 
     // CL3. 600px: the lines all fit; none cut, no note, the box holds 20 lines. Back at 393px they are cut again.
