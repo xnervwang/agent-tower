@@ -1930,8 +1930,8 @@
     }
     /* An MCP server's form's line in the log, as Codex's page draws it for each form, its suggestion of settings too:
        while the form waits over the message box or its turn there, a grey line where it was asked (its place kept in
-       the log, chat.js's askSlot or settleForms' cxSlot), "<name> requests information", and over the form itself while that is in
-       the log; once answered the form is one row of its own, "<name> requested information", folded, which opens to
+       the log, chat.js's askSlot or settleForms' cxSlot), "<name> requests information", and over the form itself
+       while that is in the log; once answered the form is one row of its own, "<name> requested information", folded, which opens to
        the form's words in grey and how it was answered. */
     function paintFormLine(entry, item, form) {
       if (!form) return;
@@ -2069,6 +2069,7 @@
       if (c.update) c.update.disabled = !!entry.sent || low;
       /* While it waits it stands in the message box's place (settleForms), as an MCP server's form does. */
       entry.cxDockable = true;
+      dockables.add(entry);
       paintFormLine(entry, item, mcpForm(item));
     }
     /* The page's dock, where the message box is (deps.dock for a test), or null. */
@@ -2081,9 +2082,13 @@
        comes first, and of the forms that wait the latest; one already answered stays until its answer is in. The
        others wait their turn out of the page (cx-form-queued), their line in the log. A card in the dock is marked
        docked, as chat.js marks the cards it docks, so that the log drawn anew takes it out of the dock. */
+    const dockables = new Set();
     function settleForms() {
+      if (!dockables.size) return;
       const entries = entriesNow().filter((e) => e && e.el && e.item);
       const forms = entries.filter((e) => e.cxDockable && e.item.kind === 'question');
+      dockables.clear();
+      for (const e of forms) dockables.add(e);
       if (!forms.length) return;
       const inDock = forms.find((e) => e.el.parentNode && e.el.parentNode.id === 'dock');
       const dock = dockEl() || (inDock ? inDock.el.parentNode : null);
@@ -2175,6 +2180,7 @@
       if (item.decision) entry.el.hidden = true;
       /* While it waits it stands in the message box's place (settleForms), and back in the log once answered. */
       entry.cxDockable = true;
+      dockables.add(entry);
       if (item.decision) undockSettings(entry);
       paintFormLine(entry, item, form);
     }
