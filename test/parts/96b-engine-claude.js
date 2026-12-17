@@ -872,7 +872,7 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     fs.writeFileSync(path.join(dir, `${G}.jsonl`), [...turn(0, huge), ...many].join('\n') + '\n');
     const large = await S.historyOf(path.join(dir, `${G}.jsonl`));
     eq([small[0].type, asked(small).length, large[0].type, asked(large).length, asked(large)[0]], ['turnStart', H.TURNS + 1, 'turnStart', H.TURNS + 2, 'Q0'],
-      'a transcript with no compaction is given whole, short or long');
+      'a transcript of up to WHOLE_MAX bytes is given whole, and so is a longer one with no compaction');
     fs.unlinkSync(path.join(dir, `${G}.jsonl`));
   }
 
