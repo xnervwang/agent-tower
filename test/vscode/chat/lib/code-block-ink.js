@@ -12,12 +12,32 @@
  * 2026, Light 2026 and both high contrast themes; Dark 2026 gives the editor's text a colour of its own beside the
  * page's, so there the two differ. Then, in Dark 2026, on each page: the code block's copy button holds the panel's
  * copy icon, two squares in lines 1.25 wide, 16px, and takes it back after its tick; your one-line message's box has
- * 7px over and under its words, 11px after them and 8px after its bar, so it is its line, as tall as a line with a box
- * of the time's type on its baseline (taller than the others in some fonts), and 14px tall, on the panel's fill under
- * the blue; and with the page 262px wide the row under the message box has no room between its lines and a 4px break
- * before the buttons' line. The theme the window had is put back at the end.
+ * 7px over and under its words inside a 1px edge and 11px after them, and its words start 12px in, past the 3px bar,
+ * where the panel's 1px edge and 11px start them, so it is its line, as tall as a line with a box of the time's type on
+ * its baseline (taller than the others in some fonts), and 16px tall, on the panel's fill under the blue (the colours
+ * compared as the page resolves them, to the sixth decimal place); and with the page 262px wide the row under the
+ * message box has no room between its lines and a 4px break before the buttons' line. In a zoomed-out window the
+ * lengths may be off by one screen pixel (screen-px.js). The theme the window had is put back at the end.
  */
 const C = require('./t2-cards');
+const SP = require('./screen-px');
+
+/* The red, green, blue and alpha of a computed colour, `color(srgb r g b)` or `rgb(r, g, b)` with an alpha or not,
+   from 0 to 1; null for anything else. */
+function channels(c) {
+  const s = String(c || '').trim();
+  let m = /^color\(srgb\s+([-\d.e]+)\s+([-\d.e]+)\s+([-\d.e]+)(?:\s*\/\s*([-\d.e]+))?\s*\)$/.exec(s);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+  m = /^rgba?\(\s*([-\d.e]+)[,\s]+([-\d.e]+)[,\s]+([-\d.e]+)(?:\s*[,/]\s*([-\d.e]+))?\s*\)$/.exec(s);
+  if (m) return [Number(m[1]) / 255, Number(m[2]) / 255, Number(m[3]) / 255, m[4] === undefined ? 1 : Number(m[4])];
+  return null;
+}
+/* Whether two computed colours are the same to the sixth decimal place of each channel: the page mixes a colour by
+   way of its variables and the check by the formula written out, and the two can part in that last place. */
+function sameColour(a, b) {
+  const x = channels(a), y = channels(b);
+  return !!x && !!y && x.every((v, i) => Number.isFinite(v) && Math.abs(v - y[i]) < 1e-5);
+}
 
 const MESSAGE = '[turn:code-block-ink] Show the total.';
 const THEMES = ['Dark 2026', 'Light 2026', 'Default High Contrast', 'Default High Contrast Light'];
@@ -68,6 +88,8 @@ function readShapes() {
       stroke: svg ? svg.getAttribute('stroke-width') : '', caps: svg ? `${svg.getAttribute('stroke-linecap')} ${svg.getAttribute('stroke-linejoin')}` : '',
       rect: rect ? ['x', 'y', 'width', 'height', 'rx'].map((k) => rect.getAttribute(k)).join(' ') : '', path: shape ? shape.getAttribute('d') : '', title: btn.title } : null,
     box: box ? { pad: cs.padding, h: Math.round(box.getBoundingClientRect().height * 2) / 2, line: parseFloat(getComputedStyle(words).lineHeight), bg: cs.backgroundColor,
+      pads: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat),
+      edge: [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map(parseFloat),
       first: Math.round(((box.querySelector('.meta') || box).getBoundingClientRect().height) * 2) / 2,
       /* How tall a line of the words is with a box of the time's type on its baseline, as Claude Code Plus draws the time,
          in this window's fonts: a line of the words with such a box, laid out out of sight beside them. */
@@ -89,12 +111,27 @@ function readShapes() {
     tools: { width: Math.round(tb.width), rowGap: tc.rowGap, pad: [parseFloat(tc.paddingTop), parseFloat(tc.paddingBottom)], brk: bc.content !== 'none' ? bc.height : '', pull: bc.marginBottom,
       lines: [...new Set(tops)].sort((a, b) => a - b), h: Math.round(tb.height * 2) / 2 },
     theme: document.body.dataset.vscodeThemeId || '',
+    /* One screen pixel in the page's pixels (screen-px.js), read here as the page runs this function. */
+    px: 1 / window.devicePixelRatio,
   };
 }
 /* The tops of the row's lines `lines` step by a button's 26px between lines of a part and by 30px, the 4px break with
    it, once, across the break before the buttons' line, the row as tall as its lines, the break and its padding. */
 const footerLines = (x) => x.lines.length >= 2 && x.lines.slice(1).map((v, i) => v - x.lines[i]).every((d) => d === 26 || d === 30)
   && x.lines.slice(1).filter((v, i) => v - x.lines[i] === 30).length === 1 && Math.abs(x.h - (x.lines.length * 26 + 4 + x.pad[0] + x.pad[1])) <= 0.5;
+
+/* Whether your one-line message's box `b` (readShapes().box) is drawn as the panel draws one, one screen pixel being
+   `px` page pixels: 7px over and under its words inside a 1px edge and 11px after them, the 3px bar down its left and
+   the words 12px in, where the panel's 1px edge and 11px start them; its line as tall as a line with the time's box on
+   its baseline, and the box that line, the 14px and its two edges high. */
+const boxShape = (b, px = 1) => !!b && SP.near(b.pads[0], 7, px, 0) && SP.near(b.pads[1], 11, px, 0) && SP.near(b.pads[2], 7, px, 0)
+  && SP.isEdge(b.edge[0], 1, px) && SP.isEdge(b.edge[2], 1, px) && SP.isEdge(b.edge[3], 3, px) && SP.near(b.edge[3] + b.pads[3], 12, px, 0)
+  && b.first >= b.line && SP.near(b.first, b.stamped, px) && SP.near(b.h, b.first + 14 + b.edge[0] + b.edge[2], px);
+/* Whether the box `b` lies on the panel's fill under the blue, as the page resolves both colours. */
+const boxFill = (b) => !!b && sameColour(b.bg, b.want);
+/* Whether the row under the message box breaks `brk` (its ::before's height) before the buttons' line: 4px, or within
+   one screen pixel of it in a zoomed-out window. */
+const footerBreak = (brk, px = 1) => SP.near(parseFloat(brk), 4, px, 0);
 
 /* The checks of readShapes() on page `f` (`who` names it), in Dark 2026, its theme picked already. `pics` takes its three
    pictures, each named in full where it is called so that chat/ui-features.json's check finds the name. */
@@ -118,18 +155,18 @@ async function checkShapes(t, f, who, pics) {
   check(!!back, `${who}: and after a moment the two squares again`, back ? back.copy : (await f.evaluate(readShapes)).copy);
   x = await f.evaluate(readShapes);
   const b = x.box;
-  check(!!b && b.pad === '7px 11px 7px 8px' && b.first >= b.line && Math.abs(b.first - b.stamped) <= 0.5 && Math.abs(b.h - (b.first + 14)) <= 0.5,
-    `${who}: your one-line message's box has 7px over and under its words, 11px after them and 8px after its bar, its line as tall as a line with the time's box on its baseline and 14px more`, b);
-  check(!!b && b.bg === b.want, `${who}: and lies on the panel's fill, the text colour a tenth of the way into the page, under the blue at 18%`, b && { bg: b.bg, want: b.want, was: b.was });
+  check(boxShape(b, x.px),
+    `${who}: your one-line message's box has 7px over and under its words inside a 1px edge, 11px after them and its words 12px in past its 3px bar, its line as tall as a line with the time's box on its baseline and 16px more`, b);
+  check(boxFill(b), `${who}: and lies on the panel's fill, the text colour a tenth of the way into the page, under the blue at 18%, to the sixth decimal place`, b && { bg: b.bg, want: b.want, was: b.was });
   await f.evaluate(() => { const m = [...document.querySelectorAll('#log .msg.user .user-box')].pop(); if (m) m.scrollIntoView({ block: 'center' }); });
   await pics.box({ features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
-    expect: `The Dark 2026 theme, a ${who} conversation: your one-line message in a box with large round corners, a blue bar down its left edge and a dark slate blue fill a shade lighter than a plain blue-grey, its time and words on one line with a little more room over and under them than a tight fit.` });
+    expect: `The Dark 2026 theme, a ${who} conversation: your one-line message in a box with large round corners, a blue bar down its left edge and a dark slate blue fill a shade lighter than a plain blue-grey, its time and words on one line with a little more room over and under them than a tight fit, the time starting clear of the bar by about the room over the words. Not: the time touching the bar, the box no taller than its words, or a fill so pale or so dark that the box hardly shows on the page.` });
   /* The page 262px wide, as in a narrow side bar: its message box is then under 400px, the narrow box's lines. */
   await f.evaluate(() => { document.documentElement.style.width = '262px'; document.body.style.width = '262px'; });
   const narrow = await until(async () => { const y = await f.evaluate(readShapes); return y.tools.width <= 262 && y.tools.lines.length >= 2 ? y : null; }, 8000, 200);
   await sleep(300);
   const n = narrow ? await f.evaluate(readShapes) : await f.evaluate(readShapes);
-  check(n.tools.width <= 262 && n.tools.rowGap === '0px' && n.tools.brk === '4px' && n.tools.pull === '0px' && footerLines(n.tools),
+  check(n.tools.width <= 262 && n.tools.rowGap === '0px' && footerBreak(n.tools.brk, n.px) && n.tools.pull === '0px' && footerLines(n.tools),
     `${who}: in a 262px page the row under the message box has no room between its lines and a 4px break before the buttons' line`, n.tools);
   await pics.footer({ features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
     expect: `The Dark 2026 theme, a ${who} page squeezed to a narrow column: under the message box its buttons on two or three lines, the lowest holding the + button and the mode with the send button at the right; the lines above it touch each other with no gap between them, and a thin gap of a few pixels separates them from the lowest line.` });
@@ -244,4 +281,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readInk, readShapes, footerLines, THEMES };
+module.exports = { run, readInk, readShapes, footerLines, THEMES, channels, sameColour, boxShape, boxFill, footerBreak };

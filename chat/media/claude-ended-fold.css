@@ -19,13 +19,16 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold {
   --cc-fold-room: calc(var(--cc-fold-gap) + var(--cc-fold-icon) - var(--cc-fold-tuck));
   margin-right: var(--cc-fold-room);
 }
+/* The arrow's middle on the middle of the words, placed by its top rather than by a translation of half its height:
+   a box moved only by a translation keeps the part of a pixel its row's place gives it, and is drawn across two rows
+   of pixels where the row's fonts leave it between two, as they do on Windows; placed by its top it is drawn on whole
+   pixels, as it is pointing down, where its turn is part of the same transform. */
 body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold > .ended-caret {
   position: absolute;
-  top: 50%;
+  top: calc(50% - var(--cc-fold-icon) / 2);
   left: calc(100% + var(--cc-fold-gap));
   width: var(--cc-fold-icon);
   height: var(--cc-fold-icon);
-  translate: 0 -50%;
   fill: none;
   stroke: var(--cc-quiet, var(--at-ink-quiet));
   stroke-width: 1.67;

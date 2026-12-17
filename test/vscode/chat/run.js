@@ -3041,9 +3041,11 @@ async function main() {
               const b = getComputedStyle(line, '::before'), a = getComputedStyle(line, '::after'), l = getComputedStyle(c.querySelector('.compaction-label'));
               return { height: c.getBoundingClientRect().height, open: c.querySelector('.compaction-summary').open, wave: [b.height, a.height],
                 mask: b.maskImage !== 'none' && a.maskImage !== 'none', edge: b.borderTopStyle, size: parseFloat(l.fontSize), lineHeight: l.lineHeight,
-                chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13 };
+                chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13, px: 1 / window.devicePixelRatio };
             });
-            check(!drawn.open && Math.abs(drawn.height - 34) <= 0.5 && drawn.wave.every((h) => h === '7px') && drawn.mask && drawn.edge === 'none'
+            /* In a zoomed-out window the lengths are laid on whole screen pixels and can be off by one (lib/screen-px.js). */
+            const SP = require('./lib/screen-px');
+            check(!drawn.open && SP.near(drawn.height, 34, drawn.px) && drawn.wave.every((h) => SP.near(parseFloat(h), 7, drawn.px, 0)) && drawn.mask && drawn.edge === 'none'
               && Math.abs(drawn.size - drawn.chat * 12 / 13) <= 0.5 && drawn.lineHeight === '18px',
             'the compaction line is 34px high, between two 7px waves, its words 12/13 of the chat\'s size on 18px lines', drawn);
             // The outline step left the list closed, and the page fills it only when it opens.

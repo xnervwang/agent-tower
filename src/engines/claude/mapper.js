@@ -627,8 +627,9 @@ function peerSession(origin, dir, peerOf = null) {
  * id when Claude Code's folder `dir` or `peerOf` still says it (peerSession()); a subagent's report has the report as its text and
  * the subagent's title as `from` (`title(taskId)`, else the program's name for it); a scheduled prompt carries
  * `wakeup`, what set it. A subagent's message has its title as `from` too; it and a report carry `agentId`, the id of
- * the call that started the subagent (the report names it, else `callOf(taskId)`), the `childId` of its `subagent`
- * events, where it is known.
+ * the call that started the subagent (`callOf(taskId)`; for a report of a subagent not seen started, the call the
+ * report names, which is the subagent's own SubagentHandback call), the `childId` of its `subagent` events, where it is
+ * known.
  */
 function syntheticMessage(rec, kind, at, { title = () => '', dir = '', callOf = () => '', peerOf = null } = {}) {
   const o = rec.origin && typeof rec.origin === 'object' ? rec.origin : {};
@@ -640,7 +641,7 @@ function syntheticMessage(rec, kind, at, { title = () => '', dir = '', callOf = 
   const from = kind === 'subagent-report' || kind === 'subagent-message' ? String(title(String(o.senderTaskId || o.from || '')) || name) : kind === 'peer' ? name : '';
   if (from) ev.from = from;
   if (kind === 'subagent-report' || kind === 'subagent-message') {
-    const call = typeof o.handbackToolUseId === 'string' && o.handbackToolUseId ? o.handbackToolUseId : String(callOf(String(o.senderTaskId || o.from || '')) || '');
+    const call = String(callOf(String(o.senderTaskId || o.from || '')) || '') || (typeof o.handbackToolUseId === 'string' ? o.handbackToolUseId : '');
     if (call) ev.agentId = call;
   }
   if (kind === 'peer') { const s = peerSession(o, dir, peerOf); if (s) ev.fromSession = s; }

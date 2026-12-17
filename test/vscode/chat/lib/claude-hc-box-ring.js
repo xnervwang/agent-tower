@@ -14,10 +14,11 @@
  *            and not further in; the box keeps its place and size. In Dark Modern and Light Modern the edge and a 1px
  *            ring over it in the page's accent, nothing drawn outside the box
  * then the request is allowed and the words written in the question card's box are the answer the turn gets. An
- * OpenCode page's request card, the same card on the fake backend's first turn, has no box for other words in either
- * high contrast theme, its agent taking no words with a denial, so the ring has nothing to go round there. Colours
- * are compared as the card resolves the theme's variables, a channel off by one at most (by 24 for a pixel of the
- * window); lengths within half a pixel. The theme and the channel setting are put back as they were.
+ * OpenCode page's request card, the same card on the fake backend's first turn, has the box for other words too, its
+ * words going to OpenCode as the next message (chat-panel.js DENY_MESSAGE_ENGINES), and in either high contrast theme
+ * it is framed and ringed as the Claude Code card's box is. Colours are compared as the card resolves the theme's
+ * variables, a channel off by one at most (by 24 for a pixel of the window); lengths within half a pixel. The theme
+ * and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
 const pixels = require('../../lib/pixels');
@@ -192,8 +193,9 @@ async function run(t) {
     check(!!ended, `submitting sends "${WORDS}" as the answer and the turn ends`, ended && ended.log.slice(-300));
     common.drewCleanly(check, ended, 'the boxes ringed with the focus');
 
-    /* An OpenCode page's request card is the same card without the box for other words, its agent taking no words with
-       a denial (chat-panel.js DENY_MESSAGE_ENGINES): nothing there for the ring, in either high contrast theme. */
+    /* An OpenCode page's request card is the same card with the box for other words, its words sent to OpenCode as the
+       next message (chat-panel.js DENY_MESSAGE_ENGINES): the same frame at rest and ring with the focus in it, in
+       either high contrast theme. */
     const known = ((await k.tabs()) || []).map((x) => x.id);
     await call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");');
     ocId = await until(async () => { const x = ((await k.tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
@@ -205,13 +207,14 @@ async function run(t) {
     const answers = `${CARD} .perm-actions > button[data-decision]`;
     const ocAsked = await until(async () => (await oc.evaluate((sel) => document.querySelectorAll(sel).length, answers)) >= 3 || null, 30000, 200);
     if (!check(!!ocAsked, 'the OpenCode turn stops at its request to edit a file, with its three answers', await oc.evaluate(() => document.body.innerText.slice(-400)))) return;
+    const ocBox = oc.locator(DENY_INPUT).first();
     for (const [name, id, kind, hc] of THEMES.filter((x) => x[3])) {
       if (!check(!!(await follow(id, kind, hc)), `the OpenCode page follows ${id}`, await oc.evaluate(() => document.body.className))) continue;
-      const none = await oc.evaluate(readBox, DENY);
-      check(none === null, `OpenCode ${name}: the card shows no box for other words, so no ring`, none);
-      if (name === 'hc') await shot('claude-hc-box-ring-04-opencode-high-contrast', { features: ['claude-hc-box-ring'], part: EDITOR,
-        expect: 'An OpenCode chat tab in Default High Contrast on a black page, its request card to edit sum.js with the answers "1 Allow once", "2 Allow in this project" and "3 Deny", each framed by a thin light blue line, and no box for other words under them. Not: an empty box under Deny.' });
+      const look = name === 'hc' ? () => shot('claude-hc-box-ring-04-opencode-high-contrast', { features: ['claude-hc-box-ring'], part: EDITOR,
+        expect: `An OpenCode chat tab in Default High Contrast on a black page, its request card to edit sum.js with the answers "1 Allow once", "2 Allow in this project" and "3 Deny", each framed by a thin light blue line, and under them a fourth row whose box holds "${WORDS}", framed by an orange ring as thick as two of those lines, the box's own edge orange too. Not: a light blue line inside the orange ring, or no box under Deny.` }) : null;
+      await box(`OpenCode ${name}`, hc, 'the box for other words', DENY, () => ocBox.click(), (w) => oc.fill(DENY_INPUT, w), look);
     }
+    await fr.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
     await follow('Default Dark Modern', 'vscode-dark', false);
     await oc.locator(answers).first().click();
     const ocDone = await until(async () => (await oc.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);

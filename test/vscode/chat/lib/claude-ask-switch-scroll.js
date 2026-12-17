@@ -16,8 +16,9 @@
  *   Next question          the main button under the box at its end
  *   a header               a click on the other header, the box scrolled a little; a picked answer low on the question
  *                          it goes to is then brought into view with the focus on it
- * Scroll offsets are compared within half a pixel. Each move is followed by waiting for its question to show, which
- * the page does in the same handler that scrolls the box; the theme and the channel setting are put back as they were.
+ * Scroll offsets are compared within half a pixel. How far the box scrolls is read once the card is laid out for its
+ * view. Each move is followed by waiting for its question to show, which the page does in the same handler that
+ * scrolls the box; the theme and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-long');
@@ -102,10 +103,13 @@ async function run(t) {
 
     await inTheme('Default Dark Modern', 'vscode-dark');
     await c.send('[turn:claude-ask-long] Ask two long questions.');
-    const first = await shows(ALPHA);
-    /* The card laid out for its view (claude-ask-room.js), before its questions' box is scrolled. */
-    await until(() => c.f.evaluate((sel) => { const card = document.querySelector(sel); return !!card && card.hasAttribute('data-view-under'); }, CARD), 10000, 50);
-    if (!check(!!first && first.end > 100, `the turn asks two long questions, the card on the first, its questions' box able to scroll by more than 100px`, first || await now())) return;
+    /* The card on the first question once it is laid out for its view (claude-ask-room.js), which sets how far its
+       questions' box scrolls; read then, before the box is scrolled, not as the question first shows. */
+    const first = await shows(ALPHA) && await until(async () => {
+      const laid = await c.f.evaluate((sel) => { const card = document.querySelector(sel); return !!card && card.hasAttribute('data-view-under'); }, CARD);
+      return laid ? now() : null;
+    }, 10000, 50);
+    if (!check(!!first && first.question === ALPHA.question && first.end > 100, `the turn asks two long questions, the card on the first, its questions' box able to scroll by more than 100px once the card is laid out for its view`, first || await now())) return;
 
     // S1. A pick that goes on by itself: Space on Alpha's first answer with the box at its end.
     const end1 = await scrollTo();

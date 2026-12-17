@@ -19,6 +19,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
+const { programFolder } = require('./windows-text');
 const { ROWS } = require('../helper/stand-in-turns/claude-call-rows');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -65,7 +66,8 @@ async function run(t) {
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const log = path.join(root, 'claude-call-rows.jsonl');
-  const at = (rel) => `${folder}/${rel}`;
+  /* A path the program writes, in the folder it works in (windows-text.js programFolder). */
+  const at = (rel) => `${programFolder(folder)}/${rel}`;
   let id = '';
   try {
     await k.standIn('Stand-in call rows', '', log);
