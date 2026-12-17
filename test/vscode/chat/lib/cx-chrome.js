@@ -345,6 +345,43 @@ function readSignIn() {
   };
 }
 
+/* The rows the Command Palette lists for `words`, then closed again. */
+async function paletteRows(page, call, until, words) {
+  await call('await vscode.commands.executeCommand("workbench.action.showCommands"); return true;').catch(() => {});
+  const box = await page.waitForSelector('.quick-input-widget input', { state: 'visible', timeout: 15000 }).catch(() => null);
+  if (!box) return null;
+  await page.keyboard.type(words);
+  const rows = await until(async () => {
+    const r = await page.evaluate(() => [...document.querySelectorAll('.quick-input-widget .quick-input-list .monaco-list-row')].filter((x) => x.offsetParent)
+      .map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
+    return r.length ? r : null;
+  }, 10000);
+  await page.keyboard.press('Escape');
+  return rows || [];
+}
+
+/*
+ * Log Out of Codex where Codex's page offers no Log out (`label`): run anyway it says `words` with no "Log out?", asks
+ * Codex no account/logout and leaves its configuration (`file`) as it was; then the Command Palette leaves it out,
+ * Log Out of Claude Code still listed beside where it was.
+ */
+async function logOutRefused(t, { log, file, words, label }) {
+  const { page, call, check, until } = t;
+  const config = file ? fs.readFileSync(file, 'utf8') : '';
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+  void call('return vscode.commands.executeCommand("agentTower.chat.logOutOfCodex");').catch(() => {});
+  /* A notification starts with the time it was given at, in brackets. */
+  const seen = new Set();
+  const said = await until(async () => { const n = await notices(page); n.forEach((x) => seen.add(x)); return n.some((x) => x.endsWith(words)) ? true : null; }, 15000);
+  check(!!said && !(await dialogText(page)) && !asked(log).includes('account/logout') && (!file || fs.readFileSync(file, 'utf8') === config),
+    `${label}: Log Out of Codex run anyway says "${words}", asks no "Log out?" and Codex no account/logout, and Codex's configuration stays as it was`,
+    { notices: [...seen], dialog: await dialogText(page), asked: asked(log).slice(-12) });
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+  let rows = null;
+  const gone = await until(async () => { rows = await paletteRows(page, call, until, 'Log Out of'); return rows && rows.some((r) => /Log Out of Claude Code/.test(r)) && !rows.some((r) => /Log Out of Codex/.test(r)) ? true : null; }, 10000);
+  check(!!gone, `${label}: the Command Palette then has Log Out of Claude Code and no Log Out of Codex`, rows);
+}
+
 /* t: { page, call, ext, check, shot, until, sleep, root } */
 async function runSignIn(t) {
   const { page, call, ext, check, shot, until, sleep } = t;
@@ -413,6 +450,17 @@ async function runSignIn(t) {
       'a sign-in that could not start says why over the question, the three ways still under it', { failed, notices: await notices(page) });
     await shot('cxs3-codex-signin-failed', { features: ['cx-chrome-signin'], part,
       expect: 'The sign-in page\'s first step again under the "Codex" wordmark, with a line marked by a red error icon reading "Sign-in failed: ..." above the question "How do you want to sign in?", and the three cards under the question as before. No "Signing in…" and no notification for the failure.' });
+
+    /* Log Out of Codex while Codex is signed out, then on a channel whose model provider takes no OpenAI sign-in:
+       Codex's page offers no Log out for either. */
+    await logOutRefused(t, { log, words: 'Codex is not signed in.', label: 'signed out' });
+    const ownLog = path.join(dir, 'codex-own-provider.jsonl');
+    const ownFile = path.join(dir, 'own-provider-settings.json');
+    fs.writeFileSync(ownFile, JSON.stringify({ config: { model_provider: 'ollama', model_providers: { ollama: { name: 'Ollama' } } } }));
+    await call('await vscode.workspace.getConfiguration().update("agentTower.chat.codex.channels", arg, vscode.ConfigurationTarget.Global); return true;',
+      channelOf('Codex own provider', { ...withModels('account', 'settings'), FAKE_CODEX_ACCOUNT_STATE: JSON.stringify({ account: { account: null, requiresOpenaiAuth: false } }),
+        FAKE_CODEX_SETTINGS_FILE: ownFile }, ownLog));
+    await logOutRefused(t, { log: ownLog, file: ownFile, words: 'Codex uses Ollama, which takes no OpenAI sign-in, so there is nothing to log out of.', label: 'a model provider that takes no OpenAI sign-in' });
   } finally {
     await restore();
   }
