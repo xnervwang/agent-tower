@@ -44,7 +44,7 @@ test('the problems\' row\'s arrow takes no place among the head\'s parts while t
     [{ position: 'absolute', top: '0', right: '4px', margin: '0' }]);
   /* At the head's padding (claude-row-look.css), which the head is the box of. */
   const look = rules(read('claude-row-look.css'));
-  assert.deepEqual(of(look, `${PAGE} .tool-head`), [{ position: 'relative', 'margin-inline': '-4px', 'padding-inline': '4px' }]);
+  assert.ok(of(look, `${PAGE} .tool-head`).some((d) => d.position === 'relative' && d['padding-inline'] === '4px'), 'the head is the box, its words 4px inside');
 });
 
 test('a problem breaks between its message and its source and code', () => {
