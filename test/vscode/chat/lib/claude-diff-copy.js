@@ -206,9 +206,8 @@ async function run(t) {
   const readWhen = async (o, want, ms = 20000) => (await until(async () => { const v = await read(o); return v && want(v) ? v : null; }, ms, 200)) || read(o);
   /* What the clipboard holds once a copy has put something there, Ctrl+C (Cmd+C) pressed after `before`, its line ends
      as the page wrote them (windows-text.js asCopied); null when nothing came. The clipboard is set to NOTHING first and
-     read back until it holds it, so that what an earlier copy left there is not taken for this one's: on Windows a
-     write to the clipboard can come to nothing while another program has it open. Each copy as the clipboard held it
-     is kept in `raw`. */
+     read back until it holds it, so that what an earlier copy left there is not taken for this one's, as when that
+     write has not taken yet. Each copy as the clipboard held it is kept in `raw`. */
   const raw = [];
   const copied = async (before) => {
     const clear = async () => (await call('return await vscode.env.clipboard.readText();')) === NOTHING
