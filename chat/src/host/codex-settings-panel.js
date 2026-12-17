@@ -165,9 +165,9 @@ function columnFor(vscode, sessionId) {
  * deps: { vscode, extensionUri (the chat pages' folder), engine() (the Codex engine or null), channels() (the names of
  * Codex's channels, the default first), conversation(sessionId) ({ title, cwd, channel } of a Codex conversation open in
  * this window, or null), folder() (the workspace's first folder or ''), openConfig(target) (the Open config.toml
- * command), log }. Returns { open({ sessionId?, channel?, section?, source? }), dispose() }; `source`, with section 'hooks',
- * is a layer of Codex's configuration (HOOK_LAYERS' values), whose lists of hooks the page then opens, as Codex's page
- * goes to that layer from Hook feedback.
+ * command), log }. Returns { open({ sessionId?, channel?, section?, source? }), dispose() }. With section 'hooks',
+ * `source` is a layer of Codex's configuration (one of HOOK_LAYERS' values) and the page opens that layer's lists of
+ * hooks, as Codex's page does from Hook feedback.
  */
 function createCodexSettings(deps) {
   const { vscode } = deps;
@@ -625,9 +625,9 @@ function createCodexSettings(deps) {
 
   return {
     VIEW_TYPE,
-    /* Opens the tab, or brings it to the front, for the Codex of conversation `sessionId` or of `channel`, on section
-       `want`, else on General: each Settings entry of Codex's page goes to its General section whatever the page
-       showed before, Hook feedback naming the section, and the layer, it goes to. */
+    /* Opens the tab, or brings it to the front, on section `want` (else General), for the Codex a conversation uses
+       (`sessionId`) or for a channel (`channel`). Codex's Settings entries all open its General section whatever was
+       shown before. */
     open({ sessionId = '', channel = '', section: want = '', source = '' } = {}) {
       target = { sessionId: typeof sessionId === 'string' ? sessionId : '', channel: typeof channel === 'string' ? channel : '' };
       section = SECTIONS.includes(want) ? want : 'general';

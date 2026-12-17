@@ -338,14 +338,10 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-pop-learn:hover {
   color: var(--vscode-foreground);
 }
-/* The approval mode's menu as Codex's permissions dropdown draws it: the theme's input surface at 90% over an 8px blur,
-   so that what it stands over, such as the plan bar's capsules, does not show through sharp, and a 16px radius; no
-   border, its edge two 0.5px rings of the foreground at 8% (Codex's ring-[0.5px] ring-border and its shadow-xl-spread)
-   over the extra large shadow, 8px down and 16px soft at 12% black, so that it stands off the page in a light or a
-   high contrast theme too; its question at 12px on 16px lines; the rows one under the other, each mode's name at 12px
-   over its description at 11px in the description colour, both wrapping onto more lines where the menu is narrow
-   rather than cut short; Full access, its description too, in the warm yellow Codex gives warnings, by the kind of
-   theme. */
+/* The approval mode's menu as Codex's permissions dropdown draws it. The 8px blur keeps what it covers, such as the
+   plan bar's capsules, from showing through sharp. Its edge is two 0.5px rings (Codex's ring-[0.5px] ring-border and
+   shadow-xl-spread) over an extra large shadow, so that the menu stands off the page in light and high contrast themes
+   too. Full access is in Codex's warning colour (below). */
 .cx-pop.cx-modes {
   border: 0;
   border-radius: 16px;
@@ -366,9 +362,8 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   gap: 5px;
   padding: 4px 8px;
 }
-/* Each mode's icon is Codex's drawing (codex-chrome.js MODE_MARKS), 18px and 11px in from the menu's edge, at three
-   quarters until its row is under the pointer or has the focus, as Codex's menu draws its icons; a greyed row's stays
-   so. */
+/* Each mode's icon (codex-chrome.js MODE_MARKS) sits 11px in from the menu's edge and is dimmed to 75% until its row is
+   hovered or focused, as Codex dims its menu icons. */
 .cx-pop.cx-modes .cx-pop-mark {
   flex: none;
   display: inline-flex;
@@ -383,8 +378,6 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-pop.cx-modes .cx-pop-item:hover:not(:disabled) .cx-pop-mark, .cx-pop.cx-modes .cx-pop-item:focus-visible .cx-pop-mark {
   opacity: 1;
 }
-/* The check of the mode in use is Codex's checkmark (codex-chrome.js TICK_MARK), 16px at the row's right end, at three
-   quarters until its row is under the pointer or has the focus, as Codex's menu draws it. */
 .cx-pop.cx-modes .cx-pop-tick {
   flex: none;
   display: inline-flex;
@@ -420,9 +413,7 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-pop.cx-modes .cx-pop-item.warn .cx-pop-desc {
   color: inherit;
 }
-/* Codex's warning colour is the theme's chart orange (VS Code's default for it the find match's colour on the minimap)
-   halfway to white in a dark theme and a high contrast dark one, and 52% of it over black in a light theme and a high
-   contrast light one. */
+/* Codex's warning colour is the theme's chart orange (VS Code's default for it is the minimap's find match colour). */
 body.vscode-dark .cx-pop.cx-modes .cx-pop-item.warn {
   color: color-mix(in srgb, var(--vscode-charts-orange, #d18616) 50%, white);
 }
@@ -435,9 +426,9 @@ body.vscode-high-contrast .cx-pop.cx-modes .cx-pop-item.warn {
 body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
   color: color-mix(in srgb, var(--vscode-charts-orange, #0f4a85) 52%, black);
 }
-/* The dialog before Full access that the menu's Full access opens on a conversation's page (codex-chrome.js
-   askFullAccess), in the Share feedback dialog's box (codex-composer.css) but modal, as Codex's: the dimmed layer takes
-   the clicks beside it, which answer no, and its box keeps its size, with no corner to drag. */
+/* The confirmation dialog that Full access opens on a conversation's page (codex-chrome.js askFullAccess). It uses the
+   Share feedback dialog's box (codex-composer.css), but like Codex's Full access dialog it is modal: a click on the
+   dimmed layer beside it answers no, and the box cannot be resized. */
 .cx-fb-cover.cx-fa-cover {
   pointer-events: auto;
 }
@@ -476,9 +467,8 @@ body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
   line-height: 18px;
   text-align: center;
 }
-/* In a light theme and a high contrast light one Codex's tooltip is the other way round (its tooltip colours there the
-   neutral solid ones): the theme's foreground for its ground, the dropdowns' colour for its words, their 90% for a
-   second line, and its 5% edge of those words. */
+/* In light and high contrast light themes Codex's tooltip is drawn in its neutral solid colours, which reverse the dark
+   tooltip's: the theme's foreground becomes the background. */
 body.vscode-light .cx-tip.cx-tip-codex, body.vscode-high-contrast-light .cx-tip.cx-tip-codex {
   border-color: color-mix(in oklab, var(--vscode-dropdown-background, var(--vscode-editor-background)) 5%, transparent);
   background: var(--vscode-foreground);
@@ -542,16 +532,15 @@ body.vscode-light .cx-tip.cx-tip-codex .cx-tip-sub, body.vscode-high-contrast-li
   font-size: 12px;
   line-height: 18px;
 }
-/* The key's badge is 25% of the tooltip's words, which a light theme turns round. */
+/* In those themes the shortcut key's badge is the tooltip's reversed text colour at 25%. */
 body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high-contrast-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip {
   background: color-mix(in srgb, currentColor 25%, transparent);
 }
 
-/* Work locally over the message box as Codex's rail draws it, whether it is the rail's only row or the one under the
-   goal bar (goal-bar.js): 5px in from the box's sides, its edges clear in every theme so that only its fill shows it,
-   its top corners round at 16px, and running on under the box by the box's 12px corners and the 1px it joins the box's
-   edge by, so that no notch of the page shows between the two. The room under its words grows by those 12px, so that
-   alone it shows 40px over the box with its words in the middle, 10px over them, as Codex's rail shows its one row. */
+/* Work locally over the message box, as Codex's rail draws it, both when it is the rail's only row and when it sits
+   under the goal bar (goal-bar.js). It runs 13px under the box, the box's 12px corner radius plus its 1px border, so
+   that no notch of the page shows between the two. Its bottom padding grows by the same 12px, so that on its own it
+   shows 40px above the box with its text centred, as Codex's rail shows a single row. */
 .cx-where {
   display: flex;
   margin: 0 5px -13px;
@@ -576,19 +565,18 @@ body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high
 .cx-where-btn:hover, .cx-where-btn[aria-expanded="true"] {
   background: var(--pill);
 }
-/* Work locally shows its icon alone where Codex's composer footer would be no wider than 300px, the width at which
-   Codex gives up the words of its smallest controls: on a page no wider than 348px, as Codex's footer is 48px narrower
-   than its page. Its hover and the name a screen reader gives it stay the same. */
+/* Work locally shows only its icon where Codex's composer footer would be no wider than 300px, the width at which Codex
+   hides the labels of its smallest controls. Codex's footer is 48px narrower than its page, so that is a page no wider
+   than 348px. */
 @media (max-width: 348px) {
   .cx-where-btn > span:not(.codicon) {
     display: none;
   }
 }
 
-/* The approval mode's button, where the Claude Code panel has its mode (chat.css .mode-pick), drawn as Codex's
-   permissions button is: 28px tall and round, 6px in from a 1px clear edge, its name in 12px words where Codex's footer
-   would show it and the row has room for it whole, else Codex's icon for the mode in its place (below), never both, so
-   30px wide as an icon; no fill but under the pointer. The select it stands for is not shown. */
+/* The approval mode's button, in the place of the Claude Code panel's mode picker (chat.css .mode-pick), drawn as
+   Codex's permissions button: a pill with a transparent 1px border and a fill only on hover. The select it stands for
+   is hidden. */
 .cx-mode {
   flex: 0 1 auto;
   min-width: 0;
@@ -607,7 +595,8 @@ body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high
   white-space: nowrap;
   cursor: pointer;
 }
-/* Codex's icon for the mode (codex-chrome.js modeButtonMark), 16px, shown only where the name gives way. */
+/* Codex's mode icon, drawn by codex-chrome.js modeButtonMark, shows only where the name is hidden (the 440px rule and
+   data-cx-icons, below). */
 .cx-mode .cx-mode-mark {
   flex: none;
   display: none;
@@ -648,10 +637,9 @@ body.cx-chrome #tools #planToggle, body.cx-chrome #tools #ideCtx {
   min-width: 28px;
   max-width: max-content;
 }
-/* Plan, IDE context and Goal as Codex's composer footer draws them, plain buttons rather than pills: 28px high and
-   round, a 1px clear edge and 8px in from it, Codex's 16px icon 4px before 12px words in the description colour, no
-   fill but under the pointer or the keys' focus, as the approval mode's beside them (.cx-mode). Showing its icon alone,
-   IDE context is 28px wide and Plan and Goal 34px, as Codex's. */
+/* Plan, IDE context and Goal as Codex's composer footer draws them: plain buttons styled like the approval mode's
+   button beside them (.cx-mode), with Codex's 16px icon before the label and a fill only on hover or keyboard focus.
+   With only its icon showing, IDE context is 28px wide and Plan and Goal 34px. */
 body.cx-chrome #tools :is(#planToggle, #ideCtx), body.cx-chrome #tools > .goal-chip {
   height: 28px;
   margin: 0;
@@ -672,8 +660,7 @@ body.cx-chrome #tools > .goal-chip:is(:hover, :has(> .goal-off:focus-visible)) {
 body.cx-chrome #tools #planToggle > .codicon, body.cx-chrome #tools #ideCtx > .codicon {
   flex: none;
 }
-/* The button's icon and the round × in one 16px cell (codex-chrome.js swapMark): the × in the icon's place while the
-   pointer or the keys' focus is on the button, as Codex's footer says that a click on it turns it off. */
+/* On hover or keyboard focus the round × replaces the icon of Plan, IDE context or Goal. */
 body.cx-chrome #tools .cx-swap {
   flex: none;
   display: inline-grid;
@@ -705,8 +692,8 @@ body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx {
   padding: 0;
   width: 28px;
 }
-/* Goal is one button, Clear goal, as Codex's: its × (chat.js setGoalMode) is stretched over the whole of it, its own
-   mark not drawn, so that a click anywhere on it leaves goal mode; the 1px rule before it stays. */
+/* Goal is a single Clear goal button, as in Codex: its clear control (chat.js setGoalMode) is stretched over the whole
+   chip with that control's own codicon hidden, so that a click anywhere on the chip leaves goal mode. */
 body.cx-chrome #tools > .goal-chip {
   flex: none;
   box-sizing: border-box;
@@ -728,9 +715,9 @@ body.cx-chrome #tools > .goal-chip > .goal-off > .codicon {
 body.cx-chrome #tools[data-cx-icons~="plan"] > .goal-chip > .goal-chip-text {
   display: none;
 }
-/* The message box's placeholder on one line cut with an ellipsis, as Codex's: the page's layer over the empty box
-   (codex-chrome.js paintHint), where the box's text starts, in the quiet ink; the box's own placeholder, which a
-   textarea cannot cut so, stays for the screen reader unseen. */
+/* The page draws the message box's placeholder as a layer over the empty box (codex-chrome.js paintHint), where the
+   box's text starts. A textarea cannot truncate its own placeholder, so that one is made transparent and kept for
+   screen readers. */
 body.cx-chrome .cx-input-hint {
   display: none;
 }
@@ -759,9 +746,7 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
   white-space: nowrap;
 }
 /* Where the row is no wider than 440px, the width at which Codex's composer footer shows only the icons of its
-   permissions and of its Plan, the approval mode and Plan (or Goal, in its place) show their icons alone, the approval
-   mode Codex's icon for it in place of its name; its hover and the name a screen reader gives it are the same at every
-   width. */
+   permissions and Plan buttons, the approval mode and Plan (or Goal, which takes Plan's place) show only their icons. */
 @container tools (max-width: 440px) {
   body.cx-chrome #tools .cx-mode .cx-mode-words {
     display: none;
@@ -776,14 +761,13 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
     display: none;
   }
 }
-/* IDE context shows its icon alone where the row is no wider than 325px, as Codex's composer footer writes its words
-   on a page 393px wide and not on one 346px wide; wider, its words are whole where they fit (below). */
+/* IDE context shows only its icon where the row is no wider than 325px: Codex's composer footer shows its label on a
+   page 393px wide but not on one 346px wide. In a wider row the label shows in full where it fits (below). */
 @container tools (max-width: 325px) {
   body.cx-chrome #tools #ideCtx > span:not(.codicon) {
     display: none;
   }
 }
-/* There, as where its words give way (data-cx-icons, below), IDE context is its icon alone in 28px, as Codex's. */
 @container tools (max-width: 325px) {
   body.cx-chrome #tools #ideCtx {
     justify-content: center;
@@ -813,12 +797,11 @@ body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-mark {
     min-width: 32px;
   }
 }
-/* In a row wider than the narrow box with no room for every part of it whole on one line (codex-chrome.js rowLayout,
-   which marks #tools data-cx-line), the information, Focus view and sound buttons go to a line of their own under it,
-   at its left end, and the context ring to that line's right end, the agent map's pill after it, as the official panel
-   puts its buttons, its meter and its pill on the line it adds under Codex's composer footer: the row keeps +, /, the
-   model's name, Codex's own buttons and the send button. The model's name is whole where the row has room for it
-   before Codex's own buttons' words take any, and is cut short only where none of those is left to give up. */
+/* When the composer is wider than 400px and the row does not fit on one line (codex-chrome.js rowLayout sets #tools
+   data-cx-line), the information, Focus view and sound buttons move to a second line at its left end, with the context
+   ring (#ring) and then the agent map's pill ("1 timer") at its right end. The official panel does the same with the
+   line it adds under Codex's composer footer. The model's name is cut short only after Codex's own buttons have given
+   up their labels. */
 body.cx-chrome #tools[data-cx-line] {
   flex-wrap: wrap;
 }
@@ -842,8 +825,9 @@ body.cx-chrome #tools[data-cx-line] .model-pill {
   flex: 9999 1 40px;
   max-width: max-content;
 }
-/* In the narrow box IDE context goes on the model's line after its name, where the Claude Code panel puts its
-   selection's chip (chat.css), after the context ring where that has gone up too (composer-fit.js). */
+/* In the narrow box IDE context moves to the model's own line above the buttons, after the model's name, where the
+   Claude Code panel puts its selection chip (chat.css). When the context ring has moved up there too (composer-fit.js),
+   IDE context comes after it. */
 @container composer (max-width: 400px) {
   body.cx-chrome #tools #ideCtx {
     order: -2;
@@ -904,8 +888,8 @@ body[data-agent="Codex"] #tools .model-pill #model .model-effort {
 body[data-agent="Codex"] #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort {
   color: inherit;
 }
-/* The share of the window in use after the context ring (codex-chrome.js paintRingShare), as the official panel's meter
-   writes it beside its ring: 12px words 4px after the ring, the button as wide as both with 6px either side. */
+/* The share of the context window in use, after the context ring (codex-chrome.js paintRingShare), as the official
+   panel's meter writes it beside its ring. */
 body.cx-chrome #ring:has(> .cx-ring-share) {
   width: auto;
   gap: 4px;
@@ -1677,14 +1661,14 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
 body.cx-chrome #tools #historyBtn {
   display: none;
 }
-/* The agent map's pill ("goal paused", "1 timer") stays in a wider box's row after the context ring where every part of
-   the row fits whole with it, as the official panel keeps it after its meter in Codex's composer footer, and goes with the ring
-   to the line under the row where they do not (data-cx-line, above). In the narrow box, where the model's name has a
-   line of its own over the buttons, it goes up to the right end of that line where the line has room left for it whole
-   once what goes up there has gone (composer-fit.js marks #tools data-map-up), so that the row keeps two lines, as
-   Codex's composer footer keeps its pill on a line with its other parts; after IDE context, and after the context ring
-   where that has gone up too. Where the model's line has no room for it, it goes on a line of its own under the
-   buttons, at its right end, so that the buttons' line keeps the room it has without the pill. */
+/* The agent map's pill ("goal paused", "1 timer") follows the context ring. In a wider box it stays in the row while
+   every part fits, as the official panel keeps it after its meter in Codex's composer footer, and moves with the ring
+   to the line under the row when they do not (data-cx-line, above). In the narrow box, where the model's name has its
+   own line above the buttons, the pill moves up to the right end of that line if there is room for it there
+   (composer-fit.js sets #tools data-map-up). It then comes after IDE context, and after the context ring if that has
+   moved up too, and the composer keeps two lines, as Codex's footer keeps its pill on a line with its other parts.
+   Where there is no room, the pill takes a line of its own under the buttons, at the right end, so the buttons keep the
+   width they would have without it. */
 @container composer (max-width: 400px) {
   body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo)) {
     position: relative;
@@ -1774,11 +1758,10 @@ body[data-agent="Codex"] #log {
 body[data-agent="Codex"] #pinned {
   right: calc(var(--cx-rail-room) + var(--sb, 0px));
 }
-/* The checks and icons of the menus other than the approval mode's, as Codex draws them (codex-chrome.js): Work in's
-   Local row has Codex's laptop and its large check (LOCAL_MARK, TICK_MARK), 16px, at three quarters until the row is
-   under the pointer or has the focus, as Codex's menu items draw their icons; the check of the effort in use in
-   Reasoning's list is Codex's medium one (REASONING_TICK), 16px and as bright as the row's words, as Codex's slash menu
-   draws a submenu row's check. */
+/* Icons and checks in the Work in and Reasoning menus, drawn as in Codex (codex-chrome.js). Work in's Local row has
+   Codex's laptop and large checkmark (LOCAL_MARK, TICK_MARK), dimmed to 75% until the row is hovered or focused, as
+   Codex dims its menu icons. In Reasoning's list the effort in use is marked with Codex's medium checkmark
+   (REASONING_TICK) at full strength, which is how Codex's slash menu marks a submenu row. */
 .cx-pop.cx-where-pop .cx-pop-mark, .cx-pop.cx-where-pop .cx-pop-tick, .cx-pop.cx-reasoning .cx-pop-tick {
   flex: none;
   display: inline-flex;
@@ -1798,10 +1781,10 @@ body[data-agent="Codex"] #pinned {
 .cx-pop.cx-where-pop .cx-pop-item:focus-visible .cx-pop-mark, .cx-pop.cx-where-pop .cx-pop-item:focus-visible .cx-pop-tick {
   opacity: 1;
 }
-/* Reasoning's icon as Codex's slash menu draws it, Codex's brain (codex-chrome.js BRAIN_MARK) in a place of 16px: before
-   each row of Reasoning's list, in the colour of the row's words with no shade of its own, as Codex's menu rows draw
-   their leading icons; and before the slash menu's Reasoning row, in the colour that menu gives the icons of its other
-   rows, the lit row's own once it is lit (chat.css .menu-item .codicon). */
+/* Reasoning's icon is Codex's brain (codex-chrome.js BRAIN_MARK) in a 16px box. Before each row of Reasoning's list it
+   takes the row's text colour, as Codex's menu rows do with their leading icons; before the slash menu's Reasoning row
+   it takes the colour that menu gives its other icons, including the highlighted row's (chat.css .menu-item
+   .codicon). */
 .cx-pop.cx-reasoning .cx-pop-mark, #menu .menu-item.slash .cx-slash-mark {
   flex: none;
   display: inline-flex;
