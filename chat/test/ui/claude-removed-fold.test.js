@@ -166,6 +166,7 @@ function standIn(width) {
     }
   }
   doc.createElement = (tag) => new El(tag);
+  doc.createElementNS = (ns, tag) => new El(tag);
   doc.createTextNode = text;
   doc.body = new El('body');
   const win = { document: doc, innerWidth: 800, innerHeight: 900, navigator: { userAgent: 'Linux' },
@@ -213,7 +214,7 @@ test('the row in place of removed lines is a button saying how many, which shows
   const btn = fold.children[0];
   assert.deepEqual([btn.tagName, btn.type, btn.textContent], ['BUTTON', 'button', '12 more removed lines']);
   assert.equal(btn.getAttribute('aria-label'), 'Show 12 more removed lines');
-  assert.equal(btn.children[0].className, 'codicon codicon-chevron-down');
+  assert.equal(btn.children[0].getAttribute('class'), 'diff-fold-caret', "the new look's caret after its words (claude-fold-caret.test.js)");
   assert.deepEqual(r.words(), ['11 more lines']);
   btn.fire('click');
   assert.equal(r.shown.at(-1), '-'.repeat(14) + '+'.repeat(14));

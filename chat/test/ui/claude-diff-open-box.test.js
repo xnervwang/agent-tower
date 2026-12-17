@@ -87,6 +87,7 @@ function page(width = 265) {
     return e;
   };
   doc.createElement = (tag) => new El(tag);
+  doc.createElementNS = (ns, tag) => new El(tag);
   doc.createTextNode = (v) => new Text(v);
   doc.body = new El('body');
   const win = { document: doc, innerWidth: 346, innerHeight: 900, navigator: { userAgent: 'Linux' },
