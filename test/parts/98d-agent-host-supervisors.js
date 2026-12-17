@@ -165,6 +165,33 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await h.host.close({});
   }
 
+  /* ── All, kept by the host, takes in a conversation a window shows that the host does not run: a tab VS Code put back ── */
+  {
+    const base = tmp('host-sup-all');
+    const shared = tmp('shared-sup-all');
+    const h = await hostWith(base, shared);
+    const S = (await h.api.create(base, {})).id, C = (await h.api.create(base, {})).id, D = (await h.api.create(base, {})).id;
+    const kS = `${sid}:${S}`, kC = `${sid}:${C}`, kD = `${sid}:${D}`;
+    /* D is listed, but the host no longer runs it, as after the host that ran it stopped. */
+    h.host.records.delete(`opencode:${D}`);
+    const link = remote.connectWindow({ dirs: h.d, version: 't', reconnectMs: 100 });
+    await link.module('modules.run', { on: true });
+    await until(() => h.mods.supervisors.service());
+    const svc = h.mods.supervisors.service();
+    await link.module('supervisors.panel', { op: 'tick', args: [kS, kC, true] });
+    await link.module('supervisors.panel', { op: 'setSwitch', args: [kS, 'all', true] });
+    const managed = () => (svc.state().table[kS] || { manages: [] }).manages;
+    await until(() => (svc.state().table[kS] || {}).all === true);
+    await wait(600);
+    eq(managed().includes(kD), false, 'All leaves out a conversation the host does not run while no window shows it');
+    const windowEntries = require(path.join(root, 'chat', 'src', 'shared', 'window-entries.js'));
+    const { ownDomain } = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
+    windowEntries.publisher(svc.dir, () => ({ name: 'Other window', folders: [base], sessions: [kD] }), { pid: process.ppid, domain: ownDomain() })();
+    eq(await until(() => managed().includes(kD), 8000), true, "once a window's entry lists it as shown there, All takes it in, as that window's own table would");
+    link.dispose();
+    await h.host.close({});
+  }
+
   /* ── A window and the host, one carrying the requests out at a time ── */
   {
     const base = tmp('host-switch');

@@ -227,11 +227,20 @@ function createHostSupervisors(api, deps) {
     return rows.map((r) => (r && marked.has(sessionStore.storeKey(r.sourceId, r.sessionId)) ? Object.assign({}, r, { archived: true }) : r));
   };
 
+  /* Open while a window shows it, as that window's own table has it (src/supervisors/window.js `here`), the windows'
+     entries beside the table listing what each shows: a tab VS Code put back after a reload is shown before its page is
+     built and before the host runs its conversation again, and All takes it in like any other a window shows. */
+  const shownOn = (rows) => {
+    const shown = new Set(entries().flatMap((e) => (Array.isArray(e.sessions) ? e.sessions : [])));
+    if (!shown.size || !Array.isArray(rows)) return rows;
+    return rows.map((r) => (r && r.open !== true && shown.has(r.key) ? Object.assign({}, r, { open: true }) : r));
+  };
+
   function make() {
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
     return service.create({
       dir, pid: process.pid, now: deps.now, log: say,
-      sessions: () => archivedOn(ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId))),
+      sessions: () => shownOn(archivedOn(ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId)))),
       actsFor: (k) => running && ours(k),
       lastTyped: (k) => typedLast.of(hostKey(k)),
       latestOf: (k, before) => typedLast.latest(hostKey(k), before),
