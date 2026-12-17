@@ -655,13 +655,16 @@ const ENDED = Object.freeze({ completed: 'finished', failed: 'failed', killed: '
  * The text of the notice the program gives the model when a background task ends, as its transcript writes it, from
  * the task_notification system message: the task, its status and its summary. A subagent's summary is `Agent "<title>"
  * finished` as the transcript has it, the message's own summary being its report or a note that the report came as a
- * message; the report itself, when the summary is one (summary_is_report), follows as the transcript's <result>.
+ * message; the report itself, when the summary is one (summary_is_report), follows as the transcript's <result>. With
+ * `waiting`, the subagent handed back while a command of its own still runs: `Agent "<title>" is waiting on its own
+ * background work`, as the transcript has it then.
  */
-function noticeText(msg, task) {
+function noticeText(msg, task, waiting = false) {
   const status = String(msg.status || 'completed');
   const agent = (task && task.type === 'local_agent') || !!msg.handback || msg.summary_is_report === true;
   const title = String(msg.description || (task && task.title) || '').replace(/\s+/g, ' ').trim();
-  const summary = agent && title ? `Agent "${title}" ${ENDED[status] || status}` : String(msg.summary || '').trim();
+  const end = waiting && status === 'completed' ? 'is waiting on its own background work' : ENDED[status] || status;
+  const summary = agent && title ? `Agent "${title}" ${end}` : String(msg.summary || '').trim();
   const lines = ['<task-notification>', `<task-id>${msg.task_id}</task-id>`];
   if (msg.tool_use_id) lines.push(`<tool-use-id>${msg.tool_use_id}</tool-use-id>`);
   lines.push(`<status>${status}</status>`);
@@ -670,6 +673,18 @@ function noticeText(msg, task) {
   if (report) lines.push(`<result>${report}</result>`);
   lines.push('</task-notification>');
   return lines.join('\n');
+}
+
+/*
+ * The line of the end of a subagent the turn waited for, which finished: the notice of its task as noticeText() writes
+ * one (`Agent "<title>" finished`), as a userMessage nobody typed, which a chat page draws as the line of a task's end.
+ * Claude Code's panel draws that line for each subagent that ends, the subagents it runs being in the background, and
+ * the program tells the model of such an end in a notice; of one the turn waited for, it tells the model in the call's
+ * result only, so the line comes from here. `taskId` is the subagent's task, or '' when it is not known.
+ */
+function agentEndNotice(toolId, taskId, title, at) {
+  const text = noticeText({ task_id: taskId || toolId, tool_use_id: toolId, status: 'completed' }, { type: 'local_agent', title: String(title || '') });
+  return { type: 'userMessage', text, at, synthetic: true, origin: 'task-notification' };
 }
 
 /* A prompt's first line with its spaces as one, as background.js labels a scheduled prompt. */
@@ -1006,10 +1021,18 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* The notices of background tasks that ended, not yet taken up by the program: { ev, during, runId }, `during` the
      turn that ran when it came ('' for none). */
   let notices = [];
-  /* Tasks by id, from task_started: { title, type }, for the notice of their end and the report of a subagent. */
+  /* Tasks by id, from task_started: { title, type, background, owned }, for the notice of their end and the report of a
+     subagent; `owned` when a subagent started it (the program's owned_by_subagent). */
   const tasks = new Map();
   /* The call that started each task, by the task's id (a subagent's id is its task's), for what a subagent says. */
   const taskCalls = new Map();
+  /* The tool calls a subagent made (its messages carry parent_tool_use_id): a task one of them started is the
+     subagent's, also with a program that does not say owned_by_subagent. */
+  const subagentCalls = new Set();
+  /* Whether the task of task_notification `msg` is a subagent's own: the program tells that subagent of its end, and
+     Claude Code's panel draws no line of it in the conversation. */
+  const ownedBySubagent = (msg) => msg.owned_by_subagent === true || (typeof msg.parent_task_id === 'string' && !!msg.parent_task_id)
+    || !!(tasks.get(msg.task_id) || {}).owned || subagentCalls.has(typeof msg.tool_use_id === 'string' ? msg.tool_use_id : '');
   /* The uuids of the replayed messages nobody typed that were given, so that one replayed twice is given once. */
   const heard = new Set();
   /* The prompts the conversation scheduled, latest last: { kind 'cron' | 'wake', prompt, label }. */
@@ -1262,6 +1285,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         work.call(b.id, b.name, input);
         toolNames.set(String(b.id), String(b.name));
         if (toolNames.size > 500) toolNames.delete(toolNames.keys().next().value);
+        if (msg.parent_tool_use_id) { subagentCalls.add(String(b.id)); if (subagentCalls.size > 500) subagentCalls.delete(subagentCalls.values().next().value); }
         if (AGENT_TOOLS.has(b.name)) {
           const title = String(input.description || input.subagent_type || 'Subagent');
           subagents.set(b.id, { title });
@@ -1305,6 +1329,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         const taskId = (/<task-id>([^<]+)<\/task-id>/.exec(text) || [])[1] || '';
         const run = typeof origin.runId === 'string' ? origin.runId : '';
         if (taskId && told.has(taskId)) return;
+        /* The notice of a subagent's own task is the subagent's, not the conversation's. */
+        if (msg.parent_tool_use_id || ownedBySubagent({ task_id: taskId, tool_use_id: (/<tool-use-id>([^<]+)<\/tool-use-id>/.exec(text) || [])[1] })) return;
         notices = notices.filter((n) => !((taskId && n.taskId === taskId) || (run && n.runId === run)));
         tell(taskId);
         begin(out, at, true, 'task-notification');
@@ -1388,6 +1414,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
           if (report) done.summary = report;
           out.push(done);
           forget(id, status, done);
+          /* One that finished, as the program's account of the call says (status 'completed'): the line of its end in
+             the conversation (agentEndNotice()), once. */
+          if (status === 'done' && !!meta && meta.status === 'completed') {
+            const task = meta && typeof meta.agentId === 'string' && meta.agentId ? meta.agentId : ([...taskCalls].find(([, call]) => call === id) || [''])[0];
+            if (!task || !told.has(task)) out.push(agentEndNotice(id, task, done.title, at));
+            tell(task);
+          }
         }
       } else out.push(wrap(msg, ev));
       take(work.result(id, { meta, text: ev.content, isError: ev.isError }), out);
@@ -1472,11 +1505,12 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
 
   /* A task_notification of a task that ran in the background (or one not seen starting): the program tells the model
-     of its end, and a notice waits for it to do so. */
+     of its end, and a notice waits for it to do so. None for a subagent's own task (ownedBySubagent()). */
   const noteEnd = (msg, at) => {
     const task = tasks.get(msg.task_id);
     const toolId = typeof msg.tool_use_id === 'string' ? msg.tool_use_id : '';
     if (task && !task.background && !work.isBackground(toolId)) return;
+    if (ownedBySubagent(msg)) return;
     const ev = { type: 'userMessage', text: noticeText(msg, task), at, synthetic: true, origin: 'task-notification' };
     notices.push({ ev, during: turn ? turn.id : '', runId: typeof msg.run_id === 'string' ? msg.run_id : '', taskId: String(msg.task_id || '') });
     if (notices.length > 100) notices.shift();
@@ -1543,7 +1577,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         && typeof msg.tool_use_id === 'string' && msg.tool_use_id) out.push({ type: 'foreground', toolId: msg.tool_use_id, at });
       if (s === 'task_started' && typeof msg.task_id === 'string') {
         const was = tasks.get(msg.task_id) || {};
-        tasks.set(msg.task_id, { title: String(msg.description || was.title || ''), type: String(msg.task_type || was.type || ''), background: msg.is_backgrounded === true || !!was.background });
+        tasks.set(msg.task_id, { title: String(msg.description || was.title || ''), type: String(msg.task_type || was.type || ''), background: msg.is_backgrounded === true || !!was.background,
+          owned: msg.owned_by_subagent === true || (typeof msg.parent_task_id === 'string' && !!msg.parent_task_id) || !!was.owned });
         if (tasks.size > 200) tasks.delete(tasks.keys().next().value);
         if (typeof msg.tool_use_id === 'string' && msg.tool_use_id) { taskCalls.set(msg.task_id, msg.tool_use_id); if (taskCalls.size > 200) taskCalls.delete(taskCalls.keys().next().value); }
       }
@@ -1552,6 +1587,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       /* A subagent that handed back its report: the report, not the note that it came as a message, is its summary. */
       const report = s === 'task_notification' && msg.handback_report && typeof msg.handback_report.text === 'string' ? msg.handback_report.text : '';
       take(work.system(msg), out, report);
+      /* A background subagent that handed back while a command of its own still runs has not finished: its notice says
+         that it waits on that work, as the program's transcript words it. */
+      const last = s === 'task_notification' ? notices[notices.length - 1] : null;
+      if (last && last.taskId === String(msg.task_id || '') && work.parked(msg.tool_use_id)) last.ev.text = noticeText(msg, tasks.get(msg.task_id), true);
     } else if (s === 'peer_message_hold') {
       /* A message from another session the program holds for the user's review: an event for its card, and the line
          Claude Code's panel shows. */
@@ -1721,6 +1760,6 @@ function commandsOf(list) {
     });
 }
 
-module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
+module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, agentEndNotice, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
   thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason };
