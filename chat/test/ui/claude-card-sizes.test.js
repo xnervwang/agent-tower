@@ -333,5 +333,5 @@ test("the card keeps 8px at its sides on a page under 400px wide and 12px on a w
   const open = declOf(`${TABS}.docked:not(.q-folded)`);
   assert.equal(open['padding-top'], '10px', '10px above while it is not folded');
   assert.equal(open['padding-bottom'], '10px');
-  assert.equal(narrow['padding-top'], undefined, 'folded, it keeps the height it had');
+  assert.equal(narrow['padding-top'], undefined, 'folded, its 4px above and below are claude-folded-ask.css\'s');
 });
