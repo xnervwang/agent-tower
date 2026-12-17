@@ -69,7 +69,7 @@ test('squeezed, the pill is its diagram mark, its dot and its count, 3px apart, 
   const mark = rule(`body[data-agent="Claude Code"] ${SQUEEZED} > #background > summary > .bg-mark`);
   assert.match(mark, /display: block;[\s\S]*width: 16px;[\s\S]*height: 16px;[\s\S]*margin-left: 3px;[\s\S]*background: currentColor;/);
   assert.match(rule(`body[data-agent="Claude Code"] ${SQUEEZED} > #background [data-pill-rest]`), /display: none;/);
-  assert.match(CSS, /#tools\[data-lowered~="agents-up"\] > #background \{\n\s*order: 3;/, 'up after the model\'s name, with the readings');
+  assert.match(CSS, /#tools:is\(\[data-lowered~="agents-up"\], \[data-lowered~="pills"\]\) > #background \{\n\s*order: 3;/, 'up after the model\'s name, with the readings, by the agents-up or the pills step');
 });
 
 test("this conversation's row says Main agent, the model and the context on one line, cut short at its edge", () => {
@@ -86,8 +86,8 @@ test("a row's time is on its title's line, level with it, and a subagent's token
 });
 
 test("lifted on the narrow box's lines, the pill comes right after the model's name", () => {
-  assert.match(CSS, /#tools\[data-lowered~="agents-up"\]\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent="Claude Code"\] #tools\[data-lowered~="agents-up"\]\[data-lowered~="menu"\] :is\(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn\) \{\n\s*order: 4;/);
-  assert.match(CSS, /#tools\[data-lowered~="agents-up"\] \.ctx-pill \{\n\s*order: 5;/);
+  assert.match(CSS, /#tools:is\(\[data-lowered~="agents-up"\], \[data-lowered~="pills"\]\)\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent="Claude Code"\] #tools:is\(\[data-lowered~="agents-up"\], \[data-lowered~="pills"\]\)\[data-lowered~="menu"\] :is\(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn\),\n\s*body\[data-agent="Claude Code"\] #tools:is\(\[data-lowered~="agents-up"\], \[data-lowered~="pills"\]\) > #subBtn \{\n\s*order: 4;/);
+  assert.match(CSS, /#tools:is\(\[data-lowered~="agents-up"\], \[data-lowered~="pills"\]\) \.ctx-pill \{\n\s*order: 5;/);
 });
 
 test("a subagent that handed back its report while a command of its own runs says Waiting on its row", () => {

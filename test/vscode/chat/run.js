@@ -5060,6 +5060,10 @@ async function main() {
        with its state, its report, its prompt shut and its tool calls after a dot, and the pill on a narrow page lifted
        or squeezed, on the stand-in claude program (lib/claude-map-look.js). */
     if (!real && step('claude-map-look')) await require('./lib/claude-map-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The row under a Claude Code page's message box with background work, narrowed: the agent map's pill up after the
+       model's name and the subagent button up with it, nothing past the row's edge, on the stand-in claude program
+       (lib/claude-row-pills.js). */
+    if (!real && step('claude-row-pills')) await require('./lib/claude-row-pills').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

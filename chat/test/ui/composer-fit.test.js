@@ -234,7 +234,7 @@ test('each step is picked from the row as it reads after the steps before it, an
   const m = { off: true, modeCut: 0, modeShown: 0, font: 13, warm: false, readings: 0, room: 0, roomNoWord: 0, wordCut: false };
   assert.deepEqual(F.lower((steps) => { seen.push(steps.join(' ')); return m; }), ['menu']);
   assert.deepEqual(seen, ['', 'menu'], 'each look has the steps taken before it, and menu picked again ends it');
-  assert.deepEqual(F.STEPS, ['countdown', 'readings', 'word', 'menu', 'agents-up', 'agents']);
+  assert.deepEqual(F.STEPS, ['countdown', 'readings', 'word', 'menu', 'agents-up', 'agents', 'pills']);
   const base = { off: false, modeCut: 20, modeShown: 40, font: 13, warm: false, readings: 28, room: 0, roomNoWord: 0, wordCut: false };
   assert.equal(F.next({ ...base, warm: true }, []), 'countdown', 'the warm minutes first');
   assert.equal(F.next({ ...base, room: 28 }, []), 'readings', 'the ring where the model\'s line has room for it');

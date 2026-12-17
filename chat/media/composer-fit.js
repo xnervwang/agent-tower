@@ -15,13 +15,21 @@
  *   menu       the / button goes up too, the information, history, Focus view, sound and sub-agent buttons with it
  *   agents-up  on a Claude Code page, the agent map's pill goes up after the model's name, its words whole
  *   agents     on a Claude Code page, the agent map's pill says its count alone after its diagram mark
+ *   pills      on a Claude Code page, the agent map's pill goes up after the model's name where the model's line has
+ *              room for the pill though not for 8em
  *
  * After each step the row is read again and the next step is picked from what it reads then, as the panel does: the
  * agent map's pill goes up first, wherever the model's line has room for 8em, or gives up the words after its count
  * where it is itself wider than that room; then, while
- * the send button is off its line or the mode's words are cut, the cache's minutes go first; then the ring and the
- * watch where the model's line has room for them, or the pill's last word where leaving it out would make that room;
- * the ring and the watch go up even so where the mode would lose too much of its words. Where none of that applies,
+ * the send button is off its line or the mode's words are cut, the cache's minutes go first; then the agent map's pill,
+ * still on the buttons' line, where it takes no less room than the mode lacks and the ring and the watch take less:
+ * up where the model's line has room for it, or without the words after its count where that alone makes the room;
+ * then the ring and the
+ * watch where the model's line has room for them, or the pill's last word where leaving it out would make that room
+ * (not while the agent map's pill is on the buttons' line); else the agent map's pill gives up the words after its
+ * count, or goes up where the model's line has room for it and the mode would not lose too much of its words with it
+ * there; the ring and the watch, or the agent map's pill, go up even so where the mode would lose too much of its
+ * words. Where none of that applies,
  * the / button and its neighbours go up while the send button is off its line or the mode is cut by more than it
  * shows, and else the pill's last word goes where the pill is cut. What has no room on the model's line goes on a line
  * over it (chat.css draws the lines from the bottom). It stops at the first pick already taken.
@@ -46,7 +54,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ComposerFit = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  const STEPS = Object.freeze(['countdown', 'readings', 'word', 'menu', 'agents-up', 'agents']);
+  const STEPS = Object.freeze(['countdown', 'readings', 'word', 'menu', 'agents-up', 'agents', 'pills']);
 
   /*
    * The step to take next in the row `m`, as look() reads it, with `taken` taken; null where there is none, or where
@@ -56,7 +64,8 @@
    * room the ring and the watch take on the buttons' line; `room` what the model's line has left, the pill's width
    * over 7em counted as room, and `roomNoWord` that with the pill's last word left out; `wordCut` while the pill's
    * words are cut short; on a Claude Code page, `agents` the room the agent map's pill takes on the buttons' line (0
-   * once it went up), `em8` 8em of its words' size, and `rest` while it still says words after its count.
+   * once it went up), `em8` 8em of its words' size, `rest` while it still says words after its count, and `restWidth`
+   * the room those words take.
    */
   function next(m, taken) {
     const has = (s) => taken.includes(s);
@@ -66,17 +75,22 @@
     }
     const cut = m.off ? Infinity : m.modeCut;
     const fits = (w) => w > 0 && w <= m.room;
-    /* The mode loses too much of its words to stay as it is: (cut + font size) x 3 > shown - font size. */
-    const losesMuch = () => m.off || (m.modeCut > 0 && (m.modeCut + m.font) * 3 > m.modeShown - m.font);
+    /* The mode loses too much of its words to stay as it is, once `w` more pixels are its: (cut - w + font size) x 3 >
+       shown + w - font size. */
+    const losesMuch = (w = 0) => m.off || (m.modeCut > w && (m.modeCut - w + m.font) * 3 > m.modeShown + w - m.font);
     let pick = null;
     if (cut > 0) {
       const readings = has('readings') ? 0 : m.readings;
+      /* The agent map's pill while it is on the buttons' line, and the room the words after its count take there. */
+      const pill = m.agents > 0 ? m.agents : 0;
+      const rest = pill > 0 && m.rest ? m.restWidth || 0 : 0;
       if (!has('countdown') && m.warm) pick = 'countdown';
-      else if (readings > 0) {
-        if (fits(readings)) pick = 'readings';
-        else if (readings >= cut && !has('word') && fits(Math.max(1, readings + m.room - m.roomNoWord))) pick = 'word';
-        else if (losesMuch()) pick = 'readings';
-      }
+      else if (pill > 0 && readings < cut && pill >= cut && fits(pill - rest)) pick = m.rest ? 'agents' : 'pills';
+      else if (readings > 0 && fits(readings)) pick = 'readings';
+      else if (pill === 0 && readings > 0 && readings >= cut && !has('word') && fits(Math.max(1, readings + m.room - m.roomNoWord))) pick = 'word';
+      else if (pill > 0 && m.rest) pick = readings > 0 && losesMuch(rest) && !fits(pill - rest) ? 'readings' : 'agents';
+      else if (pill > 0 && fits(pill) && !losesMuch(pill)) pick = 'pills';
+      else if (losesMuch()) pick = readings > 0 ? 'readings' : pill > 0 ? 'pills' : null;
     }
     if (!pick) pick = (m.off || m.modeCut > m.modeShown) && !has('menu') ? 'menu' : m.wordCut && !has('word') ? 'word' : null;
     return pick && !has(pick) ? pick : null;
@@ -264,10 +278,13 @@
     /* The agent map's pill of a Claude Code page, on the buttons' line until it goes up. */
     const bg = document.body.dataset.agent === 'Claude Code' ? document.getElementById('background') : null;
     const pillShown = !!bg && shown(bg) && !bg.classList.contains('solo');
-    const agents = pillShown && !steps.includes('agents-up') ? takes(bg) : 0;
+    const agents = pillShown && !steps.includes('agents-up') && !steps.includes('pills') ? takes(bg) : 0;
     const em8 = pillShown ? 8 * px(getComputedStyle(bg).fontSize) : 0;
-    const rest = pillShown && !steps.includes('agents') && [...bg.querySelectorAll(':scope > summary [data-pill-rest]')].some((e) => !!e.textContent);
-    return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, wordCut: shown(word) && overflow(label) > 0, agents, em8, rest };
+    const restWords = pillShown ? [...bg.querySelectorAll(':scope > summary [data-pill-rest]')].filter((e) => !!e.textContent) : [];
+    const rest = !steps.includes('agents') && restWords.length > 0;
+    /* What the words after the count take, as the panel counts its pill's: their width and margins and 2px. */
+    const restWidth = rest ? restWords.reduce((n, e) => { const c = getComputedStyle(e); return n + e.getBoundingClientRect().width + px(c.marginLeft) + px(c.marginRight) + 2; }, 0) : 0;
+    return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, wordCut: shown(word) && overflow(label) > 0, agents, em8, rest, restWidth };
   }
 
   let queued = false;

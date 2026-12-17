@@ -6,20 +6,23 @@
    (composer-fit.js wide, #tools data-fit="1" data-squeeze~="agents"), or on the narrow box's lines with the 'agents'
    step (data-lowered~="agents"), as the Claude Code panel's new look draws it then: a 16px diagram mark 3px in from
    its left, its dot and its count 3px apart, none of the words after the count, 7px of room at its right. Elsewhere
-   the mark is not drawn. With the 'agents-up' step the pill goes up after the model's name, as the readings do. */
+   the mark is not drawn. With the 'agents-up' step, or the 'pills' step where the model's line has room for the pill
+   though not for 8em, the pill goes up after the model's name, as the readings do, and the button that shows one
+   subagent's messages goes up with it, after it, as the panel's footer takes that button up with its pill. */
 body[data-agent="Claude Code"] #background > summary > .bg-mark {
   display: none;
 }
 @container composer (max-width: 400px) or style(--fit-lines: 1) {
-  body[data-agent="Claude Code"] #tools[data-lowered~="agents-up"] > #background {
+  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"]) > #background {
     order: 3;
   }
   /* Right after the model's name: what else went up (chat.css) comes after it. */
-  body[data-agent="Claude Code"] #tools[data-lowered~="agents-up"][data-lowered~="readings"] :is(#ring, .cl-cache),
-  body[data-agent="Claude Code"] #tools[data-lowered~="agents-up"][data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn) {
+  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])[data-lowered~="readings"] :is(#ring, .cl-cache),
+  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn),
+  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"]) > #subBtn {
     order: 4;
   }
-  body[data-agent="Claude Code"] #tools[data-lowered~="agents-up"] .ctx-pill {
+  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"]) .ctx-pill {
     order: 5;
   }
 }
