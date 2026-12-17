@@ -266,7 +266,7 @@ function initialState() {
     others: {},
     meter: null,
     achieved: null,
-    /* The program quit while the latest turn ran (exitOf): { at, turn, by, details, failed?, output? }, until the next message. */
+    /* The program quit while the latest turn ran (exitOf): { at, turn, by, details, open?, end?, failed?, output? }, until the next message. */
     exited: null,
   };
 }
@@ -862,35 +862,63 @@ function outputWords(output) {
   const lines = String(output || '').split('\n');
   return lines.slice(String(output || '').length >= ERRORS_CUT ? 1 : 0).filter((l) => /\p{L}/u.test(l) && !LOG_HEAD.test(l)).join('\n').trim();
 }
-/* An error output as the panel shows it under an ordinary error (its page's XA()): without the log lines, each with the
-   stack lines under it, those of ERROR and WARN put back at the end; without lines of ==== only; a line beginning
-   "panic" first; an output that lost its start without the part line before its first log line; the indent its lines
-   share taken off. */
+/* An error output as the panel shows it (its page's XA(), and for an output of one line its eQe()): { text, lostStart }.
+   A line alone is that line. Otherwise the output without the log lines, each with the stack lines under it, those of
+   ERROR and WARN put back at the end; without lines of ==== only; a line beginning "panic" first; an output that lost
+   its start without the part line before its first log line. An output with no letter outside its log lines is shown
+   whole. `lostStart`: the output lost its start and what is shown still begins with the cut line. */
 const LOG_LINES = /^\d{4}-\S+Z \[[A-Z]+\] .*(?:\n +at .*)*\n?/gm;
 const LOST_START = /^(?!\d{4}-\S+Z \[).*(?:\n +at .*)*\n(?=\d{4}-\S+Z \[)/;
 const LOUD_LOG = /^\S+ \[(?:ERROR|WARN)\]/;
 const RULES = /^={4,}$\n?/gm;
 const PANIC = /^panic\b.*$\n?/m;
-function shownOutput(output) {
-  const all = String(output || '').replace(/\r\n/g, '\n');
-  const whole = String(output || '').length >= ERRORS_CUT ? all.replace(LOST_START, '') : all;
+function panelOutput(output) {
+  const raw = String(output || '');
+  const cut = raw.length >= ERRORS_CUT;
+  const all = raw.replace(/\r\n/g, '\n');
+  if (!cut && !all.trim().includes('\n')) return { text: raw.trim(), lostStart: false };
+  const whole = cut ? all.replace(LOST_START, '') : all;
   const rest = whole.replace(LOG_LINES, '').trimEnd();
-  let shown = all.trimEnd();
-  if (/\p{L}/u.test(rest)) {
-    const loud = (whole.match(LOG_LINES) || []).filter((l) => LOUD_LOG.test(l)).join('');
-    const panic = PANIC.exec(rest);
-    const body = rest.replace(RULES, '');
-    shown = `${(panic ? `${panic[0].trimEnd()}\n${body.replace(PANIC, '')}` : body).trimEnd()}\n${loud}`.trimEnd();
-  }
-  const lines = shown.replace(/^\n+/, '').split('\n');
+  if (!/\p{L}/u.test(rest)) return { text: all, lostStart: cut };
+  const loud = (whole.match(LOG_LINES) || []).filter((l) => LOUD_LOG.test(l)).join('');
+  const panic = PANIC.exec(rest);
+  const body = rest.replace(RULES, '');
+  return { text: `${(panic ? `${panic[0].trimEnd()}\n${body.replace(PANIC, '')}` : body).trimEnd()}\n${loud}`.trimEnd(),
+    lostStart: !panic && cut && whole === all && all.search(LOG_LINES) !== 0 };
+}
+/* An error output as the panel shows it under an ordinary error: panelOutput's, the indent its lines share taken off. */
+function shownOutput(output) {
+  const lines = panelOutput(output).text.trimEnd().replace(/^\n+/, '').split('\n');
   const indent = Math.min(...lines.map((l) => l.search(/[^ ]|$/)));
   return lines.map((l) => l.slice(indent)).join('\n');
+}
+/* The first sentence of the Claude Code panel's error for a program that quit (its host's getProcessExitError()), as
+   its page shows it, by what ended the program; '' when that is not known. */
+function exitSentence(by) {
+  if (/^SIG[A-Z0-9]+$/.test(by)) return `Error: Claude Code process terminated by signal ${by}.`;
+  const code = /^exit code (-?\d+)$/.exec(by);
+  return code ? `Error: Claude Code process exited with code ${code[1]}.` : '';
+}
+/* What Details opens to in the box of a Claude Code program that stopped unexpectedly, as the panel's page has it (its
+   eQe()): the error output as panelOutput shows it, then on its own line the error's first sentence. `open`: Details
+   is open from the start, as the output may say why the program stopped: it has a letter once its DEBUG and VERBOSE log
+   lines, and the cut line of an output that lost its start, are left out. `end`: it opens at its end, for an output
+   that lost its start. */
+const QUIET_LOGS = /^\d{4}-\S+Z \[(?:DEBUG|VERBOSE)\] .*$/gm;
+const CUT_LINE = /^(?!\d{4}-\S+Z \[).*\n/;
+function exitDetails(stderr, sentence) {
+  const shown = stderr ? panelOutput(stderr) : { text: '', lostStart: false };
+  const words = shown.lostStart ? shown.text.replace(CUT_LINE, '') : shown.text;
+  const output = clip(shown.text.trimEnd().replace(/^\n+/, ''), 4000);
+  return { details: output ? `${output}\n${sentence}` : sentence, open: /\p{L}/u.test(words.replace(QUIET_LOGS, '')), end: shown.lostStart };
 }
 /*
  * The page's `exited` for a turn that ended because the agent's program quit while it ran, or null for any other end:
  * `by`, the signal or "exit code N" when the error gives it (its `signal` or `exitCode`, else its words), '' when not,
- * and `details`, what the engine said. The Claude Code panel's new look tells of it in a box over the log rather than
- * in it. A Codex conversation keeps its notice, as Codex's own page has one.
+ * and `details`, what Details opens to: what the engine said, or on a Claude Code page, once what ended the program is
+ * known, the panel's words for it under its error output (exitDetails), with `open` when Details is open from the
+ * start and `end` when it opens at its end. The Claude Code panel's new look tells of it in a box over the log rather
+ * than in it. A Codex conversation keeps its notice, as Codex's own page has one.
  * A program that ended with exit code 1 having written words of its own to its error output (the error's `stderr`) is
  * told of by the panel as an ordinary error in that box, not as one that stopped unexpectedly (its page's a6()): then
  * `failed` is true and `output` is that output as the panel shows it.
@@ -905,7 +933,10 @@ function exitOf(error, engine) {
   const by = signal || (code != null ? `exit code ${code}` : m ? m[2] || m[3] || `exit code ${m[1] || m[4]}` : '');
   const stderr = typeof error.stderr === 'string' ? error.stderr : '';
   if (by === 'exit code 1' && outputWords(stderr)) return { by, details: clip(message.trim(), 4000), failed: true, output: clip(shownOutput(stderr), 4000) };
-  return { by, details: clip(message.trim(), 4000) };
+  const sentence = engine === 'claude' ? exitSentence(by) : '';
+  if (!sentence) return { by, details: clip(message.trim(), 4000) };
+  const d = exitDetails(stderr, sentence);
+  return { by, details: d.details, ...(d.open ? { open: true } : {}), ...(d.end ? { end: true } : {}) };
 }
 
 /* Claude Code's panel ends a turn the user stopped with no line of its own: the call it stopped says Stopped. */
@@ -3199,7 +3230,7 @@ function head(s) {
     /* Codex Plus chimes for a turn whatever its reply, so a Codex conversation's never ends quiet. */
     quietEnd: s.engine !== 'codex' && !s.turn && lastFigures(s) !== null && lastFigures(s).quiet === true,
     earlier: !!s.earlier,
-    /* The agent's program quit while the latest turn ran: { at, turn, by, details, failed?, output? } for the page's box over
+    /* The agent's program quit while the latest turn ran: { at, turn, by, details, open?, end?, failed?, output? } for the page's box over
        the log. */
     exited: s.exited || null,
   };
