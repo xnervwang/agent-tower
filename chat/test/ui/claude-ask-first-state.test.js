@@ -106,7 +106,7 @@ test('the page reads whether the conversation runs from the head on a Claude Cod
   assert.match(PAGE, /function paintSend\(\) \{\n\s*const busy = running\(\);/);
   assert.match(PAGE, /const busy = running\(\);\n\s*input\.placeholder = busy \? BUSY_PLACEHOLDER/);
   assert.match(PAGE, /function renderStatus\(\) \{[\s\S]{0,300}if \(!running\(\)\) \{/);
-  assert.equal((PAGE.match(/status: running\(\) \? head\.status : 'idle'/g) || []).length, 2, 'Esc on the card and on the page');
+  assert.equal((PAGE.match(/status: head && head\.runs !== false \? head\.status : 'idle'/g) || []).length, 2, 'Esc on the card and on the page');
   assert.equal((PANEL.match(/vm\.runs\(this\.state\)/g) || []).length, 2, 'a message sent or delivered queues only while the conversation runs');
 });
 

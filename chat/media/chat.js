@@ -2478,9 +2478,11 @@
   }
   const toRender = new Set();
   let head = null;
-  /* Whether the conversation runs, for the send and stop buttons, the message box and Esc: on a Claude Code page while a
-     turn runs or a message goes to the program, not while a request waits with neither, as one that comes before the
-     first message (the head's `runs`, view-model.js runs()); on another page while it is not idle. */
+  /* Whether the conversation runs, for the send and stop buttons, the message box and the working line: on a Claude Code
+     page while a turn runs or a message goes to the program, not while a request waits with neither, as one that comes
+     before the first message (the head's `runs`, view-model.js runs()); on another page while it is not idle. Esc reads
+     the head's `runs` the same way where it asks what the conversation does (a head whose `runs` is false is idle to it,
+     which on another page it is anyway). */
   const running = () => !!head && (AGENT === 'Claude Code' && typeof head.runs === 'boolean' ? head.runs : head.status !== 'idle');
   let skew = 0;
   let supBadge = { mode: 'auto', ui: '' };
@@ -10918,7 +10920,7 @@
   function escapeFromDeny(entry) {
     const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny');
     if (!RC || !NEW_LOOK || !no || no.dataset.esc !== 'Esc' || !entry.item || entry.item.decision || entry.sent) return false;
-    const act = C.escapeAction({ status: running() ? head.status : 'idle', stops: composerSet.escapeStops !== false, request: true });
+    const act = C.escapeAction({ status: head && head.runs !== false ? head.status : 'idle', stops: composerSet.escapeStops !== false, request: true });
     if (act !== 'abort' && act !== 'deny') return false;
     input.value = RC.escapeWords(input.value, entry.denyBox.value);
     input.dispatchEvent(new Event('input'));
@@ -10967,7 +10969,7 @@
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
       const waiting = openPermission();
       const asked = waiting ? null : dockedAsk();
-      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: running() ? head.status : 'idle', stops: composerSet.escapeStops !== false,
+      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head && head.runs !== false ? head.status : 'idle', stops: composerSet.escapeStops !== false,
         request: !!waiting, ask: !!asked });
       /* With the focus on Claude Code's waiting card, Esc is the card's own, as on the Claude Code panel (RC.cardEscape):
          it declines the request as Esc in the card's box does (escapeFromDeny()), not stopping the turn, and does
