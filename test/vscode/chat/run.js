@@ -4644,6 +4644,10 @@ async function main() {
        name, and on the row's first line where the settings leave that line nothing, the gaps of the line down the rows
        around it, in a dark and a light theme, on the stand-in claude program (lib/claude-dot-line.js). */
     if (!real && step('claude-dot-line')) await require('./lib/claude-dot-line').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* What a selection of a Claude Code change's lines takes and copies on its request card and its rows, a Write's whole
+       box copying the text it wrote, the lines read laid out for a screen reader, and a Python parameter's self coloured
+       as every self, in a dark and a light theme, on the stand-in claude program (lib/claude-diff-copy.js). */
+    if (!real && step('claude-diff-copy')) await require('./lib/claude-diff-copy').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
