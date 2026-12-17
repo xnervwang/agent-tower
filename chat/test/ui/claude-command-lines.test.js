@@ -291,6 +291,23 @@ test('a short command of a few lines has Show more under it only while its lines
   assert.equal(page.pre.style.getPropertyValue('--spare'), '0');
 });
 
+test('a line too long for its share of the rows is held to that share once unfolded, and let go once folded', () => {
+  const page = fakePage();
+  const cmd = ['echo a', `echo ${'x'.repeat(3000)}`, ...lines(6)].join('\n');
+  page.pre.textContent = cmd;
+  const entry = { inBox: page.box, inPre: page.pre };
+  CF.paint(entry, cmd, { win: page.win });
+  const long = entry.cmdRows[1];
+  assert.equal(long.style.getPropertyValue('--rows'), '', 'folded, it shows its two rows');
+  entry.cmdMore.click();
+  assert.deepEqual(entry.cmdUnfolded, { more: 1, columns: 53, sharers: 1 });
+  assert.equal(long.style.getPropertyValue('--rows'), '40', 'forty rows of 53 characters hold 2120 of its 3005');
+  assert.equal(entry.cmdRows[0].style.getPropertyValue('--rows'), '', 'a short line shows all of its rows');
+  assert.deepEqual([entry.cmdMore.hidden, entry.cmdMore.textContent, entry.cmdLess.hidden], [false, 'Show more', false], 'Show more is left for the rest of it');
+  entry.cmdLess.click();
+  assert.equal(long.style.getPropertyValue('--rows'), '');
+});
+
 test('the rows are made from what the page wrote, its program words kept, and put back once the command is short', () => {
   const page = fakePage();
   const prog = page.doc.createElement('span');

@@ -523,12 +523,22 @@
       const unfolded = entry.cmdUnfolded;
       const plan = planOf(lines, entry.cmdScript, unfolded);
       box.classList.toggle('cmd-open', !!unfolded);
+      /* Only what changed is written, as a command may have thousands of lines and this runs as its box changes size. */
+      const cap = unfolded ? String(capRows(unfolded)) : '';
       rows.forEach((row, i) => {
-        row.hidden = !(i < plan.head + plan.mid || i >= plan.tail);
-        if (plan.starts && i > 0 && plan.starts.has(i)) row.dataset.starts = '';
-        else delete row.dataset.starts;
-        if (unfolded && tooLong(lines[i], unfolded)) row.style.setProperty('--rows', String(capRows(unfolded)));
-        else row.style.removeProperty('--rows');
+        const hide = !(i < plan.head + plan.mid || i >= plan.tail);
+        if (row.hidden !== hide) row.hidden = hide;
+        const starts = !!plan.starts && i > 0 && plan.starts.has(i);
+        if (starts !== (row.dataset.starts !== undefined)) {
+          if (starts) row.dataset.starts = '';
+          else delete row.dataset.starts;
+        }
+        const held = unfolded && tooLong(lines[i], unfolded) ? cap : '';
+        if ((row.cmdHeld || '') !== held) {
+          if (held) row.style.setProperty('--rows', held);
+          else row.style.removeProperty('--rows');
+          row.cmdHeld = held;
+        }
       });
       const mid = barFor(entry, doc, true);
       if (plan.fold) { if (mid.nextSibling !== rows[plan.tail]) pre.insertBefore(mid, rows[plan.tail]); }
