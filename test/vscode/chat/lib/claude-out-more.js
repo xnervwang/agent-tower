@@ -14,17 +14,26 @@
  * them all. The theme is put back.
  */
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { OUT } = require('../helper/stand-in-turns/claude-out-more');
 const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default Light Modern', 'vscode-light'], ['Default High Contrast', 'vscode-high-contrast']]);
 /* How far a measured size may be from the expected one. */
 const SLACK = 0.5;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out, an edge a whole number
+   of screen pixels (screen-px.js). */
+let PX = 1;
 const COPY_KEY = process.platform === 'darwin' ? 'Meta+C' : 'Control+C';
 const COPIED_EOL = process.platform === 'win32' ? '\r\n' : '\n';
 const call = (key) => OUT.calls.find((c) => c.key === key);
 const linesOf = (key) => call(key).output.split('\n');
-const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const near = (a, b, d = SLACK) => SP.near(a, b, PX, d);
+/* Whether a computed outline (its style and width) is a dashed one of 1px as a screen of pixel `px` draws it. */
+const dashedHairline = (o, px) => { const m = /^dashed ([0-9.]+)px$/.exec(String(o || '')); return !!m && SP.isEdge(Number(m[1]), 1, px); };
+/* The height of the count under a box, its words `size` high: a row and a half of them and 8px, 3px over and under
+   its words inside a 1px edge that shows nothing (claude-row-look.css), the edge as a screen of pixel `px` draws it. */
+const footMoreHigh = (size, px) => 1.5 * size + 6 + 2 * SP.edge(1, px);
 
 /* In the page: each call's box whose output starts with one of `firsts`, its lines, its row of a fold, its foot with
    the place of its count, and the theme's text colour resolved. */
@@ -63,6 +72,7 @@ function readMore(firsts) {
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call: api, check, shot, until } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await api('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => api('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const c = await common.open(t, 'out-more');
@@ -93,7 +103,7 @@ async function run(t) {
       check(l.foot.words.join('|') === '7 more lines|Open in editor', `${tag}: "7 more lines" and Open in editor under the box`, l.foot.words);
       /* The count's words 4px inside its button (3px padding and a 1px edge that shows nothing), as the panel's. */
       check(near(l.more.top + 4, l.last.bottom + 3), `${tag}: the count's row 3px under the last line`, { more: l.more.top, last: l.last.bottom });
-      check(near(l.more.size, 0.85 * v.chat) && near(l.more.h - 8, 1.5 * l.more.size), `${tag}: the count's row a row and a half of its font high, the font 0.85 of the chat's`, { h: l.more.h, size: l.more.size, chat: v.chat });
+      check(near(l.more.size, 0.85 * v.chat) && near(l.more.h, footMoreHigh(l.more.size, PX)), `${tag}: the count's row a row and a half of its font high, the font 0.85 of the chat's`, { h: l.more.h, size: l.more.size, chat: v.chat });
       check(near(l.foot.bottom, l.more.bottom - 4), `${tag}: the count's button 4px under the foot's row`, { more: l.more, foot: l.foot });
 
       // OM3. The count under the pointer: the text colour, no fill; in high contrast a dashed line inside it.
@@ -103,7 +113,7 @@ async function run(t) {
       const hov = await until(async () => { const x = (await c.f.evaluate(readMore, firsts)).out[fList]; return x && x.more && x.more.color === v.vars.fg ? x : null; }, 5000, 50) || (await c.f.evaluate(readMore, firsts)).out[fList];
       const high = cls === 'vscode-high-contrast';
       check(hov.more.color === v.vars.fg && /rgba\(0, 0, 0, 0\)|transparent/.test(hov.more.fill), `${tag}: the count under the pointer takes the text colour and no fill`, hov.more);
-      check(high ? hov.more.outline === 'dashed 1px' && hov.more.outlineColor === v.vars.focus : hov.more.outline.startsWith('none'),
+      check(high ? dashedHairline(hov.more.outline, PX) && hov.more.outlineColor === v.vars.focus : hov.more.outline.startsWith('none'),
         `${tag}: ${high ? 'a dashed line 1px inside it in the focus colour' : 'no line about it'}`, { more: hov.more, vars: v.vars });
       if (cls === 'vscode-dark') {
         await shot('claude-out-more-01-dark-hover', { features: ['claude-out-more'], part: common.EDITOR,
@@ -157,4 +167,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readMore };
+module.exports = { run, readMore, dashedHairline, footMoreHigh };

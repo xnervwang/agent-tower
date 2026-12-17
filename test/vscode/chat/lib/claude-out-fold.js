@@ -19,12 +19,16 @@
  * it and 6px past the lines, in the quiet ink, that folds it again. The theme and the tab are put back.
  */
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { OUT } = require('../helper/stand-in-turns/claude-out-fold');
 const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default Light Modern', 'vscode-light'], ['Default High Contrast', 'vscode-high-contrast']]);
 /* How far a measured size may be from the expected one. */
 const SLACK = 0.5;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out, an edge a whole number
+   of screen pixels (screen-px.js). */
+let PX = 1;
 const FIND_KEY = process.platform === 'darwin' ? 'Meta+F' : 'Control+F';
 /* The key that copies a selection, and how a copy ends its lines: Chromium puts a copied selection on the clipboard
    with CRLF line breaks on Windows. */
@@ -76,12 +80,17 @@ function readFold() {
   return { classes: [...document.body.classList], chat, vars, boxes };
 }
 
-const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const near = (a, b, d = SLACK) => SP.near(a, b, PX, d);
+/* The height of the row of a fold, its words `size` high: a row and a half of them, its count's button, a 1px edge that
+   shows nothing over and under its words, reaching 1px into the lines on each side (claude-out-fold.css), the edge as a
+   screen of pixel `px` draws it. */
+const foldRowHigh = (size, px) => 1.5 * size - 2 + 2 * SP.edge(1, px);
 const boxOf = (v, key) => (v && v.boxes || []).find((b) => b.cmd === call(key).command) || null;
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call: api, check, shot, until } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await api('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => api('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const c = await common.open(t, 'out-fold');
@@ -118,7 +127,7 @@ async function run(t) {
       // OF3. Where the row is, within half a pixel.
       const over = b.parts[2], under = b.parts[5];
       check(near(f.top - over.bottom, 1), `${tag}: the row is 1px under the lines over it`, { row: f.top, over: over.bottom });
-      check(near(f.size, 0.85 * v.chat) && near(f.h, 1.5 * f.size), `${tag}: a row and a half of its font high, the font 0.85 of the chat's`, { h: f.h, size: f.size, chat: v.chat });
+      check(near(f.size, 0.85 * v.chat) && near(f.h, foldRowHigh(f.size, PX)), `${tag}: a row and a half of its font high, the font 0.85 of the chat's`, { h: f.h, size: f.size, chat: v.chat });
       check(near(under.top - f.bottom, 2), `${tag}: 2px over the lines under it`, { under: under.top, row: f.bottom });
       check(near(f.more.wordsLeft, over.left) && near(f.more.left, over.left - 8), `${tag}: the count's words where the lines start, its button 8px out`, { words: f.more.wordsLeft, button: f.more.left, lines: over.left });
       check(near(f.open.right, over.right), `${tag}: Open in editor at the right of the lines`, { open: f.open.right, lines: over.right });
@@ -126,7 +135,7 @@ async function run(t) {
       // OF4. Its colours, as the theme's variables resolve.
       const high = cls === 'vscode-high-contrast';
       check(f.color === v.vars.quiet && f.more.color === v.vars.quiet, `${tag}: the row and its count in the quiet ink`, { row: f.color, more: f.more.color, quiet: v.vars.quiet });
-      check(f.after.color === v.vars.hairline && f.after.width === '1px' && f.after.style === 'solid', `${tag}: its hairline 1px in the theme's hairline colour`, { after: f.after, hairline: v.vars.hairline });
+      check(f.after.color === v.vars.hairline && SP.isEdge(f.after.width, 1, PX) && f.after.style === 'solid', `${tag}: its hairline 1px in the theme's hairline colour`, { after: f.after, hairline: v.vars.hairline });
       check(f.open.color === (high ? v.vars.fg : v.vars.quiet) && f.open.deco === 'underline' && f.open.offset === '2px'
         && f.open.decoColor === (high ? f.open.color : v.vars.underline),
       `${tag}: Open in editor underlined 2px under its words, in 75% of its ink${high ? ' (the whole of it in high contrast)' : ''}`, { open: f.open, vars: v.vars });
@@ -269,4 +278,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readFold };
+module.exports = { run, readFold, foldRowHigh };
