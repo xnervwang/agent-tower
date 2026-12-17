@@ -6,7 +6,7 @@
 /*
  * Tests for how a permission request's diff opens: View diff opens it with the focus, so that VS Code shows its title
  * bar's Allow Once, Allow in This Project and Deny (it shows editor actions only in the editor group in front); a
- * Claude Code request to edit a file opens its diff beside the conversation by itself, in front and with the focus, as
+ * Claude Code request to edit a file opens its diff by itself, in front and with the focus left in the conversation, as
  * Claude Code's panel does, while the conversation's tab is shown.
  */
 
@@ -54,7 +54,7 @@ test('View diff opens the diff with the focus, and its right side goes into the 
   } finally { chat.dispose(); }
 });
 
-test('a Claude Code request to edit a file opens its diff beside the conversation by itself, in front and with the focus', async () => {
+test('a Claude Code request to edit a file opens its diff by itself, in front, the focus left in the conversation', async () => {
   const { vscode, conversation, chat, diffs } = setup('claude');
   try {
     vscode.window.tabGroups = { all: [{ viewColumn: 1, isActive: true, tabs: [] }, { viewColumn: 2, isActive: false, tabs: [] }] };
@@ -64,8 +64,8 @@ test('a Claude Code request to edit a file opens its diff beside the conversatio
     conversation.emit({ type: 'permission', requestId: 'r1', request: REQUEST });
     await settle();
     assert.equal(diffs().length, 1);
-    assert.equal(diffs()[0][4].preserveFocus, false, 'the diff takes the focus, so that its title bar shows the answers');
-    assert.deepEqual(vscode.rec.commands.slice(-1)[0], ['workbench.action.focusSecondEditorGroup'], 'and its group is made the active one');
+    assert.equal(diffs()[0][4].preserveFocus, true, 'the diff leaves the focus in the conversation, as Claude Code\'s panel opens it');
+    assert.equal(vscode.rec.commands.filter((c) => /^workbench\.action\.focus\w+EditorGroup$/.test(c[0])).length, 0, 'and no group takes it: with no column of its own, the diff opens in the active group');
     conversation.emit({ type: 'permission', requestId: 'r2', request: { kind: 'command', tool: 'Bash', title: 'Allow Bash?', command: 'ls' } });
     await settle();
     assert.equal(diffs().length, 1, 'a request with no diff opens none');

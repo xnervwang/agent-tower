@@ -223,6 +223,9 @@ const REVIEWED_TOOLS = new Set(['Edit', 'MultiEdit', 'Write']);
 /* How long a Claude Code request that waited behind others waits, once it is at the head of the conversation's queue,
    before its diff opens by itself, as Claude Code's panel waits (followQueue). */
 const NEXT_DIFF_MS = 250;
+/* How long after a Claude Code request's diff opened with its group made the active one the conversation's taking
+   that place back is taken as VS Code's, and undone once (keepDiffAhead()). */
+const KEEP_AHEAD_MS = 2000;
 /* Limits per message. Image bytes are counted after base64 decoding; MAX_FILES covers files and selections together. */
 const MAX_IMAGES = 8;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -358,6 +361,7 @@ const mentionRules = require('../host/mentions');
 const { toolDiffSides } = require('../host/tool-diff');
 const { writeText, readsFile } = require('../host/write-text');
 const diffGroup = require('../host/diff-group');
+const requestDiff = require('../host/claude-request-diff');
 const claudeOpenColumn = require('../host/claude-open-column');
 const codexFiles = require('../host/codex-files');
 const missingFile = require('../host/claude-missing-file');
@@ -632,6 +636,9 @@ function decideChange(thread, accept) {
   const key = thread ? (changeBars ? changeBars.keyOf(thread) : '') : ((changeAt(left, ed && ed.selection ? ed.selection.active.line : -1) || {}).key || '');
   const ok = key && (accept ? v.review.accept(key) : v.review.rejectChange(key));
   if (!ok) return say(thread ? CHANGE_NOTES.gone : CHANGE_NOTES.none);
+  /* A bar's button leaves the active group as it was: the diff's group is made the active one again while the
+     conversation is the active editor, as Claude Code's panel does once a bar of its diff is pressed. */
+  if (thread && v.panel && typeof v.panel.reactivateDiff === 'function') v.panel.reactivateDiff(v.uri);
   if (!accept) putDiffDoc(v.uri, v.review.text);
   publishDiffs();
   /* The request's card says how many of Claude's changes were rejected and shows what is left of the change, as
@@ -842,6 +849,8 @@ class ChatPanel {
     this.clearTimer = typeof opts.clearTimer === 'function' ? opts.clearTimer : clearTimeout;
     /* The request whose diff the queue opened behind another tab, '' for none (openDiff(), showBehind()). */
     this.diffBehind = '';
+    /* What stops the watch begun when a request's diff opened with its group made the active one (keepDiffAhead()). */
+    this.aheadWatch = null;
     this.extensionUri = opts.extensionUri;
     this.models = null;
     this.modelsError = '';
@@ -3755,8 +3764,9 @@ ${files.scripts}
   }
 
   /*
-   * A Claude Code request to change a file opens its diff by itself, in the group Claude Code's panel picks, in front
-   * and with the focus, so that its title bar's answers show at once, or behind while the conversation is (openDiff());
+   * A Claude Code request to change a file opens its diff by itself, in the group Claude Code's panel picks, in front,
+   * its group the active one so that its title bar's answers show at once, and the focus left where it is, or behind
+   * while the conversation is (openDiff());
    * View diff opens that of any request. As there, only the request at the head of the conversation's queue opens by
    * itself: one that comes while another waits opens once those before it are answered, allowed, denied or cancelled,
    * NEXT_DIFF_MS later and only if it is at the head still. `before` is the head before event `ev`. Not during a replay:
@@ -3832,18 +3842,22 @@ ${files.scripts}
     /* Opening in front, with the conversation in front, in another group, whose tab in front has no unsaved changes, or
        beside the conversation alone: the user goes through the diffs from here (watchReview()). */
     const target = tabGroups && Number.isInteger(column) && column > 0 ? (tabGroups.all || []).find((g) => g.viewColumn === column) : null;
-    if (picks && !shown && !behind && column !== undefined && !!chat && this.panel.active === true && column !== chat.viewColumn
-      && (column > 0 ? !(target && target.activeTab && target.activeTab.isDirty) : column === beside && (tabGroups.all || []).length === 1)) {
-      watchReview(this.vscode, this, right, { untilFront: true });
-    }
+    const ahead = picks && !shown && !behind && column !== undefined && !!chat && this.panel.active === true && column !== chat.viewColumn
+      && (column > 0 ? !(target && target.activeTab && target.activeTab.isDirty) : column === beside && (tabGroups.all || []).length === 1);
+    if (ahead) watchReview(this.vscode, this, right, { untilFront: true });
     const title = claude ? `${name} \u00b7 ${AGENT_NAMES.claude}` : `${name} (proposed change)`;
     const tab = picks ? { preview: false, override: true } : { preview: true };
-    const run = Promise.resolve(commands.executeCommand('vscode.diff', left, right, title,
-      { ...tab, preserveFocus: behind || !focus, ...(behind ? { background: true } : {}), ...(column !== undefined ? { viewColumn: column } : {}) }));
+    /* A Claude Code request's diff that opens by itself keeps the focus where it is, as Claude Code's panel opens it;
+       in front in another group, that group is made the active one all the same (claude-request-diff.js). */
+    const keeps = claude && byItself;
+    const opts = { ...tab, preserveFocus: keeps || behind || !focus, ...(behind ? { background: true } : {}), ...(column !== undefined ? { viewColumn: column } : {}) };
+    const run = Promise.resolve(keeps && ahead ? requestDiff.openActive(this.vscode, left, right, title, opts)
+      : commands.executeCommand('vscode.diff', left, right, title, opts));
     const done = run.then(() => {}, () => {});
     diffsOpening.set(right.path, done);
+    let activated;
     try {
-      await run;
+      activated = await run;
     } finally {
       if (diffsOpening.get(right.path) === done) diffsOpening.delete(right.path);
     }
@@ -3851,8 +3865,44 @@ ${files.scripts}
        bar has no answers now, goes again. */
     if (open && !openDiffs.has(right.path)) { closeDiffTabs([right.path], this); return; }
     /* Focus from a webview leaves its editor group the active one, and VS Code draws editor actions only in the
-       active group: the diff's group is made the active one. */
-    if (focus && !behind) await focusGroupOf(this.vscode, right);
+       active group: the diff's group is made the active one, by moving the focus to it unless the diff opened with
+       its group made the active one and the focus kept. */
+    if (keeps ? ahead && activated !== true : focus && !behind) await focusGroupOf(this.vscode, right);
+    else if (keeps && ahead) this.keepDiffAhead(right);
+  }
+
+  /* Once a Claude Code request's diff opened with its group made the active one and the focus kept: should the
+     conversation become the active editor again within KEEP_AHEAD_MS while the diff is in front of its group and the
+     request waits, as VS Code may make it a moment later (claude-request-diff.js reactivate()), the diff's group is made
+     the active one again, once. */
+  keepDiffAhead(right) {
+    if (this.aheadWatch) this.aheadWatch();
+    if (typeof this.panel.onDidChangeViewState !== 'function') return;
+    let timer = null;
+    let sub = null;
+    const stop = () => {
+      if (sub) { try { sub.dispose(); } catch (_) { /* gone */ } sub = null; }
+      if (timer) { this.clearTimer(timer); timer = null; }
+      if (this.aheadWatch === stop) this.aheadWatch = null;
+    };
+    this.aheadWatch = stop;
+    timer = this.setTimer(stop, KEEP_AHEAD_MS);
+    sub = this.panel.onDidChangeViewState(() => {
+      if (this.disposed || !openDiffs.has(right.path)) { stop(); return; }
+      if (this.panel.active !== true) return;
+      stop();
+      this.reactivateDiff(right);
+    });
+  }
+
+  /* The diff whose right side is `right`, in front of its group in another group than the conversation's while the
+     conversation is the active editor: its group made the active one again, the focus kept in the conversation, so that
+     its title bar shows its answers (claude-request-diff.js reactivate()). */
+  reactivateDiff(right) {
+    const tab = diffTabOf(this.vscode, right);
+    if (this.disposed || !tab || !tab.isActive || !tab.group || this.panel.active !== true || tab.group.viewColumn === this.panel.viewColumn) return;
+    const left = this.vscode.Uri.from({ scheme: DIFF_SCHEME, path: right.path.replace(/^(\/[^/]+)\/after\//, '$1/before/') });
+    requestDiff.reactivate(this.vscode, tab, left, right).catch(() => {});
   }
 
   /* The conversation come to the front: the diff of the request at the head of its queue that opened behind another
@@ -3963,6 +4013,7 @@ ${files.scripts}
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.aheadWatch) this.aheadWatch();
     for (const wake of this.readyWaiters.slice()) wake(false);
     /* A dialog before Full access the page was asked for answers no (askFullAccessInPage). */
     for (const [k, done] of [...this.prefills]) if (k.startsWith('f')) done(false);
