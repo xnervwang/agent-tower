@@ -11074,9 +11074,10 @@
   /* The context this conversation uses, as the Claude Code panel's card and details write it: "0 tokens in context"
      before the first reply. */
   const meTokens = () => `${KIT.kfmt(head && head.contextUsed > 0 ? head.contextUsed : 0)} tokens in context`;
-  /* The dot of a Claude Code or OpenCode conversation's row and of its details, as the Claude Code panel draws it there:
-     working while its turn runs, waiting on you included, else idle, also while only work it started runs. */
-  const meDot = (me, m) => (MS ? MS.meDot(me, entriesOf(m), m ? listOf(m.subagents) : []) : me.dot === 'working' || me.dot === 'waiting' ? 'working' : 'stopped');
+  /* The dot of a Claude Code or OpenCode conversation's row and of its details. A Claude Code conversation's is the one the
+     Claude Code panel draws there (claude-map-states.js meDot). An OpenCode conversation's is its tab's dot, as
+     OpenCode Agent Plus drew it: red while a request waits on you, a ring while only work it started runs. */
+  const meDot = (me, m) => (MS ? MS.meDot(me, entriesOf(m), m ? listOf(m.subagents) : []) : ['working', 'waiting', 'background'].includes(me.dot) ? me.dot : 'stopped');
   /* A subagent's state as the Claude Code panel counts it in this conversation's details (ME_COUNTS). */
   const subState = (e) => (e.ended ? (e.status === 'failed' ? 'failed' : e.status === 'stopped' ? 'stopped' : 'finished')
     : subWaiting(e) ? 'waiting' : e.parked === true ? 'parked' : 'working');
