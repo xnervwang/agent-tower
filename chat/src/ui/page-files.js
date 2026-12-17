@@ -545,6 +545,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-footer-tab.js'],
   /* The program's version at the foot of the command menu, which chat.js reads as window.ClaudeVersionRow. */
   ['media', 'claude-version-row.js'],
+  /* The tip under the wordmark of a Claude Code page's empty page, which chat.js reads as window.ClaudeEmptyTips. */
+  ['media', 'claude-empty-tips.js'],
   /* The Filter commands… field of the menu the / button opens, which chat.js reads as window.ClaudeCommandFilter. */
   ['media', 'claude-command-filter.js'],
   ['media', 'claude-file-name-link.js'],

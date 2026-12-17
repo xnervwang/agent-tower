@@ -127,3 +127,11 @@ Accept edits modes), File and Folder (chat/media/claude-file-rows.css: the @ lis
 chat/images/logos/claude-pending.svg and claude-done.svg are the extension's resources/claude-logo-pending.svg and
 claude-logo-done.svg, copied unchanged; the running badge of a Claude Code conversation's tab (chat/src/host/logo.js)
 is written as the extension's extension.js writes it. Copyright Anthropic PBC.
+
+Claude Code header and mode marks
+
+The marks of the header of a Claude Code or OpenCode conversation (chat/src/ui/claude-page-head.js: Bookmarks, the
+filled bookmark, Session history, New session and the rename pencil) and the auto mode mark of its mode pill
+(chat/media/chat.js DRAWN_ICONS.auto) are the Bookmark, BookmarkFilled, History, AddLarge, Edit and Automatic
+drawings of the icon set in webview/index.js of the Claude Code extension for VS Code (anthropic.claude-code) version
+2.1.347, copied unchanged (the ring of Automatic written as a path). Copyright Anthropic PBC.

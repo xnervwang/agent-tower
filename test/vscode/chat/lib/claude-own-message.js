@@ -53,7 +53,10 @@ function readOwn() {
     const caret = (b) => { const c = b.querySelector(':scope > svg.fold-caret'); if (!c) return null; const s = getComputedStyle(c);
       return { shown: s.display !== 'none', width: c.getBoundingClientRect().width, rotate: s.rotate, line: parseFloat(s.strokeWidth), stroke: s.stroke, fill: s.fill }; };
     const btn = (b) => (b && !b.hidden ? { rect: rect(b), position: getComputedStyle(b).position, color: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor,
-      arrow: !!caret(b) && caret(b).shown, caret: caret(b), codicon: !!b.querySelector('.codicon') } : null);
+      arrow: !!caret(b) && caret(b).shown, caret: caret(b), codicon: !!b.querySelector('.codicon'),
+      focused: document.activeElement === b, ring: getComputedStyle(b).outlineStyle, ringOffset: getComputedStyle(b).outlineOffset,
+      arrowSides: b.querySelector(':scope > svg.fold-caret') ? [getComputedStyle(b.querySelector(':scope > svg.fold-caret')).marginLeft, getComputedStyle(b.querySelector(':scope > svg.fold-caret')).marginRight] : [],
+      shadow: getComputedStyle(b).boxShadow, clipPath: getComputedStyle(b).clipPath } : null);
     return {
       words: (m.querySelector('.bubble') || {}).textContent || '',
       box: rect(box), pad: [bs.paddingTop, bs.paddingRight, bs.paddingBottom, bs.paddingLeft].map(parseFloat),
@@ -115,6 +118,7 @@ async function run(t) {
       // OM2. Folded.
       check(!!l.more.arrow && l.more.position === 'static', `${tag}: Show more has its arrow, on a row of its own`, l.more);
       check(near(l.more.rect.top, l.clip.bottom - 1) && near(l.more.rect.height, 24), `${tag}: Show more is under the faded lines, a pixel over them as the panel's is, 24px high`, { more: l.more.rect, clip: l.clip });
+      check(l.more.arrowSides.join() === '1px,1px', `${tag}: Show more's arrow has a pixel at either side, as the panel's caret`, l.more.arrowSides);
       check(near(l.more.rect.right, l.box.right - 1 - 11 + 3), `${tag}: Show more is at the box's right`, { more: l.more.rect, box: l.box });
       check(l.more.color === l.want.read && l.more.bg === l.want.bg && l.more.bg === l.bg, `${tag}: Show more is in the text colour ${l.want.read} on the box's own fill ${l.want.bg}, the bar's blue in it`, { more: l.more, want: l.want, box: l.bg });
       const lc = l.more.caret;
@@ -134,13 +138,28 @@ async function run(t) {
         check(ol.box.height <= Math.max(o.height * 0.4, 224) + 0.5 && ol.scrolls && ol.overflowY === 'auto', `${tag}: opened, the box is at most two fifths of the window high (${ol.box.height.toFixed(1)}px of ${o.height}px), its words scrolling in it`, ol);
         check(!!ol.less.arrow && ol.less.rect.bottom <= ol.box.bottom + 0.5 && ol.less.rect.top >= ol.box.top, `${tag}: Show less has its arrow and is in the box, at its foot`, { less: ol.less, box: ol.box });
         check(!!ol.less.caret && ol.less.caret.rotate === '-90deg' && near(ol.less.caret.width, 12), `${tag}: Show less's caret points up`, ol.less.caret);
+        /* The words beside it fade out under two shadows of its fill, as the panel's Show less. */
+        const fill = ol.less.bg;
+        check(ol.less.shadow.includes(`${fill} -8px 0px 6px 0px`) && ol.less.shadow.includes(`${fill} -20px 0px 12px 0px`) && ol.less.clipPath === 'inset(0px 0px 0px -40px)',
+          `${tag}: Show less fades out the words to its left under two shadows of its fill ${fill}, 8px and 20px out`, ol.less);
         if (tag === 'dark') {
           await shot('claude-own-message-03-opened-dark', { features: ['claude-own-message'], part: common.EDITOR,
             expect: 'The same tab with the long message opened: its box is about two fifths of the window high with a scrollbar at its right, its lines scrolling inside it, and a "Show less" button with an up arrow held at the foot of the box. The box does not run the whole message down the page.' });
         }
+        /* After a click of the pointer the focus does not go on to the button that takes the clicked one's place, so no
+           focus ring shows, as on the Claude Code panel's fold button. */
+        check(!ol.less.focused, `${tag}: after the click Show less does not take the focus, and draws no focus ring`, ol.less);
         await c.f.locator('#log > .msg.user').nth(1).locator('.fold-less').click();
         const back = await when((x) => x.long && x.long.more && !x.long.less);
         check(!!back && near(back.long.box.height, l.box.height), `${tag}: Show less folds it back as it was`, back && back.long);
+        check(!!back && !back.long.more.focused, `${tag}: nor does Show more after the click on Show less`, back && back.long.more);
+        /* From the keys the button that takes the focus draws the ring, 2px inside its edge as the panel's. */
+        await c.f.locator('#log > .msg.user').nth(1).locator('.fold-more').press('Enter');
+        const keyed = await when((x) => x.long && x.long.less && x.long.less.focused);
+        check(!!keyed && keyed.long.less.ring !== 'none' && keyed.long.less.ringOffset === '-2px',
+          `${tag}: Enter on Show more opens it and Show less takes the focus with its ring 2px inside its edge`, keyed && keyed.long.less);
+        await c.f.locator('#log > .msg.user').nth(1).locator('.fold-less').press('Enter');
+        await when((x) => x.long && x.long.more && !x.long.less);
       }
       // OM4. Fork or rewind on pointing.
       await c.f.locator('#log > .msg.user').first().locator('.user-box').hover();

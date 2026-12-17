@@ -2536,6 +2536,10 @@
      asksOnly): the empty page stays over them, down to the first one's top (paintAsksRoom), and goes once one is
      answered and stays as a row, which the page watches too (watchRows). */
   const welcomeEl = $('welcome');
+  /* After the first message sent from a Claude Code page, the line under its wordmark is one of the panel's tips. */
+  const TIPS = AGENT === 'Claude Code' ? window.ClaudeEmptyTips || null : null;
+  const tipStore = (() => { try { return window.localStorage; } catch (_) { return null; } })();
+  if (TIPS) TIPS.paint({ doc: document, store: tipStore, agent: AGENT, mac: /^Mac/.test(navigator.platform || '') });
   const blank = (e) => ![...e.childNodes].some((c) => c.nodeType === 1 || (c.nodeType === 3 && c.data.length > 0));
   const ASKS_CAP = AGENT === 'Claude Code' ? window.ClaudeCommandCap || null : null;
   function paintWelcome() {
@@ -5138,9 +5142,12 @@
     b.hidden = true;
     b.addEventListener('click', (e) => {
       e.stopPropagation();
+      /* The focus goes on to the button that takes this one's place only when the keys had it here, as the Claude Code
+         panel moves it: after a click of the pointer no button takes it, so none draws a focus ring. */
+      const keyed = b.matches(':focus-visible');
       entry.unfolded = cls === 'fold-more';
       paintFold(entry);
-      (entry.unfolded ? entry.less : entry.more).focus({ preventScroll: true });
+      if (keyed) (entry.unfolded ? entry.less : entry.more).focus({ preventScroll: true });
     });
     return b;
   }
@@ -13323,7 +13330,8 @@
     plan: ['M4.4 2.2h7.2a1 1 0 0 1 1 1v9.6a1 1 0 0 1-1 1H4.4a1 1 0 0 1-1-1V3.2a1 1 0 0 1 1-1z', 'M5.9 5.4h4.2', 'M5.9 8h4.2', 'M5.9 10.6h2.6'],
     hand: Object.freeze({ view: '2 2 16 16', line: 1.25, d: ['M16.375 10.35L16.375 7.406C16.375 6.75 15.843 6.218 15.188 6.218C14.532 6.218 14 6.75 14 7.406L14 10.5L14 5.677C14 5.021 13.468 4.489 12.813 4.489C12.157 4.489 11.625 5.021 11.625 5.677L11.625 9.75L11.625 4.813C11.625 4.157 11.093 3.625 10.438 3.625C9.782 3.625 9.25 4.157 9.25 4.813L9.25 9.75L9.25 5.677C9.25 5.021 8.718 4.489 8.063 4.489C7.407 4.489 6.875 5.021 6.875 5.677L6.875 10.7C5.65 8.8 3.29 8.98 3.66 10.28C4.8 14.6 7.3 17.375 10.625 17.375C13.9 17.375 16.375 14.6 16.375 11.2L16.375 8.33'] }),
     code: Object.freeze({ view: '1 1 18 18', line: 1.25 * 18 / 16, d: ['M6.5 6.5L3 10L6.5 13.5M13.5 6.5L17 10L13.5 13.5M9 16.375L11 3.625'] }),
-    auto: ['M8 1.9a6.1 6.1 0 1 1 0 12.2A6.1 6.1 0 0 1 8 1.9z', 'M5.7 11 8 5l2.3 6', 'M6.5 9.1h3'],
+    /* The Claude Code panel's new look's own: a ring of 6.375 and an A in it. */
+    auto: ['M8 1.625a6.375 6.375 0 1 1 0 12.75A6.375 6.375 0 0 1 8 1.625z', 'M5.5 10.625L8 4.875L10.5 10.625M6.375 8.875L9.625 8.875'],
     plan: ['M4 2.2h8a.8.8 0 0 1 .8.8v10a.8.8 0 0 1-.8.8H4a.8.8 0 0 1-.8-.8V3a.8.8 0 0 1 .8-.8z', 'M5.6 2.2v11.6', 'M7.6 5.6h3.2', 'M7.6 8h3.2', 'M7.6 10.4h2'],
     /* Bypass permissions: the Claude Code panel's ShieldSlash, a shield struck through (ThirdPartyNotices.txt). */
     'shield-off': ['M5.9 3.05c.75-.25 1.45-.6 2.1-1.05 1.4 1 3 1.5 5 1.6v4.1c0 .9-.18 1.72-.52 2.47M10.95 12.2C10.13 12.95 9.13 13.56 8 14c-3-1.1-5-3.3-5-6.3V4.3M2.25 2.25l11.5 11.5'],
@@ -14952,6 +14960,7 @@
     const msg = { type: 'send', text };
     /* Sent under a card over the box, by whichever key sends (CS.sent). */
     if (CS) CS.sent();
+    if (TIPS) TIPS.sent(tipStore);
     if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
     /* A Codex message goes without the tokens of the selections that go with it as cards. */

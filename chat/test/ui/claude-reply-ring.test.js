@@ -49,9 +49,9 @@ test('the pinned message casts no shadow and keeps the page background above and
   assert.deepStrictEqual(r, { 'box-shadow': '0 -5px 0 5px var(--page-bg)' });
 });
 
-test('under the pinned message the rows fade out over 12px, and in high contrast not at all', () => {
+test('under the pinned message the page\'s background 4px and then a fade over 14px, and in high contrast none', () => {
   assert.deepStrictEqual(rule('body:not([data-agent="Codex"]) #pinned::after'), {
-    height: '12px', background: 'linear-gradient(var(--page-bg), transparent)',
+    height: '18px', background: 'linear-gradient(var(--page-bg) 4px, transparent)',
   });
   assert.deepStrictEqual(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::after'), { background: 'none' });
 });

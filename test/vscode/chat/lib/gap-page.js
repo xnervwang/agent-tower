@@ -253,12 +253,15 @@ async function run(t) {
     const lt = document.getElementById('log').getBoundingClientRect().top;
     const box = p.dataset.item ? document.querySelector(`#log [data-id="${p.dataset.item}"] .user-box`) : null;
     const paint = (x, words) => (x ? { fill: getComputedStyle(x).backgroundColor, bar: getComputedStyle(x).borderLeftColor, line: words ? getComputedStyle(words).lineHeight : '' } : null);
+    const after = getComputedStyle(p, '::after');
     const r = p.getBoundingClientRect();
     /* Where the pin is cut off, from the top of the log: its clip-path's inset from its top, which moves with it. */
     const clip = /^inset\((-?[\d.]+)px/.exec(getComputedStyle(p).clipPath);
     return { shown: !p.hidden && p.getClientRects().length > 0, text: p.querySelector('.pinned-text').textContent, item: p.dataset.item || '',
       stands: parseFloat(getComputedStyle(p).top), top: r.top - lt, bottom: r.bottom - lt, cut: clip ? r.top - lt + Number(clip[1]) : null,
-      paint: paint(p, p.querySelector('.pinned-text')), message: paint(box, box && box.querySelector('.bubble')) };
+      paint: paint(p, p.querySelector('.pinned-text')), message: paint(box, box && box.querySelector('.bubble')),
+      agent: document.body.dataset.agent || '', hc: document.body.classList.contains('vscode-high-contrast'),
+      fade: { height: parseFloat(after.height), image: after.backgroundImage } };
   });
   /* Scrolls the log so that one of your messages is just above the top: the last one that has more than 160 px of reply
      after it and is far enough from the end for the log to scroll it out of sight. */
@@ -281,6 +284,16 @@ async function run(t) {
   check(!!pinned.message && pinned.paint.fill === pinned.message.fill && pinned.paint.bar === pinned.message.bar && pinned.paint.line === pinned.message.line,
     'the pinned box has the same fill, bar and line height as the message it shows', pinned);
   check(pinned.stands === 10 && Math.abs(pinned.top - 10) <= 0.5 && pinned.cut === null, 'with its turn going on below it, the pin stands 10px below the top of the log, as the panel\'s sticky message does', pinned);
+  /* On a Claude Code or OpenCode page 10px under the log's top, as the Claude Code panel's sticky message, the page's
+     background 4px under it and then a fade over 14px; a Codex page keeps 8px. */
+  if (pinned.shown) {
+    const room = pinned.agent === 'Codex' ? 8 : 10;
+    check(Math.abs(pinned.top - room) <= 0.5, `the pinned box is ${room}px under the top of the log`, pinned);
+    if (pinned.agent !== 'Codex' && !pinned.hc) {
+      check(Math.abs(pinned.fade.height - 18) <= 0.5 && /\b4px\b/.test(pinned.fade.image) && /transparent|rgba\(0, 0, 0, 0\)/.test(pinned.fade.image),
+        'under the pinned box the page\'s background 4px and then a fade over 14px, as the Claude Code panel\'s', pinned.fade);
+    }
+  }
   await picture('g06-pinned-dark', { features: ['pinned prompt'], part: EDITOR,
     expect: 'At the top of the conversation, over its rows, a box holds your message, which has scrolled out of view. It looks like your messages: the same blue bar down its left edge, the same plainly blue fill and its small time before the text. Its reply is visible below, and at the bottom it runs on behind the message box, which floats over it: the reply\'s rows fade out over a short strip just above the box, and none show beside or below the box.' });
   if (pinned.shown) {

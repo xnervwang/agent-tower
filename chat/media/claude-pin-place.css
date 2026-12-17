@@ -12,3 +12,12 @@ body:not([data-agent="Codex"]) #pinned {
   top: 10px;
   --pin-below: 14px;
 }
+/* The page's background over the 10px above it, as the panel's sticky message sits 10px into its header; a high
+   contrast theme's frame is outside its box, so the strip starts a pixel higher there. */
+body:not([data-agent="Codex"]) #pinned::before {
+  top: -10px;
+  height: 10px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::before {
+  top: -11px;
+}

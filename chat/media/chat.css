@@ -6136,6 +6136,21 @@ body[data-agent="Codex"] #menu[data-kind="slash"] .menu-item.slash .menu-desc {
   gap: 4px;
   padding: 11px 14px 5px;
 }
+/* On a Claude Code or OpenCode page the cards stay on one row, as the Claude Code panel's row of pills over the box:
+   a card that does not fit is narrowed, its name cut short with an ellipsis while its icon and × keep their size, and
+   the row scrolls sideways once the cards are as narrow as they go. A Codex page keeps its own (codex-messages.css). */
+body:not([data-agent="Codex"]) #attachments {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+body:not([data-agent="Codex"]) #attachments > .att-chip {
+  min-width: 0;
+  overflow: hidden;
+}
+body:not([data-agent="Codex"]) #attachments > .att-chip > :not(.att-name) {
+  flex-shrink: 0;
+}
 .att-chip.att-image {
   box-sizing: border-box;
   height: 24px;

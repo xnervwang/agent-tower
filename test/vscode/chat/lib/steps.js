@@ -483,6 +483,8 @@ const NEEDS = {
   'claude-plan-deny-key': [],
   'claude-exit-details': [],
   'claude-composer-row': [],
+  'claude-empty-tips': [],
+  'claude-attach-row': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
