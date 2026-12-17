@@ -561,6 +561,7 @@ In the Command Palette, each title starts with `Agent Tower: `. Commands all thr
 
 ## Limits
 
+- The Codex extension's sign-in page offers **Sign in with GitHub Copilot** when GitHub Copilot makes it available in VS Code. Agent Tower's [sign-in page](#sign-in) doesn't have this option yet, so Codex conversations in Agent Tower can't use your Copilot plan.
 - On macOS and Windows, Agent Tower does not look for commands that left Codex (`nohup`, `setsid`, `codex exec`); you cannot see or stop them on the chat page, and no notification appears in the conversation when they end. **Agent Tower: Show Status** reports `Commands that left Codex: not looked for on this system (it has no /proc)`; see [Only on Linux](known-limits.md#only-on-linux).
 - [Wake-ups](#wake-ups) go only to conversations you have open in a VS Code window.
 - You cannot continue a conversation with `codex` in a terminal while Agent Tower has it open.
