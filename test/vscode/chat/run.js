@@ -5050,6 +5050,10 @@ async function main() {
        page cuts them short, "Switched model" on a page 330px wide or less, on the stand-in claude program
        (lib/claude-switch-cut.js). */
     if (!real && step('claude-switch-cut')) await require('./lib/claude-switch-cut').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Open diff on a wide Claude Code page's Edit rows: drawn and opening the diff where it has room before the counts,
+       not drawn where a long folder runs up to them, the pointer there finding the folder's words, in a dark, a light
+       and a high contrast theme, on the stand-in claude program (lib/claude-open-diff-wide.js). */
+    if (!real && step('claude-open-diff-wide')) await require('./lib/claude-open-diff-wide').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
