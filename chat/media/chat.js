@@ -10857,7 +10857,7 @@
           li.dataset.end = end;
           const words = el('span', 'map-tool-words');
           words.append(el('span', 'map-tool-name', ML.callName(t.name)));
-          if (t.summary) words.append(' ', el('span', 'map-tool-sum', String(t.summary)));
+          if (t.summary && !ML.callAlone(t.name)) words.append(' ', el('span', 'map-tool-sum', String(t.summary)));
           li.append(el('span', 'map-tool-dot'), words);
           if (end && end !== 'Done') li.append(el('b', 'map-tool-end', end));
           list.append(li);

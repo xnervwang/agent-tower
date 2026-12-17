@@ -62,7 +62,7 @@ function read() {
   const calls = sub ? [...sub.querySelectorAll('.map-calls > li')].map((li) => {
     const dot = li.querySelector('.map-tool-dot');
     const ds = dot ? getComputedStyle(dot) : null;
-    return { end: li.dataset.end, name: text(li.querySelector('.map-tool-name')), said: text(li.querySelector('.map-tool-end')),
+    return { end: li.dataset.end, name: text(li.querySelector('.map-tool-name')), sum: text(li.querySelector('.map-tool-sum')), said: text(li.querySelector('.map-tool-end')),
       dot: ds ? { w: parseFloat(ds.width), h: parseFloat(ds.height), fill: ds.backgroundColor } : null };
   }) : [];
   const task = dlg ? dlg.querySelector('.map-task-detail') : null;
@@ -156,6 +156,7 @@ async function run(t) {
       const [done, failed, sent] = s ? s.calls : [];
       check(!!done && done.end === 'Done' && !!done.dot && near(done.dot.w, 7) && near(done.dot.h, 7) && done.dot.fill === s.success && done.said === '' && !!sent && sent.dot.fill === s.success,
         `${tag}: a done call has a 7px dot of the success green, ${s && s.success}, and no word of its end`, s && s.calls);
+      check(!!sent && sent.sum === '' && !!done && done.sum === RUN.steps.bash.description, `${tag}: Send report is named alone, Bash with what it did`, s && s.calls);
       check(!!failed && failed.end === 'Failed' && failed.said === 'Failed' && failed.dot.fill === s.error,
         `${tag}: the failed call has a dot of the error mark, ${s && s.error}, and says Failed`, failed);
       const subShot = { features: ['claude-map-look'], part: kit.EDITOR,

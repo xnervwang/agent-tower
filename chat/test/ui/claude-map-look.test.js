@@ -108,6 +108,9 @@ test("a subagent's tool calls end Done, Failed or Stopped, by the names the pane
   assert.equal(L.callName('SubagentHandback'), 'Send report');
   assert.equal(L.callName('ToolSearch'), 'Search tools');
   assert.equal(L.callName('Bash'), 'Bash');
+  assert.equal(L.callAlone('SubagentHandback'), true, 'Send report says nothing after its name');
+  assert.equal(L.callAlone('Bash'), false);
+  assert.match(CHAT, /if \(t\.summary && !ML\.callAlone\(t\.name\)\) words\.append\(' ', el\('span', 'map-tool-sum', String\(t\.summary\)\)\);/);
 });
 
 test("a subagent's details: its state in the strong ink, its report as text, its prompt shut, each call after a dot", () => {

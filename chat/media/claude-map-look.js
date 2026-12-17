@@ -15,7 +15,8 @@
  *   that handed back its report while a command of its own still runs (the map's `parked`), as the panel words it on
  *   the row; '' where the row says what it would say anyway.
  * - callEnd(t, running): how a step of a subagent's tool calls ended, in the panel's words: Done, Failed or Stopped,
- *   or '' while it still runs; callName(name), the name the panel gives a call of one of its own tools.
+ *   or '' while it still runs; callName(name), the name the panel gives a call of one of its own tools, and
+ *   callAlone(name), whether it names that call alone.
  *
  * The page loads this file as window.ClaudeMapLook before chat.js.
  */
@@ -45,6 +46,9 @@
 
   const CALL_NAMES = Object.freeze({ SubagentHandback: 'Send report', ToolSearch: 'Search tools' });
   const callName = (name) => (Object.prototype.hasOwnProperty.call(CALL_NAMES, name) ? CALL_NAMES[name] : String(name || 'tool'));
+  /* The calls the panel names alone, with nothing of what they did after the name: the report a subagent sends. */
+  const ALONE = Object.freeze(['SubagentHandback']);
+  const callAlone = (name) => ALONE.includes(String(name || ''));
 
-  return { pillParts, pillTip, PARKED, rowWord, callEnd, CALL_NAMES, callName };
+  return { pillParts, pillTip, PARKED, rowWord, callEnd, CALL_NAMES, callName, callAlone };
 });
