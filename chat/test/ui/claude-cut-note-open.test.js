@@ -59,15 +59,17 @@ test('the note\'s button posts the change\'s text to open, also while View diff 
   assert.ok(SRC.includes("entry.diffBtn.hidden = !req.hasDiff || (!decided && NEW_LOOK && AGENT === 'Claude Code');"));
 });
 
-test('the host opens it titled Proposed change, read-only, in the group beside the conversation', async () => {
+test('the host opens it titled Proposed change, read-only, in the group of the request diff beside the conversation, else beside it', async () => {
   const at = HOST.indexOf("case 'openProposedChange': {");
   assert.ok(at > 0);
   assert.match(HOST.slice(at, HOST.indexOf('break;', at)), /this\.openProposedChange\(text\)/);
   const m = HOST.indexOf('  async openProposedChange(text) {');
   assert.ok(m > 0);
   const body = HOST.slice(m, HOST.indexOf('\n  }\n', m));
-  assert.match(body, /openContent\(this\.vscode, \{ title: 'Proposed change', text, named: this\.state\.engine === 'claude', column: beside \}\)/,
-    'beside the conversation, whose group is the active one once its page is clicked');
+  assert.match(body, /groups\.find\(\(g\) => g\.viewColumn !== chat\.viewColumn && isOurDiffTab\(this\.vscode, g\.activeTab, \{ request: true \}\)\)/,
+    'the group beside the conversation whose front tab is a request diff');
+  assert.match(body, /openContent\(this\.vscode, \{ title: 'Proposed change', text, named: this\.state\.engine === 'claude', column: withDiff \? withDiff\.viewColumn : beside \}\)/,
+    'into that group, else beside the conversation');
   const shown = [];
   const docs = new Map();
   const vscode = {
