@@ -119,7 +119,7 @@ test('the page reads the card once, counts a freed row, opens it once, and paint
   const caseAt = PAGE.indexOf("case 'tool': {");
   const waitingAt = PAGE.indexOf("const waiting = item.state === 'running' && !!item.permissionItem;", caseAt);
   const cardAt = PAGE.indexOf('const card = HR ? HR.cardOf(item, nodes, foldedAsks) : null;', caseAt);
-  const freedAt = PAGE.indexOf('const freed = !!HR && HR.freed(item, card);', caseAt);
+  const freedAt = PAGE.indexOf('const freed = !!HR && (HR.freed(item, card) || HR.answered(item, entry, card));', caseAt);
   assert.ok(caseAt > 0 && waitingAt > caseAt && cardAt > waitingAt && freedAt > cardAt, "in a call's part of fill, once, from the card's entry and the folded requests");
   const changeAt = PAGE.indexOf('const change = RX ? RX.rowContext(item.change || null) : item.change || null;', freedAt);
   const failedAt = PAGE.indexOf('else if (failedWord) entry.state.textContent = failedWord;', changeAt);
