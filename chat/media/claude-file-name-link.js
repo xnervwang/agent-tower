@@ -28,15 +28,19 @@
     return agent !== 'Codex' && typeof name === 'string' && NAMED.has(name.toLowerCase());
   }
 
+  /* The calls of a Claude Code page whose row the panel draws without a hover on its file either: a NotebookEdit's,
+     whose file's name is a link without one, and a Grep's and a Glob's, whose path is words and no link. */
+  const TIPLESS = new Set(['NotebookEdit', 'Grep', 'Glob']);
+
   /* The hover of the linked file `file` ({ path, line? }) on a row of call `name` on agent `agent`'s page, `planFile`
      when the row is an Edit's or a Write's of Claude's plan file: the plan file's whole path there; '' on any other row
-     that linksAlways, for no hover, which also keeps the hover of the row the name is in off it; elsewhere what a
-     click does, "Open <path>", with the line it opens at. */
+     that linksAlways, and on a Claude Code page's TIPLESS rows, for no hover, which also keeps the hover of the row the
+     name is in off it; elsewhere what a click does, "Open <path>", with the line it opens at. */
   function tipOf(agent, name, file, planFile) {
     const path = file && typeof file.path === 'string' ? file.path : '';
     if (!path) return '';
     if (agent !== 'Codex' && planFile === true) return path;
-    if (linksAlways(agent, name)) return '';
+    if (linksAlways(agent, name) || (agent === 'Claude Code' && TIPLESS.has(name))) return '';
     return `Open ${path}${file.line ? ` at line ${file.line}` : ''}`;
   }
 

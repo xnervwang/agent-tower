@@ -59,6 +59,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-row-look.css'],
   /* Open diff on an edit's or a write's row, after claude-row-look.css, whose placing of it it adds to. */
   ['media', 'claude-open-diff.css'],
+  /* A Claude Code call's box edge, its command's program names and odd characters, its folder's odd characters and a
+     Monitor's fields, after claude-row-look.css, whose rules for a call's box it adds to. */
+  ['media', 'claude-call-marks.css'],
   /* A command's output line by line on a Claude Code or OpenCode page, after chat.css, whose rule for the box's text
      wraps every line. */
   ['media', 'claude-out-lines.css'],
@@ -263,6 +266,11 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-command-cap.js'],
   ['media', 'command-odd.js'],
   ['media', 'command-lines.js'],
+  /* A Claude Code shell call's command with its odd characters and programs marked, after command-odd.js, whose
+     oddRanges() it uses. */
+  ['media', 'claude-shell-words.js'],
+  /* A Claude Code Monitor's row, which chat.js reads as window.ClaudeMonitorRow. */
+  ['media', 'claude-monitor-row.js'],
   ['media', 'claude-diff-name.js'],
   ['media', 'claude-row-waits.js'],
   ['media', 'claude-count-lead.js'],

@@ -84,8 +84,8 @@ async function run(t) {
     await allow(edit.request);
     await away();
     const open1 = await rowWhen('Edit', opened) || await row('Edit');
-    check(opened(open1) && open1.title === 'Hide the input and result',
-      'once allowed the row opens at once, its call still running and no request waiting: a button in the tab order, aria-expanded true, its arrow down', open1);
+    check(opened(open1) && open1.title === '',
+      'once allowed the row opens at once, its call still running and no request waiting: a button in the tab order, aria-expanded true, its arrow down, no hover on its head', open1);
     check(C.fileText(folder, LEVELS.file) === LEVELS.before.replace(LEVELS.old, LEVELS.new), 'the call made its change, its result still held back', C.fileText(folder, LEVELS.file));
     check(!!open1 && open1.words === '+1 −1' && open1.stateRole === 'button' && open1.spoken === '1 line added, 1 removed, diff' && open1.carets === 1,
       'its count "+1 −1" at its right and the caret after it, one button named "1 line added, 1 removed, diff"', open1 && { words: open1.words, role: open1.stateRole, spoken: open1.spoken, carets: open1.carets });

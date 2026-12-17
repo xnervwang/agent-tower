@@ -8,8 +8,8 @@
  * on the stand-in claude program (helper/stand-in-turns/claude-file-name-tip.js), as the Claude Code panel gives it
  * (chat/media/claude-file-name-link.js tipOf, chat.js paintToolFile), in Dark 2026 and Light 2026:
  *   a file in a folder of the conversation's folder, its top, and one outside it
- *                        the name a link with an empty title, so that no hover shows on it, the row's own title
- *                        ("Show the input and result") not reaching it either; the rest of the path in the grey folder
+ *                        the name a link with an empty title, so that no hover shows on it, the row's head
+ *                        having none either; the rest of the path in the grey folder
  *                        after the name, its hover that folder: relative inside the conversation's folder, from the root
  *                        outside it, none at its top; what a screen reader hears of the row has the name and the folder
  *   Claude's plan file   written and edited: the row's words "plan", a link whose hover is the plan file's whole path,
@@ -86,7 +86,7 @@ async function run(t) {
         const r = row(tool, p);
         check(!!r && r.linked && r.words === path.basename(p) && r.titled && r.title === '' && r.plain && r.hover === '',
           `(${name}) ${label} of ${path.relative(folder, p)}: ${path.basename(p)} is a link with an empty title, so no hover shows on it`, r);
-        check(!!r && !!r.rowTitle && r.hover !== r.rowTitle, `(${name}) nor the row's own title "${r ? r.rowTitle : ''}"`, r);
+        check(!!r && r.rowTitle === '', `(${name}) nor any hover on the row's head, which has none, as the panel's`, r);
         check(!!r && !!r.folder && r.folder.words === 'tips' && r.folder.title === 'tips' && !r.folder.whole,
           `(${name}) the rest of its path, "tips", is the grey folder after the name, its hover the same`, r && r.folder);
       }

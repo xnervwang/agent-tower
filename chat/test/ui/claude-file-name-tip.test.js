@@ -42,9 +42,14 @@ test('the row of an Edit or a Write of the plan file has the plan file\'s whole 
 test('Codex\'s page, and a row that is linked only once its file is known, still say what a click does', () => {
   assert.equal(FL.tipOf('Codex', 'Read', { path: '/work/demo/a.js' }), 'Open /work/demo/a.js');
   assert.equal(FL.tipOf('Codex', 'Read', { path: '/work/demo/a.js', line: 3 }), 'Open /work/demo/a.js at line 3');
-  for (const name of ['Grep', 'Glob', 'NotebookEdit', 'MultiEdit']) {
-    assert.equal(FL.tipOf('Claude Code', name, { path: '/work/demo/a.js' }), 'Open /work/demo/a.js', name);
+  assert.equal(FL.tipOf('Claude Code', 'MultiEdit', { path: '/work/demo/a.js' }), 'Open /work/demo/a.js', 'MultiEdit');
+  /* A NotebookEdit's, a Grep's and a Glob's have none on a Claude Code page, as the panel's (claude-call-rows.test.js);
+     OpenCode's grep and glob and Codex's page keep theirs. */
+  for (const name of ['Grep', 'Glob', 'NotebookEdit']) {
+    assert.equal(FL.tipOf('Claude Code', name, { path: '/work/demo/a.js' }), '', name);
+    assert.equal(FL.tipOf('Codex', name, { path: '/work/demo/a.js' }), 'Open /work/demo/a.js', `Codex ${name}`);
   }
+  for (const name of ['grep', 'glob']) assert.equal(FL.tipOf('OpenCode', name, { path: '/work/demo/a.js' }), 'Open /work/demo/a.js', `OpenCode ${name}`);
   for (const file of [null, undefined, {}, { path: '' }, { path: 7 }]) assert.equal(FL.tipOf('Claude Code', 'Read', file), '', JSON.stringify(file));
 });
 
@@ -99,8 +104,10 @@ test('the page gives the link of a row of the plan file the plan file\'s path, a
   assert.equal(edit.title, PLAN, 'an Edit of it too');
   const codex = paint('Codex', { name: 'Read', file: { path: '/work/demo/a.js', line: 3 } }, { known: true });
   assert.equal(codex.title, 'Open /work/demo/a.js at line 3');
-  const search = paint('Claude Code', { name: 'Grep', file: { path: '/work/demo/a.js' } }, { known: true });
+  const search = paint('Claude Code', { name: 'MultiEdit', file: { path: '/work/demo/a.js' } }, { known: true });
   assert.equal(search.title, 'Open /work/demo/a.js', 'a row linked once its file is known');
+  const grep = paint('Claude Code', { name: 'Grep', file: { path: '/work/demo/a.js' } }, { known: true, again: true });
+  assert.equal(grep.title, '', 'a Grep\'s file, linked once known, has no hover on a Claude Code page');
   const unknown = paint('Claude Code', { name: 'Grep', file: { path: '/work/demo/a.js' } });
   assert.ok(!unknown.classList.contains('file-link'), 'not linked before the file is known');
   assert.equal(unknown.title, 'the row\'s words', 'and its hover stays the row\'s words');
