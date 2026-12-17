@@ -354,44 +354,10 @@ async function run(t) {
       return null;
     }, 'describes the project');
     const frame = at ? await (await f.frameElement()).boundingBox() : null;
-    await f.evaluate(() => {
-      const log = [];
-      window.__probeSel = log;
-      const say = (e) => { const s = getSelection(); log.push([e.type, e.button, String(s), s.isCollapsed, document.hasFocus(), e.target && e.target.nodeName, Math.round(performance.now())]); };
-      for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'contextmenu', 'focus', 'blur', 'selectionchange']) (t === 'focus' || t === 'blur' ? window : document).addEventListener(t, say, true);
-    });
     if (frame) await page.mouse.click(frame.x + at.x, frame.y + at.y, { button: 'right' });
     const context = await f.evaluate(() => document.body.dataset.vscodeContext || '');
-    const probe = await f.evaluate(() => window.__probeSel || null);
-    console.log('  note  probe right-click on words: ' + JSON.stringify({ at, frame, probe, context }));
     const onWords = await menuWith('Quote Reply Text');
-    if (!onWords.items.includes('Quote Reply Text')) {
-      await page.keyboard.press('Escape');
-      await sleep(300);
-      const again = await f.evaluate((words) => {
-        window.__probeSel.length = 0;
-        const r = [...document.querySelectorAll('#log .msg.reply')].pop();
-        const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
-        for (let n = w.nextNode(); n; n = w.nextNode()) {
-          const i = n.nodeValue.indexOf(words);
-          if (i < 0) continue;
-          const g = document.createRange();
-          g.setStart(n, i);
-          g.setEnd(n, i + words.length);
-          const s = getSelection();
-          s.removeAllRanges();
-          s.addRange(g);
-          const b = g.getBoundingClientRect();
-          return { x: b.left + b.width / 2, y: b.top + b.height / 2, focus: document.hasFocus() };
-        }
-        return null;
-      }, 'describes the project');
-      if (frame && again) await page.mouse.click(frame.x + again.x, frame.y + again.y, { button: 'right' });
-      const second = await menuWith('Quote Reply Text');
-      const probe2 = await f.evaluate(() => window.__probeSel || null);
-      console.log('  note  probe second right-click on words, the page focused: ' + JSON.stringify({ again, items: second.items, probe2, context: await f.evaluate(() => document.body.dataset.vscodeContext || '') }));
-      await page.keyboard.press('Escape');
-    }
+    check(onWords.items.includes('Quote Reply Text'), 'a right-click on words selected in a reply offers Quote Reply Text', onWords.items);
     /* The item is clicked as a person clicks it, once the menu has been up a moment: VS Code's menu takes a press on one
        of its items only from 100ms after it is drawn, so that letting go of the right button that opened it picks
        nothing. */
