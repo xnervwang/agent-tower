@@ -70,8 +70,10 @@ test('an MCP call\'s result has no OUT column and no fill, in the page\'s font 1
   const label = decls(`${box} > .tool-row-label`);
   assert.equal(label.position, 'absolute');
   assert.equal(label['clip-path'], 'inset(50%)');
-  assert.deepEqual(decls(`${box} pre`), { padding: '0', background: 'transparent' });
-  assert.deepEqual(decls(`${PAGE} .tool.mcp-call:not(.diag-row):not(.req-open) > .tool-body > .tool-out pre`),
+  assert.deepEqual(decls(`${box} pre`), { padding: '0' });
+  /* With its Request open too: the panel's result box keeps its font and fill while the input shows. */
+  assert.deepEqual(decls(`${PAGE} .tool.mcp-call > .tool-body > .tool-out pre`), { background: 'transparent' });
+  assert.deepEqual(decls(`${PAGE} .tool.mcp-call:not(.diag-row) > .tool-body > .tool-out pre`),
     { 'font-family': 'var(--at-page-font)', 'font-size': 'var(--vscode-chat-font-size, 13px)', 'line-height': '1.5' });
 });
 
