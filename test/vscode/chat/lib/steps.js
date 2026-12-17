@@ -325,6 +325,7 @@ const NEEDS = {
   'claude-file-name-tip': [],
   'claude-folded-ask': [],
   'claude-trust-line-mode': [],
+  'cx-standbysign': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

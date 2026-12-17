@@ -4620,6 +4620,31 @@ async function main() {
        at rest and with the focus in the box, in a dark, a light and both high contrast themes, on the stand-in claude
        program (lib/claude-trust-line-mode.js). */
     if (!real && step('claude-trust-line-mode')) await require('./lib/claude-trust-line-mode').run({ page, call, ext, check, shot, until, reload: w.reload, folder: p.folder, root });
+    /* The chat sidebar of a window of its own whose conversations run in the conversation host, new conversations
+       Codex's and Codex signed out, opened while the window is not connected to a host: Codex's sign-in page and no
+       conversation waiting for its first message, on the stand-in app-server (lib/cx-standbysign.js). A home, a chat
+       home and a Codex home of its own, as for host-autostop, so that its host is its own. */
+    if (!real && step('cx-standbysign')) {
+      const q = { exts: path.join(root, 'exts-standbysign'), user: path.join(root, 'user-standbysign'), folder: p.folder, control: path.join(root, 'ctl-standbysign') };
+      const homeS = path.join(root, 'home-standbysign');
+      const homes = cleanEnv(homeS, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-standbysign'), CODEX_HOME: path.join(root, 'codex-home-standbysign'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const log = path.join(root, 'standbysign-codex.jsonl');
+      const sb = require('./lib/cx-standbysign');
+      const ownWindow = async () => {
+        for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+        const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+        if (r.status !== 0) throw new Error(`installing ${vsix} for the cx-standbysign window failed: ${r.out}`);
+        writeSettings(q.user, sb.settings(log));
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-standbysign-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await sb.run({ check, shot, until, sleep, open: ownWindow, home: homeS, log });
+    }
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
