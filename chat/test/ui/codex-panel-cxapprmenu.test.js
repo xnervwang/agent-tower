@@ -67,8 +67,7 @@ test('codex-chrome.css: each mode\'s name is 12px over its description at 11px i
 
 test('codex-chrome.css: Full access and its description are Codex\'s warm warning yellow by the kind of theme', () => {
   assert.equal(value(rule(CHROME, `${MENU} .cx-pop-item.warn .cx-pop-desc`), 'color'), 'inherit');
-  /* The theme's chart orange mixed half and half with white in a dark theme, and 52% of it with black in a light one;
-     the fallback is the chart orange VS Code uses by default in that kind of theme. codex-panel-cx101row.test.js checks
+  /* The fallback is the chart orange VS Code uses by default in that kind of theme. codex-panel-cx101row.test.js checks
      that these mixes give the colours Codex's page shows. */
   const want = {
     'body.vscode-dark': 'color-mix(in srgb, var(--vscode-charts-orange, #d18616) 50%, white)',

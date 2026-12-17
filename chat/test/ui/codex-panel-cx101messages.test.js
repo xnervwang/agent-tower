@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The long paste's card and the cards' × on a Codex page (media/codex-messages.js, media/codex-messages.css), as
+ * The card for a long paste, and the × on each card, on a Codex page (media/codex-messages.js, media/codex-messages.css), as
  * Codex's own panel draws them:
  *
  *   - the card over the message box has Codex's pasted-text mark (four corners round two lines), drawn over its

@@ -169,7 +169,7 @@ const elems = (n) => n.children.filter((c) => c.nodeType === 1);
 test("Reasoning's icon is Codex's 16px brain, and each row of Reasoning's list starts with it", () => {
   const d = isOfficial(CH.BRAIN_MARK, 'brain', "Reasoning's brain");
   assert.deepEqual([d.width, d.height], ['16', '16']);
-  assert.match(CH.BRAIN_MARK, /fill="currentColor"/, 'in the colour of the words around it');
+  assert.match(CH.BRAIN_MARK, /fill="currentColor"/, 'in the colour of the text around it');
   const rows = CH.reasoningRows(EFFORTS.options[0]);
   assert.deepEqual(rows.map((r) => [r.effort, r.mark === CH.BRAIN_MARK]), [['low', true], ['medium', true], ['high', true]]);
 });
@@ -193,7 +193,7 @@ test("each row of the opened Reasoning list starts with Codex's brain and has no
 
 /* ---- the slash menu's Reasoning row ---- */
 
-test("chat.js puts a page command's icon first in its slash row before codex-chrome.js's slashRow sees the row", () => {
+test("chat.js leads a page command's slash row with its icon before codex-chrome.js's slashRow sees it", () => {
   assert.match(PAGE, /if \(grouped \|\| it\.page\) row\.append\(it\.page \? icon\(it\.icon \|\| 'symbol-event'\) : el\('span', 'menu-icon-space'\)\);\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s*if \(CH\) CH\.slashRow\(it, row\);/);
 });
 
@@ -222,7 +222,7 @@ test("the slash menu's Reasoning row starts with Codex's brain in place of the c
 
 /* ---- codex-chrome.css ---- */
 
-test('codex-chrome.css: the brain is 16px in both places; in the slash menu it has the colour of that menu\'s other icons, or the highlighted row\'s colour, and no shading of its own', () => {
+test('codex-chrome.css: the brain 16px in both places; the slash menu\'s in the colour of that menu\'s other icons, the lit row\'s own once lit; no shade of its own', () => {
   const box = rule(CHROME, '.cx-pop.cx-reasoning .cx-pop-mark, #menu .menu-item.slash .cx-slash-mark');
   assert.ok(box, 'one rule sizes the two');
   for (const [prop, v] of [['flex', 'none'], ['display', 'inline-flex'], ['align-items', 'center'], ['justify-content', 'center'], ['width', '16px'], ['height', '16px']]) assert.equal(value(box, prop), v, prop);

@@ -10,7 +10,7 @@
  * room for every part whole (codex-panel-idewidth.test.js): there it shows only its icon too, so that the send button
  * stays in the box. Its hover is Change permissions at every width. In a side bar 240 pixels wide the buttons still
  * fit on one line under the model's name, with IDE context moved up to the model's line; the information, Focus view
- * and sound buttons give way there, as they do wherever the buttons' line has no room for them. Side bars 262 and 289
+ * and sound buttons give way there. Side bars 262 and 289
  * pixels wide keep them, with the context ring moved up after the model's name. The figures are read from the rules
  * themselves. The window step cx-tl-plan reads the same row at those widths.
  */
@@ -67,8 +67,8 @@ test('where the row is no wider than 440px, the approval mode shows only its ico
   const icon = px(value(rule(CHROME, '.cx-mode .cx-mode-mark'), 'width'));
   const side = px(value(rule(CHROME, '.cx-mode'), 'padding'), 1);
   const edge = px(value(rule(CHROME, '.cx-mode'), 'border'));
-  assert.equal(value(rule(narrow, MODE), 'padding'), null, 'the same padding as where its words show');
-  assert.equal(2 * (side + edge) + icon, 30, `its icon (${icon}px) with ${side}px of padding and a ${edge}px edge on each side is 30px wide, as Codex's permissions button is`);
+  assert.equal(value(rule(narrow, MODE), 'padding'), null, 'the same padding as in a wider row');
+  assert.equal(2 * (side + edge) + icon, 30, `its icon (${icon}px) with ${side}px of padding and a ${edge}px edge on each side is 30px wide`);
   assert.equal(value(rule(narrow, 'body.cx-chrome #tools .cx-mode .cx-mode-mark'), 'display'), 'inline-flex', 'Codex\'s icon for the mode in its words\' place (codex-panel-cx101icon2.test.js)');
 });
 

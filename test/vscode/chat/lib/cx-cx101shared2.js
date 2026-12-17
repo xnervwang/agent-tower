@@ -25,7 +25,7 @@ const cx = require('./cx-timeline-rows');
 const { toolCallOf } = require(path.join(ROOT, 'src', 'engines', 'codex', 'mapper.js'));
 
 const EDITOR = '#workbench\\.parts\\.editor';
-/* The width from which a change's row draws it side by side (chat/media/claude-row-sides.js WIDE). */
+/* The width at which a call row starts drawing its change side by side (chat/media/claude-row-sides.js WIDE). */
 const WIDE = 1200;
 
 /* Reads the Interrupted row's font size, line height and words. */
@@ -60,7 +60,7 @@ function readUser() {
   probe.remove();
   const r = (n) => (n ? n.getBoundingClientRect() : null);
   const bs = box ? getComputedStyle(box) : null;
-  /* The first line of the words: the top of a range over their first character. */
+  /* The top of the text's first line, from a range over its first character. */
   let first = null;
   if (bubble && bubble.firstChild) {
     const walker = document.createTreeWalker(bubble, NodeFilter.SHOW_TEXT);
@@ -133,7 +133,7 @@ async function run(t) {
     const now = Date.now();
     const at = (s) => now - 120000 + s * 1000;
 
-    /* A turn you stopped: Interrupted as a Claude Code page writes it. */
+    /* A turn you stopped ends with Interrupted, as on a Claude Code page. */
     await post(cx.viewOf([
       { type: 'userMessage', text: 'Count the rows.', at: at(1) }, { type: 'turnStart', turnId: 'i1', at: at(1) },
       { type: 'text', delta: 'Counting the rows now.', at: at(2) }, { type: 'turnEnd', turnId: 'i1', reason: 'aborted', at: at(3) },

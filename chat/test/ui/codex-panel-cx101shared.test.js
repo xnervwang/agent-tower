@@ -78,12 +78,12 @@ test("the Claude Code and OpenCode pages have the panel's header, whose title is
 });
 
 test("the new look's header rules apply to a Codex page too, each through one attribute on the body, and a Codex page's header is measured from its sides", () => {
-  assert.doesNotMatch(HEAD_CSS, /:not\(\[data-agent="Codex"\]\)/, 'no rule of the header leaves a Codex page out');
+  assert.doesNotMatch(HEAD_CSS, /:not\(\[data-agent="Codex"\]\)/, 'no header rule excludes a Codex page');
   /* Review changes is a button only a Claude Code page has (claude-extras.js), and it has rules of its own as well. */
   const sels = [...HEAD_CSS.matchAll(/^\s*(body[^{]*\[data-agent[^{]*)\{/gm)].map((m) => m[1].trim()).filter((s) => !/\.cl-review\b/.test(s));
-  assert.equal(sels.length, 12, "the rules of the header's box and buttons, on the body");
+  assert.equal(sels.length, 12, "the rules for the header's box and buttons, all set on the body");
   for (const s of sels) assert.match(s, /^body(?:\.[\w-]+|\[data-ground\])*\[data-agent\] #pageHead\.cc-head/, `${s}: one attribute on the body, the same specificity as :not([data-agent="Codex"])`);
-  assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head'), /--chat-edge: var\(--page-side\);/, "a Codex page's header measured from its sides");
+  assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head'), /--chat-edge: var\(--page-side\);/, "a Codex page's header takes its edges from the page's sides");
   assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head .head-btn > .codicon'), /font-size: var\(--cc-head-icon\);/, "Codex's More and Settings as large as the drawn marks");
 });
 
@@ -247,7 +247,7 @@ test('a Codex page shows the reply actions at rest only under the last reply, as
   const shown = CSS.slice(CSS.indexOf('\nbody[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,'));
   assert.match(shown, /^\nbody\[data-agent\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply:is\(:hover, :focus-within\) > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply > \.reply-acts:has\(> \.reply-mark\.on\) > \.reply-act \{\n {2}opacity: 1;/,
     'shown under the last reply, under the pointer, with the focus, and once the reply is bookmarked');
-  assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply[^{]*\.reply-act/, 'no rule of theirs leaves a Codex page out');
+  assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply[^{]*\.reply-act/, 'none of their rules excludes a Codex page');
   assert.match(rule(CSS, 'body[data-agent="Codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act'), /opacity: 1;/, "and shown while the reply's … menu is open, as on Codex's page");
 });
 

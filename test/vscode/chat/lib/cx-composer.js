@@ -551,7 +551,7 @@ async function pageStep(t) {
   check(!!looks && looks.x === '0' && looks.xPointer === 'none', 'its × is hidden while the pointer is off the card, and lets the pointer through', brief(looks));
   await chat.hover('#dock .att-paste .att-name, #composer .att-paste .att-name', { timeout: 5000 }).catch(() => {});
   const hovered = await pasteLook();
-  check(!!hovered && hovered.x === '1' && hovered.xPointer === 'auto', 'its × shows while the pointer is on the card, and takes the pointer', brief(hovered));
+  check(!!hovered && hovered.x === '1' && hovered.xPointer === 'auto', 'its × shows while the pointer is on the card, and responds to the pointer', brief(hovered));
   const cross = hovered && hovered.cross;
   const crossOf = cross && ICONS.against(cross.svg, 'remove');
   check(!!crossOf && crossOf.same && cross.text === '' && cross.box && cross.box.join() === '12,12'

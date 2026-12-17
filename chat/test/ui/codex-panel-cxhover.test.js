@@ -101,5 +101,5 @@ test('View changes under the pointer takes the theme\'s list hover colour (8% wh
   assert.match(hover, /background:\s*var\(--vscode-list-hoverBackground\)/);
   assert.match(hover, /border-color:\s*color-mix\(in srgb, var\(--vscode-foreground\) 8%, transparent\)/);
   assert.doesNotMatch(hover, /toolbar-hoverBackground/);
-  assert.equal(rule('body.vscode-light.cx-tl #log .changes-card .changes-view:hover'), null, 'a light theme has no rule of its own: the theme\'s colour applies there too');
+  assert.equal(rule('body.vscode-light.cx-tl #log .changes-card .changes-view:hover'), null);
 });

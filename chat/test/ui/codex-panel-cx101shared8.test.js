@@ -20,7 +20,7 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
 const PAGE = read('chat.js');
 
-/* The parts of selector list `head` between its commas outside brackets. */
+/* Splits selector list `head` at the commas that are not inside brackets. */
 function topLevel(head) {
   const out = [];
   let depth = 0, cur = '';
@@ -31,7 +31,7 @@ function topLevel(head) {
   }
   return cur.trim() ? [...out, cur] : out;
 }
-/* The sheet's rules outside @media and @supports blocks, in order: { selector, decl } for each selector of each rule. */
+/* Lists the sheet's rules outside @media and @supports blocks, in order, as one { selector, decl } entry per selector. */
 function rulesOf(css) {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const out = [];
@@ -76,7 +76,7 @@ test("a Codex page's request card fills added and removed lines as the other pag
   assert.ok(at(pairs[0][1]) < at(pairs[1][1]) && at(pairs[1][1]) < at(pairs[2][1]), 'in the order chat.css has them, the high contrast fills last');
   assert.equal(specificity(pairs[1][1]), specificity(pairs[2][1]), 'the light and high contrast fills have the same specificity, as on the other pages');
   assert.deepEqual(look.filter((r) => r.decl['--at-diff-add-bg'] || r.decl['--at-diff-del-bg']).map((r) => r.selector), pairs.map((p) => p[1]),
-    'claude-look.css gives them to nothing else');
+    'claude-look.css sets them on nothing else');
   assert.deepEqual(fills(setBy(chat, 'body[data-agent="Codex"]')),
     ['var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2))', 'var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2))'],
     "the rest of a Codex page, call rows included, keeps the theme's fills for inserted and removed lines");
@@ -88,7 +88,7 @@ test("the card's cut-off note is drawn on a Codex page too, in the page's own fo
   const css = read('claude-card-cut.css');
   const rules = rulesOf(css);
   assert.deepEqual(rules.map((r) => r.selector), ['body[data-agent] .tool-diff.perm-diff .diff-cut', 'body[data-agent] .tool-diff.perm-diff .diff-cut-end']);
-  assert.ok(!/data-agent="Codex"/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), 'no rule leaves a Codex page out');
+  assert.ok(!/data-agent="Codex"/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), 'no rule excludes a Codex page');
   for (const r of rules) {
     assert.equal(specificity(r.selector), specificity(r.selector.replace('body[data-agent]', 'body:not([data-agent="Codex"])')), `${r.selector}: the same specificity as with :not([data-agent="Codex"])`);
   }
@@ -131,7 +131,7 @@ function standIn() {
   doc.el = (tag, cls, text) => { const e = new El(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   return doc;
 }
-/* chat.js's drawChange on its own, as on a Codex page, where DF is not defined (it is not declared here). */
+/* chat.js's drawChange on its own, as on a Codex page, where DF is not defined. */
 function pageDraw(doc) {
   const a = PAGE.indexOf('  function drawChange(');
   const b = PAGE.indexOf('  function changeLabel(', a);

@@ -45,7 +45,7 @@ function isOfficial(svg, key, what) {
   const want = OFFICIAL[key];
   assert.equal(d.viewBox, want.viewBox, `${what}: Codex's frame`);
   assert.equal(d.paths.length, want.paths, `${what}: Codex's paths`);
-  assert.ok(d.paths.every(([p]) => typeof p === 'string' && p.length > 20), `${what}: each path has its data`);
+  assert.ok(d.paths.every(([p]) => typeof p === 'string' && p.length > 20), `${what}: no path is empty`);
   assert.equal(digest(d.paths), want.digest, `${what}: the same paths as Codex's page`);
   assert.equal(against(svg, key).same, true);
   return d;
@@ -183,7 +183,7 @@ test('each approval mode has the icon Codex\'s permissions dropdown draws for it
   for (const r of rows) {
     const d = isOfficial(r.mark, MODE_KEYS[r.value], r.value);
     assert.deepEqual([d.width, d.height], ['18', '18'], `${r.value}: 18px`);
-    assert.match(r.mark, /^<svg [^>]*aria-hidden="true"/, `${r.value}: hidden from a screen reader, which names the row by its text`);
+    assert.match(r.mark, /^<svg [^>]*aria-hidden="true"/, `${r.value}: hidden from a screen reader`);
     assert.ok(drawing(r.mark).paths.length && !/stroke=/.test(r.mark), `${r.value}: filled, as Codex's`);
   }
   assert.equal(CH.approvalRows([{ value: 'other', name: 'Other' }], '')[0].mark, '', 'a mode Codex has no icon for gets no drawn icon, so its row keeps the fallback codicon');
@@ -301,9 +301,9 @@ test('after Stop all the message box stops asking to tag an agent, because the p
   const after = itemsOf([...SPAWN, STOPPED]);
   assert.deepEqual([...AG.cutShort(after)], [CHILD], 'the log has it stopped');
   assert.equal(shownBy(after, 'done').shown, false, 'the panel goes with it');
-  assert.equal(CH.agentsShown(after), false, 'and the placeholder drops its words about tagging one for the idle words every page has');
+  assert.equal(CH.agentsShown(after), false);
   assert.match(PAGE, /if \(CH && !busy && \(T\.planOn\(lastOptions\) \|\| window\.CodexChrome\.agentsShown\(ordered\.map\(\(e\) => e\.item\)\)\)\) \{/,
-    'chat.js puts Codex\'s words in the box only while agentsShown says the panel shows one (or plan mode is on)');
+    'chat.js puts Codex\'s words in the box only while agentsShown is true or plan mode is on');
 
   const again = itemsOf([...SPAWN, STOPPED, AGAIN]);
   assert.equal(CH.agentsShown(again), true, 'a stopped sub-agent that starts running again is back in the panel');

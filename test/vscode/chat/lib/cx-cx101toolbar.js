@@ -24,7 +24,7 @@ const TL = require('./cx-timeline-rows');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 
-/* A button of the row: its box, its look and its icon cell, or null where it is not shown. */
+/* Reads a button of the row (its size, look and icon cell), or returns null when it is not shown. */
 function readButton(sel) {
   const b = document.querySelector(sel);
   if (!b || b.hidden || !b.getClientRects().length || getComputedStyle(b).display === 'none') return null;
@@ -58,7 +58,7 @@ async function run(t) {
   await width(541);
   await off();
 
-  /* The / button's hover and the send button with nothing to send. */
+  /* Reads the / button's hover, and the send button while there is nothing to send. */
   const send = await chat.evaluate(() => {
     const s = document.getElementById('send');
     const probe = document.createElement('span');
@@ -187,8 +187,8 @@ async function run(t) {
   if (!begun) await width(0).catch(() => {});
   await C.leave(t, 1);
 
-  /* Plan shows while plan mode is on. The step uses cx-tl-plan's stand-in, which offers Codex's two collaboration
-     modes, and turns plan mode on the same way cx-tl-plan does. */
+  /* The step uses cx-tl-plan's stand-in, which offers Codex's two collaboration modes, and turns plan mode on the
+     same way cx-tl-plan does. */
   const opened = await TL.codexPage(t);
   const pc = opened && opened.chat;
   const offered = pc ? await until(() => pc.evaluate(() => { const b = document.getElementById('planToggle'); return b && !b.hidden ? true : null; }), 15000) : null;

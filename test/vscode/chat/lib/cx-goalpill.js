@@ -20,7 +20,7 @@
  *   262px           the context ring also moves up to the model's line, which leaves no room for the pill, so the
  *                   pill gets its own line under the buttons, at the right end (media/composer-fit.js, data-map-up)
  *
- * At every width nothing runs past the row and no word in it is cut short. The model's name is always whole. The
+ * At every width nothing runs past the row and no word in it is cut short. The
  * approval mode shows only its icon at 440px and below and its whole words from 500px; IDE context shows only its icon
  * at 346px and below and its whole words from 393px, as in the official footer. The pill's dot is the map's idle grey.
  * After the context ring comes the share in use given by the ring's name for a screen reader, written as the official
@@ -179,7 +179,7 @@ async function run(t) {
       chat = (await frame()) || chat;
     }
     const room = await until(() => chat.evaluate((n) => (innerWidth >= n ? innerWidth : null), widest).catch(() => null), 5000);
-    if (!check(!!room, `the Codex page is at least ${widest} pixels wide, enough for every width measured`, await chat.evaluate(() => innerWidth).catch(() => 0))) return;
+    if (!check(!!room, `the Codex page is at least ${widest} pixels wide`, await chat.evaluate(() => innerWidth).catch(() => 0))) return;
     await chat.fill('#input', '/goal Keep the monthly totals right');
     await chat.press('#input', 'Enter');
     await sleep(1500);
@@ -209,7 +209,7 @@ async function run(t) {
         check(placed(m), `${w}px, ${word}: ${where}, as the official footer lays it out`, m);
         check(!m.overflow && m.sendInside, `${w}px, ${word}: nothing runs past the row, the send button inside it`, m);
         check(!m.pillCut && m.pillText === word, `${w}px, ${word}: the pill's words are whole`, m);
-        check(wordsAsOfficial(m), `${w}px, ${word}: the model's name whole, the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as in the official footer`, m);
+        check(wordsAsOfficial(m), `${w}px, ${word}: the model's name in full, the approval mode ${w <= 440 ? 'as its icon alone' : 'in full'} and IDE context ${w <= 346 ? 'as its icon alone' : 'in full'}, none cut short, as in the official footer`, m);
         check(m.dot === 'idle' && !!m.grey && m.dotColour === m.grey, `${w}px, ${word}: the pill's dot is the map's idle grey, a goal alone (${m.dotColour})`, m);
         check(m.ring.share === m.ring.said && (!m.ring.said || m.ring.size === '12px'), `${w}px, ${word}: after the context ring comes the share in use from its name for a screen reader, in 12px text, as on the official panel's meter, or nothing when the name gives no share (${m.ring.said || 'none'})`, m.ring);
         console.log(`  note  ${w}px, ${word}: ${m.layout}, lines ${JSON.stringify(m.lines)}, model "${m.model.words}", approval "${m.mode.words}", IDE context "${m.ide.words}", dot ${m.dotColour}`);

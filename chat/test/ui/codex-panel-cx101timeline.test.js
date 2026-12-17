@@ -45,7 +45,7 @@ function isOfficial(svg, key, what) {
   const want = OFFICIAL[key];
   assert.equal(d.viewBox, want.viewBox, `${what}: Codex's frame`);
   assert.equal(d.paths.length, want.paths, `${what}: Codex's paths`);
-  assert.ok(d.paths.every(([p]) => typeof p === 'string' && p.length > 20), `${what}: each path has its data`);
+  assert.ok(d.paths.every(([p]) => typeof p === 'string' && p.length > 20), `${what}: no path is empty`);
   assert.equal(digest(d.paths), want.digest, `${what}: the same paths as Codex's page`);
   assert.equal(against(svg, key).same, true);
   return d;
@@ -248,7 +248,7 @@ test('Hook feedback is a link that opens the Codex settings at Hooks, and only t
   assert.equal(link.tagName, 'A', 'a link, as on Codex\'s page');
   assert.equal(link.getAttribute('href'), '#', 'so the keyboard can reach it');
   assert.equal(link.textContent, 'Hook feedback');
-  assert.ok(findIn(link, /\bcx-hook-anchor\b/), 'its hook icon in it');
+  assert.ok(findIn(link, /\bcx-hook-anchor\b/), 'the hook icon is inside the link');
   const folded = entry.el.classList.contains('cx-folded');
   const before = posted.length;
   const seen = fire(link, 'click');

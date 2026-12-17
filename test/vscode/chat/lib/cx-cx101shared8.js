@@ -28,7 +28,7 @@ const CHOICES = [
   { id: 'acceptForSession', label: 'Allow for this session' },
   { id: 'decline', label: 'Deny' },
 ];
-/* The characters of the long line the card is given, and those the panel keeps of a line. */
+/* LONG is the length of the long line the card is given, and KEPT how many characters of a line the panel keeps. */
 const LONG = 900;
 const KEPT = 500;
 
@@ -92,7 +92,7 @@ async function run(t) {
         request: { kind: 'edit', tool: 'apply_patch', heading: 'Edit files', title: 'Allow Codex to edit the following file?', summary: `Edit ${file}`, path: file,
           diff: { path: file, before, after }, files: [{ path: file }], choices: CHOICES } },
     ], now);
-    /* Replace the short added line with one LONG characters long, uncut, as if the page had been given it whole. */
+    /* Replace the short added line with one LONG characters long, as if the page had been given it whole. */
     const long = `const NOTE = "${'y'.repeat(LONG - 16)}";`;
     const ask = view.items.find((it) => it.kind === 'permission');
     if (!check(!!ask && !!ask.change && ask.change.rows.some((r) => r.k === '+' && /NOTE = "short"/.test(r.t)), 'the view has the request with its change', ask && ask.change)) return;
