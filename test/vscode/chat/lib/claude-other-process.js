@@ -118,8 +118,15 @@ async function run(t) {
     const sl = await until(async () => { for (const f of w.page.frames()) { try { if (await f.evaluate(() => !!document.querySelector('.sl-root .sl-new'))) return f; } catch (_) { /* not it */ } } return null; }, 30000);
     const rowSel = `.sl-row[data-key='${JSON.stringify([SOURCE, P])}']`;
     const listed = sl ? await until(() => sl.evaluate((s) => !!document.querySelector(s) || null, rowSel), 30000, 250) : null;
-    if (!check(!!listed, 'claude-other-process: the session list lists Parser summary', { list: !!sl })) return;
-    await sl.locator(rowSel).first().hover();
+    if (!check(!!listed, 'claude-other-process: the session list lists Parser summary', {
+      list: !!sl, engine: await rowOf(P).then((r) => r && { title: r.title, cwd: r.cwd, elsewhere: r.elsewhere, procs: r.procs }).catch(() => null),
+      rows: sl ? await sl.evaluate(() => [...document.querySelectorAll('.sl-row')].map((r) => [r.dataset.key, (r.querySelector('.sl-title') || {}).textContent,
+        (r.closest('.sl-section') || { dataset: {} }).dataset.key])).catch((e) => String(e)) : null })) return;
+    /* The row outside Recently closed, its section opened when it is folded. */
+    const target = sl.locator(`.sl-section:not([data-key="closed"]) ${rowSel}`).first();
+    const folded = await target.evaluate((r) => { const s = r.closest('.sl-section'); return s && !s.classList.contains('sl-open') ? s.dataset.key : ''; }).catch(() => '');
+    if (folded) await sl.locator(`.sl-section[data-key="${folded}"] > .sl-head`).first().click();
+    await target.hover();
     const hoverText = () => sl.evaluate(() => { const x = document.querySelector('.sl-hover'); return x && !x.classList.contains('sl-hidden') ? x.textContent : ''; }).catch(() => '');
     const first = await until(async () => { const h = await hoverText(); return /Runs in a claude -p run/.test(h) && secondsOf(h) >= 0 ? h : null; }, 20000, 250);
     check(!!first && new RegExp(`pid ${runP.pid}, running for \\d+s`).test(first), 'claude-other-process: Parser summary\'s hover says a claude -p run has it, with its pid and how long it has run',
@@ -133,6 +140,16 @@ async function run(t) {
       { first: firstSeconds, later: laterSeconds, seconds: Math.round((Date.now() - from) / 1000), hover: later || await hoverText() });
     await shot('claude-other-process-01-running-for', { on: w.page, part: SIDEBAR, features: ['claude other process running for'],
       expect: `The session list in the side bar, its pointer on the row of Parser summary, dimmed as open elsewhere, and the hover box under it. The box says "Runs in a claude -p run" and under it "pid ${runP.pid}, running for ${laterSeconds}s" or a little more, not "running for 0s" or "running for 1s".` });
+    /* The hover box stays up until the pointer leaves the row inside the list: first to an empty spot of the list, then away. */
+    const frame = await sl.frameElement().then((e) => e.boundingBox()).catch(() => null);
+    const spot = frame ? await sl.evaluate(() => {
+      const busy = (e) => !e || !!e.closest('.sl-row, .sl-hover, .sl-head, .sl-tools, .sl-ctx, .sl-new, .sl-notice, button, input, a');
+      const x = Math.round(document.documentElement.clientWidth / 2);
+      for (let y = document.documentElement.clientHeight - 4; y > 0; y -= 4) if (!busy(document.elementFromPoint(x, y))) return { x, y };
+      return null;
+    }).catch(() => null) : null;
+    if (spot) await w.page.mouse.move(frame.x + spot.x, frame.y + spot.y);
+    await until(async () => (!(await hoverText()) ? true : null), 5000, 100);
     await w.page.mouse.move(5, 5);
 
     // OP3. Release notes' program records background work; a terminal's claude has the conversation open with an inbox socket.
@@ -175,7 +192,7 @@ async function run(t) {
     if (!check(!!button && new RegExp(`^Stops pid ${own},`).test(button.title), 'claude-other-process: the Supervisor panel offers Stop the old process for Agent Tower\'s program of Release notes, which started first',
       { button })) return;
     await shot('claude-other-process-02-button', { on: w.page, features: ['claude stop old inbox'],
-      expect: 'Stop lead\'s tab in front, with the Supervisor panel open below it: a row for Release notes, ticked, with "2 processes" and a Stop the old process button.' });
+      expect: 'Stop lead\'s tab in front, with the Supervisor panel open below it: a row for Release notes, ticked, with "2 processes" and a Stop the old process button. The session list in the side bar shows Release notes with "2 processes" too, and no hover box.' });
     await panel.evaluate((sel) => document.querySelector(sel).closest('li').querySelector('.stop-old').click(), boxSel);
     const stopped = await until(() => (!alive(own) ? true : null), 20000, 100);
     const line = await until(() => (read(got).includes('\n') ? read(got) : null), 20000, 100);
@@ -192,10 +209,19 @@ async function run(t) {
       return /stopped its process pid \d+/.test(t) ? { button: /from the Stop the old process button/.test(t), lost: /did not reach it/.test(t) } : null;
     }).catch(() => null), 30000, 250) : null;
     check(!!told && told.button && !told.lost, 'claude-other-process: Stop lead is told of the stop from the button, and not that the message did not reach Release notes', told);
+    /* Once the engine lists Release notes again it has one process, the terminal's, and the row offers no button. */
+    const one = await until(async () => { const r = await rowOf(C); return r && Array.isArray(r.procs) && r.procs.length === 1 ? r : null; }, 30000, 500);
+    const plain = one ? await until(() => panel.evaluate((sel) => {
+      const li = document.querySelector(sel) && document.querySelector(sel).closest('li');
+      return li && !li.querySelector('.stop-old') ? li.textContent.replace(/\s+/g, ' ').trim() : null;
+    }, boxSel).catch(() => null), 20000, 250) : null;
+    check(!!one && one.procs[0].pid === term.pid && !!plain && !/2 processes/.test(plain),
+      'claude-other-process: then Release notes is run by the terminal\'s process alone, and its row in the Supervisor panel offers Stop the old process no more',
+      { procs: (one || await rowOf(C) || {}).procs, row: plain, programs: programsOf(C).map((pid) => [pid, alive(pid)]) });
     await lf.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; }).catch(() => {});
     await w.page.mouse.move(2, 450);
     await shot('claude-other-process-03-told', { on: w.page, features: ['claude stop old inbox'],
-      expect: `Stop lead's tab in front. Its log ends with a message that is not the user's, from Agent Tower: "- "Release notes" (${cKey}): Agent Tower stopped its process pid ${own}, started <date and time> UTC, in Agent Tower, from the Stop the old process button.", and the stand-in's turn for it. Nothing says the message "did not reach it". The Supervisor panel below no longer offers Stop the old process on Release notes' row.` });
+      expect: `Stop lead's tab in front, scrolled to its end: the stand-in's second turn, which Agent Tower's notice "- "Release notes" (${cKey}): Agent Tower stopped its process pid ${own}, ..., from the Stop the old process button." started (the notice itself is above, out of view; the box's count says 2 turns). Nothing says the message "did not reach it". The Supervisor panel below: Release notes' row without "2 processes" and without Stop the old process. No hover box over the session list.` });
   } finally {
     if (w) await w.close().catch(() => {});
     for (const c of kids) if (c.exitCode === null) { try { c.kill('SIGTERM'); } catch (_) { /* gone */ } }

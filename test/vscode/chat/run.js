@@ -5170,7 +5170,7 @@ async function main() {
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('claude-other-process')) {
       /* A window of its own for lib/claude-other-process.js: a home, a chat home and a Codex home of its own, its Claude
-         Code channel the stand-in claude program, its conversations run in the window; there a claude -p run's time in
+         Code channel the stand-in claude program, which writes the transcripts, its conversations run in the window; there a claude -p run's time in
          the session list's hover, and Stop the old process with a terminal's claude that has an inbox socket. */
       const q = { exts: path.join(root, 'exts-other-process'), user: path.join(root, 'user-other-process'), folder: p.folder, control: path.join(root, 'ctl-other-process') };
       const homeO = path.join(root, 'home-other-process');
@@ -5186,7 +5186,7 @@ async function main() {
           const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
           if (r.status !== 0) throw new Error(`installing ${vsix} for the claude-other-process window failed: ${r.out}`);
           writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
-            'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog } }] });
+            'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }] });
           installed = true;
         }
         const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-other-process-${Date.now()}.log`) });
