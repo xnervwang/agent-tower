@@ -1122,7 +1122,8 @@ async function main() {
           'hovered, the ring opens a box with what is left of the window and the count; Esc closes it', { ringBox, ringBoxClosed });
         await chat.hover('#input');
         /* An arc with round caps reaches past each end of its dash. When the ring is nearly full, the dash is short enough
-           that the caps leave a gap; with nothing used there is no arc at all. Each head carries the count and the window
+           that the caps leave a gap; with nothing used the arc is its least share (chat.js RING_LEAST), as the Claude Code
+           panel draws a new conversation's ring. Each head carries the count and the window
            with the share, as the page's head does: the ring is the count's share of the window (context-usage.js
            ringShare). */
         const ringAt = async (pct, text) => {
@@ -1138,8 +1139,8 @@ async function main() {
         };
         const nearlyFull = await ringAt(98, '31.4k of 32.0k tokens'), unused = await ringAt(0, '0 of 32.0k tokens');
         await ringAt(90, '28.8k of 32.0k tokens');
-        check(nearlyFull.dash > 0 && nearlyFull.dash + nearlyFull.caps <= nearlyFull.round * 0.98 + 0.01 && nearlyFull.shown === 'visible' && unused.shown === 'hidden',
-          'at 98% the ring\'s arc, caps included, leaves a gap before where it starts; with nothing used no arc is drawn', { nearlyFull, unused });
+        check(nearlyFull.dash > 0 && nearlyFull.dash + nearlyFull.caps <= nearlyFull.round * 0.98 + 0.01 && nearlyFull.shown === 'visible' && unused.shown === 'visible' && unused.dash === 6,
+          'at 98% the ring\'s arc, caps included, leaves a gap before where it starts; with nothing used the arc is its least share, 6 of 100', { nearlyFull, unused });
 
         // 4x. Fork from the chat tab's menu.
         const forkItems = await tabMenu((await tabOf(sessionId) || {}).label || '');
