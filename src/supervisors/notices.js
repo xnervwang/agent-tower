@@ -17,7 +17,9 @@
  *              with the first line the user typed (the reply file's `said`): its lead only, and only when its own plan
  *              waits on the conversation or the conversation asks or asked the user something; the supervisor whose
  *              message started an earlier turn is not told of it
- *   unwoken    the same, when only its background work had been running: that work ended and no turn ran since
+ *   unwoken    the same, when only its background work had been running: that work ended and no turn ran since;
+ *              one that ran a turn while its background work was counted running, as for a notice its engine gave it of
+ *              that work, counts as `done`
  *   stalled    stopped for STALL_MS with plan rows in progress, no question for the user, no background work and nothing
  *              of its own to wake it (`alarm`), timed from the stop or, for one stopped when first seen, from when it was
  *              last active, whether it was managed then or ticked later: its lead only, once per stop, counted as told
@@ -54,7 +56,9 @@
  *                      ended as far as this place knows, 0 when it does not; `plan` the plan file, `open` whether a window
  *                      shows the conversation; `work`, optional, the background jobs it started as its engine reports
  *                      them, [{ key, running, why }], `why` saying how one that is no longer running ended without
- *                      finishing ("claude --bg session "<title>" stopped before it finished"), '' when it finished
+ *                      finishing ("claude --bg session "<title>" stopped before it finished"), '' when it finished;
+ *                      `endedWork`, optional, more of those that ended without finishing, as the place heard of them
+ *                      (src/supervisors/turn-ends.js)
  *   latestOf(key, before) optional, as typed.js createLastTyped gives it: the latest message before a time, and why it
  *                      does not count as typed by the user
  *   actsFor(key)       whether this place sends supervisor `key`'s notices
@@ -210,6 +214,8 @@ function create(deps) {
      work. */
   let endedSeen = new Map();
   const busyAt = new Map();
+  /* The endedAt each conversation had as a pass first counted it running background work after its turn. */
+  const bgFrom = new Map();
   let first = true;
 
   /* { s, at }: the supervisor whose message reached the conversation last and when; deps.started may give the key alone. */
@@ -240,9 +246,11 @@ function create(deps) {
   };
 
   /* Each conversation's state, with a turn's end counted once it has held for STABLE_MS. `ran` holds the conversations
-     whose turn started and ended since the last pass, which counted as working then. */
+     whose turn started and ended since the last pass, which counted as working then; `woke` those whose background
+     work ended now and that ran a turn while the passes counted that work running, so that the work's end was not left
+     unseen. */
   const settled = (list, at) => {
-    const after = new Map(), ran = new Set(), ends = new Map();
+    const after = new Map(), ran = new Set(), ends = new Map(), woke = new Set();
     for (const c of list) {
       let was = states.get(c.key);
       let state = c.running === false ? 'stopped' : c.activity;
@@ -261,10 +269,15 @@ function create(deps) {
       } else leftAt.delete(c.key);
       after.set(c.key, state);
       if (BUSY.has(state)) busyAt.set(c.key, at);
+      if (state === 'background') { if (!bgFrom.has(c.key)) bgFrom.set(c.key, ends.get(c.key)); } else {
+        if (was === 'background' && state === 'stopped' && bgFrom.has(c.key) && ends.get(c.key) > bgFrom.get(c.key)) woke.add(c.key);
+        bgFrom.delete(c.key);
+      }
     }
     for (const k of busyAt.keys()) if (!ends.has(k)) busyAt.delete(k);
+    for (const k of bgFrom.keys()) if (!ends.has(k)) bgFrom.delete(k);
     endedSeen = ends;
-    return { after, ran };
+    return { after, ran, woke };
   };
 
   /*
@@ -301,7 +314,7 @@ function create(deps) {
     let list = [];
     try { list = (deps.sessions() || []).filter((c) => c && c.key); } catch (_) { list = []; }
     const byKey = new Map(list.map((c) => [c.key, c]));
-    const { after, ran } = settled(list, at);
+    const { after, ran, woke } = settled(list, at);
     const plans = new Map();
     const plan = (k) => { if (!plans.has(k)) plans.set(k, planOf((byKey.get(k) || {}).plan)); return plans.get(k); };
     const leadOf = (k) => leads.leadNow(t, st.leads, k, leads.candidates(t, k));
@@ -327,7 +340,7 @@ function create(deps) {
         if (!first && was !== undefined && was !== cur) {
           if (cur === 'waiting' && lead) out.push({ id: k, what: 'waiting' });
           else if (BUSY.has(was) && (cur === 'stopped' || cur === 'background') && (was === 'working' || cur === 'stopped')) {
-            const what = was === 'background' && cur === 'stopped' ? 'unwoken' : 'done';
+            const what = was === 'background' && cur === 'stopped' && !woke.has(k) ? 'unwoken' : 'done';
             const by = startedOf(k);
             const p = plan(k), since = Number(c.lastActiveAt) || 0;
             /* A turn the user typed after the supervisor's last message is not the one that message started. */
@@ -368,8 +381,8 @@ function create(deps) {
           else if (r.upTo !== mine.closed[k]) { mine.closed[k] = r.upTo; saveTold(s); }
         }
         /* Its claude --bg sessions and claude -p workers that ended without finishing (`work`, as its engine reports
-           them), each told once. */
-        for (const w of Array.isArray(c.work) ? c.work : []) {
+           them, and `endedWork`, as this place heard of them), each told once. */
+        for (const w of (Array.isArray(c.work) ? c.work : []).concat(Array.isArray(c.endedWork) ? c.endedWork : [])) {
           if (!w || typeof w.key !== 'string' || w.running !== false || !w.why) continue;
           const seen = Array.isArray(mine.ended[k]) ? mine.ended[k] : [];
           if (seen.includes(w.key)) continue;
