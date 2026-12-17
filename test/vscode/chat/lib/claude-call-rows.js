@@ -36,7 +36,7 @@ function readRows() {
     const s = (e) => getComputedStyle(e);
     const box = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
     return {
-      tool: r.dataset.tool, words: sum ? sum.textContent : '', name: head.querySelector('.tool-name') ? head.querySelector('.tool-name').textContent : '',
+      tool: r.dataset.tool, failed: r.classList.contains('state-error'), words: sum ? sum.textContent : '', name: head.querySelector('.tool-name') ? head.querySelector('.tool-name').textContent : '',
       headTitle: head.hasAttribute('title'), sumTitle: sum ? sum.getAttribute('title') : null, linked: !!sum && sum.classList.contains('file-link'),
       open: r.classList.contains('open'), shut: body ? s(body).display === 'none' : true,
       folder: dir && !dir.hidden ? { words: dir.textContent, title: dir.getAttribute('title'), whole: dir.hasAttribute('data-whole'),
@@ -166,7 +166,8 @@ async function run(t) {
       await theme(idOf);
       const y = await until(async () => { const z = await f.evaluate(readRows); return z.theme.split(/\s+/).includes(kind) && (kind !== 'vscode-dark' || !z.theme.includes('high-contrast')) ? z : null; }, 15000, 200);
       if (!check(!!y, `the page takes ${idOf}`, idOf)) continue;
-      const boxes = y.rows.filter((r) => r.edge && ['Monitor', 'Bash', 'Edit', 'NotebookEdit'].includes(r.tool));
+      /* A call that failed or was refused keeps its own edge in a high contrast theme (claude-call-marks.css). */
+      const boxes = y.rows.filter((r) => r.edge && !r.failed && ['Monitor', 'Bash', 'Edit', 'NotebookEdit'].includes(r.tool));
       check(boxes.length >= 4 && boxes.every((r) => r.edge.color === y.well && (!['Bash', 'Monitor'].includes(r.tool) || r.edge.width === '1px')),
         `(${idOf}) every call's box has the well's edge, a shell call's and a Monitor's 1px`, { well: y.well, boxes: boxes.map((r) => [r.tool, r.edge]) });
       if (light) check(Math.abs(alphaOf(y.well) - 0.11) < 0.005, `(${idOf}) which is the text colour at 11%`, y.well);
