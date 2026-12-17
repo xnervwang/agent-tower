@@ -549,6 +549,12 @@ function connectHost(options = {}) {
         try { await p.live(true); } catch (e) { if (e && e.code === 'notRunning') return null; throw e; }
         return p.ask('contextUsage', { estimate: !!(o && o.estimate) }).catch(() => null);
       },
+      /* The models of its own, where the engine's conversation lists them (a Codex one, its channel's): its pages list
+         them by themselves, which is not the user's doing (live()). */
+      ...(Array.isArray(p.snap.calls) && p.snap.calls.includes('listModels') ? { async listModels() {
+        await p.live(true);
+        return p.ask('convCall', { name: 'listModels', args: [] });
+      } } : {}),
       /* A side question, where its engine's conversation answers them (the snap's `asksAside`): `o.signal` aborted
          withdraws it in the host. Resolves, never rejects, as the conversation's does. */
       ...(p.snap.asksAside ? { async sideQuestion(question, o = {}) {

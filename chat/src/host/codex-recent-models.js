@@ -41,7 +41,7 @@ function withRecent(list, entry) {
 
 /*
  * The rows of Recent models: [{ model, name, effort, tier, tierName }], at most SHOWN. `recent` is the list kept,
- * `models` the engine's listModels() ({ id, name, efforts, defaultEffort }), `current` the combination in use
+ * `models` the conversation's listModels() ({ id, name, efforts, defaultEffort }), `current` the combination in use
  * ({ model, effort, tier }) and `tiers` the speeds the account has for the model in use ([{ id, name }], null for none).
  */
 function recentRows({ recent = [], models = [], current = null, tiers = null } = {}) {
@@ -95,7 +95,9 @@ function createRecentModels({ memo = null, conversation = null, engine = () => n
     async rows(tiers = null) {
       const e = engine();
       let models = [];
-      try { models = e && typeof e.listModels === 'function' ? await e.listModels() : []; } catch (err) { log(`recent models: ${(err && err.message) || err}`); }
+      /* The models of the conversation's channel, which can list models of its own; else the engine's. */
+      const own = conversation && typeof conversation.listModels === 'function' ? conversation : null;
+      try { models = own ? await own.listModels() : e && typeof e.listModels === 'function' ? await e.listModels() : []; } catch (err) { log(`recent models: ${(err && err.message) || err}`); }
       return recentRows({ recent: read(), models, current: current(), tiers });
     },
   };

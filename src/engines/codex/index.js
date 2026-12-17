@@ -61,7 +61,7 @@ const brand = require('../../../chat/src/brand');
    the parts' methods) a window may make there. */
 const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'standsBy', 'resumable', 'memories']);
 const REMOTE_CALLS = Object.freeze(['stopBackground', 'stopAllBackground', 'implementPlan', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
-  'resumeInterrupted', 'resumeTurn', 'setMemories', 'setMemoryMode', 'dismissNudge', 'retrySafetyBuffered', 'stopSubagents']);
+  'resumeInterrupted', 'resumeTurn', 'setMemories', 'setMemoryMode', 'dismissNudge', 'retrySafetyBuffered', 'stopSubagents', 'listModels']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
    window keeps (Account & usage), told by the host's meta (canTemporary), or used only inside the engine. */
 const LOCAL_ONLY = Object.freeze(['accountInfo', 'onDidChangeAccountInfo', 'canTemporary', 'wakeupMessage', 'checkWakeups']);
@@ -811,6 +811,9 @@ function createEngine(ctx = {}) {
     const channelNow = () => { try { return conv ? conv._channel : channelName; } catch (_) { return channelName; } };
     const conv = createConversation({
       server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => modelsOf(channelNow()),
+      /* What its pages list: the models of the channel it is on now, from the app-server that channel starts now; a
+         list read before the channel's settings changed is read again (channelsChanged). */
+      listModels: async () => (await modelList(await server(channelNow()))).map(withWindow),
       noFolder: extra.noFolder || '',
       standby: extra.standby === true,
       outputSchedule: ctx.outputSchedule,
@@ -1033,7 +1036,8 @@ function createEngine(ctx = {}) {
     for (const c of [...open.values()]) {
       const was = c._channel;
       const name = readsAs(c, list);
-      try { c._channelsChanged(name); } catch (e) { log(`the options of ${c.id}: ${e.message}`); }
+      /* Its pages list its models again where that channel now starts Codex otherwise, or it reads as another. */
+      try { c._channelsChanged(name, gone.some((g) => g.key === name)); } catch (e) { log(`the options of ${c.id}: ${e.message}`); }
       const kept = name !== was ? unsent.get(c.id) : null;
       if (kept) unsent.add(c.id, { ...kept, channel: name });
     }
