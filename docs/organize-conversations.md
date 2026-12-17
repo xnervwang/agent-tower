@@ -102,9 +102,9 @@ Choose **Archive Conversations** from the header's menu to archive the conversat
 
 ### Add a conversation from its chat page
 
-From a chat page, right-click and choose **Add to Group...**, or run **Agent Tower: Add to Group...** in the Command Palette. The picker, titled `Add "<title>" to Group`, lists all groups except the conversation's current group, followed by `New Group...`. Picking `New Group...` prompts you for a name, starting with `New group`.
+From a chat page, right-click and choose **Add to Group...**, or run **Agent Tower: Add to Group...** in the Command Palette. The picker, with the prompt `Add this conversation to a group`, lists all groups except the conversation's current group, followed by `New group…`. Picking `New group…` asks for a `New group name`, starting with `New group`.
 
-If you try to add an archived conversation from its chat page, you'll see `An archived conversation cannot go into a group. Unarchive it first.` In Restricted Mode, the chat page shows `Groups change only in a trusted workspace.`
+If you try to add an archived conversation from its chat page, you'll see `This conversation is archived. Unarchive it to add it to a group.` In Restricted Mode, the chat page shows `Groups change only in a trusted workspace.`
 
 ## The row menu
 

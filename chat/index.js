@@ -2851,7 +2851,7 @@ function start(context, log, gate, channel, core) {
       const source = ({ claude: 'claude-code', codex: 'codex' })[engineOfId(id)] || ap.ID;
       const r = await core.addToGroup(source, id);
       if (r === 'gone') tell('This conversation is not in the Conversations list.');
-      else if (r === 'archived') tell('An archived conversation cannot go into a group. Unarchive it first.');
+      else if (r === 'archived') tell('This conversation is archived. Unarchive it to add it to a group.');
       else if (r === 'refused') tell('Groups change only in a trusted workspace.');
       return r === 'done';
     }),

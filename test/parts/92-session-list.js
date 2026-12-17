@@ -607,18 +607,20 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const picks = [];
       let answer = null;
       let named;
-      t.vscode.window.showQuickPick = async (items, opts) => { picks.push([items.map((x) => x.id), opts.title, items.map((x) => x.label)]); return answer ? answer(items) : undefined; };
-      t.vscode.window.showInputBox = async () => named;
+      const boxes = [];
+      t.vscode.window.showQuickPick = async (items, opts) => { picks.push([items.map((x) => x.id), [opts.title, opts.placeHolder], items.map((x) => x.label)]); return answer ? answer(items) : undefined; };
+      t.vscode.window.showInputBox = async (opts) => { boxes.push([opts.title, opts.prompt, opts.value]); return named; };
       await list.refresh();
       answer = (items) => items.find((x) => x.id === made.renameGroup);
-      eq([await list.addToGroupFrom('codex', 'b'), rec('b').group === made.renameGroup, picks[0][1]], ['done', true, 'Add "B" to Group'],
-        'a group picked takes the conversation, as the row menu\'s Add to Group does');
+      eq([await list.addToGroupFrom('codex', 'b'), rec('b').group === made.renameGroup, picks[0][1]], ['done', true, [undefined, 'Add this conversation to a group']],
+        'a group picked takes the conversation, as the row menu\'s Add to Group does; the picker has the Claude Code panel\'s words');
       answer = (items) => items[items.length - 1];
       named = '  Parsers ';
       await list.addToGroupFrom('codex', 'b');
       const parsers = list.store().groups().find((g) => g.name === 'Parsers');
-      eq([picks[1][0].includes(made.renameGroup), picks[1][2][picks[1][2].length - 1], !!parsers && rec('b').group === parsers.id], [false, '$(add) New Group...', true],
-        'the group it is in is not offered; New Group... makes one of it, with the name given');
+      eq([picks[1][0].includes(made.renameGroup), picks[1][2][picks[1][2].length - 1], !!parsers && rec('b').group === parsers.id], [false, 'New group\u2026', true],
+        'the group it is in is not offered; New group… makes one of it, with the name given');
+      eq(boxes[0], [undefined, 'New group name', 'New group'], 'the name box asks in the Claude Code panel\'s words, starting with New group');
       named = undefined;
       const groupsBefore = list.store().groups().length;
       eq([await list.addToGroupFrom('codex', 'b'), list.store().groups().length], ['cancelled', groupsBefore], 'no name, no group');
