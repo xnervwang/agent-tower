@@ -165,12 +165,6 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-more > .cmd-more-a
   -webkit-mask-image: var(--cc-sign-arrow-up);
   mask-image: var(--cc-sign-arrow-up);
 }
-@media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-more > .cmd-more-arrow:is(.cc-arrow-down, .cc-arrow-up) {
-    forced-color-adjust: none;
-    background: ButtonText;
-  }
-}
 body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row[data-goes-on] > .cmd-more::before {
   content: "";
   position: absolute;
@@ -237,6 +231,13 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end > span::after 
   body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end > span::after {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+}
+/* With forced colours, the button's arrow in the button text's colour. */
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-more > .cmd-more-arrow:is(.cc-arrow-down, .cc-arrow-up) {
+    forced-color-adjust: none;
+    background: ButtonText;
   }
 }
 body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end .cmd-word {
