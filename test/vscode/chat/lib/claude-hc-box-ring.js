@@ -13,12 +13,16 @@
  *            1px over its edge, so that the window draws the focus colour from 1px outside the box to 1px inside it
  *            and not further in; the box keeps its place and size. In Dark Modern and Light Modern the edge and a 1px
  *            ring over it in the page's accent, nothing drawn outside the box
- * then the request is allowed and the words written in the question card's box are the answer the turn gets. Colours
+ * then the request is allowed and the words written in the question card's box are the answer the turn gets. An
+ * OpenCode page's request card, the same card on the fake backend's first turn, rings its box for other words as the
+ * Claude Code page's does in both high contrast themes, and is framed by the contrast border while the focus is
+ * elsewhere. Colours
  * are compared as the card resolves the theme's variables, a channel off by one at most (by 24 for a pixel of the
  * window); lengths within half a pixel. The theme and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
 const pixels = require('../../lib/pixels');
+const { kit } = require('./t1-menu');
 const { RING } = require('../helper/stand-in-turns/claude-hc-box-ring');
 
 /* [name, theme, the class the page's body takes, high contrast] */
@@ -34,6 +38,8 @@ const DENY_INPUT = `${DENY} .perm-deny`;
 const ASK = '.question.cc-ask.docked:not(.settled)';
 const OTHER = `${ASK} .q-field:not([hidden]) .q-other-row .q-other`;
 const WORDS = 'Mango';
+/* The OpenCode fake backend's first turn asks to edit a file (chat/test/ui/fake-conversation.js). */
+const OPENCODE_MESSAGE = 'Hello there, please fix the failing test';
 
 /* In the page: the box `sel` finds (the element that draws its edge), its edge, ring and place, and the colours the
    theme gives the focus, the contrast border and the page's accent as the box's card resolves them; null when no box. */
@@ -69,22 +75,26 @@ async function run(t) {
   const c = await common.open(t, 'hc-box-ring');
   if (!c) return;
   const EDITOR = common.EDITOR;
+  const k = kit(t);
+  let ocId = '';
+  /* The page the checks below read: the Claude Code page, then the OpenCode one. */
+  let fr = c.f;
   try {
-    const follow = (id, kind, hc) => theme(id).then(() => until(async () => (await c.f.evaluate(([k, h]) => document.body.classList.contains(k)
+    const follow = (id, kind, hc) => theme(id).then(() => until(async () => (await fr.evaluate(([k, h]) => document.body.classList.contains(k)
       && (h || !document.body.classList.contains('vscode-high-contrast')) && (k === 'vscode-high-contrast-light' || !document.body.classList.contains('vscode-high-contrast-light')), [kind, hc])) || null, 15000, 200));
-    const read = (sel, want, ms = 20000) => until(async () => { const r = await c.f.evaluate(readBox, sel); return r && want(r) ? r : null; }, ms, 150);
-    const blur = () => c.f.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+    const read = (sel, want, ms = 20000) => until(async () => { const r = await fr.evaluate(readBox, sel); return r && want(r) ? r : null; }, ms, 150);
+    const blur = () => fr.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
     /* The pointer onto the page's left margin, away from the cards, once the page has seen it leave them: a move out of
        the page leaves the page's last hover standing, Other's row framed as if under the pointer. */
     const away = async () => {
-      const bb = await c.f.locator('body').boundingBox();
+      const bb = await fr.locator('body').boundingBox();
       await page.mouse.move(bb.x + 6, bb.y + bb.height * 0.3);
-      await until(async () => (await c.f.evaluate(() => !document.querySelector('.permission:hover, .question:hover'))) || null, 3000, 50);
+      await until(async () => (await fr.evaluate(() => !document.querySelector('.permission:hover, .question:hover'))) || null, 3000, 50);
     };
     /* The window's pixels about the box `sel`: just outside, on and just inside its left edge at its middle height and
        its top edge at its middle width. */
     const edgePixels = async (sel) => {
-      const bb = await c.f.locator(sel).first().boundingBox();
+      const bb = await fr.locator(sel).first().boundingBox();
       const img = pixels.decode(await page.screenshot());
       const at = (px, py) => { const i = (Math.floor(py) * img.width + Math.floor(px)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
       const midX = bb.x + bb.width / 2, midY = bb.y + bb.height / 2;
@@ -165,8 +175,33 @@ async function run(t) {
     const ended = await c.ended(`${RING.done} ${WORDS}`);
     check(!!ended, `submitting sends "${WORDS}" as the answer and the turn ends`, ended && ended.log.slice(-300));
     common.drewCleanly(check, ended, 'the boxes ringed with the focus');
+
+    /* An OpenCode page's request card is the same card, its box for other words ringed the same way. */
+    const known = ((await k.tabs()) || []).map((x) => x.id);
+    await call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");');
+    ocId = await until(async () => { const x = ((await k.tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
+    const oc = ocId ? await until(() => k.pageOf(ocId), 30000) : null;
+    if (!check(!!oc && (await oc.evaluate(() => document.body.dataset.agent)) === 'OpenCode', 'New OpenCode Conversation opens an OpenCode chat page in a tab of its own', ocId)) return;
+    fr = oc;
+    await oc.fill('#input', OPENCODE_MESSAGE);
+    await oc.press('#input', 'Enter');
+    const ocAsked = await read(DENY, () => true, 30000);
+    if (!check(!!ocAsked, 'the OpenCode turn stops at its request to edit a file, its card with the box for other words', ocAsked || await oc.evaluate(() => document.body.innerText.slice(-400)))) return;
+    const ocDeny = oc.locator(DENY_INPUT).first();
+    for (const [name, id, kind, hc] of THEMES.filter((x) => x[3])) {
+      if (!check(!!(await follow(id, kind, hc)), `the OpenCode page follows ${id}`, await oc.evaluate(() => document.body.className))) continue;
+      const look = name === 'hc' ? () => shot('claude-hc-box-ring-04-opencode-deny-high-contrast', { features: ['claude-hc-box-ring'], part: EDITOR,
+        expect: `An OpenCode chat tab in Default High Contrast on a black page, its request card to edit a file: the answers "1 Allow once", "2 Allow in this project" and "3 Deny" each framed by a thin light blue line, and under them the box for other words holding "${WORDS}" framed by an orange ring as thick as two of those lines, the box's own edge orange too. Not: a light blue line inside the orange ring, or a ring no thicker than the answers' frames.` }) : null;
+      await box(`OpenCode ${name}`, hc, "the OpenCode card's box for other words", DENY, () => ocDeny.click(), (w) => oc.fill(DENY_INPUT, w), look);
+    }
+    await follow('Default Dark Modern', 'vscode-dark', false);
+    await blur();
+    await oc.locator(`${CARD} .perm-actions > button[data-decision]`).first().click();
+    const ocDone = await until(async () => (await oc.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
+    check(!!ocDone, 'the OpenCode turn ends once the edit is allowed', await oc.evaluate(() => document.body.innerText.slice(-300)));
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
+    if (ocId) await k.close(ocId);
     await c.close();
   }
 }
