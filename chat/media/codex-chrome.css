@@ -1669,8 +1669,11 @@ body.cx-chrome #tools #historyBtn {
 /* The agent map's pill ("goal paused", "1 timer") stays in a wider box's row after the context ring where every part of
    the row fits whole with it, as the official panel keeps it after its meter in Codex's composer footer, and goes with the ring
    to the line under the row where they do not (data-cx-line, above). In the narrow box, where the model's name has a
-   line of its own over the buttons, it goes on a line of its own under them, at its right end, so that the buttons'
-   line keeps the room it has without the pill. */
+   line of its own over the buttons, it goes up to the right end of that line where the line has room left for it whole
+   once what goes up there has gone (composer-fit.js marks #tools data-map-up), so that the row keeps two lines, as
+   Codex's composer footer keeps its pill on a line with its other parts; after IDE context, and after the context ring
+   where that has gone up too. Where the model's line has no room for it, it goes on a line of its own under the
+   buttons, at its right end, so that the buttons' line keeps the room it has without the pill. */
 @container composer (max-width: 400px) {
   body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo)) {
     position: relative;
@@ -1681,6 +1684,21 @@ body.cx-chrome #tools #historyBtn {
     right: 5px;
     bottom: 5px;
     max-width: calc(100% - 14px);
+  }
+  body.cx-chrome #tools[data-map-up]:has(> #background:not([hidden]):not(.solo)) {
+    padding-bottom: 5px;
+  }
+  body.cx-chrome #tools[data-map-up] > #background:not([hidden]):not(.solo) {
+    position: static;
+    order: -2;
+    margin-left: auto;
+    max-width: none;
+  }
+  body.cx-chrome #tools[data-map-up]:not([data-lowered]) :is(.model-pill, .ctx-pill, #ideCtx) {
+    order: -3;
+  }
+  body.cx-chrome #tools[data-map-up][data-lowered] > #background:not([hidden]):not(.solo) {
+    order: 5;
   }
 }
 /* The stop button a first Esc armed shows "Esc" in place of its mark until a second press stops the turn, as Codex's
