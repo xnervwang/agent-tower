@@ -5,18 +5,21 @@
 'use strict';
 /*
  * The window step cx-cx101toolbar reads the row under a Codex page's message box and compares it with the footer of
- * Codex's composer. It runs in a page on the stand-in app-server that cx-composer opens its pages on:
+ * Codex's composer. It runs in a page on the stand-in app-server that cx-composer opens its pages on, and for Plan on
+ * the one cx-tl-plan uses:
  *
  *   IDE context, Plan, Goal  28px high with no fill at rest, 12px text in the description colour and Codex's own icons
  *                            (cx-icons.js ideContext, planMode, goalMode); under the pointer the round × takes the
  *                            icon's place. Goal is one button, Clear goal, with no separate × beside it
- *   the send button          with nothing to send, the green at 18% under a dimmed green mark, as on the other pages
+ *   the send button          with nothing to send, the green at 18% under a dimmed green mark, as on the Claude Code
+ *                            and OpenCode pages in their own colours
  *   the / button             its hover "Show command menu (/)", as on the Claude Code panel
  *   the placeholder          drawn by the page's layer over the empty box in the quiet ink, on one line cut with an
- *                            ellipsis where the box is too narrow (goal mode's placeholder at 262px); the box's own
- *                            placeholder is not visible
- *   Work locally             shown alone over the box as Codex's rail with its one row: 5px in from the sides, no
- *                            visible edges, 16px corners, 40px of it over the box and the rest under the box's corners
+ *                            ellipsis where the box is too narrow (goal mode's placeholder on a page 262px wide); the
+ *                            box's own placeholder is not visible
+ *   Work locally             shown alone over the box as Codex's rail with its one row: 5px in from the box's sides,
+ *                            no visible edges, 16px corners, 40px of it over the box and the rest under the box's
+ *                            corners
  */
 const ICONS = require('./cx-icons');
 const C = require('./cx-composer');
@@ -136,7 +139,7 @@ async function run(t) {
     await width(262);
     const narrow = await chat.evaluate(readButton, '#tools > .goal-chip');
     const cut = await hintNow();
-    check(!!narrow && !narrow.words && Math.abs(narrow.width - 34) <= 1, 'at 262 pixels Goal shows its icon alone, 34px wide, as Codex\'s', narrow);
+    check(!!narrow && !narrow.words && Math.abs(narrow.width - 34) <= 1, 'at 262 pixels the Goal button is 34px wide and shows only its icon, as Codex\'s', narrow);
     check(cut.hint && cut.shown && cut.cut && cut.ellipsis === 'ellipsis' && cut.text === cut.placeholder,
       'at 262 pixels the goal mode\'s placeholder is cut with an ellipsis on its one line, not mid-letter at the box\'s edge', cut);
     await shot('cxtb-goal-262', { part: EDITOR, expect: 'A Codex conversation 262 pixels wide in goal mode: the placeholder on one line ending in an ellipsis; Goal in the row as its target icon alone.' });

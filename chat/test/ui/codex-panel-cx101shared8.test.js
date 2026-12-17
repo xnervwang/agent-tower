@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * On a Codex page the request card draws the lines of its change the way the cards on the other pages do: added and
- * removed lines get the same fills (media/claude-look.css, from the formulas media/chat.css gives the other pages), and
- * a long line is cut short with a note saying how much is left (media/chat.js CARD_CUT and drawChange,
- * media/claude-card-cut.css). The page's call rows keep their own fills and do not cut their lines.
+ * On a Codex page the request card draws the lines of its change the way the cards on the Claude Code and OpenCode
+ * pages do: added and removed lines get the same fills (media/claude-look.css, from the formulas media/chat.css gives
+ * the other pages), and a long line is cut short with a note saying how many characters are left out (media/chat.js
+ * CARD_CUT and drawChange, media/claude-card-cut.css). The page's call rows keep their own fills and do not cut their
+ * lines.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -76,7 +77,7 @@ test("a Codex page's request card fills added and removed lines as the other pag
   assert.ok(at(pairs[0][1]) < at(pairs[1][1]) && at(pairs[1][1]) < at(pairs[2][1]), 'in the order chat.css has them, the high contrast fills last');
   assert.equal(specificity(pairs[1][1]), specificity(pairs[2][1]), 'the light and high contrast fills have the same specificity, as on the other pages');
   assert.deepEqual(look.filter((r) => r.decl['--at-diff-add-bg'] || r.decl['--at-diff-del-bg']).map((r) => r.selector), pairs.map((p) => p[1]),
-    'claude-look.css sets them on nothing else');
+    'claude-look.css sets these fills on nothing else');
   assert.deepEqual(fills(setBy(chat, 'body[data-agent="Codex"]')),
     ['var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2))', 'var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2))'],
     "the rest of a Codex page, call rows included, keeps the theme's fills for inserted and removed lines");

@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * More of the parts a Codex page shares with the other agents' pages, which it draws as a Claude Code page does, for
- * test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the stand-in app-server
- * (lib/cx-timeline-rows.js), with made-up turns posted to its page the way the extension posts them.
+ * More of the parts a Codex page shares with the other agents' pages (the first set is in cx-cx101shared.js) and draws as a
+ * Claude Code page does, for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the
+ * stand-in app-server (lib/cx-timeline-rows.js), with made-up turns posted to its page the way the extension posts them.
  *
  *   cx-cx101shared2  a stopped turn's Interrupted at 12/13 of the chat font size, with a line height of 1.5; a patch
- *                    row's change in one column in a box narrower than the side-by-side width, whatever it removes;
- *                    your long message folded, with Show more on its own row under the faded lines, not over them,
- *                    its text in the strong ink and its time at the start of its first line in a narrow tab; a read
- *                    row's file name, a command row's box and a small table's width, logged for the record; and a
- *                    turn's change card 16px under the reply's text, with the reply's Copy and the buttons after it
- *                    under the card, as Codex's page ends a turn
+ *                    row's change in one column in a box narrower than the side-by-side width (WIDE below), whatever
+ *                    it removes; your long message folded, with Show more on its own row under the faded lines, not
+ *                    over them, the message's text in the strong ink and its time at the start of its first line in a
+ *                    narrow tab; a read row's file name, a command row's box and a small table's width, logged for the
+ *                    record; and a turn's change card 16px under the reply's text, with the reply's Copy and the
+ *                    buttons after it under the card, as Codex's page ends a turn
  */
 const fs = require('fs');
 const os = require('os');

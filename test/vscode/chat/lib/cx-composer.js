@@ -350,8 +350,8 @@ async function menu(t) {
 }
 
 /* Reads Reasoning's icon as Codex's slash menu draws it (media/codex-chrome.js BRAIN_MARK), in the "/" menu's Reasoning
-   row and in the rows of the list it opens. For each it returns the leading icon (class, markup, size, drawn size, colour
-   and opacity) and the colour to compare it with: the icons of the menu's other rows, or a list row's text. */
+   row and in the rows of the list it opens. For each it returns the leading icon (class, markup, its box's size, the size of
+   the SVG drawn in it, colour and opacity) and the colour to compare it with: the icons of the menu's other rows, or a list row's text. */
 function readReasoning() {
   const box = (n) => { const r = n.getBoundingClientRect(); return [Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]; };
   const look = (n) => {
@@ -558,7 +558,7 @@ async function pageStep(t) {
     && cross.image.includes(cross.desc) && cross.fill === cross.drop && cross.color === cross.drop,
     "its × is Codex's 12px cross, drawn in the drop-downs' colour on a disc in the description colour", { cross: cross && { ...cross, svg: cross.svg.slice(0, 60) }, crossOf });
   check(!!looks && !!hovered && looks.opens && looks.shade === 'none' && /linear-gradient/.test(hovered.shade),
-    "once its file is written, the card turns a shade lighter while the pointer is on it, as Codex's card does", { off: looks && looks.shade, on: hovered && hovered.shade.slice(0, 120) });
+    "once the pasted text has been saved to a file, the card turns a shade lighter while the pointer is on it, as Codex's card does", { off: looks && looks.shade, on: hovered && hovered.shade.slice(0, 120) });
   await pasteOff();
   await shot('cx-composer-paste', { features: ['codex long paste'], part: EDITOR,
     expect: 'A new Codex conversation whose message box is empty, with one card over it about 52px high. At its left a 40px rounded grey square holds a grey mark of four corner brackets round two short lines, the lower one longer. Beside it "Reply with exactly: PASTED. The li…" is in the page\'s own size and colour on one line, cut with "…", and under it "Show in text field ›" is small, grey and underlined. There is no × on the card while the pointer is off it, and no pasted words in the box.' });

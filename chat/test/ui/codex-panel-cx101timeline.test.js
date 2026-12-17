@@ -6,11 +6,12 @@
 /*
  * A Codex page draws these rows and cards of its log the way Codex's own page does:
  *
- *   the change card's Undo     while a press is under way, Codex's spinner replaces its arrow: a ring at 30% opacity
- *                              under an arc, 14px, turning once every 2 s in 60 steps and standing still where motion
+ *   the change card's Undo     while a press is under way, Codex's 14px spinner replaces its arrow: a ring at 30%
+ *                              opacity under an arc, turning once every 2 s in 60 steps and standing still where motion
  *                              is reduced (media/codex-timeline.css, drawn over the codicon media/codex-undo.js puts there)
- *   View changes               takes the theme's list hover colour under the pointer and keeps its 8% edge; the only
- *                              ring round it is the keyboard focus ring every page has (media/chat.css)
+ *   View changes               takes the theme's list hover background under the pointer and keeps its edge, the text
+ *                              colour at 8%; the only ring round it is the keyboard focus ring every page has
+ *                              (media/chat.css)
  *   a blocked turn's           the status line shown while they are being made starts with Codex's 16px hand, 8px
  *   suggestions                before the words; each suggestion starts with Codex's arrow curving round to the right,
  *                              in its 20px frame (media/codex-timeline.js paintRecourse)
@@ -45,14 +46,14 @@ function isOfficial(svg, key, what) {
   const want = OFFICIAL[key];
   assert.equal(d.viewBox, want.viewBox, `${what}: Codex's frame`);
   assert.equal(d.paths.length, want.paths, `${what}: Codex's paths`);
-  assert.ok(d.paths.every(([p]) => typeof p === 'string' && p.length > 20), `${what}: no path is empty`);
+  assert.ok(d.paths.every(([p]) => typeof p === 'string' && p.length > 20), `${what}: no path is empty or a stub of 20 characters or fewer`);
   assert.equal(digest(d.paths), want.digest, `${what}: the same paths as Codex's page`);
   assert.equal(against(svg, key).same, true);
   return d;
 }
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/* The declarations of each rule whose selector list is `sel`, in the order they stand. */
+/* The declarations of each rule whose selector list is `sel`, in source order. */
 function rules(css, sel) {
   return [...String(css || '').matchAll(new RegExp(`(?:^|\\n)[ \\t]*${quoted(sel)} \\{\\n([^}]*)\\}`, 'g'))].map((m) => m[1]);
 }
@@ -166,7 +167,7 @@ test("while a press is under way Undo shows Codex's 14px spinner, which turns on
     'and none where VS Code reduces motion');
 });
 
-test("View changes under the pointer takes the theme's list hover colour, keeps its edge and has no ring of its own", () => {
+test("View changes under the pointer takes the theme's list hover background, keeps its edge and has no ring of its own", () => {
   const hover = rules(TL, `${CARD} .changes-view:hover`);
   assert.equal(hover.length, 1);
   assert.equal(value(hover[0], 'background'), 'var(--vscode-list-hoverBackground)', 'as Codex\'s panel takes it in VS Code, in every theme');
@@ -257,7 +258,7 @@ test('Hook feedback is a link that opens the Codex settings at Hooks, and only t
   assert.equal(entry.el.classList.contains('cx-folded'), folded);
 });
 
-test('the host answers it by opening the Codex settings at Hooks for the page\'s conversation', async () => {
+test('the host answers the page\'s codexHooksSettings request by opening the Codex settings at Hooks for that page\'s conversation', async () => {
   const ran = [];
   const vscode = { commands: { executeCommand: (...a) => { ran.push(a); return Promise.resolve(); } } };
   const part = createCodexHooks({ conversation: { id: 'thr-1', cwd: '/w' }, engine: () => null, post() {}, vscode });

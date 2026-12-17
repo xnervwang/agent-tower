@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A Codex page draws the same icons as Codex's own page, with the same paths in the same frames:
+ * A Codex page draws the same icons as Codex's own page, with the same SVG paths and viewBoxes:
  *
  *   the approval mode's menu   each mode has the icon of Codex's permissions dropdown (a hand for Ask for approval, a
  *                              shield with a prompt in it for Approve for me, a shield with an exclamation mark for
@@ -45,7 +45,7 @@ function isOfficial(svg, key, what) {
   const want = OFFICIAL[key];
   assert.equal(d.viewBox, want.viewBox, `${what}: Codex's frame`);
   assert.equal(d.paths.length, want.paths, `${what}: Codex's paths`);
-  assert.ok(d.paths.every(([p]) => typeof p === 'string' && p.length > 20), `${what}: no path is empty`);
+  assert.ok(d.paths.every(([p]) => typeof p === 'string' && p.length > 20), `${what}: no path is empty or a stub of 20 characters or fewer`);
   assert.equal(digest(d.paths), want.digest, `${what}: the same paths as Codex's page`);
   assert.equal(against(svg, key).same, true);
   return d;
@@ -253,7 +253,7 @@ test('Undo\'s arrow turns back to the left and Reapply\'s two arrows go round, b
     isOfficial(maskSvg(value(before, 'mask')), key, `${key}'s arrow`);
     isOfficial(maskSvg(value(before, '-webkit-mask')), key, `${key}'s arrow (-webkit-mask)`);
   }
-  isOfficial(maskSvg(value(rule(TL, `${CARD} .changes-undo .codicon-loading::before`), 'mask')), 'spinner', 'the spinner while one press is under way (codex-panel-cx101timeline.test.js)');
+  isOfficial(maskSvg(value(rule(TL, `${CARD} .changes-undo .codicon-loading::before`), 'mask')), 'spinner', 'the spinner while a press of Undo or Reapply is under way (codex-panel-cx101timeline.test.js)');
 });
 
 /* ---- a hook's feedback ---- */
@@ -300,7 +300,7 @@ test('after Stop all the message box stops asking to tag an agent, because the p
 
   const after = itemsOf([...SPAWN, STOPPED]);
   assert.deepEqual([...AG.cutShort(after)], [CHILD], 'the log has it stopped');
-  assert.equal(shownBy(after, 'done').shown, false, 'the panel goes with it');
+  assert.equal(shownBy(after, 'done').shown, false, 'and the panel is hidden');
   assert.equal(CH.agentsShown(after), false);
   assert.match(PAGE, /if \(CH && !busy && \(T\.planOn\(lastOptions\) \|\| window\.CodexChrome\.agentsShown\(ordered\.map\(\(e\) => e\.item\)\)\)\) \{/,
     'chat.js puts Codex\'s words in the box only while agentsShown is true or plan mode is on');

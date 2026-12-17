@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * Reasoning's icon on a Codex page is the 16px brain Codex's own page draws, with the same path in the same frame.
+ * Reasoning's icon on a Codex page is the 16px brain Codex's own page draws, with the same SVG path and viewBox.
  *
  *   Reasoning's list     each effort's row starts with the brain in a 16px slot. It takes the colour of the row's
  *                        text and has no shading of its own, as the leading icons of Codex's menu rows do
  *                        (media/codex-chrome.js reasoningRows, BRAIN_MARK; media/codex-chrome.css .cx-reasoning)
- *   the slash menu       its Reasoning row starts with the brain in place of the codicon, 16px, in the colour that
- *                        menu gives the icons of its other rows, or in the highlighted row's colour when the row is
- *                        highlighted (slashRow; .cx-slash-mark)
+ *   the slash menu       its Reasoning row starts with the brain in place of the light bulb codicon, 16px, in the
+ *                        colour that menu gives the icons of its other rows, or in the highlighted row's colour when
+ *                        the row is highlighted (slashRow; .cx-slash-mark)
  *
  * The icon is checked against Codex's viewBox, the number of its paths and a digest of their data
  * (test/vscode/chat/lib/cx-icons.js).

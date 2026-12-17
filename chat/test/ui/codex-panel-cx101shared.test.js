@@ -11,11 +11,11 @@
  *                    More and Settings come first among its buttons, and the history button turns into a spinner
  *                    while a Codex conversation is in progress
  *   reply actions    shown at rest only under the last reply, as on the other pages
- *   a review's line  the rows a review's folded Worked line hides are left off the turn's line
+ *   a review's line  the rows a review's folded Worked line hides are left off the line down the turn's rows
  *   a patch          each file's row in a change ends with its added and removed line counts
  *   the / menu       the Goal row takes the title Codex's composer gives it for what is typed (Gooal for /goo)
  *   the lock         a conversation open in another app shows its notice in place of the message box
- * The tests run parts of the page script on their own, on stand-in elements.
+ * The tests run parts of media/chat.js on their own, on stand-in elements.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -77,14 +77,14 @@ test("the Claude Code and OpenCode pages have the panel's header, whose title is
   for (const engine of ['claude', 'opencode']) assert.equal(headOf(engine, { inSidebar: true }), claudePageHead.html({ sideBar: true }), `${engine} in the sidebar has the panel's side bar header`);
 });
 
-test("the new look's header rules apply to a Codex page too, each through one attribute on the body, and a Codex page's header is measured from its sides", () => {
+test("the new look's header rules apply to a Codex page too, each through one attribute on the body, and a Codex page's header is measured from the page's sides", () => {
   assert.doesNotMatch(HEAD_CSS, /:not\(\[data-agent="Codex"\]\)/, 'no header rule excludes a Codex page');
   /* Review changes is a button only a Claude Code page has (claude-extras.js), and it has rules of its own as well. */
   const sels = [...HEAD_CSS.matchAll(/^\s*(body[^{]*\[data-agent[^{]*)\{/gm)].map((m) => m[1].trim()).filter((s) => !/\.cl-review\b/.test(s));
   assert.equal(sels.length, 12, "the rules for the header's box and buttons, all set on the body");
   for (const s of sels) assert.match(s, /^body(?:\.[\w-]+|\[data-ground\])*\[data-agent\] #pageHead\.cc-head/, `${s}: one attribute on the body, the same specificity as :not([data-agent="Codex"])`);
-  assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head'), /--chat-edge: var\(--page-side\);/, "a Codex page's header takes its edges from the page's sides");
-  assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head .head-btn > .codicon'), /font-size: var\(--cc-head-icon\);/, "Codex's More and Settings as large as the drawn marks");
+  assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head'), /--chat-edge: var\(--page-side\);/);
+  assert.match(rule(CSS, 'body[data-agent="Codex"] #pageHead.cc-head .head-btn > .codicon'), /font-size: var\(--cc-head-icon\);/, "Codex's More and Settings icons are the same size as the drawn marks");
 });
 
 /* A stand-in page with the elements codex-chrome.js create() needs. Its header is the one src/ui/chat-panel.js writes
@@ -214,7 +214,7 @@ test("in the new look's header the history button turns into a spinner while a C
   } finally { p.restore(); }
 });
 
-/* ---- the log's line and the replies' actions (chat.js markLines) ---- */
+/* ---- the line down a turn's rows, and the reply actions (chat.js markLines) ---- */
 
 /* Runs markLines on its own, on a page of agent `agent` whose log holds `rows` (elements of codex-fake-page.js). */
 function marker(agent, rows, bodyClasses = []) {
@@ -256,7 +256,7 @@ test('on a Claude Code or OpenCode page markLines marks the last reply and the s
     const rows = [user('u1'), reply('r1'), user('u2'), reply('r2')];
     marker(agent, rows)();
     assert.deepEqual(lastOf(rows), ['r2'], agent);
-    assert.equal(rows[1].dataset.actsRoom, undefined, `${agent}: a reply whose row has no actions keeps none`);
+    assert.equal(rows[1].dataset.actsRoom, undefined, `${agent}: a reply whose row has no actions keeps no room for them`);
     /* A row of a later turn, even a hidden one, means the reply before it is not the last. */
     const later = el('div', 'tl');
     later.hidden = true;
@@ -384,7 +384,7 @@ test("a Codex conversation open in another app shows its notice in place of the 
   assert.equal(p.form.previousElementSibling, bar, 'still there while it opens');
   assert.equal(bar.querySelector('.held-retry').disabled, true);
   /* A conversation that did not open gets Codex's red row over the log. The banner also stays over the log for a
-     sub-agent's conversation and for one whose turn takes the page's messages. */
+     sub-agent's conversation and for one whose turn takes the page's messages (`live` below). */
   for (const m of [{ text: 'Failed to resume chat\nno rollout found', retry: true, error: true }, { text: 'x', child: true }, { text: 'x', live: true, retry: true }]) {
     p.applyReadOnly(m);
     assert.equal(p.middle.previousElementSibling, bar, JSON.stringify(m));

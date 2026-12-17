@@ -8,17 +8,17 @@
  * test/vscode/chat/run.js against the stand-in app-server (test/fake-codex-app-server.js, with test/fake-codex/goals.js
  * answering for goals) as the first Codex channel.
  *
- * At each page width from 262 to 786px the row under the message box must be laid out as the official panel's footer
- * is with its pill (Dark 2026, in an editor tab):
+ * At each page width the step reads, from 262 to 786px, the row under the message box must be laid out as the
+ * official panel's footer is with its pill (in the Dark 2026 theme, in an editor tab):
  *
  *   786px           every part on one line, the pill right after the context ring
  *   440 to 566px    the row keeps +, /, the model's name, IDE context, the approval mode and the send button; a line
  *                   under it holds the information, Focus view and sound buttons at the left, and the context ring
  *                   and the pill at the right end
  *   346 and 393px   the narrow box: the model's name has its own line over the buttons, and the pill goes at the
- *                   right end of that line, so the row has two lines as the official footer does at these widths
+ *                   right end of that line (media/composer-fit.js, data-map-up)
  *   262px           the context ring also moves up to the model's line, which leaves no room for the pill, so the
- *                   pill gets its own line under the buttons, at the right end (media/composer-fit.js, data-map-up)
+ *                   pill gets its own line under the buttons, at the right end
  *
  * At every width nothing runs past the row and no word in it is cut short. The
  * approval mode shows only its icon at 440px and below and its whole words from 500px; IDE context shows only its icon
@@ -26,10 +26,11 @@
  * After the context ring comes the share in use given by the ring's name for a screen reader, written as the official
  * panel's meter writes it, or nothing when the name gives no share.
  *
- * Next the window itself is made as wide as each page: Work locally shows only its icon on a page 346 pixels wide and
- * its words on pages 393 and 440 wide, because the official footer drops the words of its smallest controls once it is
- * no wider than 300px. Finally the goal is cleared with Clear goal on the goal bar, after its fill under the pointer is
- * read (the theme's list hover fill, as on Codex's ghost buttons); the channel setting is restored and the tab closes.
+ * Next the conversation's editor group is made as wide as each page: Work locally shows only its icon on a page 346
+ * pixels wide and its words on pages 393 and 440 wide, because the official footer drops the words of its smallest
+ * controls once it is no wider than 300px (see whereAsOfficial). Finally the goal is cleared with Clear goal on the
+ * goal bar, after the button's fill under the pointer is read (the theme's list hover fill, as on Codex's ghost
+ * buttons); the channel setting is restored and the tab closes.
  */
 const fs = require('fs');
 const os = require('os');
@@ -202,7 +203,7 @@ async function run(t) {
         await chat.evaluate(widen, w);
         const m = (await until(async () => { const x = await chat.evaluate(measure, w); return placed(x) && wordsAsOfficial(x) ? x : null; }, 3000))
           || await chat.evaluate(measure, w);
-        const where = { narrow: UP_AT(w) ? 'in the narrow box two lines: the model\'s name over the buttons and the pill at the right end of its line'
+        const where = { narrow: UP_AT(w) ? 'in the narrow box two lines: the model\'s name over the buttons and the pill at the right end of the model\'s line'
           : 'in the narrow box the model\'s name and the ring on a line over the buttons, and the pill on its own line under them, at the right end',
           line: 'the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left and the context ring then the pill at its right end',
           row: 'every part on one line, the pill right after the context ring' }[LAYOUT_AT(w)];
@@ -210,7 +211,7 @@ async function run(t) {
         check(!m.overflow && m.sendInside, `${w}px, ${word}: nothing runs past the row, the send button inside it`, m);
         check(!m.pillCut && m.pillText === word, `${w}px, ${word}: the pill's words are whole`, m);
         check(wordsAsOfficial(m), `${w}px, ${word}: the model's name in full, the approval mode ${w <= 440 ? 'as its icon alone' : 'in full'} and IDE context ${w <= 346 ? 'as its icon alone' : 'in full'}, none cut short, as in the official footer`, m);
-        check(m.dot === 'idle' && !!m.grey && m.dotColour === m.grey, `${w}px, ${word}: the pill's dot is the map's idle grey, a goal alone (${m.dotColour})`, m);
+        check(m.dot === 'idle' && !!m.grey && m.dotColour === m.grey, `${w}px, ${word}: the pill's dot is the map's idle grey (${m.dotColour})`, m);
         check(m.ring.share === m.ring.said && (!m.ring.said || m.ring.size === '12px'), `${w}px, ${word}: after the context ring comes the share in use from its name for a screen reader, in 12px text, as on the official panel's meter, or nothing when the name gives no share (${m.ring.said || 'none'})`, m.ring);
         console.log(`  note  ${w}px, ${word}: ${m.layout}, lines ${JSON.stringify(m.lines)}, model "${m.model.words}", approval "${m.mode.words}", IDE context "${m.ide.words}", dot ${m.dotColour}`);
       }
@@ -218,7 +219,7 @@ async function run(t) {
     await chat.evaluate(widen, 440);
     await page.mouse.move(2, 450);
     await shot('cxgp1-goal-blocked-440', { features: ['codex goal pill'], part: EDITOR,
-      expect: 'A Codex conversation tab whose goal bar over the message box says the goal is blocked; the page is 440px wide at its left. Inside the message box, under its field, two lines: the first holds +, /, the model\'s whole name, IDE context with its whole words, then at the right the approval mode as its hand icon alone and the send button; the second holds the information, Focus view and sound buttons at its left and, at its right end under the send button, the round context ring with the share in use after it, such as "0%", then the "goal blocked" pill, its dot grey. No word is cut short and nothing runs past the box.' });
+      expect: 'A Codex conversation tab whose goal bar over the message box says the goal is blocked; the page is 440px wide, at the tab\'s left edge. Inside the message box, under its field, two lines: the first holds +, /, the model\'s full name, IDE context with its words in full, then at the right the approval mode as its hand icon alone and the send button; the second holds the information, Focus view and sound buttons at its left and, at its right end under the send button, the round context ring with the share in use after it, such as "0%", then the "goal blocked" pill, its dot grey. No word is cut short and nothing runs past the box.' });
     await chat.evaluate(widen, 0);
     /* Work locally depends on the window's width, which its rule reads: the conversation's editor group is made as wide
        as each page, with an empty group beside it. */

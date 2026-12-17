@@ -113,7 +113,7 @@ test('once its file is written, the card under the pointer gets a hover shade ov
   const hover = decls(`${CARD}.opens:hover`);
   assert.match(hover.background || '', /^linear-gradient\(color-mix\(in oklab, var\(--vscode-list-hoverBackground\) 30%, transparent\), color-mix\(in oklab, var\(--vscode-list-hoverBackground\) 30%, transparent\)\),\s+color-mix\(in oklab, var\(--vscode-foreground\) 6%, transparent\)$/,
     'Codex\'s hover shade, 30% of the list\'s hover colour, over the card\'s 6% fill');
-  assert.equal(decls(CARD).background, 'color-mix(in oklab, var(--vscode-foreground) 6%, transparent)', 'the fill it lies over is the card\'s');
+  assert.equal(decls(CARD).background, 'color-mix(in oklab, var(--vscode-foreground) 6%, transparent)', 'the shade lies over the card\'s own 6% fill');
 });
 
 test('a message sent with a long paste shows the paste as an attached file named by its first words', () => {
