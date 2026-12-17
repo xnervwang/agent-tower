@@ -191,11 +191,6 @@ body:not([data-agent="Codex"]) .md .code > .copy {
   top: 3px;
   right: 6px;
 }
-/* Its mark is in the panel's text colour whether or not the pointer is on it, as the panel draws a code block's copy
-   button, whose mark is not the one its quiet rule for copy buttons colours. */
-body:not([data-agent="Codex"]) .md .code > .copy:not(.copied) {
-  color: var(--cc-primary);
-}
 
 /* On a page no wider than 500px a table's cells keep 5px at their sides, inside the 10px at the table's own sides. */
 @media (max-width: 500px) {
