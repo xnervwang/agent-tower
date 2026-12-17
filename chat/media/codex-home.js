@@ -357,8 +357,7 @@
     /* The asks made before the host's 'failed' is drawn as one, each telling the page again (homeRetryModels). */
     const homeRetries = CH.modelRetries({ ask: () => api.postMessage({ type: 'homeRetryModels' }), win: window });
     const modelInfo = () => (H.codex && H.codex.model) || null;
-    /* A toolbar button's icon (the page's `iconName`, or its own `markup`) followed by its label; the icon shows alone
-       when the row has no room for the label. */
+    /* A toolbar button's icon followed by its label; the icon shows alone when the row has no room for the label. */
     const iconWords = (btn, iconName, words, markup) => {
       const ico = svg(iconName, markup);
       ico.classList.add('home-ico');

@@ -652,7 +652,7 @@ body[data-agent="Codex"] .msg.user .cx-reply-q {
 }
 
 /* Replies' tables follow Codex's page (its Markdown table wrapper and table): at least as wide as the reply, a wider
-   one scrolling in its box (chat.js wrapTables), a stronger line under the head and a light one between rows. */
+   one scrolling in its box (chat.js wrapTables). */
 body[data-agent="Codex"] .md .md-table > .table-scroll > table {
   display: table;
   width: fit-content;
