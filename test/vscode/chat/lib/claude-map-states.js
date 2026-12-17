@@ -54,14 +54,15 @@ function place() {
   if (!document.querySelector('style[data-agent-tower-plan-bar-style]') && !document.getElementById('ms-plan-style')) {
     const st = document.createElement('style');
     st.id = 'ms-plan-style';
-    st.textContent = '[data-agent-tower-plan-bar]:hover{border-color:var(--vscode-focusBorder, #007fd4)}';
+    st.textContent = '[data-agent-tower-plan-bar]{border:1px solid var(--vscode-input-border, var(--vscode-widget-border, rgba(128,128,128,.35)))}'
+      + '[data-agent-tower-plan-bar]:hover{border-color:var(--vscode-focusBorder, #007fd4)}';
     document.head.append(st);
   }
   if (dock && !document.getElementById('ms-plan')) {
     const bar = document.createElement('div');
     bar.id = 'ms-plan';
     bar.setAttribute('data-agent-tower-plan-bar', '');
-    bar.style.cssText = 'height:26px;border:1px solid var(--vscode-input-border, var(--vscode-widget-border, rgba(128,128,128,.35)))';
+    bar.style.height = '26px';
     bar.textContent = 'Plan';
     dock.prepend(bar);
   }
@@ -163,10 +164,10 @@ async function run(t) {
         `${tag}: the conversation's row ringed while only its background work runs is a 12px ring of 2px in that green`, map || await now());
       check(!!map && !!map.done && map.done.fill === map.done.success && map.done.opacity === '1',
         `${tag}: a subagent that finished is marked in the success green, ${map && map.done ? map.done.success : '?'}, not the stopped grey`, map || await now());
-      if (tag !== 'hc') {
-        await shot(`claude-map-states-01-${tag}`, { features: ['claude-map-states'], part: common.EDITOR,
-          expect: `A Claude Code chat tab in a ${tag} theme with the Agent map open near its top: the title "Agent map", a close cross and this conversation's row. Behind the dimmed page, the message "/compact keep the plan" with "/compact" in a semibold monospace font smaller than the words after it, and a line "Compacted · manual · from 61k tokens" between two rules. The map is not empty and no error is shown.` });
-      }
+      const opts = { features: ['claude-map-states'], part: common.EDITOR,
+        expect: `A Claude Code chat tab in a ${tag} theme with the Agent map open near its top: the title "Agent map", a close cross and this conversation's row. Behind the dimmed page, the message "/compact keep the plan" with "/compact" in a semibold monospace font smaller than the words after it, and a line "Compacted · manual · from 61k tokens" between two rules. The map is not empty and no error is shown.` };
+      if (tag === 'dark') await shot('claude-map-states-01-dark', opts);
+      else if (tag === 'light') await shot('claude-map-states-01-light', opts);
       await c.f.click('#background .map-close').catch(() => {});
       await when((r) => !r.open, 10000);
     }
