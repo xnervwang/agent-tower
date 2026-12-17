@@ -14661,7 +14661,8 @@
      goes and the message box is in use again. */
   function releaseReadOnly() {
     if (heldBar) { heldBar.remove(); heldBar = null; }
-    document.body.classList.remove('read-only', 'cx-held-box');
+    document.body.classList.remove('read-only');
+    document.body.classList.remove('cx-held-box');
     form.inert = false;
     form.removeAttribute('aria-disabled');
     form.title = '';
