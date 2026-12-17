@@ -4988,6 +4988,10 @@ async function main() {
        buttons with its icons, Goal one Clear goal button, the send button with nothing to send, the / button's hover and
        the placeholder on one line cut with an ellipsis (lib/cx-cx101toolbar.js). */
     if (!real && step('cx-cx101toolbar')) await require('./lib/cx-cx101toolbar').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* Your message and a shell call's box on a Codex page as a Claude Code page draws them: the box's edge, bar and room,
+       Show more on the message's fill, a message of as many lines as a fold shows whole; the well, edge and room of a
+       shell call's box and its programs' names (lib/cx-cx101shared3.js). */
+    if (!real && step('cx-cx101shared3')) await require('./lib/cx-cx101shared3').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
