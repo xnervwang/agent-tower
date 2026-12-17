@@ -13,6 +13,7 @@
  */
 const common = require('./t3-replies-common');
 const { RING } = require('../helper/stand-in-turns/claude-hc-box-ring');
+const { pointerAway } = require('./pointer-away');
 
 const CARD = '.permission:not(.settled)';
 const DENY = `${CARD} .perm-deny-row`;
@@ -46,7 +47,7 @@ async function run(t) {
   const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
   const ringed = (r) => !!r && r.ring.style === 'solid' && near(r.ring.width, 2) && r.ring.colour === r.highlight && near(r.ring.offset, -1);
   try {
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     await c.send('[turn:claude-hc-box-ring] Read the problems.');
     const asked = await read(DENY, () => true, 30000);
     if (!check(!!asked, `the turn asks to call ${RING.tool}, its card with the box for other words`, asked || await c.f.evaluate(() => document.body.innerText.slice(-400)))) return;

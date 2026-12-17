@@ -21,6 +21,7 @@
  */
 const common = require('./t3-replies-common');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-long');
+const { pointerAway } = require('./pointer-away');
 
 const [ALPHA, BETA] = ASK.questions;
 const CARD = '.question.cc-ask.docked:not(.settled)';
@@ -96,7 +97,7 @@ async function run(t) {
     const clickHeader = async (name) => {
       const b = await c.f.locator(`${CARD} .q-tab`, { hasText: name }).first().boundingBox();
       await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
     };
 
     await inTheme('Default Dark Modern', 'vscode-dark');
@@ -126,7 +127,7 @@ async function run(t) {
     // S3. Next question, the main button at the card's end: Beta is not answered yet.
     check(!!(await scrollTo()), 'the questions\' box is at its end on the first question', await now());
     await c.f.locator(`${CARD} button.q-submit`, { hasText: 'Next question' }).first().click();
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     const beta3 = await shows(BETA);
     check(atTop(beta3), 'Next question goes on to the second question from the top of the card', beta3);
 
@@ -150,7 +151,7 @@ async function run(t) {
     await inTheme('Default Dark Modern', 'vscode-dark');
     check(!!(await scrollTo()), 'the questions\' box is at its end on the second question', await now());
     await c.f.locator(`${CARD} .q-field:not([hidden]) label.q-option`, { hasText: BETA.options[3].label }).first().click();
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     const four = await until(async () => { const r = await now(); return r && r.question === BETA.question && r.at === 3 ? r : null; }, 15000, 50);
     check(!!four, `"${BETA.options[3].label}" is picked on the second question`, four || await now());
     check(!!(await scrollTo(4)), 'the questions\' box is scrolled 4px on the second question', await now());

@@ -352,6 +352,12 @@ const NEEDS = {
   'claude-diff-copy': [],
   'claude-shell-frame': [],
   'opencode-request-escape': [],
+  'claude-page-head': [],
+  'claude-card-long-lines': [],
+  'claude-h3-composer': [],
+  'claude-long-folds': [],
+  'claude-perch': [],
+  'claude-call-box': [],
   'claude-ask-keys-fold': [],
   'claude-ask-room': [],
 };

@@ -40,6 +40,7 @@ const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { STYLE } = require('../helper/stand-in-turns/claude-styleset');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-styleset] Write the plan, revise it, make the folder, read the problems and ask.';
@@ -327,7 +328,7 @@ async function run(t) {
     const ask = await until(() => f.evaluate(readCard, true), 30000, 300);
     if (check(!!ask, 'the turn asks two questions', ask)) {
       await f.evaluate(() => { const b = document.activeElement; if (b && b.blur) b.blur(); });
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       await inThemes('the question card', async (name, want) => {
         const x = await f.evaluate(readCard, true);
         check(x.card.radius === '12px' && x.card.shadow === want.shadow && same(x.card.bg, want.raised),

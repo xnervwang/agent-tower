@@ -2303,7 +2303,7 @@
         "key": "ctrl+n",
         "mac": "cmd+n",
         "args": { "where": "sidebar" },
-        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary') && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.sidebarCodex"
+        "when": "isWorkspaceTrusted && agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && !editorFocus && !panelFocus && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.sidebarCodex"
       },
       {
         "command": "agentTower.chat.newCodexConversationInSidebar",

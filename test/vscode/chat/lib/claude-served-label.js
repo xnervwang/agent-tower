@@ -23,6 +23,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { replyOf } = require('../helper/stand-in-turns/claude-served-label');
+const { pointerAway } = require('./pointer-away');
 
 const PROFILE = 'claude-served-label';
 const DARK = 'Default Dark Modern';
@@ -82,7 +83,7 @@ async function run(t) {
   const says = (name, id) => (r) => !r.open && r.current === id && r.name === name && r.effort === ' Medium';
   /* Opens the model list from the button and waits for its rows. */
   const openMenu = async () => {
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     await c.f.click('#model');
     return when((r) => r.open && r.rows.some((x) => x.id === DEFAULT) && r.rows.some((x) => x.id === SONNET));
   };

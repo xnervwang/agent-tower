@@ -18,6 +18,7 @@
 const path = require('path');
 const C = require('./t2-cards');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-write-open] Write the plan and the notes.';
 const CONTENT_SCHEME = 'agent-tower-content';
@@ -98,7 +99,7 @@ async function run(t) {
     await hovered(name, nth);
     await f.click('[data-wo-row] > .tool-head > .tool-open-diff', { timeout: 5000 }).catch(() => {});
   };
-  const away = () => t.page.mouse.move(5, 5);
+  const away = () => pointerAway(t.page, f, until);
   /* The diff Open diff opens for a call of `name`, which VS Code names "<name> (Claude’s edit)"; not a request's. */
   const toolDiff = async (name) => ((await C.diffTabs(call)) || []).find((x) => x.label.startsWith(`${name} (`)) || null;
   /* The ink and box of Open in editor's icon, as the button's: 16px, in the middle of the 24px button, its lines in its ink. */

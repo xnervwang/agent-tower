@@ -26,6 +26,7 @@ const pixels = require('../../lib/pixels');
 const { kit, sentIn } = require('./t1-menu');
 const { TOP } = require('../helper/stand-in-turns/claude-answer-number-top');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-answer-number-top] Print the two words, then read the problems.';
@@ -177,7 +178,7 @@ async function run(t) {
 
   /* Every answer of the open card of page `f` measured, `at` naming the card, its theme and width. */
   const measure = async (f, at) => {
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
     const x = await f.evaluate(readAnswers);
     if (!check(!!x && x.answers.length >= 3, `${at}: the card shows its three answers`, x)) return null;
     const out = [];

@@ -295,7 +295,7 @@ test('the words of a cut and Open diff are the panel\'s, and the row\'s own Open
 test('the page cuts and dresses a call row\'s lines and gives its box what Open diff does, and loads the files in order', () => {
   const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
   const fn = src.slice(src.indexOf('  function drawChange('), src.indexOf('  function changeLabel('));
-  assert.match(fn, /if \(kept\) \{ painter = DF\.painterOf\(kept, painter, change\.rows\); change = kept\.change;[^\n]*\}\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(kept && DF\.dressOf\) painter = DF\.dressOf\(kept, painter\);\n\s*const rows = \[\];/, 'dressed after it is folded, before its lines are drawn');
+  assert.match(fn, /if \(kept\) \{ painter = DF\.painterOf\(kept, painter, change\.rows\); change = kept\.change;[^\n]*\}\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(kept && DF\.dressOf\) painter = DF\.dressOf\(kept, painter\);\n(?:\s*\/\*[^\n]*\*\/\n\s*const capped = [^\n]*\n\s*if \(capped\) [^\n]*\n)?\s*const rows = \[\];/, 'dressed after it is folded, before its lines are drawn');
   assert.match(src, /entry\.diffBox = el\('div', 'tool-diff'\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(DF\) DF\.opens\(entry\.diffBox, \(\) => \(!entry\.diffAct\.hidden \? \{ label: entry\.diffAct\.getAttribute\('aria-label'\), run: \(\) => entry\.diffAct\.click\(\) \} : null\)\);/,
     'as the row\'s own Open diff, while the row has it');
   assert.ok(at('claude-line-cut.js') > at('claude-card-diff.js') && at('claude-line-cut.js') < at('claude-diff-fold.js'), 'after the partners it uses, before the fold that cuts with it');

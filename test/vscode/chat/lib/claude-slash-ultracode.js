@@ -26,6 +26,7 @@ const path = require('path');
 const { kit } = require('./t1-menu');
 const { inks } = require('./claude-styleset');
 const { readSwitches, FORMULAS } = require('./claude-switch-parts');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* Each theme: its name for the step, its id, the class VS Code puts on the page's body and its editor background. */
@@ -90,7 +91,7 @@ async function run(t) {
     const pick = () => f.locator('#menu .menu-item.menu-switch', { hasText: 'Ultracode' }).first().click();
     /* The model popup with Ultracode's switch drawn in it, state `want`, at its whole size. */
     const modelWith = async (want) => {
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       await f.click('#model');
       return until(async () => { const x = await read(); const u = x.list.find((s) => s.where === 'model' && s.name === 'Ultracode'); return u && u.checked === want && sized(u) ? u : null; }, 15000, 200);
     };
