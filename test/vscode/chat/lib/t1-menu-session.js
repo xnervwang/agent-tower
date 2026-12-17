@@ -51,7 +51,9 @@ function readMap() {
   const r = bg ? bg.getBoundingClientRect() : null;
   const cs = bg ? getComputedStyle(bg) : null;
   return { shown: !!bg && !bg.hidden, open: !!bg && !bg.hidden && bg.open && !!dlg && dlg.getClientRects().length > 0,
-    box: r ? { width: r.width, height: r.height, background: cs.backgroundColor, position: cs.position, padding: cs.padding } : null,
+    box: r ? { width: r.width, height: r.height, background: cs.backgroundColor, position: cs.position, padding: cs.padding,
+      edges: ['Top', 'Right', 'Bottom', 'Left'].map((k) => parseFloat(cs[`border${k}Width`]) || 0), shadow: cs.boxShadow, outline: cs.outlineStyle,
+      summary: sum && sum.getClientRects().length ? (() => { const q = sum.getBoundingClientRect(); return { width: q.width, height: q.height }; })() : null } : null,
     title: text(dlg && dlg.querySelector('.map-title')),
     sections: dlg ? [...dlg.querySelectorAll('.map-section')].map((s) => ({ cls: [...s.classList].filter((c) => c !== 'map-section').join(' '), label: text(s.querySelector('.map-label')),
       cards: [...s.querySelectorAll('.map-card')].map((c) => text(c)),
@@ -125,7 +127,10 @@ async function run(t) {
         && /Main agent/.test(map.sections[0].cards[0]) && map.sections[0].dots[0] === 'dot-stopped' && !map.pill,
       `/${name} with nothing in the background opens the Agent map with this conversation's card alone, "Main agent" on it, its dot that of an idle conversation, and no pill`, got);
       /* The pill's element holds the dialog, so it stays shown; it takes no room in the row under the box and draws nothing. */
-      check(!!map && !!map.box && map.box.position === 'absolute' && (map.box.width === 0 || map.box.height === 0) && /^(?:transparent|rgba\(0, 0, 0, 0\))$/.test(map.box.background),
+      /* Of no width or no height it paints none of its fill; it draws nothing if no edge, shadow, outline or summary of its own shows either. */
+      const bare = (x) => !!x && x.position === 'absolute' && (x.width === 0 || x.height === 0) && x.edges.every((w) => w === 0)
+        && x.shadow === 'none' && x.outline === 'none' && (!x.summary || x.summary.width === 0 || x.summary.height === 0);
+      check(!!map && bare(map.box),
         `and while it is open the pill's element takes no room under the box and draws nothing there, no empty circle beside the context ring`, got.box);
       if (map && name === 'workflows') {
         await shot('t1-menu-session-02-map', { features: ['claude-menu-session'], part: EDITOR,
