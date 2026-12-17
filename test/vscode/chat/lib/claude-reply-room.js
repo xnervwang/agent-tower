@@ -111,7 +111,8 @@ async function run(t) {
       check(third.colors.every((x) => x === r.faint), `${tag}: the last reply's Copy and Bookmark are in the buttons' quiet ink, ${r.faint}`, third);
       const look = { features: ['claude-reply-room'], part: common.EDITOR,
         expect: `A Claude Code chat tab in a ${tag} theme: the message "Reply with the single word READY" and the reply READY, then the message "Reply with the single word NEXT" right under it and its reply NEXT, then a wavy line "Switched to Sonnet 5.5" close under NEXT, then the message for THIRD and the reply THIRD with the copy and bookmark icons under it. Under READY and NEXT there are no icons and no tall empty gap: READY's next message box starts about a line and a half under the word READY, and the switch line about a line under NEXT.` };
-      await shot(tag === 'dark' ? 'claude-reply-room-01-dark' : 'claude-reply-room-02-light', look);
+      if (tag === 'dark') await shot('claude-reply-room-01-dark', look);
+      else await shot('claude-reply-room-02-light', look);
 
       // RR4. The pointer on READY's reply shows its Copy and Bookmark and moves nothing.
       await c.f.locator('#log > .msg.reply').first().locator('.md p').first().hover();
