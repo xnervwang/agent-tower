@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * The Claude Code panel's own icons that a Claude Code or OpenCode page draws as masks (media/claude-panel-icons.css),
- * each the panel's drawing unchanged in a 16-unit square of round lines, 1.25 wide at the regular size and 1.67 at the
- * small one; and the parts that show them: the small arrows after "More" and "N more lines" on a request card and
- * "N more options" on a question card, the carets of the two cards' fold buttons, the small caret of the second answer,
- * the question card's cross, and the warning before the untrusted folder's line and the words on a command's unusual
- * characters. None of them is the icon font's glyph any more; a Codex page keeps its own.
+ * Tests for the Claude Code panel's own icons, which Claude Code and OpenCode pages draw as masks
+ * (media/claude-panel-icons.css). Each is the panel's drawing as it is, in a 16-unit square of round lines, 1.25 wide
+ * at the regular size and 1.67 at the small one. The tests also cover the parts that show them: the small arrows after
+ * "More" and "N more lines" on a request card and after "N more options" on a question card, the carets of the two
+ * cards' fold buttons, the small caret of the second answer, the question card's cross, and the warning before the
+ * untrusted folder's line and before the words about a command's unusual characters. None of them uses the icon
+ * font's glyph; a Codex page keeps its own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,7 +23,8 @@ const ROOT = path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const P = 'body:not([data-agent="Codex"])';
 
-/* The panel's drawings (its icon table's 16-unit ones) and the width it strokes each with where the page shows it. */
+/* Each of the panel's 16-unit drawings from its icon table, with the stroke width the panel uses where the page shows
+   that icon. */
 const DRAWN = Object.freeze({
   '--cc-sign-arrow-down': ['1.67', "<path d='M8 2.625L8 13M12 9L8 13L4 9'/>"],
   '--cc-sign-arrow-up': ['1.67', "<path d='M8 13.375L8 3M4 7L8 3L12 7'/>"],
@@ -40,7 +42,7 @@ const want = (width, inner) => `<svg xmlns='http://www.w3.org/2000/svg' viewBox=
 
 const ICONS = css.rulesOf(read('claude-panel-icons.css'));
 
-test('each icon is the panel\'s drawing, in a 16-unit square of round lines at the width of its size', () => {
+test('each icon is the panel\'s drawing, in a 16-unit square of round lines whose width depends on its size', () => {
   const tokens = css.of(ICONS, 'body[data-agent]');
   assert.deepEqual(Object.keys(tokens).sort(), Object.keys(DRAWN).sort(), 'the icons and nothing else');
   for (const [name, [width, inner]] of Object.entries(DRAWN)) {
@@ -76,7 +78,8 @@ test('the notices name where the icons come from', () => {
 
 /* ---------- the rows under a box: "More", "N more lines", "N more options" ---------- */
 
-/* A request card's command and field boxes are every page's (codex-101-all draws a Codex page's card so). */
+/* A request card's command and field boxes look the same on every page; codex-101-all draws a Codex page's card that
+   way. */
 const ARROW = (more, arrow, page) => [`${page} .permission:not(.settled) .${more} > .${arrow}:is(.cc-arrow-down, .cc-arrow-up)`, `${page} .permission:not(.settled) .${more} > .${arrow}.cc-arrow-up`];
 const SMALL = 'clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)';
 
@@ -98,14 +101,14 @@ for (const [sheet, script, more, arrow, page] of [['claude-command-cap.css', 'cl
   });
 }
 
-test('the question card\'s "N more options": the panel\'s small arrow in the quiet ink, at the panel\'s small icon size', () => {
+test('the question card\'s "N more options" has the panel\'s small arrow in the quiet ink, at the panel\'s small icon size', () => {
   const rules = css.rulesOf(read('claude-ask-room.css'));
   const STEP = 'body[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-more-step';
   assert.equal(css.of(rules, STEP)['--q-icon'], SMALL);
   const a = css.of(rules, `${STEP} > .q-more-arrow`);
   assert.deepEqual([a.display, a.width, a.height, a.color, a.background, a.margin, a['vertical-align'], a.translate],
     ['inline-block', 'var(--q-icon)', 'var(--q-icon)', 'var(--at-ink-quiet)', 'currentColor', '0 -1px 0 3px', 'round(.3em - var(--q-icon) / 2, 1px)', '0 -1px']);
-  assert.equal(a['font-size'], undefined, 'its .3em is the words\' size, as the panel\'s icon takes it');
+  assert.equal(a['font-size'], undefined, 'its .3em is measured in the words\' size, as the panel\'s icon measures it');
   for (const k of ['mask', '-webkit-mask']) assert.equal(a[k], 'var(--cc-sign-arrow-down) center / 100% 100% no-repeat', k);
   for (const k of ['mask-image', '-webkit-mask-image']) assert.equal(css.of(rules, `${STEP} > .q-more-arrow.cc-arrow-up`)[k], 'var(--cc-sign-arrow-up)', k);
   const src = fs.readFileSync(path.join(ROOT, 'media', 'claude-ask-room.js'), 'utf8');
@@ -141,14 +144,14 @@ test('a question card\'s fold and cancel buttons: the panel\'s carets and cross 
     assert.equal(css.of(rules, `${Q} .q-card-fold > .codicon-chevron-up`)[k], 'var(--cc-sign-caret-up)', `${k}: up once folded`);
     assert.equal(css.of(rules, `${Q} .q-card-close > .codicon`)[k], 'var(--cc-sign-x)', `${k}: the cross`);
   }
-  /* Later than the rule for both, at its specificity, so that they win over it. */
+  /* These rules come after the rule for both, at the same specificity, so they win over it. */
   const order = rules.map((r) => r.selector);
   for (const s of [`${Q} .q-card-fold > .codicon-chevron-up`, `${Q} .q-card-close > .codicon`]) {
     assert.deepEqual(css.specificity(s), css.specificity(`${Q} :is(.q-card-fold, .q-card-close) > .codicon`), s);
     assert.ok(order.indexOf(s) > order.indexOf(`${Q} :is(.q-card-fold, .q-card-close) > .codicon`), s);
   }
-  /* The glyph's own rule is the icon font's (`.codicon-chevron-down:before`): the rule that hides it is far more
-     specific. */
+  /* The glyph comes from the icon font's own rule (`.codicon-chevron-down:before`), and the rule that hides it is far
+     more specific. */
   assert.ok(css.compare(css.specificity(`${Q} :is(.q-card-fold, .q-card-close) > .codicon::before`), css.specificity('.codicon-chevron-down::before')) > 0);
   assert.match(look, /@media \(forced-colors: active\) \{\s*body:not\(\[data-agent="Codex"\]\) \.question\.cc-ask\.cc-tabs :is\(\.q-card-fold, \.q-card-close\) > \.codicon \{\s*forced-color-adjust: none;\s*background: ButtonText;/);
 });
@@ -167,7 +170,7 @@ test('the untrusted folder\'s line: the panel\'s warning at the size of a sign b
   assert.equal(css.of(rules, `${I}::before`).content, 'none', 'the glyph is not drawn');
   assert.equal(a['font-size'], undefined);
   assert.match(sheet, /@media \(forced-colors: active\) \{\s*body:not\(\[data-agent="Codex"\]\) #dock > \.trust-line > \.codicon \{\s*forced-color-adjust: none;\s*background: CanvasText;/);
-  /* chat.js still gives the line the icon font's warning, which a Codex page keeps. */
+  /* chat.js gives the line the icon font's warning, and a Codex page keeps it. */
   assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8'), /trustLine\.append\(icon\('warning'\), text, acts\);/);
 });
 

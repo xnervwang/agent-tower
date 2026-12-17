@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Tests for git's words a command's output on a Claude Code or OpenCode page leaves out of sight, as the Claude Code
- * panel's new look does (media/claude-out-hints.js, claude-out-hints.css, their wiring in media/chat.js): a git
- * command's warnings about line endings folded into one line over the rest; git status's advice left out of a folded
- * output and counted with the lines under its count.
+ * Tests for media/claude-out-hints.js, claude-out-hints.css and their wiring in media/chat.js, which keep some of git's
+ * lines in a command's output out of sight on Claude Code and OpenCode pages, as the Claude Code panel's new look does.
+ * A git command's warnings about line endings fold into one line above the rest of the output, and git status's advice
+ * is left out of a folded output and counted in its "N more lines".
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,7 +23,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-hints.css'), 'utf8');
 const warning = (f) => `warning: in the working copy of '${f}', LF will be replaced by CRLF the next time Git touches it`;
 
-test('a git command that touches files folds more than three line ending warnings it prints first into their count', () => {
+test('when a git command that touches files first prints more than three line ending warnings, they fold into their count', () => {
   const w = OH.warnings(OUTPUTS.commit.command, OUTPUTS.commit.output);
   assert.deepEqual([w.lines.length, w.words, w.rest], [5, '5 line ending warnings', '[main 1a2b3c4] Add the sums\n 5 files changed, 40 insertions(+)']);
   assert.equal(OH.warnings('git add -A', [1, 2, 3].map((i) => warning(`${i}.js`)).join('\n')), null, 'three or fewer show as they are');
@@ -42,17 +42,17 @@ test('git status leaves its advice out of a folded output, counted with the line
   assert.deepEqual([base.hidden, base.total], [9, 14], 'the page folds it as a listing');
   const f = OH.fold(OUTPUTS.status.command, text, base);
   assert.deepEqual(f.hints, [2, 4, 5, 8, 10], 'the blank lines and the advice among the lines it shows');
-  assert.deepEqual([f.hidden, f.total, f.head.split('\n').length], [7, 14, 12], 'seven left out of sight, five of them advice among the twelve it holds');
+  assert.deepEqual([f.hidden, f.total, f.head.split('\n').length], [7, 14, 12], 'seven lines out of sight, five of them advice among the twelve lines of the head');
   assert.equal(f.rest, '\nno changes added to commit (use "git add" and/or "git commit -a")');
   assert.deepEqual([...OH.hints('git status', ['On branch x', '', 'You are in the middle of a rebase', '  (use "git rebase --continue" ...)'])], [], 'none while git is in the middle of something');
-  assert.equal(OH.fold('git log', text, base), base, 'any other command folds as before');
+  assert.equal(OH.fold('git log', text, base), base, 'any other command keeps the ordinary fold');
   assert.equal(OH.fold(OUTPUTS.status.command, text, null), null, 'an output that does not fold shows whole');
   const short = ['On branch main', '', 'Changes not staged for commit:', '  (use "git add <file>..." to update what will be committed)',
     '\tmodified:   a.js', '\tmodified:   b.js', '\tmodified:   c.js', '\tmodified:   d.js', '\tmodified:   e.js'];
-  assert.equal(OH.fold('git status', short.join('\n'), { head: '', hidden: 1, rest: '', total: short.length }), null, 'three or fewer left out of sight: it shows whole');
+  assert.equal(OH.fold('git status', short.join('\n'), { head: '', hidden: 1, rest: '', total: short.length }), null, 'with three or fewer lines hidden the output shows whole');
   assert.deepEqual([OH.status(OUTPUTS.status.command, text, base), OH.status('git status', short.join('\n'), { head: '', hidden: 1 })], [true, true], 'a status with advice that folds has its tabs two characters wide, shown whole or not');
   assert.deepEqual([OH.status('git log', text, base), OH.status(OUTPUTS.status.command, text, null), OH.status(OUTPUTS.status.command, text, { head: '', hidden: 1, tail: '' })], [false, false, false],
-    'no other command, no output that does not fold, none folded over its middle');
+    'none for another command, for an output that does not fold, or for one folded over its middle');
 });
 
 /* Just enough of a document for hide() and paintWarnings(). */
@@ -86,7 +86,7 @@ test('hide() hides the advice among the lines drawn, and shows them again for a 
   assert.ok(pre.children.every((l) => !l.hidden));
 });
 
-test('paintWarnings() draws the count and Open in editor over the output, the count showing the warnings and reading Show less', () => {
+test('paintWarnings() draws the count and Open in editor above the output; pressed, the count shows the warnings and reads Show less', () => {
   const doc = fakeDoc();
   const wrap = doc.createElement('div');
   const pre = doc.createElement('pre');
@@ -113,7 +113,7 @@ test('chat.js draws them on a Claude Code or OpenCode page only, for a command t
   assert.match(PAGE, /const OH = CF && window\.ClaudeOutHints \? window\.ClaudeOutHints : null;\n\s*const warned = OH \? OH\.warnings\(command, result\) : null;\n\s*if \(warned\) result = warned\.rest;/);
   assert.match(PAGE, /if \(window\.ClaudeOutHints && AGENT !== 'Codex'\) window\.ClaudeOutHints\.paintWarnings\(entry, warned, /);
   assert.match(PAGE, /const base = OH \? OH\.fold\(command, text, CF\.foldOf\(command, text, ps\)\) : CF\.foldOf\(command, text, ps\);/);
-  assert.match(PAGE, /fold = fold\.hints \|\| fold\.diff \? null : CF\.unfold\(fold, entry\.outPresses\);/, 'a press of the count of a status with its advice left out shows it whole');
+  assert.match(PAGE, /fold = fold\.hints \|\| fold\.diff \? null : CF\.unfold\(fold, entry\.outPresses\);/, 'pressing the count of a status whose advice is hidden shows the whole output');
   assert.match(PAGE, /if \(OH\) OH\.hide\(entry\.outPre, fold\);\n\s*if \(OH\) entry\.outPre\.classList\.toggle\('out-status', OH\.status\(command, result, CF\.foldOf\(command, result, ps\)\)\);/);
   assert.match(SHEET, /\.tool-out\.out-lined pre\.out-status \{\n\s*tab-size: 2;/);
   assert.match(SHEET, /\.tool-out \.out-warn \{\n\s*display: flex;[\s\S]*?margin: -2px 0 2px;/);

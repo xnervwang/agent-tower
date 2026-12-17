@@ -22,11 +22,11 @@ const K = require('../../../chat/src/host/claude-mode-line-kept.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
-/* run.js's call(), here: the code with `vscode` whose extension is this checkout, and `arg`. */
+/* A stand-in for run.js's call(): runs `code` with `arg` and a `vscode` whose extension is this checkout. */
 const vscode = { extensions: { getExtension: (id) => (id === 'xnervwang.agent-tower' ? { extensionPath: ROOT } : undefined) } };
 const call = (code, arg) => new AsyncFunction('vscode', 'arg', 'require', code)(vscode, arg, require);
 
-/* A chat folder of the test's own, as AGENT_TOWER_CHAT_HOME names it to the record's module. */
+/* Gives the test a chat folder of its own and names it to the record's module through AGENT_TOWER_CHAT_HOME. */
 function chatHome(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mode-line-closed-'));
   const was = process.env.AGENT_TOWER_CHAT_HOME;
@@ -38,14 +38,14 @@ function chatHome(t) {
   return K.fileOf(dir);
 }
 
-/* A frame of a chat page, its storage a map. */
+/* A stand-in frame of a chat page whose storage is a Map. */
 function frame(values = {}) {
   const map = new Map(Object.entries(values));
   const localStorage = { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) };
   return { map, evaluate: async (fn, arg) => { globalThis.localStorage = localStorage; try { return fn(arg); } finally { delete globalThis.localStorage; } } };
 }
 
-test('emptied for a step, the file holds no line closed, and put back it holds what it held, word for word', async (t) => {
+test('emptied for a step, the file lists no closed line, and once put back it holds exactly what it held before', async (t) => {
   const file = chatHome(t);
   K.close('fromDefault', file, 1000);
   const text = fs.readFileSync(file, 'utf8');
@@ -57,7 +57,7 @@ test('emptied for a step, the file holds no line closed, and put back it holds w
   assert.strictEqual(fs.readFileSync(file, 'utf8'), text);
 });
 
-test('where there was no file, emptying makes none, and a line closed meanwhile is gone again once put back', async (t) => {
+test('where there was no file, emptying creates none, and putting back removes a line closed in the meantime', async (t) => {
   const file = chatHome(t);
   const put = await LC.keepFile(call, { clear: true });
   assert.strictEqual(fs.existsSync(file), false);
@@ -68,7 +68,7 @@ test('where there was no file, emptying makes none, and a line closed meanwhile 
   assert.deepStrictEqual(await LC.closedKinds(call), []);
 });
 
-test('kept without emptying, the file is left as it is, and a line closed after that is open again once put back', async (t) => {
+test('without emptying, the file is left as it is, and a line closed after that is open again once put back', async (t) => {
   const file = chatHome(t);
   K.close('on', file, 3000);
   const text = fs.readFileSync(file, 'utf8');
@@ -81,7 +81,7 @@ test('kept without emptying, the file is left as it is, and a line closed after 
   assert.deepStrictEqual(K.closedKinds(file), ['on']);
 });
 
-test('the pages\' storage of the lines is cleared with `clear` and put back on any chat page, other keys untouched', async () => {
+test('with `clear`, the closed lines in the pages\' storage are cleared and later put back on any chat page, and other keys are left alone', async () => {
   const keys = Object.values(PM.KEYS);
   const a = frame({ [PM.KEYS.fromDefault]: 'true', other: 'kept' });
   const put = await LC.keepPage(a, { clear: true });
@@ -93,7 +93,7 @@ test('the pages\' storage of the lines is cleared with `clear` and put back on a
   assert.strictEqual(b.map.get('other'), 'kept');
 });
 
-test('kept without `clear`, the pages\' storage is left as it is, and a close after that is undone once put back', async () => {
+test('without `clear`, the pages\' storage is left as it is, and a line closed after that is open again once put back', async () => {
   const f = frame();
   const put = await LC.keepPage(f);
   assert.strictEqual(f.map.size, 0);

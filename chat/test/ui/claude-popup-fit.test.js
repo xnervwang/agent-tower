@@ -4,12 +4,14 @@
 
 'use strict';
 /*
- * Menus and dialogs over a Claude Code or OpenCode page fitted as the Claude Code panel's new look fits its own
- * (media/claude-popup-fit.css, media/claude-context-hues.css): the / and @ lists and the model menu as high as a share
- * of the view the page measures under its header (chat.js floatH), within the room over the box; the @ list's rows
- * up to its bar while it scrolls; Status's label column; a dialog's add button in the title bar and the MCP servers
- * dialog's link; and the context's categories coloured by the ids Claude Code gives them, from the host's event to
- * the page's swatches.
+ * Tests for how menus and dialogs over Claude Code and OpenCode pages are fitted, as the Claude Code panel's new look
+ * fits its own (media/claude-popup-fit.css, media/claude-context-hues.css):
+ * - the / and @ lists and the model menu take a share of the view that the page measures under its header (floatH in
+ *   chat.js), within the room above the box;
+ * - the @ list's rows run up to its scroll bar while it scrolls;
+ * - Status's label column;
+ * - a dialog's add button in the title bar, and the MCP servers dialog's link;
+ * - the context's categories, coloured by the ids Claude Code gives them, from the host's event to the page's swatches.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -49,13 +51,14 @@ test('the sheets come after those whose rules they replace, the fitting before t
   assert.equal(at('claude-context-hues.css'), at('context-usage.css') + 1, 'the hues right after the dialog\'s sheet');
 });
 
-test('the menus are a share of the view the page measures, within the room left over the box', () => {
+test('the menus take a share of the view the page measures, within the room left above the box', () => {
   assert.equal(rule(FIT, `${SCOPE}:is(#menu, #modelMenu)`)['--menu-room'],
     'max(3em, min(120px, var(--menu-view, 100vh) - var(--menu-lift, 110px) - 64px), var(--menu-view, 100vh) - var(--menu-lift, 110px) - 70px)');
   assert.equal(rule(FIT, `${SCOPE}#menu:is([data-kind="slash"], [data-kind="at"])`)['max-height'], 'min(max(24em, var(--menu-view, 100vh) / 2), 32em, var(--menu-room))');
   assert.equal(rule(FIT, `${SCOPE}#modelMenu`)['max-height'], 'min(max(34em, var(--menu-view, 100vh) * .6), 44em, var(--menu-room))');
-  /* chat.js measures the view from the top of the page's part under its header (#middle) to the box's foot, and 51px
-     more, and the box's padding box, on the dock the menus stand in, on a page other than Codex's. */
+  /* On a page other than Codex's, chat.js sets two variables on the dock the menus sit in: --menu-view, the height
+     from the top of #middle (the part of the page under its header) to the bottom of the box plus 51px, and
+     --menu-lift, the box's padding box. */
   const block = /if \(f\.height && AGENT !== 'Codex'\) \{([\s\S]*?)\n    \}/.exec(PAGE);
   assert.ok(block, "floatH's block for a page other than Codex's");
   assert.match(block[1], /putVar\(dock, '--menu-view', `\$\{Math\.round\(f\.bottom - \(mid \? mid\.getBoundingClientRect\(\)\.top : 0\)\) \+ 51\}px`\);/);
@@ -84,9 +87,9 @@ test("a dialog's add button in the title bar, its mark alone on a narrow page", 
   assert.ok(narrow, 'a query for a page at most 22em wide');
   assert.match(narrow[1], /\.cl-hook-add \{ margin: calc\(\(max\(24px, 1lh \+ 3px\) - 28px\) \/ 2\) -7px -2px 0; padding: calc\(14px - var\(--cc-icon\) \/ 2\); \}/);
   assert.match(narrow[1], /\.cl-hook-add > span \{ position: absolute; overflow: hidden; clip-path: inset\(50%\); white-space: nowrap; width: 1px; height: 1px; \}/);
-  /* The words are in a span of their own and the button has them as its title, for Add server and Add hook alike. */
+  /* For both Add server and Add hook, the words sit in a span of their own and the button has them as its title. */
   for (const words of ['Add server', 'Add hook']) {
-    /* Add server's span is also named for the MCP dialog's narrow view (claude-extras.css, b447). */
+    /* Add server's span also has a class name, for the MCP dialog's narrow view (claude-extras.css). */
     assert.match(EXTRAS, new RegExp(`b\\.append\\(icon\\('add'\\), el\\('span', (?:null|'cl-hook-add-words'), '${words}'\\)\\);\\s*(?:/\\*[^*]*\\*/\\s*)?b\\.title = '${words}';`), words);
   }
 });
@@ -104,10 +107,10 @@ test("the categories' ids go from the agent's answer to the page's head", () => 
     { name: 'Odd one', tokens: 4, kind: 'used' }, { id: 'free_space', name: 'Free space', tokens: 91, kind: 'free' }] });
   assert.deepEqual(ev.categories, [{ label: 'System prompt', tokens: 5, id: 'system_prompt' }, { label: 'Odd one', tokens: 4 }, { label: 'Free space', tokens: 91, id: 'free_space', free: true }]);
   const h = vm.head(vm.reduce(vm.initialState(), { ...ev, categories: [...ev.categories, { label: 'Strange', tokens: 2, id: 'Not An Id!' }] }, 1));
-  assert.deepEqual(h.contextDetail.categories.map((c) => c.id), ['system_prompt', undefined, 'free_space', undefined], 'an id the panel could not name a colour by is dropped');
+  assert.deepEqual(h.contextDetail.categories.map((c) => c.id), ['system_prompt', undefined, 'free_space', undefined], 'an id the panel has no colour name for is dropped');
 });
 
-test('a category Claude Code names takes its colour by its id, another the chart colour of its place in the table', () => {
+test('a category that Claude Code names takes its colour from its id, and any other the chart colour of its place in the table', () => {
   const cat = (label, id, extra) => ({ label, tokens: 10, ...(id ? { id } : {}), ...extra });
   const h = { contextDetail: { categories: [cat('System prompt', 'system_prompt'), cat('System tools', 'system_tools'), cat('MCP tools', 'mcp_tools'),
     cat('MCP server instructions', 'mcp_instructions'), cat('Custom agents', 'custom_agents'), cat('Memory files', 'memory_files'), cat('Skills', 'skills'),
@@ -116,7 +119,8 @@ test('a category Claude Code names takes its colour by its id, another the chart
   const second = (label) => sw.get(label).split(' ')[1];
   assert.deepEqual(['System prompt', 'System tools', 'MCP tools', 'MCP server instructions', 'Custom agents', 'Memory files', 'Skills', 'Messages', 'Autocompact buffer'].map(second),
     ['cu-c-prompt', 'cu-c-tools', 'cu-c-servers', 'cu-c-server-text', 'cu-c-agents', 'cu-c-memory', 'cu-c-skills', 'cu-c-messages', 'cu-c-buffer']);
-  /* Plugins is ninth in the table (the buffer comes last): the first of the eight chart colours again. */
+  /* Plugins is the ninth row of the table (the buffer comes last), so it takes the first of the eight chart colours
+     again. */
   assert.equal(second('Plugins'), 'cu-chart-1');
   assert.equal(sw.get('Free space'), '', 'free space has no swatch class: the hairline');
   assert.equal(sw.get('System prompt').split(' ')[0], 'sw-0', "the agent's order stays first, for a Codex page");
@@ -124,7 +128,7 @@ test('a category Claude Code names takes its colour by its id, another the chart
   assert.deepEqual([...none.values()], ['sw-0 cu-chart-1', 'sw-1 cu-chart-2', 'sw-buffer cu-c-buffer'], 'without ids: the chart colours in order, the buffer by its name');
 });
 
-test("the hues are the panel's: Claude's orange turned, at three lightnesses by the theme's kind, the buffer quiet", () => {
+test("the hues are the panel's: Claude's orange rotated, at one of three lightnesses for each kind of theme, and the buffer in the quiet ink", () => {
   const dark = rule(HUES, 'body:not([data-agent="Codex"])');
   assert.deepEqual([dark['--cu-deep'], dark['--cu-mid'], dark['--cu-pale'], dark['--cu-orange']], ['.62', '.72', '.83', '#d97757']);
   const want = { messages: 'mid) .12 calc(h + 210', prompt: 'pale) .12 calc(h + 50', tools: 'deep) .15 calc(h + 260', servers: 'deep) .1 calc(h + 150',

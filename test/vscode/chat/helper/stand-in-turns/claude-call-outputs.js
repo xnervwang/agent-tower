@@ -4,9 +4,9 @@
 
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-call-outputs]`: four commands whose
-   output the Claude Code panel draws in a way of its own: a git add and commit that prints a line ending warning for
-   each of five files first, a git status with git's hints among its lines, a git diff of one hunk, and a PowerShell
-   listing of a folder. Every step is kept in the transcript too. */
+   output the Claude Code panel draws in a special way: a git add and commit that first prints a line ending warning
+   for each of five files, a git status with git's hints among its lines, a git diff of one hunk, and a PowerShell
+   listing of a folder. Every step is also written to the transcript. */
 const OUTPUTS = Object.freeze({
   opening: 'I will commit the sums, look at the status, show the change and list the folder.',
   commit: Object.freeze({

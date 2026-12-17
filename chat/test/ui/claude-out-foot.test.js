@@ -4,14 +4,16 @@
 
 'use strict';
 /*
- * The foot of a long command output and the arrows of its buttons on a Claude Code or OpenCode page, as the Claude
- * Code panel's new look draws a Bash row's foot (media/claude-out-fold.css, claude-out-tail.css): the caret after a
- * count, Show more and Show less is a 12px shape in the words' colour, 3px after them and level with .3em under their
- * middle, up on Show less; the foot under a shell call's box sits 3px under its last line, its buttons on one baseline
- * 10px apart, Open in editor at the right of its line or of the next one straight under the count, its lines 8px apart
- * once unfolded; each button that folds or unfolds reaches 4px over and under its words and starts 8px before them;
- * the fold row's Open in editor stays at the right when it goes onto a line of its own. A command of a few lines has
- * its lines after the first under the first one's words; the ↳ of a wrapped command is level with its row.
+ * Tests for the foot under a long command output on Claude Code and OpenCode pages, drawn like a Bash row's foot in
+ * the Claude Code panel's new look (media/claude-out-fold.css, claude-out-tail.css).
+ *
+ * The caret after a count, Show more and Show less is a 12px shape in the colour of the words, 3px after them, its
+ * middle .3em above their baseline; it points up on Show less. The foot sits 3px under the last line of a shell call's box.
+ * Its buttons share one baseline, 10px apart, and Open in editor sits at the right end of their line or on the next
+ * line straight under the count; once the output is unfolded, the foot's lines are 8px apart. A button that folds or
+ * unfolds the output reaches 4px above and below its words and starts 8px before them. On the fold row, Open in editor
+ * stays at the right when it moves onto a line of its own. In a command of a few lines, the lines after the first
+ * start under the first line's words, and the ↳ of a wrapped command is level with its row.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +31,8 @@ const ROWS = rulesOf(read('claude-row-look.css'));
 const MARKS = rulesOf(read('claude-call-marks.css'));
 const PAGES = 'body:not([data-agent="Codex"])';
 
-/* The later of two rules wins a tie: whether `a`, in a sheet loaded at `aAt`, wins over `b` loaded at `bAt`. */
+/* Whether rule `a`, in a sheet loaded at `aAt`, wins over rule `b` in one loaded at `bAt`: the more specific rule
+   wins, and on a tie the one loaded later. */
 const wins = (a, aAt, b, bAt) => { const c = compare(specificity(a), specificity(b)); return c > 0 || (c === 0 && aAt > bAt); };
 
 test('the arrow after a count, Show more and Show less is a 12px caret drawn in the words\' colour, not the icon font\'s', () => {
@@ -41,16 +44,16 @@ test('the arrow after a count, Show more and Show less is a 12px caret drawn in 
   assert.equal(d.width, 'var(--cc-out-caret)');
   assert.equal(d.height, 'var(--cc-out-caret)');
   assert.equal(d.margin, '0 1px 0 3px', '3px after the words, 1px before the button\'s end');
-  assert.equal(d['vertical-align'], 'round(.3em - var(--cc-out-caret) / 2, 1px)', 'its foot .3em under the words\' middle');
+  assert.equal(d['vertical-align'], 'round(.3em - var(--cc-out-caret) / 2, 1px)', 'its middle .3em above the words\' baseline');
   assert.equal(d.background, 'currentColor', 'in the words\' colour, under the pointer too');
   assert.equal(d.mask, 'var(--cc-out-caret-sign) center / 100% 100% no-repeat');
   assert.equal(d.font, 'inherit', 'its em the words\' size, not the icon font\'s 12px');
-  /* The panel's small carets (claude-panel-icons.css, whose drawings claude-panel-icons.test.js reads): 1.67 units wide
-     in 16, round ends. */
+  /* The panel's small carets from claude-panel-icons.css, drawn with lines 1.67 wide in a 16-unit box and round ends;
+     claude-panel-icons.test.js checks the drawings. */
   assert.equal(d['--cc-out-caret-sign'], 'var(--cc-sign-caret-down-small)', 'a caret pointing down');
   const up = of(FOLD, `${PAGES} .tool-out .out-less::after`)['--cc-out-caret-sign'];
   assert.equal(up, 'var(--cc-sign-caret-up-small)', 'pointing up on Show less');
-  assert.equal(of(FOLD, `${PAGES} .tool-out .out-more.out-foot-less::after`)['--cc-out-caret-sign'], up, 'and on the Show less under a whole output');
+  assert.equal(of(FOLD, `${PAGES} .tool-out .out-more.out-foot-less::after`)['--cc-out-caret-sign'], up, 'it points up on the Show less under a whole output too');
   assert.equal(of(FOLD, `${PAGES} .tool-out :is(.out-more, .out-less)`).display, 'inline-block', 'the button sets its words and the caret on one line');
   assert.match(read('claude-out-fold.css'), /@media \(forced-colors: active\) \{\s*body:not\(\[data-agent="Codex"\]\) \.tool-out :is\(\.out-more, \.out-less\)::after \{\s*forced-color-adjust: none;\s*background: ButtonText;/);
 });
@@ -60,7 +63,7 @@ test('the caret\'s rules win over the icon font\'s arrows they replace', () => {
   assert.ok(wins(`${PAGES} .tool-out :is(.out-more, .out-less)::after`, at('claude-out-fold.css'), '.out-more::after', at('chat.css')), 'over chat.css\'s glyph');
   assert.ok(wins(`${PAGES} .tool-out .out-more.out-foot-less::after`, at('claude-out-fold.css'), 'body[data-agent="Claude Code"] .out-more.out-foot-less::after', at('claude-out-less.css')),
     'over claude-out-less.css\'s glyph for the Show less under a whole output');
-  assert.equal(of(TAIL, 'body:not([data-agent="Codex"]) .tool-out .out-less::after').content, undefined, 'claude-out-tail.css no longer writes a glyph for Show less');
+  assert.equal(of(TAIL, 'body:not([data-agent="Codex"]) .tool-out .out-less::after').content, undefined, 'claude-out-tail.css writes no glyph for Show less');
   assert.equal(of(TAIL, 'body:not([data-agent="Codex"]) .tool-out .out-less').display, 'inline-block', 'nor lays Show less out as two items');
   assert.equal(of(LESS, 'body[data-agent="Claude Code"] .out-more.out-foot-less::after').content, "'\\eab7' / ''");
 });
@@ -78,7 +81,7 @@ test('under a shell call\'s box the foot is set on one baseline 3px under the bo
   assert.equal(b.margin, '-4px 0 -4px -4px', '4px over and under the words; the foot starts 4px before them');
   assert.equal(b.padding, '3px 5px 3px 7px', 'the box from 8px before the words, inside its 1px edge');
   assert.equal(of(FOLD, `${FOOT} > .out-open`)['margin-top'], '0');
-  assert.ok(wins(`${FOOT} > .out-open`, at('claude-out-fold.css'), `${PAGES} .tool.cc-shell .out-open`, at('claude-row-look.css')), 'over the shell box\'s 3px over Open in editor');
+  assert.ok(wins(`${FOOT} > .out-open`, at('claude-out-fold.css'), `${PAGES} .tool.cc-shell .out-open`, at('claude-row-look.css')), 'this wins over the shell box\'s rule that puts 3px above Open in editor');
   assert.equal(of(ROWS, 'body[data-agent] .tool.cc-shell .out-open')['margin-top'], '3px');
   assert.ok(wins(`${FOOT} > :is(.out-more, .out-less)`, at('claude-out-fold.css'), `${PAGES} .tool.cc-shell .out-more`, at('claude-row-look.css')), 'over the shell box\'s count');
   assert.ok(wins(`${FOOT} > :is(.out-more, .out-less)`, at('claude-out-fold.css'), 'body[data-agent="Claude Code"] .tool-out .out-less', at('claude-out-tail.css')), 'over Show less\'s own padding');
@@ -91,7 +94,7 @@ test('the fold row\'s Open in editor stays at the right when it goes onto a line
   assert.equal(d.order, '1');
 });
 
-test('a command of a few lines has its lines after the first under the first one\'s words, the ↳ level with its row', () => {
+test('in a command of a few lines the lines after the first start under the first line\'s words, and the ↳ is level with its row', () => {
   const pre = of(MARKS, 'body[data-agent] .tool.cc-shell .tool-in:not(.cmd-lines) pre');
   assert.equal(pre['padding-left'], 'calc(4px + 2ch)');
   assert.equal(pre['text-indent'], '-2ch', 'the "$ " hangs in the 2ch before the words on the first line only');
@@ -101,15 +104,15 @@ test('a command of a few lines has its lines after the first under the first one
   assert.equal(of(ROWS, 'body[data-agent] .tool.cc-shell .tool-row pre').padding, '0 4px', 'the pre has nothing over its first row');
 });
 
-/* A wrapped command's words on a Claude Code page, as the panel writes them (media/claude-shell-words.js breaks, its
-   rule in claude-call-marks.css): a word with a hyphen is one piece that does not break, at most 12 characters on
-   either side of its hyphen, and in a line with a run of 20 characters that are not blanks a row may break after a
-   slash with three characters on either side of it. */
+/* Where the panel breaks a wrapped command on a Claude Code page (breaks() in media/claude-shell-words.js, its rule in
+   claude-call-marks.css): a hyphenated word stays on one row, up to 12 characters on each side of its hyphen, and in a
+   line with a run of 20 or more non-blank characters a row may break after a slash that has three characters on each
+   side. */
 const SW = require('../../media/claude-shell-words.js');
 
 test('a command\'s word with a hyphen is kept whole, in pieces of the panel\'s size, and a path may break after a slash', () => {
   assert.deepEqual(SW.breaks('cat /nonexistent/k8scc-missing.txt'),
-    [{ text: 'cat /nonexistent/' }, { text: 'k8scc-missing.txt', word: true }], 'no break after a slash with no three characters before it or after it');
+    [{ text: 'cat /nonexistent/' }, { text: 'k8scc-missing.txt', word: true }], 'no break after a slash without three characters before and after it');
   assert.deepEqual(SW.breaks('echo first-line && echo second-line-of-the-pair-that-wraps-in-a-narrow-box').filter((p) => p.word).map((p) => p.text),
     ['first-line', 'second-line-of-the-pair-', 'that-wraps-in-a-narrow-'], 'a long hyphenated word in pieces of at most 12 characters either side of a hyphen');
   assert.deepEqual(SW.breaks('cat /usr/local/share/nonexistentfolder/anotherlevel/apt-get-file.txt'),
@@ -138,7 +141,7 @@ function fakeDoc() {
   return doc;
 }
 
-test('paint() writes a command\'s hyphenated words in spans that do not break and a <wbr> after a path\'s slashes, its text unchanged', () => {
+test('paint() puts a command\'s hyphenated words in spans that do not break and a <wbr> after a path\'s slashes, keeping the text as it is', () => {
   const pre = fakeDoc().createElement('pre');
   const cmd = 'mkdir -p /var/tmp/some-folder/inner-level && apt-get install build-essential';
   SW.paint(pre, cmd);
@@ -151,8 +154,9 @@ test('paint() writes a command\'s hyphenated words in spans that do not break an
   assert.ok(program && program.children.length === 1 && program.children[0].className === 'cmd-word', 'a program with a hyphen is one piece inside its span');
 });
 
-/* A Bash row over its permission request's card folded to its title (media/claude-command-fold.js lifted), as the
-   panel shows it: its command of one line held to one row, Show more under it once more than one row more is hidden. */
+/* A Bash row above its permission request's card while the card is folded to its title (lifted() in
+   media/claude-command-fold.js), as the panel shows it: a one-line command is held to one row, with Show more under it
+   when two or more rows are hidden; a single hidden row is shown instead. */
 const CF = require('../../media/claude-command-fold.js');
 const PAGE = read('chat.js');
 

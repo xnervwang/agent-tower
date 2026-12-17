@@ -3,10 +3,10 @@
 // All rights reserved.
 
 'use strict';
-/* The turn of the stand-in claude program (../claude-stand-in.js) for lib/claude-reply-text.js: it writes two files in
-   its working folder, NOISE (a .png of bytes that are no picture) and BIG (9 MB), and answers with a first paragraph
-   long enough to wrap, a paragraph with a link to a web page and code in a line, a table too wide for the reply, a
-   code block, the three files as images (the third, TEXT, not named as an image) and a last line. */
+/* The turn of the stand-in claude program (../claude-stand-in.js) for lib/claude-reply-text.js. It writes two files in
+   its working folder, NOISE (a .png whose bytes are not an image) and BIG (9 MB), and answers with a first paragraph
+   long enough to wrap, a paragraph with a link to a web page and inline code, a table too wide for the reply, a code
+   block, the three files as images (the third, TEXT, is not named as an image), and a last line. */
 const fs = require('fs');
 const path = require('path');
 
@@ -16,7 +16,7 @@ const BIG = 'body-big.png';
 const TEXT = 'body-notes.txt';
 
 function reply(cwd) {
-  /* Words with no place to break, so that the table cannot narrow to the reply by wrapping its cells. */
+  /* Words that cannot be broken, so the table cannot shrink to the reply's width by wrapping its cells. */
   const wide = Array.from({ length: 9 }, (_, i) => `Columnnumber${i + 1}withalongname`);
   return [
     'BODY-FIRST the first paragraph of this reply is long enough to run over more than one line of the reply at the width the chat is opened at, so its width is that of its lines.',

@@ -4,12 +4,14 @@
 
 'use strict';
 /*
- * The plan's tab of a Claude Code or OpenCode page and a few rows of its log as the Claude Code panel's new look draws
- * them: the tab in the new look with VS Code's chat fonts (src/host/plan-preview.js, media/plan-preview.css) and the
- * whole plan in it on every page; the working line of a retry padded as a wrapped spinner row (retry-note.css); a hook's
- * warning sign 15px across on the title's line (chat.css); a compaction's line reached and opened from the keyboard,
- * with the focus ring round it (chat.js, chat.css); and Interrupted at 12/13 of the chat's size on an OpenCode page
- * too (claude-interrupted.css).
+ * Tests for the plan's tab of Claude Code and OpenCode pages and a few rows of their log, as the Claude Code panel's
+ * new look draws them:
+ * - the tab, in the new look with VS Code's chat fonts, showing the whole plan on every page
+ *   (src/host/plan-preview.js, media/plan-preview.css);
+ * - a retry's working line, padded like a wrapped spinner row (retry-note.css);
+ * - a hook's warning sign, 15px across on the title's line (chat.css);
+ * - a compaction's line, which the keyboard can reach and open, with the focus ring round it (chat.js, chat.css);
+ * - Interrupted at 12/13 of the chat's size, on an OpenCode page too (claude-interrupted.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,7 +29,7 @@ const PLAN = '# Add a version flag\n\nThe `expenses` tool reads `pyproject.toml`
 const CHOICES = [{ id: 'acceptEdits', label: 'Yes, and auto-accept edits' }, { id: 'deny', label: 'No, keep planning' }];
 const asked = (requestId) => ({ type: 'permission', requestId, request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: PLAN, choices: CHOICES } });
 
-/* A fake VS Code whose webview panels are kept in `tabs`, and a chat panel on a conversation of `engine`. */
+/* A fake VS Code that keeps its webview panels in `tabs`, with a chat panel open on an `engine` conversation. */
 function setup(engine) {
   const vscode = createFakeVscode();
   const tabs = [];
@@ -58,7 +60,7 @@ test("a Claude Code or OpenCode page's plan tab is in the new look, in VS Code's
     assert.match(html, /<body class="plan-preview" data-look="new">/, `${engine}: the tab's body is marked for the new look`);
     assert.match(html, /<style id="at-font-configuration"[^>]*>[\s\S]*--vscode-chat-font-size: 13px;/, `${engine}: with the chat's fonts`);
     const nonce = /'nonce-([^']+)'/.exec(html)[1];
-    assert.ok(html.includes(`<script nonce="${nonce}">(function fontUpdates`), `${engine}: and the script that keeps them, under the page's nonce`);
+    assert.ok(html.includes(`<script nonce="${nonce}">(function fontUpdates`), `${engine}: and the script that keeps them up to date, with the page's nonce`);
     assert.ok(html.indexOf('plan-preview.css') < html.indexOf('at-font-configuration'), `${engine}: after the tab's sheet`);
     chat.dispose();
   }
@@ -121,27 +123,29 @@ test("the new look's plan tab: the column, the banner a strip with a hairline, h
   assert.equal(of(rules, 'body.plan-preview[data-look]:not(.vscode-high-contrast) #content :not(pre) > code').background, 'var(--at-fill)');
   assert.deepEqual(of(rules, 'body.plan-preview[data-look].vscode-high-contrast #content :not(pre) > code'), {
     color: 'var(--vscode-textPreformat-foreground, var(--vscode-editor-foreground))', background: 'var(--vscode-textPreformat-background, rgba(127, 127, 127, 0.15))' });
-  /* Over chat.css's rules for a reply's markdown, which the tab loads first. */
+  /* These win over chat.css's rules for a reply's markdown, which the tab loads first. */
   assert.ok(compare(specificity('body.plan-preview[data-look] #content h1'), specificity('.md h1')) > 0);
   assert.ok(compare(specificity('body.plan-preview[data-look] #content :not(pre) > code'), specificity('.md code')) > 0);
 });
 
 test("the plan's tab shows the whole plan on every page, not cut to the plan card's height", () => {
   const all = rulesOf(read('plan-preview.css'));
-  /* Its height lifted by the tab's one rule for it (plan-preview-whole.test.js), and the content not clipped. */
+  /* The tab's one rule for it lifts its height limit (plan-preview-whole.test.js checks that rule), and the content is
+     not clipped. */
   assert.deepEqual([of(all, 'body.plan-preview .plan-md')['max-height'], of(all, '#content').overflow], ['none', 'visible']);
   const card = of(rulesOf(read('chat.css')), '.plan-md');
-  assert.deepEqual([card['max-height'], card.overflow], ['360px', 'hidden'], 'the card\'s rule the tab\'s content also has');
+  assert.deepEqual([card['max-height'], card.overflow], ['360px', 'hidden'], 'the plan card\'s own rule, which the tab\'s content also matches');
   assert.ok(compare(specificity('#content'), specificity('.plan-md')) > 0 && compare(specificity('body.plan-preview .plan-md'), specificity('.plan-md')) > 0,
     'and the tab\'s rules win over it');
   assert.match(fs.readFileSync(path.join(ROOT, 'src', 'host', 'plan-preview.js'), 'utf8'), /<div id="content" class="md plan-md">/);
 });
 
-test("a retry's working line keeps a one-line row's room over and under its two lines, as a wrapped spinner row", () => {
+test("a retry's working line keeps a one-line row's space above and below its two lines, as a wrapped spinner row does", () => {
   const sel = 'body:not([data-agent="Codex"]) #log > #status[data-retry-note]';
   assert.deepEqual(of(rulesOf(read('retry-note.css')), sel), { 'box-sizing': 'border-box', 'min-height': '1.85em', 'padding-block': '0.175em', 'align-content': 'start' });
   assert.ok(compare(specificity(sel), specificity('body #log > #status')) > 0, "over chat.css's 24px row");
-  /* At the chat's 13px: 2.275px over and under the 19.5px and 18px lines, 42.05px in all, the panel's 42.03. */
+  /* At the chat's 13px size, 2.275px above and below the 19.5px and 18px lines make 42.05px in all, against the
+     panel's 42.03px. */
   assert.equal(Math.round((13 * 0.175 * 2 + 19.5 + 18) * 100) / 100, 42.05);
   assert.ok(Math.abs(13 * 1.85 - 24.05) < 1e-9);
 });
@@ -171,8 +175,9 @@ test("a compaction's line with a summary takes the focus, Enter or Space opening
 test('Interrupted is at 12/13 of the chat\'s size on an OpenCode page too, as on a Claude Code page', () => {
   const sheet = read('claude-interrupted.css');
   const sels = rulesOf(sheet).map((r) => r.selector);
-  assert.deepEqual(sels, ['body:not([data-agent="Codex"]) .interrupted-row', 'body:not([data-agent="Codex"]) .interrupted-row::before',
+  assert.deepEqual(sels.slice(0, 3), ['body:not([data-agent="Codex"]) .interrupted-row', 'body:not([data-agent="Codex"]) .interrupted-row::before',
     'body:not([data-agent="Codex"]) .interrupted-row[data-steps="last"]::after']);
+  assert.ok(sels.every((s) => s.startsWith('body:not([data-agent="Codex"]) ')), 'every rule, the room round it too, on every page but a Codex one', sels);
   assert.doesNotMatch(sheet, /data-agent="Claude Code"/, 'no rule for a Claude Code page alone');
 });
 
@@ -184,7 +189,7 @@ test("the new look's plan tab is in VS Code's markdown font, not the chat's", ()
   assert.ok(compare(specificity('body.plan-preview[data-look]'), specificity('body:not([data-agent="Codex"])')) > 0, "over the chat's font a non-Codex page takes");
 });
 
-test("the new look's plan tab spaces its lists as the panel's preview: 1.7em in, items 0.3em apart", () => {
+test("the new look's plan tab spaces its lists as the panel's preview does: 1.7em in, items 0.3em apart", () => {
   const rules = rulesOf(read('plan-preview.css'));
   const at = (sel) => of(rules, `body.plan-preview[data-look] #content ${sel}`);
   assert.equal(at(':is(ul, ol)')['padding-left'], '1.7em', '23.8px at the plan\'s 14px');
@@ -192,12 +197,12 @@ test("the new look's plan tab spaces its lists as the panel's preview: 1.7em in,
   assert.equal(at(':is(li + li, li > ul, li > ol)')['margin-top'], '0.3em');
   assert.equal(at('li:has(> p) + li')['margin-top'], '0.7em');
   assert.equal(at('li li ul')['list-style-type'], '"\\2013\\2002"', 'a third level marked with a dash');
-  /* Over the blocks' 0.7em of the first round and chat.css's list rules. */
+  /* These win over the 0.7em spacing the earlier rule gives the blocks, and over chat.css's list rules. */
   assert.ok(compare(specificity('body.plan-preview[data-look] #content :is(li + li, li > ul, li > ol)'), specificity('body.plan-preview[data-look] #content :is(p, ul, ol, blockquote)')) > 0);
   assert.ok(compare(specificity('body.plan-preview[data-look] #content :is(ul, ol)'), specificity('.md ul')) > 0);
 });
 
-test("the new look's plan tab draws a code block as the panel's preview: on the well in the box edge, 8px corners", () => {
+test("the new look's plan tab draws a code block as the panel's preview does: on the well in the box edge, 8px corners", () => {
   const rules = rulesOf(read('plan-preview.css'));
   const well = (sel) => rules.filter((r) => r.selector === sel && r.decl['--cc-well']).map((r) => r.decl['--cc-well']).pop();
   assert.deepEqual([well('body.plan-preview[data-look]'), well('body.plan-preview[data-look].vscode-light'), well('body.plan-preview[data-look].vscode-high-contrast')],
@@ -213,7 +218,7 @@ test("the new look's plan tab draws a code block as the panel's preview: on the 
   assert.ok(compare(specificity('body.plan-preview[data-look] #content pre code'), specificity('.md code')) > 0);
 });
 
-test("the new look's plan tab boxes a table as the panel's preview: the column's width, 8px corners, 6px by 7px cells", () => {
+test("the new look's plan tab boxes a table as the panel's preview does: the column's width, 8px corners, 6px by 7px cells", () => {
   const rules = rulesOf(read('plan-preview.css'));
   const table = of(rules, 'body.plan-preview[data-look] #content table');
   assert.deepEqual([table.display, table.width, table['margin-block'], table.border, table['border-collapse'], table['border-spacing'], table['border-radius'], table.background, table['font-size']],
@@ -225,19 +230,20 @@ test("the new look's plan tab boxes a table as the panel's preview: the column's
     assert.ok(compare(specificity('body.plan-preview[data-look] #content table'), specificity(over)) > 0, over);
   }
   assert.ok(compare(specificity('body.plan-preview[data-look] #content :is(th, td):first-child'), specificity('.md :is(th, td):first-child')) > 0);
-  /* The lines and the head are chat.css's: the head 12/13 of the table's size, which is the chat's, at 600 in the strong ink. */
+  /* The lines and the head come from chat.css: the head is 12/13 of the table's size, which is the chat's size, at
+     weight 600 in the strong ink (--at-ink-strong). */
   const chat = rulesOf(read('chat.css'));
   assert.deepEqual([of(chat, '.md th')['font-size'], of(chat, '.md th')['font-weight'], of(chat, '.md th').color], ['calc(12em / 13)', '600', 'var(--at-ink-strong)']);
   assert.equal(of(chat, '.md td')['border-top'], '1px solid var(--at-box-border)');
   assert.equal(of(chat, '.md tbody:not(:first-child) > tr:first-child > td')['border-top-color'], 'var(--at-hairline-strong)');
 });
 
-test("the new look's plan tab underlines a link 1px, 2px under its words, three quarters of its colour off the pointer", () => {
+test("the new look's plan tab underlines a link with a 1px line 2px under its words, at three quarters of its colour when the pointer is elsewhere", () => {
   const rules = rulesOf(read('plan-preview.css'));
   assert.deepEqual(of(rules, 'body.plan-preview[data-look] #content a[data-href]'), { 'text-decoration': 'underline 1px', 'text-underline-offset': '2px' });
   assert.equal(of(rules, 'body.plan-preview[data-look] #content a[data-href]:not(:hover)')['text-decoration-color'], 'color-mix(in srgb, currentColor 75%, transparent)');
-  /* The tab's links have their address in data-href (media/plan-preview.js draw), so the chat page's arrow after a web
-     link (chat.css, a[href^="https://"]) is not drawn there, as the panel's preview draws none. */
+  /* draw() in media/plan-preview.js moves each link's address into data-href, so the arrow that chat.css draws after a
+     web link (a[href^="https://"]) does not appear in the tab; the panel's preview draws none either. */
   assert.match(read('plan-preview.js'), /a\.dataset\.href = a\.getAttribute\('href'\) \|\| '';\n\s*a\.removeAttribute\('href'\);/);
 });
 

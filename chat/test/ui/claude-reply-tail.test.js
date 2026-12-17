@@ -84,8 +84,8 @@ test("the time line starts the reply's first line at every width, its wrapped li
   const sel = `${CC} > .meta:not(.with-figures), ${CC} > .meta.with-figures`;
   assert.equal(value(sel, 'float'), 'left');
   assert.equal(value(sel, 'height'), 'auto');
-  /* The box's line is the words' (1.5 of the type it keeps, theirs), so the stamp sits on their baseline with no room
-     made up above it; the room after it is the stamp's own. */
+  /* The box's line height is 1.5 of the font size it keeps, which is the words' size, so the stamp sits on their
+     baseline with no space added above it; the space after it comes from the stamp's own margin. */
   assert.equal(value(sel, 'line-height'), '1.5');
   assert.equal(value(sel, 'margin'), 'var(--meta-drop, 0px) 0 0 0');
   /* Not inside a container query: the narrow log's rule that put it on a line of its own is replaced. */

@@ -68,9 +68,9 @@ test('on a Claude Code or OpenCode page a stopped turn ends with an Interrupted 
     ['body:not([data-agent="Codex"]) .interrupted-row', { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' }],
     ['body:not([data-agent="Codex"]) .interrupted-row::before', { top: 'calc(5px + 0.5lh - 3.5px)', 'border-color': 'var(--cc-quiet, var(--muted))' }],
     ['body:not([data-agent="Codex"]) .interrupted-row[data-steps="last"]::after', { height: '0.5lh' }],
-    ['body[data-agent="Claude Code"] #log .tool.tl[data-tool^="mcp__"][data-next="row"]:has(+ .interrupted-row, + [hidden] + .interrupted-row, + .permission.settled + .interrupted-row)', { 'padding-bottom': '5px' }],
-    ['body[data-agent="Claude Code"] #log .interrupted-row', { 'margin-bottom': '5px' }],
-  ], 'only the type, the dot and the line down to it, on every page but a Codex one; an MCP row\'s 5px above it and the next message\'s room under it on a Claude Code page');
+    ['body:not([data-agent="Codex"]) #log .tool.tl[data-tool^="mcp__"][data-next="row"]:has(+ .interrupted-row, + [hidden] + .interrupted-row, + .permission.settled + .interrupted-row)', { 'padding-bottom': '5px' }],
+    ['body:not([data-agent="Codex"]) #log .interrupted-row', { 'margin-bottom': '5px' }],
+  ], 'only the type, the dot and the line down to it, on every page but a Codex one, an MCP row\'s 5px above it and the row\'s room under it too');
   assert.match(read('claude-look.css'), /--cc-quiet:/, 'the quiet ink is claude-look.css\'s, as the panel draws the dot in its quiet foreground');
   assert.ok(pageAt('claude-interrupted.css') > pageAt('chat.css'), 'after chat.css, whose rules for the row it replaces');
   /* At the chat's 13px, the panel's 12px, and its line 1.5 of it, as chat.css sets the row's (18px); the dot 7px

@@ -107,9 +107,10 @@ test('no sheet the page loads after tool-file-row.css lays out the lead again or
   for (const f of later) {
     for (const r of rules(read(f))) {
       for (const s of r.selectors) {
-        /* An MCP call's row and a shell call's (claude-call-heads.css, claude-call-marks.css) are not a file's row: their
-           words are one run of text, wrapping from the row's left. Nor are a subagent's call row and a background command's row while it
-           runs (claude-running-rows.css), whose lead wraps the title under its name as the Claude Code panel's does. */
+        /* These rows are not a file's row, so the check skips them: an MCP call's row and a shell call's row
+           (claude-call-heads.css, claude-call-marks.css), whose words are one run of text wrapping from the row's
+           left, and a subagent's call row and a running background command's row (claude-running-rows.css), whose
+           lead wraps the title under its name as the Claude Code panel's does. */
         if (/\.(?:mcp-row|mcp-call|cc-shell|agent-row|bg-runs)\b/.test(s)) continue;
         if (/\.tool-lead$/.test(s) && ['display', 'gap', 'column-gap', 'flex'].some((p) => declared(r.body, p) !== null)) found.push(`${f}: ${s}`);
         if (/\.tool-head[^,]*\.tool-name/.test(s) && (/::after\b/.test(s) || declared(r.body, 'margin-right') !== null || declared(r.body, 'margin') !== null)) found.push(`${f}: ${s}`);

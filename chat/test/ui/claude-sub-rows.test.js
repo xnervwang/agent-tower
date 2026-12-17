@@ -4,14 +4,16 @@
 
 'use strict';
 /*
- * A subagent's parts on a Claude Code page, as the Claude Code panel's new look draws them: an Agent call's row opened
- * to one box, its prompt after the quiet word Prompt, with a caret after its description and no box of the call's
- * fields or of the result the program handed back unless the call failed (media/claude-agent-prompt.js, wired at the
- * end of fill in media/chat.js); the subagent filter's button with no fill once no subagent runs, as tall as its row,
- * its fill 20px high while one runs and its focus ring 1px outside it (composer.js subagentsRun, claude-sub-rows.css);
- * the second line of a row in the agent map on one line cut with an ellipsis; and in the agent map a card's dot while
- * what it shows runs in the green of the tree's rows, and the conversation's own ring 3px wide
- * (claude-map-states.css). Prompts are made up.
+ * Tests for a subagent's parts on a Claude Code page, as the Claude Code panel's new look draws them:
+ * - an Agent call's row, which opens to one box holding its prompt after the quiet word Prompt, with a caret after its
+ *   description and no box for the call's fields or for the result the program handed back unless the call failed
+ *   (media/claude-agent-prompt.js, wired at the end of fill in media/chat.js);
+ * - the subagent filter's button: with no fill and as tall as its row once no subagent runs, and while one runs a
+ *   fill 20px high with the focus ring 1px outside it (subagentsRun in composer.js, claude-sub-rows.css);
+ * - the second line of a row in the agent map, kept on one line and cut with an ellipsis;
+ * - in the agent map, a card's dot in the green of the tree's rows while what it shows runs, and the conversation's
+ *   own ring, 3px wide (claude-map-states.css).
+ * The prompts are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,7 +29,7 @@ const PAGE = read('chat.js');
 const CSS = read('claude-sub-rows.css');
 const MAP = read('claude-map-states.css');
 const flat = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
-/* The declarations of the rule whose selector list is `sel` in `css`, or ''. */
+/* The declarations of the rule in `css` whose selector list is `sel`, or '' if there is none. */
 function rule(css, sel) {
   const text = flat(css);
   const i = text.indexOf(`${sel} {`);
@@ -79,9 +81,9 @@ const field = (input, name) => { try { return (typeof input === 'string' ? JSON.
 const call = (over = {}) => ({ kind: 'tool', id: 't1', name: 'Agent', state: 'done',
   input: JSON.stringify({ description: 'List expense files', subagent_type: 'general-purpose', prompt: 'Count the files in the expenses folder.', run_in_background: false }), ...over });
 
-test('a Claude Code Agent call with a prompt is drawn so, and no other call', () => {
+test('only a Claude Code Agent call with a prompt is drawn this way', () => {
   assert.equal(AP.promptOf(call(), 'Claude Code', field), 'Count the files in the expenses folder.');
-  assert.equal(AP.promptOf(call({ name: 'Task' }), 'Claude Code', field), 'Count the files in the expenses folder.', 'Task, its older name, too');
+  assert.equal(AP.promptOf(call({ name: 'Task' }), 'Claude Code', field), 'Count the files in the expenses folder.', 'and for Task, the tool\'s older name');
   assert.equal(AP.promptOf(call(), 'Codex', field), '', 'not on a Codex page');
   assert.equal(AP.promptOf(call(), 'OpenCode', field), '', 'nor on an OpenCode page');
   assert.equal(AP.promptOf(call({ name: 'Bash' }), 'Claude Code', field), '', 'nor another call');
@@ -104,7 +106,7 @@ test('opened, the row shows its prompt alone, a caret after its description and 
   assert.equal(e.head.children.filter((c) => c.classList.contains(AP.CARET)).length, 1, 'drawn again, it has one caret');
 });
 
-test('a failed Agent call keeps its result, and a row no longer drawn so loses the caret', () => {
+test('a failed Agent call keeps its result, and a row painted again with no prompt loses its caret', () => {
   const e = row();
   e.outBox.hidden = false;
   AP.paint(e, 'Do it.', { doc, write, failed: true });
@@ -118,7 +120,7 @@ test('the page paints every call\'s row with it at the end of fill, on the new l
   assert.match(PAGE, /const AP = AGENT === 'Claude Code' && window\.ClaudeAgentPrompt \? window\.ClaudeAgentPrompt : null;/);
   const i = PAGE.indexOf("if (AP) AP.paint(entry, NEW_LOOK ? AP.promptOf(item, AGENT, P.inputField) : ''");
   const end = PAGE.indexOf('if (CT) CT.paintTool(entry, item);\n        break;');
-  assert.ok(i > 0 && end > i && end - i < 300, 'at the end of the tool case, after everything else fill paints on a Claude Code page\'s row');
+  assert.ok(i > 0 && end > i && end - i < 300, 'at the end of the tool case, after everything else that fill paints on a Claude Code page\'s row');
   assert.ok(at('claude-agent-prompt.js') >= 0 && at('claude-agent-prompt.js') < at('chat.js'), 'loaded before chat.js');
 });
 
@@ -178,6 +180,7 @@ test('in the agent map a card that runs has the tree\'s green, and the conversat
   assert.match(flat(MAP), /--map-working-mark: #22c55e;/);
   assert.match(rule(MAP, 'body:not([data-agent="Codex"]) .map-main .map-dot.dot-background, body:not([data-agent="Codex"]) .map-top > .map-dot.dot-background'),
     /border: 0;.*box-shadow: inset 0 0 0 calc\(3px \/ 1\.71429\) #22c55e;.*scale: 1\.71429;/, 'a shadow, which is not cut to whole pixels before the scale as a border is');
-  /* The rule shared by every agent's page is left as it was: OpenCode's and Codex's pages have green marks of their own. */
+  /* chat.css's rule for every agent's page keeps var(--ok): OpenCode's and Codex's pages have green marks of their
+     own. */
   assert.match(flat(read('chat.css')), /\.map-dot\.dot-working \{ background: var\(--ok\); \}/);
 });

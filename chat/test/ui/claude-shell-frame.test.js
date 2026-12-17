@@ -11,8 +11,8 @@
  * their words' size and a half, the count's button 4px over and under that row inside a 1px edge that shows nothing.
  * And on a Claude Code page, what a command running in the foreground has printed so far, in a box joined under its
  * card (media/claude-live-box.js): how the output is shown, how the page asks for it, and how the card and the box are
- * joined, without a line under a command of one row outside a high contrast theme. The live box reaches no Codex page;
- * the box's frame reaches every page, a Codex page having the well in a shell call's row (media/claude-look.css).
+ * joined, without a line under a command of one row outside a high contrast theme. The live box reaches no Codex page.
+ * The box's frame reaches every page; a Codex page sets the well on a shell call's row (media/claude-look.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -107,7 +107,7 @@ test('a shell call\'s box is filled with the page\'s well, whose colour the page
   assert.equal(of(LOOK, 'body.vscode-light:not([data-agent="Codex"])')['--cc-well'], 'var(--vscode-editor-background)', 'the editor\'s background in a light side bar');
   assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-light:not([data-agent="Codex"])')['--cc-well'], '#00000008', 'faintly darker than a light tab');
   assert.equal(of(LOOK, 'body.vscode-high-contrast:not([data-agent="Codex"])')['--cc-well'], 'transparent', 'nothing in a high contrast theme');
-  /* A Codex page has the same well in a shell call's row. */
+  /* A Codex page sets the same well on a shell call's row. */
   assert.equal(of(LOOK, 'body[data-agent="Codex"] .tool.cc-shell')['--cc-well'], '#00000042');
   assert.equal(of(LOOK, ':root[data-place="tab"] body.vscode-dark[data-agent="Codex"] .tool.cc-shell')['--cc-well'], '#ffffff0b');
   assert.equal(of(LOOK, 'body.vscode-light[data-agent="Codex"] .tool.cc-shell')['--cc-well'], 'var(--vscode-editor-background)');
@@ -122,7 +122,7 @@ test('a shell call\'s box is filled with the page\'s well, whose colour the page
 test('its rows are 6px in from its edge all round and what is in them 4px in at the sides only, over chat.css\'s', () => {
   assert.deepEqual(of(ROW, ROWS), { padding: '6px' }, 'the command\'s row and the output\'s under it');
   assert.deepEqual(of(ROW, PRE), { padding: '0 4px' });
-  assert.equal(of(CHAT, 'body .tool.cc-shell .tool-in').padding, '3px 6px 2px', 'chat.css\'s, under these');
+  assert.equal(of(CHAT, 'body .tool.cc-shell .tool-in').padding, '3px 6px 2px', 'chat.css\'s padding, which these rules override');
   assert.equal(of(CHAT, 'body .tool.cc-shell .tool-out').padding, '0 6px 4px');
   assert.equal(of(CHAT, 'body .tool.cc-shell .tool-row + .tool-row')['padding-top'], '4px');
   assert.equal(of(CHAT, 'body .tool.cc-shell .tool-row pre').padding, '3px 4px');
@@ -142,7 +142,7 @@ test('under a long output its count and Open in editor are 3px lower than the ou
   assert.deepEqual(of(ROW, OPEN), { 'margin-top': '3px', 'line-height': '1.5' });
   assert.equal(of(CHAT, '.out-more::after')['font-size'], '12px', 'its arrow, a 12px glyph of the icon font');
   assert.deepEqual(of(ROW, `${MORE}::after`), { 'line-height': '1' }, 'which at the row\'s 1.5 would be 18px high and make the button taller than its words');
-  assert.equal(of(CHAT, '.out-more')['line-height'], '20px', 'chat.css\'s 20px row, under these');
+  assert.equal(of(CHAT, '.out-more')['line-height'], '20px', 'chat.css\'s 20px line height, which these rules override');
   assert.equal(of(CHAT, '.out-more')['font-size'], 'var(--small)');
   assert.equal(of(CHAT, '.out-open')['line-height'], '20px');
   assert.ok(atLeast(specificity(MORE), specificity('.out-more')) && atLeast(specificity(OPEN), specificity('.out-open')));
@@ -159,7 +159,7 @@ test('under a long output its count and Open in editor are 3px lower than the ou
   assert.equal(rulesOf(ROW).some((r) => /\.out-foot/.test(r.selector)), false);
 });
 
-test('the live box reaches no Codex page, the frame every page, and no rule here is one a sibling of a row of the log picks out by its tag alone', () => {
+test('the live box reaches no Codex page and the frame reaches every page, and no rule here is one that a sibling of a log row matches by its tag alone', () => {
   for (const sel of [BOX, ROWS, PRE, MORE, OPEN, LIVE_CARD, LIVE_ONE, LIVE_BOX, LIVE_OUT, LIVE_OUT_ONE]) {
     assert.ok(rulesOf(ROW).some((r) => r.selector === sel), `there is a rule for ${sel}`);
   }

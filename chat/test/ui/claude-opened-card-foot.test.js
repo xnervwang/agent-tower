@@ -43,7 +43,7 @@ test('the opened card stands at the log\'s bottom padding edge, its margin a pix
 
 test('the rule outweighs the one that lets a waiting card down into the strip over the box', () => {
   const held = of(GAP, HELD);
-  assert.equal(held.bottom, 'calc(var(--cc-card-gap) - var(--fade) + var(--cc-bar-rest, 0px))', 'over the box the card is let down into the strip');
+  assert.equal(held.bottom, 'calc(var(--cc-card-gap) - var(--fade) + var(--cc-bar-rest, 0px))', 'the card is lowered into the strip above the box');
   assert.ok(compare(specificity(OPENED), specificity(HELD)) > 0, 'the opened card\'s rule wins whichever sheet comes later');
 });
 

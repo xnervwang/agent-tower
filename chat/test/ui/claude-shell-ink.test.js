@@ -9,8 +9,8 @@
  * from the theme's text colour. In a dark theme that colour at a lightness of at least .79 (when it is over .45), then
  * .07 lighter up to .9; in a light one at most .5 (when it is under .73), then .04 darker down to .24; in a high
  * contrast one the text colour itself. The rule comes after chat.css, whose rules for the row leave the command in the
- * text colour, reaches every agent's page and leaves the "$ " and what the command printed alone; no sheet after it draws
- * the command in another colour. The inks it gives are worked out here from the formulas the sheet declares.
+ * text colour, reaches every agent's page and leaves the "$ " and what the command printed alone; no sheet after it
+ * draws the command in another colour. The inks it gives are worked out here from the formulas the sheet declares.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -113,9 +113,9 @@ const ink = (kind, fg) => levelOf(resolve(TOKENS[kind], '--cc-ink-read', lightne
 
 test('a shell call\'s command is drawn in the panel\'s reading ink, on every agent\'s page', () => {
   const rules = rulesOf(ROW).filter((r) => r.selector.includes('.cc-shell') && r.decl.color !== undefined);
-  assert.deepEqual(rules.map((r) => r.selector), [COMMAND], 'one rule colours the shell call\'s row, a Codex page\'s too');
+  assert.deepEqual(rules.map((r) => r.selector), [COMMAND], 'one rule colours the shell call\'s row, on a Codex page too');
   assert.match(rulesOf(LOOK).filter((r) => r.selector === 'body[data-agent="Codex"] .tool.cc-shell').map((r) => r.decl['--cc-ink-read'] || '').join(''), /^oklab\(/,
-    'whose ink a Codex page has in a shell call\'s row');
+    'a Codex page sets that ink on a shell call\'s row');
   assert.deepEqual(of(ROW, COMMAND), { color: 'var(--cc-ink-read, var(--vscode-foreground))' }, 'its colour alone, the reading ink');
 });
 

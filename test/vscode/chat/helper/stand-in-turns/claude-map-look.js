@@ -4,17 +4,18 @@
 
 'use strict';
 /*
- * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-map-look]`, for the window test of
- * the agent map's pill, rows and a subagent's details as the Claude Code panel's new look draws them
- * (lib/claude-map-look.js): the model calls Agent with run_in_background, whose subagent runs Bash, then ToolSearch,
- * which fails, then SubagentHandback, and ends with a report of two paragraphs that its task's notice carries; then it
- * calls Agent in the foreground, whose task starts in the foreground and whose subagent reads README.md, has a long wait
- * refused (Not run), an Edit declined (Declined), a Write auto mode blocked (Blocked), a SendMessage not delivered (Not
- * delivered) and a WebFetch whose result a plugin withheld (Withheld), the program's tool_result_meta saying why; then
- * the model starts a Monitor that runs a script and a command with Bash's run_in_background, and ends its turn while
- * both run. They end
- * once the step opens the gate RUN.end (t7-bg-kit.js). The messages are what Claude Code 2.1.347 sends, as
- * src/engines/claude/mapper.js and background.js read them. The ids and words are made up.
+ * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-map-look]`, used by the window test
+ * of the agent map's pill, rows and a subagent's details as the Claude Code panel's new look draws them
+ * (lib/claude-map-look.js).
+ *
+ * The model first calls Agent with run_in_background. Its subagent runs Bash, then ToolSearch, which fails, then
+ * SubagentHandback, and ends with a report of two paragraphs that its task's notice carries. The model then calls
+ * Agent in the foreground, and the task starts in the foreground. That subagent reads README.md, has a long wait
+ * refused (Not run), an Edit declined (Declined), a Write blocked by auto mode (Blocked), a SendMessage not delivered
+ * (Not delivered) and a WebFetch whose result a plugin withheld (Withheld); the program's tool_result_meta says why.
+ * Last, the model starts a Monitor that runs a script and a command with Bash's run_in_background, and ends its turn
+ * while both run. They end once the step opens the gate RUN.end (t7-bg-kit.js). The messages are what Claude Code
+ * 2.1.347 sends, as src/engines/claude/mapper.js and background.js read them. The ids and words are made up.
  */
 const fs = require('fs');
 const kit = require('./t7-bg-kit');
@@ -28,7 +29,7 @@ const RUN = Object.freeze({
     handback: Object.freeze({ report: 'The folder holds README.md and expenses.csv.' }),
   }),
   front: Object.freeze({ description: 'Check the readme', prompt: 'Read README.md and try a few things.', report: 'README.md is short.', file: '/work/notes/README.md' }),
-  /* The ends of the foreground subagent's calls after its Read, in their order. */
+  /* The outcomes of the foreground subagent's calls after its Read, in order. */
   ends: Object.freeze(['Not run', 'Declined', 'Blocked', 'Not delivered', 'Withheld']),
   watch: Object.freeze({ command: 'tail -f app.log', description: 'Watch the app log', timeout_ms: 300000 }),
   watchTask: 'm8k2p4q6r',
@@ -42,7 +43,7 @@ async function play(ctx) {
   const watchId = ctx.id('toolu'), cmdId = ctx.id('toolu'), cmdTask = ctx.id('task');
   const a = RUN.agent;
   const agentTask = ctx.id('task');
-  /* A result of the subagent's call `id`, which the program sends with the Agent call as its parent. */
+  /* Sends a result for the subagent's call `id` with the Agent call as its parent, as the program does. */
   const inner = (id, content, isError = false, parent = agentId, meta = null) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: isError }] },
     parent_tool_use_id: parent, ...(meta ? { tool_result_meta: [{ id, ...meta }] } : {}), ...ctx.base() });
   ctx.answer([{ type: 'tool_use', id: agentId, name: 'Agent', input: { description: a.description, prompt: a.prompt, subagent_type: a.type, run_in_background: true } }], 'tool_use');

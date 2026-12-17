@@ -4,8 +4,8 @@
 
 'use strict';
 /* A profile of the stand-in claude program (../claude-stand-in.js) for lib/claude-reply-body.js: an interrupt request
-   lets the waiting turn of stand-in-turns/claude-reply-body.js end as a stopped one, and is answered as the defaults
-   answer it. */
+   ends the waiting turn of stand-in-turns/claude-reply-body.js as a stopped turn, and the stand-in then answers it as
+   it does by default. */
 const turn = require('../stand-in-turns/claude-reply-body');
 
 function control(request) {

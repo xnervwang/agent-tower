@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * A long output of a command that does not only list what it found, on a Claude Code or OpenCode page, as the Claude
- * Code panel's new look folds it (media/claude-out-tail.js and .css, the wiring in media/chat.js): its first 3 lines, a
- * row with "N more lines", a line across and Open in editor, then its last 5 lines, the last of them wrapping; no fold
- * for an output of 11 lines or fewer; the button showing 40, 120, 280... rows of the middle in all, with Show less at
- * the top right and beside the count; a listing command's output folds as before. A Codex page has none of it.
+ * Tests for how the Claude Code panel's new look folds a long command output on Claude Code and OpenCode pages
+ * (media/claude-out-tail.js and .css, the wiring in media/chat.js), for any command but one that lists what it found.
+ * The fold shows the first 3 lines, a row with "N more lines", a line across and Open in editor, then the last 5
+ * lines, the last of them wrapping. An output of 11 lines or fewer does not fold. The button shows 40, 120, 280...
+ * rows of the middle in all, with Show less at the top right and beside the count. A listing command's output keeps
+ * the listing fold, and a Codex page has none of it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -122,9 +123,9 @@ test('an output that does not fold is left to the page, with Show less once its 
   assert.equal(entry.outBox.classList.has('out-unfolded'), true, 'and it grows with the whole output');
 });
 
-test('the page has a pressed fold of a command that does not only list drawn this way on a Claude Code or OpenCode page', () => {
+test('on a Claude Code or OpenCode page the pressed fold of any command but a listing one is drawn this way', () => {
   const page = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
-  assert.ok(page.includes('const TF = CF && window.ClaudeOutTail ? window.ClaudeOutTail : null;'), 'a Claude Code or OpenCode page, as its fold');
+  assert.ok(page.includes('const TF = CF && window.ClaudeOutTail ? window.ClaudeOutTail : null;'), 'chat.js uses ClaudeOutTail on a Claude Code or OpenCode page');
   assert.ok(page.includes('const tailed = !!TF && !OL.listsOnly(command, true, ps ? CF.linesOf(result) : undefined);'));
   assert.ok(page.includes('if (tailed && TF.show(entry, result, command, again)) return;'));
   assert.ok(page.indexOf('if (tailed && TF.show(entry, result, command, again)) return;') < page.indexOf('let fold = shell && !entry.outAll && !live ? foldOf(result) : null;'), 'before the page folds it');
@@ -144,7 +145,7 @@ test('the row of a pressed fold looks as the panel\'s: 1px above, 2px below, a h
   assert.match(rule(`${C} .tool-out:is(.out-tailed, .out-unfolded) .out-wrap > pre`), /max-height: none;\n  overflow: visible;/, 'it grows, not scrolling in itself');
   assert.ok(!/:has\(/.test(css), 'no :has in the log');
   const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim());
-  assert.ok(selectors.length > 0 && selectors.every((x) => x.startsWith(`${C} `)), 'every rule a Claude Code or OpenCode page\'s, as the fold it draws once pressed');
+  assert.ok(selectors.length > 0 && selectors.every((x) => x.startsWith(`${C} `)), 'every rule is for Claude Code and OpenCode pages, which draw the pressed fold');
   assert.ok(!css.includes('data-agent="Claude Code"'), 'an OpenCode page draws a pressed fold as a Claude Code page does');
   assert.ok(pageFiles.SCRIPTS.some((e) => e[1] === 'claude-out-tail.js') && at('claude-out-tail.js') > at('claude-out-lines.js'));
   assert.ok(at('claude-out-tail.css') > at('claude-out-lines.css') && at('claude-out-tail.css') > at('chat.css'));

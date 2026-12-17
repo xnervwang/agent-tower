@@ -3,10 +3,10 @@
 // All rights reserved.
 
 'use strict';
-/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-box-foot]`, for the window test of the
-   room under a Claude Code page's call boxes and of a declined command's edge (lib/claude-box-foot.js). The model edits
-   a file, then reads another, so a row follows the edit's box; runs a command that the user declined, then one that
-   fails with exit code 1, so a row follows the declined command's box; and ends with a reply under the failed
+/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-box-foot]`, used by the window test
+   of the room under a Claude Code page's call boxes and of a declined command's edge (lib/claude-box-foot.js). The
+   model edits a file, then reads another, so a row follows the edit's box; runs a command that the user declined, then
+   one that fails with exit code 1, so a row follows the declined command's box; and ends with a reply under the failed
    command's box. The files are written first. */
 const fs = require('fs');
 const path = require('path');

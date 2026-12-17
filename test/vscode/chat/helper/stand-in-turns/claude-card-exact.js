@@ -3,13 +3,14 @@
 // All rights reserved.
 
 'use strict';
-/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-card-exact]`, for the window test of
-   a Claude Code request card standing exactly 6px over the message box, an MCP tool's grant named "this tool", and a
-   folded question card's fold button at its row's end (lib/claude-card-exact.js). The model asks to call an MCP tool
-   (EXACT.tool) suggesting a rule for the whole tool in the project's local settings, as Claude Code does, and waits for
-   the answer; then it asks EXACT.one with AskUserQuestion, one question, and then EXACT.two, two questions on one card,
-   waiting for each. An allowed call gives its entry's number, an answered question comes back as the call's result, a
-   refused call or a cancelled card the error the program gives a declined call. Then the turn ends with EXACT.done. */
+/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-card-exact]`, used by the window test
+   of a Claude Code request card standing exactly 6px above the message box, an MCP tool's grant named "this tool",
+   and a folded question card's fold button at its row's end (lib/claude-card-exact.js). The model asks to call an MCP
+   tool (EXACT.tool), suggesting a rule for the whole tool in the project's local settings as Claude Code does, and
+   waits for the answer. Then it asks EXACT.one, a single question, with AskUserQuestion, and then EXACT.two, two
+   questions on one card, waiting for the answer each time. An allowed call gives its entry's number, an answered
+   question comes back as the call's result, and a refused call or a cancelled card gets the error the program gives a
+   declined call. The turn then ends with EXACT.done. */
 const EXACT = Object.freeze({
   tool: 'mcp__ledger__add_entry',
   input: Object.freeze({ account: 'Office rent', amount: 1200 }),

@@ -170,8 +170,8 @@ test('a link is underlined under the pointer, and always in a high contrast them
   const hc = decl(`body.vscode-high-contrast:not([data-agent="Codex"]) .md a:not(.conv-link)`);
   assert.equal(hc['text-decoration'], 'underline');
   assert.equal(hc['text-decoration-color'], 'currentColor');
-  /* The colour of a link in a dark theme is the page's (claude-page-inks.css, whose test checks it): one worked out here
-     as well would lift it twice. */
+  /* In a dark theme a link takes the page's colour from claude-page-inks.css, whose own test checks it; a colour
+     computed here too would lift it twice. */
   assert.ok(!RULES.some((r) => /\.md a(:\S*)?$/.test(r.selector) && 'color' in r.decl), 'no colour for a link here');
 });
 

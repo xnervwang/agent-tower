@@ -42,10 +42,10 @@ function value(css, sel, prop) {
   return m[1].trim();
 }
 
-test("the welcome art over the heading is laid out as the Claude Code panel's new look lays out its own", () => {
+test("the welcome art above the heading is laid out as the Claude Code panel's new look lays out its own art", () => {
   const bare = OWN.replace(/\/\*[\s\S]*?\*\//g, '');
   const decls = (body) => Object.fromEntries(body.split(';').map((x) => /^\s*([-\w]+)\s*:\s*([\s\S]+?)\s*$/.exec(x)).filter(Boolean).map((m) => [m[1], m[2].replace(/\s+/g, ' ')]));
-  /* The rule for `sel` inside the at-rule `at` ('' for none). */
+  /* The declarations of the rule for `sel` inside the at-rule `at`, or outside any at-rule when `at` is ''. */
   const inside = (at, sel) => {
     const body = at ? (() => { const i = bare.indexOf(`${at} {`); assert.ok(i >= 0, at); let depth = 0, j = bare.indexOf('{', i); const from = j + 1;
       for (; j < bare.length; j++) { if (bare[j] === '{') depth++; else if (bare[j] === '}' && --depth === 0) break; } return bare.slice(from, j); })() : bare;
@@ -54,18 +54,20 @@ test("the welcome art over the heading is laid out as the Claude Code panel's ne
     return decls(m[1]);
   };
   const box = '.cl-signin .signin-art', img = '.cl-signin .signin-art img';
-  /* [data-look=new] .asciiArtContainer and its img, and the old look's img rule that gives the picture its width. */
+  /* The rules for [data-look=new] .asciiArtContainer and its img, and the old look's img rule, which gives the picture
+     its width. */
   assert.deepEqual(inside('', box), { 'container-type': 'size', 'aspect-ratio': '440 / 189', 'min-height': 'min(5.2em, 16.8vw - 5px)', margin: '0 0 8px' });
   assert.deepEqual(inside('', img), { display: 'block', width: '100%', height: '100%', 'object-fit': 'cover', 'object-position': 'bottom', 'user-select': 'none' });
   assert.deepEqual(inside('', '.cl-signin .signin-art img:not([src]), .cl-signin .signin-art img[src=""]'), { opacity: '0' }, 'nothing drawn before the page shows');
-  /* :where([data-size-12]) is (max-height:600px), :where([data-size-7]) (max-height:400px), in the panel's --size-limits. */
-  assert.deepEqual(inside('@media (max-height: 600px)', box), { 'aspect-ratio': '440 / 74' }, 'a strip of it on a page at most 600px high');
+  /* In the panel's --size-limits, :where([data-size-12]) is (max-height:600px) and :where([data-size-7]) is
+     (max-height:400px). */
+  assert.deepEqual(inside('@media (max-height: 600px)', box), { 'aspect-ratio': '440 / 74' }, 'only a strip of it shows on a page 600px high or less');
   assert.deepEqual(inside('@media (max-height: 400px)', box), { display: 'none' }, 'none on a page at most 400px high');
   assert.deepEqual(inside('@container (aspect-ratio > 440 / 184)', img), { '--head': 'calc(100% - 16.8cqw)', '--ground': 'calc(100% - 3.33cqw)',
     'clip-path': 'polygon(0 var(--head), 38% var(--head), 38% var(--ground), 100% var(--ground), 100% 100%, 0 100%)' }, 'the strip cut to the figure and the ground');
   assert.deepEqual(inside('', 'body.vscode-light .cl-signin .signin-art img, body.vscode-high-contrast-light .cl-signin .signin-art img'), { '--ground': 'calc(100% - 4.59cqw)' },
-    "a light theme's ground a little higher");
-  assert.ok(bare.indexOf('@media (max-height: 400px)') > bare.indexOf('@media (max-height: 600px)'), 'the shorter page\'s rule after, as the panel\'s');
+    "in a light theme the ground sits a little higher");
+  assert.ok(bare.indexOf('@media (max-height: 400px)') > bare.indexOf('@media (max-height: 600px)'), 'the rule for the shorter page comes after the other, as in the panel');
 });
 
 test('the first way in on a Claude Code page is the clay of its send button a shade darker, with white words, in every theme', () => {

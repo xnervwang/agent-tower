@@ -86,7 +86,7 @@ test('a pressed listing has Show less after its count under the box, before Open
 
 test('the page shows Show less on a Claude Code or OpenCode page, for an output folded before, and folds it again on a press', () => {
   assert.match(PAGE, /window\.ClaudeOutLines\.less\) window\.ClaudeOutLines\.less\(entry, !!CF && !tailed && !live && \(\(!!entry\.outAll && !!foldOf\(result\) && !foldOf\(result\)\.diff\) \|\| \(fold && entry\.outPresses > 0 && !fold\.tail\)\)\);/,
-    'all of a listing shown or some more of it, not an output unfolded from its middle or a diff, which have their own');
+    'for a listing shown whole or in part, but not for an output opened from its middle or a diff, which have their own');
   const at = PAGE.indexOf("target.closest('button.out-less[data-out-whole]')");
   assert.ok(at > 0 && at < PAGE.indexOf("target.closest('button.out-more')"), 'handled before the count');
   const handler = PAGE.slice(at, PAGE.indexOf("target.closest('button.out-more')"));
@@ -112,7 +112,7 @@ test('a listing\'s whole box is as tall as its lines; Show less only changes its
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow)')['column-gap'], '10px');
   assert.equal(list.display, 'inline-block', 'its words and arrow on one line, as every Show less');
   assert.equal(read('claude-out-fold.css').includes('button.out-less-list::after'), false,
-    'its arrow up is the caret every Show less draws, not an arrow of its own');
+    'its up arrow is the caret that every Show less draws');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out.out-lined.out-whole .out-foot')['row-gap'], '5px',
     'Open in editor wrapped under them a row and a half and 8px under their words');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list:hover').color, 'var(--vscode-foreground)');
@@ -141,7 +141,7 @@ test('an MCP row\'s Request is pressed in a block of the row\'s height, its word
   assert.equal(r['border-radius'], '6px');
   assert.equal(of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request:hover').color, 'var(--vscode-foreground)');
   const f = of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible');
-  assert.equal(f.color, undefined, 'in the focus its words keep their quiet ink');
+  assert.equal(f.color, undefined, 'when focused, its words keep the quiet ink');
   assert.equal(f['outline-offset'], '-1px');
   assert.equal(of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible > .tool-request-words')['text-decoration'], 'underline', 'and are underlined');
 });

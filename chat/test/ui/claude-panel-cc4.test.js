@@ -245,11 +245,11 @@ test('on a Claude Code or OpenCode page Copy and Bookmark show under the last re
   const at = CSS.indexOf('\nbody[data-agent] .msg.reply > .reply-acts > .reply-act {\n  opacity: 0;\n}');
   assert.ok(at >= 0, 'not shown at rest');
   const shown = CSS.slice(at, CSS.indexOf('\n}', CSS.indexOf('opacity: 1;', at)));
-  assert.ok(shown.includes('body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,'), 'the last reply, a queued message not counting (sibling-rules.test.js)');
-  assert.ok(shown.includes('body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,'), 'pointing or the focus');
-  assert.ok(shown.includes('body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {\n  opacity: 1;'), 'a bookmarked one');
+  assert.ok(shown.includes('body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,'), 'under the last reply, not counting a queued message (sibling-rules.test.js)');
+  assert.ok(shown.includes('body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,'), 'under a reply that is pointed at or has the focus');
+  assert.ok(shown.includes('body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {\n  opacity: 1;'), 'under a bookmarked reply');
   assert.ok(!/body\[data-agent="(OpenCode|Claude Code)"\] \.msg\.reply > \.reply-acts/.test(CSS), 'an OpenCode page as a Claude Code one');
   assert.deepEqual([...CSS.matchAll(/^\s*body\[data-agent="Codex"\] \.msg\.reply > \.reply-acts[^{]*\{/gm)].map((m) => m[0].trim()),
     ['body[data-agent="Codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act {', 'body[data-agent="Codex"] .msg.reply > .reply-acts > .reply-act {'],
-    "a Codex page as they do, and while its … menu is open or with no pointer to hover, as Codex's page");
+    "a Codex page shows them the same way, and also while its … menu is open or when there is no pointer to hover, as Codex's own page does");
 });

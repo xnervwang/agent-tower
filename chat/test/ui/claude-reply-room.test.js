@@ -159,7 +159,7 @@ test('a turn you stopped keeps Copy and Bookmark under its reply, its Interrupte
   const marks = PAGE.slice(PAGE.indexOf('  function markLines() {'));
   assert.match(marks, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(AGENT === 'Codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/,
     'the Interrupted row is no step that ends the replies before it');
-  assert.equal((marks.slice(0, marks.indexOf('\n  }\n')).match(/ends: ends\(c, n\)/g) || []).length, 2, 'the last replies and the rooms read the same rule');
+  assert.equal((marks.slice(0, marks.indexOf('\n  }\n')).match(/ends: ends\(c, n\)/g) || []).length, 2, 'the last-reply marks and the reply rooms use the same rule');
   assert.match(PAGE, /if \(NEW_LOOK && item\.reason === 'aborted'\) \{ const stopped = figuresHost\(item\); if \(stopped\) replyActions\(stopped\); \}/,
     'the stopped turn\'s reply gets its Copy and Bookmark row');
 });

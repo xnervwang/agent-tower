@@ -21,9 +21,9 @@ body:not([data-agent="Codex"]) .interrupted-row[data-steps="last"]::after {
    panel's call keeps 5px under it there; and the message you send next starts 29px under its box, as the panel's turn
    that ends in it keeps 19px under it and the next message's box starts 10px into its turn: 5px here and the
    message's own 16px and 8px, the log's rows keeping their margins apart. */
-body[data-agent="Claude Code"] #log .tool.tl[data-tool^="mcp__"][data-next="row"]:has(+ .interrupted-row, + [hidden] + .interrupted-row, + .permission.settled + .interrupted-row) {
+body:not([data-agent="Codex"]) #log .tool.tl[data-tool^="mcp__"][data-next="row"]:has(+ .interrupted-row, + [hidden] + .interrupted-row, + .permission.settled + .interrupted-row) {
   padding-bottom: 5px;
 }
-body[data-agent="Claude Code"] #log .interrupted-row {
+body:not([data-agent="Codex"]) #log .interrupted-row {
   margin-bottom: 5px;
 }

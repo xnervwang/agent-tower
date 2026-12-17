@@ -5,10 +5,11 @@
 'use strict';
 /*
  * Tests for a background command's row, a subagent's call row and a background task's end on a Claude Code page
- * (media/claude-running-rows.js, its sheet, its wiring in media/chat.js), as the Claude Code panel's new look draws them:
- * Running at the command's row's right and "Started in the background" in its box; the subagent's call on one line
- * with what it is at and its icon at the right, its times under it, its box only once opened, its title the row's
- * button; the task's end left in the column without its time. And the call's title, its task's description.
+ * (media/claude-running-rows.js, its sheet, its wiring in media/chat.js), as the Claude Code panel's new look draws
+ * them. The command's row shows Running at its right and "Started in the background" in its box. The subagent's call
+ * sits on one line with what it is doing and its icon at the right, and its times under it; its box shows only once
+ * it is opened, and its title is the row's button. The task's end is left in the column without its time. The call's
+ * title is its task's description.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,7 +23,7 @@ const { at } = require('./page-order');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-running-rows.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
-/* The body of the first rule whose selector list holds `sel`. */
+/* The body of the first rule whose selector list includes `sel`. */
 const rule = (sel) => {
   const i = CSS.indexOf(`${sel} {`);
   assert.ok(i >= 0, `no rule for ${sel}`);
@@ -65,7 +66,7 @@ function fakeDoc() {
   doc.createElementNS = (ns, tag) => make(tag);
   return doc;
 }
-/* A call row as chat.js makes one: the row, its head with its name, its words and its state, its box. */
+/* A call row built the way chat.js builds one: the row, its head holding its name, words and state, and its box. */
 function row() {
   const doc = fakeDoc();
   const el = doc.createElement('div');
@@ -109,14 +110,14 @@ test('a command that went to the background says so in the panel\'s words, its i
     { words: 'Moved to the background', note: '', id: 'bm3', hidesId: true });
   assert.deepEqual(of('Bash', 'Command did not complete within its 120s timeout and was moved to the background (ID: bt1).', 'done'),
     { words: 'Moved to the background', note: 'timed out after\u00a0120s', id: 'bt1', hidesId: true });
-  /* Not such a sentence: another tool, a failed call, other words. */
+  /* None of these is such a sentence: another tool, a failed call, other words. */
   assert.equal(of('Read', text, 'done'), null);
   assert.equal(of('Bash', text, 'error'), null);
   assert.equal(of('Bash', 'hello', 'done'), null);
   assert.equal(of('Bash', null, 'done'), null);
 });
 
-test('the line of a started command takes words of its own, a started Monitor\'s keeps its own', () => {
+test('a started command\'s line gets words of its own, while a started Monitor\'s line keeps its own', () => {
   assert.deepEqual(MST.parts({ taskId: '', note: '', words: 'Moved to the background' }), [['words', 'Moved to the background']]);
   assert.deepEqual(MST.parts({ taskId: 'q1', note: '' }), [['words', 'Started in the background'], ['id', 'q1']]);
 });
@@ -158,7 +159,7 @@ test('a background command\'s row has its Running pill at the head of its name a
   assert.equal(pills[0].textContent, 'Running');
   assert.equal(r.lead.childNodes[0], pills[0]);
   assert.equal(r.lead.childNodes[1], r.name);
-  /* A head with no part holding its name and words has the pill after its state. */
+  /* When the head has no element holding its name and words, the pill goes after its state. */
   const bare = row();
   bare.head.childNodes.splice(0, 1);
   bare.name.parentNode = bare.head;
@@ -170,7 +171,7 @@ test('a background command\'s row has its Running pill at the head of its name a
   assert.equal(other.head.querySelector('.bg-word'), null);
 });
 
-test('a subagent\'s call is one line: what it is at, its icon, its times under it, its title the button', () => {
+test('a subagent\'s call is on one line with what it is doing and its icon, its times under it, and its title as the button', () => {
   const r = row();
   let shown = 0;
   CR.paintAgent(r, { name: 'Agent', state: 'running', summary: 'Count expense files', child: child() }, { times: '09:12:03', show: () => { shown++; } });
@@ -192,14 +193,15 @@ test('a subagent\'s call is one line: what it is at, its icon, its times under i
   assert.ok(times.classes.has('agent-times'));
   assert.equal(times.textContent, '09:12:03');
   assert.equal(r.summary.querySelector('.agent-caret').getAttribute('aria-hidden'), 'true');
-  /* The title is the row's button, the head none. */
+  /* The title is the row's button; the head is not one. */
   assert.equal(r.head.getAttribute('role'), null);
   assert.equal(r.head.getAttribute('tabindex'), null);
   assert.equal(r.head.getAttribute('aria-expanded'), null);
   assert.equal(r.summary.getAttribute('role'), 'button');
   assert.equal(r.summary.getAttribute('tabindex'), '0');
   assert.equal(r.summary.getAttribute('aria-expanded'), 'false');
-  /* Drawn again once it ended, opened, the map not listing it: no ring, how long it took, no icon. */
+  /* Drawn again after it has ended, while it is open and the map does not list it, the row shows how long it took,
+     with no ring and no icon. */
   r.el.classList.add('open');
   r.head.setAttribute('aria-expanded', 'true');
   CR.paintAgent(r, { name: 'Agent', state: 'done', summary: 'Count expense files', child: child({ status: 'done', ended: 46000 }) }, { times: '09:12:03→09:12:48', show: null });
@@ -276,14 +278,14 @@ test('a background task\'s end is left in the column, a short line in front, its
   assert.match(rule('body[data-agent="Claude Code"] #log .notice.sys-line .sys-words > .task-line > .task-end'), /float:\s*right;\s*margin-left:\s*3px;/);
 });
 
-test('the page draws these rows with the file, after the sheets it replaces rules of', () => {
+test('the page draws these rows with the file, which loads after the sheets whose rules it replaces', () => {
   assert.ok(at('claude-running-rows.js') >= 0 && at('claude-running-rows.js') < at('chat.js'));
   assert.ok(at('claude-running-rows.css') > at('claude-row-look.css'));
   assert.ok(at('claude-running-rows.css') > at('claude-look.css'));
   assert.ok(at('claude-running-rows.css') > at('chat.css'));
   assert.match(PAGE, /const CLR = AGENT === 'Claude Code' && window\.ClaudeRunningRows \? window\.ClaudeRunningRows : null;/);
   assert.match(PAGE, /if \(!began && typeof BGS !== 'undefined' && BGS && backgroundLine\(entry, it, result\)\) return;/);
-  assert.doesNotMatch(PAGE, /showBgStarted/, 'one line for a command in the background, claude-bg-started.js\'s');
+  assert.doesNotMatch(PAGE, /showBgStarted/, 'a command in the background gets one line, the one from claude-bg-started.js');
   assert.match(PAGE, /if \(CLR && NEW_LOOK\) \{ CLR\.paintBg\(entry, item\); paintAgentRow\(entry, item\); \}/);
   assert.match(PAGE, /CLR\.paintAgent\(entry, item, \{/);
   assert.match(PAGE, /if \(CLR && NEW_LOOK\) for \(const n of nodes\.values\(\)\) if \(n\.item && n\.item\.kind === 'tool' && n\.item\.child && n\.head\) paintAgentRow\(n, n\.item\);/);

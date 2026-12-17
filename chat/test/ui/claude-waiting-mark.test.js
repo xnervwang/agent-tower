@@ -101,7 +101,8 @@ for (const { file, text } of SHEETS) {
     if (!props.length) continue;
     assert.equal(r.at, '', `${file}: ${r.sel} declares the tokens inside ${r.at}`);
     for (const sel of selectors(r.sel)) {
-      /* A Codex page's shell call's row takes the page's tokens in itself (claude-shell-frame.test.js holds those). */
+      /* A Codex page sets the page's tokens on its shell call's row itself; claude-shell-frame.test.js checks those
+         rules. */
       if (SHELL_ROW.test(sel)) continue;
       const c = bodyCompound(sel);
       if (!c || c.more) throw new Error(`${file}: a declaration of the tokens not on the body: ${sel}`);

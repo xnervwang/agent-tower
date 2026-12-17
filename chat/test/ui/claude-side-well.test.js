@@ -101,8 +101,8 @@ function shapeOf(selector) {
 
 const SHEETS = pageFiles.STYLES.map((s) => s[1]).filter((f) => ['claude-look.css', 'claude-card-diff.css'].includes(f));
 const ALL = SHEETS.flatMap((f) => wellRules(f, fs.readFileSync(path.join(MEDIA, f), 'utf8')));
-/* A Codex page has the well in a shell call's row and in a request card alone, which these rules give with the row or
-   the card after the body; the card's are the row's (codex-panel-cx101shared4.test.js). */
+/* On a Codex page only a shell call's row and a request card have the well: these rules set it on the row or the card
+   rather than on the body, and the card takes the row's values (codex-panel-cx101shared4.test.js checks the card). */
 const SHELL = ' .tool.cc-shell';
 const inShell = (r) => r.selector.endsWith(SHELL) && r.selector.includes('[data-agent="Codex"]');
 const inCard = (r) => r.selector.endsWith(' .permission') && r.selector.includes('[data-agent="Codex"]');
@@ -136,7 +136,7 @@ test('the rules that set the well are on the page\'s body, under the root where 
   assert.deepEqual(RULES.filter((r) => r.media || !shapeOf(r.selector)).map((r) => `${r.sheet}: ${r.selector}`), [],
     'each is a body, or a root and the body under it, so that the well is the page\'s and not one part\'s of it');
   assert.deepEqual(SHELL_RULES.filter((r) => r.media || !shapeOf(r.selector)).map((r) => `${r.sheet}: ${r.selector}`), [],
-    'but for a Codex page\'s shell call\'s row, under the same body or root and body');
+    'and so is each rule for a Codex page\'s shell call\'s row, under the same body, or root and body');
   assert.ok(SHELL_RULES.length > 0);
 });
 
@@ -157,7 +157,7 @@ test('in a dark theme the well is a dark tint outside a tab and a faint light on
   }
 });
 
-test('a Codex page has no well of these sheets but in a shell call\'s row, where it is a Claude Code page\'s', () => {
+test('a Codex page gets the well from these sheets only on a shell call\'s row, where it is a Claude Code page\'s well', () => {
   for (const kind of Object.keys(KINDS)) {
     for (const place of ['sidebar', 'tab']) {
       assert.equal(valueOn('--cc-well', { place, classes: KINDS[kind], agent: 'Codex' }), null, `${kind}, ${place}`);

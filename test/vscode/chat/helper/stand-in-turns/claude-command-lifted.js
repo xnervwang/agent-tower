@@ -18,7 +18,7 @@ const LINES = [
 ].join('\n');
 const SHORT = 'python3 -c "print(\'alpha-beta-gamma-delta-epsilon-zeta-eta-theta-iota-kappa-lambda-mu\')"';
 const DONE = 'The two lines were not printed.';
-/* What the call says it does, as its row's head shows it. */
+/* The call's description, which its row's head shows. */
 const WHAT = 'Print two test lines';
 const WHAT_LINES = 'Print four test lines';
 const WHAT_SHORT = 'Print one test line';

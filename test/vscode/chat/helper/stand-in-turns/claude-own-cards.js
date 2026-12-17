@@ -3,12 +3,12 @@
 // All rights reserved.
 
 'use strict';
-/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-own-cards] <case>`, for the window
-   test of the request cards Claude Code's panel draws in words of their own (lib/claude-own-cards.js). The case says
-   what the model asks (ASKS): a grep and a glob search outside the folder, a skill (its command listed first, as the
-   program lists the skills it has), an MCP tool's call whose note is 60 lines, a command whose call has no row of its
-   own, and a plan; or an MCP server's request to open a link or fill a form (LINK, FORM). A call allowed answers with no
-   output, one denied with the refusal; then the turn ends. */
+/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-own-cards] <case>`, used by the
+   window test of the request cards that Claude Code's panel words in its own way (lib/claude-own-cards.js). The case
+   says what the model asks for (ASKS): a grep and a glob search outside the folder, a skill (its command listed first,
+   as the program lists the skills it has), an MCP tool's call whose note is 60 lines long, a command whose call has no
+   row of its own, and a plan; or an MCP server's request to open a link or fill in a form (LINK, FORM). An allowed
+   call is answered with no output and a denied one with the refusal; then the turn ends. */
 const path = require('path');
 
 const OUTSIDE = 'own-cards-outside';
@@ -17,8 +17,8 @@ const NOTE = Array.from({ length: NOTE_LINES }, (_, i) => `line ${i + 1} of the 
 const SKILL = Object.freeze({ name: 'tidy', description: 'Tidies the notes folder by sorting its files. (project)' });
 const PLAN = '# Plan\n\n1. Make hello.txt\n2. Write hello in it\n3. Read it back';
 const outsideOf = (cwd) => path.join(path.dirname(cwd), OUTSIDE);
-/* Each case: the tool, its input (from the working folder `cwd`), the folder the program says is outside, and whether
-   the call is drawn as a row (`bare` for one whose call the program never shows). */
+/* Each case gives the tool, its input built from the working folder `cwd`, the folder the program reports as outside,
+   and `bare` for a call that the program never shows as a row. */
 const ASKS = Object.freeze({
   grep: { tool: 'Grep', input: (cwd) => ({ pattern: '^total', path: outsideOf(cwd), glob: '*.txt', type: 'txt', output_mode: 'content' }), outside: outsideOf },
   glob: { tool: 'Glob', input: (cwd) => ({ pattern: `${outsideOf(cwd)}/*.txt` }), outside: outsideOf },

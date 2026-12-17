@@ -4,14 +4,15 @@
 
 'use strict';
 /*
- * The tips a Claude Code or OpenCode page draws for anything with a title, as the Claude Code panel's new look draws
- * them (media/claude-page-tip.js, claude-page-tip.css): while the pointer is on the element its title is in data-tip
- * and the title is empty, so the browser raises no tooltip; the tip shows half a second after the pointer last moved,
- * or 60ms for an icon within 300ms of another tip going; where it goes for a button of the message box, a part of an
- * answer, a slider, a button whose under side has other things to click, and anything else; none where the element's
- * words already say it whole; the title back where the tip has no place. The places are the ones measured on the
- * panel's own page 373px wide. Also the hover of a request card's parts (claude-ask-hover.css), the model pill keeping
- * its own words apart from data-tip, and a Monitor's name.
+ * Tests for the tips that Claude Code and OpenCode pages draw for anything with a title, as the Claude Code panel's
+ * new look does (media/claude-page-tip.js, claude-page-tip.css). While the pointer is on an element, its title moves
+ * to data-tip and the title is left empty, so the browser shows no tooltip of its own. The tip shows half a second
+ * after the pointer last moved, or after 60ms for an icon within 300ms of another tip closing. The tests place tips for
+ * a button of the message box, a part of an answer, a slider, a button with other things to click below it, and
+ * anything else. There is no tip where the element's own words already say all of it, and the title comes back where
+ * the tip has no room. The places are the ones measured on the panel's own page at 373px wide. The tests also cover
+ * the hover of a request card's parts (claude-ask-hover.css), the model pill keeping its own words apart from
+ * data-tip, and a Monitor's name.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -30,7 +31,7 @@ const VIEW = Object.freeze({ width: 373, height: 899 });
 const near = (a, b) => Math.abs(a - b) < 0.01;
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom });
 
-/* A page of fake elements: enough of the DOM for the module, with title mutations delivered on flush(). */
+/* A stand-in page with just enough of the DOM for the module; changes to a title reach it when flush() runs. */
 function page(agent = 'Claude Code', { classes = [] } = {}) {
   const listeners = {};
   const observers = [];
@@ -86,7 +87,7 @@ function page(agent = 'Claude Code', { classes = [] } = {}) {
     setInterval: () => 0, clearInterval: () => {}, addEventListener: (k, f) => { (listeners[`win:${k}`] ||= []).push(f); },
   };
   const fire = (k, e) => { for (const f of listeners[k] || []) f(e); };
-  /* The pointer onto `target`: over, then a move, as a browser sends them. */
+  /* Moves the pointer onto `target` the way a browser reports it: a pointerover, then a pointermove. */
   const point = (target, x) => { fire('pointerover', { target, clientX: x, buttons: 0 }); fire('pointermove', { target, clientX: x, buttons: 0 }); };
   const run = () => { const t = timers.filter((x) => x.f).at(-1); if (!t) return undefined; const f = t.f; t.f = null; f(); return t.ms; };
   const flush = () => { for (const o of observers) { const q = o.takeRecords(); if (q.length) o.f(q); } };
@@ -95,7 +96,7 @@ function page(agent = 'Claude Code', { classes = [] } = {}) {
   return { doc, win, body, node, fire, point, run, flush, tip };
 }
 
-/* A titled button `words` at `box` in `parent`, with an icon in it. */
+/* A button in `parent` at `box`, with the title `words` and an icon in it. */
 function button(p, parent, words, box, { label = null, text = '' } = {}) {
   const b = p.node('button');
   b.setAttribute('title', words);
@@ -110,7 +111,7 @@ function button(p, parent, words, box, { label = null, text = '' } = {}) {
 const sized = (p, w, h) => { const t = p.tip(); t.offsetWidth = w; t.offsetHeight = h; return t; };
 
 test('a tip goes 6px under its element, centred on it and 8px inside the page, or over it where there is no room under', () => {
-  /* The panel's Copy code (24px, 85.2 wide tip) and Open diff (77.09 wide tip). */
+  /* The panel's Copy code button, 24px, whose tip is 85.2px wide, and its Open diff, whose tip is 77.09px wide. */
   const copy = PT.spot(rect(327, 147.77, 351, 171.77), rect(327, 147.77, 351, 171.77), { width: 85.2, height: 28.8 }, VIEW);
   assert.ok(near(copy.left, 279.8) && near(copy.top, 177.77), `Copy code: ${JSON.stringify(copy)}`);
   const diff = PT.spot(rect(296.3, 558, 320.3, 582), rect(296.3, 558, 320.3, 582), { width: 77.09, height: 28.8 }, VIEW);
@@ -126,7 +127,8 @@ test('a tip goes 6px under its element, centred on it and 8px inside the page, o
 test('a wide element\'s tip starts 8px left of the pointer, and a part of a button has it under the button from where the part starts', () => {
   const wide = PT.spot(rect(20, 100, 300, 120), rect(20, 100, 300, 120), { width: 60, height: 29 }, VIEW, { pointerX: 200 });
   assert.equal(wide.left, 192);
-  /* The panel's "this project (just you)" in its answer: 145px wide, the tip 307.52 wide under the answer. */
+  /* The panel's "this project (just you)" answer: the words are 145px wide, and the tip, 307.52px wide, goes under the
+     answer. */
   const place = PT.spot(rect(52, 677.5, 197, 703.5), rect(25, 658.5, 348, 722.5), { width: 307.52, height: 28.8 }, VIEW, { pointerX: 124.5, inButton: true });
   assert.deepEqual(place, { left: 52, top: 728.5 });
 });
@@ -142,7 +144,7 @@ test('a button of the message box has its tip over the box, within the box\'s si
 });
 
 test('of the places open, the first that covers nothing else to click; a narrow element\'s side as a last resort', () => {
-  /* The panel's fold button of a request card: under it are the card's parts, so the tip goes over it. */
+  /* The fold button on the panel's request card has the card's parts below it, so its tip goes above it. */
   const free = (q) => q.top < 577.77;
   const fold = PT.spot(rect(324, 577.77, 348, 601.77), rect(324, 577.77, 348, 601.77), { width: 73, height: 28.8 }, VIEW, { isFree: free });
   assert.ok(near(fold.left, 292) && near(fold.top, 542.97), `Collapse: ${JSON.stringify(fold)}`);
@@ -153,7 +155,7 @@ test('of the places open, the first that covers nothing else to click; a narrow 
   assert.equal(PT.spot(rect(200, 10, 220, 30), rect(200, 10, 220, 30), { width: 60, height: 20 }, { width: 373, height: 40 }), undefined,
     'no room under or over it: no place, whatever room is beside it');
   const asked = PT.spot(rect(100, 300, 124, 324), rect(100, 300, 124, 324), { width: 60, height: 29 }, VIEW, { asked: [rect(0, 320, 373, 400)] });
-  assert.ok(near(asked.top, 265), 'a card waiting for an answer under it: over it');
+  assert.ok(near(asked.top, 265), 'above it when a card waiting for an answer is below it');
 });
 
 test('pointing at a button empties its title into data-tip at once, and the tip shows half a second after the pointer last moved', () => {
@@ -201,10 +203,10 @@ test('a press hides the tip and keeps it away until the pointer comes to another
   assert.ok(p.run() > 0, 'on another button the tip waits again');
   assert.equal(p.tip().textContent, 'Send message');
   p.fire('pointerover', { target: one.glyph, clientX: 30, buttons: 1 });
-  assert.equal(one.b.getAttribute('title'), 'Add', 'a button reached with a button of the pointer down is not taken');
+  assert.equal(one.b.getAttribute('title'), 'Add', 'a button the pointer reaches with a mouse button held down keeps its title');
 });
 
-test('a button with no name of its own is named by its tip, one named otherwise is described by it, and both go back', () => {
+test('a button with no name of its own gets its name from its tip, one named another way gets its description from it, and both are put back', () => {
   const p = page();
   const plain = p.node('button');
   plain.setAttribute('title', 'Add');
@@ -356,7 +358,7 @@ test('Tab onto a button with no words of its own shows its tip without how to cl
   assert.equal(p.run(), undefined, 'a tip that only tells how to click or drag: none');
   p.fire('pointerdown', {});
   p.fire('focusin', { target: add.b });
-  assert.equal(p.run(), undefined, 'the focus a press moves: no tip');
+  assert.equal(p.run(), undefined, 'no tip where a press moved the focus');
   assert.equal(PT.keyWords('Runs what it judges lower-risk (Shift+Tab)'), 'Runs what it judges lower-risk (Shift+Tab)');
 });
 
@@ -385,17 +387,17 @@ test('the tip is drawn as the panel draws a tip, a popover after the sheets it f
 
 test('the model pill keeps its own words apart from data-tip, which holds its title while the pointer is on it', () => {
   assert.ok(CHAT.includes('modelSel.dataset.tipBase = loading ? modelSel.title : C.modelPillTip(name, pillOwnRow());'));
-  assert.ok(CHAT.includes('modelSel.dataset.tipBase = tip;'), 'and again as the pointer or the keyboard comes to it (pillTipNow)');
+  assert.ok(CHAT.includes('modelSel.dataset.tipBase = tip;'), 'and set again when the pointer or the keyboard reaches it (pillTipNow)');
   assert.ok(!/modelSel\.dataset\.tip = /.test(CHAT));
   assert.ok(EXTRAS.includes('if (b.dataset.tipBase == null) b.dataset.tipBase = b.title;'));
   assert.ok(!/b\.dataset\.tip\b(?!Base)/.test(EXTRAS));
 });
 
-test('a Monitor\'s name has its own name as its hover, as the panel\'s has', () => {
+test('a Monitor\'s name shows itself as its hover text, as the panel\'s does', () => {
   assert.match(CHAT, /if \(mcp\) entry\.name\.title = item\.name; else entry\.name\.removeAttribute\('title'\);\n(?:[^\n]*\n){2}\s*if \(own && own\.monitor && !asking\) entry\.name\.title = 'Monitor';/);
 });
 
-test('a request card\'s second answer gives up its hover fill to where it is kept and to its arrow; in a high contrast theme the fold button is ringed', () => {
+test('a request card\'s second answer leaves its hover fill to the part naming where it is kept and to its arrow; in a high contrast theme the fold button has a ring', () => {
   assert.match(HOVER, /button\[data-decision\]:not\(\.primary\):not\(:focus\):has\(\.perm-place:hover, > \.perm-more:hover\) \{\s*background: transparent;/);
   assert.match(HOVER, /button\[data-decision\]:has\(\.perm-place-at:hover\) > \.perm-more \{\s*background: color-mix\(in srgb, currentColor 12%, transparent\);/);
   assert.match(HOVER, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \.permission:not\(\.settled\) \.perm-fold:hover \{\s*background: transparent;/);
