@@ -2276,12 +2276,60 @@
     /* What only Codex has on a row other than a call's, after chat.js has filled it. */
     function paintItem(entry, item) {
       if (!entry || !entry.el || !item) return;
-      if (item.kind === 'permission' || item.kind === 'question') paintRequest(entry, item);
+      if (item.kind === 'permission' || item.kind === 'question') { paintRequest(entry, item); railOverAsk(entry); }
       else if (item.kind === 'compaction') paintCompaction(entry, item);
       else if (item.kind === 'notice') paintNotice(entry, item);
       else if (item.kind === 'subagent') paintChild(entry, item, true);
       else if (item.kind === 'tool' && item.child && entry.childC) paintChild(entry, item.child);
       else if (item.kind === 'other' && entry.forked) paintForked(entry);
+    }
+    /* The rail (chat.css #rail) stays on the log's part of the page over an open request, as the rail beside Codex's own
+       page stays over its message box with the approval in the box's place: an open request waits at the log's foot,
+       right where the rail is centred, and is as wide as the message box, so the rail's buttons would cover its fold
+       button, its counts and its close button and take their clicks. Where the topmost open request starts, down from
+       the top of the log's part of the page, is the rail's --cx-ask-top, which keeps it 4px over the request
+       (codex-chrome.css); where the rail has no room over it, the request ends at the log's column instead (cx-rail-by),
+       clear of the rail. Measured again in the next frame once a request is painted, opens or settles, and as one's
+       size, the bottom bar's or the log's changes. */
+    let railWatch = null;
+    let railFrame = 0;
+    const railWatched = new Set();
+    const ASKS = '#log > .permission:not(.settled), #log > .question:not(.settled), #dock > .permission:not(.settled), #dock > .question:not(.settled)';
+    function keepRailOver() {
+      railFrame = 0;
+      const rail = document.getElementById('rail');
+      const mid = document.getElementById('middle');
+      if (!rail || !mid) return;
+      for (const c of railWatched) {
+        if (c.isConnected && !c.classList.contains('settled')) continue;
+        railWatched.delete(c);
+        if (railWatch) railWatch.unobserve(c);
+        c.classList.remove('cx-rail-by');
+      }
+      const asks = [...document.querySelectorAll(ASKS)].filter((c) => !c.hidden && c.getBoundingClientRect().height > 0);
+      for (const c of asks) if (railWatch && !railWatched.has(c)) { railWatched.add(c); railWatch.observe(c); }
+      const top = asks.length ? Math.min(...asks.map((c) => c.getBoundingClientRect().top)) - mid.getBoundingClientRect().top : null;
+      const at = top === null ? '' : `${Math.round(top)}px`;
+      if (rail.style.getPropertyValue('--cx-ask-top') !== at) {
+        if (at) rail.style.setProperty('--cx-ask-top', at);
+        else rail.style.removeProperty('--cx-ask-top');
+      }
+      /* No room: less than the rail's height and 4px over and under it above the request. */
+      const by = top !== null && !rail.hidden && rail.offsetHeight > 0 && top < rail.offsetHeight + 8;
+      for (const c of asks) if (c.classList.contains('cx-rail-by') !== (by && c.parentElement && c.parentElement.id === 'log')) c.classList.toggle('cx-rail-by');
+    }
+    function railOverAsk(entry) {
+      if (typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
+      const open = !entry.el.classList.contains('settled');
+      if (!open && !entry.cxRailAsk) return;
+      entry.cxRailAsk = open;
+      if (!railWatch && typeof ResizeObserver === 'function') {
+        railWatch = new ResizeObserver(() => { if (!railFrame) keepRailOver(); });
+        for (const id of ['log', 'bottom', 'status']) { const n = document.getElementById(id); if (n) railWatch.observe(n); }
+      }
+      if (railFrame) return;
+      if (typeof requestAnimationFrame === 'function') railFrame = requestAnimationFrame(keepRailOver);
+      else keepRailOver();
     }
     /* The line a forked conversation starts with (chat.js createForked), as Codex's page draws it: a branch icon before
        Continued from chat, the two together between the line's rules. */
