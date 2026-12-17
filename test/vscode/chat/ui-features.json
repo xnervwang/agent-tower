@@ -25,7 +25,7 @@
     "steps": ["fake-chat", "opencode"], "looks": ["04-reply", "04-answer"], "settings": [], "commands": [], "views": [] },
   { "id": "rename-from-tab", "what": "Rename Conversation in the chat tab's menu: the tab, the page, Agent Tower's lists and OpenCode's record take the new title",
     "steps": ["fake-chat", "rename"], "looks": ["04z-tab-menu", "13-tab-menu", "13b-renamed"], "settings": [], "commands": ["agentTower.chat.renameConversation"], "views": [] },
-  { "id": "session-info", "what": "The info box opened under the message box: the session, the folder, OpenCode and its process, the session database and the token mode; the button that mutes the chimes",
+  { "id": "session-info", "what": "The info box opened under the message box: the session, OpenCode's process and its version, the folder, the session database and the token mode; the button that mutes the chimes",
     "steps": ["fake-chat", "replies"], "looks": ["04y-info", "21-info"], "settings": [], "commands": [], "views": [] },
   { "id": "context-ring", "what": "The context ring under the message box: outlined when little context is left, a gap before its start when nearly full, no arc when nothing is used; hovered, a box with what is left and the count, its first line saying how much is left until OpenCode compacts the conversation on its own where the engine gives that point and how much of the window is left where it does not, closed by Esc",
     "steps": ["fake-chat"], "looks": ["04y2-ring-low", "04y3-ring-box"], "settings": [], "commands": [], "views": [] },

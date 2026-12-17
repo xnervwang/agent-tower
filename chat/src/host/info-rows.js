@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The rows of a conversation's information box (the ℹ under the message box), the same six for every agent, in the
- * order Claude Code Plus's box has them: Session, Process, Project (the folder the conversation started in),
- * Transcripts (where the agent keeps it), On disk and Token mode. A row with nothing to say is left out, as that box
- * leaves out a size it does not know.
+ * The rows of a conversation's information box (the ℹ under the message box), in the order Claude Code Plus's box has
+ * them: Session, Process, Project (the folder the conversation started in), Transcripts (where the agent keeps it), On
+ * disk and Token mode. An OpenCode conversation's box adds Version after Process, the OpenCode running it, as OpenCode
+ * Agent Plus's box named it. A row with nothing to say is left out, as Claude Code Plus's box leaves out a size it does
+ * not know.
  *
  *   engineRows({ id, cwd, own, mode })        a Claude Code or Codex conversation's; `own` is its engine's info():
  *                                             Process ("pid N", a bare number or "not running"), Transcripts or
@@ -15,9 +16,11 @@
  *                                             rows (the program, its version, the model, the context and the
  *                                             account) are not in the box: Show Status, the model button, the
  *                                             context ring and Account & usage have them.
- *   openCodeRows({ id, cwd, pid, db, mode })  an OpenCode conversation's: `pid` the acp process of this window, 0 when
- *                                             none runs, and `db` OpenCode's session database, which keeps every
- *                                             session and so gives no size of this one
+ *   openCodeRows({ id, cwd, pid, version, db, mode })
+ *                                             an OpenCode conversation's: `pid` the acp process of this window, 0 when
+ *                                             none runs, `version` what that OpenCode's --version printed, '' when none
+ *                                             runs or it printed none, and `db` OpenCode's session database, which
+ *                                             keeps every session and so gives no size of this one
  */
 
 const valueOf = (rows, label) => {
@@ -47,10 +50,11 @@ function engineRows({ id, cwd, own, mode }) {
   ];
 }
 
-function openCodeRows({ id, cwd, pid, db, mode }) {
+function openCodeRows({ id, cwd, pid, version, db, mode }) {
   return [
     { label: 'Session', value: String(id) },
     { label: 'Process', value: pid ? String(pid) : 'none running' },
+    ...row('Version', pid ? version : ''),
     ...row('Project', cwd),
     ...row('Transcripts', db),
     ...row('Token mode', mode),
