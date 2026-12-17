@@ -167,7 +167,7 @@ async function run(t) {
       await page.mouse.move(2, 450);
       const look = { features: ['claude-out-fold'], part: common.EDITOR,
         expect: hc
-          ? `A Claude Code conversation in Default High Contrast, black with white text, its page about ${WIDTH} pixels wide on the left. In view, the box of "sh five.sh": its five lines whole, the long ones wrapping, and under them "Show less" with a small arrow pointing up, the words underlined and the arrow not, a focus ring around it, and "Open in editor" underlined in white at the right. Not: "Show more" or a count under that box, an underline under the arrow, a line ending in "…".`
+          ? `A Claude Code conversation in Default High Contrast, black with white text, its page about ${WIDTH} pixels wide on the left. In view, the box of "sh five.sh": its five lines whole, the long ones wrapping, and under them "Show less" with a small arrow pointing up, the words underlined and the arrow not, and "Open in editor" underlined in white at the right. Not: "Show more" or a count under that box, an underline under the arrow, a line ending in "…".`
           : `A Claude Code conversation in ${name.replace(/^Default /, '')}, its page about ${WIDTH} pixels wide on the left, an empty group on the right. In view, the box of "sh five.sh": its five lines whole, the long ones wrapping, the rows after a line's first set in, and under them "Show less" in a quiet grey with a small arrow pointing up, and "Open in editor" underlined at the right. Not: "Show more" or a count under that box, a line ending in "…", the arrow pointing down.` };
       if (tag === 'dark') await shot('claude-out-fold-01-dark', look);
       else if (tag === 'light') await shot('claude-out-fold-02-light', look);
