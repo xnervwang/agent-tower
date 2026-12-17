@@ -297,6 +297,10 @@ const STYLES = Object.freeze([
   /* A Claude Code page in plan mode and around a plan: the stop button's colour, a plan row's title and a failed turn's
      error words, after the sheets whose rules for these parts it replaces. */
   ['media', 'claude-plan-states.css'],
+  /* The mode button under the message box of a Claude Code or OpenCode page, and the send and stop buttons while
+     permissions are bypassed, after chat.css, claude-composer-footer.css and claude-plan-states.css, whose rules for
+     them it replaces. */
+  ['media', 'claude-mode-pill.css'],
   /* The name of a slash command you sent in the command font (chat.js userWords). */
   ['media', 'claude-sent-command.css'],
   /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the
@@ -359,6 +363,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-signs.js'],
   ['media', 'claude-extras.js'],
   ['media', 'claude-permission-mode.js'],
+  /* The room plan mode's words keep on a Claude Code page (claude-mode-pill.css --cl-plan-room). */
+  ['media', 'claude-mode-hold.js'],
   ['media', 'claude-edit-failure.js'],
   ['media', 'claude-shell-failure.js'],
   ['media', 'claude-tool-notes.js'],

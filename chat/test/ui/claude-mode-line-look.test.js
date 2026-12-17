@@ -137,9 +137,10 @@ test('the × is in the quiet ink, centred on the first line, and stays while the
 
 test('in a high contrast theme the line is a box of its own over the message box\'s edge, the box\'s own edge under it', () => {
   const r = rule('body.vscode-high-contrast .cl-mode-line');
-  assert.equal(r.margin, '-1px -1px 0', 'laid over the message box\'s edge');
+  assert.equal(r.margin, '-1px -1px 1px', 'laid over the message box\'s edge, the box\'s top edge under it');
   assert.match(r.border, /^1px solid var\(--at-hairline-strong\b/, 'the contrast border over it and at its sides');
-  assert.equal(r['border-bottom-color'], 'inherit', 'under it the message box\'s edge, the focus colour while the focus is in the box');
+  assert.equal(r['border-bottom'], 'none', 'no edge of its own under it: the message box\'s edge, drawn from the line\'s bottom edge (::before)');
+  assert.equal(rule('body.vscode-high-contrast #composer:has(> .cl-mode-line)::before')['border-color'], 'inherit', 'the focus colour while the focus is in the box');
   assert.equal(r['border-radius'], 'var(--at-radius, 8px) var(--at-radius, 8px) 0 0');
 });
 

@@ -5050,6 +5050,11 @@ async function main() {
        page cuts them short, "Switched model" on a page 330px wide or less, on the stand-in claude program
        (lib/claude-switch-cut.js). */
     if (!real && step('claude-switch-cut')) await require('./lib/claude-switch-cut').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The mode button under a Claude Code page's message box: its icon 5px in and its words 4px after it, Plan keeping
+       the room of "Auto", Bypass permissions' words in the error label with a struck-through shield and the send button
+       in the mode's colour, and the model's effort 4px after its name, in three themes, on the stand-in claude program
+       (lib/claude-mode-pill.js). */
+    if (!real && step('claude-mode-pill')) await require('./lib/claude-mode-pill').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

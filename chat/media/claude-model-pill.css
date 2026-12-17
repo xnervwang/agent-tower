@@ -37,7 +37,11 @@ body:not([data-agent="Codex"]) #tools .model-pill #model {
   border-radius: 6px;
   color: var(--cc-primary);
 }
+/* The effort 4px after the model's name, as the panel's margin puts it, rather than a space's width after it: set as a
+   block of its own, which leaves out the space its words start with (the button's text keeps it). */
 body:not([data-agent="Codex"]) #tools .model-pill #model .model-effort {
+  display: inline-block;
+  margin-left: 4px;
   color: var(--cc-quiet);
 }
 body:not([data-agent="Codex"]) #tools .model-pill #model:is(:hover, [aria-expanded="true"]) {
