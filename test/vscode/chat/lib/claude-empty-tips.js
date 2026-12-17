@@ -25,6 +25,11 @@ const SHIFT_TAB = TIPS.TIPS.findIndex((t) => t[0] === 'Press ');
 function readTip({ mode, key, pick, count }) {
   const p = document.querySelector('#welcome .welcome-words > p');
   if (!p) return null;
+  /* A folder with conversations shows Recent sessions in place of the line, as the panel does; the line is shown for
+     the reading while the step runs, and Recent sessions put back with `back`. */
+  const words = p.parentElement;
+  if (mode === 'back') { if (words.dataset.testRecent) { delete words.dataset.testRecent; words.classList.add('has-recent'); } return true; }
+  if (words.classList.contains('has-recent')) { words.dataset.testRecent = '1'; words.classList.remove('has-recent'); }
   if (mode === 'first') { localStorage.removeItem(key); window.ClaudeEmptyTips.paint({ doc: document, store: localStorage, agent: 'Claude Code' }); }
   if (mode === 'pick') window.ClaudeEmptyTips.paint({ doc: document, store: localStorage, agent: 'Claude Code', random: () => (pick + 0.5) / count });
   const ps = getComputedStyle(p);
@@ -52,6 +57,7 @@ async function run(t) {
     check(!!r, 'claude-empty-tips: a message sent from the page gets its reply', r);
     const sent = await first.f.evaluate((k) => localStorage.getItem(k), KEY).catch(() => null);
     check(sent === 'true', 'claude-empty-tips: sending it marks in the page\'s storage that a message has been sent', sent);
+    await first.f.evaluate(readTip, { mode: 'back', key: KEY }).catch(() => {});
     await first.close();
     second = await openClaude(t, { CLAUDE_STAND_IN_PROFILE: 't4-context-models' }, 'claude-empty-tips');
     if (!second) return;
@@ -75,6 +81,7 @@ async function run(t) {
     await shot('claude-empty-tips-01-dark', { features: ['claude-empty-tips'], part: EDITOR,
       expect: 'A new Claude Code chat tab in Dark Modern with no messages. Under the "Claude Code" wordmark with its orange starburst, a grey centred line "Press Shift Tab to switch modes", where Shift and Tab are each in a small box with a thin grey frame that is a little thicker at its foot, like two keys of a keyboard side by side. Not: "What to do first?", the words Shift and Tab without frames, a list of Recent sessions.' });
     await second.f.evaluate(readTip, { mode: 'first', key: KEY });
+    await second.f.evaluate(readTip, { mode: 'back', key: KEY });
   } finally {
     if (second) await second.close();
     else await first.close();

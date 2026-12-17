@@ -45,8 +45,9 @@ async function run(t) {
   const { f } = conv;
   try {
     await f.evaluate((list) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'attachText', attachments: list } })), CARDS);
-    const v = await until(async () => { const x = await f.evaluate(readRow, ROW).catch(() => null); return x && x.cards.length === 2 ? x : null; }, 15000)
-      || await f.evaluate(readRow, ROW).catch(() => null);
+    /* The cards at their own width first, in the page's whole row, then in a row ROW wide. */
+    const wide = await until(async () => { const x = await f.evaluate(readRow, 0).catch(() => null); return x && x.cards.length === 2 ? x : null; }, 15000);
+    const v = await f.evaluate(readRow, ROW).catch(() => null);
     console.log(`  note  claude-attach-row: ${JSON.stringify(v)}`);
     if (!check(!!v && v.cards.length === 2, 'claude-attach-row: the two texts an editor command attached are two cards over the box', v)) return;
     const [a, b] = v.cards;
@@ -56,8 +57,8 @@ async function run(t) {
       'claude-attach-row: the second card ends inside the row rather than running past its edge', { row: v, second: b });
     check(b.full > b.shown + 1 && b.ellipsis === 'ellipsis',
       'claude-attach-row: the card that does not fit is narrowed, its name cut short with an ellipsis', b);
-    check(v.cards.every((c) => c.iconSize > 0 && Math.abs(c.icon - c.iconSize) <= 1 && Math.abs(c.remove - 24) <= NEAR),
-      'claude-attach-row: each card keeps its file icon and its 24px × whole', v.cards);
+    check(!!wide && v.cards.every((c, i) => c.icon > 0 && Math.abs(c.icon - wide.cards[i].icon) <= NEAR && Math.abs(c.remove - 24) <= NEAR),
+      'claude-attach-row: each card keeps its file icon as wide as in a wide row, and its 24px × whole', { narrow: v.cards, wide: wide && wide.cards });
     await shot('claude-attach-row-01-dark', { features: ['claude-attach-row'], part: EDITOR,
       expect: `A Claude Code chat tab in Dark Modern. Over the message box, on one row in a strip ${ROW}px wide at its left, two grey cards each with a file icon, a name and an ×: "${CARDS[0].name}" and after it "Failed test: test_attach_row…", its name cut short with "…" before its ×. Not: the second card on a row of its own under the first, a card running past the row's right end, an × cut off.` });
   } finally {

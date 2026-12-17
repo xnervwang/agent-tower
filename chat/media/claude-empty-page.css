@@ -76,13 +76,13 @@ body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words
 /* Keys a tip names (claude-empty-tips.js), as the panel draws them: a row of caps 6px apart and a line high, each in
    the line's colour at 2px under the chat's text size, weight 500, at least 16px wide with 4px at its sides, its frame
    1px of that colour (2px at its foot) with corners of 2px, starting 1px under the cap's top. */
-body[data-agent="Claude Code"] #welcome .welcome-words > p .empty-keys {
+body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p .empty-keys {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 1em;
 }
-body[data-agent="Claude Code"] #welcome .welcome-words > p .empty-key {
+body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p .empty-key {
   position: relative;
   display: inline-flex;
   justify-content: center;
@@ -96,7 +96,7 @@ body[data-agent="Claude Code"] #welcome .welcome-words > p .empty-key {
   text-align: center;
   color: currentColor;
 }
-body[data-agent="Claude Code"] #welcome .welcome-words > p .empty-key::before {
+body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p .empty-key::before {
   content: '';
   position: absolute;
   inset: 1px 0 0;
