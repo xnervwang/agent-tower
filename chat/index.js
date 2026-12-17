@@ -1029,7 +1029,9 @@ function start(context, log, gate, channel, core) {
       trustGate: conv.engine === 'claude' ? folderTrust : null,
       commandsStore,
       recent: () => recentConversations(conv.id),
-      worktreeOf: (cwd) => worktreeOf(cwd),
+      /* A Claude Code conversation's bar follows it into the worktree it entered with EnterWorktree, as the panel's does:
+         the folder its transcript's last message was written in, else the one it started in. */
+      worktreeOf: (cwd) => worktreeOf((conv.engine === 'claude' && claudeFolderNow(entry.id, cwd)) || cwd),
       /* The sidebar's page opens a conversation it lists in the sidebar, as its home page and Claude Code's sidebar do. */
       openRecent: (id) => openSession(id, panel.inSidebar === true ? 'sidebar' : 'tab'),
       /* The sidebar's page in its empty view: its program waits for the user (src/host/chat-sidebar.js standby). */
@@ -2186,17 +2188,36 @@ function start(context, log, gate, channel, core) {
     });
   }).catch(() => []);
   /* The linked working tree of the window folder's repository that holds `cwd`, { name, dir }, or null for a folder of
-     the window's own tree. */
+     the window's own tree. The innermost one, so that a worktree Claude Code made inside the folder
+     (.claude/worktrees/<name>) is found; not one that holds the window folder itself. A miss reads the list once more,
+     for a worktree made since it was last read (git-info.js keeps it a few seconds). */
   const worktreeGit = createGitInfo();
+  /* The folder a Claude Code conversation's last message was written in, as its transcript says (sessions.js
+     summarize, which reads the file's head and tail): a worktree it entered, or back where it started once it left;
+     '' when there is no transcript yet. */
+  function claudeFolderNow(id, cwd) {
+    try {
+      const S = require('../src/engines/claude/sessions');
+      const claude = engineAgents.AGENTS.find((a) => a.engine === 'claude');
+      const file = S.transcriptOf(id, { cwd, env: { ...process.env, CLAUDE_CONFIG_DIR: claude.home(process.env, os.homedir()) } });
+      const s = file ? S.summarize(file) : null;
+      return s && typeof s.cwd === 'string' ? s.cwd : '';
+    } catch (_) { return ''; }
+  }
   async function worktreeOf(cwd) {
     const home = folder();
     if (!cwd || !home) return null;
     const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
     const at = real(cwd);
     const own = real(home);
-    if (at === own || at.startsWith(own + path.sep)) return null;
-    const trees = await worktreeGit.worktreesOf(home);
-    return trees.find((t) => at === t.dir || at.startsWith(t.dir + path.sep)) || null;
+    if (at === own) return null;
+    const holds = (dir, p) => p === dir || p.startsWith(dir + path.sep);
+    const pick = (trees) => trees.filter((t) => holds(real(t.dir), at) && !holds(real(t.dir), own))
+      .sort((a, b) => real(b.dir).length - real(a.dir).length)[0] || null;
+    const hit = pick(await worktreeGit.worktreesOf(home));
+    if (hit) return hit;
+    worktreeGit.forget();
+    return pick(await worktreeGit.worktreesOf(home));
   }
 
   /* The Command Palette's Open Conversation; with `where` 'sidebar', the conversation picked opens in the sidebar. */
@@ -3093,7 +3114,13 @@ function start(context, log, gate, channel, core) {
       const files = (given.length ? given : ed ? [ed.document.uri] : []).filter((u) => u.scheme === 'file');
       const open = typeof vscode.TabInputTextMerge === 'function' ? vscode.window.tabGroups.all.flatMap((g) => g.tabs)
         .filter((tab) => tab.input instanceof vscode.TabInputTextMerge && files.some((u) => String(u) === String(tab.input.result))) : [];
-      if (open.length) { tell('Finish or close the open merge editor first. Choose Don\'t Save to keep the conflict markers that the agent needs.'); return false; }
+      /* A warning, as Claude Code's; a Claude Code conversation in front (or none yet, which opens one) is named. */
+      if (open.length) {
+        const front = frontChat();
+        const engine = front && front.conversation ? front.conversation.engine : '';
+        warn(`Finish or close the open merge editor first. Choose Don't Save to keep the conflict markers that ${!engine || engine === 'claude' ? 'Claude' : 'the agent'} needs.`);
+        return false;
+      }
       const refs = files.map((u) => mentions.refFor(u.fsPath, { folders: folderPaths() })).filter(Boolean);
       if (!refs.length) { tell('There is no file to add.'); return false; }
       /* A Claude Code conversation leaves out a file whose path Claude Code would read as another mention, and says

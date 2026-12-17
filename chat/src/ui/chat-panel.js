@@ -1391,6 +1391,8 @@ ${files.scripts}
     /* The end of a turn cancels its requests but a Claude Code subagent's, which outlives it (view-model endTurn) and keeps
        its diff. */
     if (ev && ev.type === 'turnEnd') forgetDiffs(this, undefined, this.state.pending, true);
+    /* A turn may have moved the conversation into a worktree or out of one: the bar at the top follows, once it ends. */
+    if (ev && ev.type === 'turnEnd' && this.ready) this.postWorktree();
     if (ev && ev.type === 'permission') this.previewPlan(ev);
     if (ev && ev.type === 'permissionSettled') this.planSettled(String(ev.requestId || ''), ev.decision);
     if (headBefore !== null) this.followQueue(headBefore, ev);

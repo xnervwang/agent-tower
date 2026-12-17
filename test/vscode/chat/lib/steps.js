@@ -390,6 +390,9 @@ const NEEDS = {
   'claude-out-more': [],
   'claude-call-rows': [],
   'claude-footer-marks': [],
+  'claude-reply-quote': [],
+  'claude-subagent-only-rows': [],
+  'claude-worktree-follow': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

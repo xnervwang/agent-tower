@@ -1,0 +1,87 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The In worktree bar of a Claude Code conversation that moves into a worktree with EnterWorktree, on the stand-in
+ * claude program (stand-in-turns/claude-worktree-follow.js), the window's folder made a repository with a linked
+ * worktree under its .claude/worktrees, where Claude Code makes them. Before the turn the page has no bar; once the
+ * turn that entered the worktree ends, the bar at the top reads In worktree and the worktree's name, with Open (Open
+ * worktree for a screen reader, its tip Open <name> in a new window); after a turn that left it, the bar goes. The folder
+ * is put back as it was.
+ */
+const cp = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const common = require('./t3-replies-common');
+const { NAME, ENTERED, LEFT, treeOf } = require('../helper/stand-in-turns/claude-worktree-follow');
+
+/* The bar at the top of the page: whether it shows, its words and its Open button's names. */
+function readBar() {
+  const bar = document.getElementById('worktreeBar');
+  const open = bar ? bar.querySelector('.worktree-open') : null;
+  return { shown: !!bar && !bar.hidden && bar.getClientRects().length > 0, words: bar ? bar.textContent.replace(/\s+/g, ' ').trim() : '',
+    name: bar && bar.querySelector('.worktree-name') ? bar.querySelector('.worktree-name').textContent : '',
+    open: open ? { text: open.textContent, label: open.getAttribute('aria-label'), title: open.title } : null, top: bar ? Math.round(bar.getBoundingClientRect().top) : -1 };
+}
+
+/* `folder` made a repository with one commit and the linked worktree NAME under .claude/worktrees: a function that
+   undoes what it made. */
+function makeTree(folder) {
+  const git = (...args) => cp.execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', ...args],
+    { cwd: folder, stdio: 'pipe', encoding: 'utf8' });
+  const dot = path.join(folder, '.git');
+  const made = !fs.existsSync(dot);
+  if (made) {
+    git('init', '-q');
+    fs.writeFileSync(path.join(folder, 'wt-follow.txt'), 'one line\n');
+    git('add', 'wt-follow.txt');
+    git('commit', '-q', '-m', 'Start');
+  }
+  const tree = treeOf(folder);
+  git('worktree', 'add', '-q', '-b', `${NAME}-branch`, tree);
+  return () => {
+    try { git('worktree', 'remove', '--force', tree); } catch (_) { /* left */ }
+    try { git('branch', '-q', '-D', `${NAME}-branch`); } catch (_) { /* left */ }
+    if (made) {
+      for (const p of [dot, path.join(folder, 'wt-follow.txt')]) { try { fs.rmSync(p, { recursive: true, force: true }); } catch (_) { /* left */ } }
+    }
+  };
+}
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { check, shot, until, sleep, folder } = t;
+  let undo = () => {};
+  try { undo = makeTree(folder); } catch (e) { check(false, 'the window\'s folder is made a repository with a linked worktree under .claude/worktrees', String(e && e.message)); return; }
+  const c = await common.open(t, 'worktree-follow');
+  if (!c) { undo(); return; }
+  const bar = () => c.f.evaluate(readBar);
+  try {
+    const before = await bar();
+    check(!before.shown, 'before the conversation entered a worktree, the page has no In worktree bar', before);
+
+    await c.send('[turn:claude-worktree-follow] enter');
+    if (!check(!!(await c.ended(ENTERED)), "the message plays the stand-in's turn, an EnterWorktree call and a reply", await c.state().catch(() => null))) return;
+    const shown = await until(async () => { const x = await bar(); return x.shown ? x : null; }, 10000);
+    check(!!shown && shown.words.startsWith('In worktree') && shown.name === NAME,
+      `once the turn that entered the worktree ends, the bar at the top reads In worktree ${NAME}`, shown || await bar());
+    check(!!shown && !!shown.open && shown.open.text === 'Open' && shown.open.label === 'Open worktree' && shown.open.title === `Open ${NAME} in a new window`,
+      'with Open, named Open worktree for a screen reader, its tip naming the worktree', shown && shown.open);
+    await shot('claude-worktree-follow-01-entered', { features: ['claude-worktree-follow'], part: common.EDITOR,
+      expect: `A Claude Code chat tab after the message "[turn:claude-worktree-follow] enter": a row for the EnterWorktree call and the reply "${ENTERED}". At the top of the page, under the tab's header, a bar with a forked-branch icon, "In worktree", the name "${NAME}" and a small "Open" button at its right. Not: the page with no such bar, or a red error card.` });
+
+    await c.send('[turn:claude-worktree-follow] leave');
+    if (!check(!!(await c.ended(LEFT)), 'a second message plays the turn that leaves the worktree', await c.state().catch(() => null))) return;
+    const gone = await until(async () => { const x = await bar(); return x.shown ? null : x; }, 10000);
+    check(!!gone, 'once the turn that left the worktree ends, the bar goes', gone || await bar());
+    common.drewCleanly(check, await c.state(), 'the conversation that entered and left a worktree');
+  } finally {
+    await c.close();
+    undo();
+    await sleep(300);
+  }
+}
+
+module.exports = { run, readBar };

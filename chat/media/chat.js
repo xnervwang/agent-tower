@@ -9029,13 +9029,16 @@
     /* The list is filled only while it is open. */
     if (outlineOpen) fillOutline(rows);
     paintSubFilter(entries);
-    /* The rows are marked only while Focus view is on, and cleared once when it goes off. */
+    /* The rows are marked only while Focus view is on, and cleared once when it goes off. A subagent's entry in the
+       filter shows that subagent's rows alone, as the Claude Code panel's filter does with Focus view on: no turn's
+       line of the main conversation's calls, and none of the subagent's rows folded into one. */
+    const focusing = view.focus && (subView === 'all' || subView === 'main');
     if (view.focus || focusMarked) {
-      const out = view.focus ? P.focusHidden(entries.map((e) => e.item)) : null;
+      const out = focusing ? P.focusHidden(entries.map((e) => e.item)) : null;
       focusOut = out;
       placeFocusLines(out);
       for (const e of entries) if (e.item) e.el.classList.toggle('focus-out', !!out && out.has(e.item.id) && !focusOpen.has(e.item.turn));
-      focusMarked = view.focus;
+      focusMarked = focusing;
     }
     if (CX) CX.paintTimeline();
     schedulePin();
@@ -9515,6 +9518,9 @@
     if (!e.item) return;
     const out = subView !== 'all' && subView !== 'main' && !C.subagentShown(e.item, subView);
     if (out !== e.el.classList.contains('sub-out')) e.el.classList.toggle('sub-out', out);
+    /* The rows a row keeps outside it go with it: a turn's figures row and the Interrupted row after the turn's last
+       row (paintInterrupted), which belong to the main conversation. */
+    for (const x of [e.row, e.stopRow]) if (x && out !== x.classList.contains('sub-out')) x.classList.toggle('sub-out', out);
     if (SU && SU.shown()) SU.saw(e.item, subView);
   }
   function paintSubFilter(entries) {

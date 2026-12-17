@@ -290,6 +290,9 @@ const STYLES = Object.freeze([
      and the agent map's running marks, after chat.css, agent-map-detail.css and claude-look.css, whose rules for them it
      replaces. */
   ['media', 'claude-map-states.css'],
+  /* A quote in a reply on a Claude Code or OpenCode page, after chat.css, whose rules for a quote it replaces there,
+     and claude-look.css, whose inks it uses. */
+  ['media', 'claude-quote.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
