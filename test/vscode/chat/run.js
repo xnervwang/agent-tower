@@ -210,6 +210,7 @@ function pageTime(text, near) {
 const need = (name) => require(DEPS ? path.join(DEPS, 'node_modules', name) : name);
 const { open, until, sleep, frameWith, pickModel, helpers, focusDiffGroup, fitZoom, CHAT } = require('./lib/window');
 const restricted = require('./lib/restricted');
+const { stylesIn } = require('./lib/styles-in');
 const stewarding = require('./lib/steward');
 const titleOrder = require('./lib/title-order');
 const gapCi = require('./lib/gap-ci');
@@ -863,13 +864,22 @@ async function main() {
     let chat = await frameWith(page, '#input', 30000);
     check(!!chat, 'the chat page loaded in the tab');
     if (chat) {
-      const sendLook = () => chat.evaluate(() => { const s = document.getElementById('send'); return { empty: s.classList.contains('empty'), opacity: Number(getComputedStyle(s).opacity) }; });
+      /* Dimmed is the button faded, or, as a Claude Code or OpenCode page dims it, its mark see-through over a faint fill. */
+      const sendLook = () => chat.evaluate(() => {
+        const s = document.getElementById('send'), cs = getComputedStyle(s);
+        const slash = /\/\s*([\d.]+)(%?)\s*\)\s*$/.exec(cs.color), comma = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/.exec(cs.color);
+        const ink = slash ? Number(slash[1]) / (slash[2] ? 100 : 1) : comma ? Number(comma[1]) : 1;
+        return { empty: s.classList.contains('empty'), opacity: Number(cs.opacity), ink, color: cs.color };
+      });
+      const dim = (v) => v.opacity < 1 || v.ink < 1;
+      /* The box is in the DOM before the page's style sheets have loaded, and the dimmed look is chat.css's. */
+      await until(() => chat.evaluate(stylesIn), 30000);
       const dimmed = await sendLook();
       await chat.fill('#input', 'x');
       const lit = await until(async () => { const v = await sendLook(); return v.empty ? null : v; }, 5000);
       await chat.fill('#input', '');
       const dimAgain = await until(async () => { const v = await sendLook(); return v.empty ? v : null; }, 5000);
-      check(dimmed.empty && dimmed.opacity < 1 && !!lit && lit.opacity === 1 && !!dimAgain && dimAgain.opacity < 1,
+      check(dimmed.empty && dim(dimmed) && !!lit && lit.opacity === 1 && lit.ink === 1 && !!dimAgain && dim(dimAgain),
         'the send button starts dimmed, lights up once something is typed and dims again when the box is emptied', { dimmed, lit, dimAgain });
       const welcome = await chat.evaluate(() => {
         const w = document.getElementById('welcome'), mark = w.querySelector('.wordmark-mark'), name = w.querySelector('.wordmark-name'), q = document.getElementById('queued');
@@ -922,8 +932,8 @@ async function main() {
           return p ? { label: p.querySelector('.perm-label').textContent, tool: p.querySelector('.perm-title .tool-name').textContent,
             summary: p.querySelector('.perm-title .perm-summary').textContent, what: what.hidden ? '' : what.textContent } : null;
         });
-        check(!!box && box.label === 'Allow' && box.tool === 'edit_file?' && !box.summary && box.what === 'Edit sum.js',
-          'the request\'s first line is the question and the line below names the call, as in Claude Code', box);
+        check(!!box && box.label === 'Make this edit to' && box.tool === 'sum.js?' && !box.summary && box.what === 'Edit sum.js',
+          'the request asks Make this edit to with the file\'s name and the line below names the call, as the Claude Code panel\'s new look asks', box);
         const floating = await chat.evaluate(() => {
           const at = (e) => e.getBoundingClientRect();
           const log = document.getElementById('log'), bar = at(document.getElementById('bottom')), form = at(document.getElementById('composer'));
@@ -943,8 +953,8 @@ async function main() {
           return { waiting: r.classList.contains('waiting'), state: r.querySelector('.tool-state').textContent, dot: dot.backgroundColor, animation: dot.animationName,
             replyDot: getComputedStyle(reply, '::before').backgroundColor };
         });
-        check(!!waitRow && waitRow.waiting && waitRow.state === '' && waitRow.animation === 'none' && waitRow.dot === waitRow.replyDot,
-          "while the request is open, the call that asks has a still grey dot like a reply row's and no status after its summary, as in Claude Code", waitRow);
+        check(!!waitRow && waitRow.waiting && waitRow.state === '' && waitRow.animation === 'none' && waitRow.dot !== waitRow.replyDot,
+          "while the request is open, the call that asks has a still dot in the page's mark, not a reply row's grey, and no status after its summary, as the Claude Code panel's new look draws a waiting call", waitRow);
         const spacing = await chat.evaluate(() => {
           const at = (e) => e.getBoundingClientRect();
           const dot = (e) => at(e).top + (parseFloat(getComputedStyle(e, '::before').top) || 0) + 3.5;
@@ -4777,6 +4787,9 @@ async function main() {
     /* The folder a Write's request card names for a path with a ".." name past the conversation's folder: in full, on
        the stand-in claude program (lib/claude-card-folder-climbs.js). */
     if (!real && step('claude-card-folder-climbs')) await require('./lib/claude-card-folder-climbs').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The box over the log once the claude program quits in a turn: Show logs, then Troubleshooting, the link asking VS Code
+       to open Claude Code's troubleshooting page, on the stand-in claude program (lib/claude-exit-help.js). */
+    if (!real && step('claude-exit-help')) await require('./lib/claude-exit-help').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A Claude Code request card 6px over the message box, open and folded, its ground under its shadow and the bar's
        strip clear while it waits, and the button to the latest message 8px over it, in Dark 2026, Light 2026 and both
        high contrast themes, on the stand-in claude program (lib/claude-card-gap.js). */
@@ -5026,6 +5039,13 @@ async function main() {
     /* A started Monitor's line: Show output while the watch runs, opening the agent map on its task, the words opening
        the call's whole text, on the stand-in claude program (lib/claude-monitor-started.js). */
     if (!real && step('claude-monitor-started')) await require('./lib/claude-monitor-started').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Codex conversation's agent map pill for a paused and a blocked goal on a line of its own under the row of buttons,
+       at its right end, at widths from 262 to 786px (lib/cx-goalpill.js). */
+    if (!real && step('cx-goalpill')) await require('./lib/cx-goalpill').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex sub-agent that asks to run a command once its parent's turn is over: answered, the background agents panel
+       lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
+       nothing (lib/cx-bgstop.js). */
+    if (!real && step('cx-bgstop')) await require('./lib/cx-bgstop').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

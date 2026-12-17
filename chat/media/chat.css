@@ -1069,6 +1069,12 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) #log .tool.tl.bg-runs:
 body.vscode-light[data-agent="Claude Code"] #log .tool.tl.bg-runs::before {
   --bg-ring: var(--cc-clay);
 }
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) #log .tool.tl.bg-runs::before {
+  --bg-ring: var(--oc-blue);
+}
+body.vscode-light[data-agent="OpenCode"] #log .tool.tl.bg-runs::before {
+  --bg-ring: var(--oc-deep);
+}
 body.vscode-high-contrast #log .tool.tl.bg-runs::before {
   border-width: 2px;
 }
@@ -4872,7 +4878,8 @@ body.vscode-high-contrast .next-notice-btn:hover:not(:focus-visible) {
    (the page's ground .05 lighter and at least .195 in a dark theme, white 40% into it in a light one, the page's own in
    high contrast), edged with the strong hairline, with 12px corners and no shadow. While the focus is in it the edge is
    the colour of the mode (--box-mode): by default the page's own edge, Claude's orange on a Claude Code page (its clay
-   in a light theme) and the theme's accent on the others and in high contrast. On a Claude Code or OpenCode page it is
+   in a light theme), OpenCode's blue on an OpenCode page (a deeper blue in a light theme) and the theme's accent on a
+   Codex page and in high contrast. On a Claude Code or OpenCode page it is
    the text colour while edits are accepted, the theme's accent in plan mode, whose edge at rest takes 30% of it too,
    and the panel's error red, one that leans to orange pulled back to red, while permissions are bypassed. High contrast
    rings the focused box 2px in that colour, its edge at rest the contrast border. */
@@ -5565,7 +5572,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #send.empty {
 }
 /* On a Claude Code page the send and stop buttons and the message box's edge while it has the focus are in Claude's
    orange, as on the Claude Code panel: the buttons filled in its clay with ivory marks, the send button with nothing
-   to send a faint orange with a dimmed mark. An OpenCode page and a high contrast theme keep the theme's colours. */
+   to send a faint orange with a dimmed mark. A high contrast theme keeps the theme's colours. */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) {
   --cc-orange: #d97757;
   --cc-clay: #c6613f;
@@ -5596,6 +5603,39 @@ body.vscode-high-contrast[data-agent="Claude Code"] #stop {
   background: var(--cc-clay);
   border-color: var(--cc-clay);
   color: #faf9f5;
+}
+/* An OpenCode page draws the same parts in OpenCode's blue, the bottom right block of Agent Tower's mark, as a Claude
+   Code page draws them in Claude's orange: the edge in the blue (a deeper blue in a light theme), the buttons filled in
+   the deeper blue with white marks, the send button with nothing to send a faint blue with a dimmed mark, and in a high
+   contrast theme the stop button alone in the deeper blue. --cc-edge carries the blue to the box's edge, a card's edge
+   with the focus in it, the context ring and the agent map's working mark. */
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) {
+  --oc-blue: #5aa9ff;
+  --oc-deep: #3f94ed;
+  --cc-edge: var(--oc-blue);
+  --cc-tint: color-mix(in srgb, var(--oc-blue) 18%, transparent);
+}
+body.vscode-light[data-agent="OpenCode"] {
+  --cc-edge: var(--oc-deep);
+  --cc-tint: color-mix(in srgb, var(--oc-blue) 16%, transparent);
+}
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) .send-btn {
+  background: var(--oc-deep);
+  color: #ffffff;
+}
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) .send-btn:hover {
+  background: color-mix(in srgb, var(--oc-deep) 92%, black);
+}
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) #send.empty {
+  opacity: 1;
+  background: var(--cc-tint);
+  color: color-mix(in srgb, var(--oc-blue) 64%, transparent);
+}
+body.vscode-high-contrast[data-agent="OpenCode"] #stop {
+  --oc-deep: #3f94ed;
+  background: var(--oc-deep);
+  border-color: var(--oc-deep);
+  color: #ffffff;
 }
 .stop-mark {
   width: 10px;
@@ -5955,6 +5995,16 @@ body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-desc {
 }
 body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-trail {
   font-size: calc(1em * 12 / 13);
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* What an action shows at its right is cut with an ellipsis when the row is too narrow for it (a long model name of an
+   OpenCode conversation in a narrow side bar), and the list never scrolls sideways, as on Claude Code's panel. */
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] {
+  overflow-x: hidden;
 }
 /* On a Codex page at the same sizes, the command menu being one all the pages share: a section's name at 12/13 of the
    rows' text in a medium weight (heavier in a high contrast theme), the words beside a row's name at .85 of it. */
@@ -6722,18 +6772,19 @@ button.map-card {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* A Codex conversation's map as Codex Plus draws it: green and red of their own on the pill and the cards' dots, corners
-   of 4px on the cards and their buttons, and a card's whole text a step in under it. */
-body[data-agent="Codex"] #background > summary::before,
+/* A Codex conversation's map as Codex Plus draws it: the page's green (--cx-green) and a red of its own on the pill and the cards' dots, corners
+   of 4px on the cards and their buttons, and a card's whole text a step in under it. The pill's green is only for work
+   that runs; a wake-up alone keeps the shared orange and nothing left the shared grey. */
+body[data-agent="Codex"] #background[data-dot="working"] > summary::before,
 body[data-agent="Codex"] .map-dot.dot-working {
-  background: #22c55e;
+  background: var(--cx-green);
 }
 body[data-agent="Codex"] #background[data-dot="waiting"] > summary::before,
 body[data-agent="Codex"] .map-dot.dot-waiting {
   background: #ef4444;
 }
 body[data-agent="Codex"] .map-dot.dot-background {
-  border-color: #22c55e;
+  border-color: var(--cx-green);
 }
 body[data-agent="Codex"] :is(.map-card, .map-act, .map-close) {
   border-radius: 4px;
@@ -7317,6 +7368,16 @@ body.vscode-light[data-agent="Claude Code"] .focus-line.state-running:not(.waiti
   background: var(--cc-clay);
   box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cc-clay) 30%, transparent);
 }
+/* On an OpenCode page it is OpenCode's blue, a deeper blue in a light theme. */
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) .focus-line.state-running:not(.waiting)::before {
+  background: var(--oc-blue);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oc-blue) 35%, transparent);
+  animation: none;
+}
+body.vscode-light[data-agent="OpenCode"] .focus-line.state-running:not(.waiting)::before {
+  background: var(--oc-deep);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oc-deep) 30%, transparent);
+}
 /* A turn whose command still runs in the background has a ring for its dot, as the panel's new look draws it. */
 .focus-line.tl.goes-on::before {
   box-sizing: border-box;
@@ -7330,6 +7391,12 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.tl.goes-on
 }
 body.vscode-light[data-agent="Claude Code"] .focus-line.tl.goes-on::before {
   border-color: var(--cc-clay);
+}
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) .focus-line.tl.goes-on::before {
+  border-color: var(--oc-blue);
+}
+body.vscode-light[data-agent="OpenCode"] .focus-line.tl.goes-on::before {
+  border-color: var(--oc-deep);
 }
 body.vscode-high-contrast .focus-line.tl.goes-on::before {
   border-width: 2px;
@@ -8079,6 +8146,9 @@ body #toBottom.has-new::after {
   background: #d97757;
   box-shadow: 0 0 0 2px var(--page-bg);
 }
+body[data-agent="OpenCode"] #toBottom.has-new::after {
+  background: #5aa9ff;
+}
 /* The channel picker, hidden when the agent has only one channel. */
 .mode-pick.channel-pick:has(#channel[hidden]) {
   display: none;
@@ -8416,7 +8486,8 @@ body.read-only #welcome {
 .exit-acts {
   margin-top: 4px;
 }
-.exit-logs {
+.exit-logs,
+.exit-help {
   padding: 0;
   border: none;
   background: none;
@@ -8426,7 +8497,11 @@ body.read-only #welcome {
   text-decoration: underline;
   cursor: pointer;
 }
-.exit-logs:hover {
+.exit-help {
+  margin-inline-start: 10px;
+}
+.exit-logs:hover,
+.exit-help:hover {
   color: var(--at-ink-strong, var(--vscode-foreground));
 }
 .exit-close {
@@ -8682,6 +8757,15 @@ body.vscode-light[data-agent="Claude Code"] .tool.tl.state-running:not(.waiting,
   background: #c6613f;
   box-shadow: 0 0 0 2.5px rgb(198 97 63 / 0.3);
 }
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before {
+  background: #5aa9ff;
+  box-shadow: 0 0 0 2.5px rgb(90 169 255 / 0.35);
+  animation: none;
+}
+body.vscode-light[data-agent="OpenCode"] .tool.tl.state-running:not(.waiting, .asking)::before {
+  background: #3f94ed;
+  box-shadow: 0 0 0 2.5px rgb(63 148 237 / 0.3);
+}
 
 /* agentTower.chat.contextUsageThreshold (chat.js applyHead). */
 #ring.below-threshold {
@@ -8730,6 +8814,14 @@ body #status.working {
 body.vscode-light #status.working,
 body.vscode-high-contrast-light #status.working {
   --st-dots: #c6613f;
+}
+/* On an OpenCode page the dots are OpenCode's blue, a deeper blue in a light theme. */
+body[data-agent="OpenCode"] #status.working {
+  --st-dots: #5aa9ff;
+}
+body.vscode-light[data-agent="OpenCode"] #status.working,
+body.vscode-high-contrast-light[data-agent="OpenCode"] #status.working {
+  --st-dots: #3f94ed;
 }
 body #status.working::before {
   content: none;
@@ -10450,3 +10542,63 @@ body.vscode-high-contrast .part-broken-logs {
 
 /* The hover of a row of the rail's list on Codex's page (chat.js): its message on as many lines as it takes. */
 .rail-tip .cx-tip-main { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- a Codex page's accent: the green of the extension's icon ---------- */
+
+/* --cx-green        the green of the Agent Tower icon's lower left part, which stands for a Codex page
+   --cx-green-deep   that green darkened so that white words on it and its edge on a pale page can be read
+   --cx-accent       the accent of an edge, a focus ring or a mark drawn on the page: the green in a dark theme, the
+                     deep green in a light one, the theme's focus colour in a high contrast one
+   --cx-accent-fill  the fill of a main button (send, stop, a switch that is on, a dialog's main button): the green in a
+                     dark theme, the deep green in a light one, the theme's button colour in a high contrast one
+   --cx-on-accent    the words and marks on that fill: near black on the green, white on the deep green, the theme's
+                     button words in a high contrast one
+   --cx-accent-hover the fill under the pointer: the fill 12% of the way to black, the theme's in a high contrast one
+   The page's rules use the theme's focus, button and progress colours; on a Codex page those are pointed at the tokens
+   here, so every rule that uses them takes the green with no rule of its own. A high contrast theme keeps the theme's
+   colours, as a Claude Code page does, but for the stop button, which stays in the green with a dark mark as a Claude
+   Code page's stays in its clay. */
+body[data-agent="Codex"] {
+  --cx-green: #3dd68c;
+  --cx-green-deep: #147f4e;
+  --cx-accent: var(--cx-green);
+  --cx-accent-fill: var(--cx-green);
+  --cx-on-accent: #07210f;
+  --cx-accent-hover: color-mix(in srgb, var(--cx-accent-fill) 88%, black);
+}
+body.vscode-light[data-agent="Codex"] {
+  --cx-accent: var(--cx-green-deep);
+  --cx-accent-fill: var(--cx-green-deep);
+  --cx-on-accent: #ffffff;
+}
+body.vscode-high-contrast[data-agent="Codex"] {
+  --cx-accent: var(--vscode-focusBorder);
+  --cx-accent-fill: var(--vscode-button-background);
+  --cx-on-accent: var(--vscode-button-foreground);
+  --cx-accent-hover: var(--vscode-button-hoverBackground);
+}
+body[data-agent="Codex"]:not(.vscode-high-contrast) {
+  --vscode-focusBorder: var(--cx-accent);
+  --vscode-button-background: var(--cx-accent-fill);
+  --vscode-button-foreground: var(--cx-on-accent);
+  --vscode-button-hoverBackground: var(--cx-accent-hover);
+  --vscode-progressBar-background: var(--cx-accent);
+  --at-main-button-fill: var(--cx-accent-fill);
+  --at-main-button-text: var(--cx-on-accent);
+  --at-main-button-hover: var(--cx-accent-hover);
+}
+body.vscode-high-contrast[data-agent="Codex"] #stop {
+  background: var(--cx-green);
+  border-color: var(--cx-green);
+  color: #07210f;
+}
+body.vscode-high-contrast-light[data-agent="Codex"] #stop {
+  background: var(--cx-green-deep);
+  border-color: var(--cx-green-deep);
+  color: #ffffff;
+}
+/* The context ring's arc in the page's accent, as a Claude Code page draws its ring in its orange; high contrast keeps
+   the text colour above. */
+body[data-agent="Codex"]:not(.vscode-high-contrast) .ring .fill {
+  stroke: var(--cx-accent);
+}

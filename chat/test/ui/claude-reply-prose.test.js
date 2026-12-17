@@ -191,7 +191,10 @@ test('a code block has a 1px edge, its code 10px in, its copy button 3px down an
   const copy = decl(`${C} .md .code > .copy`);
   assert.equal(copy.top, '3px');
   assert.equal(copy.right, '6px');
-  assert.equal(decl(`${C} .md .code > .copy:not(.copied)`).color, 'var(--cc-primary)');
+  /* Its mark keeps chat.css's colours, the quiet ink at rest and the text colour under the pointer, as the panel draws
+     a code block's copy icon (claude-side-box-well.test.js works out which rule wins). */
+  const inked = RULES.filter((r) => /\.copy\b/.test(r.selector) && 'color' in r.decl).map((r) => r.selector);
+  assert.deepEqual(inked, [], 'no rule of this sheet colours the copy button');
 });
 
 test("the copy button's name for a screen reader is the panel's on a Claude Code page", () => {

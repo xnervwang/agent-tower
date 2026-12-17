@@ -70,6 +70,9 @@ const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
 const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
 /* Sources whose conversations the chat pages can also open. */
 const CHAT_SOURCES = ['claude-code', 'codex'];
+/* Account & usage links whose dialog the list draws in place: the link's command, and the one that gives the dialog's
+   figures (chat/src/host/claude-account.js). */
+const IN_PLACE = Object.freeze({ 'agentTower.chat.openClaudeAccountUsage': 'agentTower.chat.claudeAccountUsageView' });
 const KINDS = ['user', 'background', 'subagent', 'empty'];
 /* The theme colour of each title colour, as Claude Code Plus and Codex Plus draw them: VS Code has no chart colour for
    pink or cyan. */
@@ -1517,8 +1520,19 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const l = Array.isArray(links) ? links[i] : null;
     const command = str(sources.get(l, 'command'), 200);
     if (!command) return;
-    const args = sources.get(l, 'arguments');
-    Promise.resolve(vscode.commands.executeCommand(command, ...(Array.isArray(args) ? args : []))).catch((err) => say(`session list: ${command}: ${(err && err.message) || err}`));
+    const args = Array.isArray(sources.get(l, 'arguments')) ? sources.get(l, 'arguments') : [];
+    const failed = (err) => say(`session list: ${command}: ${(err && err.message) || err}`);
+    const run = () => Promise.resolve(vscode.commands.executeCommand(command, ...args)).catch(failed);
+    /* A link whose dialog the list draws in place, as Claude Code's Sessions view opens Account and usage beside the
+       list: { usageDialog } for the page; the link's own command when the figures are not there. */
+    const inPlace = IN_PLACE[command];
+    if (!inPlace) { run(); return undefined; }
+    return Promise.resolve(vscode.commands.executeCommand(inPlace, ...args)).then((r) => {
+      const view = r && typeof r === 'object' && r.view && typeof r.view === 'object' ? r.view : null;
+      if (view) return { usageDialog: view };
+      run();
+      return undefined;
+    }, (err) => { failed(err); run(); return undefined; });
   }
 
   /* ── refreshing ── */

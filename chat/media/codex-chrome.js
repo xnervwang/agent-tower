@@ -2125,6 +2125,17 @@
     whereBtn.append(icon('device-desktop'), el('span', '', 'Work locally'));
     whereBtn.setAttribute('aria-label', WHERE_HOVER);
     tip(whereBtn, [WHERE_HOVER]);
+    /* The goal bar's buttons (goal-bar.js) have the hover box of the other controls over the message box, as on Codex's
+       panel: their words centred over them, in place of the title the bar gives them. */
+    document.addEventListener('mouseover', (e) => {
+      const b = e.target && e.target.closest ? e.target.closest('.goal-bar button[data-goal]') : null;
+      if (!b || b.dataset.cxGoalTip === '1') return;
+      b.dataset.cxGoalTip = '1';
+      const words = b.getAttribute('aria-label') || b.title || '';
+      tip(b, () => [b.getAttribute('aria-label') || words], { around: true, side: 'top' });
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(() => showTip(b, [b.getAttribute('aria-label') || words], { around: true, side: 'top' }), 300);
+    });
     where.append(whereBtn);
     if (deps.form && deps.form.parentNode) deps.form.parentNode.insertBefore(where, deps.form);
     /* Where the conversation's folder is, as the host tells it ('cxChromeWhere' { git, branch }): in a git repository or

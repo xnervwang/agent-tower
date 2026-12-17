@@ -250,7 +250,7 @@ test('every rule of that part of the sheet leaves a Codex page alone', () => {
   const part = CSS.slice(CSS.indexOf('/* ---------- a Claude Code or OpenCode conversation\'s map'));
   const selectors = [...part.matchAll(/^([^\s@/}][^{]*)\{$/gm)].flatMap((m) => selectorsOf(m[1]));
   assert.ok(selectors.length > 30, 'the rules are found');
-  const CLAUDE = /^body(\.vscode-high-contrast(-light)?)?\[data-agent="Claude Code"\](:not\(\.vscode-high-contrast\))? /;
+  const CLAUDE = /^body(\.vscode-high-contrast(-light)?)?\[data-agent="(Claude Code|OpenCode)"\](:not\(\.vscode-high-contrast\))? /;
   assert.deepEqual(selectors.filter((s) => !s.startsWith(NOT_CODEX) && !s.startsWith(HC) && !s.startsWith('body:not(.vscode-high-contrast):not([data-agent="Codex"])')
     && !CLAUDE.test(s)), []);
 });

@@ -2267,10 +2267,14 @@
     return [];
   }
   /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
-     Claude Code panel's new look writes them: { title, next, fold }, `fold` naming the signal or exit code when known. */
+     Claude Code panel's new look writes them: { title, next, fold, help }, `fold` naming the signal or exit code when
+     known. `help` is the link after Show logs on a Claude Code page, to Claude Code's troubleshooting page as that panel
+     links it there; null on an OpenCode page, which has no such page. */
+  const CLAUDE_TROUBLESHOOTING = 'https://code.claude.com/docs/en/vs-code#troubleshooting';
   function exitWords(agent, exited) {
     const by = exited && typeof exited.by === 'string' ? exited.by : '';
-    return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
+    return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details',
+      help: agent === 'Claude Code' ? { words: 'Troubleshooting', href: CLAUDE_TROUBLESHOOTING } : null };
   }
 
   /* The hover text of Stop on a claude -p worker's card, by `os`, the system of the extension host that stops it
@@ -2819,6 +2823,8 @@
      its answers it declines the request, and in the box for other words a Claude Code card has, the box's words go to
      the message box (claude-request-card.js escapeWords, cardEscape). */
   const CESC = AGENT !== 'Codex' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
+  /* An OpenCode write's or edit's line under its question, as Claude Code's card has it (paintOcFileLine). */
+  const OCFILE = AGENT === 'OpenCode' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
   /* The words a count has before its numbers there ("3 lines · ", "Up to "; claude-count-lead.js). */
   const CLEAD = AGENT !== 'Codex' && window.ClaudeCountLead ? window.ClaudeCountLead : null;
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
@@ -7221,6 +7227,36 @@
     entry.what.hidden = true;
   }
 
+  /* An OpenCode write or edit request's line under its question, as Claude Code's panel draws it for a Write or an
+     Edit (OCFILE.fileCard): its folder at the left, cut in its middle when long, and at the right what a write does to
+     the file, or an edit's lines added and removed; none once the request is answered. Its change shows as before. */
+  function paintOcFileLine(entry, req, change) {
+    const tool = req.kind === 'write' ? 'Write' : req.kind === 'edit' ? 'Edit' : '';
+    const file = tool && req.path ? OCFILE.fileCard({ ...req, tool }, change, null, false, inFolder, null, winCwds.length > 0) : null;
+    if (!file) {
+      if (entry.fileLine) { entry.fileLine.hidden = true; OCFILE.paintFolder(entry.fileDir, '', document); }
+      return;
+    }
+    if (!entry.fileLine) {
+      entry.fileLine = el('div', 'cc-file-line');
+      entry.fileDir = el('span', 'cc-file-dir');
+      entry.fileEffect = el('span', 'cc-file-effect');
+      entry.fileLine.append(entry.fileDir, entry.fileEffect);
+      entry.cardDiff.before(entry.fileLine);
+    }
+    entry.fileLine.hidden = false;
+    entry.fileLine.classList.toggle('has-words', !!file.effect);
+    if (file.named) entry.fileLine.setAttribute('data-has-name', '');
+    else entry.fileLine.removeAttribute('data-has-name');
+    OCFILE.paintFolder(entry.fileDir, file.folder, document);
+    entry.fileDir.title = OCFILE.pathShown(req.path);
+    entry.fileDir.setAttribute('aria-label', entry.fileDir.title);
+    const said = [...(file.effect ? [document.createTextNode(file.effect)] : []),
+      ...OCFILE.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
+    entry.fileEffect.replaceChildren(...said.flatMap((n, i) => (i ? [document.createTextNode(' '), n] : [n])));
+    entry.fileEffect.hidden = !said.length;
+  }
+
   /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts). */
   /* Where the request offers more than one place to keep the grant (entry.places), a click on the underlined place,
      or on the arrow at the answer's end, opens the menu of those places under what was clicked, and Left or Right on
@@ -7864,6 +7900,10 @@
           }
           else if (mcpAsk) Object.assign(lines, { label: 'Allow MCP tool', tool: '', what: lines.what.toLowerCase() === mcpAsk.tool.toLowerCase() || lines.what === tool ? '' : lines.what });
         }
+        /* An OpenCode page asks for a file's write or edit in the same words, its file named once. */
+        else if (NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines.headed && /^(write|edit)$/.test(String(req.kind || '')) && req.path) {
+          Object.assign(lines, { label: req.kind === 'write' ? 'Allow write to' : 'Make this edit to', tool: `${P.pathParts(req.path).name}?`, file: P.pathParts(req.path).name });
+        }
         /* An OpenCode page asks about a command in the same words: "Allow this bash command?" for its bash tool, "Allow
            this shell command?" for its other shell tool. */
         if (NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines.headed && req.command && P.isShell(req.tool)) {
@@ -8018,7 +8058,8 @@
         /* The box a group, Proposed change, and its lines one named for the file, as on the Claude Code panel's card
            (claude-diff-name.js); drawn here alone, so named again each time. */
         if (DN) DN.nameCard(entry.cardDiff, shown, { wf: WF, isNew: AGENT === 'Claude Code' && req.hasDiff === true, notApplied: !!file && file.notApplied });
-        paintFileCard(entry, file);
+        if (OCFILE) paintOcFileLine(entry, NEW_LOOK && !decided ? req : {}, change);
+        else paintFileCard(entry, file);
         /* Its lines laid out as a call row's are, a long removed one cut with a note over the box unless they all fit, when
            the box holds more of them, as the Claude Code panel's new look draws them (claude-box-cap.js lines). */
         if (RC && window.ClaudeBoxCap) window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: () => (entry.diffBtn.hidden ? null : () => entry.diffBtn.click()) });
@@ -15033,8 +15074,9 @@
   /* The head's `exited` ({ at, by, details }) on a Claude Code or OpenCode page: the agent's program quit while a turn
      ran, and a red box over the log says so, as the Claude Code panel's new look does: its error mark, "<agent> stopped
      unexpectedly.", "Send a message to continue this session.", Details with the signal or exit code, which opens to
-     what the engine said, Show logs, and × at the right, which closes it for that exit while the page lives. The next
-     message takes it away (view-model reduce). */
+     what the engine said, Show logs (and on a Claude Code page Troubleshooting 10px after it, to its troubleshooting page), and ×
+     at the right, which closes it for that exit while the page lives. The next message takes it away (view-model
+     reduce). */
   let exitBox = null;
   let exitClosed = null;
   function applyExit(exited) {
@@ -15063,6 +15105,13 @@
       logs.addEventListener('click', () => api.postMessage({ type: 'showLogs' }));
       const acts = el('div', 'exit-acts');
       acts.append(logs);
+      const help = P.exitWords(AGENT, null).help;
+      if (help) {
+        const link = el('a', 'exit-help', help.words);
+        link.setAttribute('href', help.href);
+        link.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); api.postMessage({ type: 'openLink', href: help.href }); });
+        acts.append(link);
+      }
       words.append(title, next, fold, detail, acts);
       const close = el('button', 'exit-close');
       close.type = 'button';

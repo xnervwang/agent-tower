@@ -1062,9 +1062,12 @@ function ensureTurn(s, at) {
 /* The turn a request (a permission, a question, a dialog) belongs to: the one in progress, which it starts when none
    has. A Claude Code request that comes while no turn runs, as one before the conversation's first message or a
    background subagent's once its turn is over, starts none: the Claude Code panel keeps its requests out of its
-   messages and is not busy while one waits on its own (runs()). Its item has no turn. */
-function askTurn(s, at) {
-  return s.engine === 'claude' && !s.turn ? s : ensureTurn(s, at);
+   messages and is not busy while one waits on its own (runs()). Its item has no turn. So does a request a sub-agent
+   sends (`ev.subagent`, a Codex sub-agent's once the turn that started it is over): the sub-agent's own turn asks, and
+   no turn of the conversation's starts or ends for it, as on Codex's page, where the latest turn stays the one that
+   started the sub-agent and the conversation runs nothing. */
+function askTurn(s, at, ev) {
+  return !s.turn && (s.engine === 'claude' || subagentOf(ev)) ? s : ensureTurn(s, at);
 }
 
 /* Whether conversation `s` runs: a turn, or a message on its way to a Claude Code program, which counts from the
@@ -1121,6 +1124,12 @@ function hookWentOn(s, at) {
    between tool calls, 'final_answer' for the answer; '' when the agent does not say. */
 const PHASES = new Set(['commentary', 'partial_answer', 'final_answer']);
 const phaseOf = (ev) => (PHASES.has(ev.phase) ? ev.phase : '');
+
+/* Whether the user answered Deny on the permission request the call asked (an OpenCode call's card). */
+function deniedOnCard(s, callId) {
+  const asked = lastItem(s, (it) => it.kind === 'permission' && it.toolItem === callId);
+  return !!asked && asked.decision === 'deny';
+}
 
 /* Clears `permissionItem` on the call that asked, if it still names this request. */
 function unwait(s, permissionId) {
@@ -1197,11 +1206,10 @@ function endTurn(s, ev, at) {
     const item = s.items[indexOf(otherId)];
     if (item && item.state === 'running') s = replace(s, otherId, { state: stopped ? 'aborted' : 'done', doneAt: at });
   }
-  /* A request of a Claude Code subagent's outlives the turn: the subagent runs on in the background, and Claude Code
-     waits for the answer whatever the order it sends the request and the turn's end in. */
+  /* A request of a sub-agent's that outlives the turn (outlivesTurn) waits on. */
   const kept = {};
   for (const [requestId, itemId] of Object.entries(s.pending)) {
-    if (s.engine === 'claude' && subagentAsk(s.items[indexOf(itemId)])) { kept[requestId] = itemId; continue; }
+    if (outlivesTurn(s, s.items[indexOf(itemId)])) { kept[requestId] = itemId; continue; }
     s = replace(unwait(s, itemId), itemId, { decision: 'cancelled' });
   }
   s = { ...s, pending: kept };
@@ -1385,6 +1393,16 @@ function childAsking(s, toolId) {
    not hold (`forCall`), a subagent's whose step has not come yet. */
 function subagentAsk(it) {
   return !!it && (it.kind === 'permission' || it.kind === 'question') && !!(it.subagent || it.forCall);
+}
+
+/* Whether request item `it` of conversation `s` outlives the turn it came in, as src/agent-host/journal.js
+   requestOutlivesTurn has it for the host: a Claude Code subagent's, which runs on in the background, and Claude Code
+   waits for the answer whatever the order it sends the request and the turn's end in; and a Codex sub-agent's, which
+   belongs to the sub-agent's own thread and turn, as on Codex's page, so the end of the parent's turn leaves it open.
+   An OpenCode subagent's ends with the turn: its engine cancels it then (chat/src/opencode/index.js finish). */
+function outlivesTurn(s, it) {
+  if (s.engine === 'claude') return subagentAsk(it);
+  return s.engine === 'codex' && subagentAsk(it) && !!it.subagent;
 }
 
 function toolItemOf(s, toolId) {
@@ -2436,6 +2454,9 @@ function reduce(s, ev, now) {
         const found = s.items[indexOf(itemId)];
         if (s.engine === 'codex' && found && found.todos && typeof ev.content === 'string' && ev.content.trim()) patch.explanation = clip(ev.content.trim(), 4000);
         if (s.engine === 'claude' && !ev.isError) s = taskCreated(s, found, ev.content);
+        /* An OpenCode call the user denied on its card ends failed, in OpenCode's own words; it is marked declined, as
+           Claude Code says of a call the user declined, so that its row says Declined rather than Failed. */
+        if (s.engine === 'opencode' && patch.state === 'error' && !patch.outcome && deniedOnCard(s, itemId)) patch.outcome = 'declined';
         s = replace(s, itemId, patch);
         const asked = s.items[indexOf(itemId)].questionItem;
         if (asked) s = replace(s, asked, { doneAt: at });
@@ -2447,7 +2468,7 @@ function reduce(s, ev, now) {
     }
 
     case 'permission': {
-      s = askTurn(s, at);
+      s = askTurn(s, at, ev);
       const req = ev.request || {};
       const { diff, ...rest } = req;
       const named = typeof ev.toolId === 'string' && ev.toolId ? toolItemOf(s, ev.toolId) : null;
@@ -2495,7 +2516,7 @@ function reduce(s, ev, now) {
     }
 
     case 'question': {
-      s = askTurn(s, at);
+      s = askTurn(s, at, ev);
       let callId = typeof ev.toolId === 'string' && ev.toolId ? toolItemOf(s, ev.toolId) : null;
       const settled = ev.settled === 'accept' ? 'answered' : ev.settled === 'decline' || ev.settled === 'cancel' ? 'dismissed' : null;
       if (!callId && s.turn && asksAlone(s, ev)) {
@@ -2652,7 +2673,12 @@ function reduce(s, ev, now) {
       const choice = typeof ev.choice === 'string' && ev.choice ? { choice: ev.choice } : {};
       /* A plan the user kept planning on that brought the conversation back to plan mode (Claude Code). */
       const back = ev.backToPlan === true ? { backToPlan: true } : {};
-      return settle({ ...replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice, ...back }), pending });
+      let next = replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice, ...back });
+      /* An OpenCode call whose failure came before the user's Deny was settled is marked declined then. */
+      const asked = next.items[indexOf(itemId)];
+      const call = s.engine === 'opencode' && ev.decision === 'deny' && asked && asked.toolItem ? next.items[indexOf(asked.toolItem)] : null;
+      if (call && call.kind === 'tool' && call.state === 'error' && !call.outcome) next = replace(next, call.id, { outcome: 'declined' });
+      return settle({ ...next, pending });
     }
 
     case 'other':
