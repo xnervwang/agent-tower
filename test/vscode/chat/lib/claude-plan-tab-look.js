@@ -14,7 +14,8 @@
  * corners on the control fill, a high contrast theme keeping its own pair of colours; lists 1.7em in with their items
  * and a list inside an item 0.3em apart; a code block on the page's well in the box edge with 8px corners, 10px by
  * 12px of room, its code at the chat's code size on lines 1.5 high; a table the column's width in the same box at the
- * chat's size, its cells 6px by 7px of room and 12px at a row's ends; and the whole of a plan taller
+ * chat's size, its cells 6px by 7px of room and 12px at a row's ends; a link underlined 1px, 2px under its words, in
+ * three quarters of its colour off the pointer and its whole colour on it; and the whole of a plan taller
  * than the plan card's 360px in the tab, its last step in view at the end of the page. In Dark Modern, Light Modern and
  * Default High Contrast. Each colour is the one the tab's own variable resolves to, compared a channel off by one at
  * most; each length within half a pixel. The step gives the page a plan request as the plan preview step does
@@ -87,6 +88,13 @@ function readTab(last) {
         headFirst: pad(th[0]), headMid: pad(th[1]), headLast: pad(th[th.length - 1]), cell: pad(td), headSize: parseFloat(getComputedStyle(th[0]).fontSize),
         headWeight: getComputedStyle(th[0]).fontWeight, headInk: rgba(getComputedStyle(th[0]).color), line: rgba(getComputedStyle(td).borderTopColor), line2: rgba(getComputedStyle(tr2).borderTopColor) };
     })(),
+    link: (() => {
+      const a = content.querySelector('a[data-href]');
+      if (!a) return null;
+      const ls = getComputedStyle(a), r = a.getClientRects()[0];
+      return { line: ls.textDecorationLine, thick: ls.textDecorationThickness, offset: parseFloat(ls.textUnderlineOffset), color: rgba(ls.color), deco: rgba(ls.textDecorationColor),
+        at: r ? { x: r.left + Math.min(20, r.width / 2), y: r.top + r.height / 2 } : null, hover: a.matches(':hover') };
+    })(),
     font: bs.fontFamily, wantFont: fontOf('var(--vscode-markdown-font-family, var(--vscode-font-family))'),
     look: body.dataset.look || '', vw: document.documentElement.clientWidth, size: fs, line: parseFloat(bs.lineHeight),
     chat: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vscode-chat-font-size')) || 13,
@@ -155,6 +163,16 @@ async function run(t) {
         && T.cell.every((v, i) => near(v, [6, 7, 6, 12][i])), `its cells have 6px by 7px of room and 12px at a row's ends (${name})`, T);
       check(!!T && near(T.headSize, x.chat * 12 / 13) && T.headWeight === '600' && same(T.headInk, x.want.strong) && same(T.line, x.want.strongLine) && same(T.line2, x.want.edge),
         `its head at 12/13 of the chat's size in the strong ink at 600, a stronger line under it and the box edge's over each next row (${name})`, { table: T, want: x.want });
+      const A = x.link;
+      check(!!A && A.line === 'underline' && A.thick === '1px' && near(A.offset, 2) && same(A.deco, [...A.color.slice(0, 3), 0.75]),
+        `a link is underlined 1px, 2px under its words, in three quarters of its colour (${name})`, A);
+      if (A && A.at && name === 'dark') {
+        const frameBox = await (await f.frameElement()).boundingBox();
+        await page.mouse.move(frameBox.x + A.at.x, frameBox.y + A.at.y);
+        const on = await until(async () => { const y = await f.evaluate(readTab, LAST); return y.link.hover ? y.link : null; }, 5000, 100);
+        check(!!on && same(on.deco, on.color), 'under the pointer the link\'s line is in its whole colour', on);
+        await page.mouse.move(frameBox.x + 2, frameBox.y + 2);
+      }
       check(near(x.size, x.chat + 1) && near(x.line, x.size * 1.6), `the plan is 1px over the chat's size on lines 1.6 high (${name})`, { size: x.size, line: x.line, chat: x.chat });
       const side = Math.min(28, Math.max(16, x.vw * 0.04));
       check(near(x.pad[0], side) && near(x.pad[1], side) && near(x.pad[2], 72), `the column is 4% of the tab in from each side, 72px over its end (${name})`, { pad: x.pad, side, vw: x.vw });

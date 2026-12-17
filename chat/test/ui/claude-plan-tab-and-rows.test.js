@@ -229,3 +229,12 @@ test("the new look's plan tab boxes a table as the panel's preview: the column's
   assert.equal(of(chat, '.md td')['border-top'], '1px solid var(--at-box-border)');
   assert.equal(of(chat, '.md tbody:not(:first-child) > tr:first-child > td')['border-top-color'], 'var(--at-hairline-strong)');
 });
+
+test("the new look's plan tab underlines a link 1px, 2px under its words, three quarters of its colour off the pointer", () => {
+  const rules = rulesOf(read('plan-preview.css'));
+  assert.deepEqual(of(rules, 'body.plan-preview[data-look] #content a[data-href]'), { 'text-decoration': 'underline 1px', 'text-underline-offset': '2px' });
+  assert.equal(of(rules, 'body.plan-preview[data-look] #content a[data-href]:not(:hover)')['text-decoration-color'], 'color-mix(in srgb, currentColor 75%, transparent)');
+  /* The tab's links have their address in data-href (media/plan-preview.js draw), so the chat page's arrow after a web
+     link (chat.css, a[href^="https://"]) is not drawn there, as the panel's preview draws none. */
+  assert.match(read('plan-preview.js'), /a\.dataset\.href = a\.getAttribute\('href'\) \|\| '';\n\s*a\.removeAttribute\('href'\);/);
+});
