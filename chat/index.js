@@ -3838,16 +3838,19 @@ function start(context, log, gate, channel, core) {
       /* Draws the tab of conversation `id` as `engine`'s ('claude' or 'codex'; '' for its own) from its next change of look. */
       drawTabAs: (id, engine) => { if (engine === 'claude' || engine === 'codex') tabsDrawnAs.set(String(id), engine); else tabsDrawnAs.delete(String(id)); return true; },
       /* Gives the chat page of conversation `id` an event as its engine would send it, such as a plan request, which
-         the fake backend does not make: whether a page took it. */
+         the fake backend does not make: whether a page took it. `id` may be a tab's own, of a page handed over to
+         another conversation (agenttower-source.js heirs). */
       dispatchTo: (id, ev) => {
-        const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === id);
+        const to = ap.heirs.get(id) || id;
+        const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === to);
         if (c && ev && typeof ev.type === 'string') c.dispatch(ev);
         return !!c;
       },
       /* Lets go in this window of the conversation behind the chat page of `id` while the page stays, as a page left
          with a conversation this window closed: whether there was such a page. */
       dropConversationOf: (id) => {
-        const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === id);
+        const to = ap.heirs.get(id) || id;
+        const c = [...chats].find((x) => !x.disposed && x.conversation && x.conversation.id === to);
         if (c && typeof c.conversation.dispose === 'function') c.conversation.dispose();
         return !!c;
       },
