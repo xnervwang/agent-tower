@@ -111,9 +111,11 @@ async function run(t) {
       check(g.text === 'py' && g.float === 'right' && near(g.rect.right, b.rect.right - 8) && near(g.rect.top, b.rect.top + 4),
         `${tag}: py is at the block's top right, inside its padding`, { lang: g, block: b.rect });
       check(g.color === w.quiet && near(g.size, w.meta), `${tag}: py is in the quiet ink ${w.quiet} at ${w.meta}px`, { lang: g, want: w });
-      const shots = { dark: 'claude-user-marks-01-dark', light: 'claude-user-marks-02-light', hc: 'claude-user-marks-03-hc' };
-      await shot(shots[tag], { features: ['claude-user-marks'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in a ${tag === 'hc' ? 'high contrast' : tag} theme: your message "Reply with the single word MARKS" in its box, then two lines "one" and "two" each after a round dot, then a block across the box with a faint fill${tag === 'hc' ? ' and a thin light edge' : ''} holding "x = 1" and "y = 2" in the code font, with a small grey "py" at its top right; the reply MARKS under it. No dash before one or two, no backquotes and no "py" line above the code.` });
+      const look = { features: ['claude-user-marks'], part: common.EDITOR,
+        expect: `A Claude Code chat tab in a ${tag === 'hc' ? 'high contrast' : tag} theme: your message "Reply with the single word MARKS" in its box, then two lines "one" and "two" each after a round dot, then a block across the box with a faint fill${tag === 'hc' ? ' and a thin light edge' : ''} holding "x = 1" and "y = 2" in the code font, with a small grey "py" at its top right; the reply MARKS under it. No dash before one or two, no backquotes and no "py" line above the code.` };
+      if (tag === 'dark') await shot('claude-user-marks-01-dark', look);
+      else if (tag === 'light') await shot('claude-user-marks-02-light', look);
+      else await shot('claude-user-marks-03-hc', look);
     }
   } finally {
     await page.mouse.move(2, 2).catch(() => {});
