@@ -9,7 +9,7 @@
  * look draws a Bash row (chat/media/claude-out-fold.css, claude-out-tail.css, claude-call-marks.css). In Dark Modern,
  * Light Modern and Default High Contrast the caret after "31 more lines" is a 12px shape in the button's colour, 3px
  * after its words and 1px before its end, its foot 3px under their baseline. In Dark Modern, sizes within half a
- * pixel: under the listing's box the count's button reaches 4px over and under Open in editor's line and starts 8px
+ * pixel (a screen pixel in a zoomed-out window): under the listing's box the count's button reaches 4px over and under Open in editor's line and starts 8px
  * before the lines; Open in editor is 3px under the last line. In a box too narrow for both, Open in editor goes onto
  * the next line at the lines' right, straight under the count's line, as does the script's in the row of its fold. The
  * script unfolded has Show less under it as tall as the count was, 8px over Open in editor on a line of its own. The
@@ -21,12 +21,17 @@
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-foot');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
 const SW = require('../../../../chat/media/claude-shell-words.js');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default Light Modern', 'vscode-light'], ['Default High Contrast', 'vscode-high-contrast']]);
-/* How far a measured size may be from the expected one. */
+/* How far a measured size may be from the expected one: within one screen pixel too where the window is zoomed out,
+   as the page lays its boxes on whole screen pixels there (screen-px.js). */
 const SLACK = 0.5;
-const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = SLACK) => SP.near(a, b, PX, d);
+/* Whether a computed length such as '11.99px' is `px` pixels, as near() holds it. */
+const len = (v, px) => near(parseFloat(v), px);
 const command = (key) => OUT.calls.find((c) => c.key === key).command;
 
 /* In the page: for each command (by its words), its row's width, the box's lines, its foot's buttons and the caret of
@@ -92,6 +97,7 @@ function readFoot() {
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call: api, check, shot, until } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await api('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => api('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const c = await common.open(t, 'out-foot');
@@ -118,11 +124,11 @@ async function run(t) {
       const v = await until(async () => { const x = await read(); return x && x.classes.includes(cls) && x.rows.list && x.rows.list.foot && x.rows.list.foot.caret ? x : null; }, 20000, 200) || await read();
       const tag = name.replace(/^Default /, '');
       const k = v && v.rows.list && v.rows.list.foot && v.rows.list.foot.caret;
-      check(!!k && k.display === 'inline-block' && k.w === '12px' && k.h === '12px' && k.ml === '3px' && k.mr === '1px' && k.va === '-3px',
+      check(!!k && k.display === 'inline-block' && len(k.w, 12) && len(k.h, 12) && k.ml === '3px' && k.mr === '1px' && k.va === '-3px',
         `${tag}: the caret after "31 more lines" is 12px, 3px after the words and 1px before the button's end, its foot 3px under their baseline`, k);
       check(!!k && k.bg === k.color && /M4 6l4 4 4-4/.test(k.mask), `${tag}: it is a caret pointing down in the button's colour, not a glyph`, k);
       const fk = v && v.rows.rows && v.rows.rows.fold && v.rows.rows.fold.caret;
-      check(!!fk && fk.w === '12px' && fk.bg === fk.color && /M4 6l4 4 4-4/.test(fk.mask), `${tag}: so is the caret after "22 more lines" in the script's fold row`, fk);
+      check(!!fk && len(fk.w, 12) && fk.bg === fk.color && /M4 6l4 4 4-4/.test(fk.mask), `${tag}: so is the caret after "22 more lines" in the script's fold row`, fk);
     }
     await theme('Default Dark Modern');
     await until(async () => { const x = await read(); return x && x.classes.includes('vscode-dark') ? x : null; }, 20000, 200);
@@ -176,7 +182,7 @@ async function run(t) {
       const lines = U.lines;
       check(near(U.foot.less.h, U.foot.open.h + 8) && near(U.foot.less.left, lines[0].left - 8), 'Show less under them reaches 4px over and under its words and starts 8px before the lines', { less: U.foot.less, open: U.foot.open, lines: lines[0] });
       check(near(U.foot.open.top, U.foot.less.bottom - 4 + 8), 'in a box 160px wide Open in editor is on the next line, 8px under Show less\'s words', { less: U.foot.less, open: U.foot.open });
-      check(!!U.foot.lessCaret && /M4 10l4-4 4 4/.test(U.foot.lessCaret.mask) && U.foot.lessCaret.w === '12px', 'Show less\'s caret points up', U.foot.lessCaret);
+      check(!!U.foot.lessCaret && /M4 10l4-4 4 4/.test(U.foot.lessCaret.mask) && len(U.foot.lessCaret.w, 12), 'Show less\'s caret points up', U.foot.lessCaret);
     }
     await width('rows', 0);
 
