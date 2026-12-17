@@ -2101,7 +2101,7 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot > .cl-link {
   border-radius: 4px;
 }
 body.vscode-dark:not([data-agent="Codex"]) .cl-dialog-box .cl-link {
-  color: oklab(from rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift, transparent)) r g b / calc(alpha * 2)) max(l, .76) a b / 1);
+  color: oklab(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift, transparent)) max(l, .76) a b / 1);
 }
 /* What a change did, as the panel's new look says it: in a box of the success mark, 80% at its edge and 10% under its
    words, corners of 8px, the ticked circle before the words in the reading ink on lines 1.45 high; the edge whole and
@@ -2148,7 +2148,7 @@ body:not([data-agent="Codex"]) .cl-mcp-box {
   --cl-example: 100%;
 }
 body.vscode-dark:not([data-agent="Codex"]) .cl-mcp-box {
-  --cl-field-fill: rgb(from var(--cc-scrim) r g b / .19);
+  --cl-field-fill: oklch(from var(--cc-scrim) l c h / .19);
   --cl-example: 90%;
 }
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-field {
@@ -2539,7 +2539,7 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-search-box > .cl-
   line-height: 1.4;
 }
 body.vscode-dark:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-search-box > .cl-search {
-  background: rgb(from var(--cc-scrim) r g b / .19);
+  background: oklch(from var(--cc-scrim) l c h / .19);
 }
 body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-section {
   padding-bottom: 0;

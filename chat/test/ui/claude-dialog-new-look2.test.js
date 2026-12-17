@@ -59,7 +59,7 @@ test('the form\'s boxes are 26px high with 3px over and under on lines 1.4 high,
   assert.deepEqual([box['min-height'], box.padding, box['line-height'], box.background, box.color],
     ['26px', '3px 8px', '1.4', 'var(--cl-field-fill)', 'var(--at-ink-strong)']);
   assert.equal(rule(`${SCOPE}.cl-mcp-box`)['--cl-field-fill'], 'transparent');
-  assert.equal(rule(`${DARK}.cl-mcp-box`)['--cl-field-fill'], 'rgb(from var(--cc-scrim) r g b / .19)');
+  assert.equal(rule(`${DARK}.cl-mcp-box`)['--cl-field-fill'], 'oklch(from var(--cc-scrim) l c h / .19)');
   assert.equal(rule(`${SCOPE}.cl-mcp-box .cl-hook-input`)['font-family'], 'var(--mono)', 'what is typed in the editor\'s font');
   const multi = rule(`${SCOPE}.cl-mcp-box .cl-hook-input.multi`);
   assert.deepEqual([multi['padding-block'], multi['min-height']], ['6px', 'calc(3lh + 14px)'], 'three lines high: 68.6px at 13px');
@@ -91,7 +91,7 @@ test('the form\'s button sits 16px under the fields on lines 1.4 high, Learn mor
   const room = rule(`${SCOPE}.cl-mcp-box > .cl-dialog-content`);
   assert.deepEqual([room['padding-bottom'], room['margin-bottom']], ['4px', '-4px'], 'the link\'s padding does not make a dialog that fits scroll');
   assert.equal(rule(`${DARK}.cl-dialog-box .cl-link`).color,
-    'oklab(from rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift, transparent)) r g b / calc(alpha * 2)) max(l, .76) a b / 1)');
+    'oklab(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift, transparent)) max(l, .76) a b / 1)');
 });
 
 test('the back button reaches 10px past the title bar\'s edge and 2px over and under it, with the panel\'s chevron', () => {
@@ -178,7 +178,7 @@ test('Plugins: tabs 29px high and 16px apart, the search 26px high 12px under th
   assert.equal(rule(`${B} .cl-search-box`)['margin-bottom'], '12px');
   const search = rule(`${B} .cl-search-box > .cl-search`);
   assert.deepEqual([search['min-height'], search['padding-block'], search['line-height']], ['26px', '3px', '1.4']);
-  assert.equal(rule(`${DARK}.cl-cover > .cl-plugins-box .cl-search-box > .cl-search`).background, 'rgb(from var(--cc-scrim) r g b / .19)');
+  assert.equal(rule(`${DARK}.cl-cover > .cl-plugins-box .cl-search-box > .cl-search`).background, 'oklch(from var(--cc-scrim) l c h / .19)');
   const sec = rule(`${B} .cl-section`);
   assert.deepEqual([sec['padding-bottom'], sec['border-bottom']], ['0', 'none']);
   const install = rule(`${B} .cl-plugin-side > .cl-action`);
