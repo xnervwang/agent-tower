@@ -76,9 +76,13 @@ test('the panel names its conversation to the page, quotes words into it, and re
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-menu-'));
     const file = path.join(dir, 'a.txt');
     fs.writeFileSync(file, 'a');
-    await cp.revealFile(file);
+    assert.equal(await cp.revealFile(file), true);
     assert.deepEqual(ran.filter(([c]) => c === 'revealInExplorer').map(([, u]) => u.fsPath), [file]);
-    await assert.rejects(cp.revealFile(path.join(dir, 'gone.txt')), /is not there any more/);
+    /* A file that is gone, as the Claude Code panel says it: a warning naming it, the Explorer left as it was. */
+    assert.equal(await cp.revealFile(path.join(dir, 'gone.txt')), false);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(vscode.rec.warnings.map(([m]) => m), ['Couldn’t find gone.txt. It may have been moved or deleted.']);
+    assert.deepEqual(ran.filter(([c]) => c === 'revealInExplorer').map(([, u]) => u.fsPath), [file], 'the Explorer is not asked to show it');
     fs.rmSync(dir, { recursive: true, force: true });
   } finally { panel.dispose(); }
 });

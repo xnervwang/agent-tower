@@ -2360,11 +2360,16 @@ ${files.scripts}
       .then((results) => this.post({ type: 'paths', results }));
   }
 
-  /* Reveal in Explorer View from the page's right-click menu on a link to a file. */
+  /* Reveal in Explorer View from the page's right-click menu on a link to a file; whether the Explorer shows it. A file
+     not there is said so as the Claude Code panel says it when it reveals one (claude-missing-file.js). */
   async revealFile(ref) {
     const file = fileRef(ref) ? await this.resolveFile(fileRef(ref), true) : '';
-    if (!file) throw new Error(`${ref || 'That file'} is not there any more.`);
+    if (!file) {
+      Promise.resolve(noticeTime.warning(this.vscode, missingFile.notFoundWords(ref || ''))).catch(() => {});
+      return false;
+    }
     await this.vscode.commands.executeCommand('revealInExplorer', this.vscode.Uri.file(file));
+    return true;
   }
 
   /* Quote Reply Text from the page's right-click menu: the words go into the message box as a quote. */
