@@ -323,9 +323,11 @@ async function run(t) {
       check(!!x.line && x.line.style === 'none', `(${id}, side bar) no line parts the command from what it printed`, x.line);
     };
     /* The code block's copy button of page `p` at rest, with the pointer on the block, on the button and pressed. At rest
-       neither the pointer nor the focus is in the block: the focus a press leaves there draws it as the pointer does. */
+       neither the pointer nor the focus is in the block: the focus a press leaves there draws it as the pointer does.
+       The pointer goes to the middle of the reply's last paragraph even where the reply's time line, floated at the
+       start of its first line, lies over it in the narrow side bar: either is out of the block. */
     const copyStates = async (p, where, pictured) => {
-      const neutral = () => p.locator('#log .msg.reply .md p').last().hover();
+      const neutral = () => p.locator('#log .msg.reply .md p').last().hover({ force: true });
       const quiet = (x, how) => !!x && x.fill.color === 'rgba(0, 0, 0, 0)' && x.fill.image === 'none' && x.edge === 'rgba(0, 0, 0, 0)' && x.radius === '4px' && x.opacity === '1' && x.ink === x.want.quiet && how;
       await neutral();
       await p.evaluate(() => { if (document.activeElement && document.activeElement.closest('.code')) document.activeElement.blur(); });
