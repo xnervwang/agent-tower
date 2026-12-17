@@ -1207,7 +1207,7 @@ function start(context, log, gate, channel, core) {
     const twin = [...chats].find((c) => c !== chat && !c.disposed && c.conversation === conv);
     /* The events that came between the conversation's history and this page, which keepLate() kept for the first one. */
     const late = typeof conv.takeLate === 'function' ? conv.takeLate() : [];
-    if (twin) chat.adopt(twin.state, twin.events);
+    if (twin) chat.adopt(twin.state, twin.events, twin.olderHeld);
     else chat.replay([...((conv.saved && conv.saved.events) || []), ...late], conv.model || infoOf(conv.modelName));
     /* Shows the model a turn runs on (turnStart.modelId) and, after the model's first call, the context window
        OpenCode has learned for it. */
