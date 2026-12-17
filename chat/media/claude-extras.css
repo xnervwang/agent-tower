@@ -1840,6 +1840,21 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add:h
 body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-foot > .cl-link, .cl-dialog-head-slot > .cl-hook-add, .cl-text-btn.cl-mcp-tools-toggle) {
   text-decoration: underline;
 }
+/* In a view under 340px wide the title stays on one line and Add server shows its plus alone, its words kept for a
+   screen reader, as the panel's narrow dialog has them. */
+@media (max-width: 339.98px) {
+  body:not([data-agent="Codex"]) .cl-mcp-box > .cl-dialog-head > .cl-dialog-title {
+    white-space: nowrap;
+  }
+  body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add > .cl-hook-add-words {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    width: 1px;
+    height: 1px;
+  }
+}
 /* The list of servers as the panel's new look draws it: each scope's heading in the chat's size at 600 in the strong
    ink, the names under it from the same edge in the strong ink, a server's state at the row's end in the quiet ink a
    step smaller after a mark of it, then a "›"; no fill under the pointer; a hairline 12px over Learn more on every

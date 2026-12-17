@@ -179,3 +179,10 @@ test('Customize\'s five dialogs share the secondary size, the title bar buttons 
   assert.equal(rule(EX, `${SCOPE}.cl-cover > .cl-sandbox-box .cl-options`)['margin-left'], '-8px');
   assert.equal(rule(EX, `${SCOPE}.cl-cover > .cl-sandbox-box .cl-option-label`)['font-weight'], '500');
 });
+
+test('in a view under 340px MCP servers keeps its title on one line and Add server shows its plus alone', () => {
+  const words = rule(EX, `${SCOPE}.cl-mcp-box .cl-dialog-head-slot > .cl-hook-add > .cl-hook-add-words`, '@media (max-width: 339.98px)');
+  assert.deepEqual([words.position, words['clip-path'], words.width], ['absolute', 'inset(50%)', '1px'], 'its words for a screen reader alone');
+  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box > .cl-dialog-head > .cl-dialog-title`, '@media (max-width: 339.98px)')['white-space'], 'nowrap');
+  assert.match(read('claude-extras.js'), /b\.append\(icon\('add'\), el\('span', 'cl-hook-add-words', 'Add server'\)\);/);
+});
