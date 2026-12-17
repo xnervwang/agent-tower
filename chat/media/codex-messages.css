@@ -669,3 +669,38 @@ body[data-agent="Codex"] .msg.user .cx-plugin-mention:focus-visible {
 body[data-agent="Codex"] .msg.user .cx-reply-q {
   color: var(--vscode-descriptionForeground, var(--muted));
 }
+
+/* A reply's table as Codex's own page lays one out (its Markdown's table wrapper and table): at least as wide as the
+   reply, a wider one scrolling in its box (chat.js wrapTables); no edge, corners or fill round it; a stronger line
+   under the head and a light one between rows; the head in the table's own size; each cell's room after its words
+   only (six quarters of the text's size), a row's room above and below two and a half quarters, the head's two, and
+   under the last row as much as after a cell. */
+body[data-agent="Codex"] .md .md-table > .table-scroll > table {
+  display: table;
+  width: fit-content;
+  min-width: 100%;
+  max-width: none;
+  overflow: visible;
+  border: none;
+  border-radius: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: none;
+}
+body[data-agent="Codex"] .md .md-table > .table-scroll :is(th, td) {
+  padding: 0.625em 1.5em 0.625em 0;
+  border: none;
+  vertical-align: top;
+}
+body[data-agent="Codex"] .md .md-table > .table-scroll th {
+  padding-block: 0.5em;
+  border-bottom: 1px solid var(--at-hairline-strong);
+  font-size: inherit;
+  line-height: 1;
+}
+body[data-agent="Codex"] .md .md-table > .table-scroll tr:not(:last-child) > td {
+  border-bottom: 1px solid var(--at-box-border);
+}
+body[data-agent="Codex"] .md .md-table > .table-scroll tbody > tr:last-child > td {
+  padding-bottom: 1.5em;
+}

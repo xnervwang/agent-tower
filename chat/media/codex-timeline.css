@@ -493,6 +493,11 @@ body.cx-tl #log .permission.cx-perm-done > :not(.cx-perm-row):not(.cx-perm-qa) {
 body.cx-tl .question.cx-settings > :not(.cx-settings-card) {
   display: none !important;
 }
+/* While it waits it is in the message box's place (codex-timeline.js paintSettings), as Codex's page has it: the box
+   out of the page meanwhile, its words, files and caret kept for when the card is answered. */
+body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer {
+  display: none;
+}
 .cx-settings-card {
   display: flex;
   flex-direction: column;
