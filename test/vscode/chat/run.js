@@ -5168,6 +5168,11 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* A Claude Code plan call's row whose title does not fit on one line: on a narrow log the title runs on after
+       "Claude's plan" and wraps to the row's start, its "Stayed in plan mode" at the row's right end; on a wide log the
+       ended row keeps its title beside the name, in a dark and a light theme, on the stand-in claude program
+       (lib/claude-plan-row-wrap.js). */
+    if (!real && step('claude-plan-row-wrap')) await require('./lib/claude-plan-row-wrap').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
