@@ -99,12 +99,24 @@
     .filter((c) => c && typeof c.label === 'string' && c.label && num(c.tokens));
   /* The swatch of each category of the head's account, by its name: one of eight colours in the agent's order for those
      in use (chat.css .sw-0 to .sw-5, context-usage.css .sw-6 and .sw-7), 'sw-buffer' for the buffer and '' for free
-     space. The box over the ring and the dialog colour them alike. */
+     space. The box over the ring and the dialog colour them alike. With it, the colour the panel's new look gives the
+     category: by the id Claude Code gives it (context-usage.css .cu-c-<name>, BY_ID), else by its place in the table,
+     one of the eight chart colours (.cu-chart-1 to .cu-chart-8); a Codex page keeps the first. */
   const COLOURS = 8;
+  const BY_ID = Object.freeze({ system_prompt: 'prompt', system_tools: 'tools', mcp_tools: 'servers', mcp_instructions: 'server-text',
+    custom_agents: 'agents', memory_files: 'memory', skills: 'skills', messages: 'messages', autocompact_buffer: 'buffer', compact_buffer: 'buffer' });
   function swatches(h) {
     const out = new Map();
     let i = 0;
-    for (const c of categoriesOf(h)) out.set(c.label, c.free === true ? '' : BUFFER.test(c.label) ? 'sw-buffer' : `sw-${i++ % COLOURS}`);
+    const cats = categoriesOf(h);
+    /* The table lists the buffer last (usageView). */
+    const table = cats.filter((c) => !BUFFER.test(c.label)).concat(cats.filter((c) => BUFFER.test(c.label)));
+    for (const c of cats) {
+      if (c.free === true) { out.set(c.label, ''); continue; }
+      const buffer = BUFFER.test(c.label);
+      const own = Object.prototype.hasOwnProperty.call(BY_ID, c.id) ? BY_ID[c.id] : buffer ? 'buffer' : '';
+      out.set(c.label, `${buffer ? 'sw-buffer' : `sw-${i++ % COLOURS}`} ${own ? `cu-c-${own}` : `cu-chart-${(table.indexOf(c) % COLOURS) + 1}`}`);
+    }
     return out;
   }
   /* Memory files and custom agents shown before "Show N more", as the panel's new look shows them. */

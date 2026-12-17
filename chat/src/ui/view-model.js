@@ -512,7 +512,8 @@ function contextDetailOf(ev) {
   const n = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? Math.round(v) : 0);
   const categories = (Array.isArray(ev.categories) ? ev.categories : [])
     .filter((c) => c && typeof c.label === 'string' && c.label.trim() && n(c.tokens)).slice(0, CONTEXT_ROWS)
-    .map((c) => ({ label: oneLine(c.label, 80), tokens: n(c.tokens), ...(c.free === true ? { free: true } : {}) }));
+    .map((c) => ({ label: oneLine(c.label, 80), tokens: n(c.tokens), ...(typeof c.id === 'string' && /^[a-z0-9_]{1,40}$/.test(c.id) ? { id: c.id } : {}),
+      ...(c.free === true ? { free: true } : {}) }));
   const memoryFiles = (Array.isArray(ev.memoryFiles) ? ev.memoryFiles : [])
     .filter((f) => f && typeof f.path === 'string' && f.path && n(f.tokens)).slice(0, CONTEXT_ROWS)
     .map((f) => ({ path: f.path, tokens: n(f.tokens) }));

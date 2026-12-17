@@ -1,0 +1,54 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* On a Claude Code or OpenCode page the categories take the colours of the panel's new look: one Claude Code names
+   (context-usage.js swatches, .cu-c-<name>) a colour of Claude's orange turned round the hue, at a lightness of .62, .72
+   or .83 in a dark and a dark high contrast theme and .44, .56 or .65 in a light and a light high contrast one; the
+   buffer kept for compacting the quiet ink, in a high contrast theme the text colour 55% into the page; a category it
+   does not name one of the panel's eight chart colours by its place in the table (.cu-chart-1 to .cu-chart-8); free
+   space the stronger hairline the bar lies on. The box over the ring colours them alike. After chat.css and
+   context-usage.css, whose colours of the categories it replaces there; a Codex page keeps those. */
+body:not([data-agent="Codex"]) {
+  --cu-deep: .62;
+  --cu-mid: .72;
+  --cu-pale: .83;
+  --cu-orange: #d97757;
+  --context-messages: oklch(from var(--cu-orange) var(--cu-mid) .12 calc(h + 210));
+  --context-prompt: oklch(from var(--cu-orange) var(--cu-pale) .12 calc(h + 50));
+  --context-tools: oklch(from var(--cu-orange) var(--cu-deep) .15 calc(h + 260));
+  --context-servers: oklch(from var(--cu-orange) var(--cu-deep) .1 calc(h + 150));
+  --context-server-text: oklch(from var(--cu-orange) var(--cu-pale) .08 calc(h + 135));
+  --context-agents: oklch(from var(--cu-orange) var(--cu-deep) .07 calc(h + 25));
+  --context-memory: oklch(from var(--cu-orange) var(--cu-mid) .14 calc(h + 95));
+  --context-skills: oklch(from var(--cu-orange) var(--cu-mid) .15 calc(h + 315));
+  --context-buffer: var(--cc-quiet);
+}
+body:is(.vscode-light, .vscode-high-contrast-light):not([data-agent="Codex"]) {
+  --cu-deep: .44;
+  --cu-mid: .56;
+  --cu-pale: .65;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) {
+  --context-buffer: color-mix(in srgb, var(--cc-primary) 55%, var(--at-bg));
+}
+body:not([data-agent="Codex"]) .cu-c-prompt { background: var(--context-prompt); }
+body:not([data-agent="Codex"]) .cu-c-tools { background: var(--context-tools); }
+body:not([data-agent="Codex"]) .cu-c-servers { background: var(--context-servers); }
+body:not([data-agent="Codex"]) .cu-c-server-text { background: var(--context-server-text); }
+body:not([data-agent="Codex"]) .cu-c-agents { background: var(--context-agents); }
+body:not([data-agent="Codex"]) .cu-c-memory { background: var(--context-memory); }
+body:not([data-agent="Codex"]) .cu-c-skills { background: var(--context-skills); }
+body:not([data-agent="Codex"]) .cu-c-messages { background: var(--context-messages); }
+body:not([data-agent="Codex"]) .cu-c-buffer { background: var(--context-buffer); }
+body:not([data-agent="Codex"]) .cu-chart-1 { background: rgb(from var(--vscode-charts-orange, #f97316) r g b / 1); }
+body:not([data-agent="Codex"]) .cu-chart-2 { background: var(--vscode-charts-blue, #3b82f6); }
+body:not([data-agent="Codex"]) .cu-chart-3 { background: var(--vscode-charts-green, #22c55e); }
+body:not([data-agent="Codex"]) .cu-chart-4 { background: var(--vscode-charts-yellow, #eab308); }
+body:not([data-agent="Codex"]) .cu-chart-5 { background: var(--vscode-charts-purple, #a855f7); }
+body:not([data-agent="Codex"]) .cu-chart-6 { background: var(--vscode-charts-red, #ef4444); }
+body:not([data-agent="Codex"]) .cu-chart-7 { background: var(--vscode-terminal-ansiCyan); }
+body:not([data-agent="Codex"]) .cu-chart-8 { background: var(--vscode-charts-foreground, #888); }
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"]) {
+  background: var(--at-hairline-strong);
+}

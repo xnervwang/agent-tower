@@ -97,6 +97,9 @@ const STYLES = Object.freeze([
   ['media', 'mermaid-view.css'],
   ['media', 'agent-map-detail.css'],
   ['media', 'context-usage.css'],
+  /* The colours of the context's categories on a Claude Code or OpenCode page, after chat.css and context-usage.css,
+     whose colours for them it replaces. */
+  ['media', 'claude-context-hues.css'],
   ['media', 'claude-card-diff.css'],
   /* The colours of a change's marks and of a call's counts on a Claude Code or OpenCode page, after chat.css and
      claude-card-diff.css, whose rules for them it replaces. */
@@ -325,6 +328,10 @@ const STYLES = Object.freeze([
   /* The header of a Claude Code or OpenCode conversation in the sidebar, after claude-page-head.css, whose header it
      changes there. */
   ['media', 'claude-side-head.css'],
+  /* The / and @ lists' and the model menu's height in the view, the @ list's rows by its bar, Status's columns and a
+     dialog's add button and link on a Claude Code or OpenCode page, after chat.css, claude-extras.css, claude-look.css
+     and claude-file-rows.css, whose rules for them it replaces. */
+  ['media', 'claude-popup-fit.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],

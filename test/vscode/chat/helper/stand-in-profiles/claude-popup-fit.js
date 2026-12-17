@@ -1,0 +1,37 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-popup-fit.js:
+   get_context_usage gives a category of each kind Claude Code names by its id (CATEGORIES), and one it gives no id the
+   panel knows ("Plugins"), with the space kept for compacting and free space; get_status gives two sections, the
+   second with "Organization policy", whose first word is wider than 40% of a narrow Status dialog. */
+const WINDOW = 400000;
+const CATEGORIES = Object.freeze([
+  ['system_prompt', 'System prompt', 2400], ['system_tools', 'System tools', 9600], ['mcp_tools', 'MCP tools', 300],
+  ['mcp_instructions', 'MCP server instructions', 200], ['custom_agents', 'Custom agents', 150], ['memory_files', 'Memory files', 900],
+  ['skills', 'Skills', 2800], ['messages', 'Messages', 4900], ['plugins_extra', 'Plugins', 500],
+]);
+const USED = CATEGORIES.reduce((n, c) => n + c[2], 0);
+const BUFFER = 33000;
+
+const STATUS = Object.freeze({ sections: [
+  { title: 'Session', rows: [{ label: 'Version', value: '9.9.9' }, { label: 'Session name', value: 'Stand-in popup fit' }, { label: 'API provider', value: 'Amazon Bedrock' }] },
+  { title: 'Environment', rows: [{ label: 'Model', value: 'stand-in-model' }, { label: 'Setting sources', value: 'User settings' },
+    { label: 'Organization policy', value: "not fetched: this session doesn't connect to the Anthropic API directly" }] },
+] });
+
+function control(request) {
+  if (request.subtype === 'get_status') return STATUS;
+  if (request.subtype !== 'get_context_usage') return undefined;
+  return {
+    categories: [...CATEGORIES.map(([id, name, tokens]) => ({ id, name, tokens, kind: 'used' })),
+      { id: 'autocompact_buffer', name: 'Autocompact buffer', tokens: BUFFER, kind: 'buffer' },
+      { id: 'free_space', name: 'Free space', tokens: WINDOW - USED - BUFFER, kind: 'free' }],
+    totalTokens: USED, maxTokens: WINDOW, rawMaxTokens: WINDOW, percentage: Math.round((USED / WINDOW) * 100),
+    autoCompactThreshold: WINDOW - BUFFER, isAutoCompactEnabled: true, model: 'claude-stand-in-1', memoryFiles: [], agents: [],
+  };
+}
+
+module.exports = { control, CATEGORIES, STATUS, WINDOW };

@@ -472,7 +472,7 @@ function contextEventOf(u) {
     type: 'context', used: u.totalTokens, window: u.maxTokens, ...(typeof u.modelWindow === 'number' ? { modelWindow: u.modelWindow } : {}),
     autoCompactAt: u.autoCompactAt, ...(typeof u.model === 'string' && u.model.trim() ? { model: u.model.trim() } : {}),
     categories: list(u.categories).filter((c) => c && c.kind !== 'deferred' && c.kind !== 'part')
-      .map((c) => ({ label: String(c.name || ''), tokens: c.tokens, ...(c.kind === 'free' ? { free: true } : {}) })),
+      .map((c) => ({ label: String(c.name || ''), tokens: c.tokens, ...(typeof c.id === 'string' && c.id ? { id: c.id } : {}), ...(c.kind === 'free' ? { free: true } : {}) })),
     parts: list(u.categories).filter((c) => c && c.kind === 'part').map((c) => ({ label: String(c.name || ''), tokens: c.tokens, count: c.count, since: c.since })),
     memoryFiles: list(u.memoryFiles).filter((f) => f && typeof f.path === 'string').map((f) => ({ path: f.path, tokens: f.tokens })),
     agents: list(u.agents).filter((a) => a && typeof a.name === 'string').map((a) => ({ name: a.name, tokens: a.tokens })),
