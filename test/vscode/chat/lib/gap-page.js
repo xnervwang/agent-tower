@@ -489,6 +489,32 @@ async function run(t) {
   const pinClosed = await until(async () => { const p = await pinOf(); return !p.open ? p : null; }, 3000) || await pinOf();
   check(!pinClosed.open && Math.abs(pinClosed.height - 2 * pinClosed.line) <= 1, 'and again it closes it to two', pinClosed);
 
+  // G7d. Folded, a message hides its runs of blank lines, which count among its lines all the same, and one whose words
+  //      all show without them does not fade out; opened, they are back. A Codex page keeps them as typed. The setting
+  //      is 3 here, so that a message of five lines folds.
+  await setting('agentTower.chat.foldedMessageLines', 3);
+  const BLANKS = [real ? 'Reply with one short sentence. Do not use any tools.' : 'Demo: page-long', '', '', '', 'The last line, after three blank ones.'].join('\n');
+  check(await turn(BLANKS), 'a message with three blank lines in it is sent and answered');
+  const blanks = () => chat.evaluate(() => {
+    const u = [...document.querySelectorAll('#log .msg.user')].pop();
+    const c = u.querySelector('.fold-clip'), b = u.querySelector('.bubble'), cs = getComputedStyle(c);
+    const runs = [...b.querySelectorAll('[data-empty-lines]')];
+    return { agent: document.body.dataset.agent, folded: c.classList.contains('folded'), allShown: c.classList.contains('all-shown'),
+      more: !u.querySelector('.fold-more').hidden, less: !u.querySelector('.fold-less').hidden, runs: runs.length,
+      hidden: runs.filter((r) => getComputedStyle(r).display === 'none').length, line: parseFloat(getComputedStyle(b).lineHeight),
+      height: c.getBoundingClientRect().height, mask: cs.maskImage || cs.webkitMaskImage || '', lines: b.textContent.split('\n').length };
+  });
+  const bf = await blanks();
+  if (bf.agent === 'Codex') check(bf.runs === 0 && bf.lines === 5, 'a Codex page keeps the blank lines of your message as typed', bf);
+  else {
+    check(bf.runs === 1 && bf.hidden === 1 && bf.folded && bf.allShown && bf.more && /^(none)?$/.test(bf.mask) && bf.height < 2.6 * bf.line,
+      'a message of two lines with three blank lines between them folds, its blank lines hidden and its two lines whole with no fade, as the Claude Code panel folds one', bf);
+    await chat.locator('#log .msg.user').last().locator('.fold-more').click();
+    const bo = await until(async () => { const x = await blanks(); return !x.folded ? x : null; }, 3000) || await blanks();
+    check(!bo.folded && bo.less && bo.hidden === 0 && bo.height >= 5 * bo.line - 1, 'Show more brings its blank lines back', bo);
+  }
+  await setting('agentTower.chat.foldedMessageLines', undefined);
+
   // G8. Focus view: Ctrl+Alt+F in the chat tab, and the button under the message box, show only your messages and the
   //     last reply of each turn.
   const focusOf = () => chat.evaluate(() => {
