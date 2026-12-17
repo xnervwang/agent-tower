@@ -442,6 +442,7 @@ const NEEDS = {
   'cx-rowtime': [],
   'cx-judge': [],
   'cx-elsewhere-idle': [],
+  'claude-bypass-refused': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

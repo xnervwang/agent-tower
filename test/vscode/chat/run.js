@@ -5243,6 +5243,10 @@ async function main() {
     if (!real && step('cx-judge')) await require('./lib/cx-judge').run({ page, call, check, shot, until, sleep, frameWith });
     /* A Codex conversation the terminal interface opens after Stop Background Conversations is marked open there (lib/cx-elsewhere-idle.js). */
     if (!real && step('cx-elsewhere-idle')) await require('./lib/cx-elsewhere-idle').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* Bypass permissions picked on a Claude Code page whose program started before the setting allowed it: the
+       program refuses, the mode stays, the conversation gets Claude Code's line and the program keeps running
+       (lib/claude-bypass-refused.js). */
+    if (!real && step('claude-bypass-refused')) await require('./lib/claude-bypass-refused').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
