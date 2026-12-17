@@ -74,11 +74,13 @@ function fillCount(state, change, open) {
   EF.paint(state, EF.counts({ counted, lines: false, freed: false, change }), open, DOC);
 }
 
-test("a row's count folds its change where the count shows and the change has lines; a write's lines only while its card frees it", () => {
+test("a row's count folds its change where the count shows and the change has lines; a write's lines while no request holds the row", () => {
   assert.equal(EF.counts({ counted: true, change: EDIT }), true, "an edit's count");
   assert.equal(EF.counts({ counted: true, change: NEW }), true, "a new file's");
   assert.equal(EF.counts({ lines: true, freed: true, change: NEW }), true, "a write's lines while its request waits with its card folded");
-  assert.equal(EF.counts({ lines: true, freed: false, change: NEW }), false, 'not while its card is open or no request waits');
+  assert.equal(EF.counts({ lines: true, freed: false, waiting: true, change: NEW }), false, 'not while its card is open');
+  /* A write that runs with no request waiting (claude-writing-fold.test.js). */
+  assert.equal(EF.counts({ lines: true, freed: false, waiting: false, change: NEW }), true, 'while no request waits');
   assert.equal(EF.counts({ counted: true, change: { kind: 'edit', added: 1, removed: 0, rows: [] } }), false, 'nor a count of a change with no lines to show');
   assert.equal(EF.counts({ counted: true, change: null }), false, 'nor a row with no change');
   assert.equal(EF.counts({ counted: false, lines: false, freed: true, change: EDIT }), false, 'nor words that are no count');
@@ -195,13 +197,14 @@ test("the row's arrow after a count or a write's lines, where it is drawn, is in
 });
 
 test('the page paints a count as that button each time it fills a call row, with what decides it known by then', () => {
-  const call = '        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, change })\n'
-    + "          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, change }), entry.open);";
+  const call = '        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })\n'
+    + "          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, waiting, change })\n"
+    + '          || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting }), entry.open);';
   const at = PAGE.indexOf(call);
   assert.ok(at > 0, 'how a call ended, or else its count');
   const block = PAGE.lastIndexOf("      case 'tool': {", at);
   assert.ok(block > 0 && PAGE.indexOf("case 'subagent':", block) > at, "in the call's part of fill");
-  for (const name of ['        const freed = ', '        const lines = ']) {
+  for (const name of ['        const freed = ', '        const lines = ', '        const waiting = ', '        const failedWord = ', '        const shut = ']) {
     const def = PAGE.indexOf(name, block);
     assert.ok(def > block && def < at, `${name.trim()} is set before, in the same part`);
   }

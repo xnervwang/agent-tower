@@ -53,7 +53,8 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold:focus-visible
 }
 
 /* A change's count, or a write's count of its lines, that folds the change is that button too (count-fold), as the
-   panel draws its count with the caret after it. Its words are underlined 2px under them: in no colour at rest, in 75%
+   panel draws its count with the caret after it, and so is Command while a command's request waits, which shows the
+   command. Its words are underlined 2px under them: in no colour at rest, in 75%
    of their ink while the keyboard holds the button and always in a high contrast theme; pointed at, its words, the
    underline and the caret are in the text's colour (the figures keep their own). The box that takes the pointer is the
    focus ring's, as for the pill, and that ring is the only one: the words have none of their own, which the browser
