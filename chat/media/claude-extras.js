@@ -2730,6 +2730,8 @@
           const add = () => {
             dialog.mcpForm = { name: '', transport: 'stdio', command: '', args: '', env: '', url: '', headers: '', scope: 'local', busy: false, problem: '', error: '' };
             mcpSay('');
+            /* The form opens with the focus in its Name box, as the panel's does. */
+            dialog.afterPaint = () => { const n = dialog && dialog.content.querySelector('#cl-hook-field-mcp-name'); if (n) n.focus(); };
             paintDialog();
           };
           /* In the title bar, with servers or none, as the panel has it. */
