@@ -435,6 +435,7 @@ const NEEDS = {
   'claude-box-foot': [],
   'claude-call-heads': [],
   'claude-call-outputs': [],
+  'claude-running-rows': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

@@ -45,11 +45,12 @@
      hidesId }, or null for any other result, any other call and a failed one. */
   function began(name, result, state) {
     if (!SHELLS.has(name) || state === 'error' || typeof result !== 'string') return null;
-    const at = NOTICES.findIndex((n) => result.startsWith(n));
+    const text = result.replace(/^(?:[ \t]*\n)+/, '');
+    const at = NOTICES.findIndex((n) => text.startsWith(n));
     if (at < 0) return null;
-    const lines = result.replace(/^(?:[ \t]*\n)+/, '').trimEnd().split('\n');
+    const lines = text.trimEnd().split('\n');
     if (lines.length > MOST_LINES) return null;
-    const taskId = (ID.exec(result.slice(0, ID_WITHIN)) || [])[1];
+    const taskId = (ID.exec(text.slice(0, ID_WITHIN)) || [])[1];
     if (!taskId) return null;
     const timed = TIMED_OUT.exec(lines[0]);
     return {

@@ -5213,6 +5213,10 @@ async function main() {
        one line, git status's advice left out of a folded output, on the stand-in claude program
        (lib/claude-call-outputs.js). */
     if (!real && step('claude-call-outputs')) await require('./lib/claude-call-outputs').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A background command's row with its Running pill and "Started in the background", a subagent's call row of one
+       line with what it is at and its icon, its title the row's button, and a background task's end left in the column,
+       in Dark 2026, Light 2026 and High Contrast, on the stand-in claude program (lib/claude-running-rows.js). */
+    if (!real && step('claude-running-rows')) await require('./lib/claude-running-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

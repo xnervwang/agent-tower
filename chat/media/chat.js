@@ -2857,6 +2857,9 @@
   const SCT = AGENT === 'Claude Code' && window.ClaudeSearchCount ? window.ClaudeSearchCount : null;
   /* A NotebookEdit's row named as the panel names it, its notebook and cell a link (claude-notebook-row.js). */
   const NBR = AGENT === 'Claude Code' && window.ClaudeNotebookRow ? window.ClaudeNotebookRow : null;
+  /* A background command's row and a subagent's call row as the Claude Code panel's new look draws them, on a Claude
+     Code page in the new look (claude-running-rows.js). */
+  const CLR = AGENT === 'Claude Code' && window.ClaudeRunningRows ? window.ClaudeRunningRows : null;
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
      its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
   const WF = AGENT !== 'Codex' && window.ClaudeWholeFile ? window.ClaudeWholeFile : null;
@@ -7980,6 +7983,9 @@
         } else if (entry.childC) {
           entry.childC.box.hidden = true;
         }
+        /* A background command's Running and a subagent's call row of one line, as the panel's new look draws them
+           (claude-running-rows.js); after the head's button is settled above, which the subagent's title then takes. */
+        if (CLR && NEW_LOOK) { CLR.paintBg(entry, item); paintAgentRow(entry, item); }
         /* A call that ends, fails or is stopped changes what its turn's line in Focus view says. */
         if (view.focus && prev && prev.state !== item.state) scheduleSide();
         /* A failed edit's or write's words go above its change (claude-edit-failure.js), before the line below may fold them. */
@@ -10893,6 +10899,20 @@
   function childWaits(childId) {
     return !!childId && [...nodes.values()].some((n) => n.item && (n.item.kind === 'permission' || n.item.kind === 'question') && !n.item.decision
       && n.item.subagent && n.item.subagent.childId === childId);
+  }
+  /* A subagent's call row on a Claude Code page (CLR.paintAgent): whether a request of its waits, whether the agent map
+     says it waits on work of its own, its start and end times, and its icon, which opens its details on the map while
+     the map lists it. Drawn again as the map changes (the agentMap message). */
+  function paintAgentRow(entry, item) {
+    const child = item && item.child;
+    const id = String((child && child.childId) || (item && item.toolId) || '');
+    const sub = child && agentMap && id ? listOf(agentMap.subagents).find((x) => x && String(x.id) === id) : null;
+    CLR.paintAgent(entry, item, {
+      waits: !!child && childWaits(child.childId),
+      parked: !!sub && sub.parked === true,
+      times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
+      show: sub ? () => { bgEl.open = true; showDetail(sub.key); } : null,
+    });
   }
   /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
      drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's
@@ -15640,6 +15660,8 @@
       const keys = new Set(entriesOf(agentMap).map((x) => x.key));
       for (const k of [...stopping]) if (!keys.has(k)) stopping.delete(k);
       drawMap();
+      /* A subagent's call row follows the map: its icon while the map lists it, Waiting while it waits on work of its own. */
+      if (CLR && NEW_LOOK) for (const n of nodes.values()) if (n.item && n.item.kind === 'tool' && n.item.child && n.head) paintAgentRow(n, n.item);
       /* A message of a `claude --bg` session goes by its name on the map once the map has the session (speakerOf). */
       const sids = listOf(agentMap && agentMap.sessions).map((x) => (x && x.sessionId) || '').join(' ');
       if (sids !== mapSids) { mapSids = sids; paintSenders(); }
