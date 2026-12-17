@@ -112,6 +112,7 @@ test("the report and its button take the Claude Code panel's look", () => {
   assert.match(box, /color: var\(--cc-ink-read, inherit\);/);
   assert.match(box, /line-height: 1\.5;/);
   assert.match(rule('body:not([data-agent="Codex"]) .map-report-body.as-written'), /white-space: pre-wrap;\s*word-break: break-word;/);
+  assert.match(rule('body:not([data-agent="Codex"]) .map-report-body.md'), /white-space: normal;/, 'formatted, its blocks laid out as a reply\'s');
   const view = rule('body:not([data-agent="Codex"]) .map-report-view');
   assert.match(view, /color: var\(--cc-quiet, var\(--vscode-descriptionForeground\)\);/);
   assert.match(view, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 0\.85\);/);
