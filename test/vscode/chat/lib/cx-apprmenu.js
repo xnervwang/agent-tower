@@ -92,7 +92,12 @@ async function run(t) {
       check(rows.every((r) => !r.descCut), `${want} wide: no description is cut short with an ellipsis`, rows.map((r) => [r.name, r.descCut, r.descLines]));
       check(rows.every((r) => clear(r.bg)) && m.focus === 'menu', `${want} wide: opened by a click no row is lit, the current one only checked, and the menu holds the focus`, { focus: m.focus, bg: rows.map((r) => r.bg) });
       if (want === 541) {
-        check(Math.abs(m.w - 408) <= 12 && rows.every((r) => Math.abs(r.h - 38) <= 1), `541 wide: the menu about 408 pixels wide with rows about 38 high, as Codex's 407.6 and 38`, { w: m.w, h: m.h, rows: rows.map((r) => r.h) });
+        const CW = require('./cx-apprmenu-width');
+        const words = await chat.evaluate(CW.readWords, CW.CODEX_WORDS);
+        const codexW = CW.codexMenuWidth(words, m.page);
+        console.log(`  note  approval menu 541 wide: ${m.w} wide, Codex's for its words in this window's font ${codexW}`);
+        check(CW.aboutCodexWidth(m.w, words, m.page) && rows.every((r) => Math.abs(r.h - 38) <= 1), `541 wide: the menu as wide as Codex's for its words in this window's font (407.6 in Linux's), within 12 pixels, with rows about 38 high`,
+          { w: m.w, h: m.h, codex: codexW, words, rows: rows.map((r) => r.h) });
         await shot('cx-apprmenu-541', { features: ['codex-approval-menu-look'], part: EDITOR,
           expect: 'The editor area split in two: on the left a new Codex conversation about 541 pixels wide, its approval mode menu open over the message box\'s row with no border and round corners. At its top a grey "How should Codex actions be approved?" and an underlined "Learn more"; under it three rows, none with a coloured band behind it: "Ask for approval" with a check at its right, "Approve for me", and "Full access" in a warm pale yellow, each name over a smaller grey line of description, the Full access one yellow too.' });
       } else {
