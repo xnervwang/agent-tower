@@ -692,8 +692,8 @@ body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx {
   padding: 0;
   width: 28px;
 }
-/* Goal is a single Clear goal button, as in Codex: its × (chat.js setGoalMode) is stretched over the whole chip with
-   the ×'s own codicon hidden, so that a click anywhere on it leaves goal mode. */
+/* Goal is a single Clear goal button, as in Codex: its clear control (chat.js setGoalMode) is stretched over the whole
+   chip with that control's own codicon hidden, so that a click anywhere on it leaves goal mode. */
 body.cx-chrome #tools > .goal-chip {
   flex: none;
   box-sizing: border-box;
@@ -797,11 +797,11 @@ body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-mark {
     min-width: 32px;
   }
 }
-/* When the row does not fit on one line in a box wider than the narrow one, over 400px (codex-chrome.js rowLayout
-   sets #tools data-cx-line), the information, Focus view and sound buttons move to a second line at its left end,
-   with the context ring (#ring) and then the agent map's pill ("1 timer") at its right end. The official panel does
-   the same with the line it adds under Codex's composer footer. The model's name is cut short only after Codex's own
-   buttons have given up their labels. */
+/* When the composer is wider than 400px and the row does not fit on one line (codex-chrome.js rowLayout sets #tools
+   data-cx-line), the information, Focus view and sound buttons move to a second line at its left end, with the context
+   ring (#ring) and then the agent map's pill ("1 timer") at its right end. The official panel does the same with the
+   line it adds under Codex's composer footer. The model's name is cut short only after Codex's own buttons have given
+   up their labels. */
 body.cx-chrome #tools[data-cx-line] {
   flex-wrap: wrap;
 }

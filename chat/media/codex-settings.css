@@ -116,9 +116,10 @@ h1 {
 .subtitle, .muted, .row-desc, .count, .for {
   color: var(--muted);
 }
-/* The right side of the head holds its buttons, the conversation these settings are for and the Codex channel, in at
-   most half the head's width. The conversation's name shrinks to fit their line (flex-basis 0, so it never wraps to a
-   line of its own), and the buttons wrap onto a second line when they do not fit in that half. */
+/* The right side of the section's head holds its buttons, the conversation these settings are for and the Codex
+   channel, in at most half the head's width. The conversation's name shrinks to fit the line they share (flex-basis 0,
+   so it never wraps to a line of its own), and the buttons wrap onto a second line when they do not fit in that
+   half. */
 .head-side {
   flex: none;
   display: flex;
@@ -438,8 +439,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 .primary:hover:not(:disabled) {
   background: var(--vscode-button-hoverBackground);
 }
-/* Add server, drawn as Codex's secondary button at its toolbar size: on the text colour at 5% (10% on hover), with no
-   border. */
+/* Add server, drawn as Codex's secondary button at its toolbar size: on a background of the text colour at 5% (10% on
+   hover), with no border. */
 .secondary.add {
   display: inline-flex;
   align-items: center;
@@ -720,8 +721,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   gap: 6px;
   padding: 12px 0;
 }
-/* When the field is too narrow for the input and the remove button side by side, the input shrinks so that the button
-   stays in view. */
+/* When a text field's row is too narrow for the input and its remove button side by side, the input shrinks so that the
+   button stays in view. */
 .text {
   box-sizing: border-box;
   width: 100%;

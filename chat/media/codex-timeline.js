@@ -2103,12 +2103,12 @@
        card) first, then an approval, then an MCP server's form (or the settings suggestion), the latest of each in the
        current turn, since the view model ends a turn's requests when the next turn starts. One this page has answered
        stays until the view model records the answer. The others are kept out of the page until their turn: an approval
-       is hidden, with its call's row in the log; a question is hidden, with its Question row in the log; a form keeps
-       its line in the log (cx-form-queued). chat.js leaves a form's card in the log, so this page moves the one shown
-       into the dock itself, under Work locally and right over the box, which codex-timeline.css hides except for its
-       line of buttons. The form's place in the log is kept (cxSlot) for its line, and the card goes back there once it
-       no longer waits (undockSettings). Cards this page docks get the same docked mark as chat.js's own, so that
-       redrawing the log takes them out of the dock. */
+       is hidden while its call's row stays in the log; a question is hidden while its Question row stays in the log; a
+       form keeps its line in the log (cx-form-queued). chat.js leaves a form's card in the log, so this page moves the
+       one shown into the dock itself, under Work locally and right over the box, which codex-timeline.css hides except
+       for its line of buttons. The form's place in the log is kept (cxSlot) for its line, and the card goes back there
+       once it no longer waits (undockSettings). Cards this page docks get the same docked mark as chat.js's own, so
+       that redrawing the log takes them out of the dock. */
     const dockables = new Set();
     /* Approvals and Codex's own questions that are waiting (paintRequest), kept for settleForms. */
     const asking = new Set();

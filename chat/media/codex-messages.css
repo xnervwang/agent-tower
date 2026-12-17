@@ -186,8 +186,8 @@ body[data-agent="Codex"] #attachments .cx-res-remove {
   top: 5px;
   right: 5px;
 }
-/* The remove icon on these cards and on a long paste's card is Codex's 12px cross (codex-messages.js REMOVE_SVG), in
-   the colour of the editor's drop-downs on a disc in the colour of descriptions. */
+/* The remove icon on the file range cards and on a long paste's card (below) is Codex's 12px cross (codex-messages.js
+   REMOVE_SVG), in the colour of the editor's drop-downs on a disc in the colour of descriptions. */
 body[data-agent="Codex"] #attachments .cx-res-remove svg,
 body[data-agent="Codex"] #attachments .att-paste .att-remove svg {
   display: block;
@@ -195,7 +195,7 @@ body[data-agent="Codex"] #attachments .att-paste .att-remove svg {
   height: 12px;
 }
 /* A file range's card (above) opens its lines on a click. Its hover shade is Codex's: the list's hover colour at 30%
-   over its fill, as on a long paste's card. */
+   over the card's fill, as on a long paste's card. */
 body[data-agent="Codex"] #attachments .att-card.cx-res:hover {
   background: linear-gradient(color-mix(in oklab, var(--vscode-list-hoverBackground) 30%, transparent), color-mix(in oklab, var(--vscode-list-hoverBackground) 30%, transparent)),
     color-mix(in oklab, var(--vscode-foreground) 6%, transparent);
@@ -340,8 +340,8 @@ body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon {
   color: var(--vscode-descriptionForeground, var(--muted));
   background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 92%, #000);
 }
-/* Codex's pasted-text mark, two lines inside four rounded corners, replaces the card's codicon; the mark's 20px frame
-   is drawn at 24px. */
+/* Codex's pasted-text mark, two lines inside four rounded corners, replaces the card's codicon; its 20px viewBox is
+   drawn at 24px. */
 body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon-note::before {
   content: '';
   display: block;

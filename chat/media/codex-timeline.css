@@ -540,8 +540,8 @@ body.cx-tl #dock > .question.cx-settings.docked {
 }
 /* While an MCP server's form waits, including Codex's settings suggestion, it takes the message box's place
    (codex-timeline.js settleForms). The box is hidden meanwhile and keeps its text, files and caret for when the card is
-   answered; only its line of information and sound buttons and the context ring with the share of the context window in
-   use stays under the card, at the card's left edge, as Codex's page keeps it. */
+   answered; only the box's line of information and sound buttons and the context ring with the share of the context
+   window in use stays under the card, at the card's left edge, as Codex's page keeps it. */
 body.cx-tl #dock:has(> .question.cx-form.cx-asking:not([hidden])) > #composer,
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer {
   --box-raised: transparent;
@@ -609,7 +609,7 @@ body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #compose
   font-size: 12px;
   color: var(--muted);
 }
-/* The settings card's × is Codex's: a round 22px button with a 16px cross, on the list's hover colour under the
+/* The settings card's × is Codex's: a round 22px button with a 16px cross, on the theme's list hover colour under the
    pointer. */
 .cx-settings-head > .cx-q-close {
   display: inline-flex;
@@ -820,7 +820,7 @@ body .question.cx-form:not(.settled) .perm-title .perm-label {
 .question.cx-form .perm-actions > [hidden] {
   display: none;
 }
-/* On a Codex page an open request's title hides the tool name when the question has none. The card, its title and its
+/* On a Codex page an open request's title hides the tool name when the request has none. The card, its title and its
    fold button are drawn as on the other agents' pages (claude-look.css, the request card). */
 body[data-agent="Codex"] .permission:not(.settled) .perm-title > .tool-name:empty {
   display: none;
@@ -1690,7 +1690,7 @@ body.cx-tl #log .changes-card .cx-changes-head:hover .cx-changes-hover,
 body.cx-tl #log .changes-card .cx-changes-head:focus-within .cx-changes-hover {
   display: inline-flex;
 }
-/* The card as Codex's page draws it, in every theme including high contrast: on the input boxes' colour at half
+/* The change card as Codex's page draws it, in every theme including high contrast: on the input boxes' colour at half
    strength, which is a step lighter than the page in a dark theme, and as wide as the column Codex's page lays its
    replies in, 10px past the reply's right edge. Where the card is narrow, the title and the line counts give up their
    room first, cut with an ellipsis, and are gone before Undo and View changes shrink at all. */
@@ -2250,8 +2250,8 @@ body.cx-tl #log .tool.tl.other.cx-recourse::after {
 .cx-recourse-choice[aria-disabled="true"]:hover {
   color: inherit;
 }
-/* Codex's arrow curving round to the right leads each of a blocked turn's suggestions and moves 2px to the right on
-   hover. */
+/* Codex's arrow curving round to the right leads each of a blocked turn's suggestions and moves 2px to the right when
+   the suggestion is hovered. */
 .cx-recourse-arrow {
   display: inline-flex;
   align-items: center;
