@@ -5259,6 +5259,10 @@ async function main() {
        Support, and the Slash commands dialog /skills opens with the skills first, in a dark and a light theme, on the
        stand-in claude program (lib/claude-menu-rows.js). */
     if (!real && step('claude-menu-rows')) await require('./lib/claude-menu-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The list of the files a Claude Code Glob or Grep found, which its count at the row's right folds under the row, as
+       the Claude Code panel's new look draws it, in Dark 2026 and Light 2026, on the stand-in claude program
+       (lib/claude-search-list.js). */
+    if (!real && step('claude-search-list')) await require('./lib/claude-search-list').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
