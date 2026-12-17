@@ -128,12 +128,13 @@ async function run(t) {
       if (!check(!!r, `${name}: the cancelled questions leave a declined row in the log`, r)) continue;
       await t.page.mouse.move(2, 2);
       const p = r.pill;
-      check(!!p && p.text === 'Declined' && p.weight === '500' && near(p.radius, p.height / 2, 1) && p.top >= r.title.top - 0.5 && p.bottom <= r.title.bottom + 0.5 && near(p.right, r.title.right, 20),
-        `${name}: "Declined" at the right end of the title's line, a pill of round ends in a weight of 500`, { pill: p, title: r.title });
+      check(!!p && p.text === 'Declined' && p.weight === '500' && p.radius >= p.height / 2 - 0.5 && p.top >= r.title.top - 0.5 && p.bottom <= r.title.bottom + 0.5 && near(p.right, r.title.right, 20),
+        `${name}: "Declined" at the right end of the title's line, a pill of round ends (corners at least half its height) in a weight of 500`, { pill: p, title: r.title });
       if (r.hc) check(!!p && clear(p.bg) && p.outline === 'solid' && same(p.outlineColor, r.want.contrast), `${name}: the pill has no fill and the contrast border round it`, { pill: p, want: r.want.contrast });
       else check(!!p && same(p.bg, r.want.pillBg) && same(p.color, r.want.pillInk), `${name}: the pill is the ${r.light ? 'strong ink on 15%' : 'reading ink on 17%'} of itself`, { pill: p, want: r.want });
       check(r.result === null && !r.showAll, `${name}: no "Dismissed" line under the title and no Show all options`, { result: r.result, showAll: r.showAll });
-      check(near(r.dot.border, 1.5, 0.05) && same(r.dot.borderColor, r.want.quiet) && clear(r.dot.bg), `${name}: its dot is a ring in the quiet ink, empty inside`, { dot: r.dot, want: r.want.quiet });
+      /* 1.5px as the sheet sets it, which the page draws on whole device pixels: 1px at a zoom of 1. */
+      check(r.dot.border >= 1 - 0.05 && r.dot.border <= 1.5 + 0.05 && same(r.dot.borderColor, r.want.quiet) && clear(r.dot.bg), `${name}: its dot is a ring in the quiet ink, empty inside`, { dot: r.dot, want: r.want.quiet });
       check(!!r.box && near(r.box.border, 1, 0.05) && same(r.box.borderColor, r.want.edge) && (r.hc ? clear(r.box.bg) : same(r.box.bg, r.want.well)),
         `${name}: its box is framed 1px in a call's box edge and ${r.hc ? 'not filled' : 'filled with its fill'}`, { box: r.box, want: r.want });
       check(!!r.box && near(r.box.pad[0], 8) && near(r.box.pad[1], 10) && near(r.box.pad[2], 8) && near(r.box.pad[3], 10) && near(r.box.radius, 8),
