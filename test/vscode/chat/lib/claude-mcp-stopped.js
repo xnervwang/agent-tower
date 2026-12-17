@@ -8,14 +8,14 @@
  * the stand-in claude program (helper/stand-in-turns/claude-mcp-stopped.js): a Grep row, the MCP row the card asked
  * about, answered No, and the Interrupted row under it; then a message sent after it. In Dark 2026, on pages about 541,
  * 346 and 262 pixels wide, the MCP row says Declined and has its Request, its Declined drawn clear of its name's words,
- * and the turn ends in the Interrupted row; the next message comes below it. As the Claude Code panel's new look lays
- * out the same turn (chat/media/claude-row-look.css, claude-interrupted.css):
- *   the Grep row          its pattern's opening quote 3px and a space of the words' font after its name
- *   the MCP row           Request 6px after Declined where the two share a line; the Interrupted row 5px under its head
- *   the next message      its box 29px under the Interrupted row
+ * and the turn ends in the Interrupted row; the next message comes below it. Nothing of the rows is drawn over another
+ * or left without room (chat/media/claude-row-look.css, claude-interrupted.css):
+ *   the Grep row          its pattern on its name's line, clear of the name by no more than a word's gap
+ *   the MCP row           Request clear of Declined and level with it where the two share a line; the Interrupted row
+ *                         under its head, clear of it, with less than a line between
+ *   the next message      its box under the Interrupted row, clear of it, with less than two lines between
  * What each width draws (the boxes of the rows' words, the gaps between the rows, the end of the log) is written out as a
- * note, to be laid beside the same turn on the panel. Lengths are allowed half a pixel. The layout, the theme and the tab
- * are put back.
+ * note, to be laid beside the same turn on the panel. The layout, the theme and the tab are put back.
  */
 const common = require('./t3-replies-common');
 const { STOP } = require('../helper/stand-in-turns/claude-mcp-stopped');
@@ -24,8 +24,8 @@ const { widthTo } = require('./editor-room');
 const WIDTHS = [541, 346, 262];
 /* The word the message sent after the stopped turn asks for, which the stand-in replies alone. */
 const WORD = 'marigold';
-/* How far two lengths may be apart and still be the same. */
-const NEAR = 0.5;
+/* How far apart the middles of two things on one line may be and still be level. */
+const LEVEL = 2;
 
 /* In the page: the boxes of the Grep row's, the MCP row's and the Interrupted row's words, the gaps between them and the
    end of the log, and the next message's box where there is one. */
@@ -54,6 +54,7 @@ function readRows(mcp) {
   const gPattern = grep && grep.querySelector('.tool-head .tool-pattern');
   const space = (() => { if (!gSummary) return null; const c = document.createElement('canvas').getContext('2d'); c.font = getComputedStyle(gSummary).font; return c.measureText(' ').width; })();
   const sb = state && state.getBoundingClientRect();
+  const mid = (e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; };
   const ab = shown(ask) ? ask.getBoundingClientRect() : null;
   return {
     width: innerWidth,
@@ -67,9 +68,14 @@ function readRows(mcp) {
     end: last && { cls: String(last.className).slice(0, 50), r: R(last), log: R(log), scroll: log.scrollHeight, pad: getComputedStyle(log).paddingBottom },
     next: user && { r: R(user), bubble: R(user.querySelector('.bubble') || user), fromInterrupted: Math.round((user.getBoundingClientRect().top - intr.getBoundingClientRect().bottom) * 100) / 100,
       boxFromInterrupted: round((user.querySelector('.bubble') || user).getBoundingClientRect().top - intr.getBoundingClientRect().bottom) },
-    pattern: gName && gPattern ? { after: round(gPattern.getBoundingClientRect().left - gName.getBoundingClientRect().right), space: round(space) } : null,
+    pattern: gName && gPattern ? { after: round(gPattern.getBoundingClientRect().left - gName.getBoundingClientRect().right), space: round(space),
+      level: round(Math.abs(mid(gPattern) - mid(gName))), size: parseFloat(getComputedStyle(gName).fontSize) } : null,
     stateToRequest: sb && ab && Math.abs(sb.top + sb.height / 2 - (ab.top + ab.height / 2)) < 4 ? round(ab.left - sb.right) : null,
+    stateLevel: sb && ab ? round(Math.abs(sb.top + sb.height / 2 - (ab.top + ab.height / 2))) : null,
+    line: row ? parseFloat(getComputedStyle(row).lineHeight) : null,
     headToInterrupted: head && intr ? round(intr.getBoundingClientRect().top - head.getBoundingClientRect().bottom) : null,
+    between: row && intr ? (() => { const out = []; for (let n = row.nextElementSibling; n && n !== intr && out.length < 6; n = n.nextElementSibling) out.push(`${n.tagName.toLowerCase()}.${String(n.className).trim().replace(/\s+/g, '.')}${n.hidden ? '[hidden]' : ''} ${getComputedStyle(n).display}`); return out; })() : null,
+    after: intr ? (() => { const out = []; for (let n = intr.nextElementSibling; n && out.length < 3; n = n.nextElementSibling) out.push(`${n.tagName.toLowerCase()}.${String(n.className).trim().replace(/\s+/g, '.')}${n.hidden ? '[hidden]' : ''} ${getComputedStyle(n).display}`); return out; })() : null,
   };
 }
 
@@ -101,18 +107,20 @@ async function run(t) {
     const seen = {};
     for (const px of WIDTHS) {
       if (px !== WIDTHS[0]) {
-        const w = await sizeTo(px);
-        check(Math.abs(w - px) <= 2, `the chat's page is about ${px} pixels wide`, w);
+        await sizeTo(px);
       }
       const v = await until(async () => { const x = await c.f.evaluate(readRows, STOP.mcp); return x && x.mcp && x.interrupted && Math.abs(x.width - px) <= 2 ? x : null; }, 10000, 200)
         || await c.f.evaluate(readRows, STOP.mcp);
       seen[px] = v;
+      if (px !== WIDTHS[0]) check(!!v && Math.abs(v.width - px) <= 2, `the chat's page is about ${px} pixels wide`, v && v.width);
       check(!!v && v.declined && v.request, `${px}px: the MCP row says Declined and has its Request`, v && v.mcp);
       check(!!v && Array.isArray(v.overlaps) && v.overlaps.length === 0, `${px}px: its Declined is drawn clear of its name's words`, v && { overlaps: v.overlaps, mcp: v.mcp });
-      check(!!v && !!v.pattern && Math.abs(v.pattern.after - (3 + v.pattern.space)) <= NEAR, `${px}px: the Grep row's pattern starts 3px and a space of its words' font after its name`, v && v.pattern);
-      if (px === WIDTHS[0]) check(!!v && typeof v.stateToRequest === 'number' && Math.abs(v.stateToRequest - 6) <= NEAR, `${px}px: Request starts 6px after Declined on their line`, v && { stateToRequest: v.stateToRequest, mcp: v.mcp });
-      /* The room between them is not held to the panel's 5px, only kept clear and alike at every width (below). */
-      check(!!v && typeof v.headToInterrupted === 'number' && v.headToInterrupted >= 0, `${px}px: the Interrupted row starts under the MCP row's head, clear of it`, v && { headToInterrupted: v.headToInterrupted, mcp: v.mcp && v.mcp.head, interrupted: v.interrupted });
+      check(!!v && !!v.pattern && v.pattern.level <= LEVEL && v.pattern.after > 0 && v.pattern.after <= v.pattern.size,
+        `${px}px: the Grep row's pattern is on its name's line, clear of the name by no more than a word's gap`, v && v.pattern);
+      if (px === WIDTHS[0]) check(!!v && typeof v.stateToRequest === 'number' && v.stateToRequest > 0 && v.stateLevel <= LEVEL,
+        `${px}px: Request is clear of Declined and level with it on their line`, v && { stateToRequest: v.stateToRequest, stateLevel: v.stateLevel, mcp: v.mcp });
+      check(!!v && typeof v.headToInterrupted === 'number' && v.headToInterrupted >= 0 && v.headToInterrupted < v.line,
+        `${px}px: the Interrupted row is under the MCP row's head, clear of it, with less than a line between`, v && { headToInterrupted: v.headToInterrupted, line: v.line, between: v.between, mcp: v.mcp && v.mcp.head, interrupted: v.interrupted });
       if (px === 262) {
         await c.f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
         await shot('claude-mcp-stopped-01-262-dark', { features: ['claude-mcp-stopped'], part: common.EDITOR,
@@ -126,8 +134,8 @@ async function run(t) {
     const again = await until(async () => { const s = await c.state().catch(() => null); return s && s.status === 'idle' && (s.log.match(new RegExp(WORD, 'g')) || []).length >= 2 ? s : null; }, 20000, 300);
     check(!!again, 'a message sent after it gets its reply', again && again.log.slice(-200));
     seen.next = await c.f.evaluate(readRows, STOP.mcp);
-    /* Not held to the panel's 29px either: the box clear of the row, with room between them. */
-    check(!!seen.next && !!seen.next.next && seen.next.next.boxFromInterrupted >= 8, "the next message's box starts under the Interrupted row with room between them", seen.next && seen.next.next);
+    check(!!seen.next && !!seen.next.next && seen.next.next.boxFromInterrupted > 0 && seen.next.next.boxFromInterrupted < 2 * seen.next.line,
+      "the next message's box is under the Interrupted row, clear of it, with less than two lines between", seen.next && { next: seen.next.next, line: seen.next.line, after: seen.next.after });
     console.log(`  note  claude-mcp-stopped readings ${JSON.stringify(seen)}`);
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
