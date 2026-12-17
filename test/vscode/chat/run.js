@@ -4752,6 +4752,9 @@ async function main() {
     if (!real && step('cx-replyimg')) await require('./lib/cx-replyimg').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A Codex conversation opened again with no message sent keeps the time of its last message (lib/cx-reopentime.js). */
     if (!real && step('cx-reopentime')) await require('./lib/cx-reopentime').run({ page, call, ext, check, shot, until, frameWith });
+    /* The rail on the right of a Codex page beside the log's scrollbar, its buttons' sizes and the column ending clear of
+       it, as Codex Plus's rail on Codex's page, on the stand-in app-server (lib/cx-jumpbar.js). */
+    if (!real && step('cx-jumpbar-rail')) await require('./lib/cx-jumpbar').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

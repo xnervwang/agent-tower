@@ -1066,9 +1066,9 @@
     return out;
   }
   /* Of `rows`, the log's rows in order as { reply, ends }, the indexes of the replies that no row ending them follows:
-     a step of a turn (a .tl row, a reply too) or a message of the user's not still queued. A Claude Code page shows
-     Copy and Bookmark under them at rest, as the Claude Code panel's new look shows them under the last reply while no
-     turn follows it. */
+     a step of a turn (a .tl row, a reply too) or a message of the user's not still queued. A Claude Code or OpenCode
+     page shows Copy and Bookmark under them at rest, as the Claude Code panel's new look shows them under the last reply
+     while no turn follows it. */
   function lastReplies(rows) {
     const out = [];
     let after = false;
@@ -3059,18 +3059,18 @@
       /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js). */
       if (lang && lang[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m) });
     }
-    if (AGENT === 'Codex' || AGENT === 'Claude Code') wrapTables(target);
+    wrapTables(target);
   }
 
-  /* On a Codex or Claude Code page a reply's table scrolls sideways in a box of its own, named Table, as the Claude Code
-     panel's new look draws one; the arrow keys scroll it too once it has the focus, and it is faded at a side that has
-     more to show. On a Claude Code page the table's edge, corners and fill are on the box around it (`boxed`), as that
-     panel's data-table-box has them, so that they stay in place while the table scrolls. */
+  /* A reply's table scrolls sideways in a box of its own, named Table, as the Claude Code panel's new look draws one; the
+     arrow keys scroll it too once it has the focus, and it is faded at a side that has more to show. On a Claude Code or
+     OpenCode page the table's edge, corners and fill are on the box around it (`boxed`), as that panel's data-table-box
+     has them, so that they stay in place while the table scrolls. */
   function wrapTables(target) {
     const tables = [...target.querySelectorAll('table')];
     if (!tables.length) return;
     tables.forEach((table) => {
-      const box = el('div', AGENT === 'Claude Code' ? 'md-table boxed' : 'md-table');
+      const box = el('div', AGENT !== 'Codex' ? 'md-table boxed' : 'md-table');
       const scroll = el('div', 'table-scroll');
       scroll.tabIndex = 0;
       scroll.setAttribute('role', 'group');
@@ -3305,10 +3305,10 @@
     if (before) next(before, '');
     close();
     closeSteps();
-    /* The replies a Claude Code page shows Copy and Bookmark under at rest (P.lastReplies, chat.css .last-reply), marked
-       here, where each change to the log's rows ends up. A style rule that asked each reply about the rows after it
-       would have the browser ask every reply of the log again each time a row goes in. */
-    if (AGENT === 'Claude Code') {
+    /* The replies a Claude Code or OpenCode page shows Copy and Bookmark under at rest (P.lastReplies, chat.css
+       .last-reply), marked here, where each change to the log's rows ends up. A style rule that asked each reply about the
+       rows after it would have the browser ask every reply of the log again each time a row goes in. */
+    if (AGENT !== 'Codex') {
       const kids = [...log.children];
       const last = new Set(P.lastReplies(kids.map((n) => {
         const c = n.classList;

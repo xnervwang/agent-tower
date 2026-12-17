@@ -2907,12 +2907,14 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const box = (e) => e.getBoundingClientRect();
       const spread = (xs) => Math.round((Math.max(...xs) - Math.min(...xs)) * 10) / 10;
       const aways = rows.map((r) => r.querySelector('.sl-away:not(.sl-hidden) svg')).filter(Boolean);
+      /* A row waiting for the user that is not the current one shows Needs input where its time goes. */
+      const timeOf = (r) => [r.querySelector('.sl-time'), r.querySelector('.sl-needs')].find((e) => e && e.offsetParent) || r.querySelector('.sl-time');
       return { titles: icons.map((i) => i.closest('.sl-row').querySelector('.sl-title').textContent), spread: spread(icons.map((i) => box(i).left)),
-        beforeTime: icons.every((i) => { const gap = box(i.closest('.sl-row').querySelector('.sl-time')).left - box(i).right; return gap >= -0.5 && gap <= 8; }),
-        times: spread(rows.map((r) => box(r.querySelector('.sl-time')).right)), aways: aways.length, awaySpread: aways.length ? spread(aways.map((a) => box(a).left)) : null };
+        beforeTime: icons.every((i) => { const gap = box(timeOf(i.closest('.sl-row'))).left - box(i).right; return gap >= -0.5 && gap <= 8; }),
+        times: spread(rows.map((r) => box(timeOf(r)).right)), aways: aways.length, awaySpread: aways.length ? spread(aways.map((a) => box(a).left)) : null };
     }), 15000, 300);
     check(!!mails && sameList(mails.titles.slice().sort(), [SLT.other, SLT.unread, SLT.bg].sort()) && mails.spread <= 1 && mails.beforeTime && mails.times <= 1,
-      'the orange dots of unread rows stand in one column right before the times, whatever the title, and the times of all rows end at the same place at the right', mails);
+      'the orange dots of unread rows stand in one column right before the times, whatever the title, and the times (or Needs input) of all rows end at the same place at the right', mails);
     check(!!mails && mails.aways === 2 && mails.awaySpread <= 1,
       'and the icons of the two rows open somewhere else stay in one column, whether or not the row has an orange dot', mails);
     await look('sessions-envelopes', { expect: `The list in the side bar, scrolled so that the UNGROUPED band is near the top, the New bar and the filter button partly or wholly out of view. No row is hovered or picked from the keyboard (the blue-tinted row is the one open in this window). ${SLT.other}, ${SLT.bg} and ${SLT.unread} each have a small orange dot just before the time, and the three dots are in one column, though the titles differ in length. ${SLT.other} has its two-windows icon before its orange dot, and the terminal icon of OpenCode in a terminal is right above that two-windows icon. Every row's time ends at the same place at the right.` },
