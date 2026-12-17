@@ -10,11 +10,13 @@
    DONE. */
 const CMD = 'python3 -c "print(\'alpha-beta-gamma-delta-epsilon-zeta-eta-theta-iota-kappa-lambda-mu-nu-xi-omicron-pi-rho-sigma-tau-upsilon-1\'); print(\'two\')"';
 const DONE = 'The two lines were not printed.';
+/* What the call says it does, as its row's head shows it. */
+const WHAT = 'Print two test lines';
 /* What Claude Code answers a call the user declined. */
 const DECLINE = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 
 async function play(ctx) {
-  const input = { command: CMD, description: 'Print two test lines' };
+  const input = { command: CMD, description: WHAT };
   const toolId = ctx.id('toolu');
   ctx.answer([{ type: 'text', text: 'I will print the two lines.' }], 'tool_use');
   ctx.answer([{ type: 'tool_use', id: toolId, name: 'Bash', input }], 'tool_use');
@@ -29,4 +31,4 @@ async function play(ctx) {
   ctx.end(DONE);
 }
 
-module.exports = { play, CMD, DONE };
+module.exports = { play, CMD, DONE, WHAT };

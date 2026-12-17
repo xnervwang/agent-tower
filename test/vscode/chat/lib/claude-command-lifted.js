@@ -18,18 +18,20 @@ const { widthTo } = require('./editor-room');
 const MESSAGE = '[turn:claude-command-lifted] Print the two test lines.';
 const WIDTH = 541;
 
-/* In the page: the open card's fold button and whether the card is folded, and the Bash row of command `cmd`: whether
-   it is open, its command's --rows, the rows it shows (each row's text, from the characters drawn inside the box), its
+/* In the page: the open card's fold button and whether the card is folded, and the Bash row named `what` (its
+   description, as its head says it; a shut row has no command written in its box yet): whether it is open, its
+   command's --rows, the rows it shows (each row's text, from the characters drawn inside the box), its
    line height, and the buttons under it that show. */
-function readRow(cmd) {
+function readRow(what) {
   const card = document.querySelector('.permission:not(.settled)');
   const fold = card && card.querySelector('button.perm-fold');
-  const row = [...document.querySelectorAll('#log .tool.cc-shell')].find((r) => (r.querySelector('.tool-in pre') || {}).textContent === cmd);
+  const row = [...document.querySelectorAll('#log .tool')].find((r) => ((r.querySelector('.tool-head .tool-summary') || {}).textContent || '').trim() === what);
   const out = { card: !!card, fold: fold ? fold.getAttribute('aria-label') : null, row: !!row };
   if (!row) return out;
   const pre = row.querySelector('.tool-in pre');
   const body = row.querySelector('.tool-body');
   const shown = !!body && body.getClientRects().length > 0 && getComputedStyle(body).display !== 'none';
+  out.shell = row.classList.contains('cc-shell');
   out.open = row.classList.contains('open') && shown;
   out.waiting = row.classList.contains('waiting');
   if (!shown) return out;
@@ -50,6 +52,7 @@ function readRow(cmd) {
   }
   const foot = row.querySelector('.cmd-foot');
   const visible = (b) => !!b && !b.hidden && b.getClientRects().length > 0;
+  out.text = pre.textContent;
   out.rowsVar = pre.style.getPropertyValue('--rows');
   out.lh = parseFloat(getComputedStyle(pre).lineHeight);
   out.height = pr.height - (parseFloat(getComputedStyle(pre).paddingTop) || 0) - (parseFloat(getComputedStyle(pre).paddingBottom) || 0);
@@ -61,11 +64,11 @@ function readRow(cmd) {
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
   const { check, shot, until, call } = t;
-  const { CMD, DONE } = C.turnOf('claude-command-lifted');
+  const { CMD, DONE, WHAT } = C.turnOf('claude-command-lifted');
   const conv = await C.open(t, { channel: 'Stand-in command lifted' });
   if (!conv) return;
   const { f } = conv;
-  const read = () => f.evaluate(readRow, CMD).catch(() => null);
+  const read = () => f.evaluate(readRow, WHAT).catch(() => null);
   const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
   try {
     await widthTo(t, f, WIDTH, { most: 0.8 });
@@ -73,12 +76,12 @@ async function run(t) {
 
     // CL1. The card asks; the row of its command is shut.
     const asked = await until(async () => { const x = await read(); return x && x.card && x.fold === 'Collapse' && x.row ? x : null; }, 30000, 200) || await read();
-    if (!check(!!asked && asked.card && asked.row && asked.waiting && !asked.open, 'the Bash command asks with its card, its row shut while the card is open', asked)) return;
+    if (!check(!!asked && asked.card && asked.row && asked.shell && asked.waiting && !asked.open, 'the Bash command asks with its card, its row shut while the card is open', asked)) return;
 
     // CL2. The card folded to its title: the row shows the command again, held to one row with Show more under it.
     await C.tap(f, '.permission:not(.settled) button.perm-fold');
     const lifted = await until(async () => { const x = await read(); return x && x.fold === 'Expand' && x.open && x.rows && x.rows.length ? x : null; }, 10000, 100) || await read();
-    if (check(!!lifted && lifted.fold === 'Expand' && lifted.open, 'the card folded to its title, the row shows its command again', lifted)) {
+    if (check(!!lifted && lifted.fold === 'Expand' && lifted.open && lifted.text === CMD, 'the card folded to its title, the row shows its command again', lifted)) {
       check(lifted.rowsVar === '1' && lifted.rows.length === 1 && near(lifted.height, lifted.lh, 1), 'held to one row, as the panel holds it over a folded card', lifted);
       check(lifted.rows[0] === 'python3 -c ', 'that row "python3 -c " alone, the hyphenated words after it kept for the rows under it', lifted.rows);
       check(JSON.stringify(lifted.buttons) === JSON.stringify(['Show more', 'Open in editor']), 'Show more and Open in editor under it', lifted.buttons);
