@@ -5045,13 +5045,26 @@
     entry.lineBody.replaceChildren(...(lead ? [el('b', 'warning-head', lead)] : []), ...spans(said.slice(lead.length)));
     entry.el.replaceChildren(entry.lineTime, icon('warning'), entry.lineBody);
   }
-  /* A Claude Code or OpenCode page's switch line, as the Claude Code panel's new look draws it: its words a button with
-     a chevron after them that opens them whole, wrapped, and closes them again; on a page 330px wide or less the short
-     words "Switched model" (switch-line.css). */
+  /* A Claude Code or OpenCode page's switch line, as the Claude Code panel's new look draws it: plain words while they
+     fit on their line; once they are cut short, for good, a button with a chevron after them that opens them whole,
+     wrapped, and closes them again, which on a page 330px wide or less reads "Switched model" while closed
+     (switch-line.css). One observer watches every line's words until they are cut short or leave the page. */
+  const switchCut = typeof ResizeObserver === 'function'
+    ? new ResizeObserver((list) => { for (const r of list) openWhenCut(r.target); })
+    : null;
   function openableSwitch(entry) {
-    const label = entry.lineLabel;
     entry.lineFull = el('span', 'switch-full');
-    label.append(entry.lineFull, el('span', 'switch-short', 'Switched model'), el('span', 'switch-chevron'));
+    entry.lineLabel.append(entry.lineFull);
+    if (switchCut) switchCut.observe(entry.lineLabel);
+  }
+  /* Words cut short, as the panel tells them: the extent of their text wider than the box that shows it. */
+  function openWhenCut(label) {
+    if (!label.isConnected) { switchCut.unobserve(label); return; }
+    const words = document.createRange();
+    words.selectNodeContents(label);
+    if (words.getBoundingClientRect().width <= label.getBoundingClientRect().width) return;
+    switchCut.unobserve(label);
+    label.append(el('span', 'switch-short', 'Switched model'), el('span', 'switch-chevron'));
     label.classList.add('openable');
     label.setAttribute('role', 'button');
     label.tabIndex = 0;
