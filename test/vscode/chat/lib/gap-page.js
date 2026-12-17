@@ -133,8 +133,8 @@ async function run(t) {
         boxToWords: after && after.matches('.msg.reply.tl') ? words(after) - box(z) : null, replyDot: first ? getComputedStyle(first, '::before').display : null };
     });
     const near = (v, want, by = 1.5) => v !== null && Math.abs(v - want) <= by;
-    check(near(gaps.userToWords, 18, 2) && SP.near(gaps.boxToCall, 24.25, PX) && SP.near(gaps.callToName, 0, PX) && near(gaps.boxToWords, 30, 2) && gaps.replyDot === 'none',
-      "as in the Claude Code panel's new look, a reply's first line, without a dot, is 18px below your message's box and 30px below an open call's box, and a call's dot is 24.25px below an open call's box with the time line written over the call's name between them, level with the name", gaps);
+    check(near(gaps.userToWords, 18, 2) && SP.near(gaps.boxToCall, 24.25, PX) && SP.near(gaps.callToName, 0, PX) && near(gaps.boxToWords, 24.5, 2) && gaps.replyDot === 'none',
+      "as in the Claude Code panel's new look, a reply's first line, without a dot, is 18px below your message's box and 24.5px below an open call's box (claude-box-foot.css), and a call's dot is 24.25px below an open call's box with the time line written over the call's name between them, level with the name", gaps);
   }
   const diffBtn = await chat.evaluate(() => document.querySelectorAll('#log .permission button.diff:not([hidden])').length);
   if (real) check(diffBtn >= 1, 'the answered permission request keeps its View diff button', diffBtn);
@@ -298,12 +298,16 @@ async function run(t) {
     expect: 'At the top of the conversation, over its rows, a box holds your message, which has scrolled out of view. It looks like your messages: the same blue bar down its left edge, the same plainly blue fill and its small time before the text. Its reply is visible below, and at the bottom it runs on behind the message box, which floats over it: the reply\'s rows fade out over a short strip just above the box, and none show beside or below the box.' });
   if (pinned.shown) {
     await chat.click('#pinned');
-    /* The jump holds its row for about a second; it is done once the box stays where the pin would stand. */
-    const back = await until(() => chat.evaluate((id) => { const m = document.querySelector(`#log [data-id="${id}"]`); const l = document.getElementById('log');
-      if (!m) return null;
+    /* The jump holds its row for about a second; it is done once the box stays where the pin would stand. The click
+       moves the log at once, but the page places the pin in the frame its scroll event asks for, so each reading waits
+       two frames: one asked for now runs before the page's in that frame, one asked for from it comes after. */
+    const back = await until(() => chat.evaluate((id) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const m = document.querySelector(`#log [data-id="${id}"]`); const l = document.getElementById('log');
+      if (!m) { done(null); return; }
       const lt = l.getBoundingClientRect().top;
       const r = { offset: Math.round(m.getBoundingClientRect().top - lt), box: m.querySelector('.user-box').getBoundingClientRect().top - lt, pinned: !document.getElementById('pinned').hidden };
-      return Math.abs(r.box - 10) <= 1 ? r : null; }, pinned.item), 5000, 100);
+      done(Math.abs(r.box - 10) <= 1 ? r : null);
+    }))), pinned.item), 5000, 100);
     check(!!back && Math.abs(back.offset) <= 40 && !back.pinned, 'a click on the pinned message scrolls back to it, and the pin goes', back);
     check(!!back && Math.abs(back.box - 10) <= 1, 'it lands where the pin stood, as the panel\'s Previous Prompt leaves a message at the top of its turn, so it is not pinned over itself', back);
   }
