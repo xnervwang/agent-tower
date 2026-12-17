@@ -148,3 +148,19 @@ function makeDoc() {
   doc.createElement = (tag) => node(tag.toUpperCase());
   return doc;
 }
+
+test('such a row\'s file name has no hover, as on the panel: its folder gives the rest of the path, however long', () => {
+  const FL = require('../../media/claude-file-name-link.js');
+  for (const { kind, root, sep } of KINDS) {
+    const file = pathOf(root, sep, 260);
+    for (const [name, input] of [
+      ['Read', { file_path: file }],
+      ['Edit', { file_path: file, old_string: 'a', new_string: 'b', replace_all: false }],
+      ['Write', { file_path: file, content: 'title = "notes"\n' }],
+    ]) {
+      const it = call(after(name, input));
+      assert.equal(FL.tipOf('Claude Code', name, it.file, false), '', `${kind}: ${name}'s file name has no hover`);
+      assert.equal(split(it).dir, file.slice(0, -(sep.length + NAME.length)), `${kind}: ${name}'s folder holds the rest of the path`);
+    }
+  }
+});
