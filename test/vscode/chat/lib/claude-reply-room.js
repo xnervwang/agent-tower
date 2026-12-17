@@ -31,7 +31,7 @@ function readRooms() {
   const theme = document.body.classList.contains('vscode-light') ? 'light' : 'dark';
   const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, height: b.height }; };
   const probe = document.createElement('div');
-  probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--faint)';
+  probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--at-ink-quiet)';
   document.getElementById('log').append(probe);
   const faint = getComputedStyle(probe).color;
   probe.remove();

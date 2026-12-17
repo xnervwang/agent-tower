@@ -1,0 +1,67 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A reply's image, its Copy and Bookmark, and its time line on a Claude Code page, as the Claude Code panel's new look
+   draws them with Claude Code Plus's time line; after chat.css and claude-reply-room.css, whose rules for these parts
+   it replaces there. A Codex page keeps chat.css's, as Codex draws them; an OpenCode page shares the image and the
+   buttons. */
+
+/* An image in a reply has the panel's small corner. */
+body:not([data-agent="Codex"]) .md img.reply-image {
+  border-radius: 4px;
+}
+
+/* Copy and Bookmark are the panel's buttons: 24px wide with a 16px icon, side by side with no gap, the row reaching
+   5px left of the words so the first icon sits under their start, in the panel's quiet ink. The row stays 22px high,
+   the room under the reply that claude-reply-room.css measures. */
+body:not([data-agent="Codex"]) .msg.reply > .reply-acts {
+  gap: 0;
+  margin-left: -5px;
+}
+body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act {
+  width: 24px;
+  height: 24px;
+  margin-block: -1px;
+}
+body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act:not(:hover, :focus-visible, .on, .copied) {
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act > .codicon {
+  font-size: 16px;
+}
+/* The panel's copy icon: two squares, one behind and above the other. */
+body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-copy > .codicon-copy::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.1'%3E%3Crect x='5.5' y='5.5' width='8' height='8' rx='1.5'/%3E%3Cpath d='M10.5 3.5V3.75A1.25 1.25 0 0 0 9.25 2.5H3.75A1.25 1.25 0 0 0 2.5 3.75V9.25A1.25 1.25 0 0 0 3.75 10.5H3.5'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.1'%3E%3Crect x='5.5' y='5.5' width='8' height='8' rx='1.5'/%3E%3Cpath d='M10.5 3.5V3.75A1.25 1.25 0 0 0 9.25 2.5H3.75A1.25 1.25 0 0 0 2.5 3.75V9.25A1.25 1.25 0 0 0 3.75 10.5H3.5'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+}
+
+/* A reply's time line starts its first line at every width, the reply's words going on after it, as Claude Code Plus
+   puts its stamp at the start of the reply's first block; it wraps there when the column is too narrow, its lines as
+   far apart as its type's (1.5 of it), and keeps the first line's baseline on the words' (19.5px lines) by the half of
+   the difference above it. 0.7 of its type after it, as there. Below chat.css's narrow log, which put it on a line of
+   its own, and the line its figures had there. */
+body[data-agent="Claude Code"] .msg.reply.tl > .meta:not(.with-figures),
+body[data-agent="Claude Code"] .msg.reply.tl > .meta.with-figures {
+  float: left;
+  display: block;
+  height: auto;
+  margin: calc(var(--meta-drop, 0px) + (19.5px - var(--at-stamp-size) * 1.5) / 2) calc(var(--at-stamp-size) * 0.7) 0 0;
+  line-height: calc(var(--at-stamp-size) * 1.5);
+}
+/* On a reply that starts with a heading the stamp is the heading's: in the heading's strong ink, faded as on any
+   reply, and with its letter spacing. */
+body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > :is(h1, h2, h3):first-child) > .meta > :is(.time, .elapsed, .call-figures, .figures) {
+  color: var(--at-ink-strong);
+}
+body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > h1:first-child) > .meta {
+  letter-spacing: -0.18px;
+}
+body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > h2:first-child) > .meta {
+  letter-spacing: -0.08px;
+}
