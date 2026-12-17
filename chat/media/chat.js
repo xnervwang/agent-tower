@@ -6141,6 +6141,14 @@
     entry.actions.replaceChildren(...entry.decide, ...(list.some((c) => c.id === 'deny') ? [entry.denyRow || entry.denyBox] : []), entry.diffBtn);
     put(entry.hint, `Press 1 to ${list.length} to answer${escHint()}`);
   }
+  /* The number of the box for other words on a card whose answers the agent lists, as Claude Code's panel numbers it:
+     one more than the answers shown, 4 under a plan's three and 2 under Send feedback and keep planning alone. */
+  function paintDenyKey(entry) {
+    if (AGENT === 'Codex' || !entry.choiceKey || !entry.denyRow) return;
+    entry.denyKey = String(entry.decide.filter((b) => !b.hidden).length + 1);
+    const key = entry.denyRow.querySelector('.perm-key');
+    if (key && key.textContent !== entry.denyKey) key.textContent = entry.denyKey;
+  }
 
   /* ---------- questions that ask to approve a tool's call, or that the agent answers itself (media/asks.js) ---------- */
 
@@ -6597,7 +6605,7 @@
         /* The Claude Code panel's new look numbers the box too, as its fourth answer. */
         if (NEW_LOOK || AGENT === 'Codex') {
           entry.denyRow = el('label', 'perm-deny-row');
-          entry.denyRow.append(el('span', 'perm-key', '4'), entry.denyBox);
+          entry.denyRow.append(el('span', 'perm-key', String(entry.decide.length + 1)), entry.denyBox);
         }
         entry.actions.append(...entry.decide, entry.denyRow || entry.denyBox, entry.diffBtn);
         /* On Claude Code's card the answer lit follows the focus and stays when it leaves (paintLit), as the place
@@ -8134,6 +8142,7 @@
         paintDeny(entry);
         paintAskPlan(entry, req, decided);
         paintPlanNotes(entry, req, decided);
+        paintDenyKey(entry);
         /* View diff, under the answers of a request that brings its change; not on a Claude Code page's open card in the
            new look, which the Claude Code panel draws with no such line: there the change opens by itself, in the order
            the requests came (chat-panel.js followQueue()). */
@@ -12092,8 +12101,9 @@
       /* Once the second answer went, on a request that offers none or for a changed command (CE.answerKeys), the box
          for what to do instead is 3, and 4 answers nothing. */
       if (entry && entry.denyKey === '3' && (e.key === '3' || e.key === '4')) { if (e.key === '3' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); } return; }
-      /* Claude Code's fourth answer: the box for what to do instead, after the three, on an OpenCode card too. */
-      if (entry && AGENT !== 'Codex' && !entry.choiceKey && e.key === '4' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); return; }
+      /* Claude Code's fourth answer: the box for what to do instead, after the three, on an OpenCode card too; on a card
+         whose answers the agent lists, the number after the answers shown (paintDenyKey). */
+      if (entry && AGENT !== 'Codex' && e.key === (entry.choiceKey ? entry.denyKey : '4') && !entry.denyBox.hidden && !entry.denyBox.disabled && entry.el.contains(entry.denyBox)) { e.preventDefault(); entry.denyBox.focus(); return; }
       /* The answer a key names on Claude Code's question card of one question. */
       const ask = entry ? null : dockedAsk();
       const scope = !ask ? null : ask.el.classList.contains('q-one') ? ask.form : ask.el.classList.contains('q-paged') ? ask.form.querySelector('.q-field:not([hidden])') : null;

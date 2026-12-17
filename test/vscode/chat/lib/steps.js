@@ -450,6 +450,7 @@ const NEEDS = {
   'claude-search-list': [],
   'claude-other-process': [],
   'claude-start-pills': [],
+  'claude-plan-deny-key': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

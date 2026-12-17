@@ -5294,6 +5294,10 @@ async function main() {
     /* A Claude Code page's model and mode buttons while the folder's trust is asked and no program has started, and the
        mode button once the program is switched to auto mode (lib/claude-start-pills.js). */
     if (!real && step('claude-start-pills')) await require('./lib/claude-start-pills').run({ page, call, ext, check, shot, until, reload: w.reload, frameWith, root });
+    /* The number of the box for other words on a Claude Code plan request's card, one more than its answers shown, with
+       and without a comment on the plan, and the key that goes into it, on the stand-in claude program
+       (lib/claude-plan-deny-key.js). */
+    if (!real && step('claude-plan-deny-key')) await require('./lib/claude-plan-deny-key').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
