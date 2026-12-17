@@ -15,7 +15,10 @@
  *            count unfolds whole. A diff whose hunk is longer than that leaves it to the page's own fold.
  *   paint()  marks the lines the box draws with their kind (data-diff-line) and sets apart the sign of a line of a
  *            hunk (span.diff-sign), the room its words wrap under after the sign and the spaces they start with
- *            (--hang), and marks the box's text `out-diff` while it shows such a line, which then reaches the box's edges.
+ *            (--hang), and marks the box's text `out-diff` while it shows such a line, which then reaches the box's edges;
+ *            in a line removed or added that looks like one added or removed next to it, the characters it changed
+ *            (span.diff-word, as the page marks them in a change's lines: ClaudeCardDiff.marksOf).
+ *   marked() those characters of each line, by index.
  *
  * kinds() and fold() work on text alone, so the tests can require this file; the pages load it as
  * window.ClaudeOutDiff before chat.js.
@@ -37,6 +40,8 @@
   const FIRST_CHANGE = 5;
   const SPARE = 3;
   const SHOWN = 5;
+  /* How long a line and the one it is paired with are at most for the characters it changed to be marked. */
+  const MARKED_MOST = 500;
 
   /* The kinds of `lines`, what `command` printed: an array with one for each line of a hunk or about one (holes for
      the others), or null for an output with no hunk or a diff of words. */
@@ -89,14 +94,31 @@
     return [...Array(head).keys(), ...Array.from({ length: tail }, (_, i) => total - tail + i)];
   }
 
+  /* The characters each line of `lines` removed or added changed against the one it is paired with, by index:
+     { index: [[start, end], ...] } of the line's words after its sign, as `marksOf` (ClaudeCardDiff.marksOf) gives
+     them for rows { k, t }; a note of git's on a missing newline takes no place among the rows, and a line over
+     MARKED_MOST characters, or paired with one, has none. */
+  function marked(lines, k, marksOf) {
+    const out = new Map();
+    if (!k || typeof marksOf !== 'function') return out;
+    const at = lines.map((l, i) => i).filter((i) => !lines[i].startsWith('\\'));
+    const rows = at.map((i) => ({ k: k[i] === 'added' ? '+' : k[i] === 'removed' ? '-' : ' ', t: lines[i].slice(1) }));
+    for (const [j, ranges] of marksOf(rows)) {
+      if (rows[j].t.length <= MARKED_MOST) out.set(at[j], ranges);
+    }
+    return out;
+  }
+
   /* Marks the lines the page drew in `pre` (span.out-line, in order) with the kinds of the output's `lines` (kinds()),
      the box showing them as `fold` folds them; a line of a hunk has its sign in span.diff-sign and --hang, the room
      its words wrap under, as the panel's: five characters and the spaces they start with, eight at most, a tab two;
-     `pre` is out-diff while it holds such a line. Takes the marks away for `k` null. */
-  function paint(pre, lines, k, fold) {
+     `pre` is out-diff while it holds such a line; the characters a line changed (marked(), with `marksOf`) are in
+     span.diff-word. Takes the marks away for `k` null. */
+  function paint(pre, lines, k, fold, marksOf) {
     if (!pre) return;
     const spans = [...pre.children].filter((c) => c.classList.contains('out-line'));
     const at = drawn(fold, lines.length);
+    const words = spans.some((s) => s.hasAttribute('data-diff-line')) ? null : marked(lines, k, marksOf);
     pre.classList.toggle('out-diff', !!k && spans.some((_, i) => k[at[i]] && k[at[i]] !== 'about'));
     spans.forEach((span, i) => {
       const kind = k ? k[at[i]] : undefined;
@@ -107,15 +129,27 @@
       if (span.getAttribute('data-diff-line') !== kind) span.setAttribute('data-diff-line', kind);
       if (kind === 'about' || span.querySelector('.diff-sign')) return;
       const text = span.textContent;
-      const words = text.slice(1).replace(/\n$/, '');
-      const lead = words.slice(0, words.search(/[^ \t]|$/)).replace(/\t/g, '  ').length;
+      const said = text.slice(1).replace(/\n$/, '');
+      const lead = said.slice(0, said.search(/[^ \t]|$/)).replace(/\t/g, '  ').length;
       span.style.setProperty('--hang', `${Math.min(lead, 8) + 5}ch`);
-      const sign = span.ownerDocument.createElement('span');
+      const doc = span.ownerDocument;
+      const sign = doc.createElement('span');
       sign.className = 'diff-sign';
       sign.textContent = text[0];
-      span.replaceChildren(sign, text.slice(1));
+      const parts = [];
+      let from = 0;
+      for (const [a, b] of (words && words.get(at[i])) || []) {
+        if (a > from) parts.push(said.slice(from, a));
+        const word = doc.createElement('span');
+        word.className = 'diff-word';
+        word.textContent = said.slice(a, b);
+        parts.push(word);
+        from = b;
+      }
+      parts.push(text.slice(1 + from));
+      span.replaceChildren(sign, ...parts.filter((p) => p !== ''));
     });
   }
 
-  return { kinds, fold, drawn, paint, FOLD_PAST, FIRST_CHANGE };
+  return { kinds, fold, drawn, marked, paint, FOLD_PAST, FIRST_CHANGE, MARKED_MOST };
 }));

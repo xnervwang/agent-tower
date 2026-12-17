@@ -11,8 +11,9 @@
    one row, cut short with "…" (claude-out-lines.css), and a line added or removed wraps anywhere onto two rows at
    most, as all its lines wrap once it shows them all (out-wraps). A line added is on the page's fill for lines
    added and its sign in the green of added lines (--cc-added-text), one removed on the fill for lines removed and its
-   sign in the red (--cc-removed-text). In a high contrast theme the line has a bar of that colour at its left and its
-   words in it, as the panel draws it there. */
+   sign in the red (--cc-removed-text); the characters it changed in the strong ink on the fill of a word added or
+   removed (claude-card-diff.css), rounded. In a high contrast theme the line has a bar of that colour at its left and
+   its words in it, the characters it changed underlined in it, as the panel draws it there. */
 /* The box's text set out to the edges of a command's box (claude-row-look.css pads it 6px) and in again by as much,
    so that its words stay where they were and a line reaching the edges leaves nothing to scroll sideways. */
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body > .tool-out.out-lined pre.out-diff {
@@ -37,10 +38,12 @@ body:not([data-agent="Codex"]) .tool-out .out-line:is([data-diff-line="added"], 
 }
 body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line="added"] {
   --sign: var(--cc-added-text);
+  --word: var(--cc-word-add);
   background: var(--at-diff-add-bg);
 }
 body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line="removed"] {
   --sign: var(--cc-removed-text);
+  --word: var(--cc-word-del);
   background: var(--at-diff-del-bg);
 }
 body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line] > .diff-sign {
@@ -51,6 +54,16 @@ body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line] > .diff-sign:
   content: "a" / "";
   letter-spacing: 0;
   font-size: 0;
+}
+body:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line] > .diff-word {
+  border-radius: 2px;
+  background: var(--word, none);
+  color: var(--at-ink-strong);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-out .out-line[data-diff-line] > .diff-word {
+  text-decoration: underline 2px var(--sign);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) .tool-out .out-line:is([data-diff-line="added"], [data-diff-line="removed"]) {
   border-left: 3px solid var(--sign);

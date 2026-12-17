@@ -4568,7 +4568,7 @@
       OL.paint(entry, fold ? fold.head : result, command, !!fold, !!entry.outAll,
         CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest, ...(ps ? { ps: CF.linesOf(result) } : {}) } : undefined);
       if (OH) OH.hide(entry.outPre, fold);
-      if (window.ClaudeOutDiff) window.ClaudeOutDiff.paint(entry.outPre, result.split('\n'), diffKinds, fold);
+      if (window.ClaudeOutDiff) window.ClaudeOutDiff.paint(entry.outPre, result.split('\n'), diffKinds, fold, window.ClaudeCardDiff && window.ClaudeCardDiff.marksOf);
       /* A folder's listing as PowerShell prints it is drawn in its columns, which a narrow box leaves out, until its
          count is pressed, as the panel draws it (window.ClaudeOutTable). */
       if (window.ClaudeOutTable) window.ClaudeOutTable.paint(entry.outPre, !diffKinds && !entry.outAll && !entry.outPresses);

@@ -18,7 +18,8 @@
  *       editor at its right, then the hunk from 36.1px under the first line, a line each 16.575px, the lines about
  *       the file in the quiet ink; a line of the hunk from one edge of the box to the other, its sign 3 characters
  *       wide, the line removed on rgba(255, 0, 0, 0.09) with its sign in rgb(230, 153, 155), the line added on
- *       rgba(58, 214, 123, 0.12) with its sign in rgb(146, 189, 157); the box 164px tall with nothing to scroll
+ *       rgba(58, 214, 123, 0.12) with its sign in rgb(146, 189, 157), the ".0" it changed on rgba(60, 215, 120, 0.2) in
+ *       rgb(238, 238, 238), nothing marked in the line removed; the box 164px tall with nothing to scroll
  *       sideways; pressed, all twelve lines show over Show less at the box's left and Open in editor, the box
  *       230.3px tall; Show less folds it again.
  *   OC4 a PowerShell listing of a folder in its columns: with its text 420px wide, the times from 7 characters in, the
@@ -91,7 +92,8 @@ function readDiff() {
     height: box.height, sideways: pre.scrollWidth - pre.clientWidth, lessTop: shown(out.querySelector('.out-less-top')),
     lines: lines.map((l) => { const r = l.getBoundingClientRect(); const sign = l.querySelector('.diff-sign'); const cs = getComputedStyle(l); return {
       text: l.textContent.replace(/\n$/, ''), kind: l.dataset.diffLine || '', top: textAt(l).top - first, left: r.left - box.left, right: box.right - r.right,
-      fill: rgba(cs.backgroundColor), ink: rgba(cs.color), sign: sign ? { width: sign.getBoundingClientRect().width, ink: rgba(getComputedStyle(sign).color) } : null }; }),
+      fill: rgba(cs.backgroundColor), ink: rgba(cs.color), sign: sign ? { width: sign.getBoundingClientRect().width, ink: rgba(getComputedStyle(sign).color) } : null,
+      words: [...l.querySelectorAll('.diff-word')].map((w) => ({ text: w.textContent, fill: rgba(getComputedStyle(w).backgroundColor), ink: rgba(getComputedStyle(w).color) })) }; }),
     count: count ? { text: count.textContent, top: textAt(count).top - first, open: shown(count.parentElement.querySelector('.out-open')) } : null,
     foot: [...out.querySelectorAll('.out-foot > button')].filter(shown).map((b) => ({ text: b.textContent, left: b.getBoundingClientRect().left - box.left })),
   };
@@ -188,10 +190,12 @@ async function run(t) {
       && !!removed && removed.fill === '255,0,0,23' && removed.sign.ink === '230,153,155,255' && !!added && added.fill === '58,214,123,31' && added.sign.ink === '146,189,157,255'
       && near(d.height, 164) && d.sideways === 0,
       'its first line in the quiet ink, the hunk\'s lines from edge to edge, the line removed and the line added on their fills with their signs\' colours, nothing to scroll sideways', d && { first: d.lines[0], removed, added, height: d.height, sideways: d.sideways });
+    check(!!added && JSON.stringify(added.words) === JSON.stringify([{ text: '.0', fill: '60,215,120,51', ink: '238,238,238,255' }]) && removed.words.length === 0,
+      'the ".0" the line added changed on the fill of a word added, in the strong ink; nothing marked in the line removed', added && { added: added.words, removed: removed.words });
     await pointerAway(page, f, until);
     await f.evaluate(() => { const r = [...document.querySelectorAll('#log .tool.cc-shell')][2]; if (r) r.scrollIntoView({ block: 'start' }); });
     await shot('claude-call-outputs-02-diff-dark', { features: ['claude-call-outputs'], part: EDITOR,
-      expect: 'A Claude Code chat tab in Dark Modern: the row "Bash Show the change to the sum" open on "$ git diff src/sum.js", under it "diff --git a/src/sum.js b/src/sum.js" in grey, then "4 more lines" with a caret at the left and "Open in editor" at the right, then " function sum(list) {", the line "-  let total = 0;" on a dark red band across the whole box with its minus sign in pink, "+  let total = 0.0;" on a dark green band with its plus sign in green, then the four unchanged lines down to " module.exports = sum;". The signs stand apart from the code by two spaces.' });
+      expect: 'A Claude Code chat tab in Dark Modern: the row "Bash Show the change to the sum" open on "$ git diff src/sum.js", under it "diff --git a/src/sum.js b/src/sum.js" in grey, then "4 more lines" with a caret at the left and "Open in editor" at the right, then " function sum(list) {", the line "-  let total = 0;" on a dark red band across the whole box with its minus sign in pink, "+  let total = 0.0;" on a dark green band with its plus sign in green and its ".0" on a brighter green, then the four unchanged lines down to " module.exports = sum;". The signs stand apart from the code by two spaces.' });
     await f.evaluate(() => [...[...document.querySelectorAll('#log .tool.cc-shell')][2].querySelectorAll('.out-more')].find((b) => /more lines/.test(b.textContent)).click());
     const whole = await until(async () => { const x = await f.evaluate(readDiff); return x && x.lines.length === 12 ? x : null; }, 5000, 100);
     check(!!whole && JSON.stringify(whole.lines.map((l) => l.text)) === JSON.stringify(diff) && JSON.stringify(whole.foot.map((b) => b.text)) === '["Show less","Open in editor"]'

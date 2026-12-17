@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const OD = require('../../media/claude-out-diff.js');
 const OL = require('../../media/claude-out-lines.js');
+const CD = require('../../media/claude-card-diff.js');
 const { OUTPUTS } = require('../../../test/vscode/chat/helper/stand-in-turns/claude-call-outputs.js');
 const { at } = require('./page-order');
 
@@ -53,6 +54,18 @@ test('fold() keeps the first line and the hunk in sight and folds the four lines
   assert.equal(OD.fold('git diff', two.join('\n'), base), base, 'a diff of two files leaves it to the page\'s fold');
 });
 
+test('marked() gives the characters a line removed or added changed against the one it is paired with', () => {
+  const k = OD.kinds(OUTPUTS.diff.command, LINES);
+  assert.deepEqual([...OD.marked(LINES, k, CD.marksOf)], [[7, [[15, 17]]]], '".0" in "+  let total = 0.0;", nothing in the line it was');
+  const noted = ['@@ -1,2 +1,2 @@', '-let a = 1;', '\\ No newline at end of file', '+let a = 2;', ' b'];
+  assert.deepEqual([...OD.marked(noted, OD.kinds('git diff', noted), CD.marksOf)], [[1, [[8, 9]]], [3, [[8, 9]]]], 'git\'s note on a missing newline between them');
+  const far = ['@@ -1 +1 @@', '-one thing', '+something else entirely'];
+  assert.deepEqual([...OD.marked(far, OD.kinds('git diff', far), CD.marksOf)], [], 'two lines not alike have none');
+  const long = ['@@ -1 +1 @@', `-${'a'.repeat(OD.MARKED_MOST)}1`, `+${'a'.repeat(OD.MARKED_MOST)}2`];
+  assert.deepEqual([...OD.marked(long, OD.kinds('git diff', long), CD.marksOf)], [], 'nor lines over 500 characters');
+  assert.deepEqual([...OD.marked(LINES, k, null)], [], 'nor without the page\'s marks');
+});
+
 test('drawn() lists the lines a fold shows, all of them for no fold', () => {
   assert.deepEqual(OD.drawn(null, 3), [0, 1, 2]);
   assert.deepEqual(OD.drawn({ head: 'a\nb', hidden: 5 }, 7), [0, 1], 'a listing\'s fold shows its first lines');
@@ -89,8 +102,10 @@ test('paint() marks the lines drawn by kind and sets apart a hunk line\'s sign, 
   const f = OD.fold(OUTPUTS.diff.command, OUTPUTS.diff.output, null);
   for (const i of OD.drawn(f, LINES.length)) { const s = doc.createElement('span'); s.className = 'out-line'; s.textContent = `${LINES[i]}\n`; pre.append(s); }
   const k = OD.kinds(OUTPUTS.diff.command, LINES);
-  OD.paint(pre, LINES, k, f);
+  OD.paint(pre, LINES, k, f, CD.marksOf);
   assert.deepEqual(pre.children.map((s) => s.getAttribute('data-diff-line')), ['about', 'same', 'removed', 'added', 'same', 'same', 'same', 'same']);
+  const added = pre.children[3];
+  assert.deepEqual(added.children.map((c) => (typeof c === 'string' ? c : `${c.className}:${c.textContent}`)), ['diff-sign:+', '  let total = 0', 'diff-word:.0', ';\n'], 'the characters it changed apart');
   assert.equal(pre.className, 'out-diff', 'the box\'s text reaches its edges');
   const [, first, removed] = pre.children;
   assert.deepEqual([first.props['--hang'], removed.props['--hang']], ['5ch', '7ch'], 'five characters and the two spaces the words start with');
@@ -114,12 +129,15 @@ test('chat.js marks a diff a listing command printed on a Claude Code or OpenCod
   assert.match(PAGE, /const OD = CF && window\.ClaudeOutDiff && OL\.listsOnly\(command, true\) \? window\.ClaudeOutDiff : null;\n\s*const diffKinds = OD \? OD\.kinds\(command, result\.split\('\\n'\)\) : null;/);
   assert.match(PAGE, /return diffKinds \? OD\.fold\(command, text, base\) : base;/);
   assert.match(PAGE, /if \(fold && CF && entry\.outPresses && \(!fold\.tail \|\| fold\.diff\)\) \{ fold = fold\.hints \|\| fold\.diff \? null : CF\.unfold/);
-  assert.match(PAGE, /if \(window\.ClaudeOutDiff\) window\.ClaudeOutDiff\.paint\(entry\.outPre, result\.split\('\\n'\), diffKinds, fold\);/);
+  assert.match(PAGE, /if \(window\.ClaudeOutDiff\) window\.ClaudeOutDiff\.paint\(entry\.outPre, result\.split\('\\n'\), diffKinds, fold, window\.ClaudeCardDiff && window\.ClaudeCardDiff\.marksOf\);/);
+  assert.match(SHEET, /\.out-line\[data-diff-line\] > \.diff-word \{\n\s*border-radius: 2px;\n\s*background: var\(--word, none\);\n\s*color: var\(--at-ink-strong\);/);
+  assert.match(SHEET, /\[data-diff-line="added"\] \{\n\s*--sign: var\(--cc-added-text\);\n\s*--word: var\(--cc-word-add\);/);
+  assert.match(SHEET, /\[data-diff-line="removed"\] \{\n\s*--sign: var\(--cc-removed-text\);\n\s*--word: var\(--cc-word-del\);/);
   assert.match(PAGE, /window\.ClaudeOutLines\.less\(entry, !!CF && !tailed && !live && \(\(!!entry\.outAll && !!foldOf\(result\) && !foldOf\(result\)\.diff\)/, 'shown whole, a diff has the foot\'s Show less, not the one over a listing');
   assert.match(SHEET, /\.tool\.cc-shell > \.tool-body > \.tool-out\.out-lined pre\.out-diff \{\n\s*margin-inline: -6px;\n\s*padding-inline: 10px;/);
   assert.match(SHEET, /\.out-line:is\(\[data-diff-line="added"\], \[data-diff-line="removed"\]\):not\(\.out-wraps\) \{\n\s*display: -webkit-box;\n\s*-webkit-box-orient: vertical;\n\s*-webkit-line-clamp: 2;\n\s*white-space: pre-wrap;\n\s*overflow-wrap: anywhere;/);
-  assert.match(SHEET, /body:not\(\[data-agent="Codex"\]\) \.tool-out \.out-line\[data-diff-line="added"\] \{\n\s*--sign: var\(--cc-added-text\);\n\s*background: var\(--at-diff-add-bg\);/);
-  assert.match(SHEET, /body:not\(\[data-agent="Codex"\]\) \.tool-out \.out-line\[data-diff-line="removed"\] \{\n\s*--sign: var\(--cc-removed-text\);\n\s*background: var\(--at-diff-del-bg\);/);
+  assert.match(SHEET, /body:not\(\[data-agent="Codex"\]\) \.tool-out \.out-line\[data-diff-line="added"\] \{\n\s*--sign: var\(--cc-added-text\);\n\s*--word: var\(--cc-word-add\);\n\s*background: var\(--at-diff-add-bg\);/);
+  assert.match(SHEET, /body:not\(\[data-agent="Codex"\]\) \.tool-out \.out-line\[data-diff-line="removed"\] \{\n\s*--sign: var\(--cc-removed-text\);\n\s*--word: var\(--cc-word-del\);\n\s*background: var\(--at-diff-del-bg\);/);
   assert.match(SHEET, /\.out-line\[data-diff-line\]:not\(\[data-diff-line="about"\]\) \{\n\s*margin-inline: -10px;\n\s*padding-inline: calc\(10px \+ var\(--hang\)\) 10px;\n\s*text-indent: calc\(-1 \* var\(--hang\)\);/);
   assert.ok(at('claude-out-diff.js') >= 0 && at('claude-out-diff.js') < at('chat.js'));
   assert.ok(at('claude-out-diff.css') > at('chat.css') && at('claude-out-diff.css') > at('claude-out-lines.css'));
