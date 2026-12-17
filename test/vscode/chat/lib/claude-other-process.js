@@ -27,6 +27,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
+const { pointerAway } = require('./pointer-away');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const { TURN } = require('../helper/claude-stand-in');
@@ -150,7 +151,6 @@ async function run(t) {
     }).catch(() => null) : null;
     if (spot) await w.page.mouse.move(frame.x + spot.x, frame.y + spot.y);
     await until(async () => (!(await hoverText()) ? true : null), 5000, 100);
-    await w.page.mouse.move(5, 5);
 
     // OP3. Release notes' program records background work; a terminal's claude has the conversation open with an inbox socket.
     const own = await until(() => { const p = programsOf(C).filter(alive); return p.length === 1 ? p[0] : null; }, 10000);
@@ -219,7 +219,7 @@ async function run(t) {
       'claude-other-process: then Release notes is run by the terminal\'s process alone, and its row in the Supervisor panel offers Stop the old process no more',
       { procs: (one || await rowOf(C) || {}).procs, row: plain, programs: programsOf(C).map((pid) => [pid, alive(pid)]) });
     await lf.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; }).catch(() => {});
-    await w.page.mouse.move(2, 450);
+    await pointerAway(w.page, lf, until);
     await shot('claude-other-process-03-told', { on: w.page, features: ['claude stop old inbox'],
       expect: `Stop lead's tab in front, scrolled to its end: the stand-in's second turn, which Agent Tower's notice "- "Release notes" (${cKey}): Agent Tower stopped its process pid ${own}, ..., from the Stop the old process button." started (the notice itself is above, out of view; the box's count says 2 turns). Nothing says the message "did not reach it". The Supervisor panel below: Release notes' row without "2 processes" and without Stop the old process. No hover box over the session list.` });
   } finally {
