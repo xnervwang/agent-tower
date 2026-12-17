@@ -23,6 +23,12 @@
  *                its line beside it where the list is 40em wide or more, its line under it where it is narrower
  *   Effort       the row's tooltip Set how hard the model tries, none on its label; the slider's tooltip drawn by the
  *                page under it once the pointer rests on it, gone once the pointer leaves
+ *   mode menu    its head 4px over and under "Mode" and the keys, on one baseline, "Mode" on 18px lines, the keys in the
+ *                smaller type (.85 of the chat font) only outlined, 16.9px high with corners of 4px, "to switch" at weight
+ *                400; each row 5px in from the menu's sides with corners of 4px, its words 7px + a 20px icon place + 8px
+ *                in, the line of the mode in use running on under its check, which is the drawn one of the model menu
+ *   rail         the rail at the page's right edge over the bar that holds the menus, as the panel's lists go under its
+ *                navigation
  *
  * The theme and the channel setting are put back as they were.
  */
@@ -119,6 +125,48 @@ function readEffort() {
     sliderTitle: slider ? slider.title : null, sliderTip: slider ? slider.dataset.tip || '' : '',
     slider: b && { left: b.left, right: b.right, bottom: b.bottom }, tip: t && { text: tip.textContent, left: t.left, right: t.right, top: t.top, width: t.width, height: t.height,
       radius: getComputedStyle(tip).borderTopLeftRadius, border: getComputedStyle(tip).borderTopWidth } };
+}
+
+/* In the page: the open mode menu's head and rows, and the stacking of the rail and the bar that holds the menus. */
+function readMode() {
+  const md = document.querySelector('.mode-menu');
+  if (!md || md.hidden) return null;
+  const cs = (e) => getComputedStyle(e);
+  const head = md.querySelector('.mode-menu-head'), title = md.querySelector('.mode-menu-title'), keys = md.querySelector('.mode-menu-keys');
+  const kbd = md.querySelector('.mode-menu-keys kbd');
+  const row = md.querySelector('.mode-row.current');
+  if (!head || !title || !kbd || !row) return null;
+  const m = md.getBoundingClientRect(), r = row.getBoundingClientRect(), k = kbd.getBoundingClientRect();
+  const words = row.querySelector('.mode-row-words'), desc = row.querySelector('.menu-desc'), check = row.lastElementChild;
+  const inner = m.left + parseFloat(cs(md).borderLeftWidth);
+  return {
+    chat: parseFloat(cs(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
+    headPad: [cs(head).paddingTop, cs(head).paddingBottom], align: cs(head).alignItems, titleLine: cs(title).lineHeight,
+    kbd: { size: parseFloat(cs(kbd).fontSize), height: k.height, radius: cs(kbd).borderTopLeftRadius, bg: cs(kbd).backgroundColor, shadow: cs(kbd).boxShadow },
+    switchWeight: cs(keys).fontWeight, keysText: keys.textContent,
+    row: { left: r.left - inner, right: (m.right - parseFloat(cs(md).borderRightWidth)) - r.right, radius: cs(row).borderTopLeftRadius,
+      words: words ? words.getBoundingClientRect().left - r.left : null, descRight: desc ? r.right - desc.getBoundingClientRect().right : null,
+      padRight: parseFloat(cs(row).paddingRight), check: check ? check.getAttribute('class') : '' },
+    menuHeight: m.height, menuWidth: m.width,
+  };
+}
+
+/* In the page: whether the rail's first button is drawn over whatever opens in the bar under the log, tried with a
+   layer laid over the whole page from inside the bar; the rail shown for the try and put back as it was. */
+function readStack() {
+  const rail = document.getElementById('rail'), bottom = document.getElementById('bottom');
+  const btn = rail && rail.querySelector('.rail-btn');
+  if (!bottom || !btn) return null;
+  const was = rail.hidden;
+  rail.hidden = false;
+  const layer = document.createElement('div');
+  layer.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647; pointer-events: auto;';
+  bottom.append(layer);
+  const r = btn.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  layer.remove();
+  rail.hidden = was;
+  return { over: !!hit && rail.contains(hit), hit: hit ? `${hit.tagName.toLowerCase()}#${hit.id}` : '', z: getComputedStyle(rail).zIndex };
 }
 
 async function run(t) {
@@ -250,6 +298,28 @@ async function run(t) {
       const gone = await until(async () => { const x = await f.evaluate(readEffort); return x.tip ? null : x; }, 10000, 200);
       check(!!gone, 'the tip goes once the pointer leaves the slider', gone);
     }
+    await page.keyboard.press('Escape').catch(() => {});
+
+    // MW7. The mode menu's head and rows.
+    await f.click('.mode-pick:has(#mode)');
+    const md = await until(() => f.evaluate(readMode), 15000, 200);
+    if (check(!!md, 'the mode button opens the mode menu with the mode in use checked', md)) {
+      check(md.headPad[0] === '4px' && md.headPad[1] === '4px' && md.align === 'baseline' && near(parseFloat(md.titleLine), md.chat + 5),
+        'the head is 4px over and under "Mode" and the keys, the two on one baseline, "Mode" on the rows\' 18px lines', md);
+      check(near(md.kbd.size, md.chat * 0.85, 0.1) && near(md.kbd.height, 16.9) && md.kbd.radius === '4px' && md.kbd.bg === 'rgba(0, 0, 0, 0)' && md.kbd.shadow === 'none'
+        && md.switchWeight === '400' && md.keysText === 'Shift Tab to switch',
+      'the keys in the smaller type, only outlined, 16.9px high with corners of 4px, a space between them, and "to switch" at weight 400', md);
+      check(near(md.row.left, 5) && near(md.row.right, 5) && md.row.radius === '4px' && near(md.row.words, 7 + 20 + 8),
+        'each row 5px in from the menu\'s sides with corners of 4px, its words 7px, a 20px icon place and 8px in', md.row);
+      check(/\bmodel-check\b/.test(md.row.check) && near(md.row.descRight, md.row.padRight) && near(md.row.padRight, 7),
+        'the mode in use has the model menu\'s drawn check, and its line runs on under it to the row\'s 7px padding', md.row);
+      await shot('menu-words-07-mode-menu', { features: ['claude-menu-words'], part: EDITOR,
+        expect: 'The mode menu over the message box at its right end: "Mode" at the top left and "Shift Tab to switch" at the top right, Shift and Tab each in a thin outlined box with no grey fill; under it the modes, the one in use with a thin check at the right, its line able to run on under the check. Rows with small rounded corners.' });
+    }
+    await page.keyboard.press('Escape').catch(() => {});
+    // MW8. The rail over what opens in the bar under the log.
+    const stack = await f.evaluate(readStack);
+    check(!!stack && stack.over, 'the rail at the right edge is drawn over what opens in the bar under the log, as the panel\'s lists go under its navigation', stack);
   } finally {
     await page.keyboard.press('Escape').catch(() => {});
     await k.close(id);
@@ -258,4 +328,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readLit, readFades, readCommandMark, readPrompt, readDialog, readEffort };
+module.exports = { run, readLit, readFades, readCommandMark, readPrompt, readDialog, readEffort, readMode, readStack };

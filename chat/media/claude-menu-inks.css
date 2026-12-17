@@ -30,26 +30,72 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu > .model-list {
 }
 
 /* The mode menu as the panel's: as wide as the model menu (claude-look.css), 29em over a message box 35em wide or more
-   and the box's whole width under that; a menu's shadow, 5px over its first row and under its last, and its rows'
-   icons 3px further in. */
+   and the box's whole width under that; a menu's shadow, 5px over its first row and under its last. */
 body:not([data-agent="Codex"]) .mode-menu {
   width: clamp(min(29em, 100%), 34965em - 999 * (100% - 2px), 100%);
   padding: 5px 0;
   color: var(--cc-menu-ink);
   box-shadow: var(--cc-menu-shadow);
 }
+/* Each row as the panel's: 5px in from the menu's sides with 4px corners, 7px inside its frame, the icon centred in a
+   20px place and 8px before the words. A mode's line runs on under the check, which keeps the name alone clear of it,
+   so that Auto's line fits on one line where the panel's does. */
 body:not([data-agent="Codex"]) .mode-menu .mode-row {
-  padding-inline-start: 11px;
+  width: calc(100% - 10px);
+  margin-inline: 5px;
+  padding-inline: 7px;
+  gap: 8px;
+  border-radius: 4px;
 }
-/* "Mode" and the keys over the rows in the menu's quiet ink, 12px at the usual font size and a little heavier than the
-   rows, as the model menu's title. */
+body:not([data-agent="Codex"]) .mode-menu .mode-row > :first-child {
+  margin-inline: 2px;
+}
+body:not([data-agent="Codex"]) .mode-menu .mode-row.current .menu-desc {
+  margin-inline-end: -24px;
+}
+/* The drawn check of the mode in use (chat.js drawnCheck), in the place of the first line, as the model menu's. */
+body:not([data-agent="Codex"]) .mode-menu .mode-row > .model-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: var(--cc-menu-strong);
+}
+/* "Mode" and the keys over the rows in the menu's quiet ink, as the panel's header: 4px over and under them, the two on
+   one baseline, "Mode" 12px at the usual font size and a little heavier than the rows on the rows' 18px lines; the keys
+   and "to switch" in its smaller type, the keys only outlined, with 4px corners. In a high contrast theme "Mode" is in
+   the theme's quieter ink and heavier still. */
 body:not([data-agent="Codex"]) .mode-menu-head {
+  align-items: baseline;
+  padding-block: 4px;
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   font-weight: 500;
+  line-height: calc(var(--vscode-chat-font-size, 13px) + 5px);
   color: var(--cc-menu-quiet);
 }
+body.vscode-high-contrast:not([data-agent="Codex"]) .mode-menu-title {
+  color: var(--cc-quiet);
+  font-weight: 600;
+}
+body:not([data-agent="Codex"]) .mode-menu-keys {
+  display: inline;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  font-weight: 400;
+}
 body:not([data-agent="Codex"]) .mode-menu-keys kbd {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 1.55em;
+  padding: 0 4px;
+  border: 1px solid var(--at-hairline-strong);
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+  font-size: inherit;
   font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  vertical-align: baseline;
   color: var(--cc-menu-quiet);
 }
 /* A mode's name on 18px lines in the menu's ink, the mode in use in the strong ink; its line on 15px lines in the

@@ -58,9 +58,11 @@ test('the engine keeps the program\'s shorter words for a command, and none wher
 
 test('the command menu and the Slash commands dialog show the shorter words where the program gives them', () => {
   assert.match(PAGE, /row\.append\(name, matchDesc\(it\.name, it\.menuDescription \|\| it\.description, q\)\);\n\s*\}/);
-  assert.match(PAGE, /row\.title = it\.menuDescription \|\| it\.description \|\| '';/);
+  /* The row's tooltip keeps the whole description (tower-ui's command menu). */
+  assert.match(PAGE, /row\.title = it\.description \|\| it\.menuDescription \|\| '';/);
   const dialog = read('media', 'claude-slash-dialog.js');
-  assert.match(dialog, /const said = r\.kind === 'command' \? \(r\.command\.menuDescription \|\| r\.command\.description\) : s\.description;/);
+  assert.match(dialog, /const wordsOf = \(c\) => text\(c && c\.menuDescription\) \|\| text\(c && c\.description\);/);
+  assert.match(dialog, /el\('span', 'cl-skill-desc', r\.kind === 'command' \? wordsOf\(r\.command\) : text\(s\.description\)\)/);
   assert.match(dialog, /holds\(typed, `\/\$\{c\.name\}`, c\.description, c\.menuDescription, /, 'found by them too');
   const review = C.slashItems(PROGRAM, OWN, 'review', { agentName: 'Claude Code' }).find((i) => i.name === 'review');
   assert.equal(review.menuDescription, 'Review a PR', 'carried to the menu\'s row');
@@ -71,10 +73,11 @@ test('the program\'s /clear is listed under Slash commands as the panel lists it
   assert.deepEqual(rows('clear'), ['Slash Commands: /clear', 'Session: Clear session']);
   assert.deepEqual(rows('new').slice(0, 3), ['Slash Commands: /clear (new)', 'Slash Commands: /init', 'Session: New session'], 'its own section after');
   assert.ok(rows('res').includes('Slash Commands: /clear (reset)'));
+  /* The program's own /clear row (tower-ui's command menu): sent, the page runs Clear session in its place (chat.js
+     bareOver). */
   const clear = C.slashItems(PROGRAM, OWN, 'reset', { agentName: 'Claude Code' })[0];
-  assert.deepEqual([clear.name, clear.page, clear.action, clear.description],
-    ['clear', true, undefined, PROGRAM[0].description], 'a page row in the program\'s words: picking it runs the page\'s clear');
-  assert.deepEqual(rows('reset', PROGRAM.slice(1)), ['Session: Clear session'], 'with no /clear of the program\'s, Clear session is found by /reset as before');
+  assert.deepEqual([clear.name, clear.page, clear.action, clear.description, clear.aliasTyped],
+    ['clear', false, undefined, PROGRAM[0].description, 'reset'], 'the program\'s row in its words');
   assert.ok(!C.slashItems(PROGRAM, OWN, 'clear', { agentName: 'OpenCode' }).some((i) => i.description === PROGRAM[0].description), 'an OpenCode page left as it was');
   assert.match(PAGE, /if \(it\.aliasTyped\) name\.append\(` \(\$\{it\.aliasTyped\}\)`\);/, 'the row writes the other name after its own');
 });
@@ -82,10 +85,11 @@ test('the program\'s /clear is listed under Slash commands as the panel lists it
 test('/bug is a row of its own, under Slash commands once words are typed, and opens the feedback box as /feedback does', () => {
   assert.ok(!rows('').some((r) => r.endsWith('/bug')), 'not with nothing typed');
   assert.ok(rows('bu').includes('Slash Commands: /bug'));
-  assert.ok(rows('feed').includes('Slash Commands: /feedback'));
+  /* /feedback is the panel's Report a problem on a Claude Code page (tower-ui's command menu). */
+  assert.ok(rows('feed').includes('Support: Report a problem'));
   const host = fs.readFileSync(path.join(ROOT, 'src', 'host', 'claude-extras.js'), 'utf8');
-  assert.match(host, /\{ name: 'feedback', kind: 'feedback', call: 'submitFeedback', offeredBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' \},/);
-  assert.match(host, /\{ name: 'bug', kind: 'feedback', call: 'submitFeedback', offeredBy: 'feedback', words: true, filterOnly: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' \},/);
+  assert.match(host, /\{ name: 'feedback', kind: 'feedback', call: 'submitFeedback', hiddenBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' \},/);
+  assert.match(host, /\{ name: 'bug', kind: 'feedback', call: 'submitFeedback', hiddenBy: 'feedback', words: true, filterOnly: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' \},/);
 });
 
 test('the box marks the whole slash command its text starts with, as the panel\'s box marks a command it took', () => {
@@ -188,4 +192,33 @@ test('the lists\' looks follow the panel\'s', () => {
   assert.match(filter, /\.cl-slash-box > \.cl-search-field > \.cl-search \{\n\s*margin-bottom: 0;\n\s*padding-left: 29px;\n\}/, 'the words 29px in');
   assert.match(filter, /\.cl-slash-box > \.cl-search-field::before \{[^}]*width: 16px;[^}]*mask-image: url\("data:image\/svg\+xml,[^"]*M10\.361 10\.36L13\.375 13\.38/, 'a 16px magnifier');
   assert.match(read('media', 'claude-permission-mode.css'), /\.cl-mode-line-more \{[^}]*cursor: default;[^}]*\}/, 'Learn more under an arrow, as the panel\'s button');
+});
+
+test('the mode menu\'s head, keys and rows are laid out as the panel\'s, the mode in use with the drawn check', () => {
+  const inks = read('media', 'claude-menu-inks.css');
+  assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu-head \{\n\s*align-items: baseline;\n\s*padding-block: 4px;\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);\n\s*font-weight: 500;\n\s*line-height: calc\(var\(--vscode-chat-font-size, 13px\) \+ 5px\);/,
+    '4px over and under, on one baseline, "Mode" on the rows\' 18px lines');
+  assert.match(inks, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \.mode-menu-title \{\n\s*color: var\(--cc-quiet\);\n\s*font-weight: 600;\n\}/, 'a high contrast theme\'s "Mode" quieter and heavier');
+  assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu-keys \{\n\s*display: inline;\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* \.85\);\n\s*font-weight: 400;\n\}/, '"to switch" in the smaller type at weight 400');
+  const kbd = /body:not\(\[data-agent="Codex"\]\) \.mode-menu-keys kbd \{([^}]*)\}/.exec(inks);
+  assert.ok(kbd, 'a rule for the keys');
+  for (const d of ['display: inline-block;', 'min-width: 1.55em;', 'padding: 0 4px;', 'border: 1px solid var(--at-hairline-strong);', 'border-radius: 4px;',
+    'background: none;', 'box-shadow: none;', 'font-size: inherit;', 'font-weight: 500;', 'line-height: 1.35;', 'text-align: center;']) assert.ok(kbd[1].includes(d), d);
+  assert.match(PAGE, /keys\.append\(el\('kbd', null, 'Shift'\), document\.createTextNode\(' '\), el\('kbd', null, 'Tab'\), document\.createTextNode\(' to switch'\)\);/, 'a space between the keys');
+  assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu \.mode-row \{\n\s*width: calc\(100% - 10px\);\n\s*margin-inline: 5px;\n\s*padding-inline: 7px;\n\s*gap: 8px;\n\s*border-radius: 4px;\n\}/,
+    'each row 5px in from the menu\'s sides, 7px inside it, 8px between its parts, corners of 4px');
+  assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu \.mode-row > :first-child \{\n\s*margin-inline: 2px;\n\}/, 'the icon in a 20px place');
+  assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu \.mode-row\.current \.menu-desc \{\n\s*margin-inline-end: -24px;\n\}/, 'the line under the check: its 16px and the 8px gap');
+  assert.match(PAGE, /row\.append\(modeIcon\(m\.value\), words, \.\.\.\(m\.value === modeSelect\.value \? \[drawnCheck\(\)\] : \[\]\)\);/, 'the model menu\'s drawn check');
+  assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu \.mode-row > \.model-check \{[^}]*width: 16px;[^}]*height: 16px;[^}]*color: var\(--cc-menu-strong\);/);
+});
+
+test('the rail stands over the bar under the log on a Claude Code or OpenCode page, so that what opens there goes under it', () => {
+  const look = read('media', 'claude-menu-look.css');
+  const z = /body:not\(\[data-agent="Codex"\]\) #rail \{\n\s*z-index: (\d+);\n\}/.exec(look);
+  assert.ok(z, 'a z-index for the rail');
+  const bottom = /\n#bottom \{[^}]*z-index: (\d+);/.exec(read('media', 'chat.css'));
+  assert.ok(bottom && Number(z[1]) > Number(bottom[1]), 'over the bar');
+  const html = read('src', 'ui', 'chat-panel.js');
+  assert.ok(html.indexOf('<div id="rail"') < html.indexOf('<footer id="bottom">') && html.indexOf('<div id="middle">') < html.indexOf('<div id="rail"'), 'the rail in the middle part, before the bar');
 });

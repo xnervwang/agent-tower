@@ -71,7 +71,8 @@ test('the mode menu: a menu\'s shadow, 5px over and under its rows, its names on
   assert.equal(MENU.width, 'clamp(min(29em, 100%), 34965em - 999 * (100% - 2px), 100%)');
   assert.equal(MENU.width, set(`${CC} #modelMenu`, 'claude-look.css').width, 'as wide as the model menu');
   assert.ok(beats(`${CC} .mode-menu`, 'claude-menu-inks.css', '.mode-menu', 'chat.css'));
-  assert.equal(set(`${CC} .mode-menu .mode-row`)['padding-inline-start'], '11px');
+  const ROW = set(`${CC} .mode-menu .mode-row`);
+  assert.deepEqual([ROW['margin-inline'], ROW['padding-inline'], ROW.gap, ROW['border-radius']], ['5px', '7px', '8px', '4px']);
   const NAME = set(`${CC} .mode-menu .mode-row .menu-name`);
   assert.deepEqual([NAME['line-height'], NAME.color], ['18px', 'var(--cc-menu-ink)']);
   assert.ok(beats(`${CC} .mode-menu .mode-row .menu-name`, 'claude-menu-inks.css', '.mode-row-words .menu-name', 'chat.css'));

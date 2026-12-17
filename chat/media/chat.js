@@ -13089,7 +13089,8 @@
   function renderModeMenu() {
     const head = el('div', 'mode-menu-head');
     const keys = el('span', 'mode-menu-keys');
-    keys.append(el('kbd', null, 'Shift'), el('kbd', null, 'Tab'), document.createTextNode(' to switch'));
+    /* A space between the two keys, as the panel writes them, where the keys run as words (claude-menu-inks.css). */
+    keys.append(el('kbd', null, 'Shift'), document.createTextNode(' '), el('kbd', null, 'Tab'), document.createTextNode(' to switch'));
     /* No keys to move on with while the mode is pending: there is no mode to move on from. */
     head.append(el('span', 'mode-menu-title', 'Mode'), ...(SP && !modeSelect.value ? [] : [keys]));
     const rows = modeList().map((m) => {
@@ -13100,7 +13101,8 @@
       row.dataset.mode = m.value;
       const words = el('span', 'mode-row-words');
       words.append(el('span', 'menu-name', m.name), ...(m.description ? [el('span', 'menu-desc', m.description)] : []));
-      row.append(modeIcon(m.value), words, ...(m.value === modeSelect.value ? [icon('check')] : []));
+      /* The mode in use checked with the drawn check the model menu's model in use has, as the panel draws both. */
+      row.append(modeIcon(m.value), words, ...(m.value === modeSelect.value ? [drawnCheck()] : []));
       return row;
     });
     /* A mode Claude Code cannot switch to here stays listed, greyed with the reason, before Bypass permissions, as its

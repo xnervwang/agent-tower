@@ -165,3 +165,10 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"]:
 @keyframes cc-menu-end-fade {
   0%, to { opacity: 1; }
 }
+
+/* The rail at the page's right edge stands over the bar under the log, so that a list or menu opened over the message
+   box goes under the rail's buttons where the two meet, as the panel's lists go under the navigation at its right edge.
+   The rail keeps 4px clear of the bar's own rows (chat.css #rail), so only what opens over them goes under it. */
+body:not([data-agent="Codex"]) #rail {
+  z-index: 21;
+}
