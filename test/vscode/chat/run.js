@@ -4776,6 +4776,10 @@ async function main() {
        page: Esc on the card denies the request, the other two stop the turn, on the fake backend
        (lib/opencode-request-escape.js). */
     if (!real && step('opencode-request-escape')) await require('./lib/opencode-request-escape').run({ page, call, check, shot, until });
+    /* A Claude Code conversation's compaction line and plan bar under the pointer, a slash command's name in a message
+       and the Agent map's running marks, as the Claude Code panel's new look draws them, in a dark, a light and the high
+       contrast theme, on the stand-in claude program (lib/claude-map-states.js). */
+    if (!real && step('claude-map-states')) await require('./lib/claude-map-states').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

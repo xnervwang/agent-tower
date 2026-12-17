@@ -37,11 +37,17 @@ function constant(re, name, ctx) {
 const NOT_CODEX = 'body:not([data-agent="Codex"])';
 const at = (sel) => of(MAP, sel);
 
-test("this conversation's dot is the running mark while its turn runs, waiting on you too, and idle otherwise, also while only work it started runs", () => {
-  const meDot = constant(/\n {2}const meDot = [^\n]+\n/, 'meDot', {});
+test("this conversation's dot is the running mark while its turn runs, waiting on you too, and idle otherwise; a Claude Code page rings it while only work it started runs", () => {
+  /* An OpenCode page (no ClaudeMapStates): idle also while only work it started runs. */
+  const meDot = constant(/\n {2}const meDot = [^\n]+\n/, 'meDot', { MS: null, entriesOf: () => [] });
   assert.deepEqual(['working', 'waiting', 'background', 'stopped', undefined].map((dot) => meDot({ dot })), ['working', 'working', 'stopped', 'stopped', 'stopped']);
-  assert.match(PAGE, /const c = mapCard\('me', AGENT !== 'Codex' \? meDot\(me\) : me\.dot \|\| 'stopped', me\.title \|\| ME_NAME,/, 'on its row; a Codex page keeps its own');
-  assert.match(PAGE, /if \(AGENT !== 'Codex' && mapDetail === ME_KEY\) \{[\s\S]{0,600}?el\('span', `map-dot dot-\$\{meDot\(me\)\}`\), el\('h3', 'map-title', me\.title \|\| ME_NAME\)/,
+  /* A Claude Code page: the ring while a row of the map runs (claude-map-states.js meDot). */
+  const S = require('../../media/claude-map-states.js');
+  const ccDot = constant(/\n {2}const meDot = [^\n]+\n/, 'meDot', { MS: S, entriesOf: (m) => m.rows });
+  assert.deepEqual(['working', 'waiting', 'stopped'].map((dot) => ccDot({ dot }, { rows: [{ dot: 'working' }] })), ['working', 'working', 'background']);
+  assert.equal(ccDot({ dot: 'stopped' }, { rows: [{ ended: true }] }), 'stopped');
+  assert.match(PAGE, /const c = mapCard\('me', AGENT !== 'Codex' \? meDot\(me, m\) : me\.dot \|\| 'stopped', me\.title \|\| ME_NAME,/, 'on its row; a Codex page keeps its own');
+  assert.match(PAGE, /if \(AGENT !== 'Codex' && mapDetail === ME_KEY\) \{[\s\S]{0,600}?el\('span', `map-dot dot-\$\{meDot\(me, m\)\}`\), el\('h3', 'map-title', me\.title \|\| ME_NAME\)/,
     'and before the title of its details');
   const idle = at(`${NOT_CODEX} .map-main .map-dot.dot-stopped`);
   assert.deepEqual([idle.background, idle.opacity], ['var(--cc-dialog-quiet)', '.75'], 'idle: the quiet ink at .75');
