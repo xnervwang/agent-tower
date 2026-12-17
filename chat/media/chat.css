@@ -8968,26 +8968,6 @@ body .tool-head > .tool-request:focus-visible {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
-/* On a Claude Code or OpenCode page Request is pressed anywhere in a block 24px tall, or its line's height when that is
-   more, and 4px past its words either side, its words and caret in the middle of it, as the panel's new look makes it;
-   the row is laid out as with its words alone. Under the pointer and in the focus its words take the text's colour,
-   the focus ring 1px inside the block with the panel's round corners. */
-body:not([data-agent="Codex"]) .tool-head > .tool-request {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  height: max(24px, 1lh);
-  margin: calc((1lh - max(24px, 1lh)) / 2) -4px;
-  padding: 0 4px;
-  border-radius: 6px;
-}
-body:not([data-agent="Codex"]) .tool-head > .tool-request:hover,
-body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible {
-  color: var(--vscode-foreground);
-}
-body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible {
-  outline-offset: -1px;
-}
 body .tool-head > .tool-request .thought-caret {
   width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
   height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);

@@ -13927,7 +13927,6 @@
         const declined = P.outcomeOf(AGENT, entry.item);
         showOutput(entry, declined ? declined.reason : entry.item.result || '');
         if (focused && !entry.outMore.hidden) entry.outMore.focus({ preventScroll: true });
-        entry.outBox.scrollIntoView({ block: 'nearest' });
       }
       return;
     }

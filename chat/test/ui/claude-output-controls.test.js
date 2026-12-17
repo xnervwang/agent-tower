@@ -22,7 +22,7 @@ const L = require(path.join(ROOT, 'media', 'claude-out-lines.js'));
 const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
 const FOLD = rulesOf(read('claude-out-fold.css'));
 const ROW = rulesOf(read('claude-row-look.css'));
-const CHAT = rulesOf(read('chat.css'));
+const CHAT = rulesOf(read('claude-row-look.css'));
 const PAGE = read('chat.js');
 
 /* A stand-in for the parts of the DOM Show less uses. */
