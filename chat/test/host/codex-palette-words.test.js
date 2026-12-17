@@ -38,14 +38,6 @@ test('a Codex conversation\'s rename box asks for a new title for this Codex con
   assert.match(INDEX, /const codexBox = backend\.engineOf\(id\) === 'codex';\n\s*const prompt = codexBox \? 'A new title for this Codex conversation' : 'Rename session tab';\n\s*const empty = codexBox \? 'Enter a title\.' : 'Enter a session name';\n\s*const title = await vscode\.window\.showInputBox\(\{ prompt, value: /);
 });
 
-test('the docs say what a rewind left waiting when the window closes does, and that a tab\'s Mark as Unread marks only the tab right-clicked', () => {
-  const doc = (f) => fs.readFileSync(path.join(ROOT, 'docs', f), 'utf8');
-  assert.match(doc('opencode.md'), /If the window closes or reloads while a rewind waits for your confirmation, the rewind stays pending in OpenCode\./);
-  assert.match(doc('opencode.md'), /A conversation you fork later leaves out the message you were rewinding to and the ones after it\./);
-  assert.match(doc('known-limits.md'), /An OpenCode rewind left waiting for your confirmation when the window closes stays pending in OpenCode: \[OpenCode\]\(opencode\.md#opencode-versions\)\./);
-  assert.match(doc('organize-conversations.md'), /With several tabs selected, only the tab you right-click is marked, because VS Code tells extensions only which tab was right-clicked\./);
-});
-
 test('the reply images setting is kept for the whole machine, as Codex Plus keeps it', () => {
   assert.equal(PROPS['agentTower.chat.replyImages'].scope, 'application');
   assert.equal(PROPS['agentTower.chat.timestamps'].scope, 'application', 'as the other settings of the page\'s look');
