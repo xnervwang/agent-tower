@@ -147,7 +147,7 @@ test('a conversation drawn again from scratch is scrolled to its end once, then 
   assert.match(show, /if \(e && e\.clip\) folds\.push\(e\);[\s\S]*?log\.prepend\(slice\);[\s\S]*?paintFolds\(folds\);/,
     'its messages folded before the frame lays the log out, not by foldWatch after it');
   assert.match(show, /if \(!frame && \(staged\.lastChild \|\| toRender\.size\)\) frame = requestAnimationFrame\(drawFrame\);/, 'the rest the next frame');
-  assert.match(PAGE, /function jumpTo\(entry\) \{\n\s*if \(!entry\) return;\n\s*if \(staged\.contains\(entry\.el\)\) \{\n\s*let row = entry\.el;\n\s*while \(row\.parentNode !== staged\) row = row\.parentNode;\n\s*showStaged\(undefined, row\);\n\s*\}\n\s*scrollLogTo\(entry\.el, false\);/);
+  assert.match(PAGE, /function jumpTo\(entry\) \{\n\s*if \(!entry\) return;\n\s*if \(staged\.contains\(entry\.el\)\) \{\n\s*let row = entry\.el;\n\s*while \(row\.parentNode !== staged\) row = row\.parentNode;\n\s*showStaged\(undefined, row\);\n\s*\}\n(?:\s*\/\*[^]*?\*\/\n)?\s*const at = [^\n]*\n\s*scrollLogTo\(entry\.el, false, at\);/);
   const step = /function stepTo\(dir, toEnd\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.doesNotMatch(step, /showStaged/, 'the previous or next message moves no rows of its own');
   assert.match(step, /e\.item\.kind === 'user' && !e\.el\.hidden && !staged\.contains\(e\.el\)\)/);
@@ -460,6 +460,92 @@ test('the pinned prompt reads only the boxes it needs: a binary search finds the
   }
 });
 
+test('on a Claude Code or OpenCode page your message is pinned as soon as its box scrolls past where the pin stands, and the next one pushes the pin up', () => {
+  /* The pin stands 10px below the top of the log and keeps 14px clear of where the next message's turn begins, 10px
+     above that message's box, as the Claude Code panel's new look does; a one-line message's pin is as tall as its
+     box, 36px. */
+  const at = (rects, h = 36) => P.pinPlace(rects, h, 10, 14);
+  assert.equal(at([{ top: 10, bottom: 46 }, { top: 300, bottom: 336 }]), null, 'a box right where the pin would stand is not pinned');
+  assert.deepEqual(at([{ top: 9, bottom: 45 }, { top: 300, bottom: 336 }]), { index: 0, up: 0 },
+    'once its top is past where the pin stands, the message is pinned, though most of its box is still in sight');
+  assert.deepEqual(at([{ top: -300, bottom: -264 }, { top: -100, bottom: -64 }, { top: 500, bottom: 536 }]), { index: 1, up: 0 });
+  assert.equal(at([], 36), null);
+  assert.equal(at([{ top: 40, bottom: 76 }]), null, 'nothing scrolled up yet');
+  /* A long message, its box taller than the two lines of the pin, is pinned once no more of it is in sight than the
+     pin covers. */
+  assert.equal(at([{ top: -20, bottom: 120 }, { top: 300, bottom: 336 }], 55), null, 'more of the long message is in sight than the pin would cover');
+  assert.deepEqual(at([{ top: -76, bottom: 64 }, { top: 300, bottom: 336 }], 55), { index: 0, up: 0 });
+  /* A short reply after it, the next message coming up: the pin stays, pushed up by the next message rather than gone. */
+  assert.deepEqual(at([{ top: -100, bottom: -64, end: 20 }, { top: 200, bottom: 236 }]), { index: 0, up: 0 }, 'after a one-line reply, the message stays pinned');
+  assert.deepEqual(at([{ top: -100, bottom: -64, end: 20 }, { top: 70, bottom: 106 }]), { index: 0, up: 0 }, 'the next message 24px below the pin does not move it yet');
+  assert.deepEqual(at([{ top: -100, bottom: -64, end: 20 }, { top: 60, bottom: 96 }]), { index: 0, up: 10 }, 'closer, it pushes the pin up as far');
+  assert.deepEqual(at([{ top: -100, bottom: -64 }, { top: 40, bottom: 76 }]), { index: 0, up: 30 });
+  assert.equal(at([{ top: -100, bottom: -64 }, { top: 10, bottom: 46 }]), null, 'the next message where the pin stands has pushed it out of sight');
+  assert.deepEqual(at([{ top: -100, bottom: -64 }, { top: 9, bottom: 45 }]), { index: 1, up: 0 }, 'and past it, the next message is pinned');
+  /* The last message: the end of its turn pushes the pin up; a turn with nothing shown yet keeps it in place. */
+  assert.deepEqual(at([{ top: -100, bottom: -64, end: 300 }]), { index: 0, up: 0 });
+  assert.deepEqual(at([{ top: -100, bottom: -64, end: 30 }]), { index: 0, up: 30 }, 'the end of the last turn coming up pushes the pin up');
+  assert.equal(at([{ top: -100, bottom: -64, end: 0 }]), null, 'the whole last turn scrolled out');
+  assert.deepEqual(at([{ top: -100, bottom: -64 }]), { index: 0, up: 0 }, 'the last message with nothing of its turn shown yet');
+  /* The height is that of the pin showing the message it would pin, asked for that message alone. */
+  const asked = [];
+  assert.deepEqual(P.pinPlace([{ top: -100, bottom: -64 }, { top: 300, bottom: 336 }], (i) => { asked.push(i); return 55; }, 10, 14), { index: 0, up: 0 });
+  assert.deepEqual(asked, [0]);
+});
+
+test('the pin of a Claude Code or OpenCode page reads only the boxes it needs, steps over hidden ones and asks for a turn\'s end only for the last message', () => {
+  const boxes = Array.from({ length: 1000 }, (_, i) => ({ top: 100 * i - 59930, bottom: 100 * i - 59894 }));
+  const read = [];
+  const ends = [];
+  const lazy = (hidden = new Set(), list = boxes) => ({ length: list.length, at: (i) => { read.push(i); return hidden.has(i) ? null : list[i]; }, end: (i) => { ends.push(i); return 500; } });
+  assert.deepEqual(P.pinPlace(lazy(), 36, 10, 14), { index: 599, up: 0 });
+  assert.ok(read.length <= 24, `${read.length} boxes read of 1000`);
+  assert.deepEqual(ends, [], 'with a next message, the turn\'s end is not asked for');
+  assert.deepEqual(P.pinPlace(boxes, 36, 10, 14), { index: 599, up: 0 }, 'as with the list of every box');
+  assert.deepEqual(P.pinPlace(lazy(new Set([598, 599])), 36, 10, 14), { index: 597, up: 0 }, 'messages not shown are stepped over');
+  assert.deepEqual(P.pinPlace(lazy(new Set([600])), 36, 10, 14), { index: 599, up: 0 }, 'a hidden next message does not push the pin');
+  assert.equal(P.pinPlace(lazy(new Set(boxes.map((_, i) => i))), 36, 10, 14), null);
+  ends.length = 0;
+  assert.deepEqual(P.pinPlace(lazy(new Set(), boxes.slice(0, 600)), 36, 10, 14), { index: 599, up: 0 });
+  assert.deepEqual(ends, [599], 'for the last message, its turn\'s end alone');
+  /* Against a plain walk down the boxes, over boxes of random heights and gaps, some hidden. */
+  const oneByOne = (rects, room) => {
+    let at = -1;
+    for (let i = 0; i < rects.length && rects[i].top < 10; i++) at = i;
+    if (at < 0 || rects[at].bottom >= 10 + room) return null;
+    const next = rects[at + 1];
+    const { end } = rects[at];
+    if (!next && typeof end !== 'number') return { index: at, up: 0 };
+    const floor = next ? next.top - 10 - 14 : end - 14;
+    const up = Math.max(0, 10 + room - floor);
+    return up < 10 + room ? { index: at, up } : null;
+  };
+  let seed = 11;
+  const rand = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  for (let run = 0; run < 300; run++) {
+    const n = Math.floor(rand() * 12);
+    let y = -400 + rand() * 400;
+    const all = [];
+    for (let i = 0; i < n; i++) { const h = 36 + rand() * 120; all.push({ top: y, bottom: y + h, end: rand() < 0.5 ? y + h + rand() * 200 : undefined, hidden: rand() < 0.25 }); y += h + 20 + rand() * 120; }
+    const shown = all.filter((b) => !b.hidden);
+    const room = 36 + Math.floor(rand() * 2) * 19.5;
+    const want = oneByOne(shown, room);
+    const got = P.pinPlace({ length: all.length, at: (i) => (all[i].hidden ? null : all[i]), end: (i) => all[i].end }, room, 10, 14);
+    assert.deepEqual(got && { index: shown.indexOf(all[got.index]), up: got.up }, want, JSON.stringify({ all, room }));
+  }
+});
+
+test('the pin of a Claude Code or OpenCode page stands 10px below the top of the log and keeps 14px clear of the next turn, which the page reads from its style', () => {
+  const PLACE = fs.readFileSync(path.join(ROOT, 'media', 'claude-pin-place.css'), 'utf8');
+  assert.match(PLACE, /body:not\(\[data-agent="Codex"\]\) #pinned \{\s*top: 10px;\s*--pin-below: 14px;\s*\}/);
+  const { at } = require('./page-order');
+  assert.ok(at('claude-pin-place.css') > at('chat.css'), 'its sheet loads after chat.css, whose place for the pin it replaces');
+  assert.match(CSS, /#pinned \{\s*position: absolute;\s*top: 8px;/, 'a Codex page keeps its pin 8px below the top');
+  assert.match(PAGE, /pinTop = parseFloat\(css\.top\) \|\| 0;\s*place = P\.pinPlace\(rects, height, pinTop, parseFloat\(css\.getPropertyValue\('--pin-below'\)\) \|\| 0\);/);
+  assert.match(PAGE, /const at = AGENT !== 'Codex' && entry\.item && entry\.item\.kind === 'user' \? parseFloat\(getComputedStyle\(pinEl\)\.top\) \|\| 8 : 8;\n\s*scrollLogTo\(entry\.el, false, at\);/,
+    'a jump to your message leaves it where the pin would stand, so that it is not pinned over itself');
+});
+
 test('a long message of yours or a supervisor\'s folds at agentTower.chat.foldedMessageLines lines, and the page gets the setting again whenever it changes', async () => {
   const props = PKG.contributes.configuration.properties;
   const prop = props['agentTower.chat.foldedMessageLines'];
@@ -740,9 +826,9 @@ test("a permission request carries the change its card can show: the whole file'
 
 test('a jump keeps its row where it put it for about a second, until the user scrolls, as Codex Plus and Claude Code Plus do', () => {
   const from = PAGE.indexOf('  const LAND_MS = 80, LAND_TRIES = 14, LAND_SLACK = 6;');
-  const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function holdAt(el) {')) + 4;
+  const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function holdAt(el, at) {')) + 4;
   assert.ok(from > 0 && to > from, 'the page has the hold');
-  assert.match(PAGE, /scrollLogTo\(entry\.el, false\);\n\s+holdAt\(entry\.el\);/, 'jumpTo holds the row it jumped to');
+  assert.match(PAGE, /scrollLogTo\(entry\.el, false, at\);\n\s+holdAt\(entry\.el, at\);/, 'jumpTo holds the row it jumped to');
   const make = () => {
     let now = 0; const timers = [];
     const setTimeout = (fn, ms) => { timers.push({ fn, at: now + ms, id: timers.length + 1 }); return timers.length; };

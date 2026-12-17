@@ -315,6 +315,8 @@ const STYLES = Object.freeze([
   /* Your pinned message, a reply's table in a light theme and the focus ring in a reply on a Claude Code or OpenCode
      page, after chat.css and claude-row-look.css, whose rules for them it replaces. */
   ['media', 'claude-reply-ring.css'],
+  /* Where your pinned message stands on a Claude Code or OpenCode page, after chat.css, whose place for it it replaces. */
+  ['media', 'claude-pin-place.css'],
   /* A Claude Code conversation's compaction line and plan bar under the pointer, a slash command's name in a message,
      and the agent map's running marks, after chat.css, agent-map-detail.css and claude-look.css, whose rules for them it
      replaces. */
