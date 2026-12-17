@@ -17,8 +17,8 @@
  *                             would be (where the row is no wider than 440px, or where Plan's words are hidden)
  *   the placeholder           on one line cut with an ellipsis, a layer the page draws over the empty box in the
  *                             --at-ink-quiet colour, the box's own placeholder unseen
- *   the send button           with nothing to send, as the other pages': a faint green under a dimmed green mark (18%
- *                             and 64% of the icon's green, 16% in a light theme), and in a high contrast theme the
+ *   the send button           with nothing to send, as on the other pages: a faint green fill under a dimmed green mark
+ *                             (18% and 64% of the icon's green, 16% in a light theme), and in a high contrast theme the
  *                             Claude Code panel's dashed edge with no fill (media/chat.css)
  *   the / button              the Claude Code panel's hover, "Show command menu (/)", on a Codex page only
  *   Work locally              alone over the box, Codex's rail with one row: 5px in from the box's sides, clear edges, its
@@ -74,7 +74,7 @@ test('IDE context, Plan and Goal carry Codex\'s own icons, 16px', () => {
   }
 });
 
-test('each of the three has the round × in its icon\'s cell, the home page\'s, which the host puts in a Codex page', () => {
+test('each of the three shows the home page\'s round × in its icon\'s cell; the host adds that × to a Codex page', () => {
   assert.equal(typeof CH.swapMark, 'function');
   const m = CH.swapMark(CH.IDE_MARK, HOME.CLEAR_MARK);
   assert.equal(m, `<span class="cx-swap-own">${CH.IDE_MARK}</span><span class="cx-swap-x">${HOME.CLEAR_MARK}</span>`);

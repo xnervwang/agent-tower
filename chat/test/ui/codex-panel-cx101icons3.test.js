@@ -13,7 +13,7 @@
  *   Work in's menu       its Local row led by Codex's laptop and checked with the approval menu's checkmark, both 16px
  *                        and at 75% opacity until the row is hovered or focused
  *                        (LOCAL_MARK, TICK_MARK; .cx-where-pop)
- *   the home page's      each mode led by its icon and the one in use checked as a conversation's page draws its
+ *   the home page's      each mode with its icon first and the mode in use checked, as a conversation's page draws its
  *   approval menu        approval menu: the icon 18px, 11px in and 5px from the name, the check 16px at the row's end,
  *                        both at 75% opacity until the row is hovered or focused, Full access in
  *                        Codex's warning colour; no text check (media/codex-home.js openList, MODES_STYLE)

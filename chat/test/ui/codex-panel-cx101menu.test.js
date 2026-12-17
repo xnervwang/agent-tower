@@ -7,12 +7,12 @@
  * The menus and hover boxes of a Codex page, drawn to match Codex's own page:
  *
  *   the approval mode's menu    two 0.5px rings of the foreground at 8% and Codex's extra large shadow (8px down, 16px
- *                               soft, 12% black) round its 90% surface, which blurs what it stands over by 8px; its
- *                               question on 16px lines (media/codex-chrome.css .cx-pop.cx-modes)
+ *                               soft, 12% black) around its 90% opaque surface, which blurs what is behind it by 8px;
+ *                               its question on 16px lines (media/codex-chrome.css .cx-pop.cx-modes)
  *   Codex's hover boxes         the other way round in a light theme and a high contrast light one: the theme's
  *                               foreground as the background and the dropdowns' colour for the text
  *                               (.cx-tip.cx-tip-codex)
- *   the goal bar's buttons      their hover 6px clear of the bar's top edge (media/codex-chrome.js goalTipGap)
+ *   the goal bar's buttons      their tooltip 6px above the bar's top edge (media/codex-chrome.js goalTipGap)
  *   the speed menu              moved left where it would end past the page's right edge (speedMenuLeft)
  *   the /mcp list               no icon before each server's name, as in Codex's list (mcpMenuRows, menuBox)
  *   Full access                 picked in the approval menu, confirmed in the page with Codex's dialog, modal and of a
@@ -62,7 +62,7 @@ test('codex-chrome.css: the approval mode menu\'s question is 12px on 16px lines
 
 /* ---- Codex's hover boxes ---- */
 
-test('codex-chrome.css: in a light and a high contrast light theme Codex\'s hover box is the foreground with the dropdowns\' colour on it', () => {
+test('codex-chrome.css: in a light theme and a high contrast light one, Codex\'s hover box has the foreground colour as its background and the dropdowns\' colour as its text', () => {
   const LIGHT = 'body.vscode-light .cx-tip.cx-tip-codex, body.vscode-high-contrast-light .cx-tip.cx-tip-codex';
   const body = rule(CHROME, LIGHT);
   assert.ok(body, 'one rule for both light kinds');
@@ -70,9 +70,9 @@ test('codex-chrome.css: in a light and a high contrast light theme Codex\'s hove
   assert.equal(value(body, 'color'), 'var(--vscode-dropdown-background, var(--vscode-editor-background))');
   assert.match(value(body, 'border-color'), /var\(--vscode-dropdown-background[^)]*\)\) 5%, transparent\)$/, 'its edge 5% of its text colour');
   const sub = rule(CHROME, 'body.vscode-light .cx-tip.cx-tip-codex .cx-tip-sub, body.vscode-high-contrast-light .cx-tip.cx-tip-codex .cx-tip-sub');
-  assert.equal(value(sub, 'color'), 'color-mix(in oklab, currentColor 90%, transparent)', 'a second line at 90% of the words, not the description colour');
+  assert.equal(value(sub, 'color'), 'color-mix(in oklab, currentColor 90%, transparent)', 'a second line at 90% of the text colour, not the description colour');
   const key = rule(CHROME, 'body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high-contrast-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip');
-  assert.equal(value(key, 'background'), 'color-mix(in srgb, currentColor 25%, transparent)', 'the key\'s badge 25% of the words');
+  assert.equal(value(key, 'background'), 'color-mix(in srgb, currentColor 25%, transparent)', 'the key\'s badge 25% of the text colour');
   /* In a dark theme the background stays the dropdowns' colour. */
   assert.match(value(rule(CHROME, '.cx-tip.cx-tip-codex'), 'background'), /^var\(--vscode-dropdown-background/);
 });
@@ -83,7 +83,7 @@ test('the goal bar\'s hover ends 6px above the bar\'s top edge, wherever the but
   assert.equal(CH.goalTipGap(400, 400), 6);
   assert.equal(CH.goalTipGap(410, NaN), 6, 'with no bar, 6px from the button');
   const page = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
-  assert.match(page, /placeAround\(tipBox, target, opts\.gap == null \? aroundGap\(target\) : opts\.gap/, 'a hover put as Codex\'s tooltip takes its gap from aroundGap');
+  assert.match(page, /placeAround\(tipBox, target, opts\.gap == null \? aroundGap\(target\) : opts\.gap/, 'a tooltip placed like Codex\'s takes its gap from aroundGap');
   assert.match(page, /function aroundGap\(target\) \{[\s\S]{0,160}closest\('\.goal-bar'\)[\s\S]{0,120}return goalTipGap\(target\.getBoundingClientRect\(\)\.top, bar\.getBoundingClientRect\(\)\.top\);/,
     'a goal bar button\'s hover is given that gap from the bar\'s top');
 });
@@ -103,7 +103,7 @@ test('the speed menu starts 1px in from its button where it fits, and otherwise 
   assert.equal(left, 390 - 7 - 233);
   assert.ok(left + 233 <= 390 - 7, 'its right end inside the page');
   assert.equal(CH.speedMenuLeft(2, 233, 200), 7, 'never nearer the left than the edge');
-  assert.equal(CH.speedMenuLeft(348, 233, 0), 349, 'a page of no known width: at the button');
+  assert.equal(CH.speedMenuLeft(348, 233, 0), 349, 'a page of unknown width: at the button');
 });
 
 /* ---- the /mcp list ---- */
@@ -302,7 +302,7 @@ test('picking Full access in the approval menu asks the host and leaves the butt
     p.hear({ type: 'cxChromeFullAccess', id: 'f1', words: HOME.FULL_ACCESS_WORDS, cyber: false });
     const d = doc.body.querySelector('.cx-fa');
     assert.ok(d, 'the dialog is in the page');
-    assert.ok(doc.body.querySelector('.cx-fa-cover'), 'over the page dimmed');
+    assert.ok(doc.body.querySelector('.cx-fa-cover'), 'over the dimmed page');
     assert.equal(d.querySelector('.cx-fa-title').textContent, 'Turn on Full Access?');
     const caps = d.querySelectorAll('.cx-fa-cap');
     assert.deepEqual(caps.map((c) => c.querySelector('.cx-fa-cap-title').textContent), ['Files and folders', 'Terminal commands', 'Internet and connected apps']);

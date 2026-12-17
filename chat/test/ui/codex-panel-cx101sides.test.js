@@ -108,7 +108,8 @@ test('a Claude Code or OpenCode page\'s reply table keeps its own observer, whic
   for (const agent of ['Claude Code', 'OpenCode']) {
     const { box, scroll, table, observers } = wrapOn(agent);
     assert.equal(box.className, 'md-table boxed', `${agent}: the Claude Code panel's box`);
-    /* The box measured again once it has a size, as those pages measure a reply's table put in the log after its first frame. */
+    /* The box is measured again once it has a size, as those pages do for a reply's table added to the log after its
+       first frame. */
     assert.equal(observers.length, 1, `${agent}: one resize observer, its own`);
     assert.ok(observers[0].targets.includes(scroll) && !observers[0].targets.includes(table), `${agent}: it watches the scroll box, not the table`);
   }

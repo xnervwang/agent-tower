@@ -28,7 +28,7 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
 const NOT_CODEX = ':not([data-agent="Codex"])';
 
-/* Every style rule of a sheet, those inside @media and @container too: its selectors and its declarations. */
+/* Every style rule of a sheet, including those inside @media and @container, as its selectors and declarations. */
 function rules(css) {
   const out = [];
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -86,7 +86,7 @@ test('the command box and the words under the question in claude-look.css reach 
   assert.equal(decl(hc.body, 'border-color'), 'var(--vscode-contrastBorder)');
   /* A Codex page's card gets the tokens the box uses. */
   const tokens = rules(look).find((r) => r.sels.includes('body[data-agent="Codex"] .permission') && decl(r.body, '--cc-card-well'));
-  assert.ok(tokens, 'the card well on a Codex page\'s card');
+  assert.ok(tokens, 'the --cc-card-well token on a Codex page\'s card');
   /* A Codex page has no command box rule of its own that would override the shared one. */
   assert.ok(!/\.perm-what/.test(read('codex-timeline.css')));
 });

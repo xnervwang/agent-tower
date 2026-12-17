@@ -12,7 +12,7 @@
  *                               a selection's card and a whole file's square open their file on a click, and under the
  *                               pointer take Codex's shade: the list's hover colour at 30% over a selection's card, the
  *                               text colour at 5% over the square, with the line inside its edge at 12% instead of 8%
- *   the goal bar                its target at 70% of the colour of descriptions, its buttons' icons in that colour, as
+ *   the goal bar                its target at 70% of the description colour, its buttons' icons in that colour, as
  *                               bright as the objective; a button pressed while the extension answers turns Codex's
  *                               spinner, 12px, one turn every 2 s in 60 steps, even where motion is reduced; the Goal
  *                               achieved icon is Codex's check in a ring, 16px (media/goal-bar.js)
@@ -88,7 +88,7 @@ function cards() {
 
 test("the × on every card (paste, selection, whole file) is Codex's 12px cross", () => {
   isOfficial(M.REMOVE_SVG, 'remove', 'the cross');
-  assert.deepEqual([drawing(M.REMOVE_SVG).width, drawing(M.REMOVE_SVG).height], ['12', '12'], 'at its own 12px');
+  assert.deepEqual([drawing(M.REMOVE_SVG).width, drawing(M.REMOVE_SVG).height], ['12', '12'], 'drawn at 12px');
   const { range, whole } = cards();
   for (const [name, card] of [['a selection\'s', range], ['a whole file\'s', whole]]) {
     const x = card.children.find((c) => c.className === 'cx-res-remove');
@@ -281,7 +281,7 @@ test('Codex Settings opened with a source sends its page that layer with the Hoo
   await s.onMessage({ type: 'ready' });
   assert.deepEqual(shows().pop(), { type: 'show', section: 'hooks', source: 'user' }, 'and when its page is ready');
   await s.onMessage({ type: 'ready' });
-  assert.deepEqual(shows().pop(), { type: 'show', section: 'hooks' }, 'only once the page has been told');
+  assert.deepEqual(shows().pop(), { type: 'show', section: 'hooks' }, 'without the source once the page has been told');
   s.open({ section: 'hooks', source: 'admin' });
   assert.deepEqual(shows().pop(), { type: 'show', section: 'hooks', source: 'admin' }, 'an open tab brought to the front');
   s.open({ section: 'hooks' });

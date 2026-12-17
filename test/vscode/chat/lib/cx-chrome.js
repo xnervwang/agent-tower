@@ -654,7 +654,7 @@ function readNarrow() {
 }
 
 /* The Codex Settings tab `tab` in a group 390 pixels wide and in one 250 pixels wide, an empty group beside it, its
-   list of sections unfolded as it opens: Codex's page keeps its list unfolded at any width, so the tab does too, and
+   list of sections unfolded when it opens, as Codex's page keeps its list unfolded at any width, and
    makes room for the section by laying out its rows and head again; the list narrows where the page is too narrow
    for it and 160px of section. `visit(label)` shows a section and waits for it. */
 async function narrowSettings(t, tab, visit) {
@@ -804,7 +804,7 @@ async function runSettings(t) {
     const userLayer = await atLayer('user', (n) => n === 'User config');
     check(!!userLayer && userLayer.folds.length === 2, "Codex Settings shown at the user's layer has User config's hooks open and the plugin's folded", userLayer || await hookFolds());
     const pluginLayer = await atLayer('plugin', (n) => n !== 'User config');
-    check(!!pluginLayer, "and opened at the plugins' layer, the plugin's open and User config folded", pluginLayer || await hookFolds());
+    check(!!pluginLayer, "and shown at the plugins' layer, the plugin's hooks open and User config folded", pluginLayer || await hookFolds());
 
     /* Usage & billing, as Codex's page has it for a ChatGPT sign-in. */
     const usageHead = await visit('Usage & billing');
