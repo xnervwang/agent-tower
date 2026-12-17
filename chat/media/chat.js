@@ -3840,7 +3840,7 @@
       t.addEventListener('click', (e) => {
         e.stopPropagation();
         /* On a card folded to its head a header opens it first, as the panel's does. */
-        if (entry.askFolded && entry.foldAsk) entry.toggleAsk(false, e.detail > 0);
+        if (entry.askFolded && entry.foldAsk) { if (entry.toggleAsk) entry.toggleAsk(false, e.detail > 0); else entry.foldAsk(false); }
         const from = entry.qPage;
         show(n);
         /* On a Claude Code page a header that goes to another question takes the focus on to that question's answer,
@@ -3997,7 +3997,7 @@
     t.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!entry.askFolded || !entry.foldAsk) return;
-      entry.toggleAsk(false, e.detail > 0);
+      if (entry.toggleAsk) entry.toggleAsk(false, e.detail > 0); else entry.foldAsk(false);
       if (entry.askFoldButton) entry.askFoldButton.focus();
     });
     entry.askOneTab = t;
@@ -4050,6 +4050,7 @@
     const fold = el('button', 'q-card-fold');
     fold.type = 'button';
     fold.append(icon('chevron-down'));
+    const states = typeof CS !== 'undefined' ? CS : null;
     /* Folds the card to its head (`on`) or opens it again; its fold button does it, and so does a header clicked while
        it is folded (pageQuestions, oneQuestionTab). The one question's header is in the tab order only while folded. */
     entry.foldAsk = (on) => {
@@ -4057,18 +4058,19 @@
       entry.el.classList.toggle('q-folded', on);
       fold.replaceChildren(icon(on ? 'chevron-up' : 'chevron-down'));
       fold.title = on ? 'Show the question' : 'Fold the question to its title';
-      /* Claude Code's panel names it for what it does, as on its request cards (CS). */
-      if (CS) { fold.title = on ? 'Expand' : 'Collapse'; fold.setAttribute('aria-label', fold.title); }
+      /* Claude Code's panel names it for what it does, as on its request cards (CS, undeclared where a check runs this on
+         its own). */
+      if (states) { fold.title = on ? 'Expand' : 'Collapse'; fold.setAttribute('aria-label', fold.title); }
       fold.setAttribute('aria-expanded', on ? 'false' : 'true');
       if (entry.askOneTab) entry.askOneTab.tabIndex = on ? 0 : -1;
     };
     /* The fold pressed (`on`), `withPointer` by a click: on a Claude Code page the question waiting first folds over the
        box and opens in its place, as a request's card does (CS), the button keeping the focus it had. */
     entry.toggleAsk = (on, withPointer) => {
-      if (!CS || !entry.item) { entry.foldAsk(on); return; }
+      if (!states || !entry.item) { entry.foldAsk(on); return; }
       const kept = document.activeElement === fold;
       setFolded(entry.item.requestId, on);
-      CS.folded(entry, on, withPointer);
+      states.folded(entry, on, withPointer);
       fill(entry, entry.item);
       if (kept && document.activeElement !== fold && document.activeElement !== input) fold.focus({ preventScroll: true });
     };
@@ -7477,7 +7479,7 @@
           dockAsk(entry, !decided);
           /* On a Claude Code page a question waiting first is over the box, folded to its title over it, or in its
              place, as the panel's (CS); in its place it is no group of its own. */
-          if (CS) {
+          if (typeof CS !== 'undefined' && CS) {
             if (!resetting) CS.sync(entry);
             const state = CS.paint(entry);
             if (!decided && state) entry.foldAsk(state === 'folded');
@@ -11113,8 +11115,7 @@
     }
     /* From the box under a Claude Code card over it, the panel's rule (CS.numberAnswers): a number answers while the box
        is empty or holds what it held when a card was last answered, and is typed into it otherwise. */
-    const boxKeys = CS && /^[1-9]$/.test(e.key) ? CS.numberAnswers(document.activeElement, !!menu) : null;
-    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (boxKeys !== null ? boxKeys : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {
+    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (CS && CS.numberAnswers(document.activeElement, !!menu) !== null ? CS.numberAnswers(document.activeElement, !!menu) : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {
       const entry = openPermission();
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
@@ -13369,9 +13370,9 @@
       return;
     }
     setSuggestion('');
+    const msg = { type: 'send', text };
     /* Sent under a card over the box, by whichever key sends (CS.sent). */
     if (CS) CS.sent();
-    const msg = { type: 'send', text };
     if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
     /* A Codex message goes without the tokens of the selections that go with it as cards. */

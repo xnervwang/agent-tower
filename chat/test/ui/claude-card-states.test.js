@@ -556,9 +556,9 @@ test('chat.js puts a question in the line of the states, its fold through them, 
   assert.match(PAGE, /first: \(\) => \{ const e = openPermission\(\); return e \? \(e\.approvalCard \? null : e\) : dockedAsk\(\); \}/);
   assert.match(PAGE, /e\.item\.kind === 'question' \? 'question'/);
   assert.match(PAGE, /entry\.toggleAsk = \(on, withPointer\) => \{/);
-  assert.match(PAGE, /CS\.folded\(entry, on, withPointer\);/);
-  assert.match(PAGE, /if \(CS\) \{\n            if \(!resetting\) CS\.sync\(entry\);\n            const state = CS\.paint\(entry\);/);
+  assert.match(PAGE, /states\.folded\(entry, on, withPointer\);/);
+  assert.match(PAGE, /if \(typeof CS !== 'undefined' && CS\) \{\n            if \(!resetting\) CS\.sync\(entry\);\n            const state = CS\.paint\(entry\);/);
   assert.match(PAGE, /CG\.paintQuestion\(entry, \{ pending: !decided && state !== 'opened' \}\)/);
-  assert.match(PAGE, /if \(CS\) CS\.sent\(\);\n    const msg = \{ type: 'send', text \};/);
-  assert.match(PAGE, /const boxKeys = CS && \/\^\[1-9\]\$\/\.test\(e\.key\) \? CS\.numberAnswers\(document\.activeElement, !!menu\) : null;/);
+  assert.match(PAGE, /const msg = \{ type: 'send', text \};\n[^\n]*\n    if \(CS\) CS\.sent\(\);/);
+  assert.match(PAGE, /\(CS && CS\.numberAnswers\(document\.activeElement, !!menu\) !== null \? CS\.numberAnswers\(document\.activeElement, !!menu\) : P\.keysAnswer\(/);
 });
