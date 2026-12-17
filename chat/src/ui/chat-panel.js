@@ -3028,13 +3028,15 @@ ${files.scripts}
       case 'cancelSideQuestion':
         if (this.sideAsking && this.sideAsking.id === String(msg.id || '')) this.sideAsking.ctl.abort();
         break;
-      /* The work plan's line of the information box, for the box over the context ring. */
+      /* The work plan's line of the agent's information, for the box over the context ring: the rows' plan, which is not
+         a row of the information box (src/host/info-rows.js engineRows), else a Work plan row among them. */
       case 'meterInfo':
         if (!this.info) break;
         Promise.resolve().then(() => this.info()).then(
           (rows) => {
             const row = (Array.isArray(rows) ? rows : []).find((r) => r && r.label === 'Work plan');
-            this.post({ type: 'meterInfo', plan: row && row.value != null ? String(row.value).slice(0, 400) : '' });
+            const plan = rows && typeof rows.plan === 'string' && rows.plan ? rows.plan : row && row.value != null ? row.value : '';
+            this.post({ type: 'meterInfo', plan: String(plan).slice(0, 400) });
           },
           () => this.post({ type: 'meterInfo', plan: '' }));
         break;
