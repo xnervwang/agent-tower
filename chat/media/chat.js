@@ -13721,6 +13721,9 @@
        after earlier turns came in keeps its place by itself (holdRow). */
     if (log.scrollTop === 0 && staged.lastChild && !held) { showStaged(); log.scrollTop = 0; }
   });
+  /* Find in session showing what a row hides until found (claude-find.js) leaves the end, as the panel's log stops
+     following its end then: the log it then moves to the match is not the browser keeping a row in place. */
+  log.addEventListener('beforematch', () => { stick = false; });
   /* A custom property of `e` set to `value`, left alone when it has it already. */
   const putVar = (e, name, value) => { if (e.style.getPropertyValue(name) !== value) e.style.setProperty(name, value); };
   /* The scrollbar's width, which the rail and an open request allow for. The log keeps the scrollbar's room

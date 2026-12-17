@@ -315,7 +315,7 @@ test('the removed lines a row folds into "N more removed lines" are in the rest 
 
 /* ---------- the wiring ---------- */
 
-test('the page asks the bar to look in the rest only where a row folds its change; folding a row hides it again', () => {
+test('the page asks the bar to look in the rest only where a row folds its change; folding a row hides it again; showing it leaves the log\'s end', () => {
   const m = /\n {2}if \([^\n]*window\.ClaudeFind\) window\.ClaudeFind\.create\([^\n]*\);\n/.exec(PAGE);
   assert.ok(m, 'the line that turns the bar on');
   const made = [];
@@ -341,6 +341,18 @@ test('the page asks the bar to look in the rest only where a row folds its chang
   run(entry(undefined), false);
   assert.deepEqual(hid, [box], 'folded: the row\'s box, once; a row with no change\'s box, nothing');
   assert.doesNotThrow(() => setOpen(null, null)(entry(box), false), 'a page with no fold');
+
+  /* What the bar shows tells the log first (beforematch): it stops following its end, as the panel's does, so that the
+     log the bar then moves to the match is not taken for the browser keeping a row in place and sent back to the end. */
+  const follow = /\n {2}log\.addEventListener\('beforematch', \(\) => \{ stick = false; \}\);\n/.exec(PAGE);
+  assert.ok(follow, 'the log leaves its end on beforematch');
+  const scroller = PAGE.indexOf("\n  log.addEventListener('scroll', () => {\n    if (stick && log.scrollTop === endTop) return;");
+  assert.ok(scroller > 0 && follow.index > scroller, 'beside the log\'s own scroll handling, after it');
+  let stick = true;
+  const heard = {};
+  new Function('log', 'set', follow[0].replace('stick = false', 'set(false)'))({ addEventListener: (t, fn) => { heard[t] = fn; } }, (v) => { stick = v; });
+  heard.beforematch();
+  assert.equal(stick, false);
 });
 
 /* ---------- the rest's look once shown ---------- */

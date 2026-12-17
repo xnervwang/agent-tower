@@ -182,7 +182,11 @@ async function run(t) {
     list = await rowIn('item 42', 'list', (x) => !!x.look);
     check(!!bar.at && bar.at.rest && !!list && list.rest.shown, 'going to one left out shows the text again', { at: bar.at, rest: list && list.rest });
 
-    // FR2. The Edit of 14 lines: the removed lines folded into "N more removed lines" are found.
+    // FR2. The Edit of 14 lines: the removed lines folded into "N more removed lines" are found. The log is at its end
+    // first, following it: the text the bar shows then grows the log under the view, and in FR3 over it.
+    await c.f.evaluate(() => document.getElementById('toBottom').click());
+    const end = await until(() => c.f.evaluate(() => { const g = document.getElementById('log'); return g.scrollHeight - g.scrollTop - g.clientHeight < 2 || null; }), 5000, 100);
+    check(!!end, 'Jump to bottom puts the log at its end', end);
     let fold = await rowIn('value_1 = ', 'fold', (x) => x.removed.length === 1);
     check(!!fold && fold.removed.length === 1 && /^\d+ more removed lines$/.test(fold.removed[0]) && fold.rest && fold.rest.hidden === 'until-found',
       'the Edit\'s row folds some of its removed lines into "N more removed lines", their text hidden until found', fold && { rows: fold.rows, removed: fold.removed, buttons: fold.buttons, rest: fold.rest });
@@ -197,16 +201,20 @@ async function run(t) {
     check(!!fold && fold.removed.length === 1 && folded > 0, 'the row in place of the removed lines stays as it was', fold && { removed: fold.removed, rows: fold.rows });
     if (fold && fold.look) judgeLook('dark, the Edit of 14', fold, fold.rest.lines);
 
-    // FR3. The Write of 40 lines: the last line, in a box held to 21 lines, scrolled to.
+    // FR3. The Write of 40 lines: the last line, in a box held to 21 lines, scrolled to; the text shown over the view
+    // does not send the log back to its end.
     let long = await rowIn('row 6', 'long', (x) => x.rows === 6);
     check(!!long && long.rows === 6 && long.rest && long.rest.lines === 34, 'the Write of 40 lines shows 6, the other 34 hidden until found', long && { rows: long.rows, rest: long.rest });
     await typeWords('row 40');
     bar = await findIn((v) => v.count === '1 of 1' && !!v.at && v.at.rest);
     long = await rowIn('row 6', 'long', (x) => !!x.look);
     check(bar.count === '1 of 1' && !!bar.at && bar.at.row === 'long' && bar.at.line === 'row 40', '"row 40" is found in the text left out, and gone to', bar);
+    /* The log settles: a frame for its scroll event and one for anything that event schedules. */
+    await c.f.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+    bar = await c.f.evaluate(readFind);
     const l = long && long.look;
-    check(!!l && l.scroll.top > 0 && bar.at.top >= l.inside.top - 0.5 && bar.at.bottom <= l.inside.bottom + 0.5 && bar.at.top >= bar.log.top && bar.at.bottom <= bar.log.bottom,
-      'the box scrolls inside to the match, in view in the log too', { at: bar.at, box: l && { inside: l.inside, scroll: l.scroll }, log: bar.log });
+    check(!!l && l.scroll.top > 0 && !!bar.at && bar.at.top >= l.inside.top - 0.5 && bar.at.bottom <= l.inside.bottom + 0.5 && bar.at.top >= bar.log.top && bar.at.bottom <= bar.log.bottom,
+      'the box scrolls inside to the match, in view in the log too, the log not sent back to its end', { at: bar.at, box: l && { inside: l.inside, scroll: l.scroll }, log: bar.log });
     check(!!l && l.bar === 8, 'its scrollbar is 8px wide', l && l.bar);
     judgeLook('dark, the Write of 40', long, 34);
     await c.f.press('#claudeFind input', 'Escape');
