@@ -608,8 +608,8 @@ function unmarkShown(s, to) {
       if (fix(it.text) !== it.text) patch.text = fix(it.text);
     } else if (it.kind === 'tool') {
       if (fix(it.callFigures) !== it.callFigures) patch.callFigures = fix(it.callFigures);
-      if (it.callFacts && typeof it.callFacts.model === 'string' && inModel.test(it.callFacts.model)) patch.callFacts = { ...it.callFacts, model: it.callFacts.model.replace(inModel, '$1') };
     }
+    if (it.callFacts && typeof it.callFacts.model === 'string' && inModel.test(it.callFacts.model)) patch.callFacts = { ...it.callFacts, model: it.callFacts.model.replace(inModel, '$1') };
     if (typeof it.rowModel === 'string' && fix(it.rowModel) !== it.rowModel) patch.rowModel = fix(it.rowModel);
     if (Object.keys(patch).length) out = replace(out, it.id, patch);
   }
@@ -669,13 +669,38 @@ function rowModel(s) {
   return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
 }
 
-/* The calls of the turn in progress that waited for its window, with their shares of it once it is known. */
+/* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a Claude Code page
+   they are those of a call (callFigures), kept in `rowModel` with `callFacts` while the window is not known, as Claude
+   Code Plus writes the context share, the cost and the model over each row of its panel, a row of words between two
+   calls of the turn included: the official panel draws each block of a reply as a message of its own. Elsewhere the
+   model with its effort (rowModel). */
+function rowFigures(s) {
+  if (s.engine !== 'claude') return { rowModel: rowModel(s) };
+  const f = callFigures(s);
+  return { rowModel: f.callFigures, ...(f.callFacts ? { callFacts: f.callFacts } : {}) };
+}
+/* Row `id`, given `fields` by rowFigures(), taking the figures of the reply it came from with the calls made since the
+   last usage (case 'usage'), on a Claude Code page. */
+function awaitsUsage(s, id, fields) {
+  if (s.engine !== 'claude' || !s.turn) return s;
+  return { ...s, turn: { ...s.turn, sinceUsage: [...(s.turn.sinceUsage || []), id], ...(fields.callFacts ? { unwindowed: true } : {}) } };
+}
+/* The patch that gives row `id` the figures `figures` of callFigures(): a call's in its callFigures, a row of words or
+   thinking's in its rowModel. */
+function figuresPatch(s, id, figures) {
+  const it = s.items[indexOf(id)];
+  return it && it.kind !== 'tool' ? { rowModel: figures.callFigures, callFacts: figures.callFacts } : figures;
+}
+
+/* The calls of the turn in progress that waited for its window, and its rows of words and thinking that did
+   (rowFigures), with their shares of it once it is known. */
 function callShares(s) {
   const turn = s.turn;
   if (!turn || !turn.unwindowed || !(turn.contextWindow > 0)) return s;
   for (const it of s.items) {
-    if (!it || it.kind !== 'tool' || it.turn !== turn.id || !it.callFacts) continue;
-    s = replace(s, it.id, { callFigures: figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, shareWindow(s, turn)) }, s.engine), callFacts: null });
+    if (!it || it.turn !== turn.id || !it.callFacts || !['tool', 'text', 'reasoning'].includes(it.kind)) continue;
+    const text = figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, shareWindow(s, turn)) }, s.engine);
+    s = replace(s, it.id, it.kind === 'tool' ? { callFigures: text, callFacts: null } : { rowModel: text, callFacts: null });
   }
   return { ...s, turn: { ...s.turn, unwindowed: false } };
 }
@@ -2198,9 +2223,12 @@ function reduce(s, ev, now) {
       s = { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev), replyIdOf(ev)), retry: null };
       /* The model that wrote it, which the page writes after the row's time as Claude Code Plus writes it after the
          delay of each row of the Claude Code panel, a row of words right after the thinking row of the same answer
-         included. */
+         included; on a Claude Code page with the context share and the cost a call takes (rowFigures). */
       const last = s.items[s.items.length - 1];
-      if (last && last.kind === 'text' && last.rowModel == null) s = replace(s, last.id, { rowModel: rowModel(s) });
+      if (last && last.kind === 'text' && last.rowModel == null) {
+        const fields = rowFigures(s);
+        s = awaitsUsage(replace(s, last.id, fields), last.id, fields);
+      }
       return s;
     }
 
@@ -2220,15 +2248,21 @@ function reduce(s, ev, now) {
         if (ev.durationMs < THOUGHT_SHOWN_MS) return s;
         s = ensureTurn(s, at);
         const reply = replyIdOf(ev);
-        return append({ ...s, retry: null }, { kind: 'reasoning', turn: s.turn.id, at, text: '', durationMs: ev.durationMs, rowModel: rowModel(s), ...(reply ? { replyId: reply } : {}) }).s;
+        const fields = rowFigures(s);
+        const r = append({ ...s, retry: null }, { kind: 'reasoning', turn: s.turn.id, at, text: '', durationMs: ev.durationMs, ...fields, ...(reply ? { replyId: reply } : {}) });
+        return awaitsUsage(r.s, r.id, fields);
       }
       s = { ...addDelta(s, 'reasoning', ev.delta, at, '', replyIdOf(ev)), retry: null };
       /* How long the model thought, where the engine says (Claude Code's thinking_duration_ms): the page writes
          "Thought for Ns" from it. */
       const last = s.items[s.items.length - 1];
       if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
-      /* The model that thought, which the page writes after the row's time as Claude Code Plus writes it there. */
-      if (last && last.kind === 'reasoning' && last.rowModel == null) s = replace(s, last.id, { rowModel: rowModel(s) });
+      /* The model that thought, which the page writes after the row's time as Claude Code Plus writes it there; on a
+         Claude Code page with the context share and the cost a call takes (rowFigures). */
+      if (last && last.kind === 'reasoning' && last.rowModel == null) {
+        const fields = rowFigures(s);
+        s = awaitsUsage(replace(s, last.id, fields), last.id, fields);
+      }
       return s;
     }
 
@@ -2586,15 +2620,17 @@ function reduce(s, ev, now) {
              on another (media/claude-model-name.js). */
           ...(replied ? { served: { model: replied, on: s.turn.modelId || (s.model ? s.model.id : ''), n: ((s.served && s.served.n) || 0) + 1 } } : {}),
         };
-        /* The calls made since the last usage came from the reply this usage is of, and take its figures. A cost that
-           comes after that reply's own usage, the program's count read as a request was answered or the turn's result,
-           goes on the calls of the newest reply (newestCalls()). */
+        /* The calls made since the last usage came from the reply this usage is of, and take its figures, as on a
+           Claude Code page do its rows of words and thinking (awaitsUsage). A cost that comes after that reply's own
+           usage, the program's count read as a request was answered or the turn's result, goes on the calls of the
+           newest reply (newestCalls()). */
         const since = s.turn.sinceUsage || [];
         const calls = since.length ? since : cost != null ? newestCalls(s) : [];
         if (calls.length) {
           const figures = callFigures(s);
-          for (const id of calls) s = replace(s, id, figures);
-          s = { ...s, turn: { ...s.turn, sinceUsage: [], lastCalls: calls, ...(figures.callFacts ? { unwindowed: true } : {}) } };
+          for (const id of calls) s = replace(s, id, figuresPatch(s, id, figures));
+          const made = calls.filter((id) => (s.items[indexOf(id)] || {}).kind === 'tool');
+          s = { ...s, turn: { ...s.turn, sinceUsage: [], lastCalls: made, ...(figures.callFacts ? { unwindowed: true } : {}) } };
         }
         s = callShares(s);
       }

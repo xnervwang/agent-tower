@@ -4659,6 +4659,11 @@ async function main() {
        change, the request still waiting; in a dark and a light theme, on the stand-in claude program
        (lib/claude-folded-open-diff.js). */
     if (!real && step('claude-folded-open-diff')) await require('./lib/claude-folded-open-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The figures over a Claude Code page's rows of words and thinking: those of the reply each came from, as over its
+       calls, the cost so far in a later turn, in the ink, size and opacity of the row's time, in a dark, a light and a
+       high contrast theme, wrapping between the figures in a narrow log, on the stand-in claude program
+       (lib/claude-row-figures.js). */
+    if (!real && step('claude-row-figures')) await require('./lib/claude-row-figures').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
