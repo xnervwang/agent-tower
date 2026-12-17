@@ -140,6 +140,39 @@ async function relaunchPart({ eq, tmp, wait, root }) {
   }
 }
 
+/* A process its channel would now start otherwise keeps running while the work it left running in the background goes
+   on, since stopping it would end that work with it; once that work has ended and no turn follows, it is let go. */
+async function relaunchBackgroundPart({ eq, tmp, wait, root }) {
+  const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
+  const { fakeProgram } = require('./96b-engine-claude.js');
+  const fake = path.join(tmp('relaunch-bg-fake'), 'fake-claude.js');
+  fs.writeFileSync(fake, `'use strict';\n(${fakeProgram.toString()})();\n`);
+  let chans = [{ name: 'Claude Code', program: process.execPath, args: [fake], env: {} }];
+  const subs = new Set();
+  const lines = [];
+  const engine = createEngine({ env: { ...process.env, PATH: '/nowhere', CLAUDE_CONFIG_DIR: tmp('relaunch-bg-config') }, storageDir: tmp('relaunch-bg-store'),
+    channels: () => chans, log: (l) => lines.push(l), relaunchSettleMs: 300, onDidChangeChannels: (fn) => { subs.add(fn); return { dispose: () => subs.delete(fn) }; } });
+  const until = async (fn, ms = 5000) => { const end = Date.now() + ms; while (Date.now() < end && !fn()) await wait(20); return fn(); };
+  try {
+    const c = await engine.createSession(tmp('relaunch-bg-cwd'), {});
+    const events = [];
+    c.on((ev) => { events.push(ev); if (ev.type === 'foreground') c.runInBackground(ev.toolId); });
+    await c.send('fgkeep');
+    const bg = events.find((e) => e.type === 'background' && e.status === 'running') || {};
+    eq([c.running(), !!bg.id], [true, true], 'the turn left a command running in the background');
+    chans = [{ name: 'Claude Code', program: process.execPath, args: [fake], env: { CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: 'true' } }];
+    for (const fn of subs) fn();
+    await wait(800);
+    eq([c.running(), lines.some((l) => /the program its channel starts changed/.test(l))], [true, false],
+      'a channel that now starts the program otherwise does not stop the process while its background command runs');
+    await c.stopBackground(bg.id);
+    eq(await until(() => !c.running()), true, 'once the background command has ended and no turn follows, the process is let go');
+    eq(lines.some((l) => /the engine stops it: the program its channel starts changed/.test(l)), true, 'and the log says why');
+  } finally {
+    await engine.dispose();
+  }
+}
+
 /* A conversation whose last process said it was not signed in, and which runs none now, reads how it signs in from the
    settings again once the channels or the process wrapper change: its page then offers no Sign in it no longer needs. */
 async function accountPart({ eq, tmp, root }) {
@@ -168,5 +201,6 @@ module.exports = async (h) => {
   await signInPart(h);
   await startPart(h);
   await relaunchPart(h);
+  await relaunchBackgroundPart(h);
   await accountPart(h);
 };

@@ -176,6 +176,9 @@ const STYLES = Object.freeze([
   /* The lit row of the model menu of a Claude Code or OpenCode page and the model button while it names it, after
      chat.css, claude-look.css, effort-slider.css and claude-model-pill.css, whose rules for them it adds to. */
   ['media', 'model-menu-focus.css'],
+  /* A Claude Code page's model and mode buttons before its program has said what it runs, after chat.css, claude-look.css
+     and claude-model-pill.css, whose rules for the buttons it replaces. */
+  ['media', 'claude-start-pills.css'],
   /* The message box's text row and row of buttons on a Claude Code or OpenCode page, after chat.css, whose spacing of
      them it replaces. */
   ['media', 'claude-composer-rows.css'],
@@ -277,6 +280,9 @@ const STYLES = Object.freeze([
   /* Every call's box with a shell call's edge and 6px under its row, and an MCP call's box as the panel draws it, after
      chat.css, claude-row-look.css and claude-diff-box-edge.css, whose rules for the box it adds to. */
   ['media', 'claude-call-box.css'],
+  /* The list of the files a Grep or a Glob found under its row, after chat.css, claude-row-look.css and
+     claude-call-box.css, whose rules for the call's box it replaces there. */
+  ['media', 'claude-search-count.css'],
   /* A failed command's exit code, edge and output, the underline of the words that open something and a row's file link
      on a Claude Code or OpenCode page, after chat.css, claude-row-look.css and claude-edit-failure.css, whose rules for
      them it replaces and whose error inks it takes. */
@@ -410,6 +416,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-code-kinds.js'],
   ['media', 'claude-card-diff.js'],
   ['media', 'claude-model-name.js'],
+  /* What the model and mode buttons say before the program has said, which chat.js reads as window.ClaudeStartPills. */
+  ['media', 'claude-start-pills.js'],
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],

@@ -513,7 +513,7 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
       const r = await processStop.stop(p.sessionId, row.old, p.sourceId);
       if (!r.stopped) noticeTime.warning(vscode, `The old process of "${row.title}" was not stopped: ${r.reason}.`);
       else if (svc && typeof svc.leadOf === 'function') await processStop.tellAbout('button', { key: row.key, title: row.title, proc: row.old,
-        windows: windows(), work: r.work, leadOf: svc.leadOf, tell: svc.tell, send: svc.send });
+        windows: windows(), work: r.work, inbox: r.inbox, leadOf: svc.leadOf, tell: svc.tell, send: svc.send });
       shown = shown === null ? null : '';
       paint();
       return;

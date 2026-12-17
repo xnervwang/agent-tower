@@ -14,14 +14,19 @@
  * the focus on Close, Tab going to the change and back to Close; Escape closes it and gives the focus back to the box;
  * Enter on the box opens it again and a click on the dim closes it. Unfolded, the box takes no focus and the dialog does
  * not open. In Dark Modern, Light Modern and Default High Contrast; colours as the page resolves its variables, lengths
- * within half a pixel. The theme and the tabs are put back.
+ * within half a pixel. The theme and the tabs are put back. In a zoomed-out window (screen-px.js) the edge is one whole
+ * screen pixel and lengths may be off by one.
  */
 const C = require('./t2-cards');
+const SP = require('./screen-px');
 
 const CHANNEL = 'Stand-in diff preview';
 const HINT = 'Press Enter to open the diff.';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+/* A size that is not laid on screen pixels (a font's), within d as it is. */
+const sizeNear = (a, b, d) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 
 /* In the page: the Edit's box under its row, the row's Open diff, the dialog when one is open (its boxes, colours, the
    words of its head, where the focus is), and the colours the page's variables resolve to. */
@@ -66,6 +71,7 @@ function readPreview() {
 /* t: { page, call, check, shot, until, frameWith, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, folder } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const { LEVELS, NEW } = C.turnOf('claude-row-folds');
@@ -97,9 +103,9 @@ async function run(t) {
       check(d.label.startsWith('levels.py') && d.modal === 'true' && d.counts.join(' ') === '+1 −1' && d.said === '1 line added, 1 removed' && d.closeLabel === 'Close',
         `${name}: named by the file, its counts "+1 −1" and Close in its head`, d);
       check(d.lines.join('|').includes(LEVELS.old) && d.lines.join('|').includes(LEVELS.new), `${name}: the change's lines under them`, d.lines);
-      check(d.rows.length > 0 && d.rows.every((r) => near(r.size, x.vars.editorSize, 0.05) && near(r.line, 1.5 * r.size, 0.05)) && d.countInks.join('|') === [x.vars.added, x.vars.removed].join('|'),
+      check(d.rows.length > 0 && d.rows.every((r) => sizeNear(r.size, x.vars.editorSize, 0.05) && sizeNear(r.line, 1.5 * r.size, 0.05)) && d.countInks.join('|') === [x.vars.added, x.vars.removed].join('|'),
         `${name}: the lines at the editor's size on lines 1.5 high, the counts in the card's green and red`, { rows: d.rows, inks: d.countInks, vars: x.vars });
-      check(near(d.rect.x, 16) && near(d.rect.w, Math.min(1400, x.width - 32)) && near(d.rect.y, 43) && d.radius === '12px' && d.edgeWidth === '1px',
+      check(near(d.rect.x, 16) && near(d.rect.w, Math.min(1400, x.width - 32)) && near(d.rect.y, 43) && d.radius === '12px' && SP.isEdge(d.edgeWidth, 1, PX),
         `${name}: 16px from the left, the page's width less 32px, 43px from the top, corners of 12px`, { rect: d.rect, width: x.width });
       check(d.dim === x.vars.scrim && near(d.dimRect.w, x.width) && near(d.dimRect.h, x.height) && d.bg === x.vars.bg && d.edge === x.vars.edge && d.shadow === x.vars.shadow,
         `${name}: over the page's dim, in the editor's background with the floating edge and shadow`, { d, vars: x.vars });

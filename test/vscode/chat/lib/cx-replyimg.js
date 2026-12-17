@@ -6,7 +6,8 @@
 /*
  * A reply's local images on a Codex conversation's page, for test/vscode/chat/run.js, as the Claude Code and OpenCode
  * pages show them: one within 8 MB is drawn, and in place of a file over 8 MB, a real PNG or bytes that are no image at
- * all, the page says it is over the 8 MB limit, the size judged before the contents. The conversation is a new Codex
+ * all, the page says it is over the 8 MB limit, the size judged before the contents; an image at a relative path is a
+ * link that opens the file (reply-image-path.js). The conversation is a new Codex
  * conversation on the stand-in app-server (lib/cx-timeline-rows.js), with a made-up turn posted to its page the way the
  * extension posts one.
  */
@@ -14,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const cx = require('./cx-timeline-rows');
+const RIP = require('./reply-image-path');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* An 8x8 red PNG. */
@@ -29,6 +31,10 @@ function viewOf(now, files) {
     { type: 'turnEnd', turnId: 'ri1', reason: 'endTurn', at: at(3) },
   ], now);
 }
+
+/* The path a box in an image's place is known by on the page: a reply's drive path in a link or an image is written
+   there with forward slashes (media/composer.js driveSlashes), so C:\w\x.png is the box of C:/w/x.png. */
+const shownPath = (p) => (/^[A-Za-z]:\\/.test(p) ? p.replace(/\\/g, '/') : p);
 
 /* What the reply shows for each image: drawn, with its width, or the words in its place. */
 function readImages() {
@@ -63,22 +69,23 @@ async function run(t) {
     await chat.evaluate((v) => window.postMessage({ type: 'reset', items: v.items, head: v.head, now: Date.now() }, '*'), viewOf(Date.now(), files));
     const got = await until(async () => {
       const x = await chat.evaluate(readImages);
-      return x && x['small square'] && (x[files.big] || x['big picture']) && (x[files.noise] || x.noise) ? x : null;
+      return x && x['small square'] && (x[shownPath(files.big)] || x['big picture']) && (x[shownPath(files.noise)] || x.noise) ? x : null;
     }, 30000) || await chat.evaluate(readImages);
     const small = got && got['small square'];
     check(!!small && small.drawn && small.w === 8, "a Codex reply's local image within 8 MB is drawn", got);
-    const big = got && (got[files.big] || got['big picture']);
+    const big = got && (got[shownPath(files.big)] || got['big picture']);
     check(!!big && !big.drawn && big.text === 'The file is 8.8 MB, over the 8 MB limit for images.',
       "in place of an 8.8 MB PNG in a Codex reply the page says it is over the 8 MB limit, as the Claude Code page does", got);
-    const noise = got && (got[files.noise] || got.noise);
+    const noise = got && (got[shownPath(files.noise)] || got.noise);
     check(!!noise && !noise.drawn && noise.text === 'The file is 8.6 MB, over the 8 MB limit for images.',
       'in place of 8.6 MB of bytes that are no image the page says it is over the 8 MB limit, the size judged before the contents', got);
     await shot('cx-replyimg-01-limit', { features: ['images in replies'], part: EDITOR,
       expect: 'A Codex conversation in a tab: the message "Show me the three pictures." and its reply. Under "Small:" a small red square; under "Big:" and under "Noise:" each a box with a dashed border, holding "The file is 8.8 MB, over the 8 MB limit for images." and "The file is 8.6 MB, over the 8 MB limit for images." with the file\'s path under the words in the editor\'s font, dimmed.' });
+    await RIP.check(t, chat, 'Codex', folder);
     await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
   } finally {
     await cx.dropStandIn(call);
   }
 }
 
-module.exports = { run, viewOf };
+module.exports = { run, viewOf, shownPath };

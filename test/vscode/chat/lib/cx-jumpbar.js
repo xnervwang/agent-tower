@@ -11,6 +11,16 @@
  * 44px), 17px clear of the rail. The unit check chat/test/ui/codex-panel-cxjumpbar.test.js reads the same rules.
  */
 const rows = require('./cx-timeline-rows');
+const SP = require('./screen-px');
+
+/* The log's 10px scrollbar (chat.css #log::-webkit-scrollbar) as the screen lays it, where one screen pixel is `px` page
+   pixels: on whole screen pixels, 6 of them (8.64px) in a window zoomed to level -2 (lib/screen-px.js edge). The page
+   reads it as the log's offsetWidth less its clientWidth, each a whole number, so within a screen pixel of that. */
+const SCROLLBAR = 10;
+const scrollbarOk = (m, px = 1) => !!m && SP.near(m.sb, SP.edge(SCROLLBAR, px), px);
+/* The column ending the log's 44px padding and that scrollbar short of the page's right edge, 17px clear of the rail. */
+const columnOk = (m, px = 1) => !!m && m.pad === 44 && SP.near(m.logRight - m.columnEnd, m.pad + SP.edge(SCROLLBAR, px), px)
+  && m.rail.left - m.columnEnd === 17;
 
 async function run(t) {
   const { call, check, shot, sleep, until } = t;
@@ -48,13 +58,14 @@ async function run(t) {
       columnEnd: Math.round(lr.left + log.clientWidth - pad), rows: shownRows.length,
       rowsRight: shownRows.length ? Math.max(...shownRows.map((n) => Math.round(n.getBoundingClientRect().right))) : null };
   });
-  check(m.sb === 10, "the log's scrollbar column is 10px wide", m);
+  const PX = await SP.screenPx(chat);
+  check(scrollbarOk(m, PX), "the log's scrollbar column is 10px wide", m);
   check(m.rail.right === m.logRight - m.sb && !m.overScrollbar,
     "the rail's right edge is at the left of the scrollbar, which keeps its column at the page's right edge, as Codex Plus's rail on Codex's page", m);
   const heights = m.btns.map((b) => b.height), widths = m.btns.map((b) => b.width);
   check(m.btns.length === 5 && JSON.stringify(heights) === JSON.stringify([26, 26, 62, 26, 26]) && widths.every((w) => w === 27),
     "its five buttons are 27px wide and 26px tall, the list's handle in the middle 62px, as Codex Plus's", { heights, widths });
-  check(m.pad === 44 && m.logRight - m.columnEnd === 54 && m.rail.left - m.columnEnd === 17,
+  check(columnOk(m, PX),
     "the column ends 54px short of the page's right edge, 17px clear of the rail, as Codex's beside Codex Plus's rail", m);
   check(m.rows >= 6 && m.rowsRight <= m.columnEnd + 1, "your messages and the replies end at the column, none running under the rail", { rows: m.rows, rowsRight: m.rowsRight, columnEnd: m.columnEnd });
   await rows.pointerAway(chat);
@@ -64,4 +75,4 @@ async function run(t) {
   await rows.dropStandIn(call);
 }
 
-module.exports = { run };
+module.exports = { run, scrollbarOk, columnOk };

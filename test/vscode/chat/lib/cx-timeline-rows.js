@@ -51,6 +51,7 @@ const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 /* The turn cx-tl-gallery-live sends LOOK_ASK for: looks at an image from one script, as Codex reports one. */
 const galleryRun = require(path.join(ROOT, 'test', 'fake-codex', 'gallery-run.js'));
 const { awayAndBack, awayAndBackByLog, clickLog } = require('./focus-back');
+const SP = require('./screen-px');
 /* The message cx-tl-thinking sends, which handle() answers with a turn whose thinking streams after a pause. */
 const THINK = 'Think it over before you answer.';
 const THINK_PAUSE_MS = 4000;
@@ -648,6 +649,11 @@ function pngOf(w, h) {
 const FILES = [['src/refunds/import.js', 'update', 14, 3], ['src/refunds/rows.js', 'add', 22, 0], ['test/refunds.test.js', 'add', 30, 0],
   ['docs/refunds.md', 'update', 4, 1], ['src/ledger/totals.js', 'update', 2, 2]];
 
+/* Whether a box read as `n` ({ edgeWidth }, its computed border-top-width) has the 1px edge Codex's page gives the change
+   card and its View changes, as the screen draws it where one screen pixel is `px` page pixels: a whole number of
+   screen pixels, 1.44px in a window zoomed to level -2 (lib/screen-px.js). */
+const cardEdgeOk = (n, px = 1) => !!n && SP.isEdge(n.edgeWidth, 1, px);
+
 async function cards(t) {
   const { call, check, shot, until, sleep, folder } = t;
   const opened = await codexPage(t);
@@ -738,7 +744,9 @@ async function cards(t) {
     view.hidden = wasHidden;
     return out;
   });
-  check(look.edgeWidth === '1px' && Math.abs(alpha(look.edge) - 0.08) < 0.01 && look.radius === '10px' && look.head === 64,
+  /* A 1px edge is drawn as one screen pixel at least, 1.44px in a window zoomed to level -2 (lib/screen-px.js). */
+  const PX = await SP.screenPx(chat);
+  check(cardEdgeOk(look, PX) && Math.abs(alpha(look.edge) - 0.08) < 0.01 && look.radius === '10px' && look.head === 64,
     'the change card has a 1px edge of the words\' colour at 8%, rounded 10px, and a 64px head', look);
   check(look.iconFill === 'rgba(0, 0, 0, 0)' && look.glyph === '24px' && look.iconBox[0] === 40 && look.iconBox[1] === 24,
     'its icon is 24px in a 40px cell with no block under it', look);
@@ -746,7 +754,7 @@ async function cards(t) {
     'its title is 13px and medium, its counts 12px on one line', look);
   check(!!look.undo && look.undo.font === '12px' && look.undo.height === 28 && look.undo.radius === '10px' && look.undo.glyph === '14px' && alpha(look.undo.fill) === 0,
     'Undo is 28px high, rounded 10px, in 12px words with a 14px arrow, on no fill', look.undo);
-  check(!!look.view && look.view.font === '12px' && look.view.height === 28 && look.view.radius === '10px' && look.view.edgeWidth === '1px'
+  check(!!look.view && look.view.font === '12px' && look.view.height === 28 && look.view.radius === '10px' && cardEdgeOk(look.view, PX)
     && Math.abs(alpha(look.view.edge) - 0.08) < 0.01 && Math.abs(alpha(look.view.fill) - 0.025) < 0.01,
     'View changes is 28px high, rounded 10px, in 12px words, a 2.5% fill in a 1px edge at 8% of the words\' colour', look.view);
   check(Math.abs(look.place.words - 63) <= 1 && Math.abs(look.place.undoToView - 8) <= 1 && Math.abs(look.place.afterView - 13) <= 1,
@@ -892,25 +900,42 @@ async function oneFileCard(t, chat, now) {
   if (!check(!!card && card.rows === 0, 'a turn that changed one file has its card with View changes and no rows of files', card)) return;
   await pointerAway(chat);
   await sleep(300);
-  await chat.evaluate(() => { const c = document.querySelector('#log .changes-card'); window.cxEnter = 0; c.addEventListener('mouseenter', () => { window.cxEnter += 1; }); });
+  /* When the pointer came on the card and when the box opened for it, in the page's own clock: the box opens on a
+     timer (codex-timeline.js PREVIEW_MS, Codex's hoverOpenDelay of 800 ms), and the window's page can have its timers
+     held to one wake-up a second, so the box is waited for rather than looked for after a fixed time, and its delay is
+     read from these two times. */
+  await chat.evaluate(() => {
+    const c = document.querySelector('#log .changes-card');
+    const open = () => { const b = document.querySelector('.cx-diff-preview'); return !!b && !b.hidden && b.cxFor === c; };
+    window.cxEnter = 0;
+    window.cxEnterAt = null;
+    window.cxOpenAt = null;
+    window.cxOpenBefore = open();
+    c.addEventListener('mouseenter', () => { window.cxEnter += 1; if (window.cxEnterAt === null) window.cxEnterAt = performance.now(); });
+    new MutationObserver((_, watch) => { if (open()) { window.cxOpenAt = performance.now(); watch.disconnect(); } })
+      .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  });
   await hoverOn(chat, '#log .changes-card .cx-changes-hit');
-  await sleep(1300);
+  await until(() => chat.evaluate(() => (window.cxOpenAt !== null ? true : null)), 4000);
   const shown = await chat.evaluate(() => {
     const c = document.querySelector('#log .changes-card');
     const box = document.querySelector('.cx-diff-preview');
+    const after = window.cxOpenAt !== null && window.cxEnterAt !== null ? Math.round(window.cxOpenAt - window.cxEnterAt) : null;
     const r = (n) => { const b = n.getBoundingClientRect(); return { left: Math.round(b.left), top: Math.round(b.top), bottom: Math.round(b.bottom), width: Math.round(b.width), height: Math.round(b.height) }; };
     const probe = document.createElement('div');
     probe.style.background = 'var(--vscode-dropdown-background)';
     document.body.append(probe);
     const dropDown = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    return { entered: window.cxEnter, hovered: c.matches(':hover'), box: !!box, hidden: box ? box.hidden : null, card: r(c), at: box && !box.hidden ? r(box) : null,
+    return { entered: window.cxEnter, hovered: c.matches(':hover'), before: window.cxOpenBefore, after, box: !!box, hidden: box ? box.hidden : null, card: r(c), at: box && !box.hidden ? r(box) : null,
       radius: box ? getComputedStyle(box).borderTopLeftRadius : null, fill: box ? getComputedStyle(box).backgroundColor : null, dropDown,
       name: box ? [...box.querySelectorAll('.cx-diff-name')].map((n) => n.textContent.trim()) : null, label: box ? box.getAttribute('aria-label') : null,
       text: box ? (box.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 120) : null };
   });
-  check(!!shown.at && shown.name && shown.name.join() === 'budget.py' && Math.abs(shown.at.bottom - shown.card.top) <= 2 && Math.abs(shown.at.width - (shown.card.width - 64)) <= 2,
-    "after a second on the card's head its file's diff is over the page, right above the card and 64px narrower than it", shown);
+  check(!!shown.at && shown.name && shown.name.join() === 'budget.py' && Math.abs(shown.at.bottom - shown.card.top) <= 2 && Math.abs(shown.at.width - (shown.card.width - 64)) <= 2
+    && shown.before === false && shown.after !== null && shown.after >= 790,
+    "once the pointer has stayed 800 ms on the card's head, and not before, its file's diff is over the page, right above the card and 64px narrower than it", shown);
+  console.log(`  note  the one-file card's preview opened ${shown.after} ms after the pointer came on the card`);
   check(!!shown.at && shown.radius === '12px' && shown.fill === shown.dropDown && /\+2/.test(shown.text || '') && /-0/.test(shown.text || '') && !/new file mode/.test(shown.text || ''),
     'the box is rounded 12px on the drop-downs\' colour, its file +2 -0, git\'s new file mode line not among its lines', shown);
   await pointerAway(chat);
@@ -959,29 +984,46 @@ async function deletedFilesCard(t, chat, now) {
     return files.length === 3 ? files : null;
   }), 10000);
   if (!check(!!rows && rows.join() === DELETED_FILES.map((f) => f.path).join(), 'a turn that deleted two files lists the three files it changed', rows)) return;
+  /* Each row's box is waited for, as the one-file card's is (oneFileCard): it opens on the same 800 ms timer, which the
+     window's page can hold to its next wake-up a second later. The times the pointer came on the row and the box
+     opened for it are read in the page's own clock. */
   const shown = {};
   for (const f of DELETED_FILES) {
     await pointerAway(chat);
     await sleep(300);
+    await chat.evaluate((p) => {
+      const row = [...document.querySelectorAll('#log .changes-card .changes-file')].find((n) => n.dataset.path === p);
+      const open = () => { const b = document.querySelector('.cx-diff-preview'); return !!row && !!b && !b.hidden && b.cxFor === row; };
+      if (window.cxRowWatch) window.cxRowWatch.disconnect();
+      window.cxRowEnterAt = null;
+      window.cxRowOpenAt = null;
+      window.cxRowOpenBefore = open();
+      if (row) row.addEventListener('mouseenter', () => { if (window.cxRowEnterAt === null) window.cxRowEnterAt = performance.now(); }, { once: true });
+      window.cxRowWatch = new MutationObserver((_, watch) => { if (open()) { window.cxRowOpenAt = performance.now(); watch.disconnect(); } });
+      window.cxRowWatch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    }, f.path);
     await hoverOn(chat, `#log .changes-card .changes-file[data-path="${f.path}"]`);
-    await sleep(1300);
+    await until(() => chat.evaluate(() => (window.cxRowOpenAt !== null ? true : null)), 4000);
     shown[f.path] = await chat.evaluate(() => {
       const box = document.querySelector('.cx-diff-preview');
       if (!box || box.hidden) return null;
-      return { names: [...box.querySelectorAll('.cx-diff-name')].map((n) => n.textContent.trim()), counts: [...box.querySelectorAll('.cx-diff-counts')].map((n) => n.textContent.replace(/\s+/g, ' ').trim()),
+      const after = window.cxRowOpenAt !== null && window.cxRowEnterAt !== null ? Math.round(window.cxRowOpenAt - window.cxRowEnterAt) : null;
+      return { before: window.cxRowOpenBefore, after, names: [...box.querySelectorAll('.cx-diff-name')].map((n) => n.textContent.trim()), counts: [...box.querySelectorAll('.cx-diff-counts')].map((n) => n.textContent.replace(/\s+/g, ' ').trim()),
         lines: [...box.querySelectorAll('.cx-diff-t')].map((n) => n.textContent), empty: [...box.querySelectorAll('.cx-diff-empty')].map((n) => n.textContent.trim()),
         text: (box.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200) };
     });
+    console.log(`  note  the preview of ${f.path}'s row opened ${shown[f.path] ? shown[f.path].after : null} ms after the pointer came on the row`);
   }
+  const inTime = (s) => !!s && s.before === false && s.after !== null && s.after >= 790;
   const b = shown['budget.py'];
-  check(!!b && b.names.join() === 'budget.py' && b.counts.join() === '+1 -1' && b.lines.join('|') === 'LIMIT = 100|LIMIT = 120',
-    "on the changed file's row, the diff over the page is that file's alone, +1 -1, none of the deleted file's lines in it", b);
+  check(inTime(b) && b.names.join() === 'budget.py' && b.counts.join() === '+1 -1' && b.lines.join('|') === 'LIMIT = 100|LIMIT = 120',
+    "once the pointer has stayed 800 ms on the changed file's row, and not before, the diff over the page is that file's alone, +1 -1, none of the deleted file's lines in it", b);
   const e = shown['notes/empty.txt'];
-  check(!!e && e.names.join() === 'empty.txt' && e.counts.join() === '+0 -0' && e.empty.join() === 'Contents deleted' && !e.lines.length,
-    "on the empty file's row, its own diff: +0 -0 and Contents deleted", e);
+  check(inTime(e) && e.names.join() === 'empty.txt' && e.counts.join() === '+0 -0' && e.empty.join() === 'Contents deleted' && !e.lines.length,
+    "once the pointer has stayed 800 ms on the empty file's row, and not before, its own diff: +0 -0 and Contents deleted", e);
   const l = shown['legacy.py'];
-  check(!!l && l.names.join() === 'legacy.py' && l.counts.join() === '+0 -2' && l.lines.join('|') === 'def old_total(rows):|    return sum(rows)' && !/deleted file mode/.test(l.text),
-    "on the deleted file's row, its own two lines, -2, and no line of git's", l);
+  check(inTime(l) && l.names.join() === 'legacy.py' && l.counts.join() === '+0 -2' && l.lines.join('|') === 'def old_total(rows):|    return sum(rows)' && !/deleted file mode/.test(l.text),
+    "once the pointer has stayed 800 ms on the deleted file's row, and not before, its own two lines, -2, and no line of git's", l);
   await pointerAway(chat);
 }
 
@@ -1330,4 +1372,4 @@ async function galleryLive(t) {
   await dropStandIn(call);
 }
 
-module.exports = { plan, cards, commands, requests, thinking, galleryLive, handle, codexPage, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, THINK };
+module.exports = { plan, cards, commands, requests, thinking, galleryLive, handle, codexPage, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };

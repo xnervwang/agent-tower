@@ -19,12 +19,14 @@
  * attach(c, { ask, ready, configHome }) adds to conversation `c`:
  *
  *   feedback()             a field: null until the program has answered initialize, then { offered, turnedOff?,
- *                          offNotice?, savesLocally, title, placeholder, hint, button, learnMoreUrl? }: `offered` false
- *                          while the program would refuse a report; `turnedOff` true, with the panel's words for it
- *                          (offNotice), where the program or the organization said it refuses them, which the panel
- *                          says when /feedback is picked; the words are those of Claude Code's dialog for the mode in
- *                          use, and learnMoreUrl (the data usage article, for a report that is sent) is absent for one
- *                          saved here
+ *                          productDisabled?, offNotice?, savesLocally, title, placeholder, hint, button,
+ *                          learnMoreUrl? }: `offered` false while the program would refuse a report, or does not say
+ *                          what it does with one; `turnedOff` true where the program or the organization said it
+ *                          refuses them, `productDisabled` true where a turn's system/init said so, on which Claude
+ *                          Code's panel takes Report a problem out of its menu; while a report is not offered,
+ *                          offNotice is the panel's words for that, which it says when Report a problem or /feedback
+ *                          is picked; the words are those of Claude Code's dialog for the mode in use, and learnMoreUrl
+ *                          (the data usage article, for a report that is sent) is absent for one saved here
  *   submitFeedback(text)   Promise of { feedbackId, notice, bundlePath? } once the program took the report, bundlePath
  *                          when it was saved on this machine rather than sent, `notice` the panel's words for it; or
  *                          { error } in the panel's words. The program is started first when it does not run
@@ -101,9 +103,12 @@ function feedbackOf(info, productDisabled = false) {
   const savesLocally = mode === 'bundle';
   /* Turned off: the program refuses reports for the session, or the organization does. */
   const off = mode === 'disabled' || productDisabled === true;
+  const offered = (mode === 'post' || mode === 'bundle' || mode === 'share') && !off;
   const out = {
-    offered: (mode === 'post' || mode === 'bundle' || mode === 'share') && !off,
-    ...(off ? { turnedOff: true, offNotice: WORDS.turnedOff } : {}),
+    offered,
+    ...(off ? { turnedOff: true } : {}),
+    ...(productDisabled === true ? { productDisabled: true } : {}),
+    ...(offered ? {} : { offNotice: WORDS.turnedOff }),
     savesLocally,
     title: WORDS.title,
     placeholder: WORDS.placeholder,

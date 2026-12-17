@@ -19,6 +19,7 @@
 const path = require('path');
 const { kit } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'dark'], ['hc', 'Default High Contrast', 'high-contrast']]);
 
@@ -91,6 +92,7 @@ function readMenus() {
 async function run(t) {
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
+  const PX = await SP.screenPx(page);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
@@ -158,7 +160,7 @@ async function run(t) {
       check(d.otherIcon === d.quiet && d.currentIcon === d.strong && d.currentCheck === d.strong, `${name}: icons in the quiet ink, the mode in use's and its check in the strong ink`, d);
       check(d.planDrawn, `${name}: Plan's icon is drawn`, d);
       check(d.boxEdge === d.boxWant, `${name}: the message box keeps its focus edge while the menu is open`, d);
-      if (kind === 'high-contrast') check(d.boxOutline[0] === 'solid' && d.boxOutline[1] === '2px', `${name}: and its 2px ring`, d);
+      if (kind === 'high-contrast') check(d.boxOutline[0] === 'solid' && SP.isEdge(d.boxOutline[1], 2, PX), `${name}: and its 2px ring`, d);
       const look2 = { expect: 'The mode menu over the message box with a menu\'s soft shadow, "Mode" and the Shift and Tab keys in the quiet ink, each mode\'s name over its line, the mode in use named brighter with a bright check, Plan\'s icon a page with lines across it; the message box keeps its coloured focus edge.', note: 'The message box\'s edge turned grey, or a heavy dialog shadow, is wrong.' };
       if (name === 'dark') await shot('claude-menu-inks-03-mode-dark', look2);
       else await shot('claude-menu-inks-03-mode-hc', look2);
