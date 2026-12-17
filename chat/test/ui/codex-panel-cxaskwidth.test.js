@@ -76,7 +76,7 @@ test("the width Codex's page gives an open request would run a card in the dock 
   const ask = value(rule(CHROME, 'body[data-agent="Codex"]'), '--ask-w');
   assert.ok(ask, "codex-chrome.css sets --ask-w on a Codex page");
   /* Pages 1082, 540, 343 and 259 wide, the dock 16px in from each side, the log's scrollbar 10px or none. */
-  for (const [w, sb] of [[1082, 10], [540, 10], [343, 10], [259, 0]]) {
+  for (const [w, sb] of [[1082, 10], [540, 10], [343, 10], [259, 10], [259, 0]]) {
     const dock = w - 2 * 16;
     const vars = { '--dock': 1280, '--cx-rail-room': 44, '--page-side': 16, '--sb': sb };
     const wide = px(ask, dock, vars);
