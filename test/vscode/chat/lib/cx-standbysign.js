@@ -41,6 +41,34 @@ function asked(log) {
   try { return fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l).method; } catch (_) { return '?'; } }); } catch (_) { return []; }
 }
 
+/* The last `n` lines of each file under `dir` whose name `pick` takes, by file, as far as `depth` folders down. */
+function tails(dir, pick, n, depth = 6) {
+  const out = {};
+  const walk = (p, left) => {
+    let names = [];
+    try { names = fs.readdirSync(p, { withFileTypes: true }); } catch (_) { return; }
+    for (const e of names) {
+      const f = path.join(p, e.name);
+      if (e.isDirectory() && left > 0) walk(f, left - 1);
+      else if (e.isFile() && pick(f)) { try { out[path.relative(dir, f)] = fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).slice(-n); } catch (_) { /* gone */ } }
+    }
+  };
+  walk(dir, depth);
+  return out;
+}
+
+/* What says why a host runs after the stop: the mark, the hosts' own logs, and the lines of the window's chat log about
+   the host (its user folder is user-standbysign beside the home, test/vscode/chat/run.js). */
+function hostClues(d, home, stopped) {
+  const user = path.join(path.dirname(home), 'user-standbysign', 'logs');
+  const chat = tails(user, (f) => /Agent Tower Chat\.log$/.test(f), 400);
+  return {
+    marked: stopped.marked(d),
+    hostLogs: tails(d.instances, (f) => /host\.log$/.test(f), 30, 2),
+    chatLog: Object.fromEntries(Object.entries(chat).map(([f, lines]) => [f, lines.filter((l) => /host|stopp|start|connect/i.test(l)).slice(-40)])),
+  };
+}
+
 /* t: { check, shot, until, sleep, open, home, log }: open() the step's window, as lib/window.js open() returns it with
    ext() for the chat's handle, on home `home` with the user settings of settings(log). */
 async function run(t) {
@@ -63,7 +91,7 @@ async function run(t) {
     markStopped(d);
     await askHost('stop', { d }).catch(() => null);
     const none = await until(() => (hostProcesses(base).length === 0 ? true : null), 20000);
-    if (!check(!!none && stopped.marked(d), 'cx-standbysign: no conversation host runs, and the window has it as stopped by the user', { hosts: hostProcesses(base) })) return;
+    if (!check(!!none && stopped.marked(d), 'cx-standbysign: no conversation host runs, and the window has it as stopped by the user', { hosts: hostProcesses(base), ...hostClues(d, home, stopped) })) return;
 
     /* The sidebar opened: it asks for its new Codex conversation while the window is not connected. */
     const part = PARTS[where.viewId];
