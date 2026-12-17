@@ -118,7 +118,7 @@ function cellsOf(img, cell, scale) {
 /* The figure's lines with its body and hand as 'o'. */
 const FIGURE_SEEN = (figure) => figure.map((l) => l.replace(/[bh]/g, 'o'));
 
-/* t: { page, call, check, shot, until, sleep, folder, root } */
+/* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
   PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;

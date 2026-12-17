@@ -4649,7 +4649,7 @@ async function main() {
        card 35px under the row above; climbing after 4s for a command and .26s for a question, its hand waving; not drawn
        in a high contrast theme, under a view of 600px or on a card that takes the room at the top; in a dark and a light
        theme, on the stand-in claude program (lib/claude-perch.js). */
-    if (!real && step('claude-perch')) await require('./lib/claude-perch').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-perch')) await require('./lib/claude-perch').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
