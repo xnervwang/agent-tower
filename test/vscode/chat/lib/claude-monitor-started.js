@@ -127,10 +127,10 @@ async function run(t) {
 
     // MS4. Show output opens the agent map on the task's details.
     await f.locator('#log .tool[data-tool="Monitor"] [data-output-link] > a').last().click();
-    const map = await until(async () => { const m = await f.evaluate(readMap); return m.open && m.title === WATCH.input.description && m.cmdline.includes(WATCH.input.command) ? m : null; }, 10000, 200);
-    check(!!map, 'a click on Show output opens the agent map on the task\'s details: its title and its command', map || await f.evaluate(readMap));
+    const map = await until(async () => { const m = await f.evaluate(readMap); return m.open && m.title === WATCH.input.description && /^Running\b/.test(m.detail) && m.detail.includes(WATCH.printed.trim()) ? m : null; }, 10000, 200);
+    check(!!map, 'a click on Show output opens the agent map on the task\'s details: its title, Running and what it printed so far', map || await f.evaluate(readMap));
     await shot('claude-monitor-started-02-show-output', { features: ['claude-monitor-started'], part: EDITOR,
-      expect: 'The agent map over the Claude Code chat tab, on the details of the task "Beat three times": Running, its kind and time, "$ for i in 1 2 3; do echo beat $i; sleep 30; done", its Output holding "beat 1", and Stop. Not: the map\'s list of tasks, nor an editor tab opened.' });
+      expect: 'The agent map over the Claude Code chat tab, on the details of the task "Beat three times": Running, its kind and time, its Output holding "beat 1", Show in conversation and Stop. Not: the map\'s list of tasks, nor an editor tab opened.' });
     await f.click('#background .map-close').catch(() => {});
     await until(async () => !(await f.evaluate(readMap)).open || null, 5000, 100);
     await pointerAway(page, f, until);
