@@ -10,7 +10,8 @@
  * background profile of lib/t7-bg-kit.js). In Dark Modern, Light Modern and Default High Contrast, the command that ran
  * and the same command declined each show its first four rows and no scroll bar, the box as tall as four of its lines;
  * 3px under them a row of the chat's font at .85 of its size with Show more where the
- * command's words start and Open in editor underlined at the box's right, in the quiet ink. In Dark Modern: Show more on
+ * command's words start and Open in editor underlined at the box's right, in the quiet ink, Open in editor in a high
+ * contrast theme in the text's colour. In Dark Modern: Show more on
  * the declined one shows the whole command under Show less, which keeps the focus, and Show less folds it again; Open in
  * editor opens the command alone in an editor tab titled command; the subagent's details in the Agent map show its
  * report formatted (bold words, a list) under Show as written in a dialog's quiet ink, underlined, which shows the report as
@@ -66,7 +67,7 @@ function read(command) {
   const t = (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '';
   return {
     theme: t === 'high-contrast' ? 'hc' : t, chat, rows,
-    quiet: ink('var(--cc-quiet)'), dialogQuiet: ink('var(--cc-dialog-quiet)'), read: ink('var(--cc-ink-read)'), underline: (() => {
+    quiet: ink('var(--cc-quiet)'), primary: ink('var(--cc-primary)'), dialogQuiet: ink('var(--cc-dialog-quiet)'), read: ink('var(--cc-ink-read)'), underline: (() => {
       const p = document.createElement('span');
       p.style.cssText = 'color:var(--cc-quiet);text-decoration-color:color-mix(in srgb, currentColor 75%, transparent)';
       document.body.append(p);
@@ -127,7 +128,7 @@ async function run(t) {
           `${what}: Show more where the command's words start, past "$ "`, { more: x.more, foot: x.foot, pre: x.pre.pad });
         check(!!x.open && near(x.open.right, x.foot.right - x.foot.padRight), `${what}: Open in editor at the box's right`, { open: x.open, foot: x.foot });
         check(near(x.more.size, 0.85 * v.chat) && near(x.open.size, 0.85 * v.chat), `${what}: both in the chat's text at .85 of its size`, { more: x.more.size, open: x.open.size, chat: v.chat });
-        check(x.more.color === v.quiet && x.open.color === v.quiet, `${what}: both in the quiet ink, ${v.quiet}`, { more: x.more.color, open: x.open.color });
+        check(x.more.color === v.quiet && x.open.color === (tag === 'hc' ? v.primary : v.quiet), `${what}: in the quiet ink, ${v.quiet}, Open in editor in a high contrast theme in the text's colour`, { more: x.more.color, open: x.open.color, primary: v.primary });
         check(x.open.deco === 'underline' && (tag === 'hc' ? x.open.decoColor === x.open.color : x.open.decoColor === v.underline),
           `${what}: Open in editor underlined in ${tag === 'hc' ? 'its whole ink' : '75% of its ink'}`, { open: x.open, underline: v.underline });
       }

@@ -418,6 +418,7 @@ const NEEDS = {
   'claude-call-entries': [],
   'claude-command-fold': [],
   'claude-head-click': [],
+  'claude-command-lines': [],
   'cx-firstsend': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
