@@ -5050,6 +5050,11 @@ async function main() {
        page cuts them short, "Switched model" on a page 330px wide or less, on the stand-in claude program
        (lib/claude-switch-cut.js). */
     if (!real && step('claude-switch-cut')) await require('./lib/claude-switch-cut').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code conversation's agent map as the Claude Code panel's new look draws it: the pill's hover the sentence
+       alone, this conversation's row on one line, a Monitor's row and details as a shell task's, a subagent's details
+       with its state, its report, its prompt shut and its tool calls after a dot, and the pill on a narrow page lifted
+       or squeezed, on the stand-in claude program (lib/claude-map-look.js). */
+    if (!real && step('claude-map-look')) await require('./lib/claude-map-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
