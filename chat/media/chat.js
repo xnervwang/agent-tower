@@ -9576,12 +9576,13 @@
       else { pinEl.classList.remove('peer-sup'); delete pinEl.dataset.peerColor; }
     };
     /* The room the pin needs: its height with the message it would show (one line or two, so measured with that
-       text in it), its 8px from the top, and a line of that message's turn below it; with less, only the line down
-       the reply would show under the pin, as if the message had no reply. */
+       text in it), its room over it (8px, 10px on a Claude Code or OpenCode page, chat.css), and a line of that
+       message's turn below it; with less, only the line down the reply would show under the pin, as if the message had
+       no reply. */
     const height = (k) => {
       fill(users[k]);
       pinEl.hidden = false;
-      return pinEl.offsetHeight + 8 + PIN_TURN_ROOM;
+      return pinEl.offsetHeight + pinEl.offsetTop + PIN_TURN_ROOM;
     };
     const i = P.pinIndex(rects, height);
     if (i < 0) { pinEl.hidden = true; pinnedId = ''; pinOpen = false; return; }

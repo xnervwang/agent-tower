@@ -8,14 +8,15 @@
    keeps its own. */
 
 /* The pinned message casts no shadow. The page's background stays over the strip above it and beside it, as the
-   panel's sticky message has its background there, but not under it: there the rows scrolling up under it fade out
-   over 12px, as the panel's sticky message fades its background out over its last 12px. */
+   panel's sticky message has its background there, and 4px under it; then the rows scrolling up under it fade out
+   over 14px, as the panel's sticky message's header keeps its background 4px under the message and fades it out
+   over the 14px after. */
 body:not([data-agent="Codex"]) #pinned {
   box-shadow: 0 -5px 0 5px var(--page-bg);
 }
 body:not([data-agent="Codex"]) #pinned::after {
-  height: 12px;
-  background: linear-gradient(var(--page-bg), transparent);
+  height: 18px;
+  background: linear-gradient(var(--page-bg) 4px, transparent);
 }
 /* A high contrast theme fades nothing under it: the rows run on up to its frame. */
 body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::after {
