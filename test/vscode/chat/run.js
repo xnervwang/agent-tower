@@ -4956,6 +4956,10 @@ async function main() {
     /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
        turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
     if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The agent map of a Claude Code conversation once a subagent its turn waited for has ended: listed while only a command
+       left in the background runs, and the pill kept, grey, once nothing runs, on the stand-in claude program
+       (lib/claude-ended-subagents.js). */
+    if (!real && step('claude-ended-subagents')) await require('./lib/claude-ended-subagents').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
