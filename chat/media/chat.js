@@ -9805,8 +9805,7 @@
      click on its empty room, or Tab once the conversation has a row (paintLogStop), gives the focus to, with no ring
      (chat.css). A press on it that brings the focus back counts as nothing focused on a Claude Code or OpenCode page,
      as on Claude Code's panel, and keeps it there on Codex's, as on Codex's panel. A press on words selected in the
-     log keeps the focus where the press put it, as Claude Code's panel leaves a selection of the page's words alone.
-     Nor does anything move once the right button has gone down or a menu has been asked for since the page lost the
+     log keeps the focus where the press put it, and so keeps the words selected. Nor does anything move once the right button has gone down or a menu has been asked for since the page lost the
      focus: VS Code opens its menu for the page over it, and taking the focus from there would shut that menu and drop
      the words selected for it. Once the menu is gone, VS Code gives the page the focus back, which goes as above. */
   log.tabIndex = 0;
