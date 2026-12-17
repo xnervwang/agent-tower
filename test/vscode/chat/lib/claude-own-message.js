@@ -146,7 +146,7 @@ async function run(t) {
         const ol = o.long;
         const room = Math.max(o.height * 0.4, 224) + 16;
         check(SP.near(ol.box.height, room, PX) && ol.scrolls && ol.overflowY === 'auto', `${tag}: opened, the box is two fifths of the window and its 16px of padding and edge high (${ol.box.height.toFixed(1)}px, ${room.toFixed(1)}px for ${o.height}px), its words scrolling in it`, ol);
-        check(ol.bar.width === '8px' && ol.bar.thumb.join() === '2px,solid,4px,padding-box,24px' && ol.bar.track.join() === '30px,8px',
+        check(ol.bar.width === '8px' && SP.isEdge(ol.bar.thumb[0], 2, PX) && ol.bar.thumb.slice(1).join() === 'solid,4px,padding-box,24px' && ol.bar.track.join() === '30px,8px',
           `${tag}: it scrolls by a bar 8px wide, its thumb 4px between 2px clear edges, rounded 4px, at least 24px long, the track clear of the box's corners by 30px at its top and 8px at its foot`, ol.bar);
         check(!!ol.less.arrow && ol.less.rect.bottom <= ol.box.bottom + 0.5 && ol.less.rect.top >= ol.box.top, `${tag}: Show less has its arrow and is in the box, at its foot`, { less: ol.less, box: ol.box });
         /* The words beside it fade out under two shadows of its fill, as the panel's Show less. */
@@ -167,7 +167,7 @@ async function run(t) {
         /* From the keys the button that takes the focus draws the ring, 2px inside its edge as the panel's. */
         await c.f.locator('#log > .msg.user').nth(1).locator('.fold-more').press('Enter');
         const keyed = await when((x) => x.long && x.long.less && x.long.less.focused);
-        check(!!keyed && keyed.long.less.ring !== 'none' && keyed.long.less.ringOffset === '-2px',
+        check(!!keyed && keyed.long.less.ring !== 'none' && SP.isEdge(-parseFloat(keyed.long.less.ringOffset), 2, PX),
           `${tag}: Enter on Show more opens it and Show less takes the focus with its ring 2px inside its edge`, keyed && keyed.long.less);
         await c.f.locator('#log > .msg.user').nth(1).locator('.fold-less').press('Enter');
         await when((x) => x.long && x.long.more && !x.long.less);

@@ -10,9 +10,11 @@
  * under the message box; it is at least 24px high in the middle of the header, 5px either side of its figures inside a
  * 1px edge, and ends 4px before Bookmarks; it shows +3 and −2 in the secondary size with figures of one width, 4px
  * apart, and not the Changes mark, which stands in for them only on a page at most 360px wide; once the session has no
- * changes it is gone. In Dark Modern; lengths within NEAR. The changes are taken back when the step ends.
+ * changes it is gone. In Dark Modern; lengths within NEAR, the edge as the screen draws a 1px one (lib/screen-px.js).
+ * The changes are taken back when the step ends.
  */
 const { openClaude, EDITOR } = require('./t4-context');
+const SP = require('./screen-px');
 
 const NEAR = 0.5;
 const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
@@ -44,6 +46,7 @@ async function run(t) {
   const conv = await openClaude(t, { CLAUDE_STAND_IN_PROFILE: 't4-context-models' }, 'claude-review-head');
   if (!conv) { await theme(themeWas); return; }
   const { f } = conv;
+  const PX = await SP.screenPx(f);
   const post = (x) => f.evaluate((d) => window.dispatchEvent(new MessageEvent('message', { data: d })), { type: 'claudeChanges', ...x });
   try {
     /* Posted again until the button shows: the host's own count, which it posts once the page has loaded, says the new
@@ -59,7 +62,7 @@ async function run(t) {
     check(v.inHead && v.firstOfActs && !v.inTools, 'claude-review-head: it is the first of the header\'s buttons, not in the row under the message box', v);
     check(near(v.rect.height, Math.max(24, v.chatSize + 8)) && near(v.rect.top + v.rect.height / 2, v.head.top + v.head.height / 2 - 0.5),
       `claude-review-head: it is ${Math.max(24, v.chatSize + 8)}px high, in the middle of the header's buttons`, { rect: v.rect, head: v.head });
-    check(v.pad.every((p) => near(p, 5)) && v.edge === 1 && v.edgeStyle === 'solid', 'claude-review-head: 5px either side of its figures, inside a 1px edge', v);
+    check(v.pad.every((p) => near(p, 5)) && SP.isEdge(v.edge, 1, PX) && v.edgeStyle === 'solid', 'claude-review-head: 5px either side of its figures, inside a 1px edge', v);
     check(!!v.bookmark && near(v.bookmark.left - v.rect.right, 4), 'claude-review-head: it ends 4px before Bookmarks', { review: v.rect, bookmark: v.bookmark });
     check(v.words.join() === '+3,−2' && near(v.statsSize, v.chatSize * 12 / 13) && v.numbers === 'tabular-nums' && near(v.gap, 4),
       'claude-review-head: it shows +3 and −2 in the secondary size, figures of one width, 4px apart', v);
