@@ -55,9 +55,9 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  /* The page loads this file before Agent Tower's kit and the ring's file, whose formats it uses, so it reads them only
-     when it first needs them. The same goes for the background agents panel's file, whose test for a stopped sub-agent
-     agentsShown reuses; the sidebar's home page does not load that one. */
+  /* The page loads this file before Agent Tower's kit and the ring's file, whose formats it uses, so this file looks up
+     their APIs only when it first needs them. The same goes for the background agents panel's file, whose test for a
+     stopped sub-agent agentsShown reuses; the sidebar's home page does not load that one. */
   const api = factory(node ? () => require('./kit.js') : () => root.agentTowerKit, node ? () => require('./context-ring.js') : () => root.ChatRing,
     node ? () => require('./codex-agents.js') : () => root.CodexAgents);
   if (node) module.exports = api;
@@ -566,7 +566,7 @@
      decides (codex-agents.js panelOf): a sub-agent the host reports as running shows even if the log last recorded it
      as stopped. Without one, they show when the log's latest turn started a sub-agent (a call's `child`, or a row of
      its own) that the log has not since recorded as stopped, interrupted or failed (the panel leaves those out too,
-     codex-agents.js cutShort), and when no approval or question is waiting for the user there. */
+     codex-agents.js cutShort), and when no approval or question is waiting for the user in that turn. */
   function agentsShown(items, host = hostAgents) {
     const list = (Array.isArray(items) ? items : []).filter(Boolean);
     const agents = agentsOf();
@@ -604,7 +604,8 @@
   const KIND_MARKS = Object.freeze({ profile: MODE_MARKS.custom });
   const TICK_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.725 3c0.1625-0.2375 0.4875-0.3 0.725-0.1375 0.2375 0.1625 0.3 0.4875 0.1375 0.725l-6.3875 9.2625c-0.225 0.3125-0.675 0.3625-0.95 0.0875l-3.7875-3.7625c-0.2125-0.2-0.2125-0.525 0-0.7375 0.2-0.2 0.5375-0.2 0.7375 0l3.425 3.4 6.1-8.8375z" fill="currentColor"/></svg>';
   /* Codex's medium checkmark, which its slash menu uses for the selected row of a submenu; here it marks the effort in
-     use in Reasoning's list, at full strength. The approval menu and Work in use the large one, dimmed (TICK_MARK). */
+     use in Reasoning's list, at full strength. The approval menu and the Work in menu use the large one, dimmed
+     (TICK_MARK). */
   const REASONING_TICK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5625 4.0375c0.1625-0.2375 0.4875-0.3125 0.725-0.1375 0.25 0.1625 0.3 0.4875 0.1375 0.725l-4.8875 7.1875c-0.2375 0.35-0.7375 0.4-1.0375 0.1l-2.875-2.875c-0.2-0.2125-0.2-0.5375 0-0.75 0.2125-0.2 0.5375-0.2 0.75 0l2.55 2.5625 4.6375-6.8125z" fill="currentColor"/></svg>';
   const LOCAL_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.6625 2.475c1.025 0 1.8625 0.8375 1.8625 1.8625v5.8125c0.5 0.0375 0.85 0.4625 0.85 0.9375v0.85c0 0.9625-0.75 1.8-1.7375 1.8h-11.2875c-0.9875 0-1.7375-0.8375-1.7375-1.8v-0.85c0-0.475 0.3625-0.9125 0.8625-0.9375v-5.8125c0-1.025 0.8375-1.8625 1.8625-1.8625h9.325zM1.6625 11.9375c0 0.4375 0.3375 0.75 0.6875 0.75h11.2875c0.3625 0 0.6875-0.3125 0.6875-0.75v-0.75h-12.6625v0.75zM3.3375 3.525c-0.45 0-0.8125 0.3625-0.8125 0.8125v5.8h10.95v-5.8c0-0.45-0.3625-0.8125-0.8125-0.8125h-9.325z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/></svg>';
   /* Codex's brain, the icon of Reasoning in the slash menu and of each row in Reasoning's list, in the row's text
@@ -657,17 +658,18 @@
     return off;
   }
   /*
-   * Lays out the row under a message box wider than the narrow one, as the official panel fits its controls into
-   * Codex's composer footer. A row that does not fit on one line moves the information, Focus view and sound buttons,
-   * the context ring and the pill to a line of their own under it (codex-chrome.css data-cx-line). `fits(line, off)`
-   * lays the row out with the labels in `off` hidden and says whether the row fits.
+   * Lays out the row under a message box wider than 400px, as the official panel fits its controls into Codex's
+   * composer footer. A row that does not fit on one line moves the information, Focus view and sound buttons, the
+   * context ring and the agent map's pill to a line of their own under it (codex-chrome.css data-cx-line). `fits(line,
+   * off)` lays the row out, with that second line when `line` is true and the labels in `off` hidden, and says whether
+   * the row fits.
    */
   function rowLayout(fits, shown = () => true) {
     if (fits(false, [])) return { line: false, off: [] };
     return { line: true, off: wordsOff((off) => fits(true, off), shown) };
   }
-  /* The least room, in pixels, the official panel keeps between the two groups of Codex's composer footer before it
-     moves controls to the line under it. */
+  /* The least room, in pixels, the official panel keeps between the controls on either side of the spacer in Codex's
+     composer footer before it moves controls to the line under it. */
   const ROW_KEEP = 8;
   const ringShareWords = (pct) => (typeof pct === 'number' && isFinite(pct) ? `${Math.round(Math.max(0, Math.min(100, pct)))}%` : '');
   /*
@@ -718,7 +720,7 @@
      button's name, and the slash menu's words for /ide while IDE context is on and while it is off. */
   const IDE_OFF = 'Turn off IDE context';
   const ideSlashWords = (on) => (on ? 'Turn IDE context off' : 'Include current selection, open files, and other context from your IDE');
-  /* The / button's tooltip on a Codex page, the Claude Code panel's text (create). */
+  /* The / button's tooltip on a Codex page, the Claude Code panel's text. */
   const SLASH_HOVER = 'Show command menu (/)';
   /* Codex's own 16px icons for IDE context (a pointer with the rays of a click), Plan (a light bulb with rays) and Goal
      (a target with an arrow in it), in the row under the box. */
@@ -1524,8 +1526,8 @@
         if (next >= 0) { e.preventDefault(); e.stopPropagation(); list[next].focus({ preventScroll: true }); }
       });
       (doc.body || b.parentNode).append(menu);
-      /* Above the button, 1px in from its left and 5px above it. Where its right end would pass the page's, it moves
-         left to stay PICKER_EDGE inside the page, as Codex's menu shifts along its button to stay in view. */
+      /* Above the button, 1px in from its left and 5px above it. Where the menu's right end would pass the page's, it
+         moves left to stay PICKER_EDGE inside the page, as Codex's menu shifts along its button to stay in view. */
       const a = b.getBoundingClientRect();
       const h = menu.offsetHeight;
       const vw = (win && win.innerWidth) || (doc.documentElement && doc.documentElement.clientWidth) || 0;
@@ -2092,9 +2094,9 @@
       /* The shared header's button keeps its own name; the count is said by the live line in it. */
       if (historyBtn === recentBtn && recentBtn.getAttribute('aria-label') !== recentLabel(n)) recentBtn.setAttribute('aria-label', recentLabel(n));
       if (recentSaid.textContent !== recentLive(n)) recentSaid.textContent = recentLive(n);
-      /* While any of them is in progress, Recent chats turns into a spinner, as on Codex's page. In the shared header
-         the spinner takes the place of the button's clock icon (src/ui/claude-page-head.js), which comes back once none
-         is. */
+      /* While any conversation is in progress, Recent chats turns into a spinner, as on Codex's page. In the shared
+         header the spinner takes the place of the button's clock icon (src/ui/claude-page-head.js), which comes back
+         once none is. */
       if (!headMark) headMark = historyBtn.querySelector('.head-mark');
       if (headMark) {
         if (!headSpin) { headSpin = icon('loading'); headSpin.className += ' codicon-modifier-spin cx-head-spin'; }
@@ -2442,7 +2444,7 @@
       if (turnExtras.size) paintReviewMarks();
     }
     /* The share of the context window in use, written after the context ring as the official panel's meter does, from
-       contextPct in the head chat.js was just given. */
+       contextPct in the head chat.js was just given (deps.head()). */
     function paintRingShare() {
       const ring = $('ring');
       if (!ring) return;

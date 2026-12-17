@@ -109,10 +109,10 @@ body[data-agent="Codex"] .cx-pill-name {
 
 /* The message box's cards of Codex's own: bottoms in line, 8px apart. A file range an @ named, which Codex's panel
    sends as a card rather than in the words, is a card with the file's icon in a square, its name, and its type and
-   lines (codex-messages.js resourceCard), which a click opens at its lines. As in Codex's panel, each card's × is
-   Codex's cross, shown only while the card is hovered and letting clicks through until then; on a device that cannot
-   hover it always shows. A picture and a selection the editor added are the page's own chips, as on the other
-   agents' pages. */
+   lines (codex-messages.js resourceCard); a click on the card opens the file at those lines. As in Codex's panel,
+   each card's × is Codex's cross, shown only while the card is hovered and letting clicks through until then; on a
+   device that cannot hover it always shows. A picture and a selection the editor added are the page's own chips, as
+   on the other agents' pages. */
 body[data-agent="Codex"] #attachments {
   align-items: flex-end;
   gap: 8px;
@@ -186,16 +186,16 @@ body[data-agent="Codex"] #attachments .cx-res-remove {
   top: 5px;
   right: 5px;
 }
-/* Its cross, Codex's 12px one (codex-messages.js REMOVE_SVG), in the colour of the editor's drop-downs on a disc in the
-   colour of descriptions. */
+/* The remove icon on these cards and on a long paste's card is Codex's 12px cross (codex-messages.js REMOVE_SVG), in
+   the colour of the editor's drop-downs on a disc in the colour of descriptions. */
 body[data-agent="Codex"] #attachments .cx-res-remove svg,
 body[data-agent="Codex"] #attachments .att-paste .att-remove svg {
   display: block;
   width: 12px;
   height: 12px;
 }
-/* A selection's card opens its lines on a click. Its hover shade is Codex's: the list's hover colour at 30% over its
-   fill, as on the paste's card. */
+/* A file range's card (above) opens its lines on a click. Its hover shade is Codex's: the list's hover colour at 30%
+   over its fill, as on a long paste's card. */
 body[data-agent="Codex"] #attachments .att-card.cx-res:hover {
   background: linear-gradient(color-mix(in oklab, var(--vscode-list-hoverBackground) 30%, transparent), color-mix(in oklab, var(--vscode-list-hoverBackground) 30%, transparent)),
     color-mix(in oklab, var(--vscode-foreground) 6%, transparent);
@@ -286,7 +286,8 @@ body[data-agent="Codex"] .msg.user .att-card.att-image .att-type {
   display: none;
 }
 
-/* A long paste in the message box: its first words and Show in text field under it (codex-messages.js pasteCard). */
+/* A long paste's card in the message box: the first words of the paste, with Show in text field under them
+   (codex-messages.js pasteCard). */
 body[data-agent="Codex"] .att-paste .cx-paste-words {
   display: flex;
   flex-direction: column;
@@ -315,7 +316,7 @@ body[data-agent="Codex"] .att-paste .cx-paste-show .codicon {
   font-size: 10px;
 }
 /* The paste's card over the message box takes the look of Codex's panel's attachment card, as a selection's card
-   does. Once the paste's file is written a click opens it, and on hover the card turns a shade lighter. */
+   does. Once the long paste has been saved as a file a click opens it, and on hover the card turns a shade lighter. */
 body[data-agent="Codex"] #attachments .att-card.att-paste {
   position: relative;
   gap: 10px;
@@ -339,8 +340,8 @@ body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon {
   color: var(--vscode-descriptionForeground, var(--muted));
   background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 92%, #000);
 }
-/* Codex's pasted-text mark, two lines inside four rounded corners, replaces the card's codicon, its 20px frame drawn at
-   24px. */
+/* Codex's pasted-text mark, two lines inside four rounded corners, replaces the card's codicon; the mark's 20px frame
+   is drawn at 24px. */
 body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon-note::before {
   content: '';
   display: block;

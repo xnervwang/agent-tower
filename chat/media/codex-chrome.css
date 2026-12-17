@@ -427,8 +427,8 @@ body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
   color: color-mix(in srgb, var(--vscode-charts-orange, #0f4a85) 52%, black);
 }
 /* The confirmation dialog that Full access opens on a conversation's page (codex-chrome.js askFullAccess). It uses the
-   Share feedback dialog's box (codex-composer.css), but like Codex's it is modal: a click on the dimmed layer beside it
-   answers no, and the box cannot be resized. */
+   Share feedback dialog's box (codex-composer.css), but like Codex's Full access dialog it is modal: a click on the
+   dimmed layer beside it answers no, and the box cannot be resized. */
 .cx-fb-cover.cx-fa-cover {
   pointer-events: auto;
 }
@@ -532,7 +532,7 @@ body.vscode-light .cx-tip.cx-tip-codex .cx-tip-sub, body.vscode-high-contrast-li
   font-size: 12px;
   line-height: 18px;
 }
-/* In those themes the key's badge is the tooltip's reversed text colour at 25%. */
+/* In those themes the shortcut key's badge is the tooltip's reversed text colour at 25%. */
 body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high-contrast-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip {
   background: color-mix(in srgb, currentColor 25%, transparent);
 }
@@ -595,7 +595,8 @@ body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high
   white-space: nowrap;
   cursor: pointer;
 }
-/* Codex's mode icon, drawn by codex-chrome.js modeButtonMark, shows only where the name is hidden. */
+/* Codex's mode icon, drawn by codex-chrome.js modeButtonMark, shows only where the name is hidden (the 440px rule and
+   data-cx-icons, below). */
 .cx-mode .cx-mode-mark {
   flex: none;
   display: none;
@@ -659,7 +660,7 @@ body.cx-chrome #tools > .goal-chip:is(:hover, :has(> .goal-off:focus-visible)) {
 body.cx-chrome #tools #planToggle > .codicon, body.cx-chrome #tools #ideCtx > .codicon {
   flex: none;
 }
-/* On hover or keyboard focus the round × replaces the button's icon. */
+/* On hover or keyboard focus the round × replaces the icon of Plan, IDE context or Goal. */
 body.cx-chrome #tools .cx-swap {
   flex: none;
   display: inline-grid;
@@ -691,8 +692,8 @@ body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx {
   padding: 0;
   width: 28px;
 }
-/* Goal is a single Clear goal button, as in Codex: its × (chat.js setGoalMode) is stretched over the whole chip and its
-   own mark is hidden, so that a click anywhere on it leaves goal mode. */
+/* Goal is a single Clear goal button, as in Codex: its × (chat.js setGoalMode) is stretched over the whole chip with
+   the ×'s own codicon hidden, so that a click anywhere on it leaves goal mode. */
 body.cx-chrome #tools > .goal-chip {
   flex: none;
   box-sizing: border-box;
@@ -796,10 +797,11 @@ body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-mark {
     min-width: 32px;
   }
 }
-/* When the row does not fit on one line in a box wider than the narrow one (codex-chrome.js rowLayout sets #tools
-   data-cx-line), the information, Focus view and sound buttons move to a second line at its left end, with the context
-   ring and then the agent map's pill at its right end. The official panel does the same with the line it adds under
-   Codex's composer footer. The model's name is cut short only after Codex's own buttons have given up their labels. */
+/* When the row does not fit on one line in a box wider than the narrow one, over 400px (codex-chrome.js rowLayout
+   sets #tools data-cx-line), the information, Focus view and sound buttons move to a second line at its left end,
+   with the context ring (#ring) and then the agent map's pill ("1 timer") at its right end. The official panel does
+   the same with the line it adds under Codex's composer footer. The model's name is cut short only after Codex's own
+   buttons have given up their labels. */
 body.cx-chrome #tools[data-cx-line] {
   flex-wrap: wrap;
 }
@@ -823,9 +825,9 @@ body.cx-chrome #tools[data-cx-line] .model-pill {
   flex: 9999 1 40px;
   max-width: max-content;
 }
-/* In the narrow box IDE context moves to the model's line, after the model's name, where the Claude Code panel puts its
-   selection chip (chat.css). When the context ring has moved up there too (composer-fit.js), IDE context comes after
-   it. */
+/* In the narrow box IDE context moves to the model's own line above the buttons, after the model's name, where the
+   Claude Code panel puts its selection chip (chat.css). When the context ring has moved up there too (composer-fit.js),
+   IDE context comes after it. */
 @container composer (max-width: 400px) {
   body.cx-chrome #tools #ideCtx {
     order: -2;

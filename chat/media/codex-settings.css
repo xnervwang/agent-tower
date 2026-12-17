@@ -21,10 +21,10 @@ body {
   color: var(--vscode-foreground);
   background: var(--vscode-editor-background);
 }
-/* The sections stay in view while the page scrolls, as Codex's navigation does; folded, they show only their icons. In
-   a page too narrow for the list and the section beside it, the list shrinks down to the icons' width, with the names
-   cut short, so that the section keeps its room (#main's min-width). The list does not fold itself: Codex's stays
-   unfolded at any width. */
+/* The section list stays in view while the page scrolls, as Codex's navigation does; folded, it shows only the
+   sections' icons. In a page too narrow for the list and the section beside it, the list shrinks down to the icons'
+   width, with the names cut short, so that the section keeps its room (#main's min-width). The list does not fold
+   itself: Codex's stays unfolded at any width. */
 #nav {
   flex: 0 1 auto;
   width: 148px;
@@ -116,9 +116,9 @@ h1 {
 .subtitle, .muted, .row-desc, .count, .for {
   color: var(--muted);
 }
-/* The right side of the head holds its buttons, the conversation it is for and the channel, in at most half its width.
-   The conversation's name shrinks to fit their line (flex-basis 0, so it never wraps to a line of its own), and the
-   buttons wrap onto a second line when they do not fit in that half. */
+/* The right side of the head holds its buttons, the conversation these settings are for and the Codex channel, in at
+   most half the head's width. The conversation's name shrinks to fit their line (flex-basis 0, so it never wraps to a
+   line of its own), and the buttons wrap onto a second line when they do not fit in that half. */
 .head-side {
   flex: none;
   display: flex;
@@ -127,7 +127,8 @@ h1 {
   gap: 8px;
   max-width: 50%;
 }
-/* In a column under 360px they go under the title and take its full width. */
+/* In a section column (#main) under 360px the right side of the head goes under the title and takes the column's full
+   width. */
 @container (max-width: 359px) {
   .head {
     flex-wrap: wrap;
@@ -193,9 +194,9 @@ h1 {
   flex-direction: column;
   gap: 4px;
 }
-/* In a column under 300px, where 40% of the row is under 120px, a row's label keeps at least 120px beside its control,
-   and the control goes under it when that leaves too little room, so that the label does not wrap every two or three
-   words. */
+/* In a column under 300px, where the label's usual 40% of the row would be under 120px, a row's label keeps at least
+   120px beside its control, and the control goes under it when that leaves too little room, so that the label does not
+   wrap every two or three words. */
 @container (max-width: 299px) {
   .row > .row-text {
     min-width: min(100%, 120px);
@@ -437,8 +438,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 .primary:hover:not(:disabled) {
   background: var(--vscode-button-hoverBackground);
 }
-/* Add server, drawn as Codex's secondary button at its toolbar size: on a 5% shade of the text colour (10% on hover),
-   with no border. */
+/* Add server, drawn as Codex's secondary button at its toolbar size: on the text colour at 5% (10% on hover), with no
+   border. */
 .secondary.add {
   display: inline-flex;
   align-items: center;
@@ -463,7 +464,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   white-space: nowrap;
 }
 
-/* General's choices: two or three side by side, which wrap where the row is narrower, or a list. */
+/* General's choices are either two or three buttons side by side, which wrap where the row is narrower, or a dropdown
+   list (codex-settings.js segmented, picker). */
 .seg {
   display: inline-flex;
   flex-wrap: wrap;
@@ -718,8 +720,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   gap: 6px;
   padding: 12px 0;
 }
-/* In a field narrower than the input's own width the input shrinks, so that the remove button beside it stays in
-   view. */
+/* When the field is too narrow for the input and the remove button side by side, the input shrinks so that the button
+   stays in view. */
 .text {
   box-sizing: border-box;
   width: 100%;
