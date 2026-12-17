@@ -2717,6 +2717,8 @@
      its answers it declines the request, and in the box for other words a Claude Code card has, the box's words go to
      the message box (claude-request-card.js escapeWords, cardEscape). */
   const CESC = AGENT !== 'Codex' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
+  /* An OpenCode write's or edit's line under its question, as Claude Code's card has it (paintOcFileLine). */
+  const OCFILE = AGENT === 'OpenCode' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
   /* The words a count has before its numbers there ("3 lines · ", "Up to "; claude-count-lead.js). */
   const CLEAD = AGENT !== 'Codex' && window.ClaudeCountLead ? window.ClaudeCountLead : null;
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
@@ -6775,6 +6777,36 @@
     entry.what.hidden = true;
   }
 
+  /* An OpenCode write or edit request's line under its question, as Claude Code's panel draws it for a Write or an
+     Edit (OCFILE.fileCard): its folder at the left, cut in its middle when long, and at the right what a write does to
+     the file, or an edit's lines added and removed; none once the request is answered. Its change shows as before. */
+  function paintOcFileLine(entry, req, change) {
+    const tool = req.kind === 'write' ? 'Write' : req.kind === 'edit' ? 'Edit' : '';
+    const file = tool && req.path ? OCFILE.fileCard({ ...req, tool }, change, null, false, inFolder, null, winCwds.length > 0) : null;
+    if (!file) {
+      if (entry.fileLine) { entry.fileLine.hidden = true; OCFILE.paintFolder(entry.fileDir, '', document); }
+      return;
+    }
+    if (!entry.fileLine) {
+      entry.fileLine = el('div', 'cc-file-line');
+      entry.fileDir = el('span', 'cc-file-dir');
+      entry.fileEffect = el('span', 'cc-file-effect');
+      entry.fileLine.append(entry.fileDir, entry.fileEffect);
+      entry.cardDiff.before(entry.fileLine);
+    }
+    entry.fileLine.hidden = false;
+    entry.fileLine.classList.toggle('has-words', !!file.effect);
+    if (file.named) entry.fileLine.setAttribute('data-has-name', '');
+    else entry.fileLine.removeAttribute('data-has-name');
+    OCFILE.paintFolder(entry.fileDir, file.folder, document);
+    entry.fileDir.title = OCFILE.pathShown(req.path);
+    entry.fileDir.setAttribute('aria-label', entry.fileDir.title);
+    const said = [...(file.effect ? [document.createTextNode(file.effect)] : []),
+      ...OCFILE.countParts(file.counts).map((p) => el('span', p.k === 'add' ? 'n-add' : 'n-del', p.t))];
+    entry.fileEffect.replaceChildren(...said.flatMap((n, i) => (i ? [document.createTextNode(' '), n] : [n])));
+    entry.fileEffect.hidden = !said.length;
+  }
+
   /* The second answer of Claude Code's request in the new look: what it allows in bold (P.allowLabel's parts). */
   /* Where the request offers more than one place to keep the grant (entry.places), a click on the underlined place,
      or on the arrow at the answer's end, opens the menu of those places under what was clicked, and Left or Right on
@@ -7280,6 +7312,10 @@
           else if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool) && req.path) Object.assign(lines, { label: tool === 'Write' ? 'Allow write to' : 'Make this edit to', tool: `${P.pathParts(req.path).name}?`, file: P.pathParts(req.path).name });
           else if (mcpAsk) Object.assign(lines, { label: 'Allow MCP tool', tool: '', what: lines.what.toLowerCase() === mcpAsk.tool.toLowerCase() || lines.what === tool ? '' : lines.what });
         }
+        /* An OpenCode page asks for a file's write or edit in the same words, its file named once. */
+        else if (NEW_LOOK && AGENT === 'OpenCode' && !decided && !lines.headed && /^(write|edit)$/.test(String(req.kind || '')) && req.path) {
+          Object.assign(lines, { label: req.kind === 'write' ? 'Allow write to' : 'Make this edit to', tool: `${P.pathParts(req.path).name}?`, file: P.pathParts(req.path).name });
+        }
         /* A Codex page asks in the same words (window.CodexTimeline.askWords): "Allow this command?" with the reason
            Codex gave under the command, "Make this edit to <file>?", or Codex's own question for any other request. */
         const cxAsk = AGENT === 'Codex' && !decided && window.CodexTimeline ? window.CodexTimeline.askWords(req) : null;
@@ -7403,7 +7439,8 @@
         /* The box a group, Proposed change, and its lines one named for the file, as on the Claude Code panel's card
            (claude-diff-name.js); drawn here alone, so named again each time. */
         if (DN) DN.nameCard(entry.cardDiff, shown, { wf: WF, isNew: AGENT === 'Claude Code' && req.hasDiff === true, notApplied: !!file && file.notApplied });
-        paintFileCard(entry, file);
+        if (OCFILE) paintOcFileLine(entry, NEW_LOOK && !decided ? req : {}, change);
+        else paintFileCard(entry, file);
         entry.diffBtn.dataset.request = item.requestId;
         for (const b of entry.decide) b.dataset.request = item.requestId;
         entry.result.textContent = decided ? O.choiceWords(req, item.choice) || DECISION_WORDS[item.decision] || item.decision : '';
