@@ -76,6 +76,16 @@ test('in the sidebar the header is not drawn before the conversation has a title
   assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) #pageHead\.cc-head\[data-side-bar\]:not\(:has\(> \.title-group > \.title-text\[data-named\], > \.title-group\.editing, > \.page-title:not\(:empty\)\)\) \{\n {2}display: none;\n\}/);
 });
 
+test('the open title box ends 8px before the buttons where it does not reach its 480px: the panel\'s 4px spacer and a second 2px gap', () => {
+  const TAB = fs.readFileSync(path.join(ROOT, 'media', 'claude-page-head.css'), 'utf8');
+  const at = TAB.indexOf('\n#pageHead.cc-head .title-group.editing {\n');
+  assert.ok(at >= 0);
+  const rule = TAB.slice(at, TAB.indexOf('\n}', at));
+  assert.match(rule, /\n {2}margin-inline-end: 6px;/);
+  assert.match(TAB, /\n#pageHead\.cc-head \.title-group \{\n {2}display: flex;[^}]*max-width: 480px;/, 'its 480px, past which the spacer takes the rest');
+  assert.match(TAB, /\n {2}gap: 2px;\n/, 'the header\'s gap');
+});
+
 test('the sheet comes after the tab\'s header sheet whose rules it changes, and before the sheet that is the page\'s last', () => {
   assert.ok(at('claude-side-head.css') > at('claude-page-head.css'), 'after claude-page-head.css');
   assert.ok(at('claude-side-head.css') < at('claude-view-under.css'), 'before claude-view-under.css');

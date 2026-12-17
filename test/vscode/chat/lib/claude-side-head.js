@@ -14,7 +14,7 @@
  * 28px high with Bookmarks a 24px square 2px under its top and its corners of 6px, its mark a 16px square in lines
  * 1.25px wide. Under the pointer Bookmarks takes the ghost button's fill and the strong ink; a click opens the Bookmarks
  * panel and a second click closes it. A click on the title opens a box named Session name holding the title, all of it
- * selected; Escape leaves the title, Enter renames the conversation (the page's title follows the host's) and leaving
+ * selected, where the title was and ending 8px before Bookmarks; Escape leaves the title, Enter renames the conversation (the page's title follows the host's) and leaving
  * the box renames it too. Then the same header in Light 2026. Colours are compared as the page resolves the panel's
  * tokens, lengths within half a pixel. The engine for new conversations, the theme and the channel setting are put
  * back as they were.
@@ -57,7 +57,7 @@ function readSide() {
     tokens: { ghost: probe('var(--cc-ghost-hover)', 'backgroundColor'), strong: probe('var(--cc-ink-strong)') },
     text: text ? { rect: r(text), named: text.hasAttribute('data-named'), opacity: k(text).opacity, color: k(text).color } : null,
     inner: inner ? { rect: r(inner), words: inner.textContent, weight: k(inner).fontWeight } : null,
-    box: box ? { label: box.getAttribute('aria-label'), value: box.value, focused: document.activeElement === box, all: box.selectionStart === 0 && box.selectionEnd === box.value.length } : null,
+    box: box ? { rect: r(box), label: box.getAttribute('aria-label'), value: box.value, focused: document.activeElement === box, all: box.selectionStart === 0 && box.selectionEnd === box.value.length } : null,
     buttons: [...head.querySelectorAll('.head-btn')].map((x) => ({ id: x.id, title: x.title, rect: r(x), radius: k(x).borderTopLeftRadius, bg: k(x).backgroundColor, color: k(x).color,
       pressed: x.getAttribute('aria-pressed'), mark: r(x.querySelector('svg')), stroke: x.querySelector('svg') ? k(x.querySelector('svg')).strokeWidth : '' })),
     marks: !!panel && !panel.hidden && panel.getClientRects().length > 0,
@@ -152,6 +152,8 @@ async function run(t) {
     };
     const b1 = await openBox();
     check(!!b1.box && b1.box.label === 'Session name' && b1.box.value === FIRST && b1.box.all && b1.display !== 'none', 'a click on the title opens a box named Session name holding the title, all of it selected', b1.box);
+    check(!!b1.box && near(b1.box.rect.x, r.text.rect.x) && near(b1.box.rect.h, 24) && near(b1.buttons[0].rect.x - b1.box.rect.right, 8),
+      'the box starts where the title did, 24px high, and ends 8px before Bookmarks', { box: b1.box && b1.box.rect, title: r.text.rect, mark: b1.buttons[0].rect });
     await shot('claude-side-head-02-box', { features: ['claude-side-head'], part: SIDE,
       expect: `The same side bar with the title's box open at the top: "${FIRST}" selected in a box with a focus ring that reaches the bookmark at the right. Not: a VS Code input box at the top of the window, or the strip gone.` });
     await f.locator('#pageHead .title-input').fill('Not kept');
