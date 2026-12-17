@@ -205,3 +205,13 @@ test('a list of another kind opened anew starts at its top too, and a Codex page
   const rows = sections();
   assert.equal(codex.scrollTop, rows[20].y + rows[20].h - 300, 'a row below the view lit: just far enough');
 });
+
+test("on a Claude Code or OpenCode page Switch model's model is cut to the row and the / list never scrolls sideways", () => {
+  const trail = ruleOf('body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-trail');
+  assert.equal(trail.flex, '0 1 auto', 'the model gives way to the row rather than widening the list');
+  assert.equal(trail['min-width'], '0');
+  assert.equal(trail.overflow, 'hidden');
+  assert.equal(trail['white-space'], 'nowrap');
+  assert.equal(trail['text-overflow'], 'ellipsis');
+  assert.equal(ruleOf('body:not([data-agent="Codex"]) #menu[data-kind="slash"]')['overflow-x'], 'hidden', 'no sideways scroll bar under the list');
+});
