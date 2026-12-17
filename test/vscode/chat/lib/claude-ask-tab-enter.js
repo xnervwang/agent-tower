@@ -13,7 +13,8 @@
  *                               of the focus colour in Default High Contrast; nothing is sent
  *   the shown question's header Enter leaves the card and the focus as they are
  *   the fold button             Enter folds the card to its title, and opens it again
- *   the cancel button           Enter cancels the question, and the turn ends without answers
+ *   the cancel button           Enter cancels the question, which stops the turn there as on the panel: the row
+ *                               Declined, "Interrupted" under it and no reply after it
  * Colours are compared with the panel's formulas worked out from the theme's colours in the page, a channel off by one
  * at most; lengths within half a pixel. Each key is followed by waiting for what it does to show; the theme is put back
  * as it was.
@@ -148,8 +149,16 @@ async function run(t) {
     await inTheme(THEMES.dark);
     check(await focusOn('.q-card-close'), 'the cancel button has the focus', await now());
     await page.keyboard.press('Enter');
-    const ended = await c.ended(ASK.refused);
-    check(!!ended, 'Enter on the cancel button cancels the question: the turn ends without answers', ended && ended.log.slice(-300));
+    /* Cancelled, the question tells the program to stop the turn (src/engines/claude/conversation.js), as the panel's
+       card does: the turn ends at the declined row with "Interrupted" under it, and the model does not reply. */
+    const ended = await c.ended('Interrupted');
+    const cut = ended && await c.f.evaluate(() => {
+      const row = document.querySelector('.question.cc-ask.settled');
+      const end = document.querySelector('.interrupted-row');
+      return { row: !!row, after: !!row && !!end && !!(row.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING), words: end ? end.textContent.trim() : '' };
+    });
+    check(!!ended && !!cut && cut.after && cut.words === 'Interrupted' && !ended.log.includes(ASK.refused),
+      'Enter on the cancel button cancels the question: the turn stops there, "Interrupted" under the declined row and no reply', { cut, log: ended && ended.log.slice(-300) });
     common.drewCleanly(check, ended, 'Enter on the question card');
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
