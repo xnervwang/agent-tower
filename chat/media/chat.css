@@ -9399,6 +9399,30 @@ body:not([data-agent="Codex"]) :is(.tool.open:not(.has-prompt), .tool.has-prompt
   body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"] {
   padding-bottom: 9.6px;
 }
+/* And a reply's words 26.5px under the box, as the panel starts a reply's row under any row with the same 8px whatever
+   that row ends in: 14.5px of room, the reply's words 12px into their row. claude-box-foot.css gives an open call's box
+   this room; here a call whose subagent's steps are not shown under it and an answered question's form get it too. A
+   reply that remarks on the call after it keeps its own room, and a Codex page its own. */
+body:not([data-agent="Codex"]) :is(.tool.has-prompt:not(:has(> .child:not([hidden]))),
+  body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="reply"]:not(:has(+ .msg.reply.remark)) {
+  padding-bottom: 14.5px;
+}
+/* The room under the row the log ends with at rest (chat.js markLines puts data-log-end on it), scrolled to its end:
+   16px over the bar's fading strip, so 40px over the message box, the same under a reply, a note, a compaction's line,
+   a failed reply or a turn's end, in place of the row's own room under it, so that the conversation's end does not sit
+   on the strip. Any other row keeps the bar's room alone, and a Codex page its own. The working line, never marked,
+   in the selector only so that the rule wins over a row's own rule for its room. */
+body:not([data-agent="Codex"]) #log > [data-log-end]:not(#status) {
+  margin-bottom: 16px;
+}
+/* A row whose head is one run of the tool's name and words (tool-file-row.css, and an MCP call's, claude-call-heads.css)
+   wraps its parts: where the run does not fit beside the row's state, counts and buttons, they go on a line of their own
+   under it, so that the run is never pressed into a narrow column beside them; the run then wraps between its words
+   over the row's whole width. A Codex page keeps its own rows. */
+body:not([data-agent="Codex"]) :is(.tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]), .tool.mcp-call) > .tool-head:not(:has(> .tool-dir:not([hidden]))) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
 body:not([data-agent="Codex"]) .msg.reply:not(.remark) + details.reasoning.tl {
   margin-top: 7.8px;
 }

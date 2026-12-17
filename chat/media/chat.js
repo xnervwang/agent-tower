@@ -3985,6 +3985,28 @@
         const line = !!rooms[i] && !!n.nextElementSibling && n.nextElementSibling.classList.contains('switch-line');
         if (line !== n.hasAttribute('data-acts-line')) n.toggleAttribute('data-acts-line', line);
       });
+      /* And the row the log ends with at rest, while nothing shows after it, the working line and the queue included
+         (data-log-end): a reply, a note or a grey line, a compaction's line, a failed reply, a turn's Interrupted row or
+         its figures. The page keeps the same room under each of them over the message box (chat.css), so that the end
+         of the conversation does not sit on the bar's fading strip. A request or a question waiting for its answer
+         keeps its own place over the box, and a call's row is not the end of a turn at rest. The figures of a turn the
+         page does not show and the rows of a quiet turn are passed over, as nothing of them shows. renderStatus marks
+         the rows again as the working line shows or hides. */
+      const figuresOff = String(document.body.dataset.off || '').split(' ').includes('turnFigures');
+      let end = null;
+      for (let i = kids.length - 1; i >= 0 && !end; i--) {
+        const n = kids[i], c = n.classList;
+        if (n === earlierEl || (n === queuedEl && !n.children.length) || !shown(n)) continue;
+        if (c.contains('quiet') || (c.contains('figures-row') && figuresOff)) continue;
+        end = n;
+      }
+      const c = end && end !== statusEl && end !== queuedEl ? end.classList : null;
+      const rests = !!c && ((c.contains('msg') && c.contains('reply') && !c.contains('remark')) || c.contains('notice') || c.contains('compaction')
+        || c.contains('turn-error') || c.contains('interrupted-row') || c.contains('figures-row'));
+      for (const n of kids) {
+        const on = rests && n === end;
+        if (on !== n.hasAttribute('data-log-end')) n.toggleAttribute('data-log-end', on);
+      }
     }
   }
   function showStaged(until, through) {
@@ -13060,10 +13082,12 @@
     if (CT) CT.tick();
     /* A Claude Code request that waits with no turn running has no working line, as no turn works (running()). */
     if (!running()) {
+      const was = statusEl.hidden;
       /* Questions the agent left in its reply wait for the next message once the turn is over; Codex's page says
          nothing of them under the conversation. */
       const asked = !!head && head.asking > 0 && AGENT !== 'Codex';
       statusEl.hidden = !asked;
+      if (was !== statusEl.hidden && !resetting) markLines();
       statusEl.removeAttribute('data-compacting');
       if (RN) { RN.speech(retrySaid, null); RN.paint(statusEl, null, 0); }
       if (asked) {
@@ -13081,7 +13105,9 @@
     const r = AGENT === 'Codex' || !RN || !head.retry || RN.lapsed(head.retry, now) ? null : head.retry;
     const said = RN && RN.speech(retrySaid, r);
     if (said) sayToReader(said);
+    const was = statusEl.hidden;
     statusEl.hidden = head.status === 'waiting' && !r;
+    if (was !== statusEl.hidden && !resetting) markLines();
     if (!r && head.status === 'waiting') {
       if (RN) RN.paint(statusEl, null, now);
       statusEl.removeAttribute('data-compacting');
