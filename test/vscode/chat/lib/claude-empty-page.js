@@ -13,7 +13,9 @@
  *   a row under the pointer on the page's primary ink at 14% (11% in Light 2026), its time in that ink; in Default
  *   High Contrast no fill and a dashed 1px edge of the focus colour inside the row; in Default High Contrast Light
  *   the list's hover fill and that edge;
- *   the rows' times worked out again a minute after the page drew them.
+ *   the rows' times worked out again a minute after the page drew them;
+ *   with Learn Claude Code shown under it (its card made to show here, with nothing in it), the wordmark as high as on
+ *   the empty page and the card 21px under it, as the panel's checklist under its wordmark.
  * Colours are compared as the page resolves the theme's variables; lengths within NEAR. The theme and the width are
  * put back to Dark 2026 and WIDTH.
  */
@@ -77,6 +79,21 @@ async function run(t) {
     && Math.abs(v.art.box.h - h) <= NEAR && Math.abs(v.art.box.w - h * 172 / 24) <= NEAR && Math.abs(v.wordmark.w - v.art.box.w) <= NEAR;
   check(official(first, first.fs * 1.6),
     `claude empty page: the wordmark is Claude Code's official one, ${Math.round(first.fs * 1.6 * 172 / 24 * 10) / 10} by ${first.fs * 1.6}px, its name in the strong ink, as the Claude Code panel's`, first && first.art);
+
+  /* Learn Claude Code under the wordmark: the panel's wordmark over its checklist is as high as over Recent sessions,
+     with 20px under it and its block's 1px end before the checklist. The card is made to show and put back. */
+  const learn = await f.evaluate(() => {
+    const l = document.getElementById('learn'), mark = document.querySelector('#welcome .wordmark');
+    if (!l || !mark) return null;
+    const was = l.hidden;
+    l.hidden = false;
+    const m = mark.getBoundingClientRect(), c = l.getBoundingClientRect();
+    const out = { h: Math.round(m.height * 100) / 100, under: Math.round((c.top - m.bottom) * 100) / 100, shown: c.height > 0 };
+    l.hidden = was;
+    return out;
+  }).catch(() => null);
+  check(!!learn && learn.shown && Math.abs(learn.h - first.fs * 1.6) <= NEAR && Math.abs(learn.under - 21) <= NEAR,
+    `claude empty page: over Learn Claude Code the wordmark stays ${first.fs * 1.6}px high and the card starts 21px under it, as the Claude Code panel's checklist`, learn);
 
   /* A minute after the page drew its rows, their times move on. */
   const later = await until(async () => { const v = await f.evaluate(readEmpty).catch(() => null); return v && v.times.join('|') !== first.times.join('|') ? v : null; }, 75000, 1000);

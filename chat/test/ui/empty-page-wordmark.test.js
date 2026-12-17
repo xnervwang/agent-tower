@@ -179,9 +179,9 @@ test('a click on a row opens that conversation', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(posted)), [{ type: 'openRecent', id: 'x1' }], 'the message, made in the page\'s own realm');
 });
 
-test("Learn Claude Code, while it shows, takes the place of the line and the list under a smaller wordmark, as on the Claude Code panel", () => {
+test("Learn Claude Code, while it shows, takes the place of the line and the list under the wordmark, as high as the empty page's, as on the Claude Code panel", () => {
   assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) \.welcome-words > :is\(p, #recent\) \{\n\s*display: none;\n\}/);
-  assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) \.wordmark \{\n\s*--wordmark: 17px;\n\}/);
+  assert.doesNotMatch(CSS, /#welcome:has\(> #learn:not\(\[hidden\]\)\)[^{]*\{[^}]*--wordmark\s*:/, 'no smaller wordmark over it');
 });
 
 /* The declarations of the rules of chat.css whose selector is `sel` exactly, a later rule's over an earlier one's, each

@@ -462,13 +462,17 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
 }
 /* The wordmark's row takes the room of the panel's wordmark, 1.6 times the text size high (at most 11% of the page's
    width) with 14px under it, the line right under that and the list 10px further down, so that the block is as high
-   as the panel's, gives way where the panel's does and puts its wordmark where the panel's goes. Learn Claude Code
-   keeps the wordmark's own margin. */
+   as the panel's, gives way where the panel's does and puts its wordmark where the panel's goes. Over Learn Claude
+   Code the wordmark has the panel's 20px under it and the block takes back the gap after it, so that the card starts
+   21px under the wordmark, with the block's 1px end, as the panel's checklist does. */
 #welcome .welcome-words > .wordmark {
   margin-bottom: calc(min(var(--vscode-chat-font-size, 13px) * 1.6, 11vw) + 14px - var(--wordmark));
 }
 #welcome:has(> #learn:not([hidden])) .welcome-words > .wordmark {
-  margin-bottom: 6px;
+  margin-bottom: 20px;
+}
+#welcome:has(> #learn:not([hidden])) > .welcome-words {
+  margin-bottom: -12px;
 }
 #welcome .welcome-words > #recent {
   margin-top: 10px;
@@ -555,12 +559,9 @@ body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-c
   display: none;
 }
 /* While Learn Claude Code shows, it takes the place of the line and the latest conversations under the wordmark, which
-   is drawn smaller over it, as on the Claude Code panel's new look. */
+   stays as high as on the empty page, as on the Claude Code panel's new look. */
 #welcome:has(> #learn:not([hidden])) .welcome-words > :is(p, #recent) {
   display: none;
-}
-#welcome:has(> #learn:not([hidden])) .wordmark {
-  --wordmark: 17px;
 }
 /* Gone once the log has a row: the working line and the queue a Claude Code or OpenCode page keeps at the log's end do
    not count while the queue is empty. chat.js paintWelcome() sets the class as the log's rows change; a :has() rule on
@@ -7850,7 +7851,7 @@ body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::
   flex-direction: column;
   gap: 2px;
   width: min(440px, calc(100% - 40px));
-  margin-top: 8px;
+  margin-top: 0;
   padding: 8px 10px;
   border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
   border-radius: 6px;
