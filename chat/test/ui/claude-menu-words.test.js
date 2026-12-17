@@ -20,7 +20,7 @@ const path = require('path');
 const C = require('../../media/composer.js');
 const ES = require('../../media/effort-slider.js');
 const { commandsOf } = require('../../../src/engines/claude/mapper.js');
-const { fakeEl, el, fire } = require('./codex-fake-page');
+const { fakeEl } = require('./codex-fake-page');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -112,58 +112,17 @@ test('the tooltips of the Effort row, the "/" button and Extension settings are 
   assert.match(host, /description: engine === 'codex' \? "Open Agent Tower's settings" : 'Open extension settings', icon: 'gear' \}/);
 });
 
-/* A document with a body, for the slider's tooltip, whose listeners a test fires by hand. */
-function tipDoc() {
-  const body = el('body');
-  body.root = true;
-  const on = {};
-  const make = (tag) => {
-    const e = fakeEl(tag);
-    const props = {};
-    e.style.setProperty = (k, v) => { props[k] = v; };
-    e.style.getPropertyValue = (k) => props[k] || '';
-    e.getBoundingClientRect = () => ({ left: 0, top: 0, right: 205, bottom: 29, width: 205, height: 29 });
-    return e;
-  };
-  return {
-    body, on, documentElement: { clientWidth: 300, clientHeight: 600 },
-    createElement: make,
-    addEventListener: (t, fn) => { (on[t] = on[t] || []).push(fn); },
-    removeEventListener: (t, fn) => { on[t] = (on[t] || []).filter((f) => f !== fn); },
-    fire: (t, ev) => { for (const fn of (on[t] || []).slice()) fn(ev); },
-    make,
-  };
-}
-
-test('the slider\'s tooltip is the page\'s: 1.5s after the pointer comes to it, under it and inside the page, gone when the pointer leaves', () => {
-  const doc = tipDoc();
-  const waits = [];
-  const box = doc.make('div');
-  box.className = 'model-effort-steps';
-  doc.body.append(box);
-  box.getBoundingClientRect = () => ({ left: 180, top: 100, right: 280, bottom: 114, width: 100, height: 14 });
+test('the slider\'s tooltip is the page\'s: the slider\'s title, which claude-page-tip.js draws as the page\'s tip', () => {
+  /* The page draws the tip of anything with a title, the slider's too (claude-page-tip.js, b414); the slider keeps the
+     panel's words in its title for it. */
+  const box = fakeEl('div');
   const e = { values: [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }], value: 'low', name: 'Low', fixed: '' };
-  ES.attach(box, e, { doc, wait: (f, ms) => { waits.push([f, ms]); return waits.length; }, unwait: () => {} });
-  assert.deepEqual([box.title, box.dataset.tip], ['', 'Click or drag to set effort level'], 'no browser tooltip, nor the row\'s');
-  fire(box, 'pointerenter');
-  assert.deepEqual(waits.map(([, ms]) => ms), [1500]);
-  waits[0][0]();
-  const tip = doc.body.children.find((c) => /\beffort-tip\b/.test(c.className));
-  assert.ok(tip, 'shown');
-  assert.deepEqual([tip.className, tip.textContent, tip.attrs.role || tip.getAttribute && tip.getAttribute('role')], ['cc-row-tip effort-tip', 'Click or drag to set effort level', 'tooltip']);
-  assert.deepEqual([tip.style.left, tip.style.top], ['87px', '120px'], 'under the slider, 6px from it, kept 8px inside the page\'s right side');
-  fire(box, 'pointerleave');
-  assert.ok(!doc.body.children.includes(tip), 'gone');
-  fire(box, 'pointerenter');
-  waits[1][0]();
-  assert.equal(doc.body.children.filter((c) => /\beffort-tip\b/.test(c.className)).length, 1);
-  doc.fire('keydown', { type: 'keydown', target: doc.body });
-  assert.equal(doc.body.children.filter((c) => /\beffort-tip\b/.test(c.className)).length, 0, 'a key takes it away');
-  assert.deepEqual(ES.tipSpot({ left: 100, right: 200, top: 580, bottom: 594 }, { width: 100, height: 29 }, { width: 400, height: 600 }), { left: 100, top: 545 },
-    'over the slider where the page has no room under it');
-  const fixed = doc.make('div');
-  ES.attach(fixed, { ...e, fixed: 'Set by CLAUDE_CODE_EFFORT_LEVEL' }, { doc, wait: () => 0, unwait: () => {} });
-  assert.equal(fixed.dataset.tip, 'Set by CLAUDE_CODE_EFFORT_LEVEL', 'an effort a variable fixes says so');
+  ES.attach(box, e, {});
+  assert.equal(box.title, 'Click or drag to set effort level');
+  const fixed = fakeEl('div');
+  ES.attach(fixed, { ...e, fixed: 'Set by CLAUDE_CODE_EFFORT_LEVEL' }, {});
+  assert.equal(fixed.title, 'Set by CLAUDE_CODE_EFFORT_LEVEL', 'an effort a variable fixes says so');
+  assert.match(read('media', 'claude-page-tip.js'), /el\.getAttribute\('role'\) === 'slider'/, 'and the page places a slider\'s tip under it');
 });
 
 test('the lists\' looks follow the panel\'s', () => {

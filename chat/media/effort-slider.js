@@ -24,14 +24,7 @@
  * levelAt(x, left, width, n)  the level nearest a pointer at x across a row `width` wide of n levels, the first at its
  *                             left end and the last at its right
  * shareOf(i, n)               where the `i`th of n levels is along the knob's travel: 0 to 1
- * attach(box, e, how)         makes `box` the slider of the effort `e` ({ values, value, name, fixed }); `how.wait` and
- *                             `how.unwait` stand in for setTimeout and clearTimeout
- *
- * The slider's tooltip is the page's, as the panel's new look draws it (the look of claude-row-tip.css): 1.5s after the
- * pointer comes to the slider it shows under it, its middle at the slider's and at least 8px inside the page, or over
- * it where the page has no room under it; it goes when the pointer leaves, presses, a key is pressed or the page
- * scrolls. The words are in data-tip, and the slider's empty title keeps the browser from raising its own tooltip or
- * the Effort row's.
+ * attach(box, e, how)         makes `box` the slider of the effort `e` ({ values, value, name, fixed })
  * drawnFor(box, e)            whether `box` is a slider drawn for the effort `e`, which the page then keeps
  */
 (function (root, factory) {
@@ -39,11 +32,8 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.EffortSlider = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* The slider's tooltip, as the panel's, and how long the pointer rests on the slider before it shows. */
+  /* The slider's tooltip, as the panel's. */
   const TITLE = 'Click or drag to set effort level';
-  const TIP_WAIT = 1500;
-  const TIP_GAP = 6;
-  const TIP_EDGE = 8;
 
   /* The effort's values that are levels of the slider: all but '', the effort while none is set. */
   const UNSET = '';
@@ -150,9 +140,7 @@
     box.setAttribute('aria-valuenow', String(Math.max(0, at) + 1));
     box.setAttribute('aria-valuetext', nameAt(e, all.indexOf(values[Math.max(0, at)])));
     box.tabIndex = 0;
-    box.dataset.tip = e.fixed || TITLE;
-    box.title = '';
-    tipFor(box, doc, how);
+    box.title = e.fixed || TITLE;
     const pick = typeof how.pick === 'function' ? how.pick : () => {};
     let shown = e.value;
     const take = (value) => {
@@ -190,48 +178,5 @@
     return box;
   }
 
-  /* Where a tip `size` wide and high goes for a slider at `box` in a page `view` (see the head of the file). */
-  function tipSpot(box, size, view) {
-    const left = Math.max(TIP_EDGE, Math.min((box.left + box.right - size.width) / 2, view.width - TIP_EDGE - size.width));
-    const under = box.bottom + TIP_GAP;
-    const over = box.top - TIP_GAP - size.height;
-    return { left, top: under + size.height <= view.height - TIP_EDGE || over < TIP_EDGE ? under : over };
-  }
-
-  /* The page's tooltip of the slider `box` (see the head of the file). */
-  function tipFor(box, doc, how) {
-    if (!doc || typeof doc.createElement !== 'function' || typeof box.addEventListener !== 'function') return;
-    const wait = typeof how.wait === 'function' ? how.wait : (f, ms) => setTimeout(f, ms);
-    const unwait = typeof how.unwait === 'function' ? how.unwait : (t) => clearTimeout(t);
-    let timer = null;
-    let tip = null;
-    const away = (ev) => { if (!ev || ev.type !== 'pointermove' || !box.isConnected || !box.contains(ev.target)) hide(); };
-    function hide() {
-      if (timer !== null) { unwait(timer); timer = null; }
-      if (!tip) return;
-      tip.remove();
-      tip = null;
-      for (const type of ['pointerdown', 'pointermove', 'keydown', 'scroll']) doc.removeEventListener(type, away, true);
-    }
-    function show() {
-      timer = null;
-      if (tip || !box.isConnected || !doc.body) return;
-      tip = doc.createElement('div');
-      tip.className = 'cc-row-tip effort-tip';
-      tip.setAttribute('role', 'tooltip');
-      tip.textContent = box.dataset.tip || TITLE;
-      doc.body.append(tip);
-      const root = doc.documentElement;
-      const at = tipSpot(box.getBoundingClientRect(), tip.getBoundingClientRect(), { width: root.clientWidth, height: root.clientHeight });
-      tip.style.left = `${at.left}px`;
-      tip.style.top = `${at.top}px`;
-      for (const type of ['pointerdown', 'pointermove', 'keydown', 'scroll']) doc.addEventListener(type, away, true);
-    }
-    box.addEventListener('pointerenter', () => { hide(); timer = wait(show, TIP_WAIT); });
-    box.addEventListener('pointerleave', hide);
-    box.addEventListener('pointerdown', hide);
-    box.addEventListener('keydown', hide);
-  }
-
-  return { TITLE, TIP_WAIT, keyLevel, levelAt, shareOf, nameAt, attach, drawnFor, tipSpot };
+  return { TITLE, keyLevel, levelAt, shareOf, nameAt, attach, drawnFor };
 }));

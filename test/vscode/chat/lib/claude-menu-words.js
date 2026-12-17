@@ -112,7 +112,8 @@ function readEffort() {
   const box = document.querySelector('#modelMenu > .model-effort-box');
   const slider = box && box.querySelector('[role="slider"]');
   const label = box && box.querySelector('.model-effort-label');
-  const tip = document.querySelector('body > .effort-tip');
+  /* The page's tip of anything with a title (claude-page-tip.js). */
+  const tip = document.querySelector('.cc-page-tip:not([hidden])');
   const b = slider ? slider.getBoundingClientRect() : null;
   const t = tip ? tip.getBoundingClientRect() : null;
   return { open: !!box && !document.getElementById('modelMenu').hidden, rowTitle: box ? box.title : '', labelTitle: label ? label.title : null,
@@ -234,8 +235,8 @@ async function run(t) {
     await page.mouse.move(5, 5); await f.click('#model');
     const opened = await until(async () => { const x = await f.evaluate(readEffort); return x.open && x.slider ? x : null; }, 15000, 300);
     if (check(!!opened, 'the model button opens the popup with Effort\'s slider', opened || await f.evaluate(readEffort))) {
-      check(opened.rowTitle === 'Set how hard the model tries' && !opened.labelTitle && opened.sliderTitle === '' && opened.sliderTip === 'Click or drag to set effort level',
-        'the Effort row says Set how hard the model tries, its label nothing of its own, and the slider gives the browser no tooltip', opened);
+      check(opened.rowTitle === 'Set how hard the model tries' && !opened.labelTitle && opened.sliderTitle === 'Click or drag to set effort level',
+        'the Effort row says Set how hard the model tries, its label nothing of its own, and the slider Click or drag to set effort level, which the page draws as its tip', opened);
       await f.hover('#modelMenu > .model-effort-box [role="slider"]');
       const tipped = await until(async () => { const x = await f.evaluate(readEffort); return x.tip ? x : null; }, 10000, 200);
       if (check(!!tipped, 'resting on the slider brings up the page\'s tip', tipped || await f.evaluate(readEffort))) {

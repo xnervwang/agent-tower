@@ -149,9 +149,9 @@ test('the levels are one slider named Effort, its value the place and name of th
   const { box } = slider();
   assert.deepEqual(['role', 'aria-label', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext'].map((a) => box.getAttribute(a)),
     ['slider', 'Effort', '1', '5', '2', 'Medium']);
-  assert.deepEqual([box.tabIndex, box.dataset.tip, box.title], [0, 'Click or drag to set effort level', ''], 'reached with Tab, with the panel\'s tooltip, drawn by the page');
+  assert.deepEqual([box.tabIndex, box.title], [0, 'Click or drag to set effort level'], 'reached with Tab, with the panel\'s tooltip, drawn by the page');
   assert.equal(slider(effort('xhigh')).box.getAttribute('aria-valuetext'), 'Extra high');
-  assert.equal(slider(effort('high', { fixed: 'Set by CLAUDE_CODE_EFFORT_LEVEL' })).box.dataset.tip, 'Set by CLAUDE_CODE_EFFORT_LEVEL', 'an effort a variable fixes says so');
+  assert.equal(slider(effort('high', { fixed: 'Set by CLAUDE_CODE_EFFORT_LEVEL' })).box.title, 'Set by CLAUDE_CODE_EFFORT_LEVEL', 'an effort a variable fixes says so');
   const none = slider({ values: LEVELS, value: 'unknown', name: '', fixed: '' }).box;
   assert.deepEqual([none.getAttribute('aria-valuenow'), none.getAttribute('aria-valuetext')], ['1', 'Low'], 'no level in use: at the first, as the panel has it');
 });
