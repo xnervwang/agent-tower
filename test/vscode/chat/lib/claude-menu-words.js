@@ -103,7 +103,8 @@ function readDialog() {
     left: parseFloat(sign.left), pad: getComputedStyle(filter).paddingLeft } : null;
   const n = row.querySelector('.cl-skill-name').getBoundingClientRect(), d = row.querySelector('.cl-skill-desc'), db = d.getBoundingClientRect(), wb = row.getBoundingClientRect();
   return { open: true, row: true, glass, words: d.textContent, wide: content.clientWidth / parseFloat(getComputedStyle(content).fontSize),
-    em: parseFloat(getComputedStyle(row).fontSize), gap: parseFloat(getComputedStyle(row).columnGap), from: db.left - wb.left, under: db.top >= n.bottom - 0.5 };
+    em: parseFloat(getComputedStyle(row).fontSize), gap: parseFloat(getComputedStyle(row).columnGap), pad: parseFloat(getComputedStyle(row).paddingLeft),
+    from: db.left - wb.left, under: db.top >= n.bottom - 0.5 };
 }
 
 /* In the page: the Effort row's tooltips, the slider's box and the page's tip of it. */
@@ -220,7 +221,7 @@ async function run(t) {
         const g = dlg.glass;
         check(!!g && g.mask && near(g.width, 16) && near(g.height, 16) && near(g.left, 8) && g.pad === '29px',
           'the filter has a 16px magnifier 8px in from its left and its words 29px in, as the panel\'s', g);
-        check(dlg.wide >= 40 ? near(dlg.from, 12.5 * dlg.em + dlg.gap) && !dlg.under : dlg.under && near(dlg.from, 0),
+        check(dlg.wide >= 40 ? near(dlg.from, dlg.pad + 12.5 * dlg.em + dlg.gap) && !dlg.under : dlg.under && near(dlg.from, dlg.pad),
           `the list is ${dlg.wide.toFixed(1)}em wide: ${dlg.wide >= 40 ? 'each line beside its name, after a 12.5em column' : 'each line under its name'}, as the panel lays it out`, dlg);
         await shot('menu-words-05-slash-dialog', { features: ['claude-menu-words'], part: EDITOR,
           expect: 'The Slash commands dialog over the conversation: a filter field at the top, then the commands, each name with its words beside it in one column where the dialog is wide (under it where narrow); /review says "Review a pull request". No word squeezed one per line.' });
