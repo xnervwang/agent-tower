@@ -2665,6 +2665,8 @@
      the first message, and goes once the log has a row of the conversation. */
   const CCAP = window.ClaudeCommandCap || null;
   const PM = AGENT === 'Claude Code' && window.ClaudePermissionMode ? window.ClaudePermissionMode.create({ el, icon, form,
+    /* Docked on top of the message box, outside it, as the panel docks its notice (claude-mode-line-dock.css). */
+    place: (line) => form.before(line),
     mode: () => (optionSels.mode ? optionSels.mode.value : ''), focus: () => input.focus(),
     empty: () => drawnOnce && !!welcomeEl && (!welcomeEl.classList.contains('log-has-rows') || (!!CCAP && CCAP.asksOnly(log))),
     openLink: (href) => api.postMessage({ type: 'openLink', href }), told: (kind) => api.postMessage({ type: 'claudeAutoNoticeClosed', kind }),
@@ -15209,8 +15211,14 @@
     if (f.height && AGENT !== 'Codex') {
       const cs = getComputedStyle(form);
       const edge = parseFloat(cs.borderBottomWidth) || 0;
-      const inside = Math.max(f.height - (parseFloat(cs.borderTopWidth) || 0) - edge, form.clientHeight);
+      const padded = f.height - (parseFloat(cs.borderTopWidth) || 0) - edge;
+      const inside = Math.max(padded, form.clientHeight);
       putVar(modelMenu, '--over-box', `${dock.getBoundingClientRect().bottom - (f.bottom - edge - inside)}px`);
+      /* The view those menus take their height from, as the panel measures its own: from the top of the page's part
+         under its header to the box's foot, in whole pixels, and 51px more; and the box's padding box, which the room
+         left above them is counted from (claude-popup-fit.css). */
+      putVar(dock, '--menu-view', `${Math.round(f.bottom - (mid ? mid.getBoundingClientRect().top : 0)) + 51}px`);
+      putVar(dock, '--menu-lift', `${padded}px`);
     }
     /* What sits between the page's header and the log's part (the worktree bar, the box of a program that quit), which
        the empty page's words keep their place on the page clear of (chat.css #welcome::before). */

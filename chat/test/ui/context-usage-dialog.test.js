@@ -169,10 +169,12 @@ test("the dialog's table lists the categories in the agent's order with the buff
     ['Free space', '347.0k', '86.8%', true],
     ['Autocompact buffer', '33.0k', '8.3%', false],
   ]);
-  assert.deepEqual(v.rows.map((r) => r.sw), ['sw-0', 'sw-1', 'sw-2', 'sw-3', '', 'sw-buffer'], 'free space has no swatch, the buffer a grey one');
-  assert.deepEqual(v.bar.map((b) => [b.label, b.sw]), [['System prompt: 2.4k', 'sw-0'], ['System tools: 9.7k', 'sw-1'], ['Skills: 2.8k', 'sw-2'], ['Messages: 5.1k', 'sw-3'],
+  /* The first class of a swatch is its colour in the agent's order (claude-popup-fit.test.js has the second). */
+  const first = (sw) => sw.split(' ')[0];
+  assert.deepEqual(v.rows.map((r) => first(r.sw)), ['sw-0', 'sw-1', 'sw-2', 'sw-3', '', 'sw-buffer'], 'free space has no swatch, the buffer a grey one');
+  assert.deepEqual(v.bar.map((b) => [b.label, first(b.sw)]), [['System prompt: 2.4k', 'sw-0'], ['System tools: 9.7k', 'sw-1'], ['Skills: 2.8k', 'sw-2'], ['Messages: 5.1k', 'sw-3'],
     ['Autocompact buffer: 33.0k', 'sw-buffer']], 'the bar leaves free space out');
-  assert.deepEqual([...U.swatches(h)], [['System prompt', 'sw-0'], ['System tools', 'sw-1'], ['Skills', 'sw-2'], ['Messages', 'sw-3'], ['Autocompact buffer', 'sw-buffer'], ['Free space', '']],
+  assert.deepEqual([...U.swatches(h)].map(([k, sw]) => [k, first(sw)]), [['System prompt', 'sw-0'], ['System tools', 'sw-1'], ['Skills', 'sw-2'], ['Messages', 'sw-3'], ['Autocompact buffer', 'sw-buffer'], ['Free space', '']],
     'the box over the ring colours them alike');
   assert.equal(Math.round(v.bar[4].width * 100) / 100, 8.25);
   assert.deepEqual(v.memory, [{ name: 'CLAUDE.md', title: '/w/CLAUDE.md', tokens: '900' }, { name: '~/.claude/CLAUDE.md', title: '~/.claude/CLAUDE.md', tokens: '300' }],
@@ -194,7 +196,7 @@ test("the dialog's table lists the categories in the agent's order with the buff
 test('each category Claude Code counts has a colour of its own, eight before they repeat, the buffer and free space apart', () => {
   const names = ['System prompt', 'System tools', 'MCP tools', 'MCP server instructions', 'Custom agents', 'Memory files', 'Skills', 'Messages', 'Plugins'];
   const h = { contextDetail: { categories: [...names.map((label) => ({ label, tokens: 10 })), { label: 'Autocompact buffer', tokens: 5 }, { label: 'Free space', tokens: 50, free: true }] } };
-  assert.deepEqual([...U.swatches(h).values()], ['sw-0', 'sw-1', 'sw-2', 'sw-3', 'sw-4', 'sw-5', 'sw-6', 'sw-7', 'sw-0', 'sw-buffer', '']);
+  assert.deepEqual([...U.swatches(h).values()].map((sw) => sw.split(' ')[0]), ['sw-0', 'sw-1', 'sw-2', 'sw-3', 'sw-4', 'sw-5', 'sw-6', 'sw-7', 'sw-0', 'sw-buffer', '']);
   assert.equal(U.swatches(null).size, 0);
   for (const sel of ['.sw-6', '.sw-7', '.sw-buffer']) assert.ok(CSS.includes(`${sel} {`), sel);
   const fill = /function fillCtxBox\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];

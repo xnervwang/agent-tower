@@ -439,6 +439,7 @@ const NEEDS = {
   'claude-own-cards': [],
   'claude-reply-body': [],
   'claude-p9-notes': [],
+  'claude-popup-fit': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

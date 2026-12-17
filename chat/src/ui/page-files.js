@@ -100,6 +100,9 @@ const STYLES = Object.freeze([
   ['media', 'mermaid-view.css'],
   ['media', 'agent-map-detail.css'],
   ['media', 'context-usage.css'],
+  /* The colours of the context's categories on a Claude Code or OpenCode page, after chat.css and context-usage.css,
+     whose colours for them it replaces. */
+  ['media', 'claude-context-hues.css'],
   ['media', 'claude-card-diff.css'],
   /* The colours of a change's marks and of a call's counts on a Claude Code or OpenCode page, after chat.css and
      claude-card-diff.css, whose rules for them it replaces. */
@@ -202,6 +205,9 @@ const STYLES = Object.freeze([
      ground in a light theme and the focus ring of the row's buttons, after chat.css, claude-permission-mode.css and
      claude-composer-footer.css, whose rules for them it replaces. */
   ['media', 'claude-footer-marks.css'],
+  /* A Claude Code page's auto mode line docked on top of the message box, outside it, after claude-permission-mode.css and
+     claude-footer-marks.css, whose rules for the line inside the box it replaces. */
+  ['media', 'claude-mode-line-dock.css'],
   /* A call's row held while its own permission request waits with its card open, after chat.css, whose pointer for a
      call's head it replaces. */
   ['media', 'claude-row-waits.css'],
@@ -373,6 +379,10 @@ const STYLES = Object.freeze([
   /* A note in a Claude Code or OpenCode conversation, a command's answer the program gives as one and the line under a
      /clear, after chat.css, whose rules for a command's line it replaces for these. */
   ['media', 'claude-command-note.css'],
+  /* The / and @ lists' and the model menu's height in the view, the @ list's rows by its bar, Status's columns and a
+     dialog's add button and link on a Claude Code or OpenCode page, after chat.css, claude-extras.css, claude-look.css
+     and claude-file-rows.css, whose rules for them it replaces. */
+  ['media', 'claude-popup-fit.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],

@@ -9,7 +9,7 @@
  * program with the profile whose model runs auto mode (lib/t2-cards.js, stand-in-profiles/t2-cards-auto.js), the focus
  * in the message box. Every colour is compared with the colour the panel's formula gives from the theme's colours,
  * worked out in the page (lib/claude-styleset.js inks()), a channel off by one at most; every length within half a
- * pixel. Positions are from the message box's outer edge.
+ * pixel.
  *
  * In a page as wide as the tab, Learn more sits at the right end of the words' one line, 36px from the box's right
  * edge and 10px under its top. Then, the page 393px wide, in Dark Modern, Light Modern and Default High Contrast:
@@ -25,26 +25,25 @@
  *                  panel floats Learn more the same way, so that the same words put it on their last line on one
  *                  computer and on a line of its own on another
  *   the ×          24 by 20, 7px from the box's right edge and 8.9px down, in the quiet ink
- *   the edges      inside the message box's edge with the hairline under it; in a high contrast theme a box of its own
- *                  laid over the message box's edge, its top and sides the contrast border and no edge under it, the
- *                  message box's own edge starting right under it, square there, in the focus colour while the focus
- *                  is in the box, the message box's words under that edge
- *   the ring       in a high contrast theme, with the focus in the box, 2px of the focus colour 1px inside the box's
- *                  outer edge round the part of the box under the line, as the panel rings its box and not its notice
- *                  line: its top on the line's bottom edge, so that the edge between them is 2px of the focus colour;
- *                  the box itself not ringed. No ring in a dark or a light theme
+ *   the edges      a box of its own docked on top of the message box, outside it, as the panel docks its notice: its
+ *                  top and sides the box's edge (the colour the box's edge takes while the focus is in the box, the
+ *                  contrast border in a high contrast theme), no edge at its bottom, its top corners round; under it
+ *                  the box's top edge the hairline (the contrast border) and its top corners square
+ *   the ring       in a high contrast theme, with the focus in the box, the box's own ring: 2px of the focus colour 1px
+ *                  inside its outer edge, as the panel rings its box and not its notice line, so that the edge between
+ *                  them is 2px of the focus colour. No ring in a dark or a light theme
+ * Positions are from the outer edge of the line and the box together: the line's top, the box's sides and foot.
  * Learn more then puts the description in the line, the Permission modes link on a line of its own under it, 35px in,
  * underlined in the quiet ink, and Show less at that line's right end, 12px from the box's edge.
  *
  * The line's closed state kept on this computer by an earlier step is cleared first; the theme, the layout and the
  * channel setting are put back as they were.
  */
-const path = require('path');
 const C = require('./t2-cards');
 const { inks, EXPECT } = require('./claude-styleset');
 const { learnPlace, learnTop } = require('./claude-mode-line-place');
-const PM = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-permission-mode.js'));
 const SP = require('./screen-px');
+const { clearKept, clearPage } = require('./claude-mode-line-cleared');
 const { pointerAway } = require('./pointer-away');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
@@ -54,8 +53,9 @@ const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Defaul
 const MARK = Object.freeze({ dark: [132, 161, 242, 1], light: [74, 99, 175, 1], hc: [132, 161, 242, 1] });
 /* The panel's formulas for the colours the line uses, from the theme's colours (with lib/claude-styleset.js EXPECT). */
 const FORMULAS = Object.freeze({
-  dark: { ...EXPECT.dark, fillControl: 'color-mix(in srgb, $P 10%, transparent)' },
-  light: { ...EXPECT.light, fillControl: EXPECT.light.raised },
+  /* The box's edge while the focus is in it on a Claude Code page: Claude's orange, its clay in a light theme. */
+  dark: { ...EXPECT.dark, fillControl: 'color-mix(in srgb, $P 10%, transparent)', focus: '#d97757' },
+  light: { ...EXPECT.light, fillControl: EXPECT.light.raised, focus: '#c6613f' },
   hc: { P: 'var(--vscode-foreground)', strong: '$P', read: '$P', quiet: 'var(--vscode-descriptionForeground)', hairline: 'var(--vscode-contrastBorder)',
     focus: 'var(--vscode-focusBorder)', fillControl: 'transparent' },
 });
@@ -98,18 +98,17 @@ function readLine() {
     space = s.getBoundingClientRect().width;
     s.remove();
   }
+  /* The line and the box together: the line's top, the box's sides, foot and edges. */
+  const both = { ...part(box), y: part(line).y };
+  const bs = getComputedStyle(box);
   return { width: innerWidth, hc: document.body.classList.contains('vscode-high-contrast'), light: document.body.classList.contains('vscode-light'),
-    focused: box.matches(':focus-within'), settled: box.getAnimations({ subtree: true }).every((a) => a.playState !== 'running'), box: part(box), line: part(line), text: part(q('.cl-mode-line-text')), lines: tops.size, sign: part(q('.codicon-info')), head: part(q('.cl-mode-line-head')),
+    focused: box.matches(':focus-within'), settled: box.getAnimations({ subtree: true }).every((a) => a.playState !== 'running'), box: both, line: part(line),
+    docked: line.parentElement === box.parentElement && line.nextElementSibling === box, boxTop: part(box).y, boxTopWidth: parseFloat(bs.borderTopWidth),
+    boxCorners: [bs.borderTopLeftRadius, bs.borderTopRightRadius], lineCorners: [getComputedStyle(line).borderTopLeftRadius, getComputedStyle(line).borderTopRightRadius], text: part(q('.cl-mode-line-text')), lines: tops.size, sign: part(q('.codicon-info')), head: part(q('.cl-mode-line-head')),
     clause: part(clause), clauseBottom: rects.length ? rects[rects.length - 1].bottom : 0, clauseRight: rects.length ? rects[rects.length - 1].right : 0, space,
     learn: part(q('.cl-mode-line-more')), learnText: (q('.cl-mode-line-more') || {}).textContent || '',
     close: part(q('.cl-mode-line-close')), link: part(q('.cl-mode-line-link')), input: part(box.querySelector('.input-wrap')),
-    boxOutline: getComputedStyle(box).outlineStyle,
-    /* The box's own edge under the line in a high contrast theme, drawn by its ::before from the line's bottom edge. */
-    under: (() => {
-      const b = getComputedStyle(box, '::before');
-      if (b.content === 'none' || b.position !== 'absolute') return null;
-      return { top: parseFloat(b.top), width: parseFloat(b.borderTopWidth), color: rgba(b.borderTopColor), radius: [b.borderTopLeftRadius, b.borderTopRightRadius] };
-    })(),
+    boxOutline: getComputedStyle(box).outlineStyle, boxTopEdge: rgba(bs.borderTopColor),
     ring: (() => {
       const a = getComputedStyle(box, '::after');
       if (a.content === 'none' || a.position !== 'absolute') return null;
@@ -133,14 +132,15 @@ async function run(t) {
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
-  /* A closed line stays closed on this computer: an earlier step closes it, so it is cleared on a first page, and the
-     line looked at on a second one. */
+  /* A closed line stays closed on this computer: one an earlier step closed is cleared, in the extension's record and
+     on a first page, the line looked at on a second one, and the record put back after. */
+  const putBack = await clearKept(call);
   const first = await C.open(t, { channel: 'Stand-in mode look', profile: 't2-cards-auto' });
-  if (!first) return;
-  await first.f.evaluate((keys) => { for (const k of keys) localStorage.removeItem(k); }, Object.values(PM.KEYS));
+  if (!first) { await putBack(); return; }
+  await clearPage(first.f);
   await first.close();
   const conv = await C.open(t, { channel: 'Stand-in mode look', profile: 't2-cards-auto' });
-  if (!conv) return;
+  if (!conv) { await putBack(); return; }
   let f = conv.f;
   let changedTheme = false;
   const lineNow = () => f.evaluate(readLine);
@@ -156,7 +156,7 @@ async function run(t) {
       'in a page as wide as the tab, Learn more is at the right end of the words\' one line, 36px from the box\'s right edge and 10px under its top',
       wide && { width: wide.width, lines: wide.lines, fromRight: round(wide.box.right - wide.learn.right), fromTop: round(wide.learn.y - wide.box.y), h: wide.learn.h, float: wide.learn.float });
     await shot('mode-line-look-01-wide-dark', { features: ['claude-mode-line-look'], part: C.EDITOR,
-      expect: 'An empty Claude Code chat tab in a dark theme. At the top of its message box one line inside the box\'s edge: a small blue info sign, "Auto mode is now the default" a little brighter than the rest, a small grey dot, "Runs what it judges lower-risk, blocks the rest, rarely asks", then at the right end of the line a small bordered button "Learn more" on a faint fill and a grey close cross after it. A hairline separates the line from "Ask Claude" under it. Not: the button straight after the words, a grey info sign, or the line in a box of its own.' });
+      expect: 'An empty Claude Code chat tab in a dark theme. Docked right on top of its message box, one line in a box of its own that reads as part of the message box: a small blue info sign, "Auto mode is now the default" a little brighter than the rest, a small grey dot, "Runs what it judges lower-risk, blocks the rest, rarely asks", then at the right end of the line a small bordered button "Learn more" on a faint fill and a grey close cross after it. A hairline separates the line from "Ask Claude" under it. Not: the button straight after the words, or a grey info sign.' });
 
     // ML2. The page WIDTH wide, in each theme.
     const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
@@ -171,7 +171,7 @@ async function run(t) {
     }
     const pictures = {
       dark: () => shot('mode-line-look-02-narrow-dark', { features: ['claude-mode-line-look'], part: C.EDITOR,
-        expect: 'The chat about 393px wide beside an empty editor group, in a dark theme. The message box\'s top line: a blue info sign, "Auto mode is now the default · Runs what it" on the first line with a grey close cross at its right end, "judges lower-risk, blocks the rest, rarely asks" on the second, and a small bordered button "Learn more" at the right: at the right end of that second line when the words leave room for it there, else on a third line of its own. The box\'s edge is Claude\'s orange around the line and the box together, a hairline between them. Not: Learn more at the left of its line, straight after "asks", or on a third line while the second has room for it.' }),
+        expect: 'The chat about 393px wide beside an empty editor group, in a dark theme. The message box\'s top line: a blue info sign, "Auto mode is now the default · Runs what it" on the first line with a grey close cross at its right end, "judges lower-risk, blocks the rest, rarely asks" on the second, and a small bordered button "Learn more" at the right: at the right end of that second line when the words leave room for it there, else on a third line of its own. The edge is Claude\'s orange around the line and the box together, a hairline between them. Not: Learn more at the left of its line, straight after "asks", or on a third line while the second has room for it.' }),
       light: () => shot('mode-line-look-03-narrow-light', { features: ['claude-mode-line-look'], part: C.EDITOR,
         expect: 'The same in a light theme: the info sign a darker blue, the words dark grey with the title darker, "Learn more" a white button with a thin grey edge at the right, where it is in the dark picture. Not: a grey info sign, or the button at the left.' }),
       hc: () => shot('mode-line-look-04-narrow-hc', { features: ['claude-mode-line-look'], part: C.EDITOR,
@@ -209,28 +209,21 @@ async function run(t) {
       /* The words' lines, or Learn more's own line as far as its margin box reaches (its bottom margin pulls it up into
          the line it is on), then the line's 8px under them and its edge. */
       const wordsHeight = Math.max(19.8 * v.lines, v.learn.bottom + v.learn.margins[2] - v.text.y);
-      /* In a high contrast theme the box's own edge is between the line and its words. */
-      const boxEdge = name === 'hc' ? 1 : 0;
-      check(near(v.text.h, wordsHeight) && near(v.line.bottom - v.line.widths[2] - v.text.bottom, 8) && near(v.input.y, v.line.bottom + boxEdge),
+      check(near(v.text.h, wordsHeight) && near(v.line.bottom - v.line.widths[2] - v.text.bottom, 8) && near(v.input.y, v.line.bottom + v.boxTopWidth),
         `${name}: the line ends 8px under its words or under Learn more on a line of its own, and the message box's words start right under it`,
         { text: at(v.text), lines: v.lines, place: fit.place, wordsHeight: round(wordsHeight), input: at(v.input), lineBottom: round(v.line.bottom - o.y) });
+      /* The line docked right on the box's top, outside it: its top and sides the box's edge, round top corners, no edge
+         at its bottom; the box's top edge under it the hairline, its top corners square. */
+      const lineEdge = name === 'hc' ? want.hairline : want.focus;
+      check(v.docked && near(v.line.x, o.x) && near(v.line.y, o.y) && near(v.line.right, o.right) && near(v.line.bottom, v.boxTop)
+        && [0, 1, 3].every((i) => SP.isEdge(v.line.widths[i], 1, PX)) && v.line.widths[2] === 0 && ['top', 'left', 'right'].every((k) => same(v.line.edges[k], lineEdge))
+        && v.lineCorners.every((r) => r === '12px') && v.boxCorners.every((r) => r === '0px') && same(v.boxTopEdge, want.hairline),
+        `${name}: the line is a box of its own right on the message box's top, outside it: its top and sides ${name === 'hc' ? 'the contrast border' : "the box's edge in the focus colour"}, round top corners, no edge at its bottom; the box's top edge under it the hairline, its top corners square`,
+        { line: at(v.line), docked: v.docked, widths: v.line.widths, edges: v.line.edges, boxTop: round(v.boxTop - o.y), boxTopEdge: v.boxTopEdge, corners: [v.lineCorners, v.boxCorners], want: [lineEdge, want.hairline] });
       if (name === 'hc') {
-        const u = v.under;
-        check(near(v.line.x, o.x) && near(v.line.y, o.y) && near(v.line.right, o.right) && [0, 1, 3].every((i) => SP.isEdge(v.line.widths[i], 1, PX)) && v.line.widths[2] === 0
-          && ['top', 'left', 'right'].every((k) => same(v.line.edges[k], want.hairline))
-          && !!u && near(o.y + u.top, v.line.bottom) && SP.isEdge(u.width, 1, PX) && same(u.color, want.focus) && u.radius.every((x) => x === '0px'),
-        'high contrast: the line is a box of its own laid over the message box\'s edge, its top and sides the contrast border with no edge under it, and right under it the message box\'s own edge in the focus colour, square there',
-        { line: at(v.line), edges: v.line.edges, widths: v.line.widths, under: u && { ...u, top: round(u.top), lineBottom: round(v.line.bottom - o.y) }, want: [want.hairline, want.focus] });
-        /* The ring's box from the box's padding edge, where its placing starts: its top on the line's bottom edge. */
-        const r = v.ring;
-        const ringTop = r ? o.y + r.edge + r.top : NaN;
-        check(v.boxOutline === 'none' && !!r && r.style === 'solid' && SP.isEdge(r.width, 2, PX) && SP.isEdge(-parseFloat(r.offset), 1, PX) && same(r.color, want.focus)
-          && near(ringTop, v.line.bottom) && [r.left, r.right, r.bottom].every((n) => near(n, -r.edge)),
-        'high contrast: with the focus in the box, a 2px ring of the focus colour round the part of the box under the line, its top on the box\'s top edge right under the line so the edge between them is 2px, and none round the line',
-        { boxOutline: v.boxOutline, ring: r, ringTop: round(ringTop - o.y), lineBottom: round(v.line.bottom - o.y), want: want.focus });
+        check(v.boxOutline === 'solid' && !v.ring && same(o.edges.bottom, want.focus),
+          "high contrast: with the focus in the box the box is ringed itself, in the focus colour, and the line has no ring", { boxOutline: v.boxOutline, ring: v.ring, boxEdge: o.edges.bottom, want: want.focus });
       } else {
-        check(near(v.line.x, o.x + 1) && near(v.line.y, o.y + 1) && near(v.line.right, o.right - 1) && v.line.widths[0] === 0 && SP.isEdge(v.line.widths[2], 1, PX) && same(v.line.edges.bottom, want.hairline),
-          `${name}: the line inside the message box's edge, the hairline under it`, { line: at(v.line), widths: v.line.widths, bottom: v.line.edges.bottom, want: want.hairline });
         check(v.boxOutline === 'none' && !v.ring, `${name}: no ring round the box or under the line`, { boxOutline: v.boxOutline, ring: v.ring });
       }
       await pictures[name]();
@@ -257,6 +250,7 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await page.mouse.move(5, 5).catch(() => {});
     await conv.close();
+    await putBack();
   }
 }
 

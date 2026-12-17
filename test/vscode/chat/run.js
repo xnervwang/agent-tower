@@ -5232,6 +5232,11 @@ async function main() {
     /* A command's answer the program gives as a note, live and in a copy read from its transcript, and the name of a
        command the transcript records in the command font, on the stand-in claude program (lib/claude-p9-notes.js). */
     if (!real && step('claude-p9-notes')) await require('./lib/claude-p9-notes').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code page's menus and dialogs in the secondary side bar fitted as the panel's new look fits its own: the
+       / list and the model menu a share of the view the page measures, the @ list's rows up to its bar while it
+       scrolls, the categories of Context usage coloured by their ids, Status's label column and MCP servers' Add
+       server and link on a narrow page and in high contrast, on the stand-in claude program (lib/claude-popup-fit.js). */
+    if (!real && step('claude-popup-fit')) await require('./lib/claude-popup-fit').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

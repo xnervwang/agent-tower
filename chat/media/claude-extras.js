@@ -2737,7 +2737,9 @@
           };
           /* In the title bar, with servers or none, as the panel has it. */
           const b = button(dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
-          b.append(icon('add'), document.createTextNode('Add server'));
+          /* Its words in a span of their own, which a narrow page hides (claude-popup-fit.css), so it has a title too. */
+          b.append(icon('add'), el('span', null, 'Add server'));
+          b.title = 'Add server';
           if (dialog.slot) dialog.slot.append(b); else out.push(b);
         }
       }
@@ -3882,7 +3884,8 @@
           const add = () => { Object.assign(h, { view: 'add', row: null, form: null, error: '', problem: '', notice: '', said: '' }); paintDialog(); };
           if (v.groups.length && dialog.slot) {
             const b = button('cl-text-btn cl-hook-add', null, add);
-            b.append(icon('add'), document.createTextNode('Add hook'));
+            b.append(icon('add'), el('span', null, 'Add hook'));
+            b.title = 'Add hook';
             dialog.slot.append(b);
           } else out.push(button('cl-action cl-hook-add', 'Add hook', add));
         }

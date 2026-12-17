@@ -1,0 +1,130 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Menus and dialogs over a Claude Code or OpenCode page, fitted as the Claude Code panel's new look fits its own:
+   - the / and @ lists half the view high and the model menu 60% of it, between the bounds they had (24em to 32em, 34em
+     to 44em) and within the room left over them. The view (--menu-view) runs from the top of the page's part under its
+     header to the message box's foot, and 51px more; the room is that view less the box's padding box (--menu-lift)
+     and 70px, or 64px up to 120px, and at least 3em. chat.js floatH sets both on the dock; without them the view is
+     the page's height and the box 110px high.
+   - the @ list's rows run up to its scroll bar while it shows one: while the list has fewer than 17 rows and keeps no
+     room for its bar, its rows end 5px from its right edge only where nothing scrolls (claude-file-rows.css
+     --row-end), as the panel's rows are held 5px from the edge of their menu and take what the bar leaves of that.
+   - Status's labels in a column as wide as the widest word among them, up to 40% of the rows, and the values in the
+     rest, as the panel's new look lays its rows.
+   - a dialog's Add server and Add hook in the title bar: the mark and the words 2px apart and 500 heavy, 3px over and
+     under them and 6px after, centred on a title line of at least 24px, 3px before the close button, on a ghost
+     button's fill under the pointer; in a high contrast theme the words underlined and the dashed ring of the focus
+     colour under the pointer. On a page at most 22em wide the mark alone in a 28px square against the close button,
+     the words left for a screen reader.
+   - the MCP servers dialog's link in the panel's link colour, at a lightness of at least .76 in a dark theme and at
+     most .52 in a light one, and in a high contrast theme underlined at 75% of its colour, 2px under the words;
+   - that dialog with no server laid out as the panel lays out its empty state: "No MCP servers configured" 24px over
+     and under its line, then 12px down a hairline across the dialog and the link 12px under it, a run of its own
+     words with 4px more at each side and 4.5px over and under them, rounded 4px, the more taking no room; the
+     dialog's content 4px deeper into the room under it, so that the link's 4.5px under its words stays inside the
+     content and the content does not scroll and keep a scroll bar's width at its right.
+   After chat.css, claude-extras.css, claude-look.css and claude-file-rows.css, whose rules for these it replaces. A
+   Codex page keeps its own. */
+
+body:not([data-agent="Codex"]) :is(#menu, #modelMenu) {
+  --menu-room: max(3em, min(120px, var(--menu-view, 100vh) - var(--menu-lift, 110px) - 64px), var(--menu-view, 100vh) - var(--menu-lift, 110px) - 70px);
+}
+body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) {
+  max-height: min(max(24em, var(--menu-view, 100vh) / 2), 32em, var(--menu-room));
+}
+body:not([data-agent="Codex"]) #modelMenu {
+  max-height: min(max(34em, var(--menu-view, 100vh) * .6), 44em, var(--menu-room));
+}
+
+body:not([data-agent="Codex"]) #menu[data-kind="at"] {
+  container-type: scroll-state;
+}
+@container scroll-state(scrollable: y) {
+  body:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item {
+    --row-end: 0px;
+  }
+}
+
+body:not([data-agent="Codex"]) .cl-cover .cl-status-box:not(.cl-mcp-box) .cl-rows {
+  grid-template-columns: minmax(min-content, 40%) minmax(0, 1fr);
+}
+
+/* The page's width, which the title bar's add button is fitted to: the cover of a dialog that has one is as wide as
+   the page. */
+body:not([data-agent="Codex"]) .cl-cover:has(.cl-dialog-head-slot > .cl-hook-add) {
+  container-type: inline-size;
+}
+body:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add {
+  gap: 2px;
+  margin: calc((max(24px, 1lh + 3px) - 1lh - 6px) / 2) -4px 0 0;
+  padding: 3px 6px 3px 3px;
+  border-radius: 6px;
+  color: var(--cc-primary);
+  font-weight: 500;
+  line-height: max(18px, 1.4em);
+  outline-offset: -2px;
+}
+body:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add:hover {
+  background: var(--at-fill-hover);
+  text-decoration: none;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add > span {
+  text-decoration: underline;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+@container (width <= 22em) {
+  body:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add {
+    margin: calc((max(24px, 1lh + 3px) - 28px) / 2) -7px -2px 0;
+    padding: calc(14px - var(--cc-icon) / 2);
+  }
+  body:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add > span {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    width: 1px;
+    height: 1px;
+  }
+}
+
+body.vscode-dark:not([data-agent="Codex"]) .cl-mcp-box .cl-link {
+  color: oklab(from rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2)) max(l, .76) a b / 1);
+}
+body.vscode-light:not([data-agent="Codex"]) .cl-mcp-box .cl-link {
+  color: oklab(from var(--vscode-textLink-foreground) min(l, .52) a b / 1);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box .cl-link {
+  text-decoration: underline color-mix(in srgb, currentColor 75%, transparent);
+  text-underline-offset: 2px;
+}
+
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
+  margin: 0;
+  padding: 24px 0;
+  border-bottom: none;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none ~ .cl-hook-foot {
+  display: block;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--at-hairline);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none ~ .cl-hook-foot > .cl-link {
+  display: inline;
+  margin: 0 -4px;
+  padding: 4.5px 4px;
+  border-radius: 4px;
+  white-space: normal;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none ~ .cl-hook-foot > .cl-link:focus-visible {
+  outline-offset: -2px;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box > .cl-dialog-content:has(> .cl-mcp-none) {
+  padding-bottom: 4px;
+  margin-bottom: -4px;
+}
