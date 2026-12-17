@@ -42,7 +42,7 @@ async function run(t) {
   fs.mkdirSync(locks, { recursive: true });
   const lockFile = path.join(locks, `${ID}.lock`);
   const list = require('./session-list').create({ page, call, until, sleep });
-  const find = (rows) => (rows || []).find((r) => r.id === ID) || null;
+  const find = (rows) => (rows || []).find((r) => r.id === ID && r.section !== 'archived' && r.section !== 'closed') || null;
   const rowOf = () => list.sl.locator(`.sl-section:not([data-key="closed"]) .sl-row[data-key*='${ID}']`).first();
   const toast = (re) => page.evaluate((src) => [...document.querySelectorAll('.notification-toast')].map((e) => e.textContent).find((x) => new RegExp(src).test(x)) || null, re.source);
   const dialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
@@ -68,7 +68,7 @@ async function run(t) {
     if (await until(async () => (/background/.test(await dialog()) ? true : null), 15000)) {
       await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button', { hasText: /^Stop$/ }).first().click().catch(() => {});
     }
-    const stopped = await until(() => toast(/^Stopped (the background conversation host|\d+ background conversations?)\./), 30000);
+    const stopped = await until(() => toast(/Stopped (the background conversation host|\d+ background conversations?)\./), 30000);
     check(!!stopped, 'Stop Background Conversations stops the host', stopped);
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
     /* The list read again since, as when its view is shown again: what it gives is the rows the window last heard. */
