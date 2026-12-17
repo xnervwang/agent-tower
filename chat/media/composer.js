@@ -454,8 +454,6 @@
     return out;
   }
 
-  /* Where the picked files are named in `text`, for the marks drawn under them: [{ start, end }] in order, not
-     overlapping, for each token (as filesInText finds them) that starts the text or follows a space. */
   /* Where the box's text starts with a whole slash command, one of `names` followed by a space ("/compact keep it
      short"), the range { start, end } of "/compact", which the box marks as it marks a file picked with @, as the
      Claude Code panel's box marks a command it took; else null. */
@@ -466,6 +464,8 @@
     return known.has(m[1]) ? { start: 0, end: m[0].length } : null;
   }
 
+  /* Where the picked files are named in `text`, for the marks drawn under them: [{ start, end }] in order, not
+     overlapping, for each token (as filesInText finds them) that starts the text or follows a space. */
   function mentionRanges(text, files) {
     const t = String(text || '');
     const out = [];
