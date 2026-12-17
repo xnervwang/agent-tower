@@ -1228,7 +1228,9 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
     if (to === null && newestHere) to = total !== null ? total : own !== null ? round6(sum + own) : null;
     if (!used && to === null) continue;
     const { contextWindow, ...tokens } = t.computed || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-    const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}), ...(t.model ? { model: t.model } : {}), ...(t.fast ? { fast: true } : {}) };
+    /* `replayed`: the rows of a reopened turn show no figures of it, as Claude Code Plus writes only the delay and the
+       model over them there; its reply keeps them. */
+    const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}), ...(t.model ? { model: t.model } : {}), ...(t.fast ? { fast: true } : {}), replayed: true };
     if (to !== null) {
       const ahead = round6(to - sum - (own || 0));
       if (own === null) {

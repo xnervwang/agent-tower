@@ -1,0 +1,110 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The Context usage dialog of a Claude Code page as the Claude Code panel's new look sizes it, for
+ * test/vscode/chat/run.js on the stand-in claude program, in Dark Modern and Light Modern (media/context-usage.css):
+ * at most 466px wide and the page less 32px, in the chat's font size with the count of tokens 1px larger in the strong
+ * ink, Compact 26px high, and a bar 10px high on the stronger hairline, worked out in the page from the theme's
+ * variables. Each length within half a pixel; a colour a channel off by one at most. The channel setting and the theme
+ * are put back as they were.
+ */
+const path = require('path');
+const { kit, sentIn } = require('./t1-menu');
+const SP = require('./screen-px');
+
+const EDITOR = '#workbench\\.parts\\.editor';
+const MESSAGE = 'Reply with the single word ready.';
+const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
+
+/* In the page: the open Context usage dialog's sizes and colours, and what the page's variables make of them. */
+function readUsage() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const resolve = (prop, value) => {
+    const probe = document.createElement('div');
+    probe.style.setProperty(prop, value);
+    document.body.append(probe);
+    const v = getComputedStyle(probe).getPropertyValue(prop);
+    probe.remove();
+    return v;
+  };
+  const box = document.querySelector('.cl-cover > .cl-dialog-box.cu-box');
+  if (!box || !box.getClientRects().length) return { open: false };
+  const fig = box.querySelector('.cu-figures'), track = box.querySelector('.cu-track'), compact = box.querySelector('.cu-compact');
+  if (!fig || !track) return { open: true, drawn: false };
+  const fs = parseFloat(getComputedStyle(document.body).getPropertyValue('font-size'));
+  const chat = parseFloat(resolve('width', 'var(--vscode-chat-font-size, 13px)'));
+  return {
+    open: true, drawn: true, chat, body: fs, vw: window.innerWidth,
+    width: box.getBoundingClientRect().width,
+    bodySize: parseFloat(getComputedStyle(box.querySelector('.cu-body')).fontSize),
+    figSize: parseFloat(getComputedStyle(fig).fontSize), figInk: rgba(getComputedStyle(fig).color), strong: rgba(resolve('color', 'var(--at-ink-strong)')),
+    trackH: track.getBoundingClientRect().height, trackBg: rgba(getComputedStyle(track).backgroundColor), hairline: rgba(resolve('background-color', 'var(--at-hairline-strong)')),
+    compactH: compact ? compact.getBoundingClientRect().height : 0,
+  };
+}
+
+const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= (i === 3 ? 0.01 : 1));
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  PX = await SP.screenPx(t.page);
+  const { page, call, check, shot, until, sleep, folder, root } = t;
+  const k = kit(t);
+  const was = await k.channels();
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
+  const log = path.join(root, 'claude-usage-dialogs.jsonl');
+  let id = '';
+  try {
+    await k.standIn('Stand-in usage dialogs', 'claude-usage-dialogs', log);
+    const trust = await k.trust(folder);
+    check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
+    const c = await k.open();
+    id = c.id;
+    const f = c.f;
+    if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
+    const went = await k.send(f, log, MESSAGE);
+    check(went && !!(await k.readIn(log, (w) => w === MESSAGE)), 'the message goes to the stand-in program', sentIn(log));
+    const idle = await until(async () => (await f.evaluate(() => document.body.dataset.status === 'idle' && !!document.getElementById('ring') && document.getElementById('ring').getClientRects().length > 0)) || null, 30000, 300);
+    if (!check(!!idle, 'the stand-in answers the message, the turn ends and the context ring is shown', await f.evaluate(() => document.body.innerText.slice(-300)))) return;
+
+    for (const [name, idOf, kind] of THEMES) {
+      await theme(idOf);
+      await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
+      await page.mouse.move(2, 2);
+      await f.click('#ring');
+      const u = await until(async () => { const y = await f.evaluate(readUsage); return y.open && y.drawn ? y : null; }, 15000, 200);
+      if (!check(!!u, `a click on the ring opens Context usage with its count and its bar (${name})`, await f.evaluate(readUsage))) continue;
+      check(near(u.width, Math.min(466, u.vw - 32)), `Context usage is ${Math.min(466, u.vw - 32)}px wide: at most 466px and the page less 32px (${name})`, u);
+      check(near(u.bodySize, u.chat) && near(u.figSize, u.chat + 1), `its words are in the chat's ${u.chat}px and the count of tokens 1px larger (${name})`, u);
+      check(same(u.figInk, u.strong), `the count of tokens is in the strong ink (${name})`, { fig: u.figInk, strong: u.strong });
+      check(near(u.trackH, 10) && same(u.trackBg, u.hairline), `the bar is 10px high on the stronger hairline (${name})`, { h: u.trackH, bg: u.trackBg, want: u.hairline });
+      check(near(u.compactH, 26), `Compact is 26px high (${name})`, u.compactH);
+      if (name === 'dark') {
+        await shot('claude-usage-dialogs-01-context-dark', { features: ['claude-usage-dialogs'], part: EDITOR,
+          expect: 'A Claude Code chat tab in Dark Modern, the page dimmed under the dialog "Context usage", with the orange line "Couldn\'t load context usage: the agent gave no breakdown" (the stand-in program gives none), the model\'s name in the usual text size, under it the count of tokens in use in bold and a little larger, and under that a grey bar a little thicker than a line of text is tall at a quarter, with a short coloured part at its left. A button "Compact" at the right of the model\'s name, or on a whole line of its own above it where the page is narrow. The text is not smaller than the chat\'s and nothing in the dialog ends in an ellipsis.' });
+      } else {
+        await shot('claude-usage-dialogs-02-context-light', { features: ['claude-usage-dialogs'], part: EDITOR,
+          expect: 'A Claude Code chat tab in Light Modern, the page dimmed under the white dialog "Context usage", with the orange line "Couldn\'t load context usage: the agent gave no breakdown", the model\'s name, the count of tokens in use in bold and a little larger in a dark ink, and a light grey bar under it with a short coloured part at its left. A button "Compact" at the right of the model\'s name, or on a whole line of its own above it where the page is narrow. The text is not smaller than the chat\'s and nothing in the dialog ends in an ellipsis.' });
+      }
+      await page.keyboard.press('Escape');
+      check(!!await until(async () => !(await f.evaluate(readUsage)).open || null, 5000, 100), `Esc closes Context usage (${name})`, null);
+    }
+  } finally {
+    await page.mouse.move(2, 2).catch(() => {});
+    await theme(themeWas || 'Default Dark Modern').catch(() => {});
+    if (id) await k.close(id);
+    await k.putBack(was).catch(() => {});
+    await sleep(500);
+  }
+}
+
+module.exports = { run, readUsage };

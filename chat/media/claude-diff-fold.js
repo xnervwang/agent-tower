@@ -10,6 +10,8 @@
  * (folds' hold) and its drawChange draws what fold gives of the change with foot under it; the tests require this file;
  * the page loads it as window.ClaudeDiffFold before chat.js.
  *
+ * - Each line of the change is first cut as the panel cuts it when it builds a change (claude-line-cut.js capped), also
+ *   once the button is pressed, and so is each line of a box the page does not fold (capOf).
  * - The rows shown are counted in the lines they take on screen: a line added or removed (any line of a whole file)
  *   takes as many as its text wraps to at `perLine` characters a line, any other row one. A change is shown whole when
  *   it takes no more than LINES of them and SLACK more: 4 for a change not applied, 6 for a whole file or in a box under
@@ -173,9 +175,11 @@
     const whole = !!o.whole;
     const split = !!o.split && !whole;
     const per = perLine(o.width || 0, o.fontSize, split);
-    /* Its long lines cut until the button is pressed (claude-line-cut.js), and counted as they are cut. */
-    const cuts = !o.more && LC ? LC.cut(given, { per, whole }) : null;
-    const rows = cuts ? cuts.rows : given;
+    /* Its lines cut as the panel builds a change, then its long lines cut until the button is pressed
+       (claude-line-cut.js), and counted as they are cut. */
+    const base = LC ? LC.capped(given).rows : given;
+    const cuts = !o.more && LC ? LC.cut(base, { per, whole }) : null;
+    const rows = cuts ? cuts.rows : base;
     const tall = (r) => (isLine(r) && (r.k !== ' ' || whole) ? Math.ceil((String(r.t || '').length || 1) / per) : 1);
     const { lines, most } = budget({ whole, notApplied: !!o.notApplied, width: o.width || 0, more: o.more || 0, removed: o.removed || 0 });
     let kept = rows.map((_, i) => i);
@@ -281,11 +285,15 @@
     const mac = /Macintosh/.test(String(win.navigator && win.navigator.userAgent));
     const sizes = () => {
       const s = win.getComputedStyle(doc.body);
-      return [parseFloat(s.getPropertyValue('--vscode-editor-font-size')) || 0, parseFloat(s.fontSize) || 13];
+      return [parseFloat(s.getPropertyValue('--vscode-editor-font-size')) || 0, parseFloat(s.fontSize) || 13,
+        parseFloat(s.getPropertyValue('--cc-chosen-code-size')) || 0];
     };
-    /* What a fold of box state `s` `width` wide is reckoned at: the box's width, its lines' size and its long words'. */
+    /* What a fold of box state `s` `width` wide is reckoned at: the box's width, its lines' size and its long words';
+       both the size the user chose for the chat's code where there is one, the size the lines are drawn at then
+       (chat.css .tool-diff.cc-row). */
     const sized = (s, width) => {
-      const [editor, page] = sizes();
+      const [editor, page, chosen] = sizes();
+      if (chosen > 0) return { width, fontSize: chosen, wordSize: chosen };
       return { width, fontSize: lineFont(editor, page, mac), wordSize: wordFont(editor, page, mac, width, !!(s.opts && s.opts.notApplied)) };
     };
     const widthNow = (box, s) => (s.measured ? s.width : box.clientWidth || (widthOf ? widthOf(box) : 0) || 0);
@@ -384,6 +392,20 @@
     function dressOf(kept, painter) {
       return LC ? LC.painterOf(doc, kept.change.rows, painter, !!(kept.opts && kept.opts.whole),
         { longest: kept.longest, path: typeof kept.change.path === 'string' ? kept.change.path : '' }) : painter;
+    }
+    /* What box `box`, which the page does not fold (a request card), shows of `change`, `whole` a whole file's text: its
+       lines cut as fold first cuts them (claude-line-cut.js capped), in the shape fold gives ({ change, index, opts }),
+       or null when none is cut. */
+    function capOf(change, whole = false) {
+      if (!LC || !change || !Array.isArray(change.rows)) return null;
+      const c = LC.capped(change.rows);
+      if (!c.shortened) return null;
+      return { change: { ...change, rows: c.rows }, index: c.rows.map((_, i) => i), opts: { whole: !!whole } };
+    }
+    /* What paints the lines `capped` (capOf) shows: `painter`, then each line cut dressed with its words only
+       (claude-line-cut.js dress). */
+    function cutWordsOf(capped, painter) {
+      return LC ? LC.painterOf(doc, capped.change.rows, painter, !!capped.opts.whole, { bare: true }) : painter;
     }
     function showAll(box) {
       const s = state.get(box);
@@ -534,7 +556,19 @@
       }
       box.appendChild(row);
     }
-    return { hold, opens, fold: foldBox, foot, foldRow, recheck, showAll, painterOf, dressOf };
+    /* What paints the lines of a request card's change `change` (media/chat.js drawChange, a box of cc-card), which the
+       fold does not hold, `whole` a whole file's text: `painter`, then each line dressed with its cut's words, as
+       cutWordsOf does, and its long words breaking as a row of the card's box `box` holds, reckoned as a call row's box
+       of that width is, `notApplied` whether the change is not applied, as the panel reckons its card's lines by the
+       card's own width. */
+    function cardDressOf(box, change, painter, notApplied = false, whole = false) {
+      if (!LC || !change || !Array.isArray(change.rows)) return painter;
+      const width = box.clientWidth || (widthOf ? widthOf(box) : 0) || 0;
+      const z = sized({ opts: { notApplied: !!notApplied } }, width);
+      return LC.painterOf(doc, change.rows, painter, !!whole,
+        { longest: longestOf(width, z.wordSize || z.fontSize), path: typeof change.path === 'string' ? change.path : '', bare: true });
+    }
+    return { hold, opens, fold: foldBox, foot, foldRow, recheck, showAll, painterOf, dressOf, capOf, cutWordsOf, cardDressOf };
   }
 
   /* The painter (media/chat.js drawChange's: the rows to what paints row i's text) of the rows a fold `kept` shows of a

@@ -18,6 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const { open } = require('./t6-asks-claude');
 const { helpers } = require('./window');
+const { CLOSE_DOC } = require('./t3-replies-paste');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const NOTEBOOK = 'sums.ipynb';
@@ -102,13 +103,14 @@ async function run(t) {
     if (card) {
       await f.locator('#attachments .att-chip.att-document', { hasText: cellName }).locator('.att-name').first().click();
       const opened = await until(() => call(`const e = vscode.window.activeTextEditor; const t = vscode.window.tabGroups.activeTabGroup.activeTab;
-        return e && e.document.uri.scheme === "agent-tower-content" ? { label: t ? t.label : "", text: e.document.getText() } : null;`), 10000);
+        return e && e.document.uri.scheme === "agent-tower-content" ? { uri: e.document.uri.toString(), label: t ? t.label : "", text: e.document.getText() } : null;`), 10000);
       /* The cell's place is its notebook's path as VS Code gives it, as Claude Code's panel writes it: on Windows with
          the drive letter in lower case. */
       const nbShown = await call('return vscode.Uri.file(arg).fsPath;', nb).catch(() => nb);
       check(!!opened && /^Attachment\b/.test(opened.label) && opened.text.startsWith(`Cell 1 of ${nbShown}`) && opened.text.includes(SOURCE) && opened.text.includes(`Output:\n${PRINTED}`),
         "a click on the card opens its text in an editor named Attachment: the cell's place, its source and what it printed", opened);
-      await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+      /* By its document: the active editor can be the conversation's tab once the chat page takes the focus back. */
+      if (opened) await call(CLOSE_DOC, opened.uri).catch(() => {});
     }
     await clear();
     await closeFile(nb);

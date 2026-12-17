@@ -175,6 +175,7 @@ const earlyKeys = require('./early-keys');
 const chatFonts = require('./chat-fonts');
 /* The files the page loads, in their order (page-files.js). */
 const pageFiles = require('./page-files');
+const claudePageHead = require('./claude-page-head');
 const { historyFor, withEarlier } = require('../host/history');
 const turnPages = require('../host/turn-pages');
 const { groupOf } = require('../host/models');
@@ -591,7 +592,7 @@ function decideChange(thread, accept) {
      Claude Code's card does (media/claude-request-card.js reviewOf). */
   const total = createReview(v.review.before, v.review.proposal).changes().length;
   const rejected = Math.max(0, total - v.review.changes().length);
-  v.panel.post({ type: 'diffReview', requestId: v.requestId, total, rejected, change: rejected && rejected < total ? vm.changeOfTexts('', v.review.before, v.review.text) : null });
+  v.panel.post({ type: 'diffReview', requestId: v.requestId, total, rejected, change: rejected && rejected < total ? vm.changeOfTexts('', v.review.before, v.review.text, v.panel.state && v.panel.state.engine) : null });
   const done = v.review.done();
   if (done) say(done, 5000);
   return '';
@@ -1051,7 +1052,9 @@ class ChatPanel {
        header (codex-chrome.js). A Codex conversation's header takes Codex's own buttons beside the others
        (codex-chrome.js). */
     const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
-    const pageHead = `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
+    /* A Claude Code conversation's header is the panel's new look's (claude-page-head.js). */
+    const pageHead = engine === 'claude' ? claudePageHead.html()
+      : `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
@@ -2226,7 +2229,9 @@ ${files.scripts}
       /* The size the answer leaves, which its own count sets in the view. */
       this.contextAnswered = { size: this.state.contextUsed || 0, at: this.now(), compaction, model };
       if (this.disposed) return;
-      this.post(ev ? { type: 'contextUsage', state: 'done' } : { type: 'contextUsage', state: 'failed', reason: 'the agent gave no breakdown' });
+      /* An agent that keeps no account of what fills its window (OpenCode) answers with nothing: that is not a failure, and
+         the box over the ring and the dialog show the totals they have, as the Claude Code panel shows its two lines. */
+      this.post({ type: 'contextUsage', state: ev ? 'done' : 'none' });
     }, (err) => {
       this.contextAsking = false;
       if (!this.disposed) this.post({ type: 'contextUsage', state: 'failed', reason: String((err && err.message) || err || 'no answer came').slice(0, 300) });
@@ -3107,6 +3112,19 @@ ${files.scripts}
         const answer = (r) => this.post({ type: 'runInBackground', toolId, outcome: typeof r === 'string' && r ? r : 'failed' });
         if (typeof this.conversation.runInBackground !== 'function') { answer('notFound'); break; }
         Promise.resolve().then(() => this.conversation.runInBackground(toolId)).then(answer, () => answer('failed'));
+        break;
+      }
+      /* What a Claude Code command running in the foreground has printed so far, which the page shows under its card
+         while it runs (media/claude-live-box.js), as Claude Code's own panel does: { type: 'commandOutput', toolId,
+         output, totalBytes, truncated }, or with `failed` when the conversation has nothing to say. */
+      case 'commandOutput': {
+        const toolId = String(msg.toolId || '').slice(0, 200);
+        if (!toolId) break;
+        const answer = (r) => this.post(r && typeof r.output === 'string'
+          ? { type: 'commandOutput', toolId, output: r.output, totalBytes: Number(r.totalBytes) || 0, truncated: r.truncated === true }
+          : { type: 'commandOutput', toolId, failed: true });
+        if (typeof this.conversation.commandOutput !== 'function') { answer(null); break; }
+        Promise.resolve().then(() => this.conversation.commandOutput(toolId)).then(answer, () => answer(null));
         break;
       }
       case 'openToolDiff':

@@ -23,6 +23,7 @@ const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-count');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const WIDTH = 347;
 const NARROW = 250;
@@ -119,7 +120,7 @@ async function run(t) {
       'picking Tea goes on to Which colour?, Submit answers held with "1 of 2 answered" in it', second);
     const tab = async (name, question) => {
       await c.f.locator('.question.cc-ask.docked:not(.settled) .q-tab', { hasText: name }).first().click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return card((r) => r.question === question && !!r.count);
     };
 
@@ -134,7 +135,7 @@ async function run(t) {
       }, 15000, 200);
       if (!check(!!want, `the page follows ${id}`, await c.f.evaluate(() => document.body.className))) continue;
       quietWas = want.quiet;
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
 
       const x = await card((r) => r.question === ASK.questions[1].question && !!r.count);
       const n = x && x.count;

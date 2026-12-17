@@ -4521,11 +4521,12 @@ async function main() {
     if (!real && step('claude-ask-picked-fill')) await require('./lib/claude-ask-picked-fill').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A message a claude-* step sends with send() of lib/t1-menu.js goes once while the extension host takes longer than
        three seconds to have the page draw it, the stand-in claude program slow to start, and words the box lost just
-       before Enter are typed again and go once (lib/claude-send-once.js). */
+       before Enter are typed again and go once; the same words sent twice show twice (lib/claude-send-once.js). */
     if (!real && step('claude-send-once')) await require('./lib/claude-send-once').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The ring round the request card's box for other words and the question card's box for an answer of one's own
        while the focus is in them: the edge in the focus colour inside a 2px ring of it in both high contrast themes,
-       the page's accent 1px in a dark and a light one, on the stand-in claude program (lib/claude-hc-box-ring.js). */
+       the page's accent 1px in a dark and a light one, on the stand-in claude program, and an OpenCode page's request
+       card without the box on the fake backend (lib/claude-hc-box-ring.js). */
     if (!real && step('claude-hc-box-ring')) await require('./lib/claude-hc-box-ring').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The folder a Claude Code Write's request card names when the path has two separators or a "." name between two
        of its names, written with one separator as the Claude Code panel writes it, its hover the path as asked, in a
@@ -4636,6 +4637,31 @@ async function main() {
        at rest and with the focus in the box, in a dark, a light and both high contrast themes, on the stand-in claude
        program (lib/claude-trust-line-mode.js). */
     if (!real && step('claude-trust-line-mode')) await require('./lib/claude-trust-line-mode').run({ page, call, ext, check, shot, until, reload: w.reload, folder: p.folder, root });
+    /* The chat sidebar of a window of its own whose conversations run in the conversation host, new conversations
+       Codex's and Codex signed out, opened while the window is not connected to a host: Codex's sign-in page and no
+       conversation waiting for its first message, on the stand-in app-server (lib/cx-standbysign.js). A home, a chat
+       home and a Codex home of its own, as for host-autostop, so that its host is its own. */
+    if (!real && step('cx-standbysign')) {
+      const q = { exts: path.join(root, 'exts-standbysign'), user: path.join(root, 'user-standbysign'), folder: p.folder, control: path.join(root, 'ctl-standbysign') };
+      const homeS = path.join(root, 'home-standbysign');
+      const homes = cleanEnv(homeS, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-standbysign'), CODEX_HOME: path.join(root, 'codex-home-standbysign'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const log = path.join(root, 'standbysign-codex.jsonl');
+      const sb = require('./lib/cx-standbysign');
+      const ownWindow = async () => {
+        for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+        const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+        if (r.status !== 0) throw new Error(`installing ${vsix} for the cx-standbysign window failed: ${r.out}`);
+        writeSettings(q.user, sb.settings(log));
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-standbysign-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await sb.run({ check, shot, until, sleep, open: ownWindow, home: homeS, log });
+    }
     /* The second answer of a Claude Code request card ends in its arrow only when the grant may be kept in more than
        one place, the arrow opening the menu of places; a grant with no place to choose is its words alone, 4px in from
        its right end with no room kept for an arrow, in a dark and a light theme, on the stand-in claude program
@@ -4741,6 +4767,74 @@ async function main() {
        box copying the text it wrote, the lines read laid out for a screen reader, and a Python parameter's self coloured
        as every self, in a dark and a light theme, on the stand-in claude program (lib/claude-diff-copy.js). */
     if (!real && step('claude-diff-copy')) await require('./lib/claude-diff-copy').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code shell call's box framed as the Claude Code panel's new look frames a Bash row's box, its rows, the
+       foot of a folded output and its fill in a tab and in the side bar, and the box of what a command running in the
+       foreground has printed, joined under its card, in a dark, a light and the high contrast themes, on the stand-in
+       claude program, which holds each such command until the step lets it end (lib/claude-shell-frame.js). */
+    if (!real && step('claude-shell-frame')) await require('./lib/claude-shell-frame').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* An OpenCode request card left by Esc on its answers, by Esc in the message box and by Stop, as on a Claude Code
+       page: Esc on the card denies the request, the other two stop the turn, on the fake backend
+       (lib/opencode-request-escape.js). */
+    if (!real && step('opencode-request-escape')) await require('./lib/opencode-request-escape').run({ page, call, check, shot, until });
+    /* The header of a Claude Code conversation in a tab as the panel's new look draws it: its 28px buttons 2px apart
+       with marks drawn in lines and the panel's names, "Untitled" with a pencil under the pointer, and a rename from
+       the title's box, in Dark 2026 and Light 2026, on the stand-in claude program (lib/claude-page-head.js). */
+    if (!real && step('claude-page-head')) await require('./lib/claude-page-head').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code card's long removed line cut to 120 characters, with "… N more characters" after it and "Long lines
+       are cut here." and Open diff over the box, the lines of a change that all fit in the view drawn whole in a box of 20
+       lines, every line hung 2 columns past its indent, as the Claude Code panel's new look draws them, in a dark, a light
+       and a high contrast theme, on the stand-in claude program (lib/claude-card-long-lines.js). */
+    if (!real && step('claude-card-long-lines')) await require('./lib/claude-card-long-lines').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code page's command menu and Slash commands dialog without the program's built-in "__" commands, Up in
+       the empty box with the caret at the end of the message brought back, and Ctrl+N in the side bar's page starting a
+       new conversation there while a chat tab's opens a tab, on the stand-in claude program (lib/claude-h3-composer.js). */
+    if (!real && step('claude-h3-composer')) await require('./lib/claude-h3-composer').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* A long command output folded between its first 3 and last 5 lines, and a change's long lines cut to 500
+       characters with the words after them counted from the line's own length, as the Claude Code panel's new look
+       does, in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-long-folds.js). */
+    if (!real && step('claude-long-folds')) await require('./lib/claude-long-folds').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The small orange figure on the top edge of an open Claude Code request card, as the Claude Code panel's new look
+       draws it: cell by cell in its colours, 20px in from the card's right edge with its foot on the card's top, the
+       card 35px under the row above; climbing after 4s for a command and .26s for a question, its hand waving; not drawn
+       in a high contrast theme, under a view of 600px or on a card that takes the room at the top; in a dark and a light
+       theme, on the stand-in claude program (lib/claude-perch.js). */
+    if (!real && step('claude-perch')) await require('./lib/claude-perch').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Claude Code's call boxes with the shell box's edge, 6px under their rows, an MCP call's result in the page's font
+       without OUT, Request in 12px, and rows too narrow for their words wrapping them, in a dark, a light and a high
+       contrast theme, on the stand-in claude program (lib/claude-call-box.js). */
+    if (!real && step('claude-call-box')) await require('./lib/claude-call-box').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code reply's Copy and Bookmark (24px, 16px icon, no gap, 5px left of the words, quiet ink), its time line
+       at the start of the words' line at 600 and 500 pixels, a heading-first reply's time in the strong ink and an image's
+       4px corner, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-tail.js). */
+    if (!real && step('claude-reply-tail')) await require('./lib/claude-reply-tail').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The keys and the folding of a Claude Code question's card, on the stand-in program (lib/claude-ask-keys-fold.js). */
+    if (!real && step('claude-ask-keys-fold')) await require('./lib/claude-ask-keys-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The room of a Claude Code question's card over the message box, its questions scrolling in their own box, on the
+       stand-in program (lib/claude-ask-room.js). */
+    if (!real && step('claude-ask-room')) await require('./lib/claude-ask-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The marks on a Claude Code call's row: a failed command's exit code pill, its last output line in the error ink and
+       its box's edge in high contrast, a wrapped command's arrows and a shell call's name before what it does, in a dark,
+       a light and a high contrast theme, on the stand-in claude program (lib/claude-call-marks.js). */
+    if (!real && step('claude-call-marks')) await require('./lib/claude-call-marks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Your message as the Claude Code panel's new look draws it: its box, a long one folded and opened, the code in it,
+       Fork or rewind on pointing at it and the pinned copy's room, in a dark and a light theme, on the stand-in claude
+       program (lib/claude-own-message.js). */
+    if (!real && step('claude-own-message')) await require('./lib/claude-own-message').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A new Claude Code conversation's context ring named 0% used, the box over it with only what is left and what a
+       click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
+       contrast theme, on the stand-in claude program (lib/claude-ring-empty.js). */
+    if (!real && step('claude-ring-empty')) await require('./lib/claude-ring-empty').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code reply's markdown as the Claude Code panel's new look draws it: its inks, headings, bold, the room
+       between its blocks, its lists, code in a line, links and code blocks with their copy button, in Dark Modern, Light
+       Modern and Default High Contrast, on the stand-in claude program (lib/claude-reply-prose.js). */
+    if (!real && step('claude-reply-prose')) await require('./lib/claude-reply-prose').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The / and @ lists' corners and shadow, the / list's inks, its lit row and where a row's words start, and the
+       words of an empty list of files, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-menu-look.js). */
+    if (!real && step('claude-menu-look')) await require('./lib/claude-menu-look').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The Context usage dialog sized as the Claude Code panel's new look sizes it, in a dark and a light theme, on the
+       stand-in claude program (lib/claude-usage-dialogs.js). */
+    if (!real && step('claude-usage-dialogs')) await require('./lib/claude-usage-dialogs').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A sent slash command's name in the Claude Code panel's command font, and /fork picked from the menu forking at
        once, in a dark and a light theme, on the stand-in claude program (lib/claude-sent-fork.js). */
     if (!real && step('claude-sent-fork')) await require('./lib/claude-sent-fork').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
