@@ -58,13 +58,15 @@ function readCard() {
   const log = document.getElementById('log');
   const bar = document.getElementById('bottom');
   const inFlow = (e) => { const c = getComputedStyle(e); return c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed'; };
-  const under = bar ? [...bar.children].filter(inFlow).reduce((a, e) => a + e.clientHeight, 0) + 26 : 0;
+  /* The blocks of the bar and the panel's button to the latest message, 28px high inside a 1px edge, which a zoomed-out
+     window draws on one screen pixel; the page at most its body's height when that is more, as the panel takes its root's. */
+  const under = bar ? [...bar.children].filter(inFlow).reduce((a, e) => a + e.clientHeight, 0) + 28 - 2 * (onePx > 1 ? onePx : 1) : 0;
   const k = getComputedStyle(card);
   const out = {
     label: text(card.querySelector('.perm-title .perm-label')),
     request: (card.querySelector('button[data-decision="allowOnce"]') || {}).dataset ? card.querySelector('button[data-decision="allowOnce"]').dataset.request : '',
     chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
-    view: Math.max(0, Math.min(log.clientHeight + 35, innerHeight) - under),
+    view: Math.max(0, Math.min(log.clientHeight + 35, Math.max(innerHeight, document.body.offsetHeight)) - under),
     viewSet: parseFloat(card.style.getPropertyValue('--view')),
     cardMax: parseFloat(k.maxHeight), cardOverflow: k.overflowY, card: rect(card),
     hc: document.body.classList.contains('vscode-high-contrast'), light: document.body.classList.contains('vscode-light'),
