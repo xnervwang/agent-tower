@@ -3416,6 +3416,14 @@
         e.stopPropagation();
         scroll.scrollLeft += e.key === 'ArrowLeft' ? -TABLE_STEP : TABLE_STEP;
       });
+      /* On a Codex page the table is measured again whenever its box or the table changes size, as Codex's panel
+         measures its tables: the fade then follows the page's width, and one put in the log after that frame is
+         measured once it has a size. */
+      if (AGENT === 'Codex' && typeof ResizeObserver === 'function') {
+        const watch = new ResizeObserver(fade);
+        watch.observe(scroll);
+        watch.observe(table);
+      }
     });
   }
   /* How far a press of Left or Right scrolls a table. */

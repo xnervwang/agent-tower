@@ -15,7 +15,9 @@
  *                      by "ext" and by its other name "general"; "No commands" when nothing matches, the menu still open;
  *                      "/in" with Init first and /settings after it, as Codex orders its commands by score;
  *                      "/stat" lights Status and Enter takes it: the Status dialog over the page, with no Session/Chat
- *                      row before the first message, closed by Esc, by its × and by a click beside it.
+ *                      row before the first message, closed by Esc, by its × and by a click beside it; Reasoning led by
+ *                      Codex's brain in the colour of the other rows' icons, and so is each effort of the list it opens,
+ *                      in the colour of its words.
  *   cx-composer-page   another new conversation: a 6000-character paste leaves the box empty for a card over it with
  *                      its first words and Show in text field in Codex's card look (52px high, Codex's pasted-text mark
  *                      in a 40px square, a shade lighter under the pointer, the × only under the pointer and letting
@@ -341,9 +343,54 @@ async function menu(t) {
     check(!!gone, `a click on its ${how} closes it`);
     check(!!gone && gone.focus === 'input', `after a click on its ${how} the message box has the focus`, gone);
   }
+  await reasoningIcons(t, chat);
   await sleep(200);
   await chat.fill('#input', '').catch(() => {});
   await leave(t, 1);
+}
+
+/* Reasoning's icon as Codex's slash menu draws it (media/codex-chrome.js BRAIN_MARK): the "/" menu's Reasoning row and
+   the rows of the list it opens, each with its leading icon (its class, markup, box, its drawing's box, colour and
+   opacity) and the colour it is set against: the icons of the menu's other rows, and a list row's words. */
+function readReasoning() {
+  const box = (n) => { const r = n.getBoundingClientRect(); return [Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]; };
+  const look = (n) => {
+    if (!n) return null;
+    const svg = n.querySelector('svg');
+    return { cls: n.className, svg: svg ? svg.outerHTML : '', box: box(n), drawn: svg ? box(svg) : null, color: getComputedStyle(n).color, opacity: getComputedStyle(n).opacity };
+  };
+  const menu = document.getElementById('menu');
+  const rows = menu && !menu.hidden ? [...menu.querySelectorAll('.menu-item.slash')] : [];
+  const row = rows.find((r) => /^Reasoning\b/.test((r.querySelector('.menu-name') || r).textContent.trim()));
+  const other = rows.find((r) => r !== row && r.classList.contains('page') && !r.classList.contains('active') && r.firstElementChild && r.firstElementChild.classList.contains('codicon'));
+  const pop = document.querySelector('.cx-pop.cx-reasoning');
+  return {
+    row: row ? { lit: row.classList.contains('active'), color: getComputedStyle(row).color, lead: look(row.firstElementChild), codicons: [...row.querySelectorAll('.codicon')].map((c) => c.className) } : null,
+    other: other ? { color: getComputedStyle(other.firstElementChild).color } : null,
+    list: pop ? [...pop.querySelectorAll('.cx-pop-item')].map((b) => ({ words: getComputedStyle(b.querySelector('.cx-pop-name')).color, lead: look(b.firstElementChild), codicons: b.querySelectorAll('.codicon').length })) : null,
+  };
+}
+/* "/" lists Reasoning (the stand-in's account takes an OpenAI sign-in) led by Codex's brain in the place and the colour
+   of the other rows' icons, the lit row's own colour once "/reasoning" lights it; Enter opens its list, each effort led
+   by the brain in the colour of its words. */
+async function reasoningIcons(t, chat) {
+  const { page, check, until } = t;
+  const brain = (l) => !!l && ICONS.against(l.svg, 'brain').same && l.box[0] === 16 && l.box[1] === 16 && !!l.drawn && l.drawn[0] === 16 && l.drawn[1] === 16 && l.opacity === '1';
+  await slash(t, chat, '');
+  const all = await until(() => chat.evaluate(readReasoning).then((r) => (r.row ? r : null)), 5000);
+  check(!!all && !all.row.lit && all.row.lead.cls === 'cx-slash-mark' && brain(all.row.lead) && all.row.codicons.every((c) => /\bcodicon-chevron-right\b/.test(c))
+    && !!all.other && all.row.lead.color === all.other.color,
+  'the "/" menu\'s Reasoning row is led by Codex\'s brain, 16px, in the colour of the other rows\' icons, and has no light bulb', all);
+  await slash(t, chat, 'reasoning');
+  const lit = await until(() => chat.evaluate(readReasoning).then((r) => (r.row && r.row.lit ? r : null)), 5000);
+  check(!!lit && lit.row.lead.cls === 'cx-slash-mark' && brain(lit.row.lead) && lit.row.lead.color === lit.row.color,
+    'lit by "/reasoning", its brain is in the lit row\'s own colour', lit);
+  await page.keyboard.press('Enter');
+  const list = await until(() => chat.evaluate(readReasoning).then((r) => (r.list && r.list.length ? r : null)), 5000);
+  check(!!list && list.list.length === 3 && list.list.every((x) => x.lead.cls === 'cx-pop-mark' && brain(x.lead) && x.lead.color === x.words && x.codicons === 0),
+    'Enter opens Reasoning\'s list, each effort led by Codex\'s brain, 16px, in the colour of its words, with no codicon', list);
+  await page.keyboard.press('Escape');
+  await until(() => chat.evaluate(() => !document.querySelector('.cx-pop.cx-reasoning')), 3000);
 }
 
 async function pageStep(t) {

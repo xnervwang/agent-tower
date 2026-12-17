@@ -103,10 +103,14 @@ function readRailCard() {
     const at = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
     /* Whether its middle is in the card's box: one scrolled out of the card's own view is the card's to show. */
     const inCard = (b.left + b.right) / 2 >= cb.left && (b.left + b.right) / 2 <= cb.right && (b.top + b.bottom) / 2 >= cb.top && (b.top + b.bottom) / 2 <= cb.bottom;
+    /* And in the log's view, for a card in the log: one the log has scrolled out of view, as a card taller than the log
+       in a short window has its title row, is the log's to show. */
+    const lv = card.parentElement && card.parentElement.id === 'log' ? box(card.parentElement) : { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
+    const inView = (b.left + b.right) / 2 >= lv.left && (b.left + b.right) / 2 <= lv.right && (b.top + b.bottom) / 2 >= lv.top && (b.top + b.bottom) / 2 <= lv.bottom;
     /* The middle of the part of it under the rail: whose a click there is. */
     const ov = meets(b, rb) ? document.elementFromPoint((Math.max(b.left, rb.left) + Math.min(b.right, rb.right)) / 2, (Math.max(b.top, rb.top) + Math.min(b.bottom, rb.bottom)) / 2) : null;
     return { what: named(e), text: (e.getAttribute('aria-label') || e.title || e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40), box: b,
-      underRail: meets(b, rb), inCard, own: !!at && (at === e || e.contains(at)), railTakes: !!at && !!rail && rail.contains(at), at: at ? named(at) : null,
+      underRail: meets(b, rb), inCard, inView, own: !!at && (at === e || e.contains(at)), railTakes: !!at && !!rail && rail.contains(at), at: at ? named(at) : null,
       coveredTo: ov ? (rail.contains(ov) ? `rail ${named(ov.closest('.rail-btn') || ov)}` : (ov === e || e.contains(ov) ? 'own' : named(ov))) : null };
   });
   const fold = card.querySelector('.perm-fold, .q-card-fold');
@@ -141,7 +145,7 @@ function readRailCard() {
     cls: card.className, by: card.classList.contains('cx-rail-by'), card: box(card), rail: rb, railOn, sb: log ? log.offsetWidth - log.clientWidth : null,
     dock: dock ? box(dock) : null, bottom: bottom ? box(bottom) : null, railButtons, railCovered: railButtons.filter((b) => !b.own),
     overlap: meets(box(card), rb), fold: fold && shownEl(fold) ? parts.find((p) => p.box.left === box(fold).left && p.box.top === box(fold).top) || null : null,
-    under: parts.filter((p) => p.underRail || (p.inCard && !p.own)), parts: parts.length,
+    under: parts.filter((p) => p.underRail || (p.inCard && p.inView && !p.own)), parts: parts.length,
     /* The card's buttons that run past the page's left or right side, cut off where the page ends. */
     past: parts.filter((p) => p.box.left < -0.5 || p.box.right > innerWidth + 0.5).map((p) => ({ what: p.what, text: p.text, box: p.box })),
   };
@@ -190,7 +194,8 @@ async function run(t) {
     console.log(`    measured ${at}: ${JSON.stringify(r)}`);
     if (!check(!!r && r.railOn, `${at}: the open request and the rail beside it show`, r)) return;
     check(!r.under.length, `${at}: no button of the card is under the rail, and the middle of each is the button's own`, { under: r.under, card: r.card, rail: r.rail, where: r.where });
-    if (r.fold) check(r.fold.own && !r.fold.underRail, `${at}: the point in the middle of the card's fold button is the fold button's`, r.fold);
+    /* A fold button the log has scrolled out of view (a card taller than the log in a short window) is the log's to show. */
+    if (r.fold && r.fold.inView) check(r.fold.own && !r.fold.underRail, `${at}: the point in the middle of the card's fold button is the fold button's`, r.fold);
     check(!r.overlap, `${at}: the rail is clear of the card, on the log's part of the page over it`, { card: r.card, rail: r.rail, where: r.where });
     check(!r.railCovered.length, `${at}: the point in the middle of each of the rail's buttons is the button's own, nothing of the page over it`, { covered: r.railCovered, card: r.card, rail: r.rail, where: r.where, bottom: r.bottom });
     if (r.where === 'dock') {
