@@ -107,12 +107,12 @@ async function run(t) {
     const seen = {};
     for (const px of WIDTHS) {
       if (px !== WIDTHS[0]) {
-        const w = await sizeTo(px);
-        check(Math.abs(w - px) <= 2, `the chat's page is about ${px} pixels wide`, w);
+        await sizeTo(px);
       }
       const v = await until(async () => { const x = await c.f.evaluate(readRows, STOP.mcp); return x && x.mcp && x.interrupted && Math.abs(x.width - px) <= 2 ? x : null; }, 10000, 200)
         || await c.f.evaluate(readRows, STOP.mcp);
       seen[px] = v;
+      if (px !== WIDTHS[0]) check(!!v && Math.abs(v.width - px) <= 2, `the chat's page is about ${px} pixels wide`, v && v.width);
       check(!!v && v.declined && v.request, `${px}px: the MCP row says Declined and has its Request`, v && v.mcp);
       check(!!v && Array.isArray(v.overlaps) && v.overlaps.length === 0, `${px}px: its Declined is drawn clear of its name's words`, v && { overlaps: v.overlaps, mcp: v.mcp });
       check(!!v && !!v.pattern && v.pattern.level <= LEVEL && v.pattern.after > 0 && v.pattern.after <= v.pattern.size,
