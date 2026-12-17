@@ -78,8 +78,7 @@
   const MAX_PICKED = 50;
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings' }, { id: 'shortcuts', label: 'Keyboard shortcuts' }]);
   const PLACEHOLDER = 'Do anything';
-  /* Codex's icon for the approval mode, which shows in place of its name when the toolbar has no room for text: a hand
-     for Ask for approval and the icon of its menu row for each other mode. */
+  /* Codex's icon for the approval mode, which shows in place of its name when the toolbar has no room for text. */
   const modeMark = (mode) => chromeOf().modeButtonMark(mode);
   /* These rules copy the approval menu's look from codex-chrome.css (.cx-pop.cx-modes). The sidebar's page draws the
      rest of its menus (chat/src/host/chat-sidebar.js). */
@@ -552,8 +551,7 @@
       (document.head || document.body).append(s);
     }
     /* rows: [{ id, label, description?, current?, mark?, tick?, warn?, disabled? }]; `mark` and `tick` are Codex's icon
-       and check, drawn in place of the text check, as in the approval menu. head: { text, learn } of the mode menu.
-       cls: the popup's class. */
+       and check, drawn in place of the text check, as in the approval menu. head: { text, learn } of the mode menu. */
     function openList(anchor, rows, onPick, { above = false, head = null, cls = '' } = {}) {
       const again = popFor === anchor;
       closePop(false);

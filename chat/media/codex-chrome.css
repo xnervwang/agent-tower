@@ -659,8 +659,7 @@ body.cx-chrome #tools > .goal-chip:is(:hover, :has(> .goal-off:focus-visible)) {
 body.cx-chrome #tools #planToggle > .codicon, body.cx-chrome #tools #ideCtx > .codicon {
   flex: none;
 }
-/* The button's icon and the round × share one 16px cell (codex-chrome.js swapMark). On hover or keyboard focus the ×
-   replaces the icon. */
+/* On hover or keyboard focus the round × replaces the button's icon. */
 body.cx-chrome #tools .cx-swap {
   flex: none;
   display: inline-grid;

@@ -1143,8 +1143,8 @@
       /* A command automatic review declined is one row of its own words (autoDeclined). */
       const auto = shell && declinedCommand(item) ? autoDeclined(item, entriesNow().map((e) => e && e.item)) : null;
       if (shell && entry.inPre) {
-        /* One the user declined (`outcome`) is named as any other command, as the Claude Code panel names a call it
-           marks Declined. */
+        /* A command the user declined (`outcome`) gets the same name as any other command; the Claude Code panel does
+           the same for calls it marks Declined. */
         const line = declinedCommand(item) && item.outcome !== 'declined' ? rawCommand(inputOf(item.input)) : shellCommand(item.input);
         entry.inputRaw = item.input;
         entry.inputText = line;

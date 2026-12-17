@@ -606,7 +606,6 @@
   /* Codex's medium checkmark, which its slash menu uses for the selected row of a submenu; here it marks the effort in
      use in Reasoning's list, at full strength. The approval menu and Work in use the large one, dimmed (TICK_MARK). */
   const REASONING_TICK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5625 4.0375c0.1625-0.2375 0.4875-0.3125 0.725-0.1375 0.25 0.1625 0.3 0.4875 0.1375 0.725l-4.8875 7.1875c-0.2375 0.35-0.7375 0.4-1.0375 0.1l-2.875-2.875c-0.2-0.2125-0.2-0.5375 0-0.75 0.2125-0.2 0.5375-0.2 0.75 0l2.55 2.5625 4.6375-6.8125z" fill="currentColor"/></svg>';
-  /* Codex's laptop for Work in's Local row. */
   const LOCAL_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.6625 2.475c1.025 0 1.8625 0.8375 1.8625 1.8625v5.8125c0.5 0.0375 0.85 0.4625 0.85 0.9375v0.85c0 0.9625-0.75 1.8-1.7375 1.8h-11.2875c-0.9875 0-1.7375-0.8375-1.7375-1.8v-0.85c0-0.475 0.3625-0.9125 0.8625-0.9375v-5.8125c0-1.025 0.8375-1.8625 1.8625-1.8625h9.325zM1.6625 11.9375c0 0.4375 0.3375 0.75 0.6875 0.75h11.2875c0.3625 0 0.6875-0.3125 0.6875-0.75v-0.75h-12.6625v0.75zM3.3375 3.525c-0.45 0-0.8125 0.3625-0.8125 0.8125v5.8h10.95v-5.8c0-0.45-0.3625-0.8125-0.8125-0.8125h-9.325z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/></svg>';
   /* Codex's brain, the icon of Reasoning in the slash menu and of each row in Reasoning's list, in the row's text
      colour (codex-chrome.css .cx-pop.cx-reasoning .cx-pop-mark, .cx-slash-mark). */
@@ -659,10 +658,9 @@
   }
   /*
    * Lays out the row under a message box wider than the narrow one, as the official panel fits its controls into
-   * Codex's composer footer. A row that fits on one line stays as it is, with the agent map's pill in it. Otherwise the
-   * information, Focus view and sound buttons, the context ring and the pill move to a line of their own under it
-   * (codex-chrome.css data-cx-line). `fits(line, off)` lays the row out with the labels in `off` hidden and says
-   * whether the row fits.
+   * Codex's composer footer. A row that does not fit on one line moves the information, Focus view and sound buttons,
+   * the context ring and the pill to a line of their own under it (codex-chrome.css data-cx-line). `fits(line, off)`
+   * lays the row out with the labels in `off` hidden and says whether the row fits.
    */
   function rowLayout(fits, shown = () => true) {
     if (fits(false, [])) return { line: false, off: [] };
@@ -2348,8 +2346,7 @@
       modeBtn.classList.toggle('warn', !!now && now.value === 'full-access');
     }
     /* Like Codex, the page asks before switching to Full access. It asks the host to set the mode from a page that
-       draws the dialog (`inPage`); the host replies with the dialog's texts ('cxChromeFullAccess', askFullAccess), and
-       the button keeps showing the current mode until Confirm. */
+       draws the dialog (`inPage`), and the button keeps showing the current mode until Confirm. */
     function asksFirst(value) {
       if (value !== 'full-access') return false;
       api.postMessage({ type: 'setOption', id: 'mode', value, inPage: true });
@@ -2858,7 +2855,6 @@
       if (it.page && Object.prototype.hasOwnProperty.call(SLASH_WORDS, it.name) && d) d.textContent = SLASH_WORDS[it.name];
       if (it.page && it.name === 'plan' && d) d.textContent = planSlashWords(!!planBtn && planBtn.classList.contains('on'));
       if (it.page && it.name === 'reasoning' && d) d.textContent = effortName(effortOption().value || deps.effort() || '');
-      /* Codex's brain replaces the codicon before Reasoning's row (codex-chrome.css .cx-slash-mark). */
       const lead = it.page && it.name === 'reasoning' ? row.querySelector('.codicon') : null;
       if (lead && row.firstElementChild === lead) { row.insertBefore(markOf(BRAIN_MARK, 'cx-slash-mark'), lead); lead.remove(); }
       if (it.page && it.name === 'model' && officialModel() && d) d.textContent = '';
