@@ -1352,12 +1352,14 @@
       previewBox.hidden = false;
       previewBox.cxFor = node;
       if (typeof node.getBoundingClientRect !== 'function' || !previewBox.style) return;
-      /* A change card's box reaches past its row (codex-timeline.css): the preview is 64px narrower than the box. */
+      /* A change card's box reaches past its row (codex-timeline.css): the preview is 64px narrower than the box, over
+         the row as before. */
       const box = typeof node.querySelector === 'function' ? node.querySelector('.changes-box') : null;
-      const at = (box && typeof box.getBoundingClientRect === 'function' ? box : node).getBoundingClientRect();
-      const width = Math.max(200, at.width - 64);
+      const at = node.getBoundingClientRect();
+      const wide = box && typeof box.getBoundingClientRect === 'function' ? box.getBoundingClientRect() : at;
+      const width = Math.max(200, wide.width - 64);
       previewBox.style.width = `${width}px`;
-      previewBox.style.left = `${Math.max(6, at.left + (at.width - width) / 2)}px`;
+      previewBox.style.left = `${Math.max(6, wide.left + (wide.width - width) / 2)}px`;
       const h = previewBox.offsetHeight || 0;
       previewBox.style.top = `${at.top - h >= 6 ? at.top - h : at.bottom}px`;
     }

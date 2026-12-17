@@ -123,8 +123,8 @@ test('a change\'s preview colours its code and its lines\' numbers, and heads it
   has('.cx-diff-preview .cx-diff-name', 'color', 'var(--vscode-foreground)');
   has('.cx-diff-preview .cx-diff-counts', 'margin-left', 'auto');
   has('.cx-diff-preview .cx-diff-copy', 'display', 'none');
-  assert.match(TLJS, /const box = typeof node\.querySelector === 'function' \? node\.querySelector\('\.changes-box'\) : null;\n\s+const at = \(box && typeof box\.getBoundingClientRect === 'function' \? box : node\)\.getBoundingClientRect\(\);/,
-    'the preview is 64px narrower than the card\'s box, which reaches past its row');
+  assert.match(TLJS, /const box = typeof node\.querySelector === 'function' \? node\.querySelector\('\.changes-box'\) : null;\n\s+const at = node\.getBoundingClientRect\(\);\n\s+const wide = box && typeof box\.getBoundingClientRect === 'function' \? box\.getBoundingClientRect\(\) : at;\n\s+const width = Math\.max\(200, wide\.width - 64\);/,
+    'the preview is 64px narrower than the card\'s box, which reaches past its row, and stands over the row as before');
 });
 
 test('a review\'s Worked line stands 30px further under its prompt', () => {
