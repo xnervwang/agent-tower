@@ -35,7 +35,7 @@ test('Open Codex Sidebar, Add to Conversation, Add to Codex Chat and Add File to
 });
 
 test('a Codex conversation\'s rename box asks for a new title for this Codex conversation', () => {
-  assert.match(INDEX, /const prompt = backend\.engineOf\(id\) === 'codex' \? 'A new title for this Codex conversation' : 'New title for the conversation';\n\s*const title = await vscode\.window\.showInputBox\(\{ prompt, value: /);
+  assert.match(INDEX, /const prompt = backend\.engineOf\(id\) === 'codex' \? 'A new title for this Codex conversation' : 'New title for the conversation';\n\s*const title = typeof given === 'string' && plainTitle\(given\)\.trim\(\) \? given\n\s*: await vscode\.window\.showInputBox\(\{ prompt, value: /);
 });
 
 test('the reply images setting is kept for the whole machine, as Codex Plus keeps it', () => {

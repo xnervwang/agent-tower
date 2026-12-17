@@ -183,6 +183,11 @@ body.vscode-light {
 }
 /* High contrast themes draw every edge with their contrast border and fill nothing, and their quiet ink is the
    theme's colour for descriptions. */
+/* On a Claude Code page the raised surface in a light theme is white 40% into the editor's ground, in the side bar too,
+   as the panel's is; the line over the message box takes it, so the two stay one colour. */
+body.vscode-light[data-agent="Claude Code"]:not(.vscode-high-contrast) {
+  --at-raised: color-mix(in srgb, white 40%, var(--vscode-editor-background, var(--at-bg)));
+}
 body.vscode-high-contrast {
   --at-hairline: var(--vscode-contrastBorder);
   --at-hairline-strong: var(--vscode-contrastBorder);
@@ -648,6 +653,22 @@ body.vscode-light .msg.user, body.vscode-light #pinned {
 body.vscode-high-contrast .msg.user, body.vscode-high-contrast #pinned {
   --own-bg: var(--page-bg);
 }
+/* On a Claude Code or OpenCode page your messages lie on the fill the Claude Code panel's new look gives them, the
+   panel's text colour a tenth of the way into the page (7% in a light theme, none in a high contrast one), with Claude
+   Code Plus's blue 18% over it (12% in a light theme, none in a high contrast one). */
+body:where(:not([data-agent="Codex"])) .msg.user, body:where(:not([data-agent="Codex"])) #pinned {
+  --own-fill: color-mix(in srgb, oklab(from var(--vscode-foreground) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 10%, var(--page-bg));
+  --own-bg: color-mix(in srgb, var(--own) 18%, var(--own-fill));
+}
+body.vscode-light:where(:not([data-agent="Codex"])) .msg.user, body.vscode-light:where(:not([data-agent="Codex"])) #pinned {
+  --own-fill: color-mix(in srgb, oklab(from var(--vscode-foreground) min(l, max(0.5, (l - 0.73) * 1000)) a b) 7%, var(--page-bg));
+  --own-bg: color-mix(in srgb, var(--own) 12%, var(--own-fill));
+}
+body.vscode-high-contrast:where(:not([data-agent="Codex"])) .msg.user, body.vscode-high-contrast:where(:not([data-agent="Codex"])) #pinned,
+body.vscode-high-contrast-light:where(:not([data-agent="Codex"])) .msg.user, body.vscode-high-contrast-light:where(:not([data-agent="Codex"])) #pinned {
+  --own-fill: var(--page-bg);
+  --own-bg: var(--page-bg);
+}
 .msg.user .user-box {
   display: flow-root;
   padding: 4px 6px 4px 8px;
@@ -728,6 +749,33 @@ body:not([data-agent="Codex"]) .msg.user:not(.peer) .bubble, body:not([data-agen
    and the second line of a message then sits beside the time instead of under it. */
 .msg.user .meta .time {
   line-height: 1;
+}
+/* On a Claude Code or OpenCode page your message's first line is as tall as Claude Code Plus makes it, where the time is
+   a box of the time's type on the words' baseline, a little taller than the other lines: a box of no width in that
+   type, at the start of the time and of the words, makes both of their lines so and keeps them on one baseline.
+   Without the times there is none. */
+body:not([data-agent="Codex"]):not([data-off~="timestamps"]) #log .msg.user :is(.meta, .bubble)::before {
+  content: "\200b";
+  display: inline-block;
+  width: 0;
+  font-family: var(--mono);
+  font-size: var(--at-stamp-size);
+  line-height: 1.5;
+  vertical-align: baseline;
+}
+/* A folded message on a Claude Code or OpenCode page fades out over its last 1.2em, and Show more is under it at its
+   right, 24px high or the chat's line and 3px, a pixel over the words and 3px out at the right and the bottom, as the
+   Claude Code panel's new look draws its fold. */
+body:not([data-agent="Codex"]) .msg.user .fold-clip.folded {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
+}
+body:not([data-agent="Codex"]) .msg.user .fold-more {
+  position: static;
+  box-sizing: border-box;
+  min-height: max(24px, calc(var(--vscode-chat-font-size, 13px) * 1.5 + 3px));
+  margin: -1px -3px -3px auto;
+  padding: 0 4px 0 7px;
 }
 
 /* A message a supervisor passed on for you is yours, drawn as your own are, with small grey words under it naming the
@@ -975,13 +1023,19 @@ body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
   background: var(--done-dot, var(--ok));
 }
 /* On a Claude Code page that green is Claude's, as the Claude Code panel's new look draws the dot of a call that went
-   well (--cc-success-mark, claude-look.css). Only the colour is set here, so the rules that draw such a row's dot
-   otherwise (a background command's ring, its outcome) keep their place. */
+   well (--cc-success-mark, claude-look.css), and the red of a call that went wrong is its error mark (--cc-error-mark).
+   Only the colours are set here, so the rules that draw such a row's dot otherwise (a background command's ring, its
+   outcome, the ring of a call declined or stopped) keep their place. */
 body[data-agent="Claude Code"] .tl::before {
   --done-dot: var(--cc-success-mark);
+  --fail-dot: var(--cc-error-mark);
+}
+/* In a light high contrast theme that red is the error text's colour, as the panel's error mark is there. */
+body.vscode-high-contrast-light[data-agent="Claude Code"] .tl::before {
+  --fail-dot: var(--cc-error-text);
 }
 .tl.state-error::before, .tl.decision-deny::before, .tl.decision-dismissed::before {
-  background: var(--fail);
+  background: var(--fail-dot, var(--fail));
 }
 .tl.state-running::before {
   background: var(--vscode-progressBar-background);
@@ -1019,7 +1073,7 @@ body.vscode-high-contrast #log .tool.tl.bg-runs::before {
    Claude Code panel's new look does: a failed one has the red dot of a failed call, a stopped one a grey hollow ring,
    as the row of a turn you stopped; one that completed keeps the row's own dot. */
 body #log .tool.tl.state-done.bg-failed:not(.bg-runs)::before {
-  background: var(--fail);
+  background: var(--fail-dot, var(--fail));
 }
 body #log .tool.tl.state-done.bg-stopped:not(.bg-runs)::before {
   box-sizing: border-box;
@@ -2429,11 +2483,12 @@ body .question.cc-ask.cc-tabs.docked {
     padding-right: 12px;
   }
 }
-/* The main button is 28px high, its words in a medium weight: the panel's has 5px above and below a line 5px taller
-   than its words, its 1px edge drawn inside those 5px; here that edge is the button's border, so 4px are left. */
+/* The main button is 28px high, its words in a medium weight: 5px above and below a line 5px taller than its words,
+   with no border, as the panel's new look draws it; its 1px edge is a ring inside it (claude-look.css). */
 .question.cc-ask.cc-tabs .perm-actions button.q-submit {
-  padding-top: 4px;
-  padding-bottom: 4px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  border-width: 0;
   border-radius: 6px;
   line-height: calc(1em + 5px);
   font-weight: 500;
@@ -4771,6 +4826,12 @@ body:not([data-agent="Codex"]) #composer:has(#mode option[value="plan"]:checked)
 body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="bypassPermissions"], option[value="build:bypass"]):checked) {
   --box-mode: oklch(from var(--box-error) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)));
 }
+/* On a Claude Code page a button in the box with the keyboard focus takes the box's edge back to its edge at rest, as
+   the panel's new look does; the line over the box follows (claude-trust-line.css). */
+body[data-agent="Claude Code"] #composer:focus-within:has(button:focus-visible) {
+  border-color: var(--box-at-rest, var(--at-hairline-strong));
+  outline-color: var(--box-at-rest, var(--at-hairline-strong));
+}
 /* The panel's error mark, from the theme's error colour: held to a lightness between .65 and .68 and a chroma of at least
    .19 in a dark theme, at most .55 light in a light one; in a high contrast theme between .7 and .78 (the dark one) or
    at most .47 (the light one). A grey or faint error colour first becomes a red. */
@@ -4780,6 +4841,11 @@ body.vscode-dark #composer {
 body.vscode-light #composer {
   --box-raised: color-mix(in srgb, white 40%, var(--page-bg));
   --box-error: oklab(from oklch(from var(--vscode-errorForeground) max(l, .5 * round(up, .07 - c, 1)) max(c, .17 * round(up, .07 - c, 1)) calc(h + (25 - h) * round(up, .07 - c, 1))) min(l, .55) a b / 1);
+}
+/* On a Claude Code page in a light theme the box's raised surface is white 40% into the editor's ground in the side bar
+   too, as the panel's is. */
+body.vscode-light[data-agent="Claude Code"]:not(.vscode-high-contrast) #composer {
+  --box-raised: color-mix(in srgb, white 40%, var(--vscode-editor-background, var(--page-bg)));
 }
 body.vscode-high-contrast #composer {
   --box-raised: var(--page-bg);
@@ -7910,6 +7976,11 @@ body:not([data-agent="Codex"]) .code > .copy:not(.copied):hover {
 body.vscode-high-contrast:not([data-agent="Codex"]) .code > .copy:hover {
   border-color: var(--at-accent);
 }
+/* Its icon is the panel's 16px one, over the button's padding as the panel's is drawn at that size (chat.js
+   copySquares). */
+body:not([data-agent="Codex"]) .code > .copy > .copy-squares {
+  flex: none;
+}
 .code .code-lang {
   position: absolute;
   top: 8px;
@@ -8359,6 +8430,11 @@ body .msg.user .user-box {
 .msg.user .user-box {
   border-radius: var(--at-radius);
   padding: 6px 12px 6px 10px;
+}
+/* On a Claude Code or OpenCode page, the room the panel's new look leaves around your message's words, 7px over and
+   under them and 11px after them, and the 8px Claude Code Plus leaves after its bar. */
+body:where(:not([data-agent="Codex"])) .msg.user .user-box {
+  padding: 7px 11px 7px 8px;
 }
 body[data-off~="userMessageEdge"] .msg.user,
 body[data-off~="userMessageEdge"] #pinned {
@@ -9581,6 +9657,17 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
   }
   body[data-agent] #tools[data-lowered~="word"] #addSelection .sel-word {
     display: none;
+  }
+  /* On a Claude Code or OpenCode page the lines have no room between them at the chat's usual type size, the room
+     growing by two thirds of what the pills' height grows over 20px, and the break before the buttons' line is 4px
+     tall, as the Claude Code panel's new look draws its footer at fit stage 2. */
+  body[data-agent]:not([data-agent="Codex"]) #tools {
+    --tools-row-gap: calc((clamp(20px, var(--vscode-chat-font-size, 13px) * 1.5, 26px) - 20px) * 2 / 3);
+    row-gap: var(--tools-row-gap);
+  }
+  body[data-agent]:not([data-agent="Codex"]) #tools::before {
+    height: 4px;
+    margin-bottom: calc(-1 * var(--tools-row-gap));
   }
 }
 @container tools (max-width: 290px) {

@@ -1151,6 +1151,10 @@ function createConversation(opts) {
       const where = typeof opts.turnCwd === 'function' ? String((await opts.turnCwd(String(thread.cwd || ''))) || '') : '';
       if (where) { thread.cwd = where; params.cwd = where; }
       const s = await live();
+      /* Let go of while the message was on its way: what let it go has run its course by the next turn of the event
+         loop, the engine's closing among it as the conversation host stops (opts.engineClosed), as for a message
+         steered into a running turn (send). */
+      if (disposed && !engineClosed()) await new Promise((r) => setImmediate(r));
       /* The engine closed while the message was on its way: it is stopping this app-server, and the message does not
          go to it. */
       if (engineClosed()) throw new Error(ENGINE_CLOSED);

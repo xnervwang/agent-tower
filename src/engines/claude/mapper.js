@@ -832,6 +832,8 @@ const domainsOf = (v) => [v].flat().filter((d) => typeof d === 'string' && d.tri
  *   url              the address WebFetch asks to fetch, which a page shows and does not open
  *   query, allowedDomains, blockedDomains   what WebSearch asks to search for, and on which sites only or not
  *   host             the host SandboxNetworkAccess asks to connect to
+ *   description      what a Bash or PowerShell call says its command does (its input's description), which the panel
+ *                    shows under the command
  * `detail` is then that address, query or host rather than the call's whole input, and no input at all ({}) is no
  * detail.
  */
@@ -850,6 +852,9 @@ function requestOf(req) {
   }
   if (tool === 'Bash' || tool === 'PowerShell') {
     const out = { kind: 'command', tool, summary: String(input.description || summary), command: String(input.command || ''), detail: req.decision_reason || undefined };
+    /* What the call says its command does, which Claude Code's panel shows under the command from the request itself,
+       also for a request that comes before the call's own row (or with none at all). */
+    if (typeof input.description === 'string' && input.description.trim()) out.description = input.description.trim();
     /* A command the model asks to run outside the sandbox, which Claude Code's panel asks about in words of its own,
        unless the session runs no command in the sandbox (no_sandbox). */
     if (input.dangerouslyDisableSandbox === true && req.no_sandbox !== true) Object.assign(out, { outsideSandbox: true, question: 'Run outside sandbox?' });
@@ -1591,9 +1596,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
 }
 
 /* The program's commands: each one's name and description, and the other names it takes (`aliases`, as /usage takes
-   cost) when the program gives them, which Claude Code's panel matches what is typed after "/" against too. */
+   cost) when the program gives them, which Claude Code's panel matches what is typed after "/" against too. A built-in
+   command whose name starts with "__" is the program's own and is left out, as Claude Code's panel lists none of them. */
 function commandsOf(list) {
   return (Array.isArray(list) ? list : []).filter((c) => c && typeof c.name === 'string' && c.name)
+    .filter((c) => !(c.builtin === true && c.name.startsWith('__')))
     .map((c) => {
       const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && a) : [];
       return { name: c.name, description: String(c.description || ''), ...(aliases.length ? { aliases } : {}) };

@@ -27,9 +27,16 @@ const { EDIT } = require('../helper/stand-in-turns/claude-command-edit');
 const SP = require('./screen-px');
 /* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
 let PX = 1;
-/* The keys that put the caret at the end of the text being edited: Ctrl+End, or Cmd+Down on macOS, where Ctrl+End only
-   scrolls. */
-const TO_END = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End';
+/* The keys the step presses on `platform` (a process.platform value): to put the caret at the end of the text being
+   edited, Ctrl+End, or Cmd+Down on macOS, where Ctrl+End only scrolls; to select all of the box's text, Ctrl+A, or Cmd+A
+   on macOS, where Ctrl+A moves the caret to the start of the line. */
+function keysOf(platform) {
+  const mac = platform === 'darwin';
+  return Object.freeze({ toEnd: mac ? 'Meta+ArrowDown' : 'Control+End', selectAll: mac ? 'Meta+a' : 'Control+a' });
+}
+const KEYS = keysOf(process.platform);
+const TO_END = KEYS.toEnd;
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const WIDTH = 393;
@@ -156,7 +163,7 @@ async function run(t) {
     const hovered = await f.evaluate(readEdit);
     check(sameColour(hovered.look.border, hovered.tokens.hairline), `under the pointer the box's edge is the strong hairline (${hovered.tokens.hairline.join(',')})`, { border: hovered.look.border, hairline: hovered.tokens.hairline });
     await box.click({ position: { x: 300, y: 12 } });
-    await page.mouse.move(2, 2);
+    await pointerAway(page, f, until);
     const focused = await until(async () => { const x = await f.evaluate(readEdit); return x && x.focused ? x : null; }, 5000, 100);
     check(!!focused && sameColour(focused.look.border, focused.tokens.accent) && sameColour(focused.look.outlineColour, focused.tokens.accent) && ringed(focused.look.outline, 1, 1)
       && focused.answers[2].esc === '"Tab to leave the command"',
@@ -191,7 +198,7 @@ async function run(t) {
       await theme(idOf);
       await themed(f, kind);
       await box.click({ position: { x: 40, y: 12 } });
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       const y = await until(async () => { const z = await f.evaluate(readEdit); return z && z.focused && z.hc === (kind === 'vscode-high-contrast') ? z : null; }, 5000, 100);
       check(!!y && sameColour(y.look.border, y.tokens.accent) && sameColour(y.look.outlineColour, y.tokens.accent) && ringed(y.look.outline, y.hc ? 2 : 1, 1),
         `${name}: the box with the focus is ringed in the theme's accent (${y ? y.tokens.accent.join(',') : ''}), ${y && y.hc ? '2px' : '1px'} inside its edge`, y && { look: y.look, accent: y.tokens.accent });
@@ -235,9 +242,9 @@ async function run(t) {
         && sameColour(hidden.note.colour, hidden.tokens.read) && hidden.described[0] === hidden.note.text,
         'a line under the box says why it cannot be changed, in the read ink, and describes the box first', { note: hidden.note, described: hidden.described });
       await box.focus();
-      await page.keyboard.press('Control+a');
+      await page.keyboard.press(KEYS.selectAll);
       const all = await f.evaluate(() => getSelection().toString());
-      check(all === "echo 'ab«U+202E»cd' > bidi.txt", 'Ctrl+A in the box selects its text', all);
+      check(all === "echo 'ab«U+202E»cd' > bidi.txt", `${KEYS.selectAll} in the box selects its text`, all);
       await shot('claude-command-edit-04-hidden', { features: ['claude-command-edit'], part: EDITOR,
         expect: 'The card "Allow this bash command?" with the command "echo \'ab«U+202E»cd\' > bidi.txt" in its box, its text selected, the box ringed in blue. Right under the box the sentence "This command has hidden characters, so it can’t be edited here. To change it, tell Claude what to do instead." in the card\'s text colour, then "Write a line to a file and print it" in grey, then the answers. In the box the command reads left to right as written, no letters reversed, and there is no caret in it.' });
       await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').click();
@@ -252,4 +259,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readEdit, readRow };
+module.exports = { run, readEdit, readRow, keysOf };

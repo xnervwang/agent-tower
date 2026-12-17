@@ -13,6 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { pointerAway } = require('./pointer-away');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -117,7 +118,7 @@ async function run(t) {
     const loaded = await until(async () => { await f.evaluate(toTop); const v = await read(); return same(v.rows, all) ? v : null; }, 30000, 500) || await read();
     check(same(loaded.rows, all), `scrolled to its top, the ${BEFORE} turns before the compaction come in above its line, in order`, loaded);
     await f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = 0; });
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('claude-older-pages-01', { features: ['claude-older-pages'], part: EDITOR,
       expect: 'A Claude Code conversation scrolled to the top of its log: the messages "Question 1", "Question 2" and "Question 3", each followed by a reply that begins "Answer <n>." with three short lines, then near the message box a line across the log, "Compacted · manual · from 150k tokens". Not: "Question 4" above that line, a question shown twice, or a message saying older messages could not be read.' });
   } finally {
