@@ -2,10 +2,10 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A long command on a Claude Code or OpenCode request card, held as the Claude Code panel's new look holds one
+/* A long command on a request card, held as the Claude Code panel's new look holds one
    (claude-command-cap.js gives the card its view and the takes, the box data-full, and fills the row). After
-   claude-look.css, whose rules for the card and the command's box these add to. A Codex page's card has the same room
-   and its command's box the same heights; it keeps its own scrollbar and row under the command. */
+   claude-look.css, whose rules for the card and the command's box these add to. A Codex page's card has the same room,
+   its command's box the same heights, scrollbar and row under the command. */
 
 /* A card is at most its room, whatever it asks: 70% of its view, or 36 of the chat's lines when that is more, up to the
    view less 118px (claude-box-cap.js gives a card without a command its view). The panel counts that room inside the
@@ -53,20 +53,20 @@ body[data-agent] .permission:not(.settled)[data-command-takes~="whole"] > .perm-
   flex: none;
   max-height: none;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono::-webkit-scrollbar {
+body[data-agent] .permission:not(.settled) > .perm-what.mono::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono::-webkit-scrollbar-track {
+body[data-agent] .permission:not(.settled) > .perm-what.mono::-webkit-scrollbar-track {
   margin: 4px;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono::-webkit-scrollbar-thumb {
+body[data-agent] .permission:not(.settled) > .perm-what.mono::-webkit-scrollbar-thumb {
   min-height: 24px;
   border: 2px solid transparent;
   border-radius: 4px;
   background-clip: padding-box;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono:has(+ .cmd-row:not([hidden])) {
+body[data-agent] .permission:not(.settled) > .perm-what.mono:has(+ .cmd-row:not([hidden])) {
   margin-bottom: -1px;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
@@ -76,7 +76,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono:has(+
    edge's colour at its sides and foot with corners of 8px there, 6px over what follows. Its button and "End of command"
    share a line at their last baselines, the end of the command under both. While lines are below, the line over the
    row fades into it; a line cut at the box's top fades out there too. */
-body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cmd-row {
+body[data-agent] .permission:not(.settled):not(.folded) > .cmd-row {
   position: relative;
   display: grid;
   grid-template-columns: fit-content(100%) minmax(0, 1fr);
@@ -90,7 +90,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .cmd-row
   font-size: calc(var(--vscode-chat-font-size, 13px) * 1.1);
   line-height: 1.5;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row[data-below]::before {
+body[data-agent] .permission:not(.settled) > .cmd-row[data-below]::before {
   content: "";
   position: absolute;
   inset: auto 0 calc(100% + 1px);
@@ -99,7 +99,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row[data-below]:
   mask-image: linear-gradient(transparent, #000);
   pointer-events: none;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row > .cmd-top-fade {
+body[data-agent] .permission:not(.settled) > .cmd-row > .cmd-top-fade {
   --height: 1.2em;
   position: absolute;
   inset: auto 0 calc(100% + var(--in-view) - 1px - var(--height));
@@ -113,7 +113,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row > .cmd-top-f
    after its "$ "; its arrow 12px in the quiet ink; its hover fill on a pointer over a larger area than it; a ↳ before it
    while the line the row cuts goes on, the hooked arrow of the box's wrapped lines (--cc-goes-on-sign, from
    command-lines.css). With nothing to scroll to, it is quiet and cannot be pressed. */
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-more {
+body[data-agent] .permission:not(.settled) .cmd-more {
   position: relative;
   margin: 2px 2px 2px calc(2px + 1.4em);
   padding: 1px 6px;
@@ -127,32 +127,32 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-more {
   line-height: normal;
   cursor: pointer;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-more::after {
+body[data-agent] .permission:not(.settled) .cmd-more::after {
   content: "";
   position: absolute;
   inset: -7px -2px -2px;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-more:hover {
+body[data-agent] .permission:not(.settled) .cmd-more:hover {
   background: var(--at-fill-hover);
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-more:focus-visible {
+body[data-agent] .permission:not(.settled) .cmd-more:focus-visible {
   outline-offset: -2px;
   margin-block: 1px;
   padding-block: 2px;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-more[aria-disabled] {
+body[data-agent] .permission:not(.settled) .cmd-more[aria-disabled] {
   color: var(--cc-quiet);
   font-weight: 400;
   pointer-events: none;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-more > .cmd-more-arrow.codicon {
+body[data-agent] .permission:not(.settled) .cmd-more > .cmd-more-arrow.codicon {
   margin: 0 -1px 0 3px;
   color: var(--cc-quiet);
   font-size: 12px;
   vertical-align: round(var(--vscode-chat-font-size, 13px) * .85 * .3 - 6px, 1px);
   translate: 0 -1px;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row[data-goes-on] > .cmd-more::before {
+body[data-agent] .permission:not(.settled) > .cmd-row[data-goes-on] > .cmd-more::before {
   content: "";
   position: absolute;
   inset: 0 100% 0 auto;
@@ -164,7 +164,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row[data-goes-on
 }
 /* "End of command" in the meta size and the quiet ink, at the row's right 10px in, cut short with "…" when the row is
    narrow; a strut at 1.1 of the chat's size gives its line the height the button's line has. */
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end-label {
+body[data-agent] .permission:not(.settled) .cmd-end-label {
   overflow: hidden;
   margin-right: 10px;
   color: var(--cc-quiet);
@@ -173,7 +173,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end-label {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end-label::before {
+body[data-agent] .permission:not(.settled) .cmd-end-label::before {
   content: "";
   font-size: calc(var(--vscode-chat-font-size, 13px) * 1.1);
 }
@@ -181,7 +181,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end-label::before 
    2ch in, with a ↳ before each line it wraps to, the one the box's wrapped lines have; a hyphenated word of up to 18
    characters kept on one line. Between a last line and the last comment, how many lines are left out, in the meta size
    and the quiet ink. */
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end {
+body[data-agent] .permission:not(.settled) .cmd-end {
   --whole: 4.5em;
   grid-column: 1 / -1;
   display: flex;
@@ -196,14 +196,14 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end {
   line-height: 1.5;
   mask-image: linear-gradient(to top, #000 var(--whole), transparent calc(var(--whole) + 1em));
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end:has(+ .cmd-end) {
+body[data-agent] .permission:not(.settled) .cmd-end:has(+ .cmd-end) {
   margin-bottom: 0;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end > span {
+body[data-agent] .permission:not(.settled) .cmd-end > span {
   position: relative;
   padding-left: 2ch;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end > span::after {
+body[data-agent] .permission:not(.settled) .cmd-end > span::after {
   content: "";
   position: absolute;
   inset: 1lh auto 0 -.25ch;
@@ -214,16 +214,16 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end > span::after 
 }
 /* With forced colours, both ↳ in the text's colour, as the box's wrapped lines have it. */
 @media (forced-colors: active) {
-  body:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row[data-goes-on] > .cmd-more::before,
-  body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end > span::after {
+  body[data-agent] .permission:not(.settled) > .cmd-row[data-goes-on] > .cmd-more::before,
+  body[data-agent] .permission:not(.settled) .cmd-end > span::after {
     forced-color-adjust: none;
     background: CanvasText;
   }
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end .cmd-word {
+body[data-agent] .permission:not(.settled) .cmd-end .cmd-word {
   white-space: pre;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end > .cmd-end-count {
+body[data-agent] .permission:not(.settled) .cmd-end > .cmd-end-count {
   color: var(--cc-quiet);
   font-family: var(--vscode-chat-font-family, inherit);
   font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
@@ -231,17 +231,17 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .cmd-end > .cmd-end-cou
 
 /* A high contrast theme draws the row's top edge with its contrast border and no fades, and underlines the button,
    with a dashed outline under the pointer. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row {
+body.vscode-high-contrast[data-agent] .permission:not(.settled) > .cmd-row {
   border-top-color: var(--vscode-contrastBorder);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row::before,
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .cmd-row > .cmd-top-fade {
+body.vscode-high-contrast[data-agent] .permission:not(.settled) > .cmd-row::before,
+body.vscode-high-contrast[data-agent] .permission:not(.settled) > .cmd-row > .cmd-top-fade {
   display: none;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .cmd-more:not([aria-disabled]) {
+body.vscode-high-contrast[data-agent] .permission:not(.settled) .cmd-more:not([aria-disabled]) {
   text-decoration: underline;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .cmd-more:hover:not(:focus-visible) {
+body.vscode-high-contrast[data-agent] .permission:not(.settled) .cmd-more:hover:not(:focus-visible) {
   outline: 1px dashed var(--vscode-focusBorder);
   outline-offset: -1px;
 }
