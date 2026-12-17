@@ -7,21 +7,19 @@
  * A Claude Code page's plan tab as the Claude Code panel's new look draws its plan preview, for test/vscode/chat/run.js
  * on the stand-in claude program (lib/t6-asks-claude.js; chat/src/host/plan-preview.js, media/plan-preview.css): the
  * tab's body marked for the new look, on the editor's background, the plan in VS Code's markdown font 1px over the
- * chat's size on lines 1.6 high
- * in a column 4% of the tab in from each side (16px to 28px) with 72px under it; "Ready for review" a strip at the top
- * with only a hairline under
- * it, its hint on the same line in the quiet ink at 12/13 of the chat's size; the headings at weight 600, the first 1.6
- * and the second 1.3 of the plan's size; inline code at 0.9 of it with 1px over and under, 4px at the sides and 4px
- * corners on the control fill, a high contrast theme keeping its own pair of colours; lists 1.7em in with their items
- * and a list inside an item 0.3em apart; a code block on the page's well in the box edge with 8px corners, 10px by
- * 12px of room, its code at the chat's code size on lines 1.5 high; a table the column's width in the same box at the
- * chat's size, its cells 6px by 7px of room and 12px at a row's ends; a link underlined 1px, 2px under its words, in
- * three quarters of its colour off the pointer and its whole colour on it; a quote 12px in after a 2px line in the
- * quiet ink at 75% (the border colour in high contrast) on no fill; and the whole of a plan taller
- * than the plan card's 360px in the tab, its last step in view at the end of the page. In Dark Modern, Light Modern and
- * Default High Contrast. Each colour is the one the tab's own variable resolves to, compared a channel off by one at
- * most; each length within half a pixel. The step gives the page a plan request as the plan preview step does
- * (api.test.dispatchTo); the theme is put back, the tab and the conversation closed.
+ * chat's size on lines 1.6 high in a column 4% of the tab in from each side (16px to 28px) with 72px under it; "Ready
+ * for review" a strip at the top with only a hairline under it, its hint on the same line in the quiet ink at 12/13 of
+ * the chat's size; the headings at weight 600, the first 1.6 and the second 1.3 of the plan's size; inline code at 0.9
+ * of it with 1px over and under, 4px at the sides and 4px corners on the control fill, a high contrast theme keeping
+ * its own pair of colours; lists 1.7em in with their items and a list inside an item 0.3em apart; a code block on the
+ * page's well in the box edge with 8px corners, 10px by 12px of room, its code at the chat's code size on lines 1.5
+ * high; a table the column's width in the same box at the chat's size, its cells 6px by 7px of room and 12px at a row's
+ * ends; a link underlined 1px, 2px under its words, in three quarters of its colour off the pointer and its whole
+ * colour on it; a quote 12px in after a 2px line in the quiet ink at 75% (the border colour in high contrast) on no
+ * fill; and the whole of a plan taller than the plan card's 360px in the tab, its last step in view at the end of the
+ * page. In Dark Modern, Light Modern and Default High Contrast. Each colour is the one the tab's own variable resolves
+ * to, compared a channel off by one at most; each length within half a pixel. The step gives the page a plan request as
+ * the plan preview step does (api.test.dispatchTo); the theme is put back, the tab and the conversation closed.
  */
 const { open } = require('./t6-asks-claude');
 
