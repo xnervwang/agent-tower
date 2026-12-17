@@ -8,8 +8,8 @@
  * the two Ctrl+N (Cmd+N) bindings of a chat tab and the chat sidebar hold only while it is on; off by default, as on the
  * Claude Code panel, so that Ctrl+N stays VS Code's New File until the user turns it on, and the setting is in the
  * handbook with that default. With a chat tab in front, Ctrl+N starts the tab's agent's conversation wherever the
- * keyboard is outside a text editor, the Explorer and the bottom panel too, as Claude Code's binding for its panel in a tab
- * does (activeWebviewPanelId == 'claudeVSCodePanel', which looks at no focus); the sidebar's binding, after it, still has
+ * keyboard is, the Explorer and the bottom panel's Output too, as Claude Code's binding for its panel in a tab does
+ * (activeWebviewPanelId == 'claudeVSCodePanel', which looks at no focus); the sidebar's binding, after it, still has
  * the key while the sidebar's page is the one in front.
  */
 const test = require('node:test');
@@ -76,7 +76,8 @@ test('with a chat tab in front, Ctrl+N starts a conversation in a tab with the k
   const chatTab = { activeCustomEditorId: 'agentTower.chat.chat' };
   assert.equal(runs(chatTab), TAB, 'the keyboard in the tab\'s page');
   assert.equal(runs({ ...chatTab, sideBarFocus: true, focusedView: 'workbench.explorer.fileView' }), TAB, 'the keyboard in the Explorer');
-  assert.equal(runs({ ...chatTab, panelFocus: true, focusedView: 'workbench.panel.output' }), TAB, 'the keyboard in the bottom panel\'s Output');
+  assert.equal(runs({ ...chatTab, panelFocus: true, editorTextFocus: true, editorFocus: true, focusedView: 'workbench.panel.output' }), TAB,
+    'the keyboard in the bottom panel\'s Output, whose text is an editor of its own');
   assert.equal(runs({ ...chatTab, auxiliaryBarFocus: true, focusedView: 'workbench.view.extension.other' }), TAB, 'the keyboard in another view of the secondary side bar');
   assert.equal(runs({ ...chatTab, sideBarFocus: true, 'agentTower.chat.sideBarActive': true, 'agentTower.chat.sidebarAhead': true }), SIDEBAR,
     'the keyboard in the chat sidebar\'s page: the sidebar\'s binding, after the tab\'s, has it');
@@ -90,6 +91,6 @@ test('with a chat tab in front, Ctrl+N starts a conversation in a tab with the k
   assert.equal(runs({ ...chatTab, sideBarFocus: true, 'config.agentTower.chat.enableNewConversationShortcut': false }), 'VS Code', 'the setting off keeps New File');
   assert.equal(runs({ ...chatTab, sideBarFocus: true, isWorkspaceTrusted: false }), 'VS Code', 'Restricted Mode keeps New File');
   assert.equal(runs({ activeCustomEditorId: 'other.editor', sideBarFocus: true }), 'VS Code', 'another editor in front keeps New File');
-  assert.match(keys.find((k) => k.args && k.args.where === 'tab').when, /&& !editorTextFocus &&/, 'a text editor with the keyboard keeps New File');
+  assert.equal(runs({ activeEditor: 'workbench.editors.files.textFileEditor', editorTextFocus: true, editorFocus: true }), 'VS Code', 'a text editor in front with the keyboard keeps New File');
   assert.ok(CHAT_DOC.includes('With a chat tab in front, Ctrl+N opens a new tab, also while the keyboard is in the Explorer or the bottom panel, as in Claude Code\'s panel;'), 'the handbook says so');
 });

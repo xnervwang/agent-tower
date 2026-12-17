@@ -69,9 +69,9 @@ test('the Ctrl+N and Cmd+N bindings hold with a chat tab in front or where the c
   const esc = all.filter((k) => k.key !== 'ctrl+n');
   assert.deepStrictEqual(esc.map((k) => [k.key, k.mac, k.linux, k.win, k.args && k.args.where]), [['cmd+shift+escape', 'cmd+shift+escape', 'ctrl+shift+escape', 'shift+alt+y', 'tab']]);
   assert.match(esc[0].when, /^isWorkspaceTrusted && \(activeCustomEditorId == 'agentTower\.chat\.chat' \|\| !agentTower\.chat\.otherChatLast\)$/);
-  /* As Claude Code's for its panel in a tab: wherever the keyboard is outside a text editor. */
-  assert.match(keys[0].when, /activeCustomEditorId == 'agentTower\.chat\.chat' && !editorTextFocus && /);
-  assert.doesNotMatch(keys[0].when, /sideBarFocus|panelFocus|auxiliaryBarFocus/);
+  /* As Claude Code's for its panel in a tab: wherever the keyboard is, the Output's editor included. */
+  assert.match(keys[0].when, /activeCustomEditorId == 'agentTower\.chat\.chat' && /);
+  assert.doesNotMatch(keys[0].when, /sideBarFocus|panelFocus|auxiliaryBarFocus|editorTextFocus|editorFocus/);
   /* As Claude Code's own: while the view is on the screen and neither an editor nor the panel has the focus. */
   assert.match(keys[1].when, /^isWorkspaceTrusted && agentTower\.chat\.sideBarActive && agentTower\.chat\.sidebarAhead && !editorFocus && !panelFocus && /);
   assert.ok(all.every((k) => /^isWorkspaceTrusted && /.test(k.when)));

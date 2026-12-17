@@ -46,7 +46,7 @@ test('Ctrl+N in the sidebar holds while the view is on the screen, its page took
   assert.deepStrictEqual(keys.map((k) => k.args.where), ['tab', 'sidebar'], 'the later of two that hold wins');
   assert.strictEqual(keys[1].when, 'isWorkspaceTrusted && agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && !editorFocus && !panelFocus && config.agentTower.chat.enableNewConversationShortcut && !agentTower.chat.sidebarCodex');
   assert.doesNotMatch(keys[1].when, /focusedView/, 'VS Code sets no focusedView for a webview view\'s page');
-  assert.doesNotMatch(keys[0].when, /sideBarFocus|panelFocus|auxiliaryBarFocus/, 'the tab\'s looks at no focus, as Claude Code\'s for its panel in a tab');
+  assert.doesNotMatch(keys[0].when, /sideBarFocus|panelFocus|auxiliaryBarFocus|editorTextFocus/, 'the tab\'s looks at no focus, as Claude Code\'s for its panel in a tab');
 });
 
 test('the sidebar sets agentTower.chat.sideBarActive while its view is visible, and agentTower.chat.sidebarAhead while its page took the focus last', async () => {
