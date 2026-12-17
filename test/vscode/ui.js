@@ -3815,6 +3815,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await writeRecord((d) => {
       d.imported = Object.assign({}, d.imported);
       delete d.imported[`agent-tower:${ocId}`];
+      delete d.imported[`agent-tower-view:${ocId}`];
       d.imported[ocId] = old;
       d.groups = Object.assign({}, d.groups, { 'ap-kept': { n: 'Kept by Agent Plus', o: 90, at: old } });
       d.s = Object.assign({}, d.s);
@@ -3822,12 +3823,15 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       d.s[key('oc-term')] = Object.assign({}, d.s[key('oc-term')], { g: [null, old] });
       return d;
     });
-    const IMP = 'Brought over from an earlier list';
+    const IMP = 'Brought over from an earlier list', FOLD = 'Kept in a folded group';
     const t = Date.now();
     const fresh = conv('oc-imp', IMP, 'idle', 'stopped', false, { running: false, lastActiveAt: t - 3 * DAY });
-    await src('return src.addThird(arg[0], arg[1]);', [[...slOpenCode(slAt), fresh],
-      { archived: [], groups: [{ name: 'Old list', sessionIds: ['oc-1', 'oc-term', 'oc-imp'] }], pinned: ['oc-imp'], colors: { 'oc-1': 'red', 'oc-imp': 'green' } }]);
-    const rows = await slWait((r) => slFind(r, IMP) && slFind(r, IMP).label === 'Old list' && slFind(r, SLT.oc) && slFind(r, SLT.oc).label === 'Kept by Agent Plus', 20000);
+    const folded = conv('oc-fold', FOLD, 'idle', 'stopped', false, { running: false, lastActiveAt: t - 4 * DAY });
+    await src('return src.addThird(arg[0], arg[1]);', [[...slOpenCode(slAt), fresh, folded],
+      { archived: [], groups: [{ name: 'Old list', sessionIds: ['oc-1', 'oc-term', 'oc-imp'] }, { name: 'Folded list', collapsed: true, sessionIds: ['oc-fold'] }],
+        pinned: ['oc-imp'], colors: { 'oc-1': 'red', 'oc-imp': 'green' }, unread: ['oc-imp'] }]);
+    const rows = await slWait((r) => slFind(r, IMP) && slFind(r, IMP).label === 'Old list' && slFind(r, SLT.oc) && slFind(r, SLT.oc).label === 'Kept by Agent Plus'
+      && slFind(r, FOLD) && slFind(r, FOLD).label === 'Folded list', 20000);
     check(!!rows, "a group kept by Agent Plus's list stays, and the earlier list's group is made for the conversation the record never had a group for",
       rows ? rows.filter((r) => [IMP, SLT.oc, SLT.ocTerm].includes(r.title)) : await slRows().catch(() => null));
     if (rows) {
@@ -3835,17 +3839,27 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       check(imp.pinned && /green/i.test(imp.color) && /blue/i.test(oc.color) && term.section === 'ungrouped',
         "the imported conversation is pinned and green; the colour Agent Plus's list set stays blue, and the group it took away stays taken away", [imp, oc, term]);
     }
+    /* The earlier list's unread mark and fold: the imported conversation it showed unread has the unread dot, the one it did
+       not show unread has none, and the group it showed folded starts folded while the other is open. */
+    const looks = await until(() => sl.evaluate((x) => {
+      const row = (title) => [...document.querySelectorAll('.sl-row')].find((r) => r.querySelector('.sl-title').textContent === title);
+      const open = (title) => { const r = row(title); return r ? r.closest('.sl-section').classList.contains('sl-open') : null; };
+      const a = row(x[0]), b = row(x[1]);
+      return a && b ? { unread: !!a.querySelector('.sl-unread-dot'), otherUnread: !!b.querySelector('.sl-unread-dot'), oldOpen: open(x[0]), foldOpen: open(x[1]) } : null;
+    }, [IMP, FOLD]), 10000, 300);
+    check(!!looks && looks.unread && !looks.otherUnread && looks.oldOpen === true && looks.foldOpen === false,
+      'the conversation the earlier list showed unread has the unread dot, and the group it showed folded starts folded', looks);
     const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
-    check(+rec.imported[`agent-tower:${ocId}`] > 0 && +rec.imported[ocId] === old,
-      "Agent Tower marks its own import, and leaves Agent Plus's mark as it was", rec.imported);
+    check(+rec.imported[`agent-tower:${ocId}`] > 0 && +rec.imported[`agent-tower-view:${ocId}`] > 0 && +rec.imported[ocId] === old,
+      "Agent Tower marks its own import, its unread marks and folds as well, and leaves Agent Plus's mark as it was", rec.imported);
     await sideBarWidth(420);
-    await look('sessions-import', { expect: 'The Conversations side bar with a group KEPT BY AGENT PLUS holding one OpenCode conversation whose title is blue, and a group OLD LIST holding "Brought over from an earlier list" with a green title and a purple pin at its end. The other OpenCode conversations are where they were.' }, sidebarBox());
+    await look('sessions-import', { expect: 'The Conversations side bar with a group KEPT BY AGENT PLUS holding one OpenCode conversation whose title is blue, and a group OLD LIST holding "Brought over from an earlier list" with a green title, the orange dot of an unread reply and a purple pin at its end. A group FOLDED LIST is folded, its chevron pointing right and none of its rows shown. The other OpenCode conversations are where they were.' }, sidebarBox());
     /* The record and OpenCode's source as they were before the step. */
     await src('return src.removeThird();');
     await writeRecord(() => JSON.parse(before));
     await src('return src.addThird(arg[0], arg[1]);', [slOpenCode(slAt),
       { archived: [{ sessionId: 'oc-old', at: slAt - 60 * DAY }], groups: [], pinned: [], colors: {} }]);
-    check(!!await slWait((r) => !slFind(r, IMP) && !r.some((x) => x.label === 'Old list' || x.label === 'Kept by Agent Plus') && slFind(r, SLT.oc, 'ungrouped'), 15000),
+    check(!!await slWait((r) => !slFind(r, IMP) && !slFind(r, FOLD) && !r.some((x) => ['Old list', 'Kept by Agent Plus', 'Folded list'].includes(x.label)) && slFind(r, SLT.oc, 'ungrouped'), 15000),
       'once the record is put back, the list is as it was before the step');
   });
 

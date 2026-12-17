@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * What the session list keeps for one project, across all agents: groups, archived, pinned, title colours, the
- * newest reply seen, the unread mark, and which sources were imported. One file per project in the shared folder
+ * What the session list keeps for one project, across all agents: groups (with whether each starts folded), archived,
+ * pinned, title colours, the newest reply seen, the unread mark, and which sources were imported. One file per project in the shared folder
  * (sharedHome()/session-list/<key>.json), so every window and every editor on this machine with the project open
  * reads and writes the same one.
  *
@@ -141,6 +141,9 @@ function apply(d, op) {
     case 'renameGroup': if (d.groups[op.id] && !d.groups[op.id].del && !(d.groups[op.id].at > op.at)) Object.assign(d.groups[op.id], { n: op.name, at: op.at }); break;
     case 'orderGroup': if (d.groups[op.id] && !d.groups[op.id].del) d.groups[op.id].o = op.order; break;
     case 'deleteGroup': if (d.groups[op.id]) Object.assign(d.groups[op.id], { del: true, at: op.at }); break;
+    /* Whether the group starts folded in a list that has not been told otherwise: only the import from another list
+       sets it, from that list's own fold. */
+    case 'foldGroup': if (d.groups[op.id] && !d.groups[op.id].del) d.groups[op.id].f = later(d.groups[op.id].f, [!!op.on, op.at]); break;
     case 'imported': d.imported[sourceIds.canonical(op.sourceId)] = op.at; break;
     case 'sweep': d.sweepAt = Math.max(d.sweepAt || 0, op.at); break;
     /* The earliest start any window reports wins. */
@@ -244,11 +247,12 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
       const r = read().s[storeKey(sourceId, sessionId)] || {};
       const v = (f, i = 0, d = null) => (Array.isArray(r[f]) ? r[f][i] : d);
       /* `archiveSetAt`: when it was last archived or unarchived, 0 when neither has happened; `setAt` the same for the
-         group, the pin and the colour, 0 for a field never set, even to nothing. */
+         group, the pin, the colour and the unread mark (which a look at the conversation sets too), 0 for a field never
+         set, even to nothing. */
       const at = (f) => (Array.isArray(r[f]) ? +r[f][r[f].length - 1] || 0 : 0);
       return { group: v('g'), archived: !!v('a'), archivedAt: v('a') ? v('a', 1, 0) : 0, archiveSetAt: at('a'),
         pinned: !!v('p'), color: v('c'), seenAt: +r.r || 0, unreadMark: !!v('u'), temp: tempOf(v('t')),
-        setAt: { group: at('g'), pin: at('p'), color: at('c') } };
+        setAt: { group: at('g'), pin: at('p'), color: at('c'), unread: at('u') } };
     },
     /* Every temporary record, as [sourceId, sessionId, temp]. */
     temps() {
@@ -263,10 +267,12 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     },
     /* Every conversation the store has something for, as [sourceId, sessionId]. */
     keys: () => Object.keys(read().s).map((k) => { try { const [a, b] = JSON.parse(k); return [localId(a), b]; } catch (_) { return null; } }).filter(Boolean),
-    /* The groups in the user's order, deleted ones left out. */
+    /* The groups in the user's order, deleted ones left out; `folded`, whether the group starts folded (foldGroup), and
+       `foldSet`, whether that was ever set. */
     groups() {
       const g = read().groups;
-      return Object.keys(g).filter((id) => !g[id].del).map((id) => ({ id, name: g[id].n, order: +g[id].o || 0 }))
+      return Object.keys(g).filter((id) => !g[id].del).map((id) => ({ id, name: g[id].n, order: +g[id].o || 0,
+        folded: Array.isArray(g[id].f) && !!g[id].f[0], foldSet: Array.isArray(g[id].f) }))
         .sort((a, b) => (a.order - b.order) || a.id.localeCompare(b.id));
     },
     /* Whether `id` names a group, deleted or not. */
@@ -287,7 +293,7 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     /* Conversation `to` ([sourceId, sessionId]) goes on in the place of `from`: its group, pin and title colour. */
     takePlace: (from, to) => change({ type: 'takePlace', from: keysOf([from])[0], to: keysOf([to])[0] }),
     seen: (sourceId, sessionId, replyAt) => change({ type: 'seen', key: storeKey(sourceId, sessionId), replyAt: +replyAt || 0 }),
-    markUnread: (list, on) => change({ type: 'unread', keys: keysOf(list), on: !!on }),
+    markUnread: (list, on, { at } = {}) => change(stamped({ type: 'unread', keys: keysOf(list), on: !!on }, at)),
     /* `value` is a temporary record, or null to make the conversations ordinary. */
     setTemp: (list, value) => change({ type: 'temp', keys: keysOf(list), value: tempOf(value) }),
     /* Removes the records of conversations that no longer exist. */
@@ -302,6 +308,7 @@ function createStore({ dir = path.join(sharedHome(), STORE_DIR), key, label = ''
     },
     renameGroup(id, name) { const n = cleanName(name); if (n) change({ type: 'renameGroup', id, name: n }); return !!n; },
     deleteGroup: (id) => change({ type: 'deleteGroup', id }),
+    foldGroup: (id, on, { at } = {}) => change(stamped({ type: 'foldGroup', id, on: !!on }, at)),
     /* Moves group `id` in front of group `before`, or to the end when `before` is not given. */
     moveGroup(id, before) {
       const list = this.groups().filter((g) => g.id !== id);

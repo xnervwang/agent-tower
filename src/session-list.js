@@ -32,9 +32,12 @@ const sources = require('./sources');
 const rules = require('./session-rules');
 const { createStore, projectOf, keyOf, COLORS } = require('./session-store');
 const sourceIds = require('./source-ids');
-/* The mark the store keeps for Agent Tower's one import from a source (importOnce), apart from the one Agent Plus's list
-   kept for its own; and the time an imported value is stamped with, older than any change. */
+/* The marks the store keeps for Agent Tower's one import from a source (importOnce), apart from the one Agent Plus's
+   list kept for its own: importMark for the archive, groups, pins and colours, viewMark for the unread marks and the
+   groups' folds, which the import took on later, so that a project imported before takes those once too. And the time
+   an imported value is stamped with, older than any change. */
 const importMark = (sourceId) => `agent-tower:${sourceIds.canonical(String(sourceId))}`;
+const viewMark = (sourceId) => `agent-tower-view:${sourceIds.canonical(String(sourceId))}`;
 const IMPORT_AT = 1;
 const { elsewhere: otherWindows, windowLabel } = require('./session-windows');
 const processLines = require('./process-lines');
@@ -371,11 +374,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
    * imported in its time; what Agent Plus's list kept is in the same record already. Every value is stamped as older
    * than any change (IMPORT_AT), so it fills only a field never set here: a group, pin or colour the user set or cleared
    * in this list, or in Agent Plus's, stays as it is. An archive is stamped now, as the list compares when it was set
-   * with the conversation's last message, and is left out where the record was ever archived or unarchived.
+   * with the conversation's last message, and is left out where the record was ever archived or unarchived. An unread
+   * mark is taken only for a conversation whose mark was never set here, which a look at it sets as well; a group's fold
+   * only for a group whose fold was never set, and only as where it starts in a list that was not told otherwise.
    */
   async function importOnce(e) {
-    const mark = importMark(e.id);
-    if (store.imported(mark)) return;
+    const mark = importMark(e.id), view = viewMark(e.id);
+    const lists = !store.imported(mark), looks = !store.imported(view);
+    if (!lists && !looks) return;
     const fn = gated(e.source, 'sessionImport', 'importSessions');
     if (fn) {
       let got = null;
@@ -385,6 +391,27 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       /* Any id the source names, listed yet or not: one the source has not read yet when the list first sees it, as an
          archived conversation in a folder read later, would otherwise miss the one import it has. */
       const mine = (id) => sources.usableId(id);
+      const groupList = Array.isArray(sources.get(got, 'groups')) ? sources.get(got, 'groups') : [];
+      if (lists) importLists(e, got, mine);
+      if (looks) {
+        const unread = (Array.isArray(sources.get(got, 'unread')) ? sources.get(got, 'unread') : []).filter(mine)
+          .filter((id) => !store.record(e.id, id).setAt.unread);
+        if (unread.length) store.markUnread(unread.map((id) => [e.id, id]), true, { at });
+        const byName = new Map(store.groups().map((g) => [g.name.toLowerCase(), g]));
+        for (const g of groupList) {
+          const known = byName.get(str(sources.get(g, 'name'), 100).trim().toLowerCase());
+          if (known && !known.foldSet && sources.get(g, 'collapsed') === true) store.foldGroup(known.id, true, { at });
+        }
+      }
+    }
+    if (lists) store.markImported(mark);
+    if (looks) store.markImported(view);
+  }
+
+  /* The archive, groups, pins and colours of one import (importOnce). */
+  function importLists(e, got, mine) {
+    const at = IMPORT_AT;
+    {
       for (const a of Array.isArray(sources.get(got, 'archived')) ? sources.get(got, 'archived') : []) {
         const id = sources.get(a, 'sessionId');
         /* Stamped now, not as older: the list reads an archive set before the conversation's last message as undone.
@@ -408,7 +435,6 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const colors = sources.get(got, 'colors');
       if (colors && typeof colors === 'object') for (const id of Object.keys(colors)) if (mine(id) && COLORS.includes(colors[id])) store.color([[e.id, id]], colors[id], { at });
     }
-    store.markImported(mark);
   }
 
   /* ── rows ── */
@@ -1455,7 +1481,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   function buildModel() {
     const s = settings();
     const visible = [...rows.values()].filter((r) => !r.hidden);
-    const groups = store.groups().map((g, i, all) => ({ id: g.id, name: g.name, made: true, first: i === 0, last: i === all.length - 1 }));
+    const groups = store.groups().map((g, i, all) => ({ id: g.id, name: g.name, made: true, first: i === 0, last: i === all.length - 1, folded: g.folded }));
     const groupOf = new Map(groups.map((g) => [g.id, g]));
     const per = { groups: new Set(groupOf.keys()),
       sources: new Map(entries().map((e) => [e.id, { caps: capsOf(e.source), label: sources.labelOf(e.source), temp: sources.supports(e.source, 'temporary') }])) };
@@ -1465,7 +1491,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     placed = rules.placesOf(parts);
     const sections = parts.map((p) => ({
       key: p.key, label: p.label, kind: p.key.startsWith('group:') ? 'group' : p.key, groupId: p.groupId || '',
-      made: !!p.made, first: !!(groupOf.get(p.groupId) || {}).first, last: !!(groupOf.get(p.groupId) || {}).last,
+      made: !!p.made, first: !!(groupOf.get(p.groupId) || {}).first, last: !!(groupOf.get(p.groupId) || {}).last, folded: !!(groupOf.get(p.groupId) || {}).folded,
       rows: (p.key === 'closed' ? p.rows.map((r) => [r, 0]) : nest(p.rows)).map(([r, d]) => Object.assign(
         rowView(r, p.label, d, per, p.key === 'archived' ? rules.deletionOf(r, deleting) : undefined),
         p.key === 'closed' ? { time: `closed ${age(r.closedAt, now())}` } : {})),
@@ -1775,4 +1801,4 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 }
 
 module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, SWEEP_EVERY_MS, CLOSED_KEY, LAST_NEW_KEY,
-  NEW_ORDER, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS, importMark, IMPORT_AT };
+  NEW_ORDER, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS, importMark, viewMark, IMPORT_AT };
