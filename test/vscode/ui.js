@@ -2884,6 +2884,17 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       .map((r) => [r.querySelector('.sl-title').textContent, r.querySelector('.sl-away').dataset.away]).sort());
     check(sameList(away.map((x) => x.join(':')), [`${SLT.other}:window`, `${SLT.ocTerm}:terminal`].sort()),
       'a row open in another VS Code window ends in a windows icon and one open in a terminal ends in a terminal icon; no other row has one', away);
+    /* A row's name for a screen reader says what it is doing before its title and its time, as the Claude Code panel's
+       session rows do; a worktree's name goes after the title. */
+    const names = await sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')]
+      .map((r) => [r.querySelector('.sl-title').textContent, { name: r.getAttribute('aria-label') || '', time: r.querySelector('.sl-time').textContent }])));
+    const nameWants = [[SLT.perm, 'Needs input'], [SLT.ask, 'Needs input'], [SLT.askrun, 'Needs input'], [SLT.run, 'Working in this window'],
+      [SLT.ocTerm, 'Working in a terminal or another program'], [SLT.other, 'Open in another VS Code window'], [SLT.unread, 'Unread'], [SLT.quiet, ''],
+      [SLT.weeks, '', 'feature-x']];
+    const nameMisses = nameWants.filter(([t, doing, tree]) => !names[t] || !names[t].time || names[t].name !== [doing, t, tree, names[t].time].filter(Boolean).join(', '));
+    check(!nameMisses.length,
+      'each row\'s name for a screen reader starts with Needs input on the three waiting for the user, Working in this window or in a terminal on a running one, Unread, or where it is open, and with its title on a closed idle one; then its title, its worktree and its time',
+      nameMisses.map(([t, doing, tree]) => ({ title: t, want: [doing, t, tree].filter(Boolean).join(', '), got: names[t] })));
     await look('sessions-dark', { expect: 'The Conversations side bar of Agent Tower in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it; under them, at the right on a row of its own, the filter button: a small funnel drawn in lines, with no fill and no frame; then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square with a light core for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. Review archive sweep has a small orange dot just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
       sidebarBox());
     await exec('notifications.clearAll');
@@ -3332,6 +3343,15 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await slRowLoc(SLT.other).hover();
     const said = await until(async () => { const t = await slHover(); return /Open in the VS Code window "proj-b \[SSH: host-b\]"/.test(t) && t; }, 5000, 200);
     check(!!said && /Session ID: sl-other/.test(said) && /Ungrouped/.test(said), 'the hover box of a conversation open in another window names that window, the section and the session id', said || await slHover());
+    /* Hovered, the row keeps its name, and the buttons drawn in place of its time keep theirs. */
+    const hoveredName = await sl.evaluate((t) => {
+      const r = [...document.querySelectorAll('.sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
+      return r ? { name: r.getAttribute('aria-label') || '', time: r.querySelector('.sl-time').textContent,
+        buttons: [...r.querySelectorAll('.sl-act:not(.sl-hidden)')].map((b) => b.getAttribute('aria-label') || '') } : null;
+    }, SLT.other);
+    check(!!hoveredName && !!hoveredName.time && hoveredName.name === `Open in another VS Code window, ${SLT.other}, ${hoveredName.time}`
+      && hoveredName.buttons.includes('Pin') && hoveredName.buttons.includes('Archive') && hoveredName.buttons.every(Boolean),
+    'hovered, that row\'s name for a screen reader is still Open in another VS Code window, its title and its time, and its buttons keep their names', hoveredName);
     await look('sessions-hover', { pointer: true, expect: 'A hover box next to the row Open in another window (under it, or above it when there is no room below), saying Codex · Ungrouped, the session ID sl-other, when it started and when it was last active on two lines, and Open in the VS Code window "proj-b [SSH: host-b]".' }, sidebarBox());
     await page.mouse.move(5, 5);
     await sleep(300);
