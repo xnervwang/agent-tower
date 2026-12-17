@@ -95,3 +95,10 @@ Claude Code hooked arrow
 The hooked arrow that chat/media/chat.css (--wrap-mark) and chat/media/command-lines.css (--cc-goes-on-sign) hold, the
 mark before a wrapped or continued line, is the --app-wrap-mask / --goes-on-sign drawing from webview/newLook.css in the
 Claude Code extension for VS Code (anthropic.claude-code) version 2.1.347, copied unchanged. Copyright Anthropic PBC.
+
+Claude Code branch icon
+
+The branch sign that chat/media/claude-log-gaps.css draws on the worktree bar is the GitBranch icon (its 16px drawing)
+from webview/index.js in the Claude Code extension for VS Code (anthropic.claude-code) version 2.1.347, its shapes copied
+unchanged and drawn with the line width, line ends and colour webview/newLook.css gives the extension's icons.
+Copyright Anthropic PBC.

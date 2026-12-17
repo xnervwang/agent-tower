@@ -26,6 +26,7 @@
  *   the worktree bar         a card 16px in from each side, 36px high, 1px edge, 12px corners on the page's ground,
  *                            Open a button 24px high with 6px corners on the controls' faint fill
  *                            at weight 500, the tree's name in code type
+ *                            its sign the panel's branch drawing, 16px square in the quiet ink, 12px in, its words 36px in
  * Colours are compared as the page resolves them, sizes to 0.5px. The rows put in are taken out again, the theme and
  * the tab put back as they were.
  */
@@ -129,6 +130,10 @@ function lgRead() {
       openRadius: cs(open).borderTopLeftRadius, openPad: cs(open).paddingLeft + ' ' + cs(open).paddingRight, openBg: cs(open).backgroundColor,
       fill: probe('background-color', 'var(--at-fill-control)'), openInk: cs(open).color, read: probe('color', 'var(--at-ink-read)'),
       openRight: box(bar).right - box(open).right,
+      sign: (() => { const g = bar.querySelector('.codicon-git-branch'), w = bar.querySelector('.worktree-words'); if (!g || !w) return null;
+        const gs = cs(g); return { box: box(g), inBar: box(g).left - box(bar).left, words: box(w).left - box(bar).left, mid: (box(g).top + box(g).bottom) / 2,
+          wordsMid: (box(w).top + box(w).bottom) / 2, color: gs.color, quiet: probe('color', 'var(--at-ink-quiet)'), fill: gs.backgroundColor,
+          mask: gs.maskImage || gs.webkitMaskImage || '', glyph: getComputedStyle(g, '::before').content, opacity: gs.opacity }; })(),
       mono: probe('font-size', '1px') && getComputedStyle(document.body).getPropertyValue('--mono').trim() } : null,
   };
 }
@@ -363,9 +368,14 @@ async function run(t) {
           `${tag}: the card is on the page's own ground (${b.bgColor}), its words three parts quiet ink to one strong (${b.ink})`, b);
         check(b.openRadius === '6px' && b.openPad === '8px 8px' && b.openBg === b.fill && b.openInk === b.read && near(b.openRight, 11),
           `${tag}: Open has 6px corners, 8px at its sides, the controls' faint fill and the reading ink, its right edge 11px in from the card's, as the panel's (${b.openRadius}, ${b.openPad}, ${b.openBg}, ${b.openRight})`, b);
+        const g = b.sign;
+        check(!!g && near(g.box.width, 16) && near(g.box.height, 16) && near(g.inBar, 12) && near(g.words, 36) && near(g.mid, g.wordsMid),
+          `${tag}: the card's branch sign is 16px square, 12px in from the card's edge, centred on its words, which start 36px in, as the panel's (${g && [g.box.width, g.box.height, g.inBar, g.words, g.mid, g.wordsMid].join(', ')})`, g);
+        check(!!g && g.color === g.quiet && g.fill === g.quiet && g.opacity === '1' && /^url\("data:image\/svg\+xml,/.test(g.mask) && /GitBranch|4\.25/.test(decodeURIComponent(g.mask)) && (g.glyph === 'none' || g.glyph === 'normal'),
+          `${tag}: the sign is the panel's branch drawing in the quiet ink, not the codicon glyph (${g && [g.color, g.fill, g.glyph].join(', ')})`, g);
       }
       const look = { features: ['claude-log-gaps'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in ${name}: at the top, under the page's header, a rounded card with an edge reading "In worktree feature-tree" and a bordered Open button at its right, 16px in from both sides of the page. In the log, after READY and two grey lines "Copied to clipboard (5 characters, 1 line)", each with a short dash before it and no time: your message, two wavy lines "Switched to Sonnet 5.5 …" one right under the other; your message, a call box saying Started in the background with little room under it, a second call box; your message, a red "API Error: Connection refused" with a small Try again button${tag === 'light' ? ' on a light grey ground' : ''}; your message, a wavy line "Compacted · manual"; a warning sign on the same line as "A hook blocked the prompt:" with "not allowed here" under it. No row overlaps another, no box runs past the page's edge.` };
+        expect: `A Claude Code chat tab in ${name}: at the top, under the page's header, a rounded card with an edge reading "In worktree feature-tree" after a grey branch sign of three small rings joined by a line, and a bordered Open button at its right, 16px in from both sides of the page. In the log, after READY and two grey lines "Copied to clipboard (5 characters, 1 line)", each with a short dash before it and no time: your message, two wavy lines "Switched to Sonnet 5.5 …" one right under the other; your message, a call box saying Started in the background with little room under it, a second call box; your message, a red "API Error: Connection refused" with a small Try again button${tag === 'light' ? ' on a light grey ground' : ''}; your message, a wavy line "Compacted · manual"; a warning sign on the same line as "A hook blocked the prompt:" with "not allowed here" under it. No row overlaps another, no box runs past the page's edge.` };
       if (tag === 'dark') await shot('claude-log-gaps-01-dark', look);
       else await shot('claude-log-gaps-02-light', look);
       await c.f.evaluate(lgClear);

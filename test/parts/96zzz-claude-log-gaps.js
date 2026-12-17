@@ -79,6 +79,26 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   if (/bar\.append\(icon\(AGENT === 'Codex' \? 'repo-forked' : 'git-branch'\), el\('span', 'worktree-words', 'In worktree'\)/.test(fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8')))
     ok('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
   else bad('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
+  /* The sign is the panel's GitBranch drawing (webview/index.js, its 16px shapes), stroked as the new look strokes its
+     icons, in the quiet ink, at the panel's icon size, 8px before the words (6px gap and 2px margin). */
+  const SIGN = 'body:not([data-agent="Codex"]) #worktreeBar > .codicon-git-branch';
+  has(SIGN, { width: 'var(--wt-sign)', height: 'var(--wt-sign)', 'margin-right': '2px', color: 'var(--at-ink-quiet)', 'background-color': 'currentColor',
+    '--wt-sign': 'clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px)' },
+  'the worktree bar\'s sign is in the quiet ink at the panel\'s icon size, 8px before its words');
+  has(`${SIGN}::before`, { content: 'none' }, 'and the codicon glyph under it is not drawn');
+  const sign = rule(SIGN) || {};
+  const drawing = decodeURIComponent((/url\("data:image\/svg\+xml,([^"]+)"\)/.exec(sign.mask || '') || [])[1] || '');
+  eq((sign['-webkit-mask'] || '') === (sign.mask || '') && !!sign.mask, true, 'the sign\'s mask is the same with and without the prefix');
+  const shapes = [...drawing.matchAll(/<(circle|path) ([^>]*?)\/>/g)].map((m) => m[1] === 'path' ? (/d='([^']+)'/.exec(m[2]) || [])[1]
+    : ['cx', 'cy', 'r'].map((k) => (new RegExp(`${k}='([^']+)'`).exec(m[2]) || [])[1]).join(' '));
+  eq(shapes, ['4.25 4.25 1.625', '11.75 4.25 1.625', '4.25 11.75 1.625',
+    'M4.25 5.875L4.25 8M4.25 8L4.25 10.125M4.25 8L9.625 8C10.207 8 10.498 8 10.732 7.92C11.174 7.77 11.52 7.424 11.67 6.982C11.75 6.748 11.75 6.457 11.75 5.875'],
+  'the sign is the panel\'s GitBranch drawing, three rings and the joining line');
+  eq(['viewBox=\'0 0 16 16\'', 'fill=\'none\'', 'stroke-width=\'1.25\'', 'stroke-linecap=\'round\'', 'stroke-linejoin=\'round\''].filter((a) => !drawing.includes(a)), [],
+    'drawn on a 16-unit square in lines 1.25 wide with round ends and joins, nothing filled');
+  if (/Claude Code branch icon[\s\S]*claude-log-gaps\.css[\s\S]*GitBranch[\s\S]*2\.1\.347/.test(fs.readFileSync(path.join(root, 'ThirdPartyNotices.txt'), 'utf8')))
+    ok('ThirdPartyNotices.txt says where the worktree bar\'s sign comes from');
+  else bad('ThirdPartyNotices.txt says where the worktree bar\'s sign comes from');
   const own = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-log-gaps.css'), 'utf8');
   const selectors = [...own.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((x) => !x.startsWith('@'))
     .flatMap((x) => x.split(',').map((y) => y.trim()));

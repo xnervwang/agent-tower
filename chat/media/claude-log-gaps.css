@@ -65,6 +65,23 @@ body:not([data-agent="Codex"]) #worktreeBar {
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   color: color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong));
 }
+/* Its sign, the Claude Code panel's own GitBranch drawing: lines 1.25 wide with round ends in the quiet ink, at the size
+   of the panel's icons (16px up to a 13px chat font, 20px at most), 12px in from the card's left edge and 8px before
+   its words. */
+body:not([data-agent="Codex"]) #worktreeBar > .codicon-git-branch {
+  --wt-sign: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
+  flex: none;
+  width: var(--wt-sign);
+  height: var(--wt-sign);
+  margin-right: 2px;
+  color: var(--at-ink-quiet);
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='4.25' cy='4.25' r='1.625'/%3E%3Ccircle cx='11.75' cy='4.25' r='1.625'/%3E%3Ccircle cx='4.25' cy='11.75' r='1.625'/%3E%3Cpath d='M4.25 5.875L4.25 8M4.25 8L4.25 10.125M4.25 8L9.625 8C10.207 8 10.498 8 10.732 7.92C11.174 7.77 11.52 7.424 11.67 6.982C11.75 6.748 11.75 6.457 11.75 5.875'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='4.25' cy='4.25' r='1.625'/%3E%3Ccircle cx='11.75' cy='4.25' r='1.625'/%3E%3Ccircle cx='4.25' cy='11.75' r='1.625'/%3E%3Cpath d='M4.25 5.875L4.25 8M4.25 8L4.25 10.125M4.25 8L9.625 8C10.207 8 10.498 8 10.732 7.92C11.174 7.77 11.52 7.424 11.67 6.982C11.75 6.748 11.75 6.457 11.75 5.875'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+body:not([data-agent="Codex"]) #worktreeBar > .codicon-git-branch::before {
+  content: none;
+}
 body:not([data-agent="Codex"]) #worktreeBar .worktree-name {
   padding: 1px 3px;
   border-radius: 4px;
