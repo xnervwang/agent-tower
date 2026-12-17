@@ -17,6 +17,7 @@
  */
 const ICONS = require('./cx-icons');
 const C = require('./cx-composer');
+const TL = require('./cx-timeline-rows');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 
@@ -104,18 +105,6 @@ async function run(t) {
     await off();
   }
 
-  /* Plan, which shows while plan mode is on (cx-tl-plan turns it on the same way). */
-  const offered = await until(() => chat.evaluate(() => { const b = document.getElementById('planToggle'); return b && !b.hidden ? true : null; }), 10000);
-  if (check(!!offered, 'the Codex page offers plan mode')) {
-    await chat.evaluate(() => document.getElementById('planToggle').click());
-    const plan = await until(() => chat.evaluate(readButton, '#planToggle'), 8000);
-    check(!!plan && Math.abs(plan.height - 28) <= 0.5 && plan.background === 'rgba(0, 0, 0, 0)' && plan.font === '12px' && plan.color === plan.grey
-      && plan.words === 'Plan' && ICONS.against(plan.icon, 'planMode').same && plan.codicons === 0,
-      'Plan is Codex\'s plain button with its light bulb with rays and "Plan" in 12px words in the description colour, 28px high, no fill', plan && { ...plan, icon: ICONS.against(plan.icon, 'planMode') });
-    await chat.evaluate(() => document.getElementById('planToggle').click());
-    await until(() => chat.evaluate(() => (document.getElementById('planToggle').classList.contains('on') ? null : true)), 8000);
-  }
-
   /* Goal mode, as /goal with nothing after it turns it on. */
   await chat.fill('#input', '');
   await chat.click('#input');
@@ -157,6 +146,26 @@ async function run(t) {
   }
   await width(0);
   await C.leave(t, 1);
+
+  /* Plan, which shows while plan mode is on: on the stand-in cx-tl-plan uses, which offers Codex's two collaboration
+     modes, turned on as cx-tl-plan turns it on. */
+  const opened = await TL.codexPage(t);
+  const pc = opened && opened.chat;
+  const offered = pc ? await until(() => pc.evaluate(() => { const b = document.getElementById('planToggle'); return b && !b.hidden ? true : null; }), 15000) : null;
+  if (check(!!offered, 'the Codex page offers plan mode, on a stand-in with Codex\'s collaboration modes')) {
+    await pc.evaluate(() => document.getElementById('planToggle').click());
+    const plan = await until(() => pc.evaluate(readButton, '#planToggle'), 8000);
+    check(!!plan && Math.abs(plan.height - 28) <= 0.5 && plan.background === 'rgba(0, 0, 0, 0)' && plan.font === '12px' && plan.color === plan.grey
+      && plan.words === 'Plan' && ICONS.against(plan.icon, 'planMode').same && plan.ownShown === 'visible' && plan.xShown === 'hidden' && plan.codicons === 0,
+      'Plan is Codex\'s plain button with its light bulb with rays and "Plan" in 12px words in the description colour, 28px high, no fill', plan && { ...plan, icon: ICONS.against(plan.icon, 'planMode') });
+    await pc.hover('#planToggle', { timeout: 5000 }).catch(() => {});
+    const hot = await until(async () => { const b = await pc.evaluate(readButton, '#planToggle'); return b && b.xShown === 'visible' ? b : null; }, 3000);
+    check(!!hot && hot.ownShown === 'hidden' && hot.background !== 'rgba(0, 0, 0, 0)', 'under the pointer Plan shows the round × in its icon\'s place and a faint fill', hot);
+    await shot('cxtb-plan-hover', { part: EDITOR, expect: 'A Codex conversation in plan mode, the pointer on Plan in the row under the message box: a faint round fill, a round × in place of the light bulb, then "Plan".' });
+    await pc.hover('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
+  }
+  if (opened) await t.call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+  await TL.dropStandIn(t.call);
 }
 
 module.exports = { run };

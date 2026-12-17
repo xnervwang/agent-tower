@@ -1314,7 +1314,7 @@
 ,{ "id": "codex-open-elsewhere-box", "what": "A Codex conversation open in another app has its notice in the message box's place, as Codex's page has it: a box with 24px corners and a hairline, the lock, \"This is open in another app\" over \"Close it there to continue here.\" and Retry; the message box and Work locally out of sight until it opens here (held by the unit check chat/test/ui/codex-panel-cx101shared.test.js)",
   "steps": ["cx-cx101shared"], "looks": ["cxs6-lock"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ,{ "id": "codex-toolbar-buttons", "what": "A Codex page's IDE context, Plan and Goal are Codex's plain footer buttons: 28px high, no fill at rest, 12px words in the description colour, Codex's own icons with the round x in the icon's place under the pointer; Goal is one Clear goal button, its icon alone at 262px (held by the unit check chat/test/ui/codex-panel-cx101toolbar.test.js)",
-  "steps": ["cx-cx101toolbar"], "looks": ["cxtb-ide-hover", "cxtb-goal-hover"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
+  "steps": ["cx-cx101toolbar"], "looks": ["cxtb-ide-hover", "cxtb-plan-hover", "cxtb-goal-hover"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ,{ "id": "codex-toolbar-send-slash-placeholder", "what": "On a Codex page the send button with nothing to send is the green at 18% under a dimmed green mark, as the other pages' in their colours; the / button's hover is Show command menu (/); the placeholder is one line cut with an ellipsis, in the quiet ink",
   "steps": ["cx-cx101toolbar"], "looks": ["cxtb-goal-262"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ]

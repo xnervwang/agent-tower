@@ -125,6 +125,8 @@ test('IDE context with its icon alone is 28px wide, as Codex\'s, by the row\'s w
 });
 
 test('Goal is one Clear goal button, its words given up with Plan\'s', () => {
+  /* 28px high with its 1px edges, as the two beside it. */
+  assert.equal(value(rule(CHROME, 'body.cx-chrome #tools > .goal-chip'), 'box-sizing'), 'border-box');
   const off = rule(CHROME, 'body.cx-chrome #tools > .goal-chip > .goal-off');
   assert.equal(value(off, 'position'), 'absolute');
   assert.equal(value(off, 'inset'), '-1px');
@@ -166,11 +168,11 @@ test('with nothing to send, a Codex page\'s send button is the other pages\' in 
   const oc = rule(CHAT_CSS, 'body[data-agent="OpenCode"]:not(.vscode-high-contrast) #send.empty');
   assert.match(value(oc, 'background'), /var\(--cc-tint\)/);
   assert.match(CHAT_CSS, /--cc-tint: color-mix\(in srgb, var\(--oc-blue\) 18%, transparent\);/);
-  /* A high contrast theme's dashed edge with no fill on every page, a Codex one too. */
-  const hc = rule(CHAT_CSS, 'body.vscode-high-contrast #send.empty');
-  assert.equal(value(hc, 'background'), 'transparent');
+  /* In a high contrast theme the dashed edge with no fill the other pages have (send-empty-hc.test.js). */
+  const hc = rule(CHAT_CSS, 'body.vscode-high-contrast[data-agent="Codex"] #send.empty');
+  const other = rule(CHAT_CSS, 'body.vscode-high-contrast:not([data-agent="Codex"]) #send.empty');
+  for (const p of ['opacity', 'background', 'border-style', 'border-color', 'color']) assert.equal(value(hc, p), value(other, p), p);
   assert.equal(value(hc, 'border-style'), 'dashed');
-  assert.doesNotMatch(CHAT_CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #send\.empty/);
 });
 
 test('a Codex page\'s / button has the Claude Code panel\'s hover, the other pages\' keep theirs', () => {

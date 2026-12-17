@@ -662,6 +662,7 @@ body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx {
    mark not drawn, so that a click anywhere on it leaves goal mode; the 1px rule before it stays. */
 body.cx-chrome #tools > .goal-chip {
   flex: none;
+  box-sizing: border-box;
   margin-left: 4px;
 }
 body.cx-chrome #tools > .goal-chip > .goal-off {

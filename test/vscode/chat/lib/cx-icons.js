@@ -5,9 +5,10 @@
 'use strict';
 /*
  * The icons Codex's own page draws where a Codex page draws them too, for the window steps that read them
- * (cx-apprmenu, cx-tl-cards, codex-own, cx-messages-chat, cx-composer-page, cx-safety) and for
+ * (cx-apprmenu, cx-tl-cards, codex-own, cx-messages-chat, cx-composer-page, cx-safety, cx-cx101toolbar) and for
  * chat/test/ui/codex-panel-cx101icon.test.js, codex-panel-cx101icon2.test.js, codex-panel-cx101goalbar.test.js,
- * codex-panel-cx101messages.test.js and codex-panel-cx101timeline.test.js: each one's frame (viewBox),
+ * codex-panel-cx101messages.test.js, codex-panel-cx101timeline.test.js and codex-panel-cx101toolbar.test.js: each one's
+ * frame (viewBox),
  * how many paths it has, and a digest of its paths, the path data and the fill rule of each, in order. A drawing read
  * off the page, as markup or as a mask's url(), is the same icon when its frame, its paths' count and their digest are
  * these.

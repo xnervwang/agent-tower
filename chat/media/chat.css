@@ -5572,9 +5572,10 @@ body.vscode-high-contrast .send-btn {
 #send.empty {
   opacity: 0.4;
 }
-/* With nothing to send in a high contrast theme, every page's send button is the Claude Code panel's: no fill, its edge
-   dashed in the theme's contrast border, its arrow the disabled ink 60% of the way over the page. */
-body.vscode-high-contrast #send.empty {
+/* With nothing to send in a high contrast theme, a Claude Code or OpenCode page's send button is the Claude Code
+   panel's: no fill, its edge dashed in the theme's contrast border, its arrow the disabled ink 60% of the way over the
+   page. */
+body.vscode-high-contrast:not([data-agent="Codex"]) #send.empty {
   opacity: 1;
   background: transparent;
   border-style: dashed;
@@ -5658,6 +5659,14 @@ body[data-agent="Codex"]:not(.vscode-high-contrast) #send.empty {
 }
 body.vscode-light[data-agent="Codex"] #send.empty {
   background: color-mix(in srgb, var(--cx-green) 16%, transparent);
+}
+/* In a high contrast theme a Codex page's is the other pages' there too: no fill, a dashed edge, the arrow dimmed. */
+body.vscode-high-contrast[data-agent="Codex"] #send.empty {
+  opacity: 1;
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--vscode-contrastBorder, transparent);
+  color: color-mix(in srgb, var(--vscode-disabledForeground) 60%, var(--page-bg));
 }
 .stop-mark {
   width: 10px;
