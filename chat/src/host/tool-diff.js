@@ -121,6 +121,9 @@ function writtenOf(item) {
 
 function toolDiffSides(item, now) {
   if (!item || item.kind !== 'tool') return null;
+  /* A call that ended in an error, as one you declined, left the file as it was: the diff is what it asked for, not
+     the file read now. */
+  if (item.state === 'error') now = null;
   const written = WRITES.test(String(item.name || '')) ? writtenOf(item) : null;
   if (written !== null) return writeSides(item.change, written);
   let input = null;
