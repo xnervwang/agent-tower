@@ -24,11 +24,13 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] {
   padding: 0;
   scrollbar-gutter: auto;
 }
+/* The list holds the fades at its ends (claude-menu-look.css), drawn in its fill, the menu's. */
 body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   padding: 4px 0 var(--inset, 5px);
+  background: inherit;
   scrollbar-gutter: stable;
   scrollbar-color: auto;
 }
