@@ -761,6 +761,13 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tab:not(.answered)::b
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tab.answered::before {
   margin-right: .2em;
 }
+/* Where the row of the headers is under 283px wide, the headers are at 0.9 of the chat's text, as the panel's new look
+   sets them in a narrow view; the row is the container (chat.css .q-card-head). */
+@container (width < 283px) {
+  body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-card-head .q-tab {
+    font-size: calc(var(--vscode-chat-font-size, 13px) * .9);
+  }
+}
 /* The questions 8px under the headers and the main button 8px under them, between hairlines that are not drawn; the
    question 7px over its answers. */
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked:not(.settled) .q-form {
@@ -1372,8 +1379,10 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .pe
 body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit:focus-visible {
   outline-offset: 2px;
 }
+/* The header shown, among several, is underlined 3px in its own ink in a dark or a light high contrast theme, as the
+   panel's new look marks it there, in place of the theme's active panel title line. */
 body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active {
-  box-shadow: inset 0 -1px;
+  border-bottom: 3px solid currentColor;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .model-menu-title {
   color: var(--cc-quiet);

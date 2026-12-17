@@ -4173,11 +4173,12 @@
     entry.qBox.append(entry.form, entry.allBtn);
     entry.askState = el('button', 'q-state');
     entry.askState.type = 'button';
-    entry.askState.append(el('span', null, 'Answered'), el('span', 'chev'));
+    entry.askWords = el('span', null, 'Answered');
+    entry.askState.append(entry.askWords, el('span', 'chev'));
     entry.askState.setAttribute('aria-expanded', 'true');
     entry.askState.title = 'Fold the answer';
     entry.heading.addEventListener('click', () => {
-      if (!entry.el.classList.contains('settled') || !entry.el.classList.contains('decision-answered')) return;
+      if (!entry.el.classList.contains('settled') || !entry.el.classList.contains('decision-answered') && !entry.el.classList.contains('q-declined')) return;
       entry.askShut = !entry.askShut;
       entry.el.classList.toggle('q-shut', entry.askShut);
       entry.askState.setAttribute('aria-expanded', entry.askShut ? 'false' : 'true');
@@ -7797,6 +7798,11 @@
           entry.el.classList.toggle('q-one', !many);
           entry.el.classList.toggle('q-paged', !!entry.paintPages && !decided);
           entry.el.classList.toggle('q-folded', !decided && !!entry.askFolded);
+          /* Cancelled, or left by a stopped turn, its row says Declined at its end in place of the line under its title,
+             as the Claude Code panel's new look marks it (claude-row-look.css). */
+          const declined = AGENT === 'Claude Code' && NEW_LOOK && decided && item.decision !== 'answered';
+          entry.el.classList.toggle('q-declined', declined);
+          if (entry.askWords) put(entry.askWords, declined ? 'Declined' : 'Answered');
           if (entry.paintPages && !decided) entry.paintPages();
           else put(entry.submit, many ? 'Submit answers' : 'Submit answer');
           /* Answered, its row in the log shows every question with its answer. */
