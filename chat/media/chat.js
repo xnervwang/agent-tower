@@ -3794,13 +3794,26 @@
     let timer = 0;
     /* The answer just picked on the new look's card, filled until the card goes on from it (chat.css q-confirming). */
     let confirming = null;
+    /* Whether the question of the answer just picked had no answer before it, which keeps Next question from being
+       pressed until the card goes on, as the panel's does. */
+    let freshPick = false;
+    /* Which questions were answered as the card last saw them, for freshPick. */
+    let answeredBefore = boxes.map((_, i) => isAnswered(i));
     function unconfirm() {
       if (confirming) confirming.classList.remove('q-confirming');
       confirming = null;
+      freshPick = false;
+    }
+    /* Ends the wait after a pick: the card does not go on. */
+    function cancelPick() {
+      clearTimeout(timer);
+      timer = 0;
+      unconfirm();
     }
     function show(n) {
-      clearTimeout(timer);
-      unconfirm();
+      /* On a Claude Code page the 300 ms after a pick run on while another question is shown by its header or by Left
+         and Right, as the panel's do; only Next question ends them (entry.showQuestion). */
+      if (!entry.ccTabs) cancelPick();
       const from = entry.qPage;
       entry.qPage = Math.max(0, Math.min(boxes.length - 1, n));
       boxes.forEach((b, i) => { b.hidden = i !== entry.qPage; });
@@ -3848,7 +3861,7 @@
       const n = open.find((i) => i > entry.qPage);
       return n !== undefined ? n : open.length ? open[0] : -1;
     };
-    entry.showQuestion = turnTo;
+    entry.showQuestion = (n) => { cancelPick(); turnTo(n); };
     function paintPages() {
       const done = boxes.filter((_, i) => isAnswered(i)).length;
       tabList.forEach((t, i) => {
@@ -3863,7 +3876,7 @@
       put(entry.qCount, done > 0 && done < boxes.length ? `${done} of ${boxes.length} answered` : '');
       /* The Claude Code panel's new look writes how many are answered inside the main button, at its right end, and
          only lets the button (and Enter) go on once the question shown is answered, or send once all of them are. */
-      const ready = next >= 0 ? isAnswered(entry.qPage) : done === boxes.length;
+      const ready = next >= 0 ? isAnswered(entry.qPage) && !(entry.ccTabs && freshPick) : done === boxes.length;
       if (entry.ccTabs) {
         if (entry.qCount.parentNode !== entry.submit) entry.submit.append(entry.qCount);
         /* Its words in a span of their own, over a hidden copy of the button's words that keeps their room
@@ -3887,28 +3900,47 @@
     let focused = null;
     entry.form.addEventListener('focusin', (e) => { focused = e.target; });
     entry.form.addEventListener('focusout', () => { focused = null; });
+    /* Words typed into Other's box answer its question without a change of a choice. */
+    entry.form.addEventListener('input', (e) => {
+      const t = e.target;
+      if (t && t.type === 'text') answeredBefore = boxes.map((_, i) => isAnswered(i));
+    });
     entry.form.addEventListener('change', (e) => {
       const t = e.target;
+      const was = answeredBefore;
+      answeredBefore = boxes.map((_, i) => isAnswered(i));
       if (!t || t.type !== 'radio' || !t.checked || t.dataset.other || entry.qPage >= boxes.length - 1) return;
+      /* On a Claude Code page a pick while the card waits to go on from another is the answer, but the wait and its mark
+         stay with the first pick, as the panel's do. */
+      if (entry.ccTabs && timer) return;
       const from = entry.qPage;
-      clearTimeout(timer);
-      unconfirm();
+      cancelPick();
       if (entry.ccTabs) {
         confirming = t.closest('.q-option');
         if (confirming) confirming.classList.add('q-confirming');
+        freshPick = !was[from];
+        if (freshPick) paintPages();
       }
       timer = setTimeout(() => {
+        timer = 0;
         unconfirm();
-        if (entry.qPage !== from || entry.sent) return;
-        /* The focus on the question just answered goes on with it to the next one's picked answer, else its first, as
-           the panel's does, rather than being lost with the question it hides. */
-        const held = !!focused && boxes[from].contains(focused);
+        if (entry.sent) return;
+        /* Codex's card stays on another question shown meanwhile; a Claude Code page's goes on from the question picked
+           to the one after it even then, as the panel's does. */
+        if (!entry.ccTabs && entry.qPage !== from) return;
+        /* The focus on the questions goes on with them to the next one's picked answer, else its first, as the panel's
+           does, rather than being lost with the question it hides. */
+        const held = !!focused && (entry.ccTabs ? entry.form.contains(focused) : boxes[from].contains(focused));
+        const at = entry.qPage;
         show(from + 1);
-        if (held) focusAnswer(entry.qPage);
+        if (held && entry.qPage !== at) focusAnswer(entry.qPage);
       }, 300);
     });
     (entry.ccTabs ? entry.el : entry.form).addEventListener('keydown', (e) => {
-      if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      /* A Claude Code page's card turns its questions whatever key is held with Left or Right, and none while it is
+         folded to its head, as the panel's does; a Codex page's only with no key held. */
+      if (entry.ccTabs ? entry.askFolded : e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (e.target && e.target.matches && e.target.matches('input[type="text"], textarea')) return;
       const n = entry.qPage + (e.key === 'ArrowRight' ? 1 : -1);
       if (n < 0 || n >= boxes.length) return;
@@ -3995,9 +4027,23 @@
       if (entry.askOneTab) entry.askOneTab.tabIndex = on ? 0 : -1;
     };
     entry.askFoldButton = fold;
+    /* Whether the press of the fold button is a pointer's, pressed down on it, rather than a key's. */
+    let pressed = false;
+    fold.addEventListener('pointerdown', (e) => { pressed = e.pressure > 0 || e.pointerType !== 'mouse'; });
     fold.addEventListener('click', (e) => {
       e.stopPropagation();
-      entry.foldAsk(!entry.askFolded);
+      const folding = !entry.askFolded;
+      const doc = entry.el.ownerDocument || (typeof document !== 'undefined' ? document : null);
+      const held = !!doc && entry.el.contains(doc.activeElement);
+      const byPointer = pressed && !!e.pointerType;
+      pressed = false;
+      entry.foldAsk(folding);
+      /* Folded from the card, the panel's new look says the message box is back, and a pointer's press hands the focus
+         on to it; a key's leaves it on the fold button. */
+      if (!folding || !entry.ccTabs || !held) return;
+      if (typeof sayToReader === 'function') sayToReader('Waiting for your answer. The message box is back.');
+      const box = byPointer && doc.getElementById ? doc.getElementById('input') : null;
+      if (box) setTimeout(() => { if (entry.askFolded) box.focus(); }, 0);
     });
     fold.title = 'Fold the question to its title';
     fold.setAttribute('aria-expanded', 'true');
@@ -4007,7 +4053,14 @@
     close.setAttribute('aria-label', 'Cancel');
     close.append(icon('close'));
     close.addEventListener('click', (e) => { e.stopPropagation(); if (!entry.cancel.disabled) answerAsk(entry, false); });
+    /* Folded, the new look's card says it waits between its headers and its fold button, words a screen reader does
+       not read (claude-folded-ask.css). */
     entry.askHead.append(entry.askTitle, fold, close);
+    if (entry.ccTabs) {
+      const wait = el('span', 'q-card-wait');
+      wait.setAttribute('aria-hidden', 'true');
+      entry.askHead.insertBefore(wait, fold);
+    }
     entry.heading.before(entry.askHead);
     entry.cancel.hidden = true;
     put(entry.hint, 'Esc to cancel');
@@ -4025,14 +4078,42 @@
        first or the last, and pick nothing; Enter on an answer not picked picks it, as Space does. The answers are radio
        buttons, whose own arrow keys pick as they move, Left and Right too where there is no question to go to: on the
        card no arrow key picks. Not while the question is folded, nor in Other's box. */
+    /* The answer of several a pick has just unticked, until the focus leaves an answer (answerKeys). */
+    if (entry.ccTabs && entry.form) {
+      entry.form.addEventListener('change', (e) => { const t = e.target; entry.askUnticked = t && t.type === 'checkbox' && !t.checked ? t : null; });
+      entry.form.addEventListener('focusout', () => { entry.askUnticked = null; });
+    }
+    /* Whether the question of answer `t` is answered. */
+    const fieldAnswered = (t) => {
+      const field = t.closest && t.closest('.q-field');
+      return !!field && [...field.querySelectorAll('input')].some((i) => (i.type === 'radio' || i.type === 'checkbox') && i.checked && !(i.otherBox && !i.otherBox.value.trim()));
+    };
     if (entry.ccTabs) entry.el.addEventListener('keydown', (e) => {
       const t = e.target;
       const choice = !!t && t.tagName === 'INPUT' && (t.type === 'radio' || t.type === 'checkbox');
+      /* A letter typed on the folded card goes to the message box, as on the panel's. */
+      if (t && entry.askFolded && t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA' && t.isContentEditable !== true
+        && (e.isComposing || e.key === 'Dead' || (/^[^\s\d]$/u.test(e.key) && !e.metaKey && (!e.ctrlKey || (typeof e.getModifierState === 'function' && e.getModifierState('AltGraph')))))) {
+        const doc = entry.el.ownerDocument || (typeof document !== 'undefined' ? document : null);
+        const box = doc && doc.getElementById ? doc.getElementById('input') : null;
+        if (box) box.focus();
+        return;
+      }
       if (!t || entry.askFolded || (!choice && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) return;
       if (!entry.askHead.contains(t) && !entry.form.contains(t)) return;
-      const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (t.type === 'radio' && plain) e.preventDefault(); return; }
-      if (e.key === 'Enter' && choice && !t.checked && plain) { e.preventDefault(); e.stopPropagation(); t.click(); return; }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (t.type === 'radio') e.preventDefault(); return; }
+      if (e.key === 'Enter' && choice) {
+        const held = e.ctrlKey || e.metaKey || e.altKey;
+        /* On the answer of several a pick just unticked, while its question is still answered, Enter is the card's (it
+           goes on or sends) rather than ticking it again, as on the panel's. */
+        if (!t.checked && !held && t === entry.askUnticked && fieldAnswered(t)) return;
+        if (!t.checked) { e.preventDefault(); e.stopPropagation(); t.click(); return; }
+        /* On an answer picked Enter is the card's, sending the answers as they were before it; with Ctrl, Alt or Cmd it
+           unticks an answer of several and sends nothing, and with Shift it is Enter, as on the panel's. */
+        if (held) { e.preventDefault(); e.stopPropagation(); if (t.type === 'checkbox') t.click(); return; }
+        if (e.shiftKey) { e.preventDefault(); e.stopPropagation(); answerAsk(entry, true); }
+        return;
+      }
       if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || (e.altKey && (e.ctrlKey || e.metaKey))) return;
       const shown = [...entry.form.querySelectorAll('.q-field')].find((f) => !f.hidden);
       const answers = shown ? [...shown.querySelectorAll('input')].filter((i) => i.type === 'radio' || i.type === 'checkbox') : [];
@@ -7362,6 +7443,8 @@
           /* Answered, its row in the log shows every question with its answer. */
           if (entry.paintPages && decided) for (const b of entry.form.querySelectorAll('.q-field')) b.hidden = false;
           dockAsk(entry, !decided);
+          /* The room of the new look's card over the message box, its questions scrolling in their own box. */
+          if (entry.ccTabs && typeof window !== 'undefined' && window.ClaudeAskRoom) window.ClaudeAskRoom.paint(entry.el, entry.form, document);
         }
         const unpicked = decided ? entry.form.querySelectorAll('.q-option input:not(:checked):not([data-bool]):not(.q-other)').length : 0;
         paintAllOptions(entry, decided, unpicked);
