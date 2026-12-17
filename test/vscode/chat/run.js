@@ -4970,6 +4970,10 @@ async function main() {
        actions at rest, a review's folded line, a patch's file rows, the / menu's Goal row and a conversation open in
        another app (lib/cx-cx101shared.js). */
     if (!real && step('cx-cx101shared')) await require('./lib/cx-cx101shared').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* A Codex conversation's title in its tab's header as the Claude Code panel's title button, which renames it,
+       "Link copied!" with no close button, /approve's rows of two lines and the hover of a row of its rail's list
+       (lib/cx-cx101misc.js). */
+    if (!real && step('cx-cx101misc')) await require('./lib/cx-cx101misc').run({ page, call, ext, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -1063,10 +1063,11 @@ class ChatPanel {
     /* The header over the conversation of a page in a tab, as the Claude Code panel's new look has one: the
        conversation's title (chat.js paintPageHead), and Bookmarks, Session history and New session. In the sidebar the
        view's title bar has those buttons, and a Codex page there draws Codex's own header (codex-chrome.js). */
-    /* A Claude Code conversation's header is the panel's new look's (claude-page-head.js); an OpenCode or Codex one's has
-       the same buttons, its title a heading, and a Codex one's takes Codex's own More and Settings before them
-       (codex-chrome.js). */
-    const pageHead = engine === 'claude' ? claudePageHead.html() : claudePageHead.heading();
+    /* A Claude Code or Codex conversation's header is the panel's new look's (claude-page-head.js), its title a button
+       that renames it; an OpenCode one's, and a Codex sub-agent's, whose page heads it with the sub-agent's name and
+       has no Rename (codex-chrome.js), have the same buttons and the title a heading. A Codex one's takes Codex's own
+       More and Settings before them (codex-chrome.js). */
+    const pageHead = engine === 'claude' || (engine === 'codex' && !this.parentOf()) ? claudePageHead.html() : claudePageHead.heading();
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */

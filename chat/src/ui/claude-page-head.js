@@ -10,8 +10,9 @@
  * The marks are drawn here in lines on a 16px square, as the panel's new look draws its own
  * (media/claude-page-head.css sizes and strokes them). The buttons keep the ids the page wires (media/chat.js).
  *
- * html(): the header's markup. heading(): the same header with the conversation's title as a heading, which the page
- * paints (media/chat.js), in place of the title button: an OpenCode conversation's, whose buttons are the panel's too.
+ * html(): the header's markup, a Claude Code or Codex conversation's (a Codex one's renames it through Codex).
+ * heading(): the same header with the conversation's title as a heading, which the page paints (media/chat.js), in
+ * place of the title button: an OpenCode conversation's, whose buttons are the panel's too, and a Codex sub-agent's.
  */
 
 /* Each svg carries its own size and each path its fill, as every svg the page draws before its style sheets apply. */
