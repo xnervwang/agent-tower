@@ -41,6 +41,54 @@ const chipLook = (look) => !!look && look.height === 26 && look.radius === '6px'
 /* Whether a computed length `v` is `n` pixels: a window zoomed out gives 12px as 11.9925px. */
 function px(v, n) { return Math.abs(parseFloat(v) - n) < 0.05; }
 
+/* The model list the host sends a Claude Code page once a program of its channel has listed its models (chat-panel.js
+   postModels, src/engines/claude/index.js listModels): its Default resolving to Opus 5.5 with the 1M context window,
+   which the model button names "Opus 5.5 (1M)", as the panel's button names the model it runs, and the models after
+   it. These steps run no Claude Code program, and until one has listed its models the button reads "Model"
+   (media/claude-start-pills.js); the steps that lay out the row by width give the page this list, so that its model
+   button is as wide as once its conversation has run. */
+const CLAUDE_MODELS = Object.freeze({ type: 'models', current: '', selection: 'claude/default', error: '', models: [
+  { id: 'claude/default', name: 'Default (recommended)', vendor: 'Anthropic', group: 'Anthropic', contextWindow: 1000000, resolvedModel: 'claude-opus-5-5[1m]' },
+  { id: 'claude/opus', name: 'Opus', vendor: 'Anthropic', group: 'Anthropic', contextWindow: 200000 },
+  { id: 'claude/sonnet', name: 'Sonnet', vendor: 'Anthropic', group: 'Anthropic', contextWindow: 200000 },
+  { id: 'claude/haiku', name: 'Haiku', vendor: 'Anthropic', group: 'Anthropic', contextWindow: 200000 }] });
+const CLAUDE_MODEL_NAME = 'Opus 5.5 (1M)';
+/* Gives the Claude Code page in frame `f` that list, and resolves with the model button's name once it reads
+   CLAUDE_MODEL_NAME ('' where it does not within 10 seconds). */
+async function nameClaudeModel(f, until) {
+  await f.evaluate((m) => window.postMessage(m, '*'), CLAUDE_MODELS);
+  const name = () => f.evaluate(() => { const n = document.querySelector('#model .model-name'); return n ? n.textContent : ''; });
+  return (await until(async () => ((await name()) === CLAUDE_MODEL_NAME ? CLAUDE_MODEL_NAME : null), 10000)) || '';
+}
+
+/* In the page: the line just over the model's line of a narrow row, whose lines are drawn from the bottom (chat.css):
+   its first part, the room it would take at the end of the model's line as the row's lines are broken (the row's gap,
+   its margins and its size then: its flex basis where that is in pixels, else its width, never under its least width),
+   and the room the model's line has left past its last part and that part's margin. A part goes over the model's line
+   only where that line has no room for it, so `need` is more than `room` there, to half a pixel. Null where nothing is over the model's
+   line. */
+function overNow() {
+  const tools = document.getElementById('tools');
+  const model = tools && tools.querySelector('.model-pill');
+  if (!model || !model.getClientRects().length) return null;
+  const n = (v) => parseFloat(v) || 0;
+  const mid = (e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; };
+  const shown = [...tools.children].filter((e) => !e.classList.contains('spacer') && !e.hidden && e.getClientRects().length
+    && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0);
+  const at = mid(model);
+  const s = getComputedStyle(tools);
+  const end = Math.max(...shown.filter((e) => Math.abs(mid(e) - at) <= 8).map((e) => e.getBoundingClientRect().right + n(getComputedStyle(e).marginRight)));
+  const edge = tools.getBoundingClientRect().right - n(s.paddingRight) - n(s.borderRightWidth);
+  const over = shown.filter((e) => mid(e) < at - 8);
+  if (!over.length) return null;
+  const next = Math.max(...over.map(mid));
+  const first = over.filter((e) => Math.abs(mid(e) - next) <= 8).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[0];
+  const c = getComputedStyle(first);
+  const size = Math.max(n(c.minWidth), /px$/.test(c.flexBasis) ? n(c.flexBasis) : first.getBoundingClientRect().width);
+  const r2 = (v) => Math.round(v * 100) / 100;
+  return { first: first.id || first.classList[0] || first.tagName, need: r2(n(s.columnGap) + n(c.marginLeft) + size + n(c.marginRight)), room: r2(edge - end) };
+}
+
 /* t: { page, call, check, shot, until, sleep, frameWith, folder } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith, folder } = t;
@@ -141,4 +189,4 @@ async function run(t) {
     await vscode.window.tabGroups.close(tabs); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`, file).catch(() => {});
 }
 
-module.exports = { run, pillLookNow, chipLook };
+module.exports = { run, pillLookNow, chipLook, nameClaudeModel, overNow, CLAUDE_MODEL_NAME };
