@@ -47,7 +47,8 @@ function readHeld() {
   return { agent: document.body.dataset.agent || '', shown, text: t ? t.textContent : '', whiteSpace: t ? getComputedStyle(t).whiteSpace : '',
     lines: t && lineHeight ? Math.round(t.getBoundingClientRect().height / lineHeight) : 0, error: !!b && b.classList.contains('held-error'),
     buttons: b ? [...b.querySelectorAll('button')].filter((x) => !x.hidden).map((x) => x.textContent.trim() || x.getAttribute('aria-label')) : [],
-    inert: !!document.getElementById('composer') && document.getElementById('composer').inert === true, log: (document.getElementById('log') || {}).textContent || '' };
+    inert: !!document.getElementById('composer') && document.getElementById('composer').inert === true, log: (document.getElementById('log') || {}).textContent || '',
+    inDock: !!b && !!b.closest('#dock'), box: !!document.getElementById('composer') && getComputedStyle(document.getElementById('composer')).display !== 'none' };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith } */
@@ -91,9 +92,10 @@ async function run(t) {
       "the banner has Codex's title and line and Retry, and no other words", bar || await held.evaluate(readHeld));
     check(!!bar && bar.whiteSpace === 'pre-line' && bar.lines >= 2, 'the title is a line of its own over the line under it', bar && { whiteSpace: bar.whiteSpace, lines: bar.lines });
     check(!!bar && bar.inert && /Earlier answer/.test(bar.log), 'the history shows under it and the message box is out of use', bar && { inert: bar.inert, log: bar.log.slice(0, 200) });
+    check(!!bar && bar.inDock && !bar.box, "the notice is in the message box's place, the box out of sight, as Codex's page puts it in place of its composer", bar && { inDock: bar.inDock, box: bar.box });
     await page.mouse.move(2, 450);
     await shot('cxh2-open-elsewhere', { features: ['codex open elsewhere'], part: EDITOR,
-      expect: 'A Codex conversation tab: above the log a yellow-edged banner with a lock and, in two lines, "This is open in another app" standing out over "Close it there to continue here.", with a Retry button at its right. Nothing says "Open in another Codex process" or "Opening this conversation here". The log shows "Earlier question" and "Earlier answer"; the message box below is dimmed.' });
+      expect: 'A Codex conversation tab: the log shows "Earlier question" and "Earlier answer", and at the bottom, where the message box would be, a box with round corners and a thin grey edge holding a lock and, in two lines, "This is open in another app" standing out over "Close it there to continue here.", with a plain Retry at its right after a short vertical line. There is no message box and no banner over the log. Nothing says "Open in another Codex process" or "Opening this conversation here".' });
     /* What the banner says over the next half minute, longer than Codex waits for a lock, for the log: nothing tells
        the tab the conversation was let go, so nothing should open it again meanwhile. */
     const said = [];

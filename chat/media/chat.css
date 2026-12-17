@@ -1460,24 +1460,33 @@ body.vscode-high-contrast .md .md-table.boxed {
   overflow-x: hidden;
 }
 
-/* Copy and Bookmark under a turn's reply, small and grey as the Claude Code panel draws them, shown whether or not the
-   pointer is on the reply on a Codex page (a Claude Code or OpenCode page's below); a Codex reply has its … and Branch
-   in new chat after them. */
+/* Copy and Bookmark under a turn's reply, small and grey as the Claude Code panel draws them; a Codex reply has its …
+   and Branch in new chat after them. */
 .reply-acts {
   display: flex;
   gap: 4px;
   margin-top: 8px;
 }
-/* On a Claude Code or OpenCode page they show as the Claude Code panel's new look shows them: under the last reply of
-   the conversation's last turn while no turn follows it (.last-reply, chat.js markLines), under another while the
-   pointer or the focus is on it or it is bookmarked, and else not, keeping their place. */
-body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act {
+/* They show as the Claude Code panel's new look shows them, and as Codex's page shows a turn's actions: under the last
+   reply of the conversation's last turn while no turn follows it (.last-reply, chat.js markLines), under another while
+   the pointer or the focus is on it or it is bookmarked, and else not, keeping their place. Each rule is on
+   body[data-agent], which every chat page's body has, so that it weighs what it weighed when it left a Codex page out. */
+body[data-agent] .msg.reply > .reply-acts > .reply-act {
   opacity: 0;
 }
-body:not([data-agent="Codex"]) .msg.reply.last-reply > .reply-acts > .reply-act,
-body:not([data-agent="Codex"]) .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
-body:not([data-agent="Codex"]) .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
+body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,
+body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
+body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
   opacity: 1;
+}
+/* On a Codex page also while the reply's … menu is open, and on a screen with no pointer to hover, as on Codex's. */
+body[data-agent="Codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act {
+  opacity: 1;
+}
+@media (hover: none) {
+  body[data-agent="Codex"] .msg.reply > .reply-acts > .reply-act {
+    opacity: 1;
+  }
 }
 .reply-act {
   display: inline-flex;
@@ -6964,6 +6973,15 @@ body:not([data-agent="Codex"]) .diff-sign:first-child {
   color: var(--muted);
   font-weight: 600;
 }
+/* On a Codex page a file's row ends with its lines added and removed (chat.js fileHead), as Codex's page ends the row of
+   each file a patch changes: 8px after the path, the two counts 4px apart, in the numbers' own weight and colours. */
+.diff-row.d-file > .d-file-count {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
 .diff-more {
   padding: 2px 8px 0;
   border-top: 0.5px solid var(--box-edge);
@@ -8001,6 +8019,15 @@ body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::
 #pageHead ~ #bottom #tools #historyBtn {
   display: none;
 }
+/* A Codex page's header in a tab is the new look's (claude-page-head.css), measured from the column's edges as a Codex
+   page lays out its log and its message box, the page's sides; Codex's More and Settings, and the spinner in place of
+   the history button's clock while a Codex conversation is in progress (codex-chrome.js), as large as the drawn marks. */
+body[data-agent="Codex"] #pageHead.cc-head {
+  --chat-edge: var(--page-side);
+}
+body[data-agent="Codex"] #pageHead.cc-head .head-btn > .codicon {
+  font-size: var(--cc-head-icon);
+}
 /* The pinned message has no top or bottom border (the new look's section), on every agent's page, so the strip over it
    and the band under it start at its edges: the strip covers the 8px between it and the header's hairline, not the
    hairline. */
@@ -8397,6 +8424,78 @@ body.read-only #composer {
 }
 body.read-only #welcome {
   display: none;
+}
+/* A Codex conversation open in another app, which the page sends nothing to: the banner in the message box's place
+   (chat.js applyReadOnly), as Codex's page draws its notice there in place of its composer. A box as wide as the
+   message box, its corners 24px round, a hairline round it and the page's ground in it; 16px over and under, 20px
+   before the lock and 12px after Retry. The title in bold in the text's colour over the line in the quiet ink, Retry a
+   ghost button after a hairline of its own; in a box at most 400px wide the hairline goes across under the words and
+   Retry is in the middle under it. The message box, Work locally, the goal bar and the plan's question are not drawn
+   meanwhile. */
+body[data-agent="Codex"] .held-bar.held-box {
+  container-type: inline-size;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 16px 12px 16px 20px;
+  color: var(--vscode-foreground);
+  background: transparent;
+  border: 1px solid var(--at-hairline-strong);
+  border-radius: 24px;
+}
+body[data-agent="Codex"] .held-bar.held-box > .codicon {
+  color: var(--muted);
+}
+body[data-agent="Codex"] .held-bar.held-box .held-text {
+  flex: 1 1 0;
+  color: var(--muted);
+  line-height: 20px;
+}
+body[data-agent="Codex"] .held-bar.held-box .held-text::first-line {
+  color: var(--vscode-foreground);
+}
+body[data-agent="Codex"] .held-bar.held-box::after {
+  content: '';
+  order: 1;
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 0;
+  background: var(--at-hairline-strong);
+}
+body[data-agent="Codex"] .held-bar.held-box > .held-retry {
+  order: 2;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 8px;
+  color: var(--vscode-foreground);
+  background: transparent;
+}
+body[data-agent="Codex"] .held-bar.held-box > .held-retry:hover:not(:disabled) {
+  background: var(--vscode-toolbar-hoverBackground, var(--at-fill-hover));
+}
+body[data-agent="Codex"] .held-bar.held-box > .held-retry:disabled {
+  opacity: 0.5;
+}
+@container (max-width: 400px) {
+  body[data-agent="Codex"] .held-bar.held-box > .held-retry {
+    margin-inline: auto;
+  }
+}
+@container (max-width: 400px) {
+  body[data-agent="Codex"] .held-bar.held-box::after {
+    flex-basis: 100%;
+    width: auto;
+    height: 1px;
+    margin: 0;
+  }
+}
+body[data-agent="Codex"].cx-held-box #composer,
+body[data-agent="Codex"].cx-held-box #dock > .cx-where,
+body[data-agent="Codex"].cx-held-box #dock > .goal-bar,
+body[data-agent="Codex"].cx-held-box .cx-upgrade-wrap,
+body[data-agent="Codex"].cx-held-box #implementAsk {
+  display: none !important;
 }
 /* The box over the log once the agent's program quit while a turn ran (chat.js applyExit), as the Claude Code panel's
    new look draws it: a red edge on a red-tinted ground, the error mark, two lines in the text's colour, Details and Show
