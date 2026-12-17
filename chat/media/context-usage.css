@@ -260,3 +260,9 @@ body:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-pct {
     padding-right: 0;
   }
 }
+/* In a high contrast theme the bar and Free space's swatch are an edge of the theme's contrast border with no ground. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .cu-track,
+body.vscode-high-contrast:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"]) {
+  box-shadow: inset 0 0 0 1px var(--at-hairline-strong);
+  background: none;
+}

@@ -98,3 +98,9 @@ test('each model\'s counts are drawn in pieces that break between them, and an e
   assert.match(src, /split\(\/\(\?<=,\) \/\)/);
   assert.match(src, /'cl-dialog-message cl-mcp-none', 'No MCP servers configured'/);
 });
+
+test('in a high contrast theme the bar and Free space\'s swatch are an edge with no ground', () => {
+  const r = rule(CU, 'body.vscode-high-contrast:not([data-agent="Codex"]) .cu-track,\nbody.vscode-high-contrast:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"])');
+  assert.equal(r['box-shadow'], 'inset 0 0 0 1px var(--at-hairline-strong)');
+  assert.equal(r.background, 'none');
+});
