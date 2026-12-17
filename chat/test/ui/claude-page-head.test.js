@@ -49,7 +49,7 @@ test('a Claude Code page in a tab has the panel\'s header: the title button, the
   assert.doesNotMatch(header, /codicon/, 'its marks drawn in lines, not the icon font\'s');
   assert.match(head.MARKS.bookmark, /class="mark-line"[^>]*\/><path class="mark-fill"/, 'a bookmark with a filled one for the open panel');
   const codex = pageOf('codex');
-  assert.match(codex, /<header id="pageHead" class="cc-head"><h1 class="page-title"><\/h1><div class="page-acts">/, "a Codex page's has the same buttons, its title a heading");
+  assert.match(codex, /<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session">/, "a Codex page's has the title button too, and the same buttons");
   assert.doesNotMatch(codex, /title="Open another conversation of this folder"/);
 });
 
