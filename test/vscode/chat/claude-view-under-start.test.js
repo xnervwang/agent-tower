@@ -4,8 +4,9 @@
 
 'use strict';
 /* Where the low-view window step (lib/claude-view-under.js) starts and how it splits the editor area: one group laid
-   out anew before the first split, whatever a step before it left, the chat's group the first cell of every split, and
-   a try after the first splitting from one whole group again rather than asking for the same layout. */
+   out anew before the first split, whatever a step before it left, the chat's group the first cell of every split, its
+   sizes the editor area's pixels so that a grid taking them as pixels lays out the same cells as one taking them as
+   shares, and a try after the first splitting from one whole group again rather than asking for the same layout. */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -32,6 +33,24 @@ test('a split puts the chat\'s group first, as wide and as high as asked, with a
   assert.strictEqual(cells.length, 3);
   assert.strictEqual(cells[0].size, 0.72);
   assert.strictEqual(Math.round(cells[1].size * 100) / 100, 0.28);
+});
+
+test('with the editor area\'s size the split is in its pixels, the same shares of it', () => {
+  const l = layoutOf(0.3, 0.72, { width: 1000, height: 800 });
+  assert.strictEqual(l.groups[0].size, 300);
+  assert.strictEqual(Math.round(l.groups[1].size), 700);
+  const cells = leaves(l);
+  assert.strictEqual(Math.round(cells[0].size), 576);
+  assert.strictEqual(Math.round(cells[1].size), 224);
+  assert.deepStrictEqual(layoutOf(0.25, 1, { width: 1200, height: 900 }), { orientation: 0, groups: [{ size: 300 }, { size: 900 }] });
+});
+
+test('the step reads the editor area\'s size after laying it out as one group and splits with it', () => {
+  const single = SRC.indexOf("SINGLE);");
+  const read = SRC.indexOf('box = await page.evaluate(');
+  const first = SRC.indexOf('await layout(share, 1);');
+  assert.ok(single > 0 && read > single && first > read, { single, read, first });
+  assert.match(SRC, /const layout = \(left, high\) => call\([^\n]*layoutOf\(left, high, box\)\);/);
 });
 
 test('the whole height is the chat\'s column alone beside the empty group', () => {
