@@ -22,3 +22,10 @@ body:not([data-agent="Codex"]) .tool > .tool-body:has(> .tool-diff.cc-row:not([h
   border-radius: inherit;
   overflow: hidden;
 }
+/* That edge is in the colour of the panel's well border, as its diff box's (--cc-well-border, claude-row-look.css): in a
+   dark theme the page's background at a lightness of .32, shown only while the page is darker than .2; in a light theme
+   the page's hairline; in a high contrast one the contrast border. Of no more weight than the body's own rules for a
+   failed call (claude-edit-failure.css) and the box under the pointer (claude-line-cut.css), whose colours stay. */
+body:not([data-agent="Codex"]) .tool > .tool-body:where(:has(> .tool-diff.cc-row)) {
+  border-color: var(--cc-well-border);
+}
