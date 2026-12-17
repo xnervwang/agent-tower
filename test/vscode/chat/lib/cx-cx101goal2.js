@@ -220,6 +220,11 @@ async function run(t) {
     await shot('cxg2-2-goal-rail-541', { features: ['codex goal rail'], part: EDITOR,
       expect: 'A Codex conversation tab whose page is 541px wide at its left. Over the message box, a panel of two rows a little narrower than the box, as far in at the left as at the right, with no visible edge, only its fill, its top corners round: "Pursuing goal Tidy the categories" with a target icon before it and three small icons at its right, and under it "Work locally" with its icon; the panel meets the box with no notch at the box\'s top corners. The reply above no longer has "Goal achieved" under it.' });
     await chat.evaluate(widen, 0);
+    /* The new goal cleared with its bar's Clear goal before the tab closes, so that a Codex conversation a later step
+       starts does not come with it. */
+    await chat.click('.goal-bar:not([hidden]) button[data-goal="clear"]', { timeout: 5000 }).catch(() => {});
+    const left = await until(() => chat.evaluate(() => (document.querySelector('.goal-bar:not([hidden])') ? null : true)).catch(() => null), 10000);
+    check(!!left, 'Clear goal on the goal bar leaves the conversation without its goal, so that the steps after this one start without it');
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});

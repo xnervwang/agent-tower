@@ -135,8 +135,9 @@ function placed(m) {
   return last.length === 1 && last[0] === 'background' && at('model') < at('send') && at('send') === at('attach') && atEnd;
 }
 /* Where the pill ends a line of the row under lines that end with the send button (every layout but one line), its
-   right edge level with the send button's, so that the row's right ends line up. */
-const pillLevel = (m) => !!m && (m.layout === 'row' || (m.pillRight > 0 && Math.abs(m.pillRight - m.sendRight) <= Math.max(1, m.px || 1)));
+   right edge level with the send button's within 3px, so that the row's right ends line up: the pill's round end a
+   couple of pixels in from the button's corner still reads as level. */
+const pillLevel = (m) => !!m && (m.layout === 'row' || (m.pillRight > 0 && Math.abs(m.pillRight - m.sendRight) <= Math.max(3, m.px || 1)));
 /* The words of the row whole, as the official footer has them at that width. */
 function wordsAsOfficial(m) {
   if (!m || m.model.cut || m.mode.cut || m.ide.cut || !m.model.words) return false;
