@@ -761,6 +761,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
      as their call's result names it: a report one hands back after its end is that end's summary. */
   const endsOf = new Map();
   const callsByAgent = new Map();
+  /* The call that started the subagent `taskId`, as its call's result or the metadata beside its transcript names it. */
+  const callOfTask = (taskId) => callsByAgent.get(taskId) || callOf(taskId);
   /* A subagent's report handed back as a message, the record `rec`: kept for the end of its subagent to come, and the
      summary of the end it had when it finished. */
   const handed = (rec) => {
@@ -987,7 +989,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       }
       if (qo !== 'peer' && !agents) agents = await subagentsOf(file);
       if (qo === 'subagent-report') handed(q);
-      const ev = syntheticMessage(q, qo, came, { title: titleOf, callOf, dir, peerOf });
+      const ev = syntheticMessage(q, qo, came, { title: titleOf, callOf: callOfTask, dir, peerOf });
       if (open && !(answered && !working)) { out.push(ev); continue; }
       end('endTurn', lastAt);
       held.push({ ev, at: came, offset, origin: qo });
@@ -1050,7 +1052,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       if (typeof r.uuid === 'string' && r.uuid) heard.add(r.uuid);
       if (o === 'subagent-report') handed(r);
       if (o === 'task-notification') { const done = backgroundEnd(r); if (done) out.push(done); out.push(...noticedEnds(r)); }
-      const ev = syntheticMessage(r, o, at, { title: titleOf, callOf, dir, peerOf });
+      const ev = syntheticMessage(r, o, at, { title: titleOf, callOf: callOfTask, dir, peerOf });
       /* It goes into a turn still at work; else it waits for the model's answer to begin one. */
       if (open && !(answered && !working)) { out.push(ev); continue; }
       end('endTurn', before);
