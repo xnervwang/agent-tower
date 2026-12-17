@@ -69,7 +69,7 @@ const os = require('os');
 const path = require('path');
 const brand = require('../brand');
 const { pluginsForPage, mentionsOf, statusForPage, feedbackOf, FEEDBACK_KINDS, SEND } = require('./codex-composer');
-const { serverForPage } = require('./codex-chrome');
+const { serverForPage, hiddenForPage } = require('./codex-chrome');
 const { createCodexMcpReauth } = require('./codex-mcp-reauth');
 const { followUpModeOf } = require('./codex-settings');
 
@@ -657,6 +657,14 @@ function createCodexCmds(deps) {
         const waiting = {};
         const first = await Promise.race([asked, new Promise((ok) => setTimeout(() => ok(waiting), HOME_MODEL_WAIT_MS))]);
         if (first === waiting) { modelState = 'loading'; later = asked.then(() => {}, () => {}); } else model = first;
+        /* A model Codex does not list, as one config.toml names that model/list marks hidden: its name and efforts from
+           Codex's catalog, as a conversation's page has them (codex-chrome.js hiddenForPage); Custom for one it does not
+           have. */
+        const unlisted = model && typeof model.model === 'string' && model.model && !(Array.isArray(model.models) ? model.models : []).some((x) => x && x.id === model.model);
+        if (unlisted && typeof e.catalogModel === 'function') {
+          const hidden = hiddenForPage(await Promise.resolve(e.catalogModel({ model: model.model })).catch((err) => { log(`codex commands: the new conversation's model in Codex's catalog: ${(err && err.message) || err}`); return null; }));
+          if (hidden) model = { ...model, hidden };
+        }
       }
     } catch (err) { modelState = 'failed'; log(`codex commands: the model of a new conversation: ${(err && err.message) || err}`); }
     let ide = null;
@@ -680,6 +688,7 @@ function createCodexCmds(deps) {
       models: (Array.isArray(m.models) ? m.models : []).filter((x) => x && typeof x.id === 'string').slice(0, 200)
         .map((x) => ({ id: word(x.id), name: word(x.name) || word(x.id), efforts: (Array.isArray(x.efforts) ? x.efforts : []).filter((v) => typeof v === 'string').slice(0, 12).map((v) => v.slice(0, 40)), defaultEffort: word(x.defaultEffort, 40) })),
       def: m.def && typeof m.def.model === 'string' ? { model: word(m.def.model), effort: word(m.def.effort, 40) } : null,
+      ...(m.hidden && typeof m.hidden === 'object' && hiddenForPage({ ...m.hidden, hidden: true }) ? { hidden: hiddenForPage({ ...m.hidden, hidden: true }) } : {}),
     };
   }
   /* Whether conversation `id` waits for its first message with no thread (its standsBy()). */

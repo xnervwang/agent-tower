@@ -63,11 +63,41 @@ const PREFILL_MS = 9500;
 /* How long draft() may take to put a message in the box. */
 const DRAFT_MS = 9500;
 
-/* The session id of an agenttowerchat-session:/<id> URI, or ''. */
-function sessionOfUri(uri) {
+/* What a session id in a tab's resource may be. */
+const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
+/* The session id an agenttowerchat-session:/<id> URI names, as it is written, or ''. */
+function rawSessionOfUri(uri) {
   if (!uri || uri.scheme !== SCHEME) return '';
   const id = String(uri.path || '').replace(/^\/+/, '').split('/')[0];
-  return /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/.test(id) ? id : '';
+  return SESSION_ID.test(id) ? id : '';
+}
+/*
+ * The tabs handed over to another conversation, by the session id their resource names: a Codex conversation's tab that
+ * waited for its first message gives its page to the conversation started for that message (chat/index.js
+ * startFromStandby), and keeps its resource, as VS Code gives a tab no other. heirs.set(from, to) and drop(from); list()
+ * the pairs, for the window to keep them over a reload, and load(pairs) them back.
+ */
+const HEIRS_MAX = 100;
+const heirOf = new Map();
+const heirs = {
+  set(from, to) {
+    if (!SESSION_ID.test(String(from)) || !SESSION_ID.test(String(to)) || from === to) return false;
+    heirOf.delete(from);
+    heirOf.set(from, to);
+    while (heirOf.size > HEIRS_MAX) heirOf.delete(heirOf.keys().next().value);
+    return true;
+  },
+  drop: (from) => heirOf.delete(from),
+  get: (from) => heirOf.get(from) || '',
+  list: () => [...heirOf],
+  load(pairs) {
+    for (const p of Array.isArray(pairs) ? pairs : []) if (Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string') heirs.set(p[0], p[1]);
+  },
+};
+/* The session id of an agenttowerchat-session:/<id> URI, or '': the conversation the tab was handed over to, if it was. */
+function sessionOfUri(uri) {
+  const id = rawSessionOfUri(uri);
+  return (id && heirOf.get(id)) || id;
 }
 
 /*
@@ -560,7 +590,7 @@ function accept(core, source, log) {
   return { accepted: false, code, reason, registration: null };
 }
 
-module.exports = { createAgentTowerSource, register, toConversation, stateOf, waitReason, sessionOfUri, uriOf, uriOfName, tabName, tabTitle, nameOfUri, rawNameOfUri, isChatTab, PROTOCOL, CORE_ID, VIEW_TYPE, SCHEME, EXTENSION_ID, DRAFT_MS };
+module.exports = { createAgentTowerSource, register, toConversation, stateOf, waitReason, sessionOfUri, rawSessionOfUri, heirs, uriOf, uriOfName, tabName, tabTitle, nameOfUri, rawNameOfUri, isChatTab, PROTOCOL, CORE_ID, VIEW_TYPE, SCHEME, EXTENSION_ID, DRAFT_MS };
 
 /* Read when asked: the id is picked at activation, after this module has loaded (src/host/source-id.js). */
 Object.defineProperty(module.exports, 'ID', { enumerable: true, get: () => ownId.current() });
