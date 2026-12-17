@@ -301,7 +301,7 @@ test('a changed model list of the agent is listed again in this tab and told to 
   assert.equal(chat.state.items.length, 0, 'it is not a row of the conversation');
   chat.dispose();
   const INDEX = require('fs').readFileSync(path.join(ROOT, 'index.js'), 'utf8');
-  assert.match(INDEX, /modelsChanged: \(\) => \{\n\s*for \(const c of chats\) if \(c !== chat && !c\.disposed && c\.conversation && \(c\.conversation\.engine \|\| 'opencode'\) === \(conv\.engine \|\| 'opencode'\)\) c\.reloadModels\(\);/,
+  assert.match(INDEX, /modelsChanged: \(\) => \{\n\s*if \(typeof conv\.listModels === 'function'\) return;\n\s*for \(const c of chats\) if \(c !== chat && !c\.disposed && c\.conversation && \(c\.conversation\.engine \|\| 'opencode'\) === \(conv\.engine \|\| 'opencode'\)\) c\.reloadModels\(\);/,
     "the core lists the models again in the agent's other tabs");
 });
 
