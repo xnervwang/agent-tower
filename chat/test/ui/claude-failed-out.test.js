@@ -201,7 +201,7 @@ function fakeBox() {
     o.classList = classList(o);
     o.style = { setProperty: (k, v) => { o.props[k] = String(v); }, getPropertyValue: (k) => o.props[k] || '', removeProperty: (k) => { delete o.props[k]; } };
     o.append = (...k) => { o.kids.push(...k); };
-    Object.defineProperty(o, 'textContent', { get: () => (o.text !== undefined ? o.text : o.kids.map((k) => k.textContent).join('')), set: (t) => { o.text = t; o.kids = []; } });
+    Object.defineProperty(o, 'textContent', { configurable: true, get: () => (o.text !== undefined ? o.text : o.kids.map((k) => k.textContent).join('')), set: (t) => { o.text = t; o.kids = []; } });
     return o;
   };
   doc.createElement = make;
