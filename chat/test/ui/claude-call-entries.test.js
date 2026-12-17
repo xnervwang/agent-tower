@@ -159,21 +159,22 @@ test('the page writes the count at the row\'s right of a done Grep or Glob on a 
   assert.match(PAGE, /else if \(entry\.state\.dataset\.opens && !\(entry\.countEnd && entry\.countEnd\.opens\)\) \{/, 'a count that opens keeps its button between drawings');
   assert.match(PAGE, /if \(typeof SCT !== 'undefined' && SCT\) SCT\.mark\(entry\.state, opensWords \? null : entry\.countEnd\);/);
   assert.match(PAGE, /api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part \}\);/, 'the state words open their part');
-  assert.match(PANEL, /openContent\(this\.vscode, \{ title: `\$\{item\.name \|\| 'Tool'\} \$\{part\}`, text,/, 'in a tab titled "Grep output" or "Glob output"');
+  assert.match(PANEL, /const named = this\.state\.engine === 'claude' && part === 'output' && \(item\.name === 'Grep' \|\| item\.name === 'Glob'\);\n\s*if \(text\) openContent\(this\.vscode, \{ title: `\$\{item\.name \|\| 'Tool'\} \$\{part\}`, text, wraps: partWraps\(\{ tool: item\.name, part, text \}\), \.\.\.\(named \? \{ named \} : \{\}\) \}\)/,
+    'in a tab labelled "Grep output" or "Glob output" alone, as the panel labels it (open-content.js named)');
 });
 
 /* ---------- a NotebookEdit's row ---------- */
 
 test('a NotebookEdit is named for what it does to the cell, its link the notebook\'s name and the cell\'s id', () => {
   assert.deepEqual(NBR.head({ notebook_path: '/w/books/rows/calc.ipynb', cell_id: 'c1', new_source: 'x = 2' }),
-    { name: 'Edit notebook cell', link: 'calc.ipynb:c1', cell: ':c1', after: '' });
+    { name: 'Edit notebook cell', words: '/w/books/rows/calc.ipynb:c1', link: 'calc.ipynb:c1', cell: ':c1', after: '' });
   assert.deepEqual(NBR.head(JSON.stringify({ notebook_path: 'C:\\w\\calc.ipynb', cell_id: 'c4', edit_mode: 'delete' })),
-    { name: 'Delete notebook cell', link: 'calc.ipynb:c4', cell: ':c4', after: '' }, 'its JSON as the row keeps it, a Windows path');
+    { name: 'Delete notebook cell', words: 'C:\\w\\calc.ipynb:c4', link: 'calc.ipynb:c4', cell: ':c4', after: '' }, 'its JSON as the row keeps it, a Windows path');
   assert.deepEqual(NBR.head({ notebook_path: '/w/calc.ipynb', cell_id: 'c2', edit_mode: 'insert', cell_type: 'code', new_source: 'y' }),
-    { name: 'Insert notebook cell', link: 'calc.ipynb', cell: '', after: ' after c2' }, 'an insert names the cell it goes after, out of the link');
-  assert.deepEqual(NBR.head({ notebook_path: '/w/calc.ipynb', new_source: 'z' }), { name: 'Edit notebook cell', link: 'calc.ipynb', cell: '', after: '' });
-  assert.deepEqual(NBR.head({ new_source: 'z' }), { name: 'Edit notebook cell', link: '', cell: '', after: '' }, 'no notebook, no link');
-  assert.deepEqual(NBR.head('not json'), { name: 'Edit notebook cell', link: '', cell: '', after: '' });
+    { name: 'Insert notebook cell', words: '/w/calc.ipynb', link: 'calc.ipynb', cell: '', after: ' after c2' }, 'an insert names the cell it goes after, out of the link');
+  assert.deepEqual(NBR.head({ notebook_path: '/w/calc.ipynb', new_source: 'z' }), { name: 'Edit notebook cell', words: '/w/calc.ipynb', link: 'calc.ipynb', cell: '', after: '' });
+  assert.deepEqual(NBR.head({ new_source: 'z' }), { name: 'Edit notebook cell', words: '', link: '', cell: '', after: '' }, 'no notebook, no link');
+  assert.deepEqual(NBR.head('not json'), { name: 'Edit notebook cell', words: '', link: '', cell: '', after: '' });
 });
 
 test('the cell\'s id at the end of the link is a part of its own, in the quiet ink', () => {
@@ -198,8 +199,10 @@ test('a NotebookEdit\'s notebook is its file, which the row links and a click op
   const row = s.items.find((i) => i.kind === 'tool' && i.name === 'NotebookEdit');
   assert.deepEqual(row.file, { path: '/w/books/rows/calc.ipynb' });
   assert.equal(vm.fileOf({ file_path: '/w/a.txt', notebook_path: '/w/b.ipynb' }).path, '/w/a.txt', 'a file_path still comes first');
-  assert.match(PAGE, /if \(item\.name === 'NotebookEdit' && NBR\) \{ const h = NBR\.head\(item\.input\); return \{ name: h\.name, summary: h\.link, notebook: h \}; \}/,
-    'the row\'s name and words from it (ownRow)');
+  assert.match(PAGE, /if \(item\.name === 'NotebookEdit' && NBR\) \{ const h = NBR\.head\(item\.input\); return \{ name: h\.name, summary: h\.words, notebook: h \}; \}/,
+    'the row\'s name and words from it (ownRow), the words split into the link and the folder as a file\'s are');
+  assert.match(PAGE, /const parts = where && !search && said\.startsWith\(where\) \? \{ \.\.\.P\.pathParts\(where\), rest: said\.slice\(where\.length\) \} : null;/,
+    'the notebook\'s name, then the cell\'s id after it, and its folder');
   assert.match(PAGE, /const NBR = AGENT === 'Claude Code' && window\.ClaudeNotebookRow \? window\.ClaudeNotebookRow : null;/);
   assert.match(PAGE, /if \(NBR && named && named\.notebook\) NBR\.cellPart\(entry\.summary, named\.notebook\.cell, document\);/);
   assert.match(PAGE, /entry\.cellAfter = el\('span', 'tool-range'\); entry\.summary\.after\(entry\.cellAfter\);/, 'an insert\'s cell after the link');

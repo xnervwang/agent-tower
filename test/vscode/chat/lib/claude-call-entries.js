@@ -9,8 +9,8 @@
  *   a Grep or a Glob   its count at the row's right ("3 lines", "2 files", "4 files") in the quiet ink, underlined in
  *                      its colour at 75%, a button a screen reader is told opens the full text; a click on it, or Enter
  *                      on it, opens "Grep output" or "Glob output" in an editor, the call's whole result
- *   a NotebookEdit     "Edit notebook cell", then "calc.ipynb:c1" as a link, ":c1" in the quiet ink; a click opens the
- *                      notebook
+ *   a NotebookEdit     "Edit notebook cell", then "calc.ipynb:c1" as a link, ":c1" in the quiet ink, and its folder;
+ *                      a click opens the notebook
  *   a background Bash  "Started in the background" in its box, its task's id its hover and not written, and Show output
  *                      at the right of the line, named after the command's description, which opens the agent map on
  *                      the task's details; once the command ends Show output is hidden in its room
@@ -117,7 +117,7 @@ async function run(t) {
     // CE2. A click on "3 lines" opens "Grep output", the call's whole result; Enter on "4 files" opens "Glob output".
     await f.locator('#log .tool[data-tool="Grep"] > .tool-head > .tool-state').first().click();
     const grepOpen = await until(async () => ((await tabs()) || []).some((l) => l.trim() === 'Grep output') && ((await editorText()) || []).includes(want.lines.text) || null, 15000, 200);
-    check(!!grepOpen, 'a click on "3 lines" opens a tab "Grep output" holding the Grep\'s whole result', { tabs: await tabs() });
+    check(!!grepOpen, 'a click on "3 lines" opens a tab labelled "Grep output" alone, holding the Grep\'s whole result', { tabs: await tabs() });
     const stillOne = (await read()).counts[0];
     check(stillOne.text === want.lines.words, 'the row is as it was', stillOne);
     await closeTabs('^Grep output');
@@ -125,13 +125,13 @@ async function run(t) {
     await f.locator('#log .tool[data-tool="Glob"] > .tool-head > .tool-state').last().focus();
     await page.keyboard.press('Enter');
     const globOpen = await until(async () => ((await tabs()) || []).some((l) => l.trim() === 'Glob output') && ((await editorText()) || []).includes(want.glob.text) || null, 15000, 200);
-    check(!!globOpen, 'Enter on "4 files" opens a tab "Glob output" holding the Glob\'s whole result', { tabs: await tabs() });
+    check(!!globOpen, 'Enter on "4 files" opens a tab labelled "Glob output" alone, holding the Glob\'s whole result', { tabs: await tabs() });
     await closeTabs('^Glob output');
     await call('return vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup");');
 
     // CE3. A NotebookEdit: "Edit notebook cell", "calc.ipynb:c1" a link, ":c1" in the quiet ink, no folder; a click opens the notebook.
     const nb = dark.notebook;
-    check(nb.name === 'Edit notebook cell' && nb.words === `calc.ipynb:${ENTRIES.cell}` && nb.folder === '', 'the NotebookEdit row reads "Edit notebook cell calc.ipynb:c1", no folder', nb);
+    check(nb.name === 'Edit notebook cell' && nb.words === `calc.ipynb:${ENTRIES.cell}` && nb.folder === ENTRIES.folder, 'the NotebookEdit row reads "Edit notebook cell calc.ipynb:c1", then its folder', nb);
     check(nb.linked && nb.path.replace(/\\/g, '/').endsWith(ENTRIES.notebook) && nb.title === '', 'its words are a link to the notebook, with no hover', nb);
     check(!!nb.cell && nb.cell.text === `:${ENTRIES.cell}` && nb.cell.color === dark.quiet && nb.color !== dark.quiet, 'the cell\'s id in the quiet ink, the notebook\'s name in the link\'s', { nb, quiet: dark.quiet });
     await f.locator('#log .tool[data-tool="NotebookEdit"] .tool-summary').last().click();
@@ -150,7 +150,7 @@ async function run(t) {
       'Show output at the right of the line, named "Show output: Serve the books folder"', bg.link);
     check(bg.link.a.color === dark.quiet && bg.link.a.deco === 'underline' && bg.link.a.decoColor === bg.link.a.mixed, 'in the quiet ink, underlined in its colour at 75%', { a: bg.link.a, quiet: dark.quiet });
     await shot('claude-call-entries-01-dark', { features: ['claude-call-entries'], part: EDITOR,
-      expect: 'A Claude Code chat tab in Dark 2026: rows "Grep \\"total\\" (in entries/books)" ending in "3 lines" and "2 files", "Glob \\"*\\" (in entries/books)" ending in "4 files", each count grey and underlined at the row\'s right; "Edit notebook cell calc.ipynb:c1" with calc.ipynb in the link colour and ":c1" grey; "Bash  Serve the books folder" with a box holding "$ python3 -m http.server 8765" and under it "Started in the background" with "Show output" underlined at the right. Not: "Command running in background with ID" in the box, nor the task id b4wq7n2kx written, nor "NotebookEdit" as a row name.' });
+      expect: 'A Claude Code chat tab in Dark 2026: rows "Grep \\"total\\" (in entries/books)" ending in "3 lines" and "2 files", "Glob \\"*\\" (in entries/books)" ending in "4 files", each count grey and underlined at the row\'s right; "Edit notebook cell calc.ipynb:c1 entries/books" with calc.ipynb in the link colour, ":c1" and the folder grey; "Bash  Serve the books folder" with a box holding "$ python3 -m http.server 8765" and under it "Started in the background" with "Show output" underlined at the right. Not: "Command running in background with ID" in the box, nor the task id b4wq7n2kx written, nor "NotebookEdit" as a row name.' });
 
     // CE5. Show output opens the agent map on the task's details.
     await f.locator('#log .tool[data-tool="Bash"] [data-output-link] > a').last().click();

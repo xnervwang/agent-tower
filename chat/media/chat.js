@@ -4636,8 +4636,9 @@
     if (item.name === 'EnterPlanMode') return { name: 'Plan mode', summary: '', entered: true };
     /* A Monitor is named by what it watches, its description (MR.said), as the panel names it. */
     if (item.name === 'Monitor' && MR) { const s = MR.said(item.input); return { name: 'Monitor', summary: s ? s.text : '', monitor: true }; }
-    /* A NotebookEdit is named for what it does to the cell, its words the notebook's name and the cell's id (NBR). */
-    if (item.name === 'NotebookEdit' && NBR) { const h = NBR.head(item.input); return { name: h.name, summary: h.link, notebook: h }; }
+    /* A NotebookEdit is named for what it does to the cell, its words the notebook's path and the cell's id, split as a
+       file's are into its name and folder (NBR). */
+    if (item.name === 'NotebookEdit' && NBR) { const h = NBR.head(item.input); return { name: h.name, summary: h.words, notebook: h }; }
     const mcp = mcpRow(item);
     if (mcp) return mcp;
     return CLOUD ? CLOUD.ownRow(item) : null;

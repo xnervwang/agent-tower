@@ -11,7 +11,8 @@
  *              the row's words, which chat.js makes a link to the notebook once the extension says it is there
  *              (paintToolFile, the call's file from its notebook_path), so a click opens the notebook in the editor;
  *              a screen reader names the link by those words. The colon and the id are in the quiet ink
- *              (claude-notebook-row.css).
+ *              (claude-notebook-row.css). The folder the notebook is in follows the link, as on any file's row: the
+ *              row's words are the notebook's path and the id (`words`), which chat.js splits as it splits a file's.
  *   after it   for an insert, " after " and the id of the cell the new one goes after (chat.js puts it after the link).
  *
  * A call whose input names no notebook has the name alone. It has no DOM but for cellPart(), so the tests can require
@@ -34,17 +35,18 @@
   /* The last part of path `p`, after its last slash or backslash. */
   const baseName = (p) => String(p).split(/[\\/]/).pop();
 
-  /* { name, link, cell, after } for the row of NotebookEdit call input `raw`: `link` the words linked ('' for none),
-     `cell` the colon and the cell's id at the end of them ('' for none), `after` the words after the link. */
+  /* { name, words, link, cell, after } for the row of NotebookEdit call input `raw`: `words` the row's words, the
+     notebook's path and the id; `link` the words linked once they are split from the folder ('' for none), `cell` the
+     colon and the cell's id at the end of them ('' for none), `after` the words after the link. */
   function head(raw) {
     const input = inputOf(raw) || {};
     const mode = typeof input.edit_mode === 'string' ? input.edit_mode : 'replace';
     const name = `${MODES[mode] || 'Edit'} notebook cell`;
     const file = typeof input.notebook_path === 'string' ? baseName(input.notebook_path) : '';
-    if (!file) return { name, link: '', cell: '', after: '' };
+    if (!file) return { name, words: '', link: '', cell: '', after: '' };
     const id = typeof input.cell_id === 'string' && input.cell_id ? input.cell_id : '';
     const cell = id && mode !== 'insert' ? `:${id}` : '';
-    return { name, link: file + cell, cell, after: id && mode === 'insert' ? ` after ${id}` : '' };
+    return { name, words: input.notebook_path + cell, link: file + cell, cell, after: id && mode === 'insert' ? ` after ${id}` : '' };
   }
 
   /* Puts the colon and the cell's id at the end of the row's words `node` in a span.tool-cell of their own, the words
