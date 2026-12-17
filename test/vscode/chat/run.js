@@ -4966,6 +4966,9 @@ async function main() {
        lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
        nothing (lib/cx-bgstop.js). */
     if (!real && step('cx-bgstop')) await require('./lib/cx-bgstop').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex conversation signed in through Amazon Bedrock: no Log out in its Settings menu, Log Out of Codex run anyway
+       says why and logs nothing out, and the Command Palette then leaves it out (lib/cx-bedrocklogout.js). */
+    if (!real && step('cx-bedrocklogout')) await require('./lib/cx-bedrocklogout').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

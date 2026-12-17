@@ -1038,8 +1038,10 @@ function start(context, log, gate, channel, core) {
       waitToStart: typeof panel.waitsToStart === 'function' ? () => panel.waitsToStart() : undefined,
       /* A Codex one has no thread: its first message starts a conversation in its place (startFromStandby). */
       startAnew: conv.engine === 'codex' ? (m) => startFromStandby(entry.id, m) : undefined,
-      /* The agent's model list changed under this tab: its other tabs list the models again too. */
+      /* The agent's model list changed under this tab: its other tabs list the models again too. A conversation that
+         lists its own (a Codex one, its channel's) says so itself, and the others keep theirs. */
       modelsChanged: () => {
+        if (typeof conv.listModels === 'function') return;
         for (const c of chats) if (c !== chat && !c.disposed && c.conversation && (c.conversation.engine || 'opencode') === (conv.engine || 'opencode')) c.reloadModels();
       },
       /* Slash commands the host runs for this tab. */
@@ -1110,7 +1112,10 @@ function start(context, log, gate, channel, core) {
         if (name === 'export') return exportConversation(typeof text === 'string' ? text : '');
         return undefined;
       },
-      listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
+      /* The models of the conversation's own when it lists them (a Codex one, those of the channel it is on, which may
+         differ from channel to channel), else the window's of its agent. */
+      listModels: () => (typeof conv.listModels === 'function' ? Promise.resolve(conv.listModels()).then((l) => (Array.isArray(l) ? l : [])) : models.list())
+        .then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
       /* Why this conversation's engine could not list its models, when its last listing failed. */
       modelsError: () => backend.modelErrors().then((e) => String(e[conv.engine || 'opencode'] || '')),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
@@ -1859,7 +1864,14 @@ function start(context, log, gate, channel, core) {
     if (e && typeof e.accountChanged === 'function') Promise.resolve().then(() => e.accountChanged()).catch((err) => log(`Claude Code's account could not be read again: ${(err && err.message) || err}`));
     if (engineSources && typeof engineSources.accountChanged === 'function') engineSources.accountChanged();
   };
-  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => { if (engineId === 'claude') claudeAccountChanged(); } });
+  /* Codex's account read again after its sign-in in a terminal, which Codex's app-server takes in without saying so
+     (src/engines/codex/account.js accountChanged); its pages and Account & usage hear the change from the engine. */
+  const codexAccountChanged = () => {
+    let e = null;
+    try { e = backend.engine('codex'); } catch (_) { e = null; }
+    if (e && typeof e.accountChanged === 'function') Promise.resolve().then(() => e.accountChanged()).catch((err) => log(`Codex's account could not be read again: ${(err && err.message) || err}`));
+  };
+  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => { if (engineId === 'claude') claudeAccountChanged(); else if (engineId === 'codex') codexAccountChanged(); } });
   /* Open Claude Code in Terminal: a new claude in a terminal, as Claude Code's panel opens one (src/host/claude-terminal.js). */
   const claudeTerminal = createClaudeTerminal({ vscode, engine: () => (backend.engines() || []).find((x) => x && x.id === 'claude') || null, log });
   /* The MCP servers dialog's Add server: `claude mcp add` (src/host/claude-mcp-add.js). */

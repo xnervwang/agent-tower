@@ -53,7 +53,7 @@ test('Recent chats turns and counts the Codex conversations in progress, this pa
   assert.match(OWN, /m\.type === 'historyRows' && m\.list && typeof m\.list === 'object'/, 'the page counts from the rows the history list gets');
 });
 
-test("Settings lists how Codex is signed in above its two rows, then Log out where Codex's menu has it", () => {
+test("Settings lists how Codex is signed in above its two rows, then Log out where Codex's menu has it, except for Amazon Bedrock", () => {
   const rows = (a) => CH.settingsRows(a).map((r) => (r.kind === 'sep' ? '-' : `${r.label}${r.disabled ? ' (off)' : ''}`));
   const two = ['Codex settings', 'Keyboard shortcuts'];
   assert.deepEqual(rows(null), two, 'before Codex has been read');
@@ -61,11 +61,11 @@ test("Settings lists how Codex is signed in above its two rows, then Log out whe
   assert.deepEqual(rows({ read: true, kind: '', required: false }), two, 'a provider that needs no OpenAI sign-in');
   assert.deepEqual(rows({ read: true, kind: 'gcp', required: false }), two, 'Vertex AI names no sign-in row');
   assert.deepEqual(rows({ read: true, kind: 'apiKey', required: true }), ['Logged in with API key (off)', '-', ...two, 'Log out']);
-  assert.deepEqual(rows({ read: true, kind: 'amazonBedrock', required: false }), ['Logged in with Amazon Bedrock (off)', '-', ...two, 'Log out']);
+  assert.deepEqual(rows({ read: true, kind: 'amazonBedrock', required: false }), ['Logged in with Amazon Bedrock (off)', '-', ...two], 'no Log out: it takes the Bedrock provider out of config.toml');
   assert.deepEqual(rows({ read: true, kind: '', required: true }), ['Sign in with ChatGPT', '-', ...two, 'Log out'], 'signed out where Codex needs a sign-in');
-  assert.deepEqual(rows({ read: true, kind: 'amazonBedrock', required: true, openAIAuth: false }), ['Logged in with Amazon Bedrock (off)', 'Sign in with ChatGPT', '-', ...two, 'Log out'],
+  assert.deepEqual(rows({ read: true, kind: 'amazonBedrock', required: true, openAIAuth: false }), ['Logged in with Amazon Bedrock (off)', 'Sign in with ChatGPT', '-', ...two],
     'Amazon Bedrock where Codex needs an OpenAI sign-in it has not kept');
-  assert.deepEqual(rows({ read: true, kind: 'amazonBedrock', required: true, openAIAuth: true }), ['Logged in with Amazon Bedrock (off)', '-', ...two, 'Log out']);
+  assert.deepEqual(rows({ read: true, kind: 'amazonBedrock', required: true, openAIAuth: true }), ['Logged in with Amazon Bedrock (off)', '-', ...two]);
   assert.deepEqual(rows({ read: true, kind: 'personalAccessToken', required: true }), [...two, 'Log out'], 'a token names no row of its own');
   assert.deepEqual(rows({ read: true, kind: 'chatgpt', required: true, email: 'pat@example.com', userId: 'user-1', workspace: 'Ledger team' }),
     ['pat@example.com', 'Ledger team (off)', '-', ...two, 'Log out']);

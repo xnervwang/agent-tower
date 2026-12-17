@@ -10,10 +10,26 @@
  *
  * The text of the message that starts a turn:
  *   "after log out"   fails that way at once
+ *
+ * And a sign-in in a terminal, as Codex's login there: with FAKE_CODEX_AUTHROW_SIGNIN, a file, the stand-in started
+ * with the argument login (the program Sign In runs in its terminal) writes that file; once it is there, account/read
+ * of any stand-in of the channel answers an API key sign-in, and none of them says so, as Codex's app-server takes in a
+ * login made outside it without an account/updated.
  */
+const fs = require('fs');
+
 const MESSAGE = 'unexpected status 401 Unauthorized: Missing bearer or basic authentication in header';
+const SIGNED_IN = process.env.FAKE_CODEX_AUTHROW_SIGNIN || '';
+
+if (SIGNED_IN && process.argv.slice(2).includes('login')) {
+  try { fs.writeFileSync(SIGNED_IN, 'apiKey\n'); } catch (_) { /* the step sees no sign-in */ }
+}
 
 function handle(method, p, fake) {
+  if (method === 'account/read' && SIGNED_IN && fs.existsSync(SIGNED_IN)) {
+    fake.reply({ account: { type: 'apiKey' }, requiresOpenaiAuth: true, userId: null });
+    return true;
+  }
   if (method !== 'turn/start') return false;
   const text = ((p.input || []).find((c) => c.type === 'text') || {}).text || '';
   if (text !== 'after log out') return false;
