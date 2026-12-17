@@ -116,7 +116,7 @@ async function run(t) {
       for (const [i, r] of lines.entries()) greenDot(name, tag, got, r, `Focus view's line ${i + 1} ("${r.words.slice(0, 40)}")`);
       if (tag === 'dark') {
         await shot('claude-done-dot-05-focus-dark', { features: ['claude-done-dot'], part: common.EDITOR,
-          expect: `A Claude Code conversation in ${name} in Focus view: under the message, the lines the turn's calls fold into (one saying it ran commands, one that it asked a question), each with a small filled soft light green dot at its left; then the reply "${DONE.done}". Not: the rows of the calls themselves, a ringed, hollow, grey or blue dot on those lines.` });
+          expect: `A Claude Code conversation in ${name} in Focus view: under the message, the one line the turn's calls fold into, "Ran 2 commands, asked a question" with a caret after it, a small filled soft light green dot at its left; then the reply "${DONE.done}". Not: the rows of the calls themselves, a ringed, hollow, grey or blue dot on that line.` });
       }
     }
   } finally {
