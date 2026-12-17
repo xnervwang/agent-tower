@@ -48,7 +48,7 @@ function readList() {
       const n = x.querySelector('.search-name');
       const p = x.querySelector('.search-place');
       return { name: n.textContent, link: n.tagName === 'A', path: n.getAttribute('data-path') || '', color: s(n).color, size: parseFloat(s(n).fontSize), height: box(x).height,
-        place: p ? { text: p.textContent, color: s(p).color, gap: box(p).left - box(n).right } : null };
+        place: p ? { text: p.textContent, color: s(p).color, gap: box(p).left - (box(n).right - parseFloat(s(n).paddingRight)) } : null };
     }) : [];
     const open = out.querySelector('.out-open');
     const more = out.querySelector('.search-more');
@@ -123,7 +123,7 @@ async function run(t) {
       'each file\'s row names the file, then its folder as the program wrote it', three.files);
     check(three.files.every((x) => x.link && x.color === opened.link && near(x.size, opened.size) && near(x.height, Math.round(opened.size * 1.6))),
       'each name is a link in the link colour at 12/13 of the chat\'s size, each row 1.6 times that high', { files: three.files, link: opened.link, size: opened.size });
-    check(three.files.every((x) => x.place && x.place.color === opened.quiet && near(x.place.gap, 7)), 'each folder in the quiet ink, 7px after the name', { files: three.files, quiet: opened.quiet });
+    check(three.files.every((x) => x.place && x.place.color === opened.quiet && near(x.place.gap, 7)), 'each folder in the quiet ink, 7px after the name\'s words', { files: three.files, quiet: opened.quiet });
     check(three.box.bg === opened.well && three.box.edge === opened.edge, 'the box on the page\'s well, in a call\'s edge', { box: three.box, well: opened.well, edge: opened.edge });
     check(!!three.openInEditor && three.openInEditor.text === 'Open in editor' && near(three.box.right - three.openInEditor.right, 11),
       'Open in editor under the list, 11px in from the box\'s right edge', { open: three.openInEditor, box: three.box });

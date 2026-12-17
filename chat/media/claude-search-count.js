@@ -219,9 +219,11 @@
     more.firstChild.textContent = moreWords(entry.searchCount, !!entry.searchAll);
   }
 
-  /* Shows list `end.list` (endOf()) in the OUT box of chat.js entry `entry` (its outBox, outPre, outMore and outOpen):
-     a row for each file, the first SHOWN over the rest's button where there are more than SHOWN + 1, and Open in
-     editor. `ways` are the page's ways { openFile(path), openResult() }. A list already shown is not drawn again. */
+  /* Shows list `end.list` (endOf()) in the OUT box of chat.js entry `entry` (its outBox, outPre, outMore and outOpen)
+     in place of the output chat.js has just written there: a row for each file, the first SHOWN over the rest's button
+     where there are more than SHOWN + 1, and Open in editor. `ways` are the page's ways { openFile(path),
+     openResult() }. A list already shown is not drawn again; chat.js's note of what it wrote (outShown) is kept, so
+     that it does not write it again over the list. */
   function paintList(entry, end, ways) {
     const list = end && end.list;
     if (!entry || !entry.outPre || !entry.outBox || !list) return;
@@ -236,11 +238,10 @@
     if (pre.getAttribute('aria-description') !== HINT) pre.setAttribute('aria-description', HINT);
     const key = `${list.folder}\n${list.files.join('\n')}`;
     const folded = list.files.length > SHOWN + 1;
-    if (entry.searchKey !== key) {
+    const drawn = !!pre.firstElementChild && pre.firstElementChild.classList.contains('search-file');
+    if (entry.searchKey !== key || !drawn) {
       entry.searchKey = key;
       entry.searchCount = list.files.length;
-      /* What chat.js last wrote in the box is gone, so it writes it again once the box shows that (setText). */
-      entry.outShown = null;
       const rows = list.files.map((f) => rowOf(doc, f, list.folder));
       if (folded) {
         const rest = doc.createElement('div');
@@ -256,16 +257,16 @@
     if (folded) showRest(entry);
   }
 
-  /* Takes a list away from `entry`'s OUT box, where paintList() put one, for chat.js to write its output there again. */
+  /* Takes a list away from `entry`'s OUT box, where paintList() put one, and puts back the output chat.js wrote there
+     (outShown). */
   function clearList(entry) {
     if (!entry || !entry.outBox || !entry.outBox.classList.contains(LIST)) return;
     entry.outBox.classList.remove(LIST);
     entry.searchKey = null;
     entry.searchAll = false;
-    entry.outShown = null;
     entry.outPre.removeAttribute('tabindex');
     entry.outPre.removeAttribute('aria-description');
-    entry.outPre.replaceChildren();
+    entry.outPre.textContent = typeof entry.outShown === 'string' ? entry.outShown : '';
     if (entry.searchMore) entry.searchMore.hidden = true;
   }
 

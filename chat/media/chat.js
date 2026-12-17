@@ -7782,7 +7782,9 @@
         }
         entry.reviewBox.hidden = !findings;
         if (reviewed && (findings || review.view.output) && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
-        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed || listed;
+        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed;
+        /* Nor under a search's count that folds its list of files (SCT). */
+        if (listed) entry.inBox.hidden = true;
         /* An MCP call's input shows only under Request, as on the Claude Code panel's new look (paintRequest). */
         if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
@@ -7852,15 +7854,16 @@
         /* Any other closed row gets its input and output once it is opened. */
         if (entry.open || prompt != null) {
           setText(entry, 'inShown', entry.inPre, prompt != null ? prompt : shownInput(entry, item.input));
-          /* The list a search's count folds, in the OUT box in place of its output (SCT.paintList); the output again once
-             there is none. */
-          if (!listed && typeof SCT !== 'undefined' && SCT) SCT.clearList(entry);
           if (problems && problems.rows.length) showProblems(entry, problems);
           else if (feedback) showPlanFeedback(entry, feedback);
-          else if (listed) {
+          else showOutput(entry, result);
+          /* A search's count that folds its list of files has the list in the OUT box in place of that output
+             (SCT.paintList), and the output back once it has none (SCT.clearList); SCT is undeclared where a check runs
+             this on its own. */
+          if (listed) {
             SCT.paintList(entry, entry.countEnd, { openFile: (path) => api.postMessage({ type: 'openFile', path, line: 0, col: 0 }),
               openResult: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'output' }); } });
-          } else showOutput(entry, result);
+          } else if (typeof SCT !== 'undefined' && SCT) SCT.clearList(entry);
           /* A Claude Code page writes a shell call's command as the panel does (SW), a PowerShell's without its programs,
              and a Monitor's box has its fields under its command (MR). */
           if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');

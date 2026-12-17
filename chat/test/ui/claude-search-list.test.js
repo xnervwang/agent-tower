@@ -140,7 +140,7 @@ test('the list shows each file in the row\'s box with Open in editor under it', 
   assert.equal(entry.outOpen.hidden, false, 'Open in editor shows');
   assert.equal(entry.outMore.hidden, true, 'a command\'s count of more lines does not');
   assert.equal(entry.searchMore.hidden, true, 'three files need no button of their own');
-  assert.equal(entry.outShown, null, 'chat.js writes its output again once the list is gone');
+  assert.equal(entry.outShown, 'what was there', 'chat.js\'s note of what it wrote is kept, so that it does not write it again over the list');
   assert.equal(entry.outPre.getAttribute('tabindex'), '0', 'Tab reaches the list');
   assert.equal(entry.outPre.getAttribute('aria-description'), SCT.HINT);
   first.querySelector('.search-name').dispatchEvent(doc.event('click', { detail: 1 }));
@@ -152,7 +152,7 @@ test('the list shows each file in the row\'s box with Open in editor under it', 
   assert.equal(posted.length, 0);
   SCT.clearList(entry);
   assert.ok(!entry.outBox.classList.contains(SCT.LIST));
-  assert.equal(entry.outPre.childNodes.length, 0);
+  assert.equal(entry.outPre.textContent, 'what was there', 'the output chat.js wrote is back');
   assert.equal(entry.outPre.getAttribute('tabindex'), null);
   entry.outPre.dispatchEvent(doc.event('click', { detail: 1 }));
   assert.equal(posted.length, 0, 'once the list is gone a click on the box is chat.js\'s again');
@@ -216,9 +216,10 @@ test('the count that folds a list is the button with the caret, named by its wor
 test('the page wires the list: the count folds it, the box shows it in place of the input and output', () => {
   assert.match(PAGE, /const listed = typeof SCT !== 'undefined' && !!SCT && SCT\.folds\(entry\.countEnd\);/);
   assert.match(PAGE, /entry\.el\.classList\.toggle\('search-listed', listed\);/);
-  assert.match(PAGE, /\|\| reviewed \|\| listed;/, 'no input box under a row that lists files');
-  assert.match(PAGE, /if \(!listed && typeof SCT !== 'undefined' && SCT\) SCT\.clearList\(entry\);/);
-  assert.match(PAGE, /else if \(listed\) \{\n\s+SCT\.paintList\(entry, entry\.countEnd, \{ openFile: \(path\) => api\.postMessage\(\{ type: 'openFile', path, line: 0, col: 0 \}\),/);
+  assert.match(PAGE, /\|\| reviewed;\n\s+\/\* Nor under a search's count that folds its list of files \(SCT\)\. \*\/\n\s+if \(listed\) entry\.inBox\.hidden = true;/, 'no input box under a row that lists files');
+  assert.match(PAGE, /else showOutput\(entry, result\);\n(\s+\/\*[^]*?\*\/\n)?\s+if \(listed\) \{\n\s+SCT\.paintList\(entry, entry\.countEnd, \{ openFile: \(path\) => api\.postMessage\(\{ type: 'openFile', path, line: 0, col: 0 \}\),/,
+    'the list over the output chat.js has just written');
+  assert.match(PAGE, /\} else if \(typeof SCT !== 'undefined' && SCT\) SCT\.clearList\(entry\);/);
   assert.match(PAGE, /openResult: \(\) => \{ if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: 'output' \}\); \}/,
     'Open in editor and the list open "Glob output" as the words of a count that opens do');
   assert.match(PAGE, /\|\| \(listed && SCT\.foldOf\(entry\.countEnd\)\), entry\.open\);/, 'the count is the button that folds the row');
