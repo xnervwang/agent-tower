@@ -189,8 +189,12 @@ async function run(t) {
         return r && { top: r.top - shift.y, bottom: r.bottom - shift.y };
       };
       const lineTop = a.borderTop + a.padTop;
-      /* The number's column, inside the 1px ring a lit answer has round it and clear of its rounded corners. */
-      const number = rows(a.padLeft, a.padLeft + a.number.width, 2, a.height - 2);
+      /* A row of the picture is one screen pixel, more than a page pixel where the window is zoomed out. */
+      const slack = PX > 1 ? PX : 0.5;
+      /* The number's column over its first line, a screen pixel more each way: clear of the 1px ring a lit answer has
+         round it and of the focus ring 2px inside its edge that the keyboard brings, which in a zoomed-out window reach
+         into the rows the whole answer less 2px would take. */
+      const number = rows(a.padLeft, a.padLeft + a.number.width, Math.max(2, lineTop - slack), Math.min(a.height - 2, lineTop + a.lineHeight + slack));
       const letter = a.first ? rows(a.first.left, a.first.right, a.first.top, a.first.bottom) : null;
       out.push({ ...a, lineTop, ink: { number, letter } });
       seen[x.agent].add(Math.min(a.lines, 3));
@@ -201,8 +205,6 @@ async function run(t) {
       check(near(lineTop, 5) && near(a.number.lineHeight, a.lineHeight) && !!a.first && near((a.first.top + a.first.bottom) / 2, lineTop + a.lineHeight / 2),
         `${what}: the number is one line of ${a.lineHeight}px high and the words' first line starts 5px under the answer's top, where the panel puts its number`,
         { lineTop: r2(lineTop), lineHeight: a.lineHeight, numberLine: a.number.lineHeight, first: a.first && [a.first.ch, r2(a.first.top), r2(a.first.bottom)] });
-      /* A row of the picture is one screen pixel, more than a page pixel where the window is zoomed out. */
-      const slack = PX > 1 ? PX : 0.5;
       check(!!number && !!letter && number.top >= lineTop - slack && number.bottom <= lineTop + a.lineHeight + slack
         && near(number.top, letter.top, 1) && near(number.bottom, letter.bottom, 1),
       `${what}: the number is drawn inside the first line, in the rows of its first letter "${a.first && a.first.ch}"`,
