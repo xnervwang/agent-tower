@@ -314,9 +314,10 @@ function received(extra) {
 const allowed = (decision) => typeof decision === 'string' && decision !== 'deny';
 /* A session's history as OpenCode records it and src/opencode/mapper.js replays it: without the requests a turn made
    and their answers, but with each answered or dismissed question tool call's question, settled, before the call's
-   result (mapper.settledQuestion, from what the call recorded). A turn stopped as its window closed has no
-   turnEnd here, because the conversation is disposed before that event comes; replayed() adds one, as OpenCode's
-   history does (mapper.js replayEnd). */
+   result (mapper.settledQuestion, from what the call recorded), and a call denied on its card marked declined, from the
+   error OpenCode gave it (mapper.outcomeOfError; a denied call here ends with OpenCode 2's words for it). A turn
+   stopped as its window closed has no turnEnd here, because the conversation is disposed before that event comes;
+   replayed() adds one, as OpenCode's history does (mapper.js replayEnd). */
 const ASKED = new Set(['permission', 'permissionSettled', 'question', 'questionSettled']);
 const replayed = (events) => {
   const asked = new Map();
@@ -328,7 +329,7 @@ const replayed = (events) => {
       const q = mapper.settledQuestion(e.id, asked.get(e.id), e.isError ? { error: e.content } : { answers: e.answers });
       if (q) out.push(q);
     }
-    out.push(e);
+    out.push(e.type === 'toolResult' && e.isError && mapper.outcomeOfError(e.content) ? { ...e, outcome: 'declined' } : e);
   }
   let open = null;
   for (const e of out) { if (e.type === 'turnStart') open = e; else if (e.type === 'turnEnd') open = null; }
@@ -496,7 +497,7 @@ const PROMPTS = [
       { type: 'permission', requestId: ask, toolId: call, request: { kind: 'execute', tool: 'bash', summary: 'ls', command: 'ls' } },
       (got) => (allowed(got[ask])
         ? [{ type: 'toolResult', id: call, content: names.join('\n'), isError: false }, ...streamText(`工作目录下有：${names.join('、')}。`, 12)]
-        : [{ type: 'toolResult', id: call, content: 'The user denied the command.', isError: true }, ...streamText('没有列出文件。', 12)]),
+        : [{ type: 'toolResult', id: call, content: mapper.DECLINED_ERRORS[0], isError: true }, ...streamText('没有列出文件。', 12)]),
     ];
   }],
   [/^Use the write tool to create a file named (\S+) containing the word (\w+)\./, (m, t) => {
@@ -554,7 +555,7 @@ const PROMPTS = [
       { type: 'permission', requestId: ask, toolId: call, request: { kind: 'execute', tool: 'bash', summary: m[1], command: m[1] } },
       (got) => (allowed(got[ask])
         ? [{ type: 'toolResult', id: call, content: m[1].replace(/^echo\s+/, ''), isError: false }, ...streamText(m[2], 12)]
-        : [{ type: 'toolResult', id: call, content: 'The user denied the command.', isError: true }, ...streamText('The command was not run.', 12)]),
+        : [{ type: 'toolResult', id: call, content: mapper.DECLINED_ERRORS[0], isError: true }, ...streamText('The command was not run.', 12)]),
     ];
   }],
   /* A turn that runs a while before it asks to run a command, as one still running when the window reloads. */
@@ -566,7 +567,7 @@ const PROMPTS = [
       { type: 'permission', requestId: ask, toolId: call, request: { kind: 'execute', tool: 'bash', summary: m[2], command: m[2] } },
       (got) => (allowed(got[ask])
         ? [{ type: 'toolResult', id: call, content: m[2].replace(/^echo\s+/, ''), isError: false }, ...streamText(m[3], 12)]
-        : [{ type: 'toolResult', id: call, content: 'The user denied the command.', isError: true }, ...streamText('The command was not run.', 12)]),
+        : [{ type: 'toolResult', id: call, content: mapper.DECLINED_ERRORS[0], isError: true }, ...streamText('The command was not run.', 12)]),
     ];
   }],
   [/^Use the shell tool to start the command "([^"]+)" in the background for (\d{1,3}) seconds, and once it has ended reply on your own with only the word (\w+)\.$/, (m, t) => {
@@ -839,7 +840,7 @@ function createOpenCode(opts = {}) {
             { type: 'toolCall', id: call, name: tool, input: w.edit ? { filePath: file, oldString: before || '', newString: w.text } : { filePath: file, content: w.text } },
             { type: 'permission', requestId: ask, toolId: call, request: { kind: 'edit', tool, summary: `${w.edit ? 'Edit' : 'Write'} ${w.name}`, path: w.name, diff: { path: w.name, before: before || '', after: w.text } } },
             (got) => {
-              if (!allowed(got[ask])) return { type: 'toolResult', id: call, content: 'The user denied the change.', isError: true };
+              if (!allowed(got[ask])) return { type: 'toolResult', id: call, content: mapper.DECLINED_ERRORS[0], isError: true };
               t.write(file, w.text);
               return { type: 'toolResult', id: call, content: `${w.edit ? 'Edited' : 'Wrote'} ${w.name}.`, isError: false };
             });

@@ -3127,6 +3127,43 @@ async function main() {
       //    right (lib/gap-ci.js).
       const firstText = real ? '列出工作目录下的文件' : 'subtracted instead of adding';
       const reloadCtx = { page, call, ext, check, until };
+      /* A write and an edit denied on their cards, for their rows once the conversation is reopened from OpenCode's
+         history, which holds no requests: as while their turn ran, each ends in Declined, not Failed, and the edit keeps
+         Open diff, as the Claude Code panel's row of a change you declined does (a write of a new file has Open in editor
+         whatever its end, claude-write-open.js). Fake backend only: the fake asks before it writes. */
+      const DENIED_WRITE = 'declined-on-card.txt', DENIED_EDIT = 'declined-edit.txt';
+      const deniedRows = (names) => names.map((name) => {
+        const row = [...document.querySelectorAll('#log .tool')].find((t) => ((t.querySelector('.tool-summary') || {}).textContent || '').includes(name));
+        const state = row && row.querySelector('.tool-state');
+        const diff = row && row.querySelector('.tool-open-diff');
+        return row && state && state.textContent.trim()
+          ? { name, state: state.textContent.trim(), declined: state.classList.contains('declined'), button: !!diff && !diff.hidden ? diff.title : '' } : null;
+      });
+      const bothRead = (f) => until(async () => { const r = await f.evaluate(deniedRows, [DENIED_WRITE, DENIED_EDIT]); return r.every(Boolean) ? r : null; }, 15000);
+      const rowsDeclined = (r) => !!r && r.every((x) => x.state === 'Declined' && x.declined) && r[1].button === 'Open diff';
+      let deniedLive = null;
+      if (!real) {
+        fs.writeFileSync(path.join(p.folder, DENIED_EDIT), 'before\n');
+        const deniedPage = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
+        if (deniedPage) {
+          const DENY = '#log .permission:not(.settled) .perm-actions > button[data-decision="deny"]:not([hidden])';
+          const settled = () => deniedPage.evaluate(() => document.querySelectorAll('#log .permission.settled').length);
+          const from = await settled();
+          await deniedPage.fill('#input', `Use the write tool to create a file named ${DENIED_WRITE} containing exactly no, then use the edit tool to change ${DENIED_EDIT} so that it contains exactly: after Then reply with only the word declinedboth.`);
+          await deniedPage.press('#input', 'Enter');
+          for (let n = 1; n <= 2; n++) {
+            const deny = await until(() => deniedPage.$(DENY), 30000);
+            if (!deny) break;
+            await deny.click();
+            await until(async () => ((await settled()) >= from + n) || null, 10000);
+          }
+          await until(() => deniedPage.evaluate(() => (document.body.dataset.status === 'idle' && !document.querySelector('#log .permission:not(.settled)')) || null), 30000);
+          deniedLive = await bothRead(deniedPage);
+        }
+        const kept = (() => { try { return fs.readFileSync(path.join(p.folder, DENIED_EDIT), 'utf8'); } catch (_) { return null; } })();
+        check(rowsDeclined(deniedLive) && !fs.existsSync(path.join(p.folder, DENIED_WRITE)) && kept === 'before\n',
+          'a write and an edit denied on their cards change nothing, and their rows end in Declined, the edit with Open diff', { rows: deniedLive, kept });
+      }
       /* Opening a tab again under its conversation's title (extension.js retitleTab) is on for this check only: where VS
          Code names a tab after its resource alone, it replaces the page that the other steps hold. Turned on, it looks at
          the tab in front, which has had a title since before its resource could carry one; this VS Code shows the title
@@ -3185,6 +3222,11 @@ async function main() {
       const again = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
       const history = again && await until(() => again.evaluate((re) => new RegExp(re).test(document.getElementById('log').textContent), firstText), 30000);
       check(!!history, 'the restored tab shows the conversation so far');
+      if (!real) {
+        const deniedAfter = again ? await bothRead(again) : null;
+        check(rowsDeclined(deniedAfter),
+          "reopened from OpenCode's history, the write and the edit denied on their cards still end in Declined, not Failed, and the edit keeps Open diff", { live: deniedLive, reopened: deniedAfter });
+      }
       if (again && documentsSent) {
         const cards = await until(() => again.evaluate((words) => {
           const u = [...document.querySelectorAll('#log .msg.user')].find((m) => m.textContent.includes(words));
@@ -3233,7 +3275,7 @@ async function main() {
       }
       await gapCi.checkTabs(reloadCtx, reloadTabs);
       await shot('07-after-reload', { features: ['reload', 'restored history'],
-        expect: 'After the reload the editor area is split in two again. On the left, two chat tabs; the one in front shows the same conversation as before: its messages, the tool rows on the line down the left and its last reply. A question answered before the reload, where it is in view, is the same row as before: "Question" with "Answered" and a chevron at the right, and its box with the choice checked, and no plain "question" tool row. On the right, a third chat tab with "Reply with only the word charlie." and the reply "charlie".',
+        expect: 'After the reload the editor area is split in two again. On the left, two chat tabs; the one in front shows the same conversation as before: its messages, the tool rows on the line down the left and its last reply. The write of declined-on-card.txt and the edit of declined-edit.txt denied before the reload, where they are in view, each end in a grey "Declined", not a red "Failed". A question answered before the reload, where it is in view, is the same row as before: "Question" with "Answered" and a chevron at the right, and its box with the choice checked, and no plain "question" tool row. On the right, a third chat tab with "Reply with only the word charlie." and the reply "charlie".',
         part: '#workbench\\.parts\\.editor' });
       // 7b. Messages delivered while a turn runs wait behind it: a supervisor's for the user, one from another
       // conversation and a hand-off. A reload stops the turn; once the window is back, each is sent once, in the order

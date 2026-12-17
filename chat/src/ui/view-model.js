@@ -2439,7 +2439,8 @@ function reduce(s, ev, now) {
         if (s.engine === 'codex' && found && found.todos && typeof ev.content === 'string' && ev.content.trim()) patch.explanation = clip(ev.content.trim(), 4000);
         if (s.engine === 'claude' && !ev.isError) s = taskCreated(s, found, ev.content);
         /* An OpenCode call the user denied on its card ends failed, in OpenCode's own words; it is marked declined, as
-           Claude Code says of a call the user declined, so that its row says Declined rather than Failed. */
+           Claude Code says of a call the user declined, so that its row says Declined rather than Failed. A replayed one
+           has no request: the OpenCode engine marks its result so (src/opencode/mapper.js outcomeOfError). */
         if (s.engine === 'opencode' && patch.state === 'error' && !patch.outcome && deniedOnCard(s, itemId)) patch.outcome = 'declined';
         s = replace(s, itemId, patch);
         const asked = s.items[indexOf(itemId)].questionItem;
