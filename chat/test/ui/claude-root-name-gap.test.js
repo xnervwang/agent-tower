@@ -42,8 +42,8 @@ const declared = (body, prop) => {
 const PAGE_BODY = 'body:not([data-agent="Codex"])';
 const TOOLS = ['Read', 'Edit', 'Write', 'NotebookEdit'];
 /* The rows whose run other sheets lay out (claude-call-heads.css, claude-call-marks.css, claude-running-rows.css,
-   claude-plan-states.css). */
-const OWN = '.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, [data-tool="ExitPlanMode"]';
+   claude-plan-states.css), and a call asking a question, which shows its name alone. */
+const OWN = '.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]';
 const ROW = `${PAGE_BODY} .tool:not(${OWN}) > .tool-head:not(:has(> .tool-dir:not([hidden])))`;
 const LEAD = `${ROW} > .tool-lead`;
 const NAME = `${ROW}:has(> .tool-lead > .tool-summary:not(:empty)) > .tool-lead > .tool-name`;
@@ -59,7 +59,7 @@ test('on such a row the name and the file\'s name are one run of text, the file\
   assert.equal(declared(r.body, 'display'), 'flow-root', 'a box of inline text, so that the row\'s own 6px gap is not between the two names');
   assert.equal(declared(r.body, 'flex'), '0 1 auto', 'as wide as its words, narrower where the row leaves less');
   assert.equal(declared(r.body, 'min-width'), '0');
-  const parts = ruleFor(`${LEAD} > :is(.tool-name, .tool-summary)`);
+  const parts = ruleFor(`${LEAD} > :is(.tool-name, .tool-summary):not([hidden])`);
   assert.equal(declared(parts.body, 'display'), 'inline');
   assert.equal(declared(parts.body, 'white-space'), 'normal', 'wrapping between its words');
   assert.equal(declared(parts.body, 'overflow'), 'visible', 'not cut');

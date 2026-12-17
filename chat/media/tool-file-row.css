@@ -13,8 +13,8 @@
    (codex-timeline.css). */
 
 /* The rows that lay their run out in sheets of their own (claude-call-heads.css, claude-call-marks.css,
-   claude-running-rows.css, claude-plan-states.css, and below for a row with a folder) keep the name and the words as
-   parts of the row. */
+   claude-running-rows.css, claude-plan-states.css, and below for a row with a folder), and a call that asks you a
+   question, whose row shows its name alone (chat.css .tool.asking), keep the name and the words as parts of the row. */
 body:not([data-agent="Codex"]) .tool-lead {
   display: contents;
 }
@@ -23,13 +23,13 @@ body:not([data-agent="Codex"]) .tool-lead {
    the end of its first line, as the panel keeps them in cells of their own there. The name, a space in its run and
    3px, then the words, as the panel's "Grep " and its 3px margin; a Read's range after its file's name in the run, its
    space before it kept, wrapping between its words. */
-body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead {
+body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead {
   display: flow-root;
   flex: 0 1 auto;
   min-width: 0;
   overflow-wrap: break-word;
 }
-body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead > :is(.tool-name, .tool-summary) {
+body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead > :is(.tool-name, .tool-summary):not([hidden]) {
   display: inline;
   min-width: 0;
   max-width: none;
@@ -37,13 +37,13 @@ body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-she
   overflow: visible;
   text-overflow: clip;
 }
-body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead > .tool-range {
+body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead > .tool-range {
   white-space: pre-wrap;
 }
-body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))):has(> .tool-lead > .tool-summary:not(:empty)) > .tool-lead > .tool-name {
+body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))):has(> .tool-lead > .tool-summary:not(:empty)) > .tool-lead > .tool-name {
   margin-right: 3px;
 }
-body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))):has(> .tool-lead > .tool-summary:not(:empty)) > .tool-lead > .tool-name::after {
+body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))):has(> .tool-lead > .tool-summary:not(:empty)) > .tool-lead > .tool-name::after {
   content: " ";
 }
 /* The tool's name in the panel's quiet ink, which its folder has too: --cc-quiet, the panel's own value, where the page
