@@ -77,6 +77,14 @@
     const w = split && width >= SIDES_WIDE ? width / 2 : width;
     return Math.max(LEAST_CHARS, (w - BOX_ROOM) / ((fontSize || 13 * META) * CHAR_EM));
   }
+  /* The whole characters such a line holds, as a long word longer than that may break at its punctuation
+     (claude-line-cut.js breaksOf); Infinity, none breaking there, when that is fewer than LEAST_WHOLE. */
+  const LEAST_WHOLE = 20;
+  function longestOf(width, fontSize, split = false) {
+    const w = split && width >= SIDES_WIDE ? width / 2 : width;
+    const n = Math.floor((w - BOX_ROOM) / ((fontSize || 13 * META) * CHAR_EM));
+    return n < LEAST_WHOLE ? Infinity : n;
+  }
   /* The lines a change takes before it is cut, and the most it takes with `more` pressings of the button and `removed`
      of the rows in place of removed lines. */
   function budget({ whole = false, notApplied = false, width = 0, more = 0, removed = 0 } = {}) {
@@ -193,6 +201,7 @@
     const drawn = units.map((u) => (typeof u === 'number' ? rows[u] : u));
     /* The removed lines the rows in their place hold, which the button does not count. */
     const folded = drawn.reduce((n, r) => (r.k === 'r' ? n + r.count : n), 0);
+    const longest = longestOf(o.width || 0, o.fontSize, split);
     return {
       change: { ...change, rows: drawn, more: left ? 0 : change && change.more },
       index: units.map((u) => (typeof u === 'number' ? u : -1)),
@@ -202,9 +211,11 @@
       behind: (behind == null ? left - folded : behind) + (left && change && change.more > 0 ? change.more : 0),
       rest: out.map((r) => `${sign ? SIGNS[r.k] : ''}${r.t || ''}${r.cut ? '…' : ''}`).join('\n'),
       shortened: !!cuts && cuts.shortened,
-      /* What is drawn, for a change of the box's width to be followed only when it changes: the rows, the cuts and the
-         removed lines folded. */
-      sig: `${drawn.length}:${drawn.map((r) => (r.k === 'r' ? `r${r.count}` : r && r.cut ? r.t.length : '')).join(',')}`,
+      /* The whole characters a row holds, for where a long word breaks. */
+      longest,
+      /* What is drawn, for a change of the box's width to be followed only when it changes: the rows, the cuts, the
+         removed lines folded, and where long words break. */
+      sig: `${drawn.length}:${drawn.map((r) => (r.k === 'r' ? `r${r.count}` : r && r.cut ? r.t.length : '')).join(',')}${LC ? `|${LC.breaksKey(drawn, longest, whole)}` : ''}`,
       opts: { ...o },
     };
   }
@@ -350,9 +361,10 @@
       if (!!s.notApplied() !== s.opts.notApplied || (s.footed && !!(s.open && s.open()) !== s.opened)) s.draw();
     }
     /* What paints the lines fold `kept` shows (media/chat.js drawChange's painter): `painter`, then each line dressed
-       (claude-line-cut.js), as a whole file's where it is one. */
+       (claude-line-cut.js), as a whole file's where it is one, its long words breaking as a row of the box holds. */
     function dressOf(kept, painter) {
-      return LC ? LC.painterOf(doc, kept.change.rows, painter, !!(kept.opts && kept.opts.whole)) : painter;
+      return LC ? LC.painterOf(doc, kept.change.rows, painter, !!(kept.opts && kept.opts.whole),
+        { longest: kept.longest, path: typeof kept.change.path === 'string' ? kept.change.path : '' }) : painter;
     }
     function showAll(box) {
       const s = state.get(box);
@@ -512,6 +524,6 @@
     };
   }
 
-  return { WIDE, SIDES_WIDE, LINES, WHOLE_LINES, SLACK, REMOVED, STEP, LEAST_CHARS, BOX_ROOM, CHAR_EM, META, FOLLOW_STEP,
-    OPEN_HINTS, CONTROLS, DRAG, lineFont, perLine, budget, fit, foldRemoved, places, fold, nextMore, pressOf, footWords, moreLines, folds, painterOf };
+  return { WIDE, SIDES_WIDE, LINES, WHOLE_LINES, SLACK, REMOVED, STEP, LEAST_CHARS, LEAST_WHOLE, BOX_ROOM, CHAR_EM, META, FOLLOW_STEP,
+    OPEN_HINTS, CONTROLS, DRAG, lineFont, perLine, longestOf, budget, fit, foldRemoved, places, fold, nextMore, pressOf, footWords, moreLines, folds, painterOf };
 }));
