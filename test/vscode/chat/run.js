@@ -4960,6 +4960,10 @@ async function main() {
        reading New Session and Ctrl+Esc from the sidebar's message box to the file editor, on the stand-in claude
        program (lib/claude-y6-misc.js). */
     if (!real && step('claude-y6-misc')) await require('./lib/claude-y6-misc').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* /clear with words in a Claude Code conversation with no reply yet: a new conversation, none of the words sent, and
+       only "The text after /clear wasn’t sent." on its page, in Dark Modern and Light Modern, on the stand-in claude
+       program (lib/claude-clear-empty.js). */
+    if (!real && step('claude-clear-empty')) await require('./lib/claude-clear-empty').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
