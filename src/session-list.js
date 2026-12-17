@@ -1449,6 +1449,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       notices: entries().map((e) => { const n = noticeOf(e); return n ? Object.assign({ id: e.id, label: sources.labelOf(e.source) }, n) : null; }).filter(Boolean),
       front: look.front, restricted: !!(host.trusted && !host.trusted()), menu: menuItems(),
       colors: COLORS.map((name) => ({ name, color: THEME_COLOR[name] })), empty: visible.length === 0,
+      /* Nothing to show yet while a source that lists its conversations has not answered once, as the Claude Code
+         panel's list says Loading sessions... until its first list arrives. */
+      loading: visible.length === 0 && entries().some((e) => !!gated(e.source, 'sessions', 'listSessions') && !(lists.get(e.id) || {}).at),
     };
   }
 
