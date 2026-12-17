@@ -50,7 +50,9 @@
  * down to its least width again before each next one, as the panel counts its chip at its least width at fit stage 1; else the narrow box's lines (#composer data-fit="lines", to which
  * chat.css's rules for the narrow box answer too), with the steps above. Each is read from stage 0, with no mark, each
  * time. The parts fit where none of them but the squeezed pill is cut short and the last ends inside the row, to the
- * fraction of a pixel. A Codex page keeps Codex's footer and is never marked (codex-chrome.css).
+ * fraction of a pixel. A file's pill, unlike a selection's, fits only with its name whole: a row that would cut it short
+ * to stay squeezed onto one line goes on to the next squeeze, and to the narrow box's lines, where the pill has a line
+ * of its own (chat.css). A Codex page keeps Codex's footer and is never marked (codex-chrome.css).
  *
  * The logic that needs no DOM is exported for the tests (require) and is window.ComposerFit in the page.
  */
@@ -202,9 +204,10 @@
     }
     return most;
   }
-  /* Whether the row's shown parts fit on its line as they are laid out: none of them cut short, but the pill at stage 1,
-     which is cut short there down to its least width, its × out of sight once it has no room (the panel counts its
-     chip at that width at fit stage 1); and the last of them, with its margin, ending inside the row's padding, by its
+  /* Whether the row's shown parts fit on its line as they are laid out: none of them cut short, but a selection's pill at
+     stage 1, which is cut short there down to its least width, its × out of sight once it has no room (the panel counts
+     its chip at that width at fit stage 1), not a file's, whose name is kept whole; and the last of them, with its
+     margin, ending inside the row's padding, by its
      real edge rather than a whole pixel of slack. The page is laid out in 64ths of a device pixel and the row's
      padding is read as it is set, so the edge is allowed two of them: in a window zoomed out, as on a macOS runner,
      5px of padding is laid out as 4.995px, and a send button flush with it would read 0.005px past it. */
@@ -212,7 +215,8 @@
   function lineFits(stage) {
     const s = getComputedStyle(tools);
     const edge = tools.getBoundingClientRect().right - px(s.borderRightWidth) - px(s.paddingRight);
-    const pill = document.getElementById('ctxPill');
+    const chip = document.getElementById('ctxPill');
+    const pill = chip && !chip.classList.contains('ctx-file') ? chip : null;
     let end = -Infinity;
     for (const e of tools.children) {
       if (!shown(e)) continue;
