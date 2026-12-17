@@ -13,7 +13,7 @@
  *                description a line and a half high at least, then the box of its Arguments
  *   note         an MCP tool's call whose note is 60 lines: the box held to its room with the row under it, "N more
  *                lines" and its arrow, "End of text" at its right and the note's last line under them in the box's
- *                font and ink; the box's foot without corners
+ *                font and the text colour; the box's foot without corners, the row edged in the box edge's colour
  *   bare         a command whose call has no row of its own: once answered, nothing of it is left in the log
  *   plan         a plan's card: "Yes, and manually approve edits" keeps 4px at its right end, as the second answer does
  *   link, form   an MCP server's request to open a link or fill a form: its answers side by side, each as wide as its
@@ -159,10 +159,10 @@ async function run(t) {
       check(!!row && row.label.text === 'End of text' && near(card.box.rect.r - row.label.rect.r, 11, 1) && near(row.label.rect.y, row.rect.y + 1, 1),
         `${key}: "End of text" at the row's right, 10px in from its edge`, row && { label: row.label, box: card.box.rect });
       const end = row && row.ends[row.ends.length - 1];
-      check(!!end && end.text === `line ${NOTE_LINES} of the quarterly note` && near(end.size, card.box.size, 0.05) && near(end.line, card.box.line, 0.05) && end.color === x.vars.read && end.font === card.box.font
-        && near(end.rect.x, card.box.rect.x + 9, 0.5), `${key}: the note's last line under them in the box's font, size and ink, 8px in`, end && { end, box: card.box, read: x.vars.read });
-      check(!!row && near(row.rect.y, card.box.rect.b - 1) && card.box.footRadius === '0px' && (key === 'hc' ? row.border === x.vars.boxBorder : row.border === 'rgba(0, 0, 0, 0)'),
-        `${key}: the row meets the box, the box's foot without corners, the row's sides ${key === 'hc' ? 'in the box edge' : 'clear'}`, row && { row: row.rect, box: card.box.rect, foot: card.box.footRadius, border: row.border });
+      check(!!end && end.text === `line ${NOTE_LINES} of the quarterly note` && near(end.size, card.box.size, 0.05) && near(end.line, card.box.line, 0.05) && end.color === x.vars.fg && end.font === card.box.font
+        && near(end.rect.x, card.box.rect.x + 9, 0.5), `${key}: the note's last line under them in the box's font and size and the text colour, 8px in`, end && { end, box: card.box, fg: x.vars.fg });
+      check(!!row && near(row.rect.y, card.box.rect.b - 1) && card.box.footRadius === '0px' && row.border === x.vars.boxBorder,
+        `${key}: the row meets the box, the box's foot without corners, the row's sides in the box edge's colour`, row && { row: row.rect, box: card.box.rect, foot: card.box.footRadius, border: row.border });
       check(!!row && near(row.rect.h, 1 + 22.44 + card.box.line + 6, 1), `${key}: the row a line of the button and a line of the note high`, row && row.rect);
       if (key === 'dark') {
         await shot('claude-own-cards-03-note-row-dark', { features: ['claude-own-cards'], part: common.EDITOR,

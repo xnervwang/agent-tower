@@ -7892,8 +7892,8 @@
         /* A Claude Code page asks as the Claude Code panel's new look asks: "Allow this bash command?" for a command,
            "Make this edit to <file>?" for an edit and "Allow write to <file>?" for a write, its file named once; and
            "Allow MCP tool <tool> from <server>?" for an MCP tool, without the tool's display name under it. */
-        let mcpAsk = null;
         let searchAsk = null;
+        let mcpAsk = null;
         if (NEW_LOOK && AGENT === 'Claude Code' && !decided && !lines.headed) {
           const tool = String(req.tool || '');
           mcpAsk = O.mcpAsk(tool);
@@ -7936,8 +7936,9 @@
         if (boxes) Object.assign(lines, { what: '', detail: '' });
         /* A call of a tool the panel has no card of its own for shows its input as the panel's box of fields, in place of
            its summary and the input's text (ClaudeInputBox). */
-        const ownInputs = searchAsk && !boxes ? searchAsk.inputs : null;
-        const inputs = !!IB && NEW_LOOK && !decided && !boxes && !lines.headed && (!!ownInputs || (!lines.file && IB.shows(req)));
+        const inputs = !!IB && NEW_LOOK && !decided && !boxes && !lines.headed && !lines.file && IB.shows(req);
+        /* A Grep's, Glob's, Search's or Skill's card shows the fields its own card shows (SC.ask). */
+        const ownInputs = !!IB && NEW_LOOK && !decided && !boxes && searchAsk ? searchAsk.inputs : null;
         if (inputs) lines.what = '';
         if (CLOUD) CLOUD.paint(entry, req, decided, lines);
         entry.heading.replaceChildren(el('span', lines.headed ? 'perm-label perm-heading' : 'perm-label', lines.label), toolNameOf(lines), el('span', 'perm-summary', inFolder(lines.summary)), from, entry.fold);
@@ -8001,14 +8002,14 @@
         const reason = decided ? '' : P.requestReason(req);
         put(entry.reason, reason);
         entry.reason.hidden = !reason;
-        if (inputs) {
+        if (inputs || ownInputs) {
           if (!entry.inputsCaution) { entry.inputsCaution = el('div', 'cc-inputs-caution'); entry.detail.before(entry.inputsCaution); }
-          const shownInput = ownInputs || req.input;
-          const key = JSON.stringify(shownInput);
+          const key = JSON.stringify(ownInputs || req.input);
           if (entry.inputsKey !== key || !entry.detail.classList.contains('cc-inputs')) {
             entry.inputsKey = key;
             entry.detail.classList.add('cc-inputs');
-            IB.paint(document, entry.detail, shownInput, entry.inputsCaution);
+            if (ownInputs) IB.paint(document, entry.detail, ownInputs, entry.inputsCaution);
+            else IB.paint(document, entry.detail, req.input, entry.inputsCaution);
           }
           entry.detail.hidden = false;
           entry.detail.classList.remove('cmd');
@@ -8101,10 +8102,11 @@
         entry.result.textContent = decided ? O.choiceWords(req, item.choice) || DECISION_WORDS[item.decision] || item.decision : '';
         entry.result.className = `perm-result decision-${item.decision || 'none'}`;
         entry.el.className = `permission${decided ? ` settled tl decision-${item.decision}` : ''}${folded ? ' folded' : ''}`;
-        /* An answered request leaves no row of its own, as in the Claude Code panel, whose card goes once it is
-           answered: the call's row shows what ran, or that it failed, and a request whose call has no row leaves
-           nothing. On a Codex page one whose call has no row of its own stays, saying how it was answered. */
-        entry.el.hidden = decided && (AGENT !== 'Codex' || item.decision === 'allowOnce' || item.decision === 'allowSession' || (!!item.toolItem && nodes.has(item.toolItem)));
+        /* An answered request leaves no row of its own, as in the Claude Code panel: the call's row shows what ran, or
+           that it failed. One whose call has no row of its own stays, saying how it was answered; but on a Claude Code
+           page, whose panel's card goes once it is answered, that one leaves nothing either. */
+        entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession' || (!!item.toolItem && nodes.has(item.toolItem)));
+        if (decided && AGENT === 'Claude Code') entry.el.hidden = true;
         /* Its state on it, before the view is worked out from it (CS, claude-command-cap.js viewFor). */
         const inBoxPlace = !!CS && CS.paint(entry) === 'opened';
         /* A long command scrolls in its box with a row under it, as on the Claude Code panel (claude-command-cap.js). */
@@ -8112,7 +8114,8 @@
         /* A file's change is held in its box the same way, and a card without a command is given its view
            (claude-box-cap.js). */
         /* A box of fields is held so too, the end of its last value under its row (IB.endOf). */
-        if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document, { end: inputs ? IB.endOf(ownInputs || req.input) : undefined });
+        if (AGENT !== 'Codex' && window.ClaudeBoxCap && window.ClaudeBoxCap.endOf) window.ClaudeBoxCap.endOf(entry.el, inputs || ownInputs ? IB.endOf(ownInputs || req.input) : undefined);
+        if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);
         if (PERCH) PERCH.paint(entry.el, { on: NEW_LOOK && !decided && !entry.el.hidden, tool: typeof req.plan === 'string' ? 'ExitPlanMode' : req.tool, doc: document });
         /* The open card a group named for what it waits for, and what the request is about one inside it, as on the
            Claude Code panel's card; last, once every part is in place. */

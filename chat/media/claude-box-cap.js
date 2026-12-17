@@ -404,13 +404,21 @@
     C.clearUnder(s.card);
     held.delete(s.card);
   }
+  /* The last value of the box of request card `card`'s fields, when it is a string on rows of its own
+     (claude-input-box.js endOf), whose end the row under the box shows after "End of text"; undefined for none. Given
+     before the card is painted. */
+  const ends = new WeakMap();
+  function endOf(card, text) {
+    if (!card) return;
+    if (typeof text === 'string') ends.set(card, text);
+    else ends.delete(card);
+  }
   /*
    * Holds request card `card` (a page's document `doc`) while it waits for its answer: its view, and the change in its
    * box when it shows one, else the box of its fields (claude-input-box.js) with the same row under it once its lines
-   * are over, `o.end` the last field's value when that is a string of lines of its own (endOf), whose end the row shows
-   * after "End of text". An answered card lets go of both.
+   * are over, the end of its last value (endOf) after "End of text". An answered card lets go of both.
    */
-  function paint(card, doc, o = {}) {
+  function paint(card, doc) {
     if (!card || !doc) return;
     let s = held.get(card);
     if (card.classList.contains('settled')) { if (s) stop(s); dropLines(card); return; }
@@ -421,7 +429,7 @@
     const fieldList = fields ? fields.querySelector(':scope > .cc-inputs-list') : null;
     const shown = list ? box : fieldList ? fields : null;
     if (shown !== s.box) { releaseBox(s); if (shown) holdBox(s, shown, !list); }
-    s.endText = s.inputs && typeof o.end === 'string' ? o.end : null;
+    s.endText = s.inputs && ends.has(card) ? ends.get(card) : null;
     const words = Array.from(card.querySelectorAll('.perm-box-text, :scope > .perm-detail'), (e) => e.textContent).join('\n');
     if (words !== s.wordsKey) { s.wordsKey = words; s.shape = ''; }
     const lines = s.inputs ? fieldList : list;
@@ -543,5 +551,5 @@
     paintNote(st);
   }
 
-  return { LONG, BOX_FONT, BOX_LINE, CUT_OVER, CUT_TO, FIT, lineKind, markLines, offsetIn, cutRemoved, fits, cardLines, paint, lines };
+  return { LONG, BOX_FONT, BOX_LINE, CUT_OVER, CUT_TO, FIT, lineKind, markLines, offsetIn, cutRemoved, fits, cardLines, endOf, paint, lines };
 }));

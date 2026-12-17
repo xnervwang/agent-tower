@@ -7,7 +7,7 @@
  * The request cards Claude Code's panel draws in words of their own, and what is left of a card once answered, as its
  * new look draws them: a Grep's, a Glob's, a Search's and a Skill's card (media/claude-search-card.js, chat.js), the
  * row under the box of a request's fields once its lines are over (claude-box-cap.js, claude-input-box.js IB.endOf and
- * .css), an answered request leaving no row on a Claude Code or OpenCode page (chat.js), an MCP server's form and link
+ * .css), an answered request leaving no row on a Claude Code page (chat.js), an MCP server's form and link
  * with their answers side by side and no row once answered (claude-extras.js and .css), and a plan's second answer 4px
  * in at its right (claude-look.css).
  */
@@ -87,7 +87,8 @@ test('the engine gives a search outside the folder its input, and the page draws
   const skill = M.permissionOf({ subtype: 'can_use_tool', tool_name: 'Skill', input: { skill: 'tidy', args: 'a' } });
   assert.deepEqual([skill.kind, skill.input], ['other', { skill: 'tidy', args: 'a' }]);
   assert.match(PAGE, /else if \(SC && \(searchAsk = SC\.ask\(req, \{ win: winCwds\.length > 0, commands \}\)\)\) \{\s*Object\.assign\(lines, \{ label: searchAsk\.label, tool: searchAsk\.place \? `\$\{searchAsk\.place\}\?` : '', file: searchAsk\.place, what: '', detail: '' \}\);\s*\}\s*else if \(mcpAsk\)/);
-  assert.match(PAGE, /const inputs = !!IB && NEW_LOOK && !decided && !boxes && !lines\.headed && \(!!ownInputs \|\| \(!lines\.file && IB\.shows\(req\)\)\);/);
+  assert.match(PAGE, /const ownInputs = !!IB && NEW_LOOK && !decided && !boxes && searchAsk \? searchAsk\.inputs : null;/);
+  assert.match(PAGE, /if \(ownInputs\) IB\.paint\(document, entry\.detail, ownInputs, entry\.inputsCaution\);\s*else IB\.paint\(document, entry\.detail, req\.input, entry\.inputsCaution\);/);
   assert.match(PAGE, /entry\.path\.hidden = !req\.path \|\| \(req\.summary \|\| ''\)\.includes\(req\.path\) \|\| !!searchAsk;/);
   assert.match(PAGE, /entry\.detail\.before\(entry\.skillNote, entry\.skillAbout\);/);
   assert.ok(at('claude-search-card.js') > at('claude-name-breaks.js') && at('claude-search-card.js') > at('claude-grant-words.js') && at('claude-search-card.js') < at('chat.js'));
@@ -108,14 +109,17 @@ test("the box of a request's fields: its last value, when on rows of its own, is
   assert.match(BOX_CAP, /const fields = list \? null : card\.querySelector\(':scope > \.perm-detail\.cc-inputs:not\(\[hidden\]\)'\);/);
   assert.match(BOX_CAP, /s\.row = el\('div', s\.inputs \? 'box-row cc-inputs-row' : 'box-row'\);/);
   assert.match(BOX_CAP, /const pieces = text === null \? \[\] : C\.endLines\(text, width\);/);
-  assert.match(PAGE, /window\.ClaudeBoxCap\.paint\(entry\.el, document, \{ end: inputs \? IB\.endOf\(ownInputs \|\| req\.input\) : undefined \}\);/);
+  assert.match(PAGE, /window\.ClaudeBoxCap\.endOf\(entry\.el, inputs \|\| ownInputs \? IB\.endOf\(ownInputs \|\| req\.input\) : undefined\);\n\s*if \(AGENT !== 'Codex' && window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint\(entry\.el, document\);/);
+  assert.match(BOX_CAP, /s\.endText = s\.inputs && ends\.has\(card\) \? ends\.get\(card\) : null;/);
   assert.match(INPUT_CSS, /\.perm-detail\.cc-inputs:has\(\+ \.box-row:not\(\[hidden\]\)\) \{\s*margin-bottom: -1px;\s*border-bottom-left-radius: 0;\s*border-bottom-right-radius: 0;/);
+  assert.doesNotMatch(INPUT_CSS, /\.box-row\.cc-inputs-row \{\s*border-color: transparent;/, "the row keeps the box edge's colour, as the panel's does");
   assert.match(INPUT_CSS, /> \.box-row\.cc-inputs-row:not\(\[hidden\]\) \{\s*display: grid;\s*grid-template-columns: fit-content\(100%\) minmax\(0, 1fr\);\s*align-items: last baseline;/);
-  assert.match(INPUT_CSS, /> \.box-row\.cc-inputs-row > \.cmd-end \{\s*color: var\(--cc-ink-read\);\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* \.9\);/);
+  assert.match(INPUT_CSS, /> \.box-row\.cc-inputs-row > \.cmd-end \{\s*color: var\(--at-fg\);\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* \.9\);/);
 });
 
-test('an answered request leaves no row on a Claude Code or OpenCode page; a Codex page keeps one whose call has none', () => {
-  assert.match(PAGE, /entry\.el\.hidden = decided && \(AGENT !== 'Codex' \|\| item\.decision === 'allowOnce' \|\| item\.decision === 'allowSession' \|\| \(!!item\.toolItem && nodes\.has\(item\.toolItem\)\)\);/);
+test('an answered request leaves no row on a Claude Code page; any other page keeps one whose call has none', () => {
+  assert.match(PAGE, /if \(decided && AGENT === 'Claude Code'\) entry\.el\.hidden = true;/);
+  assert.match(PAGE, /entry\.el\.hidden = decided && \(item\.decision === 'allowOnce' \|\| item\.decision === 'allowSession' \|\| \(!!item\.toolItem && nodes\.has\(item\.toolItem\)\)\);/);
 });
 
 test("an MCP server's form and link: their answers side by side, and the card gone once answered", () => {
@@ -134,7 +138,7 @@ test("an MCP server's form and link: their answers side by side, and the card go
 });
 
 test("a plan's second answer keeps 4px at its right end, as a request's second answer does", () => {
-  assert.match(LOOK, /body\[data-agent="Claude Code"\]:not\(\[data-agent="Codex"\]\) \.permission:not\(\.settled\) \.perm-actions > button:is\(\[data-decision="allowSession"\], \[data-decision="acceptManual"\]\) \{\s*padding-right: 4px;/);
+  assert.match(LOOK, /body\[data-agent="Claude Code"\]:not\(\[data-agent="Codex"\]\) \.permission:not\(\.settled\) \.perm-actions > button\[data-decision="acceptManual"\] \{\s*padding-right: 4px;/);
 });
 
 test('the new files hold no character that turns text around', () => {

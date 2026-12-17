@@ -473,9 +473,12 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.
   color: inherit;
 }
 /* The second answer of a Claude Code page's card keeps 4px at its right end, as the panel's does, and 26px when it ends
-   in the arrow (the rule after this one, as heavy and later): what a request allows for longer, and on a plan's card
-   "Yes, and manually approve edits", which the panel draws as the same answer. */
-body[data-agent="Claude Code"]:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button:is([data-decision="allowSession"], [data-decision="acceptManual"]) {
+   in the arrow (the rule after this one, as heavy and later). */
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision="allowSession"] {
+  padding-right: 4px;
+}
+/* So does a plan card's second answer, "Yes, and manually approve edits", which the panel draws as the same answer. */
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision="acceptManual"] {
   padding-right: 4px;
 }
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:has(> .perm-more) {
