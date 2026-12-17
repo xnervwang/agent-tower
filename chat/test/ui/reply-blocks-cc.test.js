@@ -49,8 +49,9 @@ test('a tab counts to the next multiple of eight columns, an escaped character i
 });
 
 test("every agent's page splits its code blocks into lines before the paths in them are linked; Codex's keeps its Wrap button, pressed to begin with, let go the lines scroll", () => {
-  const at = PAGE.indexOf("for (const code of target.querySelectorAll('pre > code')) code.innerHTML = P.codeLines(code.innerHTML);");
+  const at = PAGE.indexOf("for (const code of target.querySelectorAll('pre > code')) code.innerHTML = P.codeLines(code.innerHTML, { lang: code.className, plain: plainCode });");
   assert.ok(at > 0);
+  assert.match(PAGE.slice(at - 200, at), /const plainCode = document\.body\.classList\.contains\('vscode-using-screen-reader'\);\n\s*$/, 'with its language, and plain under a screen reader');
   assert.doesNotMatch(PAGE.slice(at - 200, at), /AGENT/, 'on every page');
   assert.ok(at < PAGE.indexOf('linkFiles(target);', at), 'before the files are linked');
   assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/, 'pressed unless it was let go before the reply was drawn again');

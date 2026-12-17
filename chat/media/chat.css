@@ -1245,6 +1245,36 @@ body:not(.cx-prose) .md .code:has(> .wrap-code):not(.wrapped) pre code .code-lin
 body.vscode-high-contrast .md pre code .code-line::after {
   background: var(--vscode-foreground);
 }
+/* Where a code line breaks, as the Claude Code panel's new look lets it (chat.js P.codeGlue): a held space or word does
+   not break, the first characters of a word with a "-" stay whole, and a last-resort break waits; a line longer than
+   24 characters is a container, and once it is at most 26ch wide its glue lets go and its last-resort breaks are
+   taken. A Codex block whose Wrap button is let go scrolls, and its lines are no containers. */
+.md pre code .code-glue,
+.md pre code .code-arrow {
+  white-space: pre;
+}
+.md pre code .code-unbroken {
+  white-space: nowrap;
+}
+.md pre code .code-last-resort,
+.md pre code .code-glue .code-before-arrow {
+  display: none;
+}
+.md pre code .code-long {
+  container-type: inline-size;
+}
+@container (width <= 26ch) {
+  .md pre code .code-long .code-glue {
+    white-space: inherit;
+  }
+  .md pre code .code-long .code-last-resort,
+  .md pre code .code-long .code-before-arrow {
+    display: inline;
+  }
+}
+body:not(.cx-prose) .md .code:has(> .wrap-code):not(.wrapped) pre code .code-long {
+  container-type: normal;
+}
 :root {
   --wrap-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -4 16 26' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath transform='matrix(-1 0 0 1 16 0)' d='M13.375 3.625L13.375 6.575C13.375 7.555 13.375 8.045 13.184 8.419C13.016 8.749 12.749 9.016 12.419 9.184C12.045 9.375 11.555 9.375 10.575 9.375L2.625 9.375M5.625 12.375L2.625 9.375L5.625 6.375'/%3E%3C/svg%3E");
 }
