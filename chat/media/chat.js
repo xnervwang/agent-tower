@@ -14735,4 +14735,6 @@
   window.addEventListener('focus', () => api.postMessage({ type: 'pageFocused' }));
   /* And that it lost it, for the sidebar's Cmd+Esc back to the editor (agentTower.chat.sidebarFocus, index.js). */
   window.addEventListener('blur', () => api.postMessage({ type: 'pageBlurred' }));
+  /* A click into the page whose window already had the focus once fires no focus on the window, only focusin. */
+  document.addEventListener('focusin', () => { if (document.hasFocus()) api.postMessage({ type: 'pageFocused' }); });
 })();
