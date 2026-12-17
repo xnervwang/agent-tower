@@ -82,4 +82,12 @@ module.exports = async ({ eq, root }) => {
   eq(acts.map((b) => [b.dataset.act, b.getAttribute('aria-label'), b.getAttribute('title')]),
     [['pin', 'Pin', undefined], ['unpin', 'Unpin', undefined], ['rename', 'Rename', undefined], ['archive', 'Archive', undefined], ['unarchive', 'Unarchive', undefined]],
     'the row\'s buttons keep their own names, and no title of the browser\'s');
+
+  /* In the Conversations view a name on an element with no role may not be read: each section's rows are a list and
+     each row an item of it, the Account & usage section's lines no list. */
+  const listPage = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
+  eq([/const list = el\('div', 'sl-list'\);\n\s*list\.setAttribute\('role', 'list'\);/.test(listPage),
+    /account\._p\.list\.className = 'sl-accounts';\n\s*account\._p\.list\.removeAttribute\('role'\);/.test(listPage),
+    /if \(!r\) \{ r = makeRow\(\); r\.setAttribute\('role', 'listitem'\);/.test(listPage), (listPage.match(/makeRow\(\)/g) || []).length],
+  [true, true, true, 1], 'the Conversations view makes each section\'s rows a list of listitems, and Account & usage no list');
 };

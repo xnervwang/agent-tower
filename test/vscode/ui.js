@@ -2895,6 +2895,24 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(!nameMisses.length,
       'each row\'s name for a screen reader starts with Needs input on the three waiting for the user, Working in this window or in a terminal on a running one, Unread, or where it is open, and with its title on a closed idle one; then its title, its worktree and its time',
       nameMisses.map(([t, doing, tree]) => ({ title: t, want: [doing, t, tree].filter(Boolean).join(', '), got: names[t] })));
+    /* A name on an element with no role may not be read, so each section's rows are a list and each row an item of it;
+       a row's buttons stay buttons of their own, inside no other control. The Account & usage section's lines are not
+       conversations and are no list. */
+    const roles = await sl.evaluate(() => {
+      const sections = [...document.querySelectorAll('.sl-section')].filter((s) => s.dataset.key !== 'account').map((s) => {
+        const list = s.querySelector(':scope > .sl-list');
+        const rows = list ? [...list.children] : [];
+        return { key: s.dataset.key, list: list ? list.getAttribute('role') : null, rows: rows.length,
+          items: rows.filter((r) => r.getAttribute('role') === 'listitem' && !!r.getAttribute('aria-label')).length,
+          buttons: rows.flatMap((r) => [...r.querySelectorAll('.sl-act')]).map((b) => [b.tagName, b.getAttribute('aria-label') || '', b.parentElement.closest('[role]') === b.closest('.sl-row')]) };
+      });
+      const accounts = document.querySelector('.sl-section[data-key="account"] > .sl-accounts');
+      return { sections, account: accounts ? accounts.getAttribute('role') : 'missing' };
+    });
+    const roleFaults = roles.sections.filter((s) => s.list !== 'list' || s.items !== s.rows || !s.buttons.every(([tag, name, own]) => tag === 'BUTTON' && !!name && own));
+    check(roles.sections.some((s) => s.key === 'ungrouped' && s.rows > 0) && !roleFaults.length && roles.account === null,
+      'each section\'s rows are a list (role list) of items (role listitem) that carry the row\'s name, and each row\'s buttons are buttons with their names inside no other control; Account & usage is no list',
+      { faults: roleFaults, account: roles.account, sections: roles.sections.map((s) => [s.key, s.list, s.rows, s.items]) });
     await look('sessions-dark', { expect: 'The Conversations side bar of Agent Tower in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it; under them, at the right on a row of its own, the filter button: a small funnel drawn in lines, with no fill and no frame; then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square with a light core for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. Review archive sweep has a small orange dot just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
       sidebarBox());
     await exec('notifications.clearAll');
