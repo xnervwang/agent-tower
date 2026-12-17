@@ -61,6 +61,14 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     return [...into.open.keys()];
   };
 
+  /* The answers the stand-in's sub-agents got, once there are `n` of them: an answer reaches the app-server after its
+     settled event. */
+  const answers = async (parent, n) => {
+    let got = [];
+    await until(async () => (got = (await parent._server.request('test/bgLog', {})).answers).length >= n);
+    return got;
+  };
+
   /* ---------- the engine, the page and the list ---------- */
   const engine = createEngine({ log: () => {}, channels: () => [chan(path.join(tmp('cxbgstop2'), 'requests.jsonl'))], env: process.env });
   const asked = async () => {
@@ -89,7 +97,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     eq(held(a.pev), [a.req.requestId], "the conversation host's record keeps the request open past the turn's end");
     eq(a.parent.respondPermission(a.req.requestId, 'allowOnce'), true, 'Allow once is taken after the turn has ended');
     await until(() => a.pev.some((e) => e.type === 'permissionSettled'));
-    eq((await a.parent._server.request('test/bgLog', {})).answers, ['accept'], 'and goes to the sub-agent: its command is approved');
+    eq(await answers(a.parent, 1), ['accept'], 'and goes to the sub-agent: its command is approved');
     eq(look(a.pev, a.kid, true, a.req.requestId), { status: 'idle', runs: false, working: false, shown: true, rows: ['Hume'], canStopAll: true,
       card: { open: false, decision: 'allowOnce', from: 'Sleep task' } },
     'answered, the panel lists the sub-agent again and the parent shows no turn at work');
@@ -107,7 +115,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     eq(b.order, ['permission', 'turnEnd'], 'a second sub-agent asks while its parent runs, and the turn ends');
     eq(b.parent.respondPermission(b.req.requestId, 'deny'), true, 'Decline is taken after the turn has ended');
     await until(() => b.pev.some((e) => e.type === 'permissionSettled'));
-    eq((await b.parent._server.request('test/bgLog', {})).answers.slice(-1), ['decline'], 'and the sub-agent gets the decline');
+    eq((await answers(b.parent, 2)).slice(-1), ['decline'], 'and the sub-agent gets the decline');
     eq(look(b.pev, b.kid, true, b.req.requestId), { status: 'idle', runs: false, working: false, shown: true, rows: ['Hume'], canStopAll: true,
       card: { open: false, decision: 'deny', from: 'Sleep task' } },
     'declined, the card says so, the panel lists the sub-agent and the parent runs nothing');
