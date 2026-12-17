@@ -4314,6 +4314,9 @@ async function main() {
     /* A Claude Code conversation whose transcript is over 5 MiB opened from it: from its last compaction, the turns
        before it coming in above the compaction's line once the log is scrolled to its top (lib/claude-older-pages.js). */
     if (!real && step('claude-older-pages')) await require('./lib/claude-older-pages').run({ page, call, check, shot, until, frameWith, folder: p.folder, root, home: p.home });
+    /* The same conversation with its compaction inside a turn: the page opens with the rest of that turn's reply alone
+       under the compaction's line (lib/claude-older-half.js). */
+    if (!real && step('claude-older-half')) await require('./lib/claude-older-half').run({ page, call, check, shot, until, frameWith, folder: p.folder, root, home: p.home });
     /* The line across a Claude Code page's log once Default is picked again from the model menu, which names the model
        the program set, and the menu's foot on the inside of the message box's edge, in a dark and a light theme, on the
        stand-in claude program (lib/claude-switch-default.js). */

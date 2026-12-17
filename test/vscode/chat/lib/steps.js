@@ -257,6 +257,7 @@ const NEEDS = {
   'claude-diff-cap': [],
   'claude-stopped-request': [],
   'claude-older-pages': [],
+  'claude-older-half': [],
   'claude-switch-default': [],
   'claude-write-open-editor': [],
   'claude-slash-filter': [],
