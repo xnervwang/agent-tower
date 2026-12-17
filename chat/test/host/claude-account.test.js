@@ -150,6 +150,26 @@ test('View details opens the dialog for the conversation it names, else for the 
   assert.deepEqual(none.vscode.rec.infos, ['Open a Claude Code conversation to see its account and usage.']);
 });
 
+test('the session list gets the dialog\'s words and figures of the conversation View details names, to draw it in place as the Sessions view does', () => {
+  const vscode = createFakeVscode();
+  const asked = [];
+  const details = { signIn: { method: 'bedrock', label: 'Amazon Bedrock' }, account: {}, figures: { costUsd: 0.5, apiMs: 1000, wallMs: 2000, added: 3, removed: 4 },
+    models: [{ model: 'claude-opus-5-5', costUsd: 0.5, inputTokens: 10, outputTokens: 5 }], limits: [], at: 5 };
+  const engine = { id: 'claude', label: 'Claude Code', channels: () => [], program: async () => '', accountInfo: (id) => { asked.push(id); return id === 's1' ? { rows: [], links: [], details } : { rows: [], links: [] }; } };
+  const a = A.createClaudeAccount({ vscode, engines: () => [engine], openUsage: async () => true });
+  const got = a.detailsView({ sessionId: 's1' }, 0);
+  assert.deepEqual(got.view.account, [['Sign-in', 'Amazon Bedrock']], 'the account\'s lines as the dialog has them');
+  assert.equal(got.view.usage.kind, 'session');
+  assert.deepEqual(got.view.usage.models.map((m) => m.label), ['Opus 5.5'], 'the models by the panel\'s names');
+  assert.equal(a.detailsView({ sessionId: 's2' }), null, 'none while the engine has no figures for the conversation');
+  assert.equal(a.detailsView({}), null, 'none for no conversation');
+  assert.deepEqual(asked, ['s1', 's2']);
+  const broken = A.createClaudeAccount({ vscode, engines: () => [{ ...engine, accountInfo: () => { throw new Error('gone'); } }], openUsage: async () => true });
+  assert.equal(broken.detailsView({ sessionId: 's1' }), null, 'none when the engine fails');
+  a.register();
+  assert.ok(vscode.rec.registered.has('agentTower.chat.claudeAccountUsageView'), 'registered for the session list');
+});
+
 test('the two commands are registered, in package.json and by chat/index.js', () => {
   const ids = PKG.contributes.commands.map((c) => c.command);
   for (const id of ['agentTower.chat.logOutOfClaude', 'agentTower.chat.openClaudeAccountUsage']) {

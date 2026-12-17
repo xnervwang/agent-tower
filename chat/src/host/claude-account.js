@@ -9,6 +9,10 @@
  *
  *   agentTower.chat.openClaudeAccountUsage   View details: the Account and usage dialog of a conversation's chat page,
  *                                            brought to the front ({ sessionId })
+ *   agentTower.chat.claudeAccountUsageView   what that dialog shows of a conversation ({ sessionId }), for the session
+ *                                            list to draw it in place, as Claude Code's Sessions view opens it beside
+ *                                            the list: { view } (ClaudeExtras.usageView), or null when the engine has
+ *                                            not reported the conversation's account
  *   agentTower.chat.logOutOfClaude           Log out: `claude auth logout` with a channel's program, as Claude Code's
  *                                            Logout runs it, without asking first and with "Signing out of Claude…"
  *                                            while it runs ({ channel?, cwd?, stillSet? }, `cwd` the folder it runs in);
@@ -42,7 +46,9 @@ const { launchOf } = require('../../../src/engines/channels');
 /* The engine's reading of what a channel's program signs in with, loaded when a log out first needs it. */
 const engineAccount = () => require('../../../src/engines/claude/account');
 
-const COMMANDS = Object.freeze({ usage: `${brand.prefix}.openClaudeAccountUsage`, logOut: `${brand.prefix}.logOutOfClaude` });
+const COMMANDS = Object.freeze({ usage: `${brand.prefix}.openClaudeAccountUsage`, usageView: `${brand.prefix}.claudeAccountUsageView`, logOut: `${brand.prefix}.logOutOfClaude` });
+/* The dialog's words and figures, as the chat page lays them out (chat/media/claude-extras.js usageView). */
+const usageView = (details, now) => require('../../media/claude-extras').usageView(details, now);
 const SHOW_LOGS = 'Show logs';
 const OPEN_PAGE = 'Open page';
 /* How long the program may take to log out, as Claude Code's panel waits for it. */
@@ -212,12 +218,27 @@ function createClaudeAccount({ vscode, log = () => {}, engines, openUsage, front
     try { return (await openUsage(sessionId)) !== false; } catch (err) { log(`Account and usage: ${messageOf(err)}`); return false; }
   }
 
+  /* What the Account and usage dialog shows of the conversation named: the figures the engine keeps for it (its
+     accountInfo's `details`), as the chat page's dialog has them. null when there are none. */
+  function detailsView(arg, now = Date.now()) {
+    const sessionId = arg && typeof arg.sessionId === 'string' ? arg.sessionId : typeof arg === 'string' ? arg : '';
+    const e = claude();
+    if (!sessionId || !e || typeof e.accountInfo !== 'function') return null;
+    let info = null;
+    try { info = e.accountInfo(sessionId); } catch (err) { log(`Account and usage: ${messageOf(err)}`); return null; }
+    const details = info && typeof info === 'object' && typeof info.then !== 'function' ? info.details : null;
+    if (!details || typeof details !== 'object') return null;
+    try { return { view: usageView(details, now) }; } catch (err) { log(`Account and usage: ${messageOf(err)}`); return null; }
+  }
+
   return {
     logOut,
     openDetails,
+    detailsView,
     register() {
       return [
         vscode.commands.registerCommand(COMMANDS.usage, (arg) => openDetails(arg)),
+        vscode.commands.registerCommand(COMMANDS.usageView, (arg) => detailsView(arg)),
         vscode.commands.registerCommand(COMMANDS.logOut, (arg) => logOut(arg)),
       ];
     },
