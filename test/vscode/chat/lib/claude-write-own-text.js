@@ -15,6 +15,7 @@
  * as a change not applied, with a button for the rest (chat/media/claude-diff-fold.js).
  */
 const C = require('./t2-cards');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-write-own-text] Change line ten of the plan.';
 
@@ -55,10 +56,13 @@ function bringIn(arg) {
   return true;
 }
 
-const near = (a, b) => Math.abs(a - b) <= 0.5;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call, check, shot, until, folder } = t;
   const { PLAN, DONE } = C.turnOf('claude-write-own-text');
   C.putFiles(folder, { [PLAN.file]: PLAN.before });

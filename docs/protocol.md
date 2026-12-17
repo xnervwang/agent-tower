@@ -99,7 +99,7 @@ How an extension shows its agent's conversations in Agent Tower (`xnervwang.agen
 | `shape` | Not an object, or `protocol` is not a positive integer |
 | `core-too-old` | `protocol` is above every major in `accepts` |
 | `source-too-old` | `protocol` is below every major in `accepts` |
-| `id` | `id` is not a usable id (see limits) |
+| `id` | `id` is not a usable id (see Ids under Timing and limits) |
 | `duplicate` | A source with that id is registered |
 | `closing` | The window is closing |
 | `failed` | The core could not start, or attaching the source failed |

@@ -56,6 +56,12 @@ function withModelChoice(inner, deps) {
     get waitingInput() { return inner.waitingInput; },
     get waitingKind() { return inner.waitingKind || ''; },
     get turnRunning() { return inner.turnRunning; },
+    /* Whether a message steered into the running turn has a userMessageTaken of its clientId once the program took
+       it there (src/engines/contract.js), for the window's receipt of a message it hands on (src/delivery-receipt.js). */
+    get steerSignal() { return inner.steerSignal === true; },
+    /* Whether a message that begins a turn has a userMessageTaken once its program takes it (Claude Code's and
+       OpenCode's), so that the same receipt waits for the program to take the message. */
+    get takenSignal() { return inner.takenSignal === true; },
     get lastUserAt() { return inner.lastUserAt; },
     get lastReplyAt() { return inner.lastReplyAt; },
     /* When the conversation last had a message, where its engine knows: the session manager starts from it instead of
@@ -117,6 +123,7 @@ function withModelChoice(inner, deps) {
     },
     respondPermission(requestId, decision, message) { return facade.respond(requestId, decision, message); },
     runInBackground: (toolId) => (typeof inner.runInBackground === 'function' ? Promise.resolve().then(() => inner.runInBackground(toolId)) : Promise.resolve('notFound')),
+    commandOutput: (toolId) => (typeof inner.commandOutput === 'function' ? Promise.resolve().then(() => inner.commandOutput(toolId)) : Promise.resolve(null)),
     /* Only for an agent that can say what fills its context: the panel offers the breakdown when the conversation has
        contextUsage, and an agent without one (OpenCode) would answer null, which the box over the ring shows as a failure. */
     ...(typeof inner.contextUsage === 'function' ? { contextUsage: (o) => Promise.resolve().then(() => inner.contextUsage(o)) } : {}),

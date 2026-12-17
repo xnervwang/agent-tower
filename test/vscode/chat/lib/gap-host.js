@@ -496,7 +496,7 @@ async function run(ctx) {
   }
   if (f) await clearBox(f);
   /* broken.json's error would stay in the status bar's count of problems for the rest of the run. */
-  await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.fsPath === vscode.Uri.file(arg).fsPath);
+  await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.toString() === vscode.Uri.file(arg).toString());
     await vscode.window.tabGroups.close(tabs); return true;`, broken).catch(() => {});
   fs.rmSync(broken, { force: true });
 
@@ -646,6 +646,11 @@ async function run(ctx) {
     await vscode.window.tabGroups.close(tabs); return true;`);
   await until(async () => ((await chatUris()).length === 0 ? true : null), 15000);
   await openFile(notes, { beside: false, keep: false });
+  /* The window in front, as the window a user presses the key in is: Playwright has every page it drives say it has the
+     focus, but a webview's frames run apart and get the focus only in the system's focused window, which this one may
+     not be with the screen locked or another VS Code window in front (two runs on one Mac), and then the new page's
+     box could not take it whatever the page did. */
+  await page.bringToFront().catch(() => {});
   await sleep(500);
   await viaUi('agentTower.chat.focusInput', () => press(FOCUS_KEY, 'agentTower.chat.focusInput'));
   const started = await until(async () => ((await chatUris()).length === 1 && await focusedBox() ? true : null), 30000);

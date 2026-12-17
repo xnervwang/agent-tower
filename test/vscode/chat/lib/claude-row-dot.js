@@ -12,7 +12,8 @@
  *                        a ring 1.5px wide in the panel's quiet ink with nothing inside it, the dot's own 7px circle,
  *                        where every row's dot is
  *   a command that went through, one that failed
- *                        the panel's green dot (--cc-success-mark) and the page's red one, filled, with no ring
+ *                        the panel's green dot (--cc-success-mark) and its red one (--cc-error-mark; in a light high contrast
+ *                        theme the error text's colour), filled, with no ring
  * Each colour is compared with what the theme's variables give on the page, and each dot is read with the log at its
  * top, where your message is not pinned over the rows, and checked to be drawn where nothing covers it. The theme and
  * the tab are put back as they were.
@@ -29,7 +30,7 @@ const NEAR = 0.5;
 function readDots() {
   const probe = (css) => { const p = document.createElement('span'); p.style.cssText = css; p.textContent = 'x'; document.body.append(p); const s = getComputedStyle(p); const out = { color: s.color, bg: s.backgroundColor, border: parseFloat(s.borderTopWidth) }; p.remove(); return out; };
   /* ring: what a 1.5px border comes to on this page, as the browser snaps a border's width to the device's pixels. */
-  const ink = { quiet: probe('color: var(--cc-quiet)').color, ok: probe('background: var(--cc-success-mark)').bg, fail: probe('background: var(--fail)').bg,
+  const ink = { quiet: probe('color: var(--cc-quiet)').color, ok: probe('background: var(--cc-success-mark)').bg, fail: probe(document.body.classList.contains('vscode-high-contrast-light') ? 'background: var(--cc-error-text)' : 'background: var(--cc-error-mark)').bg,
     ring: probe('display: inline-block; border: 1.5px solid').border };
   const rows = [...document.querySelectorAll('#log .tool.tl')].map((row) => {
     const head = row.querySelector(':scope > .tool-head');

@@ -13,8 +13,8 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-rows {
 }
 
 /* The buttons under them, 2px in: their words in the chat's font, not the lines', in the meta size and the quiet ink
-   on no fill, 7px in at their sides and 3px at their ends, corners of 6px, a chevron 12px after them that points down,
-   or up on Show less; the pointer finds them over 24px; the read ink under it. */
+   on no fill, 7px in at their sides and 3px at their ends, corners of 6px, a caret 3px after them that points down,
+   or up on Show less (below); the pointer finds them over 24px; the read ink under it. */
 body:not([data-agent="Codex"]) .tool-diff.cc-row > .diff-foot {
   display: flex;
   flex-wrap: wrap;
@@ -46,10 +46,24 @@ body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more:focus-visible {
   outline: 1px solid var(--at-accent);
   outline-offset: -2px;
 }
-body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more > .codicon {
+/* The caret after their words is the new look's small one, drawn in lines as after a row's count
+   (claude-ended-fold.css): 1px less than the chat's text rounded down to an even size, 12px at its 13px, 1.67 units wide
+   with round ends and joins in the words' colour, turned to point down, or up on Show less. */
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more > .diff-fold-caret {
+  --cc-fold-caret: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  width: var(--cc-fold-caret);
+  height: var(--cc-fold-caret);
   margin: 0 -2px 0 3px;
-  font-size: 12px;
-  vertical-align: round(.3em - 6px, 1px);
+  vertical-align: round(.3em - var(--cc-fold-caret) / 2, 1px);
+  rotate: 90deg;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.67;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+body:not([data-agent="Codex"]) .tool-diff.cc-row .diff-fold-more.less > .diff-fold-caret {
+  rotate: -90deg;
 }
 
 /* The text of the lines left out, which the page's find reveals: then a box of its own between two hairlines, in the

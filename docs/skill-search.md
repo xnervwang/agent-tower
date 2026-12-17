@@ -26,7 +26,7 @@ If the conversation has no skill list yet, the search returns `This conversation
 
 ### How matches are ranked
 
-Each plugin ships [skillfind](https://github.com/xnervwang/skillfind). To rank matches, `skillfind` gives the most weight to a skill's name, then its description, then its headings, then the rest of its text.
+Each agent's work plan plugin ships [skillfind](https://github.com/xnervwang/skillfind). To rank matches, `skillfind` gives the most weight to a skill's name, then its description, then its headings, then the rest of its text.
 
 A keyword containing a Chinese, Japanese, or Korean character matches anywhere in the text and ignores spaces. Other keywords match whole words of Latin letters and digits.
 

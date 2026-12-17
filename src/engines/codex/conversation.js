@@ -28,7 +28,19 @@
  * conversation is resumed first, unless something says the old one took it: a turn began meanwhile, Codex reported its
  * user message item, or the record the new app-server reads (its latest turns) holds a message of its
  * clientUserMessageId, or that record cannot be read. Such a message is not sent again, so that the model never gets it
- * twice, and its turnEnd says why (afterExit).
+ * twice, and its turnEnd says why (afterExit): `kept` when Codex reported it or the record holds it, `unsure` when the
+ * record cannot be read, for whoever handed the message on (src/delivery-receipt.js).
+ *
+ * A message steered into the running turn has a userMessageTaken { clientId } once Codex answered its turn/steer
+ * (`steerSignal`), and none when it did not: whoever handed it on can tell it is in the turn from one still on its way.
+ *
+ * Once the engine is closed (opts.engineClosed, its dispose() as the conversation host stops), it stops every
+ * app-server, and a message that comes then does not start a turn on one, nor is it steered into the turn that runs:
+ * Codex would get it and be gone before it answered, with nothing to say whether it kept it. The message never reaches
+ * Codex, and its turnEnd says the engine was closed. A turn/start or turn/steer sent before that, which its app-server
+ * exited without answering as the engine stopped it, did reach Codex, which may have kept it: send() then gets no end,
+ * as for a turn that began there before it exited, and whoever holds the conversation decides
+ * (src/delivery-receipt.js cancel).
  *
  * A message this conversation sends is shown at once, its userMessage carrying `clientId`, the clientUserMessageId it
  * goes to Codex with, and no `messageId`: Codex names the record it keeps the message under only once a turn takes the
@@ -66,6 +78,12 @@
  * conversation whose history Codex cannot read gives a `historyFailed` event before history() or reload() rejects, for
  * the page's Couldn't load messages.
  *
+ * A long conversation is read from its end, as Codex's panel reads it (history-read.js readLatest): history() and
+ * reload() give its newest turns, after an earlierHistory event { before } while it has turns before them, and
+ * history({ before }) gives the turns before that point in the same way, for the page's older messages (contract.js).
+ * A turn given once is not given again: a page whose place no longer holds older turns comes back empty. A fork's row
+ * that says where it goes on from its source is in the page that holds its first own turn (forked.js).
+ *
  * Questions Codex leaves in a reply (request_user_input_async, an `other` event of kind agentMessage) are answered into
  * the turn that asked while it runs, from Codex's card (answerQuestions), and once it has ended by the user's next
  * message, which may come long after the turn: from the turn's end until then the conversation waits for a question
@@ -102,8 +120,8 @@ const { commandChoicesOf, approvalCommandOf, fileChoicesOf, PERMISSION_CHOICES, 
 const { suggestionOf } = require('./tool-suggestion');
 const { mcpApprovalOf, urlRequestOf, createNudge, settingsAskOf } = require('./approvals');
 const review = require('./review-init');
-const { readWhole } = require('./history-read');
-const { forkOf, markFork } = require('./forked');
+const { readWhole, readLatest, readBefore, cursorAt } = require('./history-read');
+const { forkOf, firstOwnOf, markFork } = require('./forked');
 const { filesHead, mentionsOf, requestOf, wordsOf, goalShown } = require('./mapper');
 const { refusal: folderRefusal } = require('./no-folder');
 /* What send() answers a conversation made for a page that waits for its first message (opts.standby), whose window
@@ -220,6 +238,12 @@ const UNKNOWN_METHOD = /unknown (?:method|variant)|method not found/i;
 const unknownMethod = (e) => !!e && (e.code === -32601 || UNKNOWN_METHOD.test(String(e.message || '')));
 /* The latest turns of Codex's record read for a message sent as an app-server exited (recordHolds). */
 const RECORD_TURNS = 5;
+/* What the turnEnd of a message whose request failed as `e` says of it beside the error: Codex has it all the same
+   (`kept`), or whether it has it is not known (`unsure`), as afterExit found; nothing for any other error. */
+const keptOf = (e) => (e && e.kept === true ? { kept: true } : e && e.unsure === true ? { unsure: true } : {});
+/* The turnEnd error of a message that came once the engine was closed (opts.engineClosed), in the engine's words for
+   an app-server asked for then (index.js server()). */
+const ENGINE_CLOSED = 'The Codex engine has been closed';
 const posMs = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
 /* The failures after which Codex's panel offers to resume a turn, by Codex's error info, and the words of an `other`
    one that does: a model or a stream that was busy for a moment, not a limit of the account. */
@@ -366,7 +390,10 @@ function markAsks(events) {
  * { approvalPolicy, sandbox } the same answer gave), existing (the thread was
  * resumed, so Codex has it on disk), model, effort, models() (the entries of model/list), channel and channels() (the
  * channel it runs on and every channel's name), moveTo(name, { persisted }) (resolves with the new channel's handle,
- * or rejects; while it runs, the requests the conversation makes wait for it), reattach() (resolves with a new handle after the app-server exited), onDispose(id), readFile(path), now,
+ * or rejects; while it runs, the requests the conversation makes wait for it), reattach() (resolves with a new handle after the app-server exited),
+ * relaunch({ persisted }) (resolves with the handle of the app-server its channel starts now, once the one it is loaded
+ * in takes no new turn: _relaunch()) and startsOnWay(s) (how many requests that start a turn of it are on their way to
+ * handle `s`), onDispose(id), readFile(path), now,
  * log; windowSent (the model_context_window given to Codex as it loaded the thread, 0 for none) and windowNow() (the
  * window Codex works with for it, 0 when not known: page-info.js); keepMode(mode) and keptMode() (the approval mode picked
  * last on this machine, for new conversations and in place of an open one's own: keptOver); collaborationModes() (Codex's presets, [{ name, mode }], [] for none) and collaborationMode (the one
@@ -461,6 +488,10 @@ function createConversation(opts) {
      developer_instructions null, for the mode's own. */
   const collabOf = (m) => ({ mode: m, settings: { model: model || String(thread.model || ''), reasoning_effort: effort || null, developer_instructions: null } });
   let channel = String(opts.channel || '');
+  /* Set by the engine (index.js) once the app-server the conversation is loaded in takes no new turn, as its channel
+     would now start Codex otherwise or is gone: the conversation goes to the app-server its channel starts now as soon
+     as nothing of its own runs on the old one (relaunchNow). */
+  let relaunching = false;
   const readFile = opts.readFile || readSmall;
   let title = String(thread.name || wordsOf(requestOf(review.previewTitle(thread.preview))).trim() || '').split('\n')[0];
   /* Whether a turn runs ('working', or 'waiting' on a request of it) or none ('idle'); `status` is the same but for
@@ -529,17 +560,33 @@ function createConversation(opts) {
   /* A turn stopped at the usage limit says so in the words Codex's page gives this account (usage-limit.js). */
   const wordLimit = (ev) => (ev && ev.type === 'turnEnd' && ev.error && ev.error.kind === 'usageLimit' && typeof opts.usageLimitText === 'function'
     ? { ...ev, error: { ...ev.error, message: String(opts.usageLimitText() || ev.error.message) } } : ev);
-  const replayOf = (t) => {
+  /* The replay of `t`'s turns; `older` for turns before the newest, which say nothing of what waits now. */
+  const replayOf = (t, older = false) => {
     const r = markAsks(markNotices(historyEvents(t).map(wordLimit).map((ev) => turnFigures.filled(id, ev))));
-    if (!turnId && !starting) { asksOpen = r.open; asksAsked = r.asked; }
+    if (!older && !turnId && !starting) { asksOpen = r.open; asksAsked = r.asked; }
     /* A turn read back that failed in a way Codex's panel resumes says so as it did when it ended, and the last one
        says whether the conversation can be resumed. */
     const turns = t && Array.isArray(t.turns) ? t.turns : [];
     const can = new Set(turns.filter((x) => x && x.status === 'failed' && resumableOf(x)).map((x) => String(x.id)));
     const last = turns.length ? turns[turns.length - 1] : null;
-    if (!turnId && !starting) resumable = !!last && resumableOf(last);
+    if (!older && !turnId && !starting) resumable = !!last && resumableOf(last);
     const events = can.size ? r.events.map((ev) => (ev.type === 'turnEnd' && ev.error && can.has(String(ev.turnId)) ? { ...ev, error: { ...ev.error, resumable: true } } : ev)) : r.events;
     return events;
+  };
+  /* For a conversation read from its end: the cursor of each place of an earlierHistory event given, the turns given
+     since it was last read (none is given twice), its metadata (thread/read without turns) and, for a fork, where it
+     goes on from its source with its first own turn of all. */
+  const earlierCursors = new Map();
+  const turnsGiven = new Set();
+  let pageHead = null;
+  let pageFork = null;
+  let forkPart = null;
+  /* A page's answer (history-read.js) as thread/read gives the thread's metadata: without its turns or `earlier`. */
+  const metaOf = (r) => {
+    const out = { ...(r || {}), thread: { ...((r && r.thread) || {}) } };
+    delete out.earlier;
+    delete out.thread.turns;
+    return out;
   };
   if (thread.turns && thread.turns.length) replay = replayOf(thread);
   /* The turns this conversation asked Codex for, so that one Codex starts on its own is told apart: `asking` counts
@@ -561,6 +608,8 @@ function createConversation(opts) {
     if (tid) asked.add(tid);
   }
   let disposed = false;
+  /* Whether the engine was closed (its dispose()), which stops every app-server it started. */
+  const engineClosed = () => typeof opts.engineClosed === 'function' && opts.engineClosed() === true;
   /* Codex's queue of follow-up messages (thread/queue/*); false once the app-server has answered that it has none.
      `mine` holds the messages this conversation queued there, by clientUserMessageId, until their turn starts, with
      the send() they resolve; `listed` is the queue as Codex last listed it, and `inputs` each listed message's input by
@@ -669,6 +718,8 @@ function createConversation(opts) {
     if (ev.type === 'userMessage' && !ev.synthetic && !title && typeof ev.text === 'string') title = wordsOf(ev.text).trim().split('\n')[0].trim();
     if (ev.type === 'subagent' && ev.childId) children.set(String(ev.childId), String(ev.title || children.get(String(ev.childId)) || ''));
     for (const fn of [...listeners]) { try { fn(ev); } catch (e) { log(`codex listener failed: ${(e && e.stack) || e}`); } }
+    /* Its turn over, a conversation marked to leave its app-server leaves it before a turn after it starts. */
+    if (relaunching && ev.type === 'turnEnd') relaunchNow();
   };
   /* What the commands running print, passed on as toolOutput events, merged (live-output.js); opts.outputSchedule in
      place of setTimeout for its waits. */
@@ -983,8 +1034,31 @@ function createConversation(opts) {
   /* The move to another channel under way (setOption), or null: a request made meanwhile, a message's turn among them,
      goes to the app-server the conversation is on once it ends, rather than to one that has let it go. */
   let moving = null;
+  /* Whether something of the conversation's own runs on its app-server, which leaving it would cut off: a turn, a
+     request that starts one on its way there (opts.startsOnWay), or messages in Codex's queue, which Codex starts there
+     itself as the turn before them ends. */
+  const runsHere = () => !!turnId || turnStatus !== 'idle' || (typeof opts.startsOnWay === 'function' && opts.startsOnWay(server) > 0)
+    || ((mine.size > 0 || listed.length > 0) && !queuePaused);
+  /* Leaves an app-server that takes no new turn (relaunching) for the one the conversation's channel starts now
+     (opts.relaunch), unless something of its own runs on it (runsHere): requests made meanwhile wait for the move
+     (moving), and one that fails is tried again by the next request. The move, or null when it does not start. */
+  function relaunchNow() {
+    if (!relaunching || moving || disposed || runsHere() || typeof opts.relaunch !== 'function') return null;
+    relaunching = false;
+    const from = server;
+    const move = Promise.resolve().then(() => opts.relaunch({ persisted }));
+    moving = move;
+    let moved = false;
+    move.then((s) => { moved = true; if (s && s !== from) { server = s; settleLeft(); } },
+      (e) => { if (!disposed) relaunching = true; log(`codex conversation ${id} could not go on in the app-server its channel starts now: ${(e && e.message) || e}`); })
+      /* The channels changed again while it moved: it moves on at once, and after a move that failed with the next
+         request only. */
+      .finally(() => { if (moving === move) moving = null; if (moved && relaunching) relaunchNow(); });
+    return move;
+  }
   async function live() {
     while (moving) await moving.catch(() => {});
+    if (relaunching) { const m = relaunchNow(); if (m) await m; }
     if (!server.exited) return server;
     if (typeof opts.reattach !== 'function') throw new Error('Codex stopped (codex app-server exited)');
     server = await opts.reattach();
@@ -1020,17 +1094,27 @@ function createConversation(opts) {
    * comes after it was told to stop, the message may never have reached it: { to } is then the app-server started
    * after it, which the conversation is resumed on, for the message to go to once. That is so only when nothing says
    * the old one took it: no turn began meanwhile, Codex reported no item of it, and the record the new app-server reads
-   * holds no message of `c`. A message it holds is not sent again, so that the model does not get it twice: { error }
-   * says Codex has it. Otherwise {}, and `e` stands.
+   * holds no message of `c`. A message Codex reported, or that the record holds, is not sent again, so that the model
+   * does not get it twice: { error } says Codex has it (`kept`). Nor is one when the conversation cannot be resumed or
+   * its record read: { error } says that whether Codex has it is not known (`unsure`). Otherwise {}, and `e` stands.
    */
   async function afterExit(e, s, c, began, method) {
-    if (disposed || !c || !e || e.code !== CLOSED || !s || !s.exited || recorded.has(c) || turnsBegun !== began) return {};
+    if (disposed || !c || !e || e.code !== CLOSED || !s || !s.exited || turnsBegun !== began) return {};
+    /* { error } of a message that is not sent again: Codex has it (`kept`), or whether it has it is not known
+       (`unsure`), which its turnEnd says (keptOf) for whoever handed it on (src/delivery-receipt.js). */
+    const kept = (words) => ({ error: Object.assign(new Error(`${words}, but its app-server exited before it answered (${e.message}); it is not sent again`), { code: e.code, kept: true }) });
+    const unsure = () => ({ error: Object.assign(new Error(`Codex's app-server exited before it answered (${e.message}), and whether it recorded the message is not known; it is not sent again`), { code: e.code, unsure: true }) });
+    if (recorded.has(c)) {
+      log(`codex app-server exited before it answered ${method} for ${id}, after it reported the message: it is not sent again`);
+      return kept('Codex reported the message');
+    }
     let to;
     try { to = await live(); } catch (x) {
       log(`codex app-server exited before it answered ${method} for ${id}, and the conversation could not be resumed: ${(x && x.message) || x}`);
-      return {};
+      return unsure();
     }
-    if (to === s || disposed) return {};
+    if (to === s) return {};
+    if (disposed) return unsure();
     const holds = await recordHolds(to, c);
     if (holds === false) {
       log(`codex app-server exited before it answered ${method} for ${id}; the message is not in its record and goes to the app-server started after it`);
@@ -1038,10 +1122,10 @@ function createConversation(opts) {
     }
     if (holds === true) {
       log(`codex app-server exited before it answered ${method} for ${id}, after it recorded the message: it is not sent again`);
-      return { error: Object.assign(new Error(`Codex recorded the message, but its app-server exited before it answered (${e.message}); it is not sent again`), { code: e.code }) };
+      return kept('Codex recorded the message');
     }
     log(`codex app-server exited before it answered ${method} for ${id}; whether it recorded the message is not known, so it is not sent again`);
-    return {};
+    return unsure();
   }
 
   /* The input and context of the turn this conversation last started, by its id: what Retry of a held reply sends again
@@ -1067,6 +1151,13 @@ function createConversation(opts) {
       const where = typeof opts.turnCwd === 'function' ? String((await opts.turnCwd(String(thread.cwd || ''))) || '') : '';
       if (where) { thread.cwd = where; params.cwd = where; }
       const s = await live();
+      /* Let go of while the message was on its way: what let it go has run its course by the next turn of the event
+         loop, the engine's closing among it as the conversation host stops (opts.engineClosed), as for a message
+         steered into a running turn (send). */
+      if (disposed && !engineClosed()) await new Promise((r) => setImmediate(r));
+      /* The engine closed while the message was on its way: it is stopping this app-server, and the message does not
+         go to it. */
+      if (engineClosed()) throw new Error(ENGINE_CLOSED);
       const began = turnsBegun;
       let r;
       try {
@@ -1074,7 +1165,18 @@ function createConversation(opts) {
       } catch (e) {
         /* A turn the user stopped meanwhile is not started again. */
         const next = stopOnStart ? {} : await afterExit(e, s, clientId, began, 'turn/start');
-        if (!next.to) throw next.error || e;
+        if (!next.to) {
+          /* Sent before the engine closed, and unanswered as the engine stopped the app-server: Codex had the message,
+             and nothing says whether it kept it. As for a turn that began there, send() gets no end here. */
+          if (!next.error && e && e.code === CLOSED && s.exited && disposed && engineClosed()) {
+            starting--;
+            stopOnStart = false;
+            answered('');
+            log(`codex app-server stopped with the engine before it answered turn/start for ${id}: whether it kept the message is not known`);
+            return end.promise;
+          }
+          throw next.error || e;
+        }
         r = await next.to.request('turn/start', params, { timeoutMs: 120000 });
       }
       starting--;
@@ -1089,7 +1191,7 @@ function createConversation(opts) {
       starting--;
       stopOnStart = false;
       answered('');
-      const ev = { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(e) };
+      const ev = { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(e), ...keptOf(e) };
       waiters = waiters.filter((w) => w !== end.resolve);
       emit(ev);
       return ev;
@@ -1388,12 +1490,20 @@ function createConversation(opts) {
         const end = waitTurnEnd();
         try {
           steeredOn = await live();
+          /* Let go of while the message was on its way: what let it go has run its course by the next turn of the
+             event loop, the engine's closing among it as the conversation host stops (opts.engineClosed). */
+          if (disposed && !engineClosed()) await new Promise((r) => setImmediate(r));
+          /* The engine closed while the message was on its way: it is stopping this app-server, and the message does
+             not go to it. */
+          if (engineClosed()) throw new Error(ENGINE_CLOSED);
           began = turnsBegun;
           await steeredOn.request('turn/steer', { threadId: id, input, expectedTurnId: turnId, clientUserMessageId: clientId, ...more });
         } catch (e) {
           waiters = waiters.filter((w) => w !== end.resolve);
           throw e;
         }
+        /* Codex took it into the running turn (steerSignal). */
+        emit({ type: 'userMessageTaken', clientId });
         return end.promise;
       } catch (e) {
         log(`codex could not add the message to turn ${turnId}: ${e.message}`);
@@ -1401,7 +1511,18 @@ function createConversation(opts) {
            one only when nothing says the old one took it into the turn first (afterExit). */
         if (steeredOn && e && e.code === CLOSED && steeredOn.exited) {
           const next = await afterExit(e, steeredOn, clientId, began, 'turn/steer');
-          if (!next.to) return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(next.error || e) };
+          if (!next.to) {
+            /* Sent before the engine closed, and unanswered as the engine stopped the app-server: Codex had the message,
+               and nothing says whether it took it into the turn. As for a turn/start, send() gets no end here. */
+            if (!next.error && disposed && engineClosed()) {
+              log(`codex app-server stopped with the engine before it answered turn/steer for ${id}: whether it took the message is not known`);
+              return new Promise(() => {});
+            }
+            return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(next.error || e), ...keptOf(next.error) };
+          }
+        } else if (engineClosed()) {
+          /* Nothing goes to an app-server the engine is stopping: not this message, nor its place in a queue. */
+          return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: errorOf(e) };
         }
         /* As Codex's panel does with a message Codex will not steer, it is queued. */
         const inQueue = turnId && codexQueue ? await enqueue(input, clientId) : null;
@@ -1582,6 +1703,36 @@ function createConversation(opts) {
       try { opts.keepMemories({ ...memoryState }); } catch (e) { log(`keeping the memory switches: ${e.message}`); }
     }
     return ok;
+  }
+
+  /* The turns before rollout place `before` (an earlierHistory event's), replayed as reload() replays the newest: after
+     an earlierHistory event of their own while there are turns before them; [] when none is left there. */
+  async function olderTurns(before) {
+    const s = await live();
+    const cursor = earlierCursors.get(before) || await cursorAt(s, id, before);
+    if (!cursor) return [];
+    const r = await readBefore(s, id, cursor, pageHead);
+    const t = r && r.thread;
+    const turns = (t && Array.isArray(t.turns) ? t.turns : []).filter((x) => x && x.id && !turnsGiven.has(String(x.id)));
+    if (!turns.length) return [];
+    for (const x of turns) turnsGiven.add(String(x.id));
+    const page = { ...t, turns };
+    /* Read once for the pages of a conversation this engine did not read from its end itself (a host took on its
+       record): its metadata, its source and its first own turn. */
+    if (!pageHead) {
+      pageHead = metaOf(r);
+      pageFork = await forkOf(s, t);
+      if (pageFork && typeof opts.forkMade === 'function' && opts.forkMade()) {
+        try { forkPart = { fork: pageFork, own: await firstOwnOf(s, t, pageFork) }; } catch (e) { log(`codex first own turn of fork ${id}: ${e.message}`); }
+      }
+    }
+    const fork = pageFork;
+    const events = markFork(review.markReviews(replayOf(fork && fork.sourcePath ? { ...page, sourcePath: fork.sourcePath } : page, true)), page,
+      forkPart ? forkPart.fork : null, forkPart ? { own: forkPart.own, latest: false } : null);
+    const earlier = r.earlier;
+    if (!earlier) return events;
+    earlierCursors.set(earlier.before, earlier.cursor);
+    return [{ type: 'earlierHistory', before: earlier.before }, ...events];
   }
 
   /*
@@ -2152,6 +2303,9 @@ function createConversation(opts) {
     get waitingKind() { return turnStatus === 'idle' && asksOpen ? 'question' : waitingKind; },
     /* Whether a turn runs or is waited for: `status` alone may be 'waiting' with none, for questions in a reply. */
     get turnRunning() { return turnStatus !== 'idle'; },
+    /* A message steered into the running turn has a userMessageTaken of its clientId once Codex answered its
+       turn/steer (src/delivery-receipt.js). */
+    get steerSignal() { return true; },
     get lastUserAt() { return lastUserAt; },
     get lastReplyAt() { return lastReplyAt; },
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
@@ -2214,7 +2368,8 @@ function createConversation(opts) {
     respondQuestion,
     /* A conversation opened again may have commands that its earlier opening left running in this app-server; they
        are looked for once its history has been read. */
-    async history() {
+    async history(o) {
+      if (o && Number.isInteger(o.before)) return olderTurns(o.before);
       if (opts.existing && !historyRead) {
         historyRead = true;
         Promise.resolve().then(checkBackground).catch(() => {});
@@ -2231,7 +2386,7 @@ function createConversation(opts) {
       let s;
       try {
         s = await live();
-        r = await readWhole(s, id);
+        r = await readLatest(s, id);
       } catch (e) {
         /* The page says it could not load the messages, with a Retry that reads them again (reload). */
         emit({ type: 'historyFailed', message: String((e && e.message) || e || 'Codex could not read the conversation'), at: now() });
@@ -2241,7 +2396,24 @@ function createConversation(opts) {
       if (t && typeof t.path === 'string' && t.path) thread.path = t.path;
       const fork = await forkOf(s, t);
       const made = typeof opts.forkMade === 'function' && opts.forkMade();
-      replay = markFork(review.markReviews(replayOf(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t)), t, made ? fork : null);
+      const earlier = r && r.earlier;
+      earlierCursors.clear();
+      turnsGiven.clear();
+      pageHead = null;
+      pageFork = fork;
+      forkPart = null;
+      let part = null;
+      if (earlier) {
+        pageHead = metaOf(r);
+        earlierCursors.set(earlier.before, earlier.cursor);
+        if (made && fork) {
+          try { forkPart = { fork, own: await firstOwnOf(s, t, fork) }; } catch (e) { log(`codex first own turn of fork ${id}: ${e.message}`); }
+        }
+        if (forkPart) part = { own: forkPart.own, latest: true };
+      }
+      for (const x of (t && Array.isArray(t.turns) ? t.turns : [])) if (x && x.id) turnsGiven.add(String(x.id));
+      const events = markFork(review.markReviews(replayOf(fork && fork.sourcePath ? { ...t, sourcePath: fork.sourcePath } : t)), t, made && (!earlier || part) ? fork : null, part);
+      replay = earlier ? [{ type: 'earlierHistory', before: earlier.before }, ...events] : events;
       return replay.slice();
     },
     checkBackground: () => Promise.all([checkBackground(), family ? Promise.resolve().then(() => family.check()).catch((e) => log(`codex sub-agent commands of ${id}: ${e.message}`)) : null]).then(() => {}),
@@ -2325,6 +2497,22 @@ function createConversation(opts) {
        found them waiting (src/engines/codex/reply-questions.js); a turn under way keeps its own. */
     _noteAsks: (v) => { if (!turnId && !starting) asksOpen = !!v; },
     get _channel() { return channel; },
+    /* For the engine (index.js): the window's channels changed, and `name` is the channel the conversation reads as now.
+       The options say again which channels there are, so that its pages draw the channel button as the list now
+       stands: there with two channels or more, gone with one. */
+    _channelsChanged: (name) => {
+      if (disposed) return;
+      if (name) channel = String(name);
+      emit({ type: 'options', options: options() });
+    },
+    /* For the engine: the app-server the conversation is loaded in takes no new turn (relaunching). */
+    _relaunch: () => {
+      if (disposed || typeof opts.relaunch !== 'function') return;
+      relaunching = true;
+      relaunchNow();
+    },
+    /* For the engine: whether something of the conversation's own runs on its app-server (runsHere). */
+    _runsHere: () => runsHere(),
     /* The model_context_window given to Codex when it last loaded the thread (0 for none), which the engine sets again
        when it loads it on another app-server. */
     get _windowSent() { return windowSent; },

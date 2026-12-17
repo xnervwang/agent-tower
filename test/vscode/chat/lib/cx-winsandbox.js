@@ -12,7 +12,9 @@
  * continue" with Windows's logo, "Finish setup before creating files, editing code, or taking actions" and Continue; a
  * message sent from it brings up the dialog "Unable to send message" with "Set up Agent sandbox to continue", the
  * message staying in the box and nothing going to Codex. Continue is not pressed: on a real Codex it changes the
- * system's settings. The channel goes back to its default afterwards.
+ * system's settings. Then another such conversation's channel is swapped, its page open, for one whose program does
+ * not exist, as when the setting goes back to its default on a computer without Codex: the banner goes and the
+ * extension host still answers within 10 s. The channel goes back to its default afterwards.
  */
 const fs = require('fs');
 const path = require('path');
@@ -99,6 +101,30 @@ async function run(t) {
       expect: 'Over the dimmed Codex page a wide dialog with round corners: "Unable to send message" in bold, "Set up Agent sandbox to continue" under it in grey, a wide blue OK, and a close button at its top right. Behind it the Windows setup banner is still over the message box, and the box still holds "Create a file named hello.txt."; no message of the user\'s is in the conversation.' });
     await chat.press('.sb-ok', 'Escape').catch(() => {});
     await chat.fill('#input', '').catch(() => {});
+  } finally {
+    await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await setting('agentTower.chat.codex.channels', null).catch(() => {});
+  }
+
+  /* An open conversation whose channel goes, as when the channels setting goes back to its default on a computer
+     without Codex: the conversation then reads as a channel whose Codex cannot start, whose sandbox nothing is known
+     of. Its page shows no banner, and the extension host goes on answering. */
+  const log2 = path.join(work, 'app-server-2.jsonl');
+  await setting('agentTower.chat.codex.channels', [{ name: 'Sandbox stand-in 2', program: process.execPath, args: [FAKE], env: { FAKE_CODEX_EXTRA: handler, FAKE_CODEX_LOG: log2 } }]);
+  try {
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
+    await sleep(1500);
+    const chat = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
+    if (!check(!!chat, 'another new Codex conversation opens on the stand-in app-server')) return;
+    const up = await until(async () => { const r = await chat.evaluate(readPage); return r.banner && r.banner.shown ? r : null; }, 20000);
+    if (!check(!!up, 'and shows the Windows setup banner', up || await chat.evaluate(readPage))) return;
+    await setting('agentTower.chat.codex.channels', [{ name: 'Codex not started', program: path.join(work, 'no-such-codex.exe') }]);
+    await sleep(1000);
+    const t0 = Date.now();
+    const answered = await call('return true;', undefined, 10000).catch(() => false);
+    check(answered === true, 'once its channel is one whose Codex cannot start, the extension host still answers, within 10 s', { answered, ms: Date.now() - t0 });
+    const gone = await until(async () => { const r = await chat.evaluate(readPage); return !r.banner || !r.banner.shown ? r : null; }, 10000);
+    check(!!gone, 'and the page shows no Windows setup banner, since nothing is known of that channel\'s sandbox', gone || await chat.evaluate(readPage));
   } finally {
     await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
     await setting('agentTower.chat.codex.channels', null).catch(() => {});

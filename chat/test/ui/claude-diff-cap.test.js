@@ -191,6 +191,7 @@ function standIn(width) {
     }
   }
   doc.createElement = (tag) => new El(tag);
+  doc.createElementNS = (ns, tag) => new El(tag);
   doc.createTextNode = text;
   doc.body = new El('body');
   const win = { document: doc, innerWidth: 800, innerHeight: 900, navigator: { userAgent: 'Linux' },
@@ -220,15 +221,16 @@ test('the row draws the lines a fold shows, the rest\'s text hidden until found,
   assert.equal(rest.textContent.split('\n').length, 110);
   const foot = () => box.children.find((c) => c.classList.contains('diff-foot'));
   const words = () => foot().children.map((b) => b.textContent);
-  assert.deepEqual(words(), ['110 more lines'], 'after the rest, its words and a chevron');
+  assert.deepEqual(words(), ['110 more lines'], 'after the rest, its words and a caret');
   const btn = foot().children[0];
   assert.equal(btn.type, 'button');
-  assert.equal(btn.children[0].className, 'codicon codicon-chevron-down');
+  assert.equal(btn.children[0].getAttribute('class'), 'diff-fold-caret');
   assert.ok(box.children.indexOf(rest) < box.children.indexOf(foot()));
   btn.fire('click');
   assert.deepEqual(drawn, [10, 50]);
   assert.deepEqual(words(), ['70 more lines', 'Show less']);
-  assert.equal(foot().children[1].children[0].className, 'codicon codicon-chevron-up');
+  assert.equal(foot().children[1].children[0].getAttribute('class'), 'diff-fold-caret');
+  assert.ok(foot().children[1].className.split(' ').includes('less'), 'Show less, whose caret the sheet turns up');
   foot().children[0].fire('click');
   assert.deepEqual(drawn, [10, 50, 120]);
   assert.deepEqual(words(), ['Show less'], 'all shown');
@@ -364,8 +366,9 @@ test('a row\'s lines do not scroll; its buttons are the panel\'s, and the rest a
   assert.equal(declOf(FOLD, `${ROW} .diff-fold-more:hover`).color, 'var(--cc-primary)');
   const fv = declOf(FOLD, `${ROW} .diff-fold-more:focus-visible`);
   assert.deepEqual([fv.outline, fv['outline-offset']], ['1px solid var(--at-accent)', '-2px']);
-  const icon = declOf(FOLD, `${ROW} .diff-fold-more > .codicon`);
-  assert.deepEqual([icon.margin, icon['font-size'], icon['vertical-align']], ['0 -2px 0 3px', '12px', 'round(.3em - 6px, 1px)']);
+  /* The caret is the new look's (claude-fold-caret.test.js). */
+  const icon = declOf(FOLD, `${ROW} .diff-fold-more > .diff-fold-caret`);
+  assert.deepEqual([icon.margin, icon['vertical-align']], ['0 -2px 0 3px', 'round(.3em - var(--cc-fold-caret) / 2, 1px)']);
   const rest = declOf(FOLD, `${ROW} > .diff-rest:not([hidden])`);
   assert.deepEqual([rest['max-height'], rest.overflow, rest.padding, rest['border-block'], rest['white-space'], rest['tab-size']],
     ['21lh', 'auto', '6px 10px', '1px solid var(--at-box-border)', 'pre', '2']);

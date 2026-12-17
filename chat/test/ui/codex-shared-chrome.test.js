@@ -175,7 +175,8 @@ test("a Codex page in a tab has the header the other agents' pages have there, B
   const head = (engine, opts) => (/<header id="pageHead">[\s\S]*?<\/header>/.exec(htmlOf(engine, opts)) || [''])[0];
   const codex = head('codex');
   assert.ok(codex, 'a header in a tab');
-  assert.equal(codex, head('claude'), 'the same header');
+  /* A Claude Code page's header is the Claude Code panel's own (claude-page-head.test.js). */
+  assert.equal(codex, head('opencode'), 'the same header');
   assert.match(codex, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks" aria-label="Bookmarks">/,
     'Bookmarks, as the Claude Code panel has it');
   assert.doesNotMatch(codex, / hidden>/, 'every button shown');
@@ -254,12 +255,14 @@ test("the approval mode's button stands where the mode is, before its pill in th
   assert.equal(menu.style.left, `${220 - 160}px`, 'its right edge at the button\'s, as the mode\'s menu is at the row\'s right end');
 }));
 
-test("the approval mode's button is drawn as the mode's pill: its icon and name, no fill, its name at any width as the other pages' mode keeps it", () => {
+test("the approval mode's button is drawn as the mode's pill: its icon and name, no fill, its name where the row is wider than 440px", () => {
   const box = rule('.cx-mode');
   for (const decl of ['display: inline-flex;', 'gap: 4px;', 'height: 26px;', 'padding: 0 8px 0 4px;', 'background: transparent;', 'color: inherit;']) assert.ok(box.includes(decl), decl);
   assert.match(rule('.cx-mode .codicon'), /flex: none;\n\s*width: 16px;\n\s*height: 16px;/);
   assert.doesNotMatch(CSS, /\.cx-mode \.codicon[^{]*\{\n\s*display: none;/, 'the icon shows at any width');
-  assert.doesNotMatch(CSS, /\.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'its name at any width');
+  const narrow = CSS.slice(CSS.indexOf('\n@container tools (max-width: 440px) {\n'), CSS.indexOf('\n}\n', CSS.indexOf('\n@container tools (max-width: 440px) {\n')));
+  assert.match(narrow, /\n\s+body\.cx-chrome #tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'its icon alone in a row no wider than 440px (codex-panel-apprw.test.js)');
+  assert.doesNotMatch(CSS.replace(narrow, ''), /#tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'its name in a wider row, but where it gives it up whole (codex-panel-idewidth.test.js)');
   assert.doesNotMatch(read('media', 'chat.css'), /#tools \.mode-pick select \{\n\s*max-width: 0;/, 'as the other pages keep the mode\'s words');
   assert.doesNotMatch(CSS, /#tools #ring\.empty \{/, 'the ring shows before there is a context use, as on the other pages');
 });

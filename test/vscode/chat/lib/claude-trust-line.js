@@ -24,6 +24,7 @@
  */
 const path = require('path');
 const { kit, startsIn } = require('./t1-menu');
+const SP = require('./screen-px');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -80,10 +81,13 @@ function readLine() {
   return out;
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, ext, check, shot, until, sleep, reload, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, ext, check, shot, until, sleep, reload, folder, root } = t;
   const k = kit(t);
   const log = path.join(root, 'claude-trust-line.jsonl');
@@ -174,7 +178,7 @@ async function run(t) {
         && /This folder isn’t trusted, so Claude Code doesn’t start a session here\./.test(l.text.words),
         `the sentence (${name}): 12/13 of the chat's text on lines 1.65 high, medium weight in the strong ink`, { font: l.font, lh: l.lh, chat: x.chat, color: l.color, text: l.text, want: l.want });
       const firstLine = l.review.top - l.box.top < l.lh + 9;
-      check(near(l.review.height, 22) && l.reviewLook.edgeWidth === 1 && l.reviewLook.edge === l.want.hairline && l.reviewLook.radius === '4px' && l.reviewLook.bg === l.want.control
+      check(near(l.review.height, 22) && SP.isEdge(l.reviewLook.edgeWidth, 1, PX) && l.reviewLook.edge === l.want.hairline && l.reviewLook.radius === '4px' && l.reviewLook.bg === l.want.control
         && l.reviewLook.color === l.want.strong && l.reviewLook.weight === '500' && near(l.reviewLook.lh, l.font * 1.45, 0.05) && l.reviewLook.words === 'Review trust'
         && near(l.box.right - l.review.right, firstLine ? 36 : 12),
         `Review trust (${name}): a 22px button with a 1px hairline edge, 4px corners and the control's fill, ${firstLine ? '36px from the line\'s end on its first line' : '12px from the line\'s end at the end of the sentence'}`,

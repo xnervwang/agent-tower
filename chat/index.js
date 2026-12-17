@@ -220,6 +220,9 @@ const UNSHOWN_KEEP_MS = 12 * 60 * 60 * 1000;
 const UNSHOWN_KEEP_MAX = 50000;
 /* The name of this window in the locks it takes (src/host/locks.js windowToken). */
 const WINDOW_KEY = `${brand.prefix}.window`;
+/* The window session (vscode.env.sessionId) the extension host before this one ran in: the same one after the extension
+   host started again while the window stayed, another after a reload. */
+const SESSION_KEY = `${brand.prefix}.windowSession`;
 const REWIND = 'Rewind';
 const TAKE_OVER = 'Take over here';
 const TAKE_ANYWAY = 'Take over anyway';
@@ -330,9 +333,10 @@ function start(context, log, gate, channel, core) {
   const codexPlanOnChanged = new vscode.EventEmitter();
   subs.push(codexUsedChanged);
   /* Before a Codex conversation starts or opens here: Codex counts as used, and the work plan hooks waiting for trust
-     are offered (codexPlan, below, sets `wait`), which the conversation does not wait for. The messages the window
-     sends it wait instead (src/host/codex-turn-gate.js): for a dialog asking about them to be answered, then for the
-     trust to reach Codex (`turn`). While one waits for the dialog, its conversation's page says so (`codexTrustWait`). */
+     are offered (codexPlan, below, sets `wait`), which the conversation does not wait for. Its messages wait instead,
+     the window's and those sent from its page (src/host/codex-turn-gate.js): for the window's first pass to list the
+     work plan hooks, for a dialog asking about them to be answered, then for the trust to reach Codex (`turn`). While
+     one waits for the first pass or the dialog, its conversation's page says so (`codexTrustWait`). */
   const codexReady = { wait: async () => {}, turn: async () => {} };
   const codexTrustWait = createTrustWait();
   const beforeCodex = () => {
@@ -786,6 +790,10 @@ function start(context, log, gate, channel, core) {
   writeZone(timeZone);
 
   const chats = new Set();
+  /* Once the work plan lists other hooks waiting for trust, the open Codex pages read Review hooks again, but for those
+     with a message waiting for the first pass or the trust dialog (src/host/codex-hooks.js followPlan). */
+  subs.push(require('./src/host/codex-hooks').followPlan(codexPlan, () => chats,
+    (conv) => { const st = codexTrustWait.state(conv); return !!(st.question || st.checking); }));
   /* The conversation host gave a conversation's events anew (it restarted, or reloaded it for another window): its
      pages draw it again from them. */
   subs.push(backend.onDidReset(({ id, events }) => {
@@ -901,6 +909,14 @@ function start(context, log, gate, channel, core) {
     for (const m of items) {
       try { deliverHere(id, m.text, m.extra); } catch (e) { log(`sending a queued message to ${id} failed: ${(e && e.message) || e}`); }
     }
+  };
+  /* A message sent from the history page of a conversation the Agent Tower background process had, which that process
+     let go of before it took the message (src/host/held-page.js later): sent here at once where the conversation is
+     open here already, or else kept with the messages a closed window kept (src/host/unsent.js), which its tab sends
+     once it opens the conversation (reopened below). */
+  const sendLater = (id, text, extra) => {
+    if (manager.has(id)) { resendUnsent(id, [{ text, extra: extra || {} }]); return; }
+    unsent.save(id, [...unsent.take(id), { text, extra: extra || {} }]);
   };
 
   /* Shared by the chat tabs. A tab lists files only while @ is being typed, and follows the selection only while it is
@@ -1067,7 +1083,9 @@ function start(context, log, gate, channel, core) {
         /* The history list above the message box, which the history button also opens and closes; without the
            session list's rows, the Command Palette's Open Conversation. */
         if (name === 'history') return history.available() ? history.show(panel.webview, { at: 'bottom', toggle: true }) : pickConversation();
-        if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id);
+        /* With words, from the title button of a Claude Code conversation's header (media/claude-page-head.js): the new
+           title, with no box to ask for it. */
+        if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id, typeof text === 'string' ? text : undefined);
         if (name === 'fork') return forkThenSend(entry.id, typeof text === 'string' ? text : '');
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
@@ -1175,7 +1193,8 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code brings back gets its page after the tab came forward: the context keys of the tab in front now know
        its page. */
     noteRename();
-    /* A Codex page says so while a message the window sends it waits for the trust dialog (src/host/codex-turn-gate.js). */
+    /* A Codex page says so while a message to its conversation, the window's or one sent from its own box, waits for the
+       window's first pass to list the work plan hooks or for the trust dialog's answer (src/host/codex-turn-gate.js). */
     if (cxComposer) panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
@@ -1204,7 +1223,7 @@ function start(context, log, gate, channel, core) {
     const twin = [...chats].find((c) => c !== chat && !c.disposed && c.conversation === conv);
     /* The events that came between the conversation's history and this page, which keepLate() kept for the first one. */
     const late = typeof conv.takeLate === 'function' ? conv.takeLate() : [];
-    if (twin) chat.adopt(twin.state, twin.events);
+    if (twin) chat.adopt(twin.state, twin.events, twin.olderHeld);
     else chat.replay([...((conv.saved && conv.saved.events) || []), ...late], conv.model || infoOf(conv.modelName));
     /* Shows the model a turn runs on (turnStart.modelId) and, after the model's first call, the context window
        OpenCode has learned for it. */
@@ -2325,7 +2344,8 @@ function start(context, log, gate, channel, core) {
     /* The engine says when another program lets go of a conversation it refused to open for that reason. */
     onReleased: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released === true) fn(); }),
     ...(hostLetGo ? { watchBackground: (id, on) => hostLetGo.watch(id, on), backgroundHistory: (id) => hostLetGo.history(id),
-      backgroundAnswer: (id, method, params) => hostLetGo.answer(id, method, params) } : {}),
+      backgroundAnswer: (id, method, params) => hostLetGo.answer(id, method, params), backgroundAct: (id, method, params) => hostLetGo.act(id, method, params),
+      backgroundTakes: (id) => hostLetGo.takes(id), backgroundLater: (id, text, extra) => sendLater(id, text, extra) } : {}),
     engineOf: (id) => backend.engineOf(id),
     /* A tab that found no OpenCode, or one too old that the path setting does not name, offers to download it, where a
        download is published; the download then opens it (refound()), and the page leaves out the sentence that names
@@ -2402,6 +2422,9 @@ function start(context, log, gate, channel, core) {
   async function codexStandby(key, was = null) {
     const e = backend.engine('codex');
     try {
+      /* With the conversation host, signInState comes with the host's hello and answers through a connection: the view
+         connects first, as making the conversation would. */
+      if (e && typeof e.connect === 'function') await e.connect();
       if (e && typeof e.signInState === 'function' && (await e.signInState({})).needed === true) return null;
     } catch (err) { log(`whether Codex is signed in, for the sidebar's new conversation: ${(err && err.message) || err}`); }
     const picks = was && was.picks && typeof was.picks === 'object' ? was.picks : {};
@@ -2553,12 +2576,19 @@ function start(context, log, gate, channel, core) {
   });
   subs.push(tabRecord);
   /* A chat tab in front that no extension host of this window answers, after the extension host started again while
-     the window stayed, is opened again so that this one resolves it (src/host/orphan-tabs.js). */
-  subs.push(require('./src/host/orphan-tabs').createOrphanTabs({ vscode, isChatTab: (t) => ap.isChatTab(t),
-    resolved: (uri) => editor.resolved(uri),
-    reopen: (uri, viewColumn, focus) => Promise.resolve(vscode.commands.executeCommand('vscode.openWith', uri, ap.VIEW_TYPE,
-      { viewColumn: viewColumn || vscode.ViewColumn.Active, preview: false, preserveFocus: !focus })),
-    log }));
+     the window stayed, is opened again so that this one resolves it (src/host/orphan-tabs.js). Only then: VS Code
+     resolves the tabs of a window that reloaded or opened itself, however long a loaded machine takes, and a tab in
+     front closed and opened again there would put the tab behind it in front meanwhile. A restart of the extension host
+     keeps the window's session id, a reload changes it; where the editor gives none, or always the same one, the tabs
+     are looked at as before. */
+  const orphanTabs = require('./src/host/orphan-tabs');
+  if (orphanTabs.windowStayed(context.workspaceState, SESSION_KEY, vscode.env && vscode.env.sessionId)) {
+    subs.push(orphanTabs.createOrphanTabs({ vscode, isChatTab: (t) => ap.isChatTab(t),
+      resolved: (uri) => editor.resolved(uri),
+      reopen: (uri, viewColumn, focus) => Promise.resolve(vscode.commands.executeCommand('vscode.openWith', uri, ap.VIEW_TYPE,
+        { viewColumn: viewColumn || vscode.ViewColumn.Active, preview: false, preserveFocus: !focus })),
+      log }));
+  }
   /* The chat tabs VS Code restored behind others are named by their conversations' titles (src/host/restored-names.js):
      once the dropped tabs were opened again, and after that when a list teaches a title one of them still waits for.
      The title is the one this window knows, else the one the record of its chat tabs kept. */
@@ -2751,8 +2781,9 @@ function start(context, log, gate, channel, core) {
       if (arg !== undefined && !id) return false;
       return id ? openSession(id, 'tab', { fromList: !!(arg && arg.fromList === true) }) : pickConversation();
     }),
-    /* From a chat tab's editor title bar and its tab's context menu. */
-    vscode.commands.registerCommand(`${brand.prefix}.renameConversation`, async (arg) => {
+    /* From a chat tab's editor title bar and its tab's context menu, and from a page's /rename. `given`: a title to
+       rename it with, without asking; a menu's second argument, which is not a string, is ignored. */
+    vscode.commands.registerCommand(`${brand.prefix}.renameConversation`, async (arg, given) => {
       const id = conversationOf(arg);
       if (!id) return false;
       if (!backend.canRename(id)) { tell(`${engineLabel(id)} cannot rename this conversation from here.`); return false; }
@@ -2760,8 +2791,9 @@ function start(context, log, gate, channel, core) {
       const s = manager.snapshot(id);
       /* A Codex conversation's box asks as Codex Plus's does; the title it starts with is selected whole. */
       const prompt = backend.engineOf(id) === 'codex' ? 'A new title for this Codex conversation' : 'New title for the conversation';
-      const title = await vscode.window.showInputBox({ prompt, value: plainTitle((s && s.named && s.title) || titleOf(id)),
-        validateInput: (v) => (plainTitle(v).trim() ? null : 'Enter a title.') });
+      const title = typeof given === 'string' && plainTitle(given).trim() ? given
+        : await vscode.window.showInputBox({ prompt, value: plainTitle((s && s.named && s.title) || titleOf(id)),
+          validateInput: (v) => (plainTitle(v).trim() ? null : 'Enter a title.') });
       if (title === undefined || !plainTitle(title).trim()) return false;
       /* The sidebar's Codex conversation that waits has no thread to hold a name: the name is kept for the one its first
          message starts. */
@@ -2801,7 +2833,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.revealLink`, async (ctx) => {
       const page = menuPage(ctx);
       if (!page || typeof ctx.path !== 'string' || !ctx.path) return false;
-      try { await page.revealFile(ctx.path); return true; } catch (e) { tell(e.message); return false; }
+      try { return await page.revealFile(ctx.path); } catch (e) { tell(e.message); return false; }
     }),
     vscode.commands.registerCommand(`${brand.prefix}.quoteSelection`, (ctx) => {
       const page = menuPage(ctx);

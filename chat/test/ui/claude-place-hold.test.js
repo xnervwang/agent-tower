@@ -36,7 +36,7 @@ const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = c
 function openPlacesOver(RC, turnPlace) {
   const doc = fakeDocument();
   doc.hasFocus = () => true;
-  return new Function('RC', 'document', 'el', 'P', 'turnPlace', `${slice('  function openPlaces(entry, anchor) {', '  function paintGrant(entry) {')}\nreturn openPlaces;`)(
+  return new Function('RC', 'document', 'el', 'P', 'turnPlace', `${slice('  function openPlaces(entry, anchor) {', "  /* The answer Claude Code's card lights")}\nreturn openPlaces;`)(
     RC, doc, el, { PLACE_TIPS: {} }, turnPlace);
 }
 /* A menu's file that records each menu it is asked for, with the second answer's min-height at that moment. */

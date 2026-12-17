@@ -14,7 +14,7 @@ Switching to a file or another tab that isn't a conversation leaves the same pla
 
 For a new conversation or one with nothing recorded yet, the view says `No work plan for the conversation in front.`
 
-Conversations keep a plan in the **Essential features** and **All features** token modes. **Interface features** unloads the work plan plugin, so conversations have no plan. In **Custom**, use `agentTower.chat.workPlan` to turn the plan on or off. See [token mode](token-costs.md#choose-a-token-mode). OpenCode conversations keep a plan only on OpenCode 2.
+Conversations keep a plan in the **Essential features** and **All features** token modes. OpenCode conversations keep a plan only on OpenCode 2. **Interface features** unloads the work plan plugin, so conversations have no plan. In **Custom**, use `agentTower.chat.workPlan` to turn the plan on or off. See [token mode](token-costs.md#choose-a-token-mode).
 
 The badge on the **Agent Tower** icon counts the to do and discussing rows in the plan you're viewing. Hover over the badge to see `<N> still open in this conversation`. To hide the **Work plan** view, turn off `agentTower.workPlanView`. It's the only view under the **Agent Tower** icon.
 
@@ -177,7 +177,7 @@ To move a row to waiting, the agent must say whom or what it waits on: you, a bu
 
 A row that waits on you must have one question of 200 characters or fewer. The question can have at most one question mark, either `?` or the full-width `？`. Each further question goes on its own row under the row it belongs to. Only a row that waits on you can have a question. A state change clears what the row waits on and its question, unless the agent supplies them again in the same change.
 
-The row command rejects a change if the agent names a row number that isn't in your plan or gives a description longer than 12 lines or 900 characters. While your token mode or `agentTower.chat.workPlan` has plans off, the command accepts no changes. In each case, the file stays as it was.
+The row command rejects a change if the agent names a row number that isn't in your plan or gives a description longer than 12 lines or 900 characters. While your token mode or `agentTower.chat.workPlan` turns plans off, the command accepts no changes. In each case, the file stays as it was.
 
 ## Settings
 

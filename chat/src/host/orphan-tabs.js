@@ -101,4 +101,17 @@ function createOrphanTabs(deps, { graceMs = GRACE_MS, switchMs = SWITCH_MS, agai
   };
 }
 
-module.exports = { createOrphanTabs, GRACE_MS, SWITCH_MS };
+/* Whether this extension host started again in a window that stayed, for whether to look at its tabs at all: the
+   window's session id (vscode.env.sessionId) is the one `memo` (the extension's workspaceState) kept under `key` from the
+   extension host before, which a restart of the extension host keeps and a reload changes. Records this one's for the
+   next. True without a session id, or without a memo, as the tabs were always looked at. */
+function windowStayed(memo, key, sessionId) {
+  const now = String(sessionId || '');
+  if (!now || !memo || typeof memo.get !== 'function') return true;
+  let before = '';
+  try { before = String(memo.get(key, '') || ''); } catch (_) { before = ''; }
+  try { Promise.resolve(memo.update(key, now)).catch(() => {}); } catch (_) { /* taken for a new window next time */ }
+  return before === now;
+}
+
+module.exports = { createOrphanTabs, windowStayed, GRACE_MS, SWITCH_MS };

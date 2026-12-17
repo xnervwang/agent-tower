@@ -38,7 +38,7 @@ Click the token mode entry in the status bar, which shows a dashboard icon and t
 
 ### Does it work over Remote-SSH?
 
-Yes. Install Agent Tower on the remote machine, where it also starts the agent programs. Windows share notifications and conversation states only with [windows connected to the same machine](known-limits.md#windows-of-one-machine).
+Yes. Install Agent Tower on the remote machine, where it also starts the agent programs. Windows share notifications and conversation states only with [windows connected to the same machine](known-limits.md#vs-code-windows-on-one-machine).
 
 ### What happens to an archived conversation?
 

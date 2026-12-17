@@ -361,8 +361,10 @@
       const tool = up(el, (a) => has(a, 'tool'), log);
       const it = tool && tool.dataset && tool.dataset.id ? item(tool.dataset.id) : null;
       if (k === 'body') return tool && opens(tool) ? bodyOf(it, inputText, !inputFolded(tool)) : [];
-      /* The output's first lines are what the box above the button shows. */
+      /* The output's first lines are what the box above the button shows; in the row of a fold over the middle of a
+         Claude Code page's output, the row holds the lines it leaves out (ClaudeOutLines.paint). */
       const foot = el.parentElement;
+      if (has(foot, 'out-fold')) return [String(foot.outRest || '')];
       const pre = foot && foot.previousElementSibling;
       return [restOf(it, pre ? pre.textContent : '')];
     }

@@ -157,6 +157,14 @@ function chatgpt() {
   };
 }
 const SIGNED_IN = { method: 'account/updated', params: { authMode: 'chatgpt', planType: 'plus' } };
+/* Codex's account part reads the account again for an account/updated it hears 10 s or more after its last reading;
+   one it hears sooner only marks the reading old, for the next accountInfo(), which a page's sign-in does not ask.
+   sayTwice() says it, waits that long and says it once more. */
+async function sayTwice(t, said) {
+  say(t, said);
+  await t.sleep(10500);
+  say(t, said);
+}
 const BACK_TO_KEY = { method: 'account/updated', params: { authMode: 'apikey', planType: null } };
 
 /* The work plan plugin's hooks as hooks/list gives them, from the plugin's own hooks.json, trusted. */
@@ -400,9 +408,9 @@ const shots = [
     /* The header's Settings menu with a ChatGPT sign-in. */
     name: 'codex-header-menus',
     async arrange(t) {
-      say(t, { answers: chatgpt(), notes: [SIGNED_IN] });
       const f = await page(t);
       await toEnd(t, f);
+      await sayTwice(t, { answers: chatgpt(), notes: [SIGNED_IN] });
       /* The menu's first row is the email once Codex has said who is signed in. */
       const told = await t.until(async () => {
         await f.click('[data-act="settings"]', { timeout: 8000 });
@@ -443,14 +451,19 @@ const shots = [
       await post(f, { type: 'cxChromeWhere', git: true, branch: 'csv-import' });
       await f.click('.cx-where-btn', { timeout: 8000 });
       await t.sleep(400);
-      await f.hover('.cx-pop .cx-pop-item', { timeout: 5000 });
-      await t.sleep(900);
       /* Taking the picture tells the page the pointer left, which puts Local's hover away: the page does not hear it
-         until the picture is taken. */
+         from before the pointer is put on Local until the picture is taken. */
       await f.evaluate(() => {
         window.shotHold = (e) => e.stopImmediatePropagation();
         for (const k of ['pointerleave', 'mouseleave', 'pointerout', 'mouseout']) window.addEventListener(k, window.shotHold, true);
       });
+      const tip = await t.until(async () => {
+        await t.page.mouse.move(2, 2);
+        await f.hover('.cx-pop .cx-pop-item', { timeout: 5000 });
+        await t.sleep(900);
+        return (await f.evaluate(() => !!document.querySelector('.cx-tip'))) || null;
+      }, 15000, 200);
+      if (!tip) t.log("codex-work-locally: Local's hover did not show");
     },
     area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['.cx-pop'], 40); },
     async restore(t) {
@@ -502,21 +515,6 @@ const shots = [
     },
     area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['.cx-nudge-card'], 200); },
     restore: (t) => closeTabs(t),
-  },
-  {
-    /* The approval modes, Approve for me picked. */
-    name: 'codex-permissions',
-    async arrange(t) {
-      const f = await page(t);
-      await toEnd(t, f);
-      await f.click('.cx-mode', { timeout: 8000 });
-      await t.sleep(500);
-      await f.evaluate(() => { const r = [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((x) => /Approve for me/.test(x.textContent)); if (r) r.click(); });
-      await t.sleep(1200);
-      await f.click('.cx-mode', { timeout: 8000 });
-      await t.sleep(800);
-    },
-    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['.cx-pop'], 40); },
   },
   {
     name: 'codex-open-elsewhere',
@@ -704,6 +702,8 @@ const shots = [
       await t.sleep(2500);
       const f = await page(t);
       await toEnd(t, f);
+      const shown = await t.until(() => f.evaluate(() => { const c = document.getElementById('channel'); return (!!c && !c.hidden) || null; }), 10000, 500);
+      if (!shown) t.log('codex-channels: no channel button under the message box');
       await f.hover('.channel-pick', { timeout: 5000 }).catch(() => {});
       await t.sleep(1200);
     },
@@ -721,7 +721,7 @@ const shots = [
       await t.exec('agentTower.chat.closeSidebarConversation').catch(() => {});
       t.engineWas = await settingNow(t, 'agentTower.chat.engine');
       await setting(t, 'agentTower.chat.engine', 'codex');
-      say(t, { answers: { 'account/read': { account: null, requiresOpenaiAuth: true } }, notes: [{ method: 'account/updated', params: { authMode: null, planType: null } }] });
+      await sayTwice(t, { answers: { 'account/read': { account: null, requiresOpenaiAuth: true } }, notes: [{ method: 'account/updated', params: { authMode: null, planType: null } }] });
       await t.sleep(1500);
       await t.exec('agentTower.chat.sidebarSecondary.focus').catch(() => t.exec('agentTower.chat.sidebar.focus')).catch((e) => t.log(`codex-signin: ${e.message}`));
       await t.sleep(4000);
@@ -845,6 +845,27 @@ const shots = [
       await t.exec('agentTower.chat.closeSidebarConversation').catch(() => {});
       await t.list();
     },
+  },
+  {
+    /* The approval modes, Approve for me picked. Last of the Codex pictures, so that the mode it picks, which the
+       conversation keeps, is not in the others. */
+    name: 'codex-permissions',
+    async arrange(t) {
+      /* In a tab as wide as the others, not in the chat sidebar the picture before this one used. */
+      await t.exec('agentTower.chat.closeSidebarConversation').catch(() => {});
+      await t.exec('workbench.action.closeAuxiliaryBar').catch(() => {});
+      await closeTabs(t);
+      await t.sleep(1000);
+      const f = await page(t);
+      await toEnd(t, f);
+      await f.click('.cx-mode', { timeout: 8000 });
+      await t.sleep(500);
+      await f.evaluate(() => { const r = [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((x) => /Approve for me/.test(x.textContent)); if (r) r.click(); });
+      await t.sleep(1200);
+      await f.click('.cx-mode', { timeout: 8000 });
+      await t.sleep(800);
+    },
+    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['.cx-pop'], 40); },
   },
 ];
 

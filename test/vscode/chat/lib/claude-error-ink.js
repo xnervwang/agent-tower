@@ -11,10 +11,12 @@
  * both high contrast themes and compared with the colour the panel's own formula gives from the theme's error colour,
  * worked out in the page apart from the page's CSS (INK), a channel off by one at most; in Dark 2026 it is also the
  * colour the panel draws there, and not the theme's error colour itself. The word keeps the box's 12px on lines 18px
- * high, within half a pixel, and the message beside it stays in the text colour. The theme the window had is put back
- * at the end.
+ * high, within half a pixel, and the message beside it stays in the text colour. The problems are on the call's box
+ * itself, with no code block's fill under them, as the panel lists them; in Dark 2026 and Light 2026 the box's fill is
+ * the panel's. The theme the window had is put back at the end.
  */
 const C = require('./t2-cards');
+const SP = require('./screen-px');
 const { ERR } = C.turnOf('claude-error-ink');
 
 const MESSAGE = '[turn:claude-error-ink] Read the problems.';
@@ -37,10 +39,12 @@ const INK = Object.freeze({
 });
 /* The word as the Claude Code panel draws it in Dark 2026, whose error colour is 244,135,113. */
 const PANEL_DARK_2026 = Object.freeze([255, 124, 128]);
+/* The fill of the panel's box of a call in the two 2026 themes, under its problems ([r, g, b, a]). */
+const PANEL_BOX = Object.freeze({ 'Dark 2026': [255, 255, 255, 0.043], 'Light 2026': [0, 0, 0, 0.031] });
 
 /* In the page: the last problem of a getDiagnostics call's box, its parts' colours ([r, g, b, a], 0..255 and 0..1),
-   sizes and boxes; the colour the panel's formulas `ink` give from the theme's error colour, and that colour itself;
-   the page's theme. */
+   sizes and boxes, and the fills of the box's lines and of the call's box; the colour the panel's formulas `ink` give
+   from the theme's error colour, and that colour itself; the page's theme. */
 function readInk(ink) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
@@ -57,17 +61,22 @@ function readInk(ink) {
   const E0 = 'var(--vscode-errorForeground)', G = 'var(--vscode-editor-background)';
   const want = probe(ink.text.replace(/\$E/g, ink.E.replace(/\$E0/g, E0)).replace(/\$G/g, G));
   const box = row ? row.closest('.tool-out') : null;
-  return { theme: document.body.dataset.vscodeThemeId || '', classes: [...document.body.classList], status: document.body.dataset.status || '',
+  const pre = row ? row.closest('pre') : null;
+  const body = row ? row.closest('.tool-body') : null;
+  return { fill: pre ? rgba(getComputedStyle(pre).backgroundColor) : null, boxFill: body ? rgba(getComputedStyle(body).backgroundColor) : null, theme: document.body.dataset.vscodeThemeId || '', classes: [...document.body.classList], status: document.body.dataset.status || '',
     sev: part(sev), at: part(row && row.querySelector('.problem-at')), msg: part(row && row.querySelector('.problem-msg')), src: part(row && row.querySelector('.problem-src')),
     file: part(box && box.querySelector('.problem-file')), want: want ? rgba(want) : null, wantCss: want, themeError: rgba(probe(E0)), text: rgba(probe('var(--vscode-foreground)')) };
 }
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs((a[3] === undefined ? 1 : a[3]) - (b[3] === undefined ? 1 : b[3])) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration("workbench").inspect("colorTheme").globalValue;');
   const setTheme = (id) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;',
@@ -102,6 +111,9 @@ async function run(t) {
       check(near(x.sev.size, 12) && near(x.sev.line, 18) && x.sev.mono, `${id}: the word keeps the box's 12px in the editor's font on lines 18px high`, { size: x.sev.size, line: x.sev.line, mono: x.sev.mono });
       check(!!x.msg && !same(x.msg.color, x.sev.color) && !!x.at && !same(x.at.color, x.sev.color), `${id}: the message and the place are not in the error ink`,
         { msg: x.msg && x.msg.color, at: x.at && x.at.color, sev: x.sev.color });
+      check(!!x.fill && x.fill[3] === 0 && (!PANEL_BOX[id] || same(x.boxFill, PANEL_BOX[id])),
+        `${id}: the problems are on the call's box itself, with no code block's fill under them${PANEL_BOX[id] ? `, the box's fill the panel's ${PANEL_BOX[id].join(',')}` : ''}`,
+        { fill: x.fill, boxFill: x.boxFill, panel: PANEL_BOX[id] || null });
       const look = { features: ['claude-error-ink'], part: C.EDITOR };
       if (id === 'Dark 2026') {
         await shot('claude-error-ink-01-dark', { ...look,

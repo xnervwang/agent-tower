@@ -187,8 +187,8 @@ test('the page wires Enter to the request: from the empty box before it is sent,
   assert.match(body('answerFirst'), /const first = \(entry\.decide \|\| \[\]\)\.find\(\(b\) => !b\.hidden && !b\.disabled\);\n\s*if \(!first\) return false;\n\s*answer\(entry, first\.dataset\.decision\);/);
   assert.match(PAGE, /if \(e\.key === 'Enter' && !composing && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && !attached\(\)\) \{\n\s*const waiting = openPermission\(\);\n\s*if \(waiting && P\.enterAnswers\(input, input, waiting\.el, !!\(menu && menu\.items\.length\)\) && answerFirst\(waiting\)\) \{ e\.preventDefault\(\); return; \}\n\s*\}\n\s*if \(!\(menu && menu\.items\.length\) && T\.reverseKey\(/,
     'in the box, before Enter would send or queue');
-  assert.match(PAGE, /if \(e\.key === 'Enter' && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && document\.activeElement !== input\) \{\n\s*const on = openPermission\(document\.activeElement\);\n\s*if \(on && P\.enterAnswers\(document\.activeElement, input, on\.el, !!menu\) && answerFirst\(on\)\) \{ e\.preventDefault\(\); return; \}/,
-    'on the card');
+  assert.match(PAGE, /if \(e\.key === 'Enter' && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && document\.activeElement !== input\) \{\n\s*const at = document\.activeElement;\n\s*const on = openPermission\(at === log \? undefined : at\);\n\s*if \(on && \(at === log \? !menu && !on\.el\.classList\.contains\('folded'\) : P\.enterAnswers\(at, input, on\.el, !!menu\)\) && answerFirst\(on\)\) \{ e\.preventDefault\(\); return; \}/,
+    'on the card, or on the log as on Codex\'s panel');
   assert.match(PAGE, /entry\.el = el\('div', 'permission'\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*entry\.el\.tabIndex = -1;/, 'a permission request\'s card takes the focus on a click');
   assert.match(PAGE, /entry\.el = el\('div', 'permission q-approval'\);\n\s*entry\.el\.tabIndex = -1;/, 'and an approval\'s');
   assert.match(CSS, /\n\.permission:focus \{\n  outline: none;\n\}/);
