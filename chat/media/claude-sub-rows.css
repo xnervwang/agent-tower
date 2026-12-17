@@ -91,8 +91,8 @@ body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .m
 
 /* A subagent's or a task's row in a Claude Code conversation's agent map laid out in two lines, as the Claude Code
    panel's new look lays out a child row: the title taking the room its time leaves on the first line, then a break,
-   and the second line, which gives way first, with the tokens at the right after it. On a narrow page the title keeps
-   the room the tokens took in a column of their own. */
+   and the second line, which gives way first and is cut with an ellipsis, with the tokens at the right after it. On a
+   narrow page the title keeps the room the tokens took in a column of their own. */
 body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row {
   display: flex;
   flex-flow: row wrap;
@@ -114,13 +114,10 @@ body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row > .m
 }
 body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta:not(.map-nums) {
   order: 2;
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-width: 0;
 }
 body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-nums > .map-part:not(:first-child) {
   order: 2;
-  flex: 1 0 auto;
-  overflow: hidden;
-  text-align: right;
-  text-overflow: ellipsis;
+  flex: none;
 }

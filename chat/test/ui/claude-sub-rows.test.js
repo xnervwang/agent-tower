@@ -164,8 +164,8 @@ test('a subagent\'s or a task\'s row in a Claude Code agent map is two lines: th
   assert.equal(rule(CSS, `${row}::after`), 'content: ""; order: 1; width: 100%;', 'a break between the first line and the second');
   assert.equal(rule(CSS, `${row} > .map-line`), 'flex: 1 1 0; min-width: 0;', 'the title takes the room its time leaves');
   assert.equal(rule(CSS, `${row} > .map-meta.map-nums`), 'display: contents;', 'the time and the tokens each on its own line');
-  assert.equal(rule(CSS, `${row} > .map-meta:not(.map-nums)`), 'order: 2; flex: 0 1 auto; min-width: 0;');
-  assert.equal(rule(CSS, `${row} > .map-nums > .map-part:not(:first-child)`), 'order: 2; flex: 1 0 auto; overflow: hidden; text-align: right; text-overflow: ellipsis;',
+  assert.equal(rule(CSS, `${row} > .map-meta:not(.map-nums)`), 'order: 2; flex: 1 1 0; min-width: 0;', 'the second line taking the room the tokens leave, however long its words');
+  assert.equal(rule(CSS, `${row} > .map-nums > .map-part:not(:first-child)`), 'order: 2; flex: none;',
     'the tokens after the second line, at the right');
   /* The row's grid, which the other pages keep, is in agent-map-detail.css, loaded before this file. */
   assert.match(flat(read('agent-map-detail.css')), /\.map-card\.map-row \{ display: grid;/);
