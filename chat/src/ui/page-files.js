@@ -206,6 +206,9 @@ const STYLES = Object.freeze([
   /* The message box out of the page while a Claude Code request is opened in its place, after chat.css and
      claude-row-look.css, whose rules for the bar under the log it replaces there. */
   ['media', 'claude-card-states.css'],
+  /* A Claude Code or OpenCode reply's words, headings, lists, code, links and tables in the Claude Code panel's new
+     look, after chat.css, whose rules for them it replaces, and claude-look.css, whose inks it uses. */
+  ['media', 'claude-reply-prose.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
