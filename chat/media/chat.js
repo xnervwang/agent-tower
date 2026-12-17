@@ -927,10 +927,11 @@
     const v = typeof n === 'number' || (typeof n === 'string' && n.trim()) ? Math.round(Number(n)) : NaN;
     return Number.isFinite(v) ? Math.min(FOLD_MAX, Math.max(FOLD_MIN, v)) : FOLD_LINES;
   }
-  /* A message folds only when it is more than a pixel taller than `lines` lines, so that rounding never folds one of
-     exactly that many lines. */
-  function folds(height, lineHeight, lines) {
-    return height > lines * lineHeight + 1;
+  /* A message folds only when it is taller than `lines` lines by more than `slack` pixels (a pixel by default), so that
+     rounding never folds one of exactly that many lines; with its first line taller than the others, as its time makes
+     it on a Claude Code or OpenCode page, half a line, so that one of that many lines is still shown whole. */
+  function folds(height, lineHeight, lines, slack = 1) {
+    return height > lines * lineHeight + slack;
   }
 
   /* Whether the focused element `el` takes typed text. Answering a request does not take the focus away from one. */
@@ -4471,7 +4472,7 @@
     entries.forEach((e, i) => { if (sizes[i]) applyFold(e, sizes[i]); });
   }
   function applyFold(entry, { line, height }) {
-    const long = P.folds(height, line, foldAt);
+    const long = P.folds(height, line, foldAt, AGENT === 'Codex' ? 1 : line / 2);
     const folded = long && !entry.unfolded;
     entry.clip.classList.toggle('folded', folded);
     const max = folded ? `${foldAt * line}px` : '';

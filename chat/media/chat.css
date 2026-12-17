@@ -745,6 +745,33 @@ body:not([data-agent="Codex"]) .msg.user:not(.peer) .bubble, body:not([data-agen
 .msg.user .meta .time {
   line-height: 1;
 }
+/* On a Claude Code or OpenCode page your message's first line is as tall as Claude Code Plus makes it, where the time is
+   a box of the time's type on the words' baseline, a little taller than the other lines: a box of no width in that
+   type, at the start of the time and of the words, makes both of their lines so and keeps them on one baseline.
+   Without the times there is none. */
+body:not([data-agent="Codex"]):not([data-off~="timestamps"]) #log .msg.user :is(.meta, .bubble)::before {
+  content: "\200b";
+  display: inline-block;
+  width: 0;
+  font-family: var(--mono);
+  font-size: var(--at-stamp-size);
+  line-height: 1.5;
+  vertical-align: baseline;
+}
+/* A folded message on a Claude Code or OpenCode page fades out over its last 1.2em, and Show more is under it at its
+   right, 24px high or the chat's line and 3px, a pixel over the words and 3px out at the right and the bottom, as the
+   Claude Code panel's new look draws its fold. */
+body:not([data-agent="Codex"]) .msg.user .fold-clip.folded {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
+}
+body:not([data-agent="Codex"]) .msg.user .fold-more {
+  position: static;
+  box-sizing: border-box;
+  min-height: max(24px, calc(var(--vscode-chat-font-size, 13px) * 1.5 + 3px));
+  margin: -1px -3px -3px auto;
+  padding: 0 4px 0 7px;
+}
 
 /* A message a supervisor passed on for you is yours, drawn as your own are, with small grey words under it naming the
    supervisor, whose name opens its conversation (chat.js paintSupervisor). The sentences the supervisor added of its
