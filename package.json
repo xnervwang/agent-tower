@@ -2408,7 +2408,7 @@
         "mac": "cmd+escape",
         "linux": "ctrl+escape",
         "win": "alt+y",
-        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary' || agentTower.chat.sidebarFocus && !editorTextFocus && !terminalFocus)"
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
       },
       {
         "command": "agentTower.chat.blurInput",

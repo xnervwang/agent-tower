@@ -158,13 +158,10 @@ async function run(t) {
       const key = process.platform === 'darwin' ? 'Meta+Escape' : process.platform === 'win32' ? 'Alt+y' : 'Control+Escape';
       const inBox = await until(() => sf.evaluate(() => document.activeElement === document.getElementById('input') || null), 5000);
       check(!!inBox, 'the side bar\'s message box has the focus', inBox);
-      /* The page tells the host it has the focus, which sets agentTower.chat.sidebarFocus for the key. */
-      const told = await until(async () => ((await ext('return api.test.sidebar();')) || {}).focus === true || null, 10000);
-      check(!!told, 'the host notes that the side bar\'s page has the focus', await ext('return api.test.sidebar();'));
       const back = async () => (await call('const e = vscode.window.activeTextEditor; return !!e && e.document.uri.toString() === vscode.Uri.file(arg).toString();', file))
         && (await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('.part.editor .monaco-editor'))) || null;
-      /* VS Code takes a moment to note that the page has the focus (the page tells the host, which sets
-         agentTower.chat.sidebarFocus); a press before that is pressed once more, as gap-host.js does. */
+      /* VS Code takes a moment to note that the page has the focus; a press before that is pressed once more, as
+         gap-host.js does. */
       await viaUi('agentTower.chat.blurInput', () => page.keyboard.press(key));
       let went = await until(back, 3000);
       if (!went) {
