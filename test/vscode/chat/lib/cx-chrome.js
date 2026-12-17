@@ -20,8 +20,9 @@
  *                       over the question
  *   cx-chrome-settings  the Codex Settings tab with a ChatGPT sign-in: the sections with their names and the button that
  *                       folds them, the choices as small buttons with a list, Speed in General, Codex instructions,
- *                       Reload hooks only in Hooks, Usage & billing as Codex's page has it; and the banner of a
- *                       retiring model naming both models as Codex's composer names them
+ *                       Reload hooks only in Hooks, Usage & billing as Codex's page has it; the banner of a
+ *                       retiring model naming both models as Codex's composer names them; and the tab opened from the
+ *                       Settings menu of a conversation whose group is locked, in that group and as wide as it
  */
 const fs = require('fs');
 const path = require('path');
@@ -575,6 +576,35 @@ async function runSettings(t) {
     await sleep(300);
     await shot('cxt4-codex-retire-banner', { features: ['cx-chrome-retire-banner'], part: '#workbench\\.parts\\.editor',
       expect: 'A new Codex conversation\'s page with, right over its message box, a banner: an icon, "GPT-5.6 Sol retires on <a month and a day>" and under it "This conversation will automatically switch to GPT-6.2 Sol", a "Switch now" button and a close button. The model names have a space before "Sol", not a hyphen.' });
+
+    /* Codex settings from the header's Settings menu of a conversation whose group is locked: the tab opens in that
+       group, as wide as the conversation's page, as Codex's own panel opens its settings in the group of the page that
+       asked; not in a new narrow group beside it. */
+    const lockOf = () => page.evaluate(() => {
+      const g = document.querySelector('#workbench\\.parts\\.editor .editor-group-container.active');
+      return g ? { locked: g.classList.contains('locked') || !!g.querySelector('[aria-label^="Unlock Group"]'), width: Math.round(g.getBoundingClientRect().width) } : null;
+    }).catch(() => null);
+    const placeOf = () => call(`const all = vscode.window.tabGroups.all;
+      const at = (pred) => { const g = all.find((x) => x.tabs.some(pred)); return g ? g.viewColumn : 0; };
+      return { groups: all.length, chat: at((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg),
+        settings: at((t) => t.label === "Codex Settings") };`, id).catch(() => null);
+    const wasLocked = await lockOf();
+    await call('await vscode.commands.executeCommand("workbench.action.lockEditorGroup"); return true;').catch(() => {});
+    const locked = await until(() => lockOf().then((l) => (l && l.locked ? l : null)), 5000);
+    const before = await placeOf();
+    const chatWidth = await chat.evaluate(() => window.innerWidth);
+    if (check(!!locked && !!before && before.chat > 0, 'the conversation\'s group is locked', { was: wasLocked, now: await lockOf(), place: before })) {
+      await chat.click('button[data-act="settings"]');
+      const rows = await until(() => chat.evaluate(readCodexMenu), 5000);
+      await chat.evaluate(() => { const b = [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((x) => (x.querySelector('.cx-pop-name') || x).textContent.trim() === 'Codex settings'); if (b) b.click(); });
+      const opened = await frameWith(page, '.nav-fold', 30000);
+      const after = await until(() => placeOf().then((p) => (p && p.settings ? p : null)), 10000);
+      check(!!opened && !!after && after.settings === before.chat && after.groups === before.groups,
+        'Codex settings from the Settings menu opens its tab in the conversation\'s locked group, with no new group beside it', { menu: rows, before, after });
+      const width = opened ? await opened.evaluate(() => window.innerWidth).catch(() => 0) : 0;
+      check(Math.abs(width - chatWidth) <= 2, 'and the tab is as wide as the conversation\'s page in that group', { chat: chatWidth, settings: width, group: await lockOf() });
+    }
+    if (wasLocked && !wasLocked.locked && locked) await call('await vscode.commands.executeCommand("workbench.action.unlockEditorGroup"); return true;').catch(() => {});
   } finally {
     if (id) await closeTabs(call, { id });
     await closeTabs(call, { label: 'Codex Settings' });
