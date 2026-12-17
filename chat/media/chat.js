@@ -3416,6 +3416,14 @@
         e.stopPropagation();
         scroll.scrollLeft += e.key === 'ArrowLeft' ? -TABLE_STEP : TABLE_STEP;
       });
+      /* On a Codex page the table is measured again whenever its box or the table changes size, as Codex's panel
+         measures its tables: the fade then follows the page's width, and one put in the log after that frame is
+         measured once it has a size. */
+      if (AGENT === 'Codex' && typeof ResizeObserver === 'function') {
+        const watch = new ResizeObserver(fade);
+        watch.observe(scroll);
+        watch.observe(table);
+      }
     });
   }
   /* How far a press of Left or Right scrolls a table. */
@@ -12823,13 +12831,24 @@
      send button then stands alone in the stop button's place (paintSend). Not while the conversation is compacted,
      nor where Esc does not stop the turn (escapeStops), nor while words are being composed in the box. */
   let stopHint = null;
+  let stopSaid = null;
   let composingInBox = false;
+  /* Whether Esc now stops the turn, as the page's Esc handler reads it (C.escapeAction) with the turn running as the
+     page's buttons read it (running()), with no box or list to close first and, as the panel has it, no request or
+     question waiting. */
+  const escStopsTurn = () => !openPermission() && !dockedAsk() && C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden,
+    menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: running() ? 'running' : 'idle', stops: composerSet.escapeStops !== false }) === 'abort';
   function paintStopHint() {
     if (AGENT !== 'Claude Code') return;
     const typed = !!input.value.trim() || attached();
-    const shows = typed && running() && composerSet.escapeStops !== false && !composingInBox
-      && !!workingParts && workingParts.dots.parentNode === statusEl && statusEl.classList.contains('working')
-      && !statusEl.hidden && workingParts.word.textContent !== 'Compacting…'
+    /* A screen reader is told "Esc to stop" while the working line is shown and Esc in the box with words in it would
+       stop the turn, whether or not the box has the keyboard, as the panel's visually hidden copy of the hint. */
+    const said = typed && running() && !!workingParts && workingParts.dots.parentNode === statusEl
+      && statusEl.classList.contains('working') && !statusEl.hidden && escStopsTurn();
+    if (said && !stopSaid) stopSaid = el('span', 'stop-said', 'Esc to stop');
+    if (said && stopSaid.parentNode !== statusEl) statusEl.appendChild(stopSaid);
+    if (stopSaid) stopSaid.hidden = !said;
+    const shows = said && !composingInBox && workingParts.word.textContent !== 'Compacting…'
       && document.hasFocus() && document.activeElement === input;
     if (!shows) { if (stopHint) stopHint.hidden = true; return; }
     if (!stopHint) {

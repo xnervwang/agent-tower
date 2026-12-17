@@ -13,9 +13,10 @@
  *
  *   cx-messages-chat     a command of Codex's own picked from the / menu (/init) is sent at once; Copy as Markdown in
  *                        the header's Copy menu copies the conversation in Codex's own form; a reply's single line break
- *                        is a line break and its table a scroll box named Table with no Copy table; the Copy under a
- *                        reply says Copy response, and once clicked shows a check mark alone; the bar of a goal set with
- *                        /goal <objective> is the row over Work locally, one panel with it, with the room and the icons
+ *                        is a line break and its table a scroll box named Table with no Copy table, faded at its right
+ *                        while a narrow page leaves it more to show and not once a wide one has room for it; the Copy
+ *                        under a reply says Copy response, and once clicked shows a check mark alone; the bar of a goal
+ *                        set with /goal <objective> is the row over Work locally, one panel with it, with the room and the icons
  *                        of Codex's goal row, and its message is marked Sent as goal with Codex's target; its Edit opens
  *                        Edit goal with the goal's objective, its mark and a close button, and its Clear clears it; messages that
  *                        could not be read are a warning line at the top of the log with Retry, which stays there when
@@ -166,6 +167,14 @@ const MD_TITLE = 'Tests #1 fix';
    before the answer quoted in a fold of its messages with the command in a fold of its own, without its shell. */
 const MD_COPY = '# Tests \\#1 fix\n\n> Fix the tests\n\n<details><summary>2 previous messages</summary>\n\n> Looking at them.\n>\n> <details><summary>Ran a command</summary>\n>\n> - Ran `npm test`\n>\n> </details>\n</details>\n\nThey pass now.\n';
 const TABLE_REPLY = 'Totals by month:\nJanuary is up, February is down.\n\n| Month | Total |\n| --- | --- |\n| January | 12 |\n| February | 9 |';
+/* A table whose cells are long words that do not break, about 530px wide at the least: wider than the reply on a page
+   NARROW_PAGE wide, within it on one WIDE_PAGE wide or wider. */
+const WIDE_TABLE_LAST = 'south_west_standby_zone';
+const WIDE_TABLE_REPLY = 'The hosts:\n\n| Host | Role | Region |\n| --- | --- | --- |\n'
+  + '| primary_writer_node_one | read_write_primary_role | north_east_primary_zone |\n'
+  + `| replica_reader_node_two | read_only_replica_role | ${WIDE_TABLE_LAST} |`;
+const NARROW_PAGE = 300;
+const WIDE_PAGE = 700;
 const GOAL = 'Ship the parser fix with its tests';
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder } */
@@ -459,6 +468,53 @@ async function chatStep(t) {
     const back = await until(() => readCopy().then((x) => (x && x.copy ? { ...x, after: Date.now() - clicked } : null)), 10000, 200);
     check(!!back && back.tip === 'Copy response' && back.after >= 1900 && back.after <= 3500,
       'two seconds after the click it shows the copy icon again', back || { ...(await readCopy()), after: Date.now() - clicked });
+
+    /* A table's fade follows the page's width, as Codex's panel measures its tables again when they change size: a
+       table wider than a narrow page, drawn there, is faded at its right; the page made wide, it fits and the fade
+       goes; narrow again, it is faded again. The chat is made narrow by giving its editor group a share of the editor
+       area beside an empty one, and the layout is put back after. */
+    const wideTurn = [{ user: 'Show the hosts', said: [WIDE_TABLE_REPLY] }];
+    const single = () => call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+    const narrowLayout = async (px) => {
+      const left = await page.evaluate((w) => { const e = document.querySelector('#workbench\\.parts\\.editor'); const all = e ? e.getBoundingClientRect().width : 0;
+        return all > 0 ? Math.min(0.85, Math.max(0.08, w / all)) : 0.25; }, px);
+      await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+    };
+    /* The page's frame once its width is within `ok`, found again after the layout moved it. */
+    const sized = async (ok) => until(async () => {
+      const f = (await again()) || chat;
+      const w = await f.evaluate(() => document.documentElement.clientWidth).catch(() => 0);
+      return w > 0 && ok(w) ? f : null;
+    }, 15000, 250);
+    const readFade = (f) => f.evaluate(() => {
+      const r = [...document.querySelectorAll('#log .msg.reply')].pop();
+      const s = r && r.querySelector('.md-table > .table-scroll');
+      return s ? { right: s.classList.contains('more-right'), left: s.classList.contains('more-left'), scrollWidth: s.scrollWidth, width: s.clientWidth,
+        scrolled: s.scrollLeft, page: document.documentElement.clientWidth } : null;
+    }).catch(() => null);
+    const overflows = (x) => !!x && x.scrollWidth > x.width + 1;
+    try {
+      await narrowLayout(NARROW_PAGE);
+      chat = (await sized((w) => w <= NARROW_PAGE + 60)) || chat;
+      if (check(!!(await draw(t, chat, viewOf(wideTurn, 'Hosts'), WIDE_TABLE_LAST)), 'the page, made narrow, draws a reply with a wide table', await readFade(chat))) {
+        const narrow = (await until(() => readFade(chat).then((x) => (overflows(x) && x.right ? x : null)), 5000, 200)) || await readFade(chat);
+        check(overflows(narrow) && narrow.right && !narrow.left,
+          'on a narrow page a table wider than the reply is faded at its right, where it has more to show', narrow);
+        await single();
+        chat = (await sized((w) => w >= WIDE_PAGE)) || chat;
+        const wide = (await until(() => readFade(chat).then((x) => (x && !overflows(x) && !x.right ? x : null)), 5000, 200)) || await readFade(chat);
+        check(!!wide && !overflows(wide) && !wide.right && !wide.left,
+          "the page made wide, the whole table fits and its fade goes, as Codex's panel measures its tables again when they change size", wide);
+        await narrowLayout(NARROW_PAGE);
+        chat = (await sized((w) => w <= NARROW_PAGE + 60)) || chat;
+        const again2 = (await until(() => readFade(chat).then((x) => (overflows(x) && x.right ? x : null)), 5000, 200)) || await readFade(chat);
+        check(overflows(again2) && again2.right && !again2.left, 'made narrow again, the table is faded at its right again', again2);
+      }
+    } finally {
+      await single();
+      chat = (await sized((w) => w >= WIDE_PAGE)) || chat;
+    }
+    await draw(t, chat, viewOf(tableTurn, 'Totals'), 'February');
 
     // 975. Messages that could not be read: a warning line at the top of the log.
     await post(chat, { type: 'historyFailed', failed: true });

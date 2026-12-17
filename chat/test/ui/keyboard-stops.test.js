@@ -55,7 +55,6 @@ test('the log is a stop of Tab once the conversation has a row, on a Claude Code
 });
 
 test('with nothing to send the send button is disabled on a Claude Code or OpenCode page, not on Codex\'s; it stays the form\'s submit', () => {
-  /* paintSend repaints the working line's Esc to stop (paintStopHintNow, b440), which these checks leave out. */
   const make = new Function('AGENT', 'running', 'input', 'attached', 'stopBtn', 'sendBtn', 'caps', 'composerSet', 'paintStopHintNow',
     `${fn(PAGE, 'paintSend')}\nreturn paintSend;`);
   for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {

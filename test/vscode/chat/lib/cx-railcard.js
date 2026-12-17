@@ -7,14 +7,14 @@
  * cx-railcard: the rail on the right of a Codex page (top, previous, the list's handle, next, bottom) beside an open
  * request that waits right above the message box, for test/vscode/chat/run.js on the stand-in app-server
  * (lib/cx-timeline-rows.js): a command's approval, a change to a file's, an MCP server's form, Codex's suggestion of
- * settings and a question of Codex's own (the last three in the message box's place), each with the page in a tab
- * 1084 and 541 pixels wide and in the secondary side bar 346 and 262 wide, in the window as it is and in one 600
- * pixels high. The rail stays on the log's part of the page over the request, as the rail beside Codex's own page
- * stays over Codex's message box with the approval in its place: no button of the card (its fold button, its counts,
- * its ×, its lists) is under the rail, the point in the middle of each is the button's own, and so is the point in
- * the middle of each of the rail's buttons (document.elementFromPoint). A card in the message box's place is as wide
- * as the box, as Codex's question in its box's place is, no button of any card runs past the page's sides, and where
- * the rail reaches into the bottom bar past its fading strip the bar's ground ends short of the rail.
+ * settings and a question of Codex's own (in the message box's place), each with the page in a tab 1084 and 541
+ * pixels wide and in the secondary side bar 346 and 262 wide, in the window as it is and in one 600 pixels high. The
+ * rail stays on the log's part of the page over the request, as the rail beside Codex's own page stays over Codex's
+ * message box with the approval in its place: no button of the card (its fold button, its counts, its ×, its lists)
+ * is under the rail, the point in the middle of each is the button's own, and so is the point in the middle of each
+ * of the rail's buttons (document.elementFromPoint). A card in the message box's place is as wide as the box, as
+ * Codex's question in its box's place is, no button of any card runs past the page's sides, and where the rail
+ * reaches into the bottom bar past its fading strip the bar's ground ends short of the rail.
  */
 const cx = require('./cx-timeline-rows');
 const SP = require('./screen-px');
@@ -103,10 +103,14 @@ function readRailCard() {
     const at = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
     /* Whether its middle is in the card's box: one scrolled out of the card's own view is the card's to show. */
     const inCard = (b.left + b.right) / 2 >= cb.left && (b.left + b.right) / 2 <= cb.right && (b.top + b.bottom) / 2 >= cb.top && (b.top + b.bottom) / 2 <= cb.bottom;
+    /* And in the log's view, for a card in the log: one the log has scrolled out of view, as a card taller than the log
+       in a short window has its title row, is the log's to show. */
+    const lv = card.parentElement && card.parentElement.id === 'log' ? box(card.parentElement) : { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
+    const inView = (b.left + b.right) / 2 >= lv.left && (b.left + b.right) / 2 <= lv.right && (b.top + b.bottom) / 2 >= lv.top && (b.top + b.bottom) / 2 <= lv.bottom;
     /* The middle of the part of it under the rail: whose a click there is. */
     const ov = meets(b, rb) ? document.elementFromPoint((Math.max(b.left, rb.left) + Math.min(b.right, rb.right)) / 2, (Math.max(b.top, rb.top) + Math.min(b.bottom, rb.bottom)) / 2) : null;
     return { what: named(e), text: (e.getAttribute('aria-label') || e.title || e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40), box: b,
-      underRail: meets(b, rb), inCard, own: !!at && (at === e || e.contains(at)), railTakes: !!at && !!rail && rail.contains(at), at: at ? named(at) : null,
+      underRail: meets(b, rb), inCard, inView, own: !!at && (at === e || e.contains(at)), railTakes: !!at && !!rail && rail.contains(at), at: at ? named(at) : null,
       coveredTo: ov ? (rail.contains(ov) ? `rail ${named(ov.closest('.rail-btn') || ov)}` : (ov === e || e.contains(ov) ? 'own' : named(ov))) : null };
   });
   const fold = card.querySelector('.perm-fold, .q-card-fold');
@@ -141,7 +145,7 @@ function readRailCard() {
     cls: card.className, by: card.classList.contains('cx-rail-by'), card: box(card), rail: rb, railOn, sb: log ? log.offsetWidth - log.clientWidth : null,
     dock: dock ? box(dock) : null, bottom: bottom ? box(bottom) : null, railButtons, railCovered: railButtons.filter((b) => !b.own),
     overlap: meets(box(card), rb), fold: fold && shownEl(fold) ? parts.find((p) => p.box.left === box(fold).left && p.box.top === box(fold).top) || null : null,
-    under: parts.filter((p) => p.underRail || (p.inCard && !p.own)), parts: parts.length,
+    under: parts.filter((p) => p.underRail || (p.inCard && p.inView && !p.own)), parts: parts.length,
     /* The card's buttons that run past the page's left or right side, cut off where the page ends. */
     past: parts.filter((p) => p.box.left < -0.5 || p.box.right > innerWidth + 0.5).map((p) => ({ what: p.what, text: p.text, box: p.box })),
   };
@@ -190,7 +194,8 @@ async function run(t) {
     console.log(`    measured ${at}: ${JSON.stringify(r)}`);
     if (!check(!!r && r.railOn, `${at}: the open request and the rail beside it show`, r)) return;
     check(!r.under.length, `${at}: no button of the card is under the rail, and the middle of each is the button's own`, { under: r.under, card: r.card, rail: r.rail, where: r.where });
-    if (r.fold) check(r.fold.own && !r.fold.underRail, `${at}: the point in the middle of the card's fold button is the fold button's`, r.fold);
+    /* A fold button the log has scrolled out of view (a card taller than the log in a short window) is the log's to show. */
+    if (r.fold && r.fold.inView) check(r.fold.own && !r.fold.underRail, `${at}: the point in the middle of the card's fold button is the fold button's`, r.fold);
     check(!r.overlap, `${at}: the rail is clear of the card, on the log's part of the page over it`, { card: r.card, rail: r.rail, where: r.where });
     check(!r.railCovered.length, `${at}: the point in the middle of each of the rail's buttons is the button's own, nothing of the page over it`, { covered: r.railCovered, card: r.card, rail: r.rail, where: r.where, bottom: r.bottom });
     if (r.where === 'dock') {
@@ -297,7 +302,7 @@ async function run(t) {
       }
     }
     console.log(`  note  cx-railcard readings ${JSON.stringify(readings.map((x) => ({ where: x.where, width: x.width, card: x.card, page: x.r && x.r.page, inside: x.r && x.r.where,
-      card_: x.r && x.r.card, rail: x.r && x.r.rail, by: x.r && x.r.by, dock: x.r && x.r.dock, bottom: x.r && x.r.bottom, ground: x.r && x.r.ground, past: x.r && x.r.past,
+      card_: x.r && x.r.card, rail: x.r && x.r.rail, by: x.r && x.r.by, dock: x.r && x.r.dock, past: x.r && x.r.past, bottom: x.r && x.r.bottom, ground: x.r && x.r.ground,
       railCovered: x.r && x.r.railCovered.map((b) => ({ id: b.id, at: b.at, top: b.top, bottom: b.bottom })),
       under: x.r && x.r.under.map((u) => ({ what: u.what, text: u.text, own: u.own, railTakes: u.railTakes, coveredTo: u.coveredTo, box: u.box })) })))}`);
   } finally {

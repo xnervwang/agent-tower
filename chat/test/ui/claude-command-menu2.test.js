@@ -200,9 +200,10 @@ test('Add server: the form adds a command or a URL for the scope picked with cla
   p.fill({ ...STATUS, mcpServers: [], mcpAdd: true });
   p.box().querySelector('.cl-hook-add').fire('click');
   assert.equal(p.doc.body.querySelector('.cl-step-title').textContent, 'Add MCP server');
+  assert.ok(p.box().querySelectorAll('.cl-link').some((a) => a.textContent === 'Learn more about MCP'), 'the form ends with Learn more about MCP');
   const field = (key) => p.box().querySelectorAll('.cl-input').find((n) => n.id === `cl-hook-field-${key}`);
   const choice = (id) => p.box().querySelectorAll('select').find((n) => n.id === id);
-  assert.deepEqual(choice('cl-mcp-transport').querySelectorAll('option').map((o) => o.textContent), ['Local command (stdio)', 'HTTP (remote)', 'SSE (remote, legacy)']);
+  assert.deepEqual(choice('cl-mcp-transport').querySelectorAll('option').map((o) => o.textContent), ['stdio', 'HTTP', 'SSE']);
   assert.deepEqual(choice('cl-mcp-scope').querySelectorAll('option').map((o) => o.textContent), ['Local', 'User', 'Project']);
   assert.equal(field('mcp-name').placeholder, 'example-tools');
   const submit = () => p.box().querySelectorAll('.cl-action').find((b) => b.textContent === 'Add server' || b.textContent === 'Adding…').fire('click');

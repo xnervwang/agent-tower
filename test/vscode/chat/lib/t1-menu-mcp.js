@@ -13,7 +13,9 @@
  * The dialog lists the servers under a heading for each scope with how many there are (Project, Local, User, then
  * claude.ai), each by name with its state; the two connectors fold under Show unused (2); Filter servers… has the
  * keyboard, words typed keep the servers whose names hold them and say No matching servers when none does. claude-vscode is in no
- * list. A server clicked opens its page: the back button and its name in the title bar, its state, its scope with what
+ * list. The filter draws the panel's magnifier before its words, and Add server in the title bar opens the panel's
+ * form, its boxes 26.2px high, its two boxes for lines three lines high, its choices with the panel's own corner, and
+ * Learn more about MCP under it; the back button goes back to the list. A server clicked opens its page: the back button and its name in the title bar, its state, its scope with what
  * the scope means, its buttons, and its tools with their read-only and destructive marks; Esc goes back to the list, and
  * Esc there closes the dialog. The channel setting and the tab are put back as they were.
  */
@@ -63,6 +65,47 @@ function readMcp() {
       };
     })(),
   };
+}
+
+/* The magnifier the filter's box draws before its words (its ::before), the room the filter's words leave for it, and
+   the size of Add server in the title bar. */
+function readGlass() {
+  const box = [...document.querySelectorAll('.cl-dialog-box.cl-mcp-box')].find((b) => b.getClientRects().length > 0);
+  const input = box && box.querySelector('.cl-search-box > .cl-mcp-filter');
+  const add = box && box.querySelector('.cl-dialog-head-slot > .cl-hook-add');
+  if (!input || !add) return null;
+  const g = getComputedStyle(input.parentElement, '::before');
+  const r = add.getBoundingClientRect();
+  const words = add.querySelector('.cl-hook-add-words');
+  const content = box.querySelector(':scope > .cl-dialog-content');
+  return { icon: { width: parseFloat(g.width), left: parseFloat(g.marginLeft) + 1, mask: g.maskImage !== 'none' },
+    padLeft: parseFloat(getComputedStyle(input).paddingLeft),
+    /* Its words' width differs with the system's font; the rest of it is the panel's 3 + 16 + 2 + 6px. */
+    add: { width: r.width, height: r.height, rest: words ? r.width - words.getBoundingClientRect().width : null },
+    scrolls: content ? content.scrollHeight > content.clientHeight : null };
+}
+
+/* The Add MCP server form: its title, its boxes' and choices' sizes, fonts and fills, Transport's choices and the
+   footer under its button. */
+function readForm() {
+  const box = [...document.querySelectorAll('.cl-dialog-box.cl-mcp-box')].find((b) => b.getClientRects().length > 0);
+  if (!box) return null;
+  const boxes = [...box.querySelectorAll('.cl-hook-input, .cl-hook-select')].map((n) => {
+    const cs = getComputedStyle(n);
+    return { tag: n.tagName, height: n.getBoundingClientRect().height, minHeight: cs.minHeight, paddingTop: cs.paddingTop, paddingRight: cs.paddingRight, lineHeight: cs.lineHeight,
+      mono: cs.fontFamily === getComputedStyle(document.body).getPropertyValue('--vscode-editor-font-family').trim() || /mono/i.test(cs.fontFamily),
+      appearance: cs.appearance, image: cs.backgroundImage, fill: cs.backgroundColor };
+  });
+  const acts = box.querySelector('.cl-hook-actions');
+  const foot = box.querySelector('.cl-hook-actions + .cl-hook-foot');
+  const transport = box.querySelector('#cl-mcp-transport');
+  const fill = boxes.length ? boxes[0].fill : '';
+  /* macOS draws a one-line box taller than its line and padding (27.07px with the same rules). */
+  return { title: (box.querySelector('.cl-step-title') || {}).textContent || '', boxes, mac: /Mac/.test(navigator.platform),
+    transports: transport ? [...transport.options].map((o) => o.textContent) : [],
+    footLink: foot && foot.querySelector('.cl-link') ? foot.querySelector('.cl-link').textContent : '',
+    footGap: acts && foot ? foot.getBoundingClientRect().top - acts.getBoundingClientRect().bottom : null,
+    dark: document.body.classList.contains('vscode-dark'), wellDark: /\/ 0\.19\)|0\.19\)$/.test(fill) };
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -120,6 +163,33 @@ async function run(t) {
     const g2 = unfolded ? unfolded.groups.find((y) => y.label.startsWith('claude.ai')) : null;
     check(!!g2 && g2.rows.map((r) => r.name).join() === 'Calendar,Drive' && g2.rows.every((r) => r.state === '○ Not connected') && g2.unused === 'Hide unused (2)',
       'Show unused unfolds the connectors, by their names without "claude.ai ", each Not connected, and becomes Hide unused (2)', g2 || await f.evaluate(readMcp));
+
+    // TC2b. The panel's magnifier in the filter, Add server in the title bar, and its form as the panel's new look draws it.
+    const glass = await f.evaluate(readGlass);
+    check(!!glass && near(glass.icon.width, 16) && near(glass.icon.left, 9) && near(glass.padLeft, 29) && glass.icon.mask,
+      'Filter servers… has the panel\'s magnifier 16px wide, 8px in from its edge, its words after it', glass);
+    check(!!glass && near(glass.add.rest, 27) && near(glass.add.height, 24.2), 'Add server in the title bar is its words and 27px (its plus, 2px, 3px and 6px round it), 24.2px high, as the panel\'s', glass && glass.add);
+    check(!!glass && glass.scrolls === false, 'the list, which fits in the dialog, does not scroll', glass);
+    await f.locator('.cl-dialog-head-slot .cl-hook-add').first().click({ timeout: 5000 });
+    const form = await until(async () => { const x = await f.evaluate(readForm); return x && x.boxes.length >= 4 ? x : null; }, 5000);
+    const formSeen = form || await f.evaluate(readForm);
+    if (check(!!form && form.title === 'Add MCP server', 'Add server opens the Add MCP server form', formSeen)) {
+      const one = form.boxes.filter((b) => b.tag !== 'TEXTAREA');
+      check(one.every((b) => b.minHeight === '26px' && b.paddingTop === '3px' && b.lineHeight === '18.2px' && (form.mac ? b.height <= 27.5 : near(b.height, 26.2))),
+        'its one-line boxes and choices are at least 26px high, 3px over and under their words on lines 1.4 high: 26.2px (on macOS at most 27.5px)', one);
+      check(form.boxes.filter((b) => b.tag === 'TEXTAREA').every((b) => near(b.height, 68.6)), 'its two boxes for more than one line are three lines high, 68.6px', form.boxes);
+      check(form.boxes.filter((b) => b.tag !== 'SELECT').every((b) => b.mono), 'what is typed in its boxes is in the editor\'s font', form.boxes);
+      const picks = form.boxes.filter((b) => b.tag === 'SELECT');
+      check(picks.length === 2 && picks.every((b) => b.appearance === 'none' && b.paddingRight === '28px' && /linear-gradient/.test(b.image)),
+        'its two choices draw the panel\'s own corner at the right, not the system\'s arrow', picks);
+      check(JSON.stringify(form.transports) === JSON.stringify(['stdio', 'HTTP', 'SSE']), 'Transport offers stdio, HTTP and SSE, in the panel\'s words', form.transports);
+      check(form.footLink === 'Learn more about MCP' && near(form.footGap, 12), 'Learn more about MCP is under a hairline 12px under the button, as on the list', form);
+      check(!!form.dark === !!form.wellDark, 'in a dark theme the boxes are filled with the dialog\'s well (19% of black)', form);
+      await shot('t1-menu-mcp-03-add-form', { features: ['claude-mcp-add-form'], part: EDITOR,
+        expect: 'The MCP servers dialog showing the form "Add MCP server": a back arrow close to the dialog\'s left edge and the bold title right after it, then the small labels Name, Transport, Command, "Arguments (one per line)", "Environment variables (KEY=value, one per line)" and Scope, each over a box of the same height with a thin grey edge, the placeholders "example-tools" and "npx" in a monospace font, the two choices reading "stdio" and "Local" with a small drawn chevron at their right end and no system arrow, the two boxes for lines three lines high, a blue "Add server" button, and a thin line over "Learn more about MCP" at the bottom.' });
+      await f.locator('.cl-step-back').first().click({ timeout: 5000 });
+      check(!!await until(async () => { const x = await f.evaluate(readMcp); return x.open && !x.server && x.groups.length ? x : null; }, 5000), 'the back button goes back to the list', await f.evaluate(readMcp));
+    }
 
     // TC3. A server's page.
     await f.locator('.cl-mcp-row[data-server="docs"]').first().click({ timeout: 5000 });

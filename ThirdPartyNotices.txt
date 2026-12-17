@@ -167,3 +167,18 @@ Claude Code plan icon
 chat/images/tabs/claude-plan.svg, the icon of the tab a Claude Code plan opens in, is the "Scroll" icon (its 20px
 drawing, in the viewBox and the orange #D97757 the extension draws it with) from Anthropic's Claude Code extension for
 Visual Studio Code (anthropic.claude-code, version 2.1.347, extension.js), its paths unchanged. Copyright Anthropic PBC.
+
+Claude Code changes mark
+
+The mark that stands in for the figures of Review changes in the header of a narrow Claude Code conversation
+(chat/media/claude-page-head.css) is the Changes drawing the Claude Code extension for VS Code (anthropic.claude-code)
+version 2.1.347 shows in its own header there, copied unchanged. Copyright Anthropic PBC.
+
+Claude Code dialog signs
+
+The magnifier, the plus, the chevron and the ticked circle that chat/media/claude-extras.css (--cl-sign-search,
+--cl-sign-add, --cl-sign-back, --cl-sign-done) holds, drawn in the search boxes, on Add server and Add rule, on a
+dialog page's back button and in the box a change that went through is said in, are the magnifier of the
+searchContainer rule and the --sign-done drawing from webview/newLook.css, and the AddLarge and CaretRight drawings of
+webview/index.js, in the Claude Code extension for VS Code (anthropic.claude-code) version 2.1.347, copied unchanged.
+Copyright Anthropic PBC.

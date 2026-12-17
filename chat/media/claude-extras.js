@@ -1305,9 +1305,9 @@
   const MCP_DOCS = 'https://code.claude.com/docs/en/mcp';
   /* The form's choices, in the words of Claude Code's panel. */
   const MCP_TRANSPORTS = Object.freeze([
-    { value: 'stdio', label: 'Local command (stdio)', description: 'Runs a command on your machine' },
-    { value: 'http', label: 'HTTP (remote)', description: 'Connects to a server by URL' },
-    { value: 'sse', label: 'SSE (remote, legacy)', description: 'Older remote protocol; prefer HTTP' },
+    { value: 'stdio', label: 'stdio', description: 'Runs a command on your machine' },
+    { value: 'http', label: 'HTTP', description: 'Connects to a server by URL' },
+    { value: 'sse', label: 'SSE', description: 'Older remote protocol; prefer HTTP' },
   ]);
   const MCP_SCOPES = Object.freeze([
     { value: 'local', label: 'Local', description: 'Private to you in this project' },
@@ -1630,7 +1630,10 @@
     const post = (m) => { try { api.postMessage(m); } catch (_) { /* the page is going */ } };
     const at = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
 
-    /* The session's changes, after the spacer at the start of the right-hand buttons. */
+    /* The session's changes, first of the header's buttons, as the Claude Code panel's new look puts its own after the
+       title; on a page with no header, after the spacer at the start of the message box's right-hand buttons. */
+    const headActs = deps.headActs || (typeof document !== 'undefined' && typeof document.querySelector === 'function'
+      ? document.querySelector('#pageHead .page-acts') : null);
     const reviewBtn = el('button', 'cl-review');
     reviewBtn.type = 'button';
     reviewBtn.hidden = true;
@@ -1650,8 +1653,10 @@
     clock.append(clockTip);
     clock.addEventListener('mouseenter', () => { clockTip.hidden = !clockTip.textContent; });
     clock.addEventListener('mouseleave', () => { clockTip.hidden = true; });
-    if (deps.spacer && deps.spacer.parentNode) deps.spacer.after(reviewBtn, clock);
-    else if (deps.tools) deps.tools.append(reviewBtn, clock);
+    const below = headActs ? [clock] : [reviewBtn, clock];
+    if (headActs) headActs.insertBefore(reviewBtn, headActs.childNodes[0] || null);
+    if (deps.spacer && deps.spacer.parentNode) deps.spacer.after(...below);
+    else if (deps.tools) deps.tools.append(...below);
 
     function paintChanges(t) {
       const b = changesButton(t);
@@ -1661,7 +1666,14 @@
       if (b.files) parts.push(el('span', 'cl-files', b.files));
       if (b.added) parts.push(el('span', 'n-add', b.added));
       if (b.removed) parts.push(el('span', 'n-del', b.removed));
-      reviewBtn.replaceChildren(...parts);
+      /* In the header, the panel's Changes mark stands in for the figures on a narrow page (claude-page-head.css). */
+      if (headActs) {
+        const mark = el('span', 'cl-review-mark');
+        mark.setAttribute('aria-hidden', 'true');
+        const stats = el('span', 'cl-review-stats');
+        stats.append(...parts);
+        reviewBtn.replaceChildren(mark, stats);
+      } else reviewBtn.replaceChildren(...parts);
       reviewBtn.title = b.title;
       reviewBtn.setAttribute('aria-label', b.label);
     }
@@ -2732,7 +2744,7 @@
           filter.dataset.filter = '';
           filter.value = v.filter;
           filter.addEventListener('input', () => { v.filter = filter.value; paintDialog(); });
-          out.push(filter);
+          out.push(searchBox(filter));
           const groups = mcpGroups(servers, v.filter);
           if (!groups.length) { const none = el('p', 'cl-dialog-message', 'No matching servers'); none.setAttribute('role', 'status'); out.push(none); }
           else {
@@ -2774,10 +2786,20 @@
           if (dialog.slot) dialog.slot.append(b); else out.push(b);
         }
       }
+      out.push(mcpFoot());
+      return out;
+    }
+    /* Learn more about MCP under a hairline, at the end of every page of the dialog, as the panel's has it. */
+    function mcpFoot() {
       const foot = el('div', 'cl-hook-foot');
       foot.append(webLink(el('a', 'cl-link', 'Learn more about MCP'), MCP_DOCS));
-      out.push(foot);
-      return out;
+      return foot;
+    }
+    /* A search box in a box of its own, which draws the panel's magnifier at its start (claude-extras.css). */
+    function searchBox(input) {
+      const box = el('div', 'cl-search-box');
+      box.append(input);
+      return box;
     }
     /* Couldn't load servers: with the program's words, and Try again. */
     function mcpLoadFailed(why) {
@@ -3018,7 +3040,7 @@
       const go = button('cl-action primary', f.busy ? 'Adding…' : 'Add server', () => mcpSubmit(f));
       go.disabled = f.busy;
       acts.append(go);
-      out.push(acts);
+      out.push(acts, mcpFoot());
       return out;
     }
     /* Adds the form's server ('claudeOp' mcpAdd): then back on the list with the panel's line that says so. */
@@ -4300,7 +4322,7 @@
         form.append(input, add);
         out.push(bar, form);
         if (p.focusMarket) { p.focusMarket = false; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { const i = dialog && dialog.content.querySelector('.cl-market-input'); if (i) i.focus(); }); }
-      } else out.push(bar, search);
+      } else out.push(bar, searchBox(search));
       const busyAny = p.busy.size > 0 || !!p.restarting;
       const pluginRow = (r) => {
         const li = el('li', 'cl-plugin');

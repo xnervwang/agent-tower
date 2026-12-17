@@ -53,8 +53,9 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
     'its words cut short are a button 26px high that does not make the line taller');
   has('body:not([data-agent="Codex"]) .switch-label.openable:hover', { color: 'var(--at-fg)' },
     'and they light to the chat\'s ink under the pointer');
+  /* Before a reply that is no remark on it, so that the rule outweighs claude-box-foot.css's room under a call's box. */
   has('body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[data-next="reply"]:not(:has(+ .msg.reply.remark))', { 'padding-bottom': '5px' },
-    'a command in the background keeps 5px under its box before a reply, with the same condition on the reply as claude-box-foot.css\'s room under another call\'s');
+    'a command in the background keeps 5px under its box before a reply');
   has('body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note]', { 'margin-top': '10.5px' },
     'the retry line stands further under your message');
   has('body:not([data-agent="Codex"]) #log > #status[data-compacting]', { 'margin-top': '11px' },
@@ -68,12 +69,10 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   has('body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way', { background: 'var(--vscode-button-secondaryBackground, transparent)' },
     'and on the secondary button\'s ground in a light theme');
   has('body:not([data-agent="Codex"]) .notice.prompt-blocked', { 'padding-top': '5px' }, 'a hook\'s block has its title 7px under its top');
-  /* Its warning sign stands on the title's line: chat.css makes it as high as that line with the glyph in its middle,
-     and this sheet no longer moves it. */
-  if (rule('body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon') === null
-    && /\nbody:not\(\[data-agent="Codex"\]\) \.notice\.level-warning \.blocked-head \.codicon \{\n\s*align-self: flex-start;[^}]*\n\s*height: calc\(var\(--vscode-chat-font-size, 13px\) \* 1\.5\);/
-      .test(fs.readFileSync(path.join(root, 'chat', 'media', 'chat.css'), 'utf8'))) ok('its warning sign stands on the title\'s line, as high as that line with the glyph in its middle');
-  else bad('its warning sign stands on the title\'s line, as high as that line with the glyph in its middle');
+  /* The sign is as high as the title's line with its glyph in the middle (chat.css), so this sheet moves
+     it no further. */
+  if (!/\.notice\.level-warning \.blocked-head \.codicon\s*\{/.test(css)) ok('its warning sign stands on the title\'s line, as the hook block\'s sheet sets it');
+  else bad('its warning sign stands on the title\'s line, as the hook block\'s sheet sets it');
   has('body:not([data-agent="Codex"]) #worktreeBar', { margin: '8px 16px 4px', 'border-radius': '12px', 'min-height': '36px',
     background: 'var(--page-bg, var(--vscode-editor-background, transparent))', color: 'color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong))' },
     'the worktree bar is a card 16px in from each side with 12px corners on the page\'s own ground');

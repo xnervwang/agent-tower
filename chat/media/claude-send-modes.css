@@ -38,7 +38,9 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast):is([data-cl-mode="acce
 body[data-agent="Claude Code"]:not(.vscode-high-contrast)[data-cl-mode="acceptEdits"] #send.send-btn:hover {
   background: color-mix(in srgb, var(--cl-send-ink) 14%, var(--cl-send-fill));
 }
+/* The arrow is a mask filled with --send-mark (claude-footer-marks.css), which takes the mode's colour here. */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast):is([data-cl-mode="acceptEdits"], [data-cl-mode="plan"]) #send.send-btn.empty {
+  --send-mark: color-mix(in srgb, var(--cl-send-mode) var(--cl-send-arrow), var(--box-raised, var(--at-raised)));
   background: var(--cl-send-tint);
-  color: color-mix(in srgb, var(--cl-send-mode) var(--cl-send-arrow), var(--at-raised));
+  color: var(--send-mark);
 }
