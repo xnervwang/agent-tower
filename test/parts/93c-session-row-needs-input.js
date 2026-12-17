@@ -31,10 +31,18 @@ module.exports = async ({ eq, root }) => {
   vm.runInContext(fs.readFileSync(path.join(root, 'src', 'page', 'session-row.js'), 'utf8'), page);
   const R = page.agentTowerSessionRow;
   eq(typeof R, 'object', 'session-row.js gives the page its row maker');
-  const src = fs.readFileSync(path.join(root, 'src', 'page', 'session-row.js'), 'utf8');
-  eq([/const needs = el\('span', 'sl-needs', 'Needs input'\);/.test(src), /meta\.append\(away, pinned, mail, time, needs, box\);/.test(src),
-    /r\.classList\.toggle\('sl-needs-input', !!row\.needs\);/.test(src)], [true, true, true],
-    'each row has a Needs input pill right after its time, and the row is marked when it waits for the user');
+  const paint = R.createRowPainter({ ...R.kit(document), themeColor: () => '', setLogo() {}, term: () => '', restricted: () => false, sig: () => '' });
+  const r = paint.makeRow();
+  const meta = r.children.find((c) => c.className === 'sl-meta');
+  const kids = meta.children.map((c) => c.className);
+  const pill = meta.children.find((c) => c.className === 'sl-needs');
+  const row = (needs) => ({ key: 'k', s: 'codex', id: 'a', title: 'A', time: '1m', dot: needs ? 'red' : '', needs, badges: [] });
+  paint.fillRow(r, row(true), 'ungrouped');
+  const waiting = r.classList.contains('sl-needs-input');
+  paint.fillRow(r, row(false), 'ungrouped');
+  eq([!!pill && pill.textContent, kids.indexOf('sl-needs') === kids.indexOf('sl-time') + 1, waiting, r.classList.contains('sl-needs-input')],
+    ['Needs input', true, true, false],
+    'each row has a Needs input pill right after its time, and the row is marked while it waits for the user, and only then');
   const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-row.css'), 'utf8');
   const rule = (sel) => { const at = css.indexOf(`\n${sel} {`); return at < 0 ? '' : css.slice(at + sel.length + 3, css.indexOf('}', at)); };
   eq([/display: none/.test(rule('.sl-needs')), /display: inline-block/.test(rule('.sl-row.sl-needs-input:not(.sl-current) .sl-needs')),
