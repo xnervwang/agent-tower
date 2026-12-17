@@ -142,7 +142,7 @@ test('paint() names the button, adds its icon once, shows it for a call that end
 
 test('the page sets the button after the rule that shows Open diff, and a click on Open in editor asks for openToolText', () => {
   assert.match(PAGE, /const WO = AGENT !== 'Codex' && window\.ClaudeWriteOpen \? window\.ClaudeWriteOpen : null;/);
-  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\);\n\s*if \(entry\.diffAct && WO\) WO\.paint\(entry\.diffAct, item, \{ agent: AGENT, wf: WF \}\);/);
+  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, AGENT\)\);\n\s*if \(entry\.diffAct && WO\) WO\.paint\(entry\.diffAct, item, \{ agent: AGENT, wf: WF \}\);/);
   assert.match(PAGE, /if \(WO && entry\.item && entry\.item\.id && entry\.diffAct\.classList\.contains\(WO\.OPENS_TEXT\)\) \{ api\.postMessage\(\{ type: 'openToolText', itemId: entry\.item\.id \}\); return; \}\n\s*if \(entry\.item && entry\.item\.id\) api\.postMessage\(\{ type: 'openToolDiff', itemId: entry\.item\.id \}\);/);
   assert.equal(at('claude-write-open.js'), at('claude-whole-file.js') + 1, 'loaded after the whole-file drawing it reads');
   assert.ok(at('claude-write-open.js') < at('chat.js'));

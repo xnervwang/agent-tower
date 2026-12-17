@@ -1,0 +1,18 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Claude Code Read's row (media/claude-read-row.js), as the Claude Code panel's new look draws it: a line that opens
+   nothing, so the pointer over it is the one over any of the page's text, not the hand; its file's name keeps the
+   link's. After chat.css, whose pointer for a call's head it replaces. The file's name, the one part of the row that
+   takes the focus, has the keyboard's ring of the page (--at-focus-outline) on its own edge, with the corners of a
+   link's, and is underlined while it has it, as the panel's link. */
+body[data-agent="Claude Code"] .tool.read-row > .tool-head {
+  cursor: auto;
+}
+body[data-agent="Claude Code"] .tool.read-row > .tool-head .tool-summary.file-link[data-read-link]:focus-visible {
+  outline: var(--at-focus-outline);
+  outline-offset: -1px;
+  border-radius: 4px;
+  text-decoration: underline;
+}

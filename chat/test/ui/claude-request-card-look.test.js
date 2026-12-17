@@ -227,7 +227,7 @@ test('the answer lit follows the focus and stays lit after it leaves, and Enter 
   wire(opencode, null, true, paintLit, 'OpenCode');
   assert.deepEqual([opencode.actions.dataset.lit, (opencode.actions.listeners.focusin || []).length], ['', 1], "an OpenCode page's lights the answer the focus is on too (log-focus.test.js)");
 
-  assert.match(PAGE, /if \(NEW_LOOK && AGENT === 'Claude Code'\) entry\.decide\[1\]\.title = '';\n\s*paintGrant\(entry\);\n\s*if \(RC && NEW_LOOK\) paintLit\(entry\);/, 'each time the card is filled');
+  assert.match(PAGE, /if \(NEW_LOOK && AGENT === 'Claude Code'\) entry\.decide\[1\]\.title = '';\n\s*if \(RC && NEW_LOOK\) paintLit\(entry\);/, 'each time the card is filled');
   assert.match(PAGE, /const lit = RC && NEW_LOOK && !entry\.approvalCard && !entry\.choiceKey \? RC\.highlighted\(entry\.decide\)\n\s*: AGENT === 'OpenCode' && !entry\.approvalCard \? [^\n]* : null;\n\s*if \(lit\) \{ answer\(entry, lit\.dataset\.decision\); return true; \}/,
     'Enter on the card gives the answer lit');
   assert.match(CSS, /body \.permission:not\(\.settled\) \.perm-actions:not\(\[data-lit\]\) > button\[data-decision\]:first-child,\nbody \.permission:not\(\.settled\) \.perm-actions\[data-lit\] > button\.primary\[data-decision\] \{/,
@@ -249,15 +249,8 @@ test("the place's hover says what the place means and no more, the arrow's the s
   assert.equal(second.getAttribute('aria-description'), PLACE_KEYS, 'the keys are told to a screen reader');
   assert.equal(second.querySelector('b').title, '', 'a rule shown whole has no hover');
 
-  const paintGrant = new Function('el', 'put', `${slice('  function paintGrant(entry) {', '  /* The answer Claude Code')}\nreturn paintGrant;`)(el, (n, t) => { n.textContent = t; });
-  const card = el('div');
-  card.append(second);
-  Object.assign(entry, { grantText: 'Bash(touch t1.txt)\n/w/runs/project\nOnly for this session (not saved)', grantOpen: true });
-  second.partsKey = 'k';
-  paintGrant(entry);
-  assert.equal(entry.grantBox.textContent, entry.grantText, 'the list its arrow opens names every rule and folder in full');
   /* The lines of the permission fill that give the second answer its tooltip, run for a page of `agent` and look. */
-  const titled = new Function('entry', 'grant', 'NEW_LOOK', 'AGENT', slice("          entry.decide[1].title = grant ? grant.title : '';", '          paintGrant(entry);'));
+  const titled = new Function('entry', 'grant', 'NEW_LOOK', 'AGENT', slice("          entry.decide[1].title = grant ? grant.title : '';", '          if (RC && NEW_LOOK) paintLit(entry);'));
   for (const [look, agent, grant, want] of [
     [true, 'Claude Code', P.allowLabel(COMMAND, 'Claude Code', 'session'), ''],
     [true, 'Claude Code', { text: 'Yes, allow all edits and deletes this session', title: 'this session' }, ''],
@@ -266,6 +259,6 @@ test("the place's hover says what the place means and no more, the arrow's the s
   ]) {
     const e = { decide: [el('button'), el('button'), el('button')] };
     titled(e, grant, look, agent);
-    assert.deepEqual([e.decide[1].title, e.grantText], [want, grant.title], `${agent}, ${look ? 'new' : 'older'} look: ${grant.text}`);
+    assert.equal(e.decide[1].title, want, `${agent}, ${look ? 'new' : 'older'} look: ${grant.text}`);
   }
 });

@@ -96,9 +96,10 @@ function readShapes() {
 const footerLines = (x) => x.lines.length >= 2 && x.lines.slice(1).map((v, i) => v - x.lines[i]).every((d) => d === 26 || d === 30)
   && x.lines.slice(1).filter((v, i) => v - x.lines[i] === 30).length === 1 && Math.abs(x.h - (x.lines.length * 26 + 4 + x.pad[0] + x.pad[1])) <= 0.5;
 
-/* The checks of readShapes() on page `f` (`who` names it, `tag` its shots), in Dark 2026, its theme picked already. */
-async function checkShapes(t, f, who, tag) {
-  const { check, shot, until, sleep } = t;
+/* The checks of readShapes() on page `f` (`who` names it), in Dark 2026, its theme picked already. `pics` takes its three
+   pictures, each named in full where it is called so that chat/ui-features.json's check finds the name. */
+async function checkShapes(t, f, who, pics) {
+  const { check, until, sleep } = t;
   await f.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply pre')][0]; if (b) b.scrollIntoView({ block: 'center' }); });
   let x = await f.evaluate(readShapes);
   check(!!x.copy && x.copy.squares && !x.copy.codicon && x.copy.w === 16 && x.copy.h === 16 && x.copy.stroke === '1.25' && x.copy.caps === 'round round'
@@ -107,7 +108,7 @@ async function checkShapes(t, f, who, tag) {
   const pre = await f.evaluate(() => { const b = document.querySelector('#log .msg.reply .code'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 8 }; });
   if (pre) {
     await f.hover('#log .msg.reply .code').catch(() => {});
-    await shot(`${tag}-copy-squares`, { features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
+    await pics.copy({ features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
       expect: `The Dark 2026 theme, a ${who} reply's code block with the pointer on it: at its top right a small square button whose icon is two squares with round corners drawn in thin lines, the front one over the top left of the one behind, in a grey a little lighter than the code; not a single sheet of paper with a folded corner.` });
   }
   await f.evaluate(() => { const b = document.querySelector('#log .msg.reply .code > .copy'); if (b) b.click(); });
@@ -121,7 +122,7 @@ async function checkShapes(t, f, who, tag) {
     `${who}: your one-line message's box has 7px over and under its words, 11px after them and 8px after its bar, its line as tall as a line with the time's box on its baseline and 14px more`, b);
   check(!!b && b.bg === b.want, `${who}: and lies on the panel's fill, the text colour a tenth of the way into the page, under the blue at 18%`, b && { bg: b.bg, want: b.want, was: b.was });
   await f.evaluate(() => { const m = [...document.querySelectorAll('#log .msg.user .user-box')].pop(); if (m) m.scrollIntoView({ block: 'center' }); });
-  await shot(`${tag}-user-box`, { features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
+  await pics.box({ features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
     expect: `The Dark 2026 theme, a ${who} conversation: your one-line message in a box with large round corners, a blue bar down its left edge and a dark slate blue fill a shade lighter than a plain blue-grey, its time and words on one line with a little more room over and under them than a tight fit.` });
   /* The page 262px wide, as in a narrow side bar: its message box is then under 400px, the narrow box's lines. */
   await f.evaluate(() => { document.documentElement.style.width = '262px'; document.body.style.width = '262px'; });
@@ -130,7 +131,7 @@ async function checkShapes(t, f, who, tag) {
   const n = narrow ? await f.evaluate(readShapes) : await f.evaluate(readShapes);
   check(n.tools.width <= 262 && n.tools.rowGap === '0px' && n.tools.brk === '4px' && n.tools.pull === '0px' && footerLines(n.tools),
     `${who}: in a 262px page the row under the message box has no room between its lines and a 4px break before the buttons' line`, n.tools);
-  await shot(`${tag}-narrow-footer`, { features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
+  await pics.footer({ features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
     expect: `The Dark 2026 theme, a ${who} page squeezed to a narrow column: under the message box its buttons on two or three lines, the lowest holding the + button and the mode with the send button at the right; the lines above it touch each other with no gap between them, and a thin gap of a few pixels separates them from the lowest line.` });
   await f.evaluate(() => { document.documentElement.style.width = ''; document.body.style.width = ''; });
 }
@@ -197,7 +198,8 @@ async function run(t) {
         }
         // CB3. The copy button, your message's box and the narrow row under the message box, in Dark 2026.
         await inTheme(f, 'Dark 2026');
-        await checkShapes(t, f, 'Claude Code', 'code-ink-06-claude');
+        await checkShapes(t, f, 'Claude Code', { copy: (o) => t.shot('code-ink-06-claude-copy-squares', o), box: (o) => t.shot('code-ink-06-claude-user-box', o),
+          footer: (o) => t.shot('code-ink-06-claude-narrow-footer', o) });
       } finally {
         await conv.close();
       }
@@ -232,7 +234,8 @@ async function run(t) {
       }
       // CB4. The same on the OpenCode page.
       await inTheme(o, 'Dark 2026');
-      await checkShapes(t, o, 'OpenCode', 'code-ink-07-opencode');
+      await checkShapes(t, o, 'OpenCode', { copy: (x) => t.shot('code-ink-07-opencode-copy-squares', x), box: (x) => t.shot('code-ink-07-opencode-user-box', x),
+        footer: (x) => t.shot('code-ink-07-opencode-narrow-footer', x) });
     }
   } finally {
     if (changedTheme) await setTheme(themeWas).catch(() => {});
