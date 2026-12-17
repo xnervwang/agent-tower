@@ -4291,6 +4291,13 @@
     /* A command still running on a Codex page shows all it printed so far, which the Codex timeline keeps to its end
        (CodexTimeline paintLiveOutput): it is written once, not first folded here. */
     const live = !!CT && shell && it.state === 'running';
+    /* Once the count of a fold over the middle of a command that does not only list is pressed, the page shows more of
+       the middle at each press, with Show less, as the panel's new look does (window.ClaudeOutTail). */
+    const TF = CF && window.ClaudeOutTail ? window.ClaudeOutTail : null;
+    const tailed = !!TF && !OL.listsOnly(command, true);
+    const again = () => { const declined = P.outcomeOf(AGENT, entry.item); showOutput(entry, declined ? declined.reason : (entry.item && entry.item.result) || ''); };
+    if (tailed && TF.show(entry, result, command, again)) return;
+    if (window.ClaudeOutTail) window.ClaudeOutTail.clear(entry);
     const fold = shell && !entry.outAll && !live ? foldOf(result) : null;
     if (!OL) {
       if (window.ClaudeOutLines) window.ClaudeOutLines.clear(entry);
@@ -4306,6 +4313,7 @@
       OL.paint(entry, fold ? fold.head : result, command, !!fold, !!entry.outAll,
         CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest } : undefined);
     }
+    if (tailed) TF.footOf(entry, again);
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
      each comment with its number, the words it is on, cut to 80 characters, and what it says. */
@@ -4533,6 +4541,9 @@
     if (kept) { painter = DF.painterOf(kept, painter, change.rows); change = kept.change; if (whole) whole.digits = kept.digits; }
     /* Each of those lines with the indent of the rows it wraps onto, a long one cut (claude-line-cut.js). */
     if (kept && DF.dressOf) painter = DF.dressOf(kept, painter);
+    /* A box DF does not hold (a request card) with its long lines cut as the panel builds a change, each with its words. */
+    const capped = !kept && typeof DF !== 'undefined' && DF && DF.capOf ? DF.capOf(change, !!whole) : null;
+    if (capped) { painter = DF.cutWordsOf(capped, DF.painterOf(capped, painter, change.rows)); change = capped.change; }
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
     const paint = painter ? painter(change.rows) : null;
@@ -13935,7 +13946,8 @@
     if (more) {
       const entry = nodes.get(more.closest('[data-id]').dataset.id);
       if (entry && entry.item) {
-        entry.outAll = true;
+        /* A folded middle shows more of itself (ClaudeOutTail press), any other output all of it. */
+        if (!(window.ClaudeOutTail && window.ClaudeOutTail.press(entry))) entry.outAll = true;
         const declined = P.outcomeOf(AGENT, entry.item);
         showOutput(entry, declined ? declined.reason : entry.item.result || '');
       }

@@ -592,7 +592,7 @@ function decideChange(thread, accept) {
      Claude Code's card does (media/claude-request-card.js reviewOf). */
   const total = createReview(v.review.before, v.review.proposal).changes().length;
   const rejected = Math.max(0, total - v.review.changes().length);
-  v.panel.post({ type: 'diffReview', requestId: v.requestId, total, rejected, change: rejected && rejected < total ? vm.changeOfTexts('', v.review.before, v.review.text) : null });
+  v.panel.post({ type: 'diffReview', requestId: v.requestId, total, rejected, change: rejected && rejected < total ? vm.changeOfTexts('', v.review.before, v.review.text, v.panel.state && v.panel.state.engine) : null });
   const done = v.review.done();
   if (done) say(done, 5000);
   return '';

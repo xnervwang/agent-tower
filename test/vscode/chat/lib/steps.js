@@ -355,6 +355,7 @@ const NEEDS = {
   'claude-page-head': [],
   'claude-card-long-lines': [],
   'claude-h3-composer': [],
+  'claude-long-folds': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

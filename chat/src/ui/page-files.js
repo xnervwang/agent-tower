@@ -65,6 +65,9 @@ const STYLES = Object.freeze([
   /* The row of a fold over the middle of a long output on a Claude Code page, after chat.css, whose rules for the count
      and Open in editor under the box it sets again in the row. */
   ['media', 'claude-out-fold.css'],
+  /* A long output folded between its first and last lines on a Claude Code page, after claude-out-lines.css, whose
+     rules for its lines it adds to. */
+  ['media', 'claude-out-tail.css'],
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
   ['media', 'claude-ended-fold.css'],
@@ -119,6 +122,8 @@ const STYLES = Object.freeze([
      claude-line-cut.css, whose rules for the lines they add to. */
   ['media', 'claude-diff-copy.css'],
   ['media', 'claude-diff-spoken.css'],
+  /* A request card's long lines cut, after claude-line-cut.css, whose words for a call's row it gives the card. */
+  ['media', 'claude-card-cut.css'],
   /* A row's removed lines folded to a row of their own, after claude-diff-fold.css, whose rules for its button it adds
      to. */
   ['media', 'claude-removed-fold.css'],
@@ -324,6 +329,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-file-name-link.js'],
   /* A command's output line by line, which chat.js draws its box with. */
   ['media', 'claude-out-lines.js'],
+  /* After claude-out-lines.js, whose shapes of a line it uses. */
+  ['media', 'claude-out-tail.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],
   /* What a Claude Code command running in the foreground has printed so far, under its card, which chat.js asks for
