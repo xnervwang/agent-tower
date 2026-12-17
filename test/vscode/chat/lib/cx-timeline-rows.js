@@ -438,7 +438,7 @@ async function narrowFoot(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-narrow', { features: ['codex-narrow-footer'], part: '#workbench\\.parts\\.editor',
-    expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box's field, inside its rounded border, two lines. The first: +, /, the model's whole name, the Plan switch as a lightbulb with its word or alone, the IDE context switch as its icon with its whole words or alone where it is on, a pill "All · 1", then the approval mode as its person icon alone, with no words after it, and the round send button at the right end. The second: the information, Focus view and sound buttons at its left and the round context ring at its right end. No word is cut short, nothing of the rows is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
+    expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box's field, inside its rounded border, two lines. The first: +, /, the model's whole name, the Plan switch as a lightbulb with its word or alone, the IDE context switch as its icon with its whole words or alone where it is on, a pill "All · 1", then the approval mode as a small hand icon alone, with no words after it, and the round send button at the right end. The second: the information, Focus view and sound buttons at its left and the round context ring at its right end. No word is cut short, nothing of the rows is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
   /* Each side of the width where the approval mode gives up its words: a row a little narrower than MODE_ICON_ROW shows
      its icon alone; a row a little wider its words whole where the row has room for them once IDE context and Plan
      have given theirs up, else its icon alone, never its words cut short. The page's width for a row's comes from this
@@ -462,10 +462,10 @@ async function narrowFoot(t) {
     await quiet(call);
     if (iconOnly) {
       await shot('cx-tl-plan-mode-icon', { features: ['codex-narrow-approval-icon'], part: '#workbench\\.parts\\.editor',
-        expect: `The editor area split in two, a Codex conversation on the left a little wider than before, its row under the message box ${want} pixels wide. In that row the approval mode is its person icon alone, with no words after it, right before the round send button at the right end, inside the box.` });
+        expect: `The editor area split in two, a Codex conversation on the left a little wider than before, its row under the message box ${want} pixels wide. In that row the approval mode is a small hand icon alone, with no words after it, right before the round send button at the right end, inside the box.` });
     } else {
       await shot('cx-tl-plan-mode-words', { features: ['codex-narrow-approval-icon'], part: '#workbench\\.parts\\.editor',
-        expect: `The editor area split in two, a Codex conversation on the left, its row under the message box ${want} pixels wide. In that row the approval mode, right before the round send button at the right end inside the box, is its person icon followed by its whole words "Ask for approval", or its person icon alone where the row has no room for them; the Plan switch and IDE context are each a whole word after their icon or their icon alone. No button's words are cut short to a few letters and an ellipsis.` });
+        expect: `The editor area split in two, a Codex conversation on the left, its row under the message box ${want} pixels wide. In that row the approval mode, right before the round send button at the right end inside the box, is its whole words "Ask for approval" with no icon before them, or a small hand icon alone where the row has no room for them; the Plan switch and IDE context are each a whole word after their icon or their icon alone. No button's words are cut short to a few letters and an ellipsis.` });
     }
   }
   await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
@@ -522,7 +522,7 @@ async function tabWords(t) {
       if (want !== 541 && want !== 500) continue;
       await quiet(call);
       const look = { features: ['codex-row-words-whole'], part: '#workbench\\.parts\\.editor',
-        expect: `The editor area split in two: on the left a Codex conversation about ${want} pixels wide, the message "Which importer reads the refunds file?" and its reply "The CSV importer reads it."; on the right an empty editor group. Under the message box's field two lines, inside the box: the first +, /, the model's whole name, IDE context with its icon and its whole words "IDE context", then at the right end the approval mode as its person icon with its whole words "Ask for approval" and the round send button; the second the information, Focus view and sound buttons at its left and the round context ring at its right end. No button's words are cut short to a letter or two, or to half of them and an ellipsis.` };
+        expect: `The editor area split in two: on the left a Codex conversation about ${want} pixels wide, the message "Which importer reads the refunds file?" and its reply "The CSV importer reads it."; on the right an empty editor group. Under the message box's field two lines, inside the box: the first +, /, the model's whole name, IDE context with its icon and its whole words "IDE context", then at the right end the approval mode as its whole words "Ask for approval" with no icon before them and the round send button; the second the information, Focus view and sound buttons at its left and the round context ring at its right end. No button's words are cut short to a letter or two, or to half of them and an ellipsis.` };
       if (want === 541) await shot('cx-tl-plan-tab-541', look); else await shot('cx-tl-plan-tab-500', look);
     }
   } finally {
@@ -559,14 +559,16 @@ function readSideRow() {
   }
   lines.forEach((l) => l.parts.sort((a, b) => a.left - b.left));
   const words = mode.querySelector('.cx-mode-words');
-  const icon = mode.querySelector('.codicon');
+  const icon = mode.querySelector('.cx-mode-mark');
+  const svg = icon && icon.querySelector('svg');
   const b = box.getBoundingClientRect(), s = send.getBoundingClientRect();
   const cs = getComputedStyle(tools);
   const tip = document.querySelector('.cx-tip[role="tooltip"]');
   return { page: innerWidth, tools: Math.round((tools.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 100) / 100,
     lowered: tools.dataset.lowered || '', lines: lines.map((l) => l.parts.map((p) => p.what)),
     tops: lines.map((l) => l.parts.map((p) => `${p.what} ${p.top}+${p.height}`)),
-    mode: { words: shown(words) ? words.textContent : '', icon: shown(icon), width: Math.round(mode.getBoundingClientRect().width), label: mode.getAttribute('aria-label') || '' },
+    mode: { words: shown(words) ? words.textContent : '', icon: shown(icon), mark: shown(icon) && svg ? svg.outerHTML : '', markBox: shown(icon) ? [Math.round(icon.getBoundingClientRect().width), Math.round(icon.getBoundingClientRect().height)] : null,
+      width: Math.round(mode.getBoundingClientRect().width), label: mode.getAttribute('aria-label') || '' },
     tip: tip ? tip.textContent.trim() : '',
     sendIn: s.width > 0 && s.left >= b.left - 0.5 && s.right <= b.right + 0.5 && s.top >= b.top - 0.5 && s.bottom <= b.bottom + 0.5,
     past: parts.filter((p) => p.right > b.right + 1 || p.left < b.left - 1).map((p) => p.what) };
@@ -659,6 +661,9 @@ async function sideFoot(t) {
       check(oneButtonLine(r, readTops, three),
         `${want} pixels wide, the new Codex conversation's row has the model's name on its line and every button on one line under it, + first and the approval mode then the send button last, their tops the same; the approval mode is its icon alone with no words, and the send button is in the box${three ? '; the information, Focus view and sound buttons are on that line, as the Claude Code panel keeps them there' : ''}`, r);
       if (r) console.log(`  note  side bar ${r.page}px (row ${r.tools}px): lines ${JSON.stringify(r.lines)}, lowered "${r.lowered}"`);
+      const hand = r && r.mode && { ...ICONS.against(r.mode.mark, 'hand'), box: r.mode.markBox };
+      check(!!hand && hand.same && !!hand.box && hand.box[0] === 16 && hand.box[1] === 16,
+        `${want} pixels wide, the approval mode's icon is Codex's hand for Ask for approval, 16px`, hand);
       if (want === SIDE_MID) continue;
       /* Its hover, the same at every width. */
       await f.hover('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
@@ -670,10 +675,10 @@ async function sideFoot(t) {
       await quiet(call);
       if (want === SIDE_WIDE) {
         await shot('cx-tl-plan-side-289', { features: ['codex-narrow-approval-icon'], part: AUX,
-          expect: `The secondary side bar, ${SIDE_WIDE} pixels wide, with a new Codex conversation: "Work locally" over the message box, "Ask Codex" in it. Under its field two lines: on top the model's name with its effort and IDE context as its icon alone after it; under that one line of buttons, + at the left, then /, the round context ring, the information, Focus view and sound buttons, and the round send button at the right end with the approval mode right before it as its person icon alone, no words after it. All the buttons of that lower line stand on the same line, none on a line of its own, and the send button is whole inside the box's rounded border.` });
+          expect: `The secondary side bar, ${SIDE_WIDE} pixels wide, with a new Codex conversation: "Work locally" over the message box, "Ask Codex" in it. Under its field two lines: on top the model's name with its effort and IDE context as its icon alone after it; under that one line of buttons, + at the left, then /, the round context ring, the information, Focus view and sound buttons, and the round send button at the right end with the approval mode right before it as a small hand icon alone, no words after it. All the buttons of that lower line stand on the same line, none on a line of its own, and the send button is whole inside the box's rounded border.` });
       } else {
         await shot('cx-tl-plan-side-240', { features: ['codex-narrow-approval-icon'], part: AUX,
-          expect: `The secondary side bar, ${SIDE_NARROW} pixels wide, with a new Codex conversation. Under the message box's field two lines, not three: on top the model's name with its effort, then the context ring where it went up after it and IDE context as its icon alone; under it one line of buttons, + at the left, then / and the other buttons that have room, and the round send button at the right end with the approval mode right before it as its person icon alone, no words after it. No button stands on a line of its own over the model's name, and the send button is whole inside the box's rounded border.` });
+          expect: `The secondary side bar, ${SIDE_NARROW} pixels wide, with a new Codex conversation. Under the message box's field two lines, not three: on top the model's name with its effort, then the context ring where it went up after it and IDE context as its icon alone; under it one line of buttons, + at the left, then / and the other buttons that have room, and the round send button at the right end with the approval mode right before it as a small hand icon alone, no words after it. No button stands on a line of its own over the model's name, and the send button is whole inside the box's rounded border.` });
       }
     }
     /* Wider, the widths at which the official footer has its approval mode and IDE context give their words up or
@@ -1007,6 +1012,19 @@ async function oneFileCard(t, chat, now) {
     "after a second on the card's head its file's diff is over the page, right above the card and 64px narrower than it", shown);
   check(!!shown.at && shown.radius === '12px' && shown.fill === shown.dropDown && /\+2/.test(shown.text || '') && /-0/.test(shown.text || '') && !/new file mode/.test(shown.text || ''),
     'the box is rounded 12px on the drop-downs\' colour, its file +2 -0, git\'s new file mode line not among its lines', shown);
+  /* In the counts' place meanwhile, View changes and Codex's arrow up and out after it, 14px (lib/cx-icons.js). */
+  const arrow = await chat.evaluate(() => {
+    const h = document.querySelector('#log .changes-card .cx-changes-hover');
+    const n = h && h.querySelector('.codicon');
+    if (!h || !n) return null;
+    const b = getComputedStyle(n, '::before');
+    return { shown: getComputedStyle(h).display !== 'none' && h.getBoundingClientRect().width > 0, words: h.textContent.trim(), glyph: (n.className.match(/codicon-[\w-]+/g) || []).join(' '),
+      content: b.content, width: b.width, height: b.height, mask: b.maskImage && b.maskImage !== 'none' ? b.maskImage : b.webkitMaskImage, fill: b.backgroundColor, colour: getComputedStyle(n).color };
+  });
+  const drawnArrow = arrow && { ...ICONS.against(ICONS.maskSvg(arrow.mask), 'viewChanges'), ...arrow, mask: undefined };
+  check(!!drawnArrow && drawnArrow.shown && drawnArrow.words === 'View changes' && drawnArrow.same && drawnArrow.content === '""' && drawnArrow.width === '14px' && drawnArrow.height === '14px'
+    && drawnArrow.fill === drawnArrow.colour,
+    "meanwhile View changes is in the counts' place with Codex's arrow up and out after it, 14px, in the words' colour, no codicon glyph", drawnArrow);
   await pointerAway(chat);
   await sleep(300);
   const gone = await chat.evaluate(() => { const box = document.querySelector('.cx-diff-preview'); return !box || box.hidden; });

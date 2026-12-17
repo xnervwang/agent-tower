@@ -245,7 +245,7 @@ test("the approval mode's button stands where the mode is, before its pill in th
   assert.notEqual(p.attach.parentNode.children.indexOf(btn), p.attach.parentNode.children.indexOf(p.attach) + 1, 'no longer after +');
   p.chrome.paint();
   assert.equal(btn.hidden, false);
-  assert.deepEqual(btn.children.map((c) => c.className), ['codicon codicon-person', 'cx-mode-words'], 'its icon, then its name');
+  assert.deepEqual(btn.children.map((c) => c.className), ['cx-mode-mark', 'cx-mode-words'], 'Codex\'s icon for the mode, then its name (codex-panel-cx101icon2.test.js)');
   assert.equal(btn.textContent, 'Ask for approval');
   btn.click();
   const menu = p.doc.body.querySelector('.cx-modes');
@@ -254,11 +254,10 @@ test("the approval mode's button stands where the mode is, before its pill in th
   assert.equal(menu.style.left, `${220 - 160}px`, 'its right edge at the button\'s, as the mode\'s menu is at the row\'s right end');
 }));
 
-test("the approval mode's button is drawn as the mode's pill: its icon and name, no fill, its name where the row is wider than 440px", () => {
+test("the approval mode's button is drawn as the mode's pill, no fill: its name where the row is wider than 440px, else Codex's icon in its place", () => {
   const box = rule('.cx-mode');
-  for (const decl of ['display: inline-flex;', 'gap: 4px;', 'height: 26px;', 'padding: 0 8px 0 4px;', 'background: transparent;', 'color: inherit;']) assert.ok(box.includes(decl), decl);
-  assert.match(rule('.cx-mode .codicon'), /flex: none;\n\s*width: 16px;\n\s*height: 16px;/);
-  assert.doesNotMatch(CSS, /\.cx-mode \.codicon[^{]*\{\n\s*display: none;/, 'the icon shows at any width');
+  for (const decl of ['display: inline-flex;', 'gap: 4px;', 'height: 26px;', 'padding: 0 8px;', 'background: transparent;', 'color: inherit;']) assert.ok(box.includes(decl), decl);
+  assert.match(rule('.cx-mode .cx-mode-mark'), /flex: none;\n\s*display: none;\n\s*width: 16px;\n\s*height: 16px;/, 'Codex\'s icon, 16px, only where the name gives way, as Codex\'s button shows one or the other (codex-panel-cx101icon2.test.js)');
   const narrow = CSS.slice(CSS.indexOf('\n@container tools (max-width: 440px) {\n'), CSS.indexOf('\n}\n', CSS.indexOf('\n@container tools (max-width: 440px) {\n')));
   assert.match(narrow, /\n\s+body\.cx-chrome #tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'its icon alone in a row no wider than 440px (codex-panel-apprw.test.js)');
   assert.doesNotMatch(CSS.replace(narrow, ''), /#tools \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'its name in a wider row, but where it gives it up whole (codex-panel-idewidth.test.js)');

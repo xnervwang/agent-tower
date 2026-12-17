@@ -63,11 +63,11 @@ test('where the row is no wider than 440px, the approval mode shows only its ico
   const narrow = atRule(CHROME, NARROW);
   assert.ok(narrow, 'a rule for a row no wider than 440px');
   assert.equal(value(rule(narrow, WORDS), 'display'), 'none', 'its words do not show there');
-  const icon = px(value(rule(CHROME, '.cx-mode .codicon'), 'width'));
+  const icon = px(value(rule(CHROME, '.cx-mode .cx-mode-mark'), 'width'));
   const side = px(value(rule(narrow, MODE), 'padding'), 1);
   const button = px(value(rule(CSS, '.tool-btn'), 'width'));
   assert.equal(2 * side + icon, button, `its icon (${icon}px) and its padding (${side}px each side) as wide as the row's buttons`);
-  assert.doesNotMatch(CHROME, /\.cx-mode \.codicon[^{]*\{\n\s*display: none;/, 'its icon shows at every width');
+  assert.equal(value(rule(narrow, 'body.cx-chrome #tools .cx-mode .cx-mode-mark'), 'display'), 'inline-flex', 'Codex\'s icon for the mode in its words\' place (codex-panel-cx101icon2.test.js)');
 });
 
 test('only there and where the row has no room for every part whole: in a wider row its words show, the send button staying in the box', () => {
@@ -105,7 +105,7 @@ test('in a side bar 240 pixels wide the buttons stay on one line under the model
   const ideUp = value(rule(atRule(CHROME, '@container composer (max-width: 400px)'), 'body.cx-chrome #tools #ideCtx'), 'order') === value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'order');
   const narrow = atRule(CHROME, NARROW);
   const mode = value(rule(narrow, WORDS), 'display') === 'none'
-    ? 2 * px(value(rule(narrow, MODE), 'padding'), 1) + px(value(rule(CHROME, '.cx-mode .codicon'), 'width')) : Infinity;
+    ? 2 * px(value(rule(narrow, MODE), 'padding'), 1) + px(value(rule(CHROME, '.cx-mode .cx-mode-mark'), 'width')) : Infinity;
   const send = px(value(rule(CSS, '.send-btn'), 'width')) + px(value(rule(CSS, '.send-btn'), 'margin-left'));
   /* The buttons' line of a new conversation with IDE context on: +, /, the spacer, and the send button's group with the
      approval mode and the gap before the send button; with the information, Focus view and sound buttons, and with the

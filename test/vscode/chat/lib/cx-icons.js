@@ -5,7 +5,8 @@
 'use strict';
 /*
  * The icons Codex's own page draws where a Codex page draws them too, for the window steps that read them
- * (cx-apprmenu, cx-tl-cards, codex-own) and for chat/test/ui/codex-panel-cx101icon.test.js: each one's frame (viewBox),
+ * (cx-apprmenu, cx-tl-cards, codex-own) and for chat/test/ui/codex-panel-cx101icon.test.js and
+ * codex-panel-cx101icon2.test.js: each one's frame (viewBox),
  * how many paths it has, and a digest of its paths, the path data and the fill rule of each, in order. A drawing read
  * off the page, as markup or as a mask's url(), is the same icon when its frame, its paths' count and their digest are
  * these.
@@ -14,22 +15,32 @@ const crypto = require('crypto');
 
 const OFFICIAL = Object.freeze({
   /* The approval mode's menu, Codex's permissions dropdown: Ask for approval's hand, Approve for me's shield with a
-     prompt in it, Full access's shield with an exclamation mark, Custom's gear, a named profile's shield with a check. */
+     prompt in it, Full access's shield with an exclamation mark, Custom's gear, and a named profile's, the same gear. */
   ask: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'ee6d881655126e0c' }),
   autoReview: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: '9c5c33564423e3be' }),
   fullAccess: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: '1483b94f51395534' }),
   custom: Object.freeze({ viewBox: '0 0 20 20', paths: 2, digest: '8eb4709594e6b32a' }),
-  profile: Object.freeze({ viewBox: '0 0 24 24', paths: 2, digest: '3ec3766d375c23de' }),
+  profile: Object.freeze({ viewBox: '0 0 20 20', paths: 2, digest: '8eb4709594e6b32a' }),
+  /* Its check of the mode in use, at the right of the row. */
+  tick: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '9fe6cf893f73ed2b' }),
+  /* The permissions button where it shows no words: Ask for approval's hand, Codex's 16px one (each other mode's is
+     the icon of its menu row). */
+  hand: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '48c5d3549762b382' }),
   /* The change card: its square with a plus over a minus, Undo's arrow turning back to the left, Reapply's two arrows
      going round. */
   changes: Object.freeze({ viewBox: '0 0 24 24', paths: 3, digest: 'c177e978b8d54f01' }),
   undo: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '5e199d7724d4748a' }),
   reapply: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '215d729463fa56e4' }),
+  /* The arrow up and out to the right after View changes, in the counts' place while the pointer is on the card's
+     head. */
+  viewChanges: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'dea4c85376d70799' }),
   /* The hook before Hook feedback under a hook's feedback. */
   hook: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: 'e85ff9cb657a169f' }),
 });
 /* The approval modes' keys in OFFICIAL, by the mode's value. */
 const MODE_KEYS = Object.freeze({ ask: 'ask', 'auto-review': 'autoReview', 'full-access': 'fullAccess', custom: 'custom' });
+/* The permissions button's icon in OFFICIAL, by the mode's value. */
+const BUTTON_KEYS = Object.freeze({ ask: 'hand', 'auto-review': 'autoReview', 'full-access': 'fullAccess', custom: 'custom' });
 
 /* An SVG's frame, size and paths ([d, fill rule]), from its markup, quoted with " or '. */
 function drawing(svg) {
@@ -55,4 +66,4 @@ function against(svg, key) {
   return { same: !!want && got.viewBox === want.viewBox && got.paths === want.paths && got.digest === want.digest, ...got, width: d.width, height: d.height };
 }
 
-module.exports = { OFFICIAL, MODE_KEYS, drawing, digest, maskSvg, against };
+module.exports = { OFFICIAL, MODE_KEYS, BUTTON_KEYS, drawing, digest, maskSvg, against };
