@@ -606,6 +606,10 @@
   /* Work in's Local row as Codex's menu draws it: a laptop, 16px, at three quarters until the row is under the pointer
      or has the focus, as the row's check (TICK_MARK) is (codex-chrome.css .cx-pop.cx-where-pop). */
   const LOCAL_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.6625 2.475c1.025 0 1.8625 0.8375 1.8625 1.8625v5.8125c0.5 0.0375 0.85 0.4625 0.85 0.9375v0.85c0 0.9625-0.75 1.8-1.7375 1.8h-11.2875c-0.9875 0-1.7375-0.8375-1.7375-1.8v-0.85c0-0.475 0.3625-0.9125 0.8625-0.9375v-5.8125c0-1.025 0.8375-1.8625 1.8625-1.8625h9.325zM1.6625 11.9375c0 0.4375 0.3375 0.75 0.6875 0.75h11.2875c0.3625 0 0.6875-0.3125 0.6875-0.75v-0.75h-12.6625v0.75zM3.3375 3.525c-0.45 0-0.8125 0.3625-0.8125 0.8125v5.8h10.95v-5.8c0-0.45-0.3625-0.8125-0.8125-0.8125h-9.325z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/></svg>';
+  /* Reasoning's icon as Codex's slash menu draws it, before the slash menu's Reasoning row and before each row of its
+     list: a brain, 16px, in the colour of the row's words, with no lighter or fainter shade of its own
+     (codex-chrome.css .cx-pop.cx-reasoning .cx-pop-mark, .cx-slash-mark). */
+  const BRAIN_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 1.475c0.6125 0 1.2375 0.1875 1.725 0.6 0.4125 0.35 0.6875 0.8375 0.775 1.45 1.875 0.5625 2.6 2.8875 1.5 4.425 1 1.4 0.525 3.475-1.05 4.2625-0.375 1.325-1.4625 2.2-2.625 2.3-0.6125 0.0625-1.225-0.1-1.75-0.5125-0.225-0.1625-0.4125-0.3875-0.575-0.625-0.1625 0.2375-0.3625 0.4625-0.575 0.625-0.525 0.4125-1.1375 0.575-1.75 0.5125-1.1625-0.1-2.25-0.975-2.625-2.3-1.575-0.7875-2.05-2.8625-1.05-4.2625-1.1-1.5375-0.375-3.8625 1.5-4.425 0.0875-0.6125 0.3625-1.1 0.775-1.45 0.4875-0.4125 1.1125-0.6 1.725-0.6 0.6125 0.0125 1.2375 0.2125 1.725 0.6375 0.1 0.0875 0.1875 0.1875 0.275 0.3 0.0875-0.1125 0.175-0.2125 0.275-0.3 0.4875-0.425 1.1125-0.625 1.725-0.6375zM7.475 3.975c0-0.5-0.1875-0.85-0.45-1.075-0.2625-0.2375-0.65-0.375-1.0375-0.375-0.3875 0-0.7625 0.125-1.0375 0.35-0.25 0.2125-0.4375 0.55-0.4375 1.05 0 0.2875-0.2125 0.5125-0.475 0.55-1.375 0.2125-1.9875 1.9625-1.0875 3 0.2375 0.275 0.2375 0.6875 0 0.9625-0.775 0.9-0.45 2.4 0.6625 2.875 0.175 0.075 0.325 0.225 0.3875 0.4125l0.025 0.0875 0.05 0.1875c0.275 0.8875 1.0125 1.4125 1.7 1.475 0.35 0.025 0.7125-0.0625 1-0.3 0.2875-0.225 0.55-0.6125 0.7-1.225v-7.975zM8.525 11.95c0.15 0.6125 0.4125 1 0.7 1.225 0.2875 0.2375 0.65 0.325 1 0.3 0.7375-0.075 1.5125-0.6625 1.75-1.6625l0.025-0.0875c0.0625-0.1875 0.2125-0.3375 0.3875-0.4125l0.2-0.1c0.95-0.5625 1.1875-1.925 0.4625-2.775-0.2375-0.275-0.2375-0.6875 0-0.9625l0.075-0.1c0.7875-1.05 0.175-2.7-1.175-2.9-0.25-0.0375-0.4625-0.2625-0.4625-0.55 0-0.5-0.1875-0.8375-0.45-1.05-0.2625-0.225-0.6375-0.35-1.025-0.35-0.4 0-0.775 0.1375-1.0375 0.375-0.225 0.2-0.4 0.4875-0.4375 0.9l-0.0125 0.175v7.975z" fill="currentColor"/></svg>';
   /* The approval mode's button as Codex's permissions button draws its icon, which it shows only where it has no room
      for its words (codex-chrome.css): a hand for Ask for approval, Codex's own 16px one, and for every other mode the
      icon its menu row has, a gear for Custom, a named profile and a mode Codex has no icon for, each at 16px. */
@@ -804,10 +808,10 @@
     }));
   }
   /* The rows of Reasoning: the efforts of the effort option ({ value, values: [{ value, name }] }), by Codex's names, the
-     one in use checked with Codex's check for it (REASONING_TICK). */
+     one in use checked with Codex's check for it (REASONING_TICK), each led by Codex's brain (BRAIN_MARK). */
   function reasoningRows(o) {
     const values = o && Array.isArray(o.values) ? o.values.filter((v) => v && typeof v.value === 'string' && v.value) : [];
-    return values.map((v) => ({ id: v.value, label: effortName(v.value), icon: 'lightbulb', current: v.value === o.value, tick: REASONING_TICK, effort: v.value }));
+    return values.map((v) => ({ id: v.value, label: effortName(v.value), icon: 'lightbulb', mark: BRAIN_MARK, current: v.value === o.value, tick: REASONING_TICK, effort: v.value }));
   }
   /* The key over Recent models that opens it, as Codex has it: Ctrl+Cmd+M on a Mac, Alt+M elsewhere. */
   const RECENT_KEY = (mac) => (mac ? 'Ctrl+Cmd+M' : 'Alt+M');
@@ -2860,6 +2864,10 @@
       if (it.page && Object.prototype.hasOwnProperty.call(SLASH_WORDS, it.name) && d) d.textContent = SLASH_WORDS[it.name];
       if (it.page && it.name === 'plan' && d) d.textContent = planSlashWords(!!planBtn && planBtn.classList.contains('on'));
       if (it.page && it.name === 'reasoning' && d) d.textContent = effortName(effortOption().value || deps.effort() || '');
+      /* Reasoning's row is led by Codex's brain (BRAIN_MARK) in the codicon's place, in the colour the menu gives a row's
+         icon (codex-chrome.css .cx-slash-mark). */
+      const lead = it.page && it.name === 'reasoning' ? row.querySelector('.codicon') : null;
+      if (lead && row.firstElementChild === lead) { row.insertBefore(markOf(BRAIN_MARK, 'cx-slash-mark'), lead); lead.remove(); }
       if (it.page && it.name === 'model' && officialModel() && d) d.textContent = '';
       if (SUBMENUS[it.name] && it.page && (it.name !== 'model' || officialModel())) row.append(icon('chevron-right'));
       /* /approve's list of denials and /persistent's of models open over the message box from the composer's part
@@ -3245,7 +3253,7 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,

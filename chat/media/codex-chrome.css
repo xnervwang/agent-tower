@@ -1786,3 +1786,24 @@ body[data-agent="Codex"] #pinned {
 .cx-pop.cx-where-pop .cx-pop-item:focus-visible .cx-pop-mark, .cx-pop.cx-where-pop .cx-pop-item:focus-visible .cx-pop-tick {
   opacity: 1;
 }
+/* Reasoning's icon as Codex's slash menu draws it, Codex's brain (codex-chrome.js BRAIN_MARK) in a place of 16px: before
+   each row of Reasoning's list, in the colour of the row's words with no shade of its own, as Codex's menu rows draw
+   their leading icons; and before the slash menu's Reasoning row, in the colour that menu gives the icons of its other
+   rows, the lit row's own once it is lit (chat.css .menu-item .codicon). */
+.cx-pop.cx-reasoning .cx-pop-mark, #menu .menu-item.slash .cx-slash-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+.cx-pop.cx-reasoning .cx-pop-mark svg, #menu .menu-item.slash .cx-slash-mark svg {
+  display: block;
+}
+#menu .menu-item.slash .cx-slash-mark {
+  color: var(--muted);
+}
+#menu .menu-item.slash.active .cx-slash-mark {
+  color: inherit;
+}
