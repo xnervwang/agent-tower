@@ -345,12 +345,16 @@ async function run(t) {
 
     // PT4. Send on an OpenCode page.
     await pointerAway(page, c.f, until);
-    const ocTabs = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom).map((x) => x.input.uri.toString());');
+    /* The new OpenCode conversation's own page, found by its tab: an earlier step may have left another one open. */
+    const chatTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
+      .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));`);
+    const ocTabs = ((await chatTabs()) || []).map((x) => x.id);
     await call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");');
-    const oc = await until(async () => {
-      for (const fr of page.frames()) { try { if (await fr.evaluate(() => document.body.dataset.agent === 'OpenCode' && !!document.getElementById('send') && document.visibilityState === 'visible' && innerWidth > 50)) return fr; } catch (_) { /* not ready */ } }
+    const ocId = await until(async () => { const x = ((await chatTabs()) || []).find((y) => y.active && !ocTabs.includes(y.id)); return x ? x.id : null; }, 30000, 300);
+    const oc = ocId ? await until(async () => {
+      for (const fr of page.frames()) { try { if (await fr.evaluate((id) => document.body.dataset.agent === 'OpenCode' && document.body.dataset.conversation === id && !!document.getElementById('send'), ocId)) return fr; } catch (_) { /* not ready */ } }
       return null;
-    }, 30000, 300);
+    }, 30000, 300) : null;
     if (check(!!oc, 'New OpenCode Conversation opens an OpenCode page', ocTabs)) {
       const os = await tipOf(oc, '#send');
       taken(os, 'Send message', 'OpenCode: Send');
