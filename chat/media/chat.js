@@ -6441,16 +6441,6 @@
           if (href) api.postMessage({ type: 'openLink', href });
         });
         entry.head.append(entry.name, entry.summary, entry.dir, entry.from, entry.state, el('span', 'chev'), entry.exit, entry.bgBtn, entry.diffAct, entry.artifactAct, entry.copyCmd);
-        /* On a Claude Code or OpenCode page it is in the call's body instead, over its output, after what the call did,
-           as the panel's new look writes it: "Created: Open artifact ↗" (P.artifactWord). */
-        if (AGENT !== 'Codex') {
-          entry.artifactLine = el('div', 'tool-artifact-line');
-          entry.artifactLine.hidden = true;
-          entry.artifactWord = el('span', 'tool-artifact-word');
-          const tail = el('span', 'tool-artifact-tail');
-          tail.append(entry.artifactAct);
-          entry.artifactLine.append(entry.artifactWord, ': ', tail);
-        }
         /* Request after the row's state on a Claude Code page, for an MCP call's input (paintRequest). */
         if (NEW_LOOK && AGENT === 'Claude Code') {
           entry.reqFold = requestFold(entry);
@@ -6512,7 +6502,6 @@
           api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'input' });
         });
         entry.bodyBox.append(entry.todoBox, entry.diffBox, entry.reviewBox, entry.inBox, entry.outBox, entry.endLine);
-        if (entry.artifactLine) entry.outBox.before(entry.artifactLine);
         /* The words at the end of a row that open a part of the call (dataset.opens: "No problems reported" its result,
            "No findings" its input) do so in an editor, as the Claude Code panel's do, and leave the row as it is. */
         const opensPart = (e) => {
@@ -7831,6 +7820,16 @@
           const href = P.artifactLink(item);
           entry.artifactAct.hidden = !href;
           if (href) { entry.artifactAct.href = href; entry.artifactAct.title = href; }
+          /* On a Claude Code or OpenCode page it goes into the call's body once there is one, over its output, after what
+             the call did, as the panel's new look writes it: "Created: Open artifact ↗" (P.artifactWord). */
+          if (href && AGENT !== 'Codex' && !entry.artifactLine) {
+            entry.artifactLine = el('div', 'tool-artifact-line');
+            entry.artifactWord = el('span', 'tool-artifact-word');
+            const tail = el('span', 'tool-artifact-tail');
+            tail.append(entry.artifactAct);
+            entry.artifactLine.append(entry.artifactWord, ': ', tail);
+            entry.outBox.before(entry.artifactLine);
+          }
           if (entry.artifactLine) {
             entry.artifactLine.hidden = !href;
             if (href) entry.artifactWord.textContent = P.artifactWord(item);
@@ -12151,11 +12150,11 @@
       /* While Claude Code thinks without showing it, the panel adds "thinking · N tokens" after the time. */
       const thinking = AGENT === 'Claude Code' && Number.isInteger(head.thinkingTokens) ? P.thinkingWords(head.thinkingTokens) : '';
       paintWorking(lead, [P.workedWords(worked.ms), thinking].filter(Boolean).join(' · '), tail);
-      /* The line stands further under the message it follows while it says Compacting… (claude-log-gaps.css). */
-      if (statusEl.hasAttribute('data-compacting') !== !!compacting) statusEl.toggleAttribute('data-compacting', !!compacting);
       paintFocusClock(right);
       /* A retry whose reason the program names says it instead of the word and the time, with the note under it. */
       if (RN) RN.paint(statusEl, r, now);
+      /* The line stands further under the message it follows while it says Compacting… (claude-log-gaps.css). */
+      if (statusEl.hasAttribute('data-compacting') !== !!compacting) statusEl.toggleAttribute('data-compacting', !!compacting);
     }
   }
   /* What the working line last told a screen reader of a retry (media/retry-note.js speech). */
