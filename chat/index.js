@@ -645,11 +645,13 @@ function start(context, log, gate, channel, core) {
          conversation it opens again, which the session manager takes in as they came (sinceHistory). */
       conv.sinceHistory = since;
       conv.on(onAuth);
-      /* The messages it gets, for the supervisors this window carries out (src/supervisors/window-events.js). */
+      /* The messages it gets, and its background work with the Bash calls that may stop it, for the supervisors this
+         window carries out (src/supervisors/window-events.js). */
       {
         const key = require('../src/supervisors/keys').keyOf(require('../src/agent-host/module-api').sourceIdOf(inner.engine || 'opencode'), id);
         const windowEvents = require('../src/supervisors/window-events');
-        if (key) conv.on((ev) => { if (ev && ev.type === 'userMessage') windowEvents.emit({ key, ev }); });
+        const wanted = (ev) => !!ev && (ev.type === 'userMessage' || ev.type === 'background' || (ev.type === 'toolCall' && ev.name === 'Bash'));
+        if (key) conv.on((ev) => { if (wanted(ev)) windowEvents.emit({ key, ev }); });
       }
       replies.track(id, conv, events);
       retitles.track(id, conv, events);

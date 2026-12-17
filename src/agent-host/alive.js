@@ -17,9 +17,10 @@
  *                                the host began to hold it
  *     engineOf(sessionId)        the engine of the conversation the host has open under that id, or ''
  *     list()                     [{ sourceId, sessionId, engine, state, attached, title, cwd, lastActiveAt, lastReplyAt?,
- *                                quietAt?, waitingFor? }], `state` 'working', 'waiting', 'background' or 'stopped',
- *                                `attached` the number of windows that show it and `quietAt` when its latest turn ended,
- *                                when that turn answered with quiet replies only (state.js); not one made for a page
+ *                                quietAt?, waitingFor?, endedWork? }], `state` 'working', 'waiting', 'background' or
+ *                                'stopped', `attached` the number of windows that show it, `quietAt` when its latest turn
+ *                                ended, when that turn answered with quiet replies only, and `endedWork` the background
+ *                                work it started that ended without finishing (state.js); not one made for a page
  *                                that waits for its first message (state.js `standby`), which is no conversation yet,
  *                                though has() and engineOf() still name it
  *   The file is read again at most every `everyMs`.
@@ -30,6 +31,7 @@
  * No editor API here.
  */
 const sourceIds = require('../source-ids');
+const { mergeEnded } = require('../supervisors/turn-ends');
 
 const EVERY_MS = 2000;
 /* What state.json says a conversation does (state.js); anything else reads as stopped. */
@@ -59,6 +61,8 @@ function createAlive({ instancesDir, readStates = require('./state').readStates,
         if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
         if (Number(c.quietAt) > 0) r.quietAt = Number(c.quietAt);
         if (r.state === 'waiting' && c.waitingFor && typeof c.waitingFor === 'object') r.waitingFor = c.waitingFor;
+        const ended = mergeEnded(c.endedWork);
+        if (ended.length) r.endedWork = ended;
         if (c.standby === true) r.standby = true;
         return r;
       });

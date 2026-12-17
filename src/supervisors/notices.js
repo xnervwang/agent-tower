@@ -26,8 +26,8 @@
  *              once the notice is sent
  *   closed     once it has stopped, the top-level rows of its plan it closed in turns that neither a supervisor nor the
  *              user started (closedOf): its lead only, each row once
- *   ended      a claude --bg session or claude -p worker it started ended without finishing, as its row's `work` says:
- *              its lead only, each once
+ *   ended      a claude --bg session or claude -p worker it started ended without finishing, as its row's `work` and
+ *              `endedWork` say: its lead only, each once, whichever place heard of it first
  *   unwatched  idle for UNWATCHED_IDLE_MS with a plan row waiting on something outside it (a build, someone, other) and
  *              nothing of its own to wake it: no background work and no `alarm`. Only for a conversation no chat page
  *              shows (`here`, `shown`), whose page checks it itself (chat/src/host/unwatched.js), and whose engine reports
@@ -57,8 +57,9 @@
  *                      shows the conversation; `work`, optional, the background jobs it started as its engine reports
  *                      them, [{ key, running, why }], `why` saying how one that is no longer running ended without
  *                      finishing ("claude --bg session "<title>" stopped before it finished"), '' when it finished;
- *                      `endedWork`, optional, more of those that ended without finishing, as the place heard of them
- *                      (src/supervisors/turn-ends.js)
+ *                      `endedWork`, optional, more of those that ended without finishing, as the places that run the
+ *                      conversation heard of them (src/supervisors/turn-ends.js): the conversation host, from its events
+ *                      or its state file, and the windows, from their chat pages' events or their attention files
  *   latestOf(key, before) optional, as typed.js createLastTyped gives it: the latest message before a time, and why it
  *                      does not count as typed by the user
  *   actsFor(key)       whether this place sends supervisor `key`'s notices
