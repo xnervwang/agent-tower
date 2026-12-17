@@ -349,7 +349,7 @@ test("the panel answers Run in background with each call's outcome, Focus view's
 test('the command menu lists Claude in Chrome under Settings while the page has /chrome, as the panel lists it', () => {
   const how = { agentName: 'Claude Code' };
   const chrome = { name: 'chrome', description: 'Open Claude in Chrome settings', icon: 'globe', over: true };
-  const page = [{ name: 'extension-settings', description: "Open Agent Tower's settings" }, { name: 'focus', label: 'Focus view', toggle: false, description: 'Show only your messages' }, chrome];
+  const page = [{ name: 'extension-settings', description: 'Open extension settings' }, { name: 'focus', label: 'Focus view', toggle: false, description: 'Show only your messages' }, chrome];
   const agent = [{ name: 'chrome', description: 'Claude in Chrome (Beta) settings' }, { name: 'compact', description: 'Clear conversation history but keep a summary in context' }];
   const shown = (q, p = page) => C.slashItems(agent, p, q, how).map((c) => `${c.section}:${c.action ? c.label : `/${c.name}`}`);
   assert.deepEqual(shown('').filter((x) => x.startsWith('Settings:')), ['Settings:Extension settings', 'Settings:Focus view', 'Settings:Claude in Chrome']);

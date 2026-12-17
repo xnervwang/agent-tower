@@ -46,12 +46,13 @@ test('in plan mode the stop button is filled in the plan mode colour: the button
   assert.match(chat, /function paintModePill\(\) \{\n {4}if \(!ownModeMenu\(\)\) return;\n[^]*?document\.body\.dataset\.clMode = value;/);
 });
 
-test('plan mode\'s pill has its own drawn icon, the panel\'s page with three lines', () => {
+test('plan mode\'s pill has its own drawn icon, the panel\'s new look\'s page rolled up at its foot with two lines on it', () => {
   assert.match(chat, /plan: 'plan', auto: 'auto',/);
   assert.doesNotMatch(chat, /plan: 'file-text'/);
-  const m = /\n {4}plan: \[('[^']+'(?:, )?)+\],\n/.exec(chat);
+  const m = /\n {4}plan: Object\.freeze\(\{ view: '2 2 16 16', line: 1\.25, d: \[('[^']+'(?:,\s*)?)+\] \}\),\n/.exec(chat);
   assert.ok(m, 'no drawn plan icon');
-  assert.match(m[0], /'M4\.4 2\.2h7\.2a1 1 0 0 1 1 1v9\.6a1 1 0 0 1-1 1H4\.4a1 1 0 0 1-1-1V3\.2a1 1 0 0 1 1-1z'/, 'the panel\'s page, its lines in it');
+  assert.match(m[0], /'M14\.375 12\.62L14\.375 5\.22C/, 'the panel\'s page');
+  assert.match(m[0], /'M7\.5 6\.88L10\.5 6\.88M7\.5 9\.38L8\.813 9\.38'/, 'its lines on it');
 });
 
 test('a plan row\'s title wraps whole, and is underlined in a high contrast theme', () => {

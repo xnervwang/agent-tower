@@ -46,7 +46,7 @@ test('the page keeps whether a message was sent, notes it as one is sent, and as
 });
 
 test('the / button and the model pill say what the panel says', () => {
-  assert.match(PANEL, /id="slashBtn" class="tool-btn slash" type="button" title="Show command menu \(\/\)"/);
+  assert.match(PANEL, /id="slashBtn" class="tool-btn slash" type="button" title="\$\{engine === 'claude' \? 'Show command menu \(\/\)' : 'Commands \(\/\)'\}"/);
   assert.equal(C.modelPillTip('Opus 5.5', true), 'Switch model or effort (Opus 5.5)');
   assert.equal(C.modelPillTip('Opus 5.5', false), 'Switch model or effort');
   assert.equal(C.modelPillTip('', true), 'Switch model or effort');

@@ -179,9 +179,9 @@ test('with nothing to send, a Codex page\'s send button is the other pages\' in 
 
 test('a Codex page\'s / button has the Claude Code panel\'s hover, the other pages\' keep theirs', () => {
   assert.equal(CH.SLASH_HOVER, 'Show command menu (/)');
-  /* The toolbar's markup stays every page's (codex-shared-chrome.test.js), with the panel's hover on every page
-     (b440); the Codex page's script gives it too. */
-  assert.match(PANEL, /<button id="slashBtn" class="tool-btn slash" type="button" title="Show command menu \(\/\)" hidden>/);
+  /* The toolbar's markup stays every page's (codex-shared-chrome.test.js), the panel's hover on a Claude Code page alone;
+     the Codex page's script gives it the hover. */
+  assert.match(PANEL, /<button id="slashBtn" class="tool-btn slash" type="button" title="\$\{engine === 'claude' \? 'Show command menu \(\/\)' : 'Commands \(\/\)'\}" hidden>/);
   assert.match(CHROME_JS, /if \(\$\('slashBtn'\)\) \$\('slashBtn'\)\.title = SLASH_HOVER;/);
 });
 

@@ -85,7 +85,7 @@ body.vscode-light .cl-mode-line, body.vscode-high-contrast-light .cl-mode-line {
   font-weight: 500;
   line-height: 1.45;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: default;
 }
 .cl-mode-line-more:hover {
   background: var(--at-fill-hover, var(--vscode-list-hoverBackground));

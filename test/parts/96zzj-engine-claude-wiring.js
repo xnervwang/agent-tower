@@ -225,8 +225,10 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       let answer = { feedbackId: 'cc-1', bundlePath: zip, notice: `Saved your report to ${zip}. Nothing was sent.` };
       const conv = { feedback: () => field, submitFeedback: async (t) => { submitted.push(t); return answer; }, feedbackFolder: async (f) => (f === zip ? { folder: bundles, file: f } : { error: `The report is on the machine that runs Claude Code, at ${f}; this window can only show ${bundles}.` }) };
       const h = host({ conv, pick: 'Show folder' });
-      eq(h.x.pageCommands().find((c) => c.name === 'feedback'), { name: 'feedback', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, aliases: ['bug'], args: true },
-        '/feedback, also /bug, is offered while the program takes reports, and takes the words typed after it');
+      eq(h.x.pageCommands().filter((c) => c.name === 'feedback' || c.name === 'bug'), [
+        { name: 'feedback', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, args: true },
+        { name: 'bug', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, args: true, filterOnly: true }],
+      '/feedback, and /bug a row of its own, are offered while the program takes reports, and take the words typed after them');
       eq([host({ conv: { ...conv, feedback: () => ({ ...field, offered: false }) } }).x.runs('feedback'), host({ conv: { ...conv, feedback: () => null } }).x.runs('bug'),
         host({ conv: { ...conv, feedback: () => ({ ...field, offered: false, turnedOff: true, productDisabled: true }) } }).x.runs('feedback'),
         host({ conv: { feedback: () => field } }).x.runs('feedback')], [true, true, false, false],

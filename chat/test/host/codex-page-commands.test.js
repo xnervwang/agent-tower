@@ -30,7 +30,7 @@ test('an open Codex conversation lists /rename in the Claude Code panel\'s words
   assert.match(LIST, /if \(!child && canRenameHere\(entry\.id\)\) list\.push\(\{ name: 'rename', description: codex \? 'Rename the current conversation' : 'Rename this conversation', icon: 'edit' \}\);/);
   assert.doesNotMatch(LIST, /standsByHere/, 'not the sidebar\'s one that waits for its first message alone');
   assert.match(LIST, /if \(!codex && archiving\.canArchive\(core\)\) list\.push\(\{ name: 'archive'/);
-  assert.match(LIST, /\n\s*list\.push\(\{ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' \}\);/);
+  assert.match(LIST, /\n\s*list\.push\(\{ name: 'extension-settings', description: engine === 'codex' \? "Open Agent Tower's settings" : 'Open extension settings', icon: 'gear' \}\);/);
   assert.equal((LIST.match(/name: 'rename'|name: 'archive'|name: 'extension-settings'/g) || []).length, 3, 'each listed once');
 });
 

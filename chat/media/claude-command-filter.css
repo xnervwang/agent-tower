@@ -101,3 +101,50 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #tools #slashBtn[aria-expand
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
+
+/* The Slash commands dialog's rows (claude-slash-dialog.js) as the panel's: where the list is 40em wide or more, each
+   command's name in a column 12.5em wide with its line and source beside it, the name and its line on one baseline;
+   narrower, the name on a line of its own and its line under it across the row. */
+body:not([data-agent="Codex"]) .cl-slash-box > .cl-dialog-content {
+  container-type: inline-size;
+}
+body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: baseline;
+}
+body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words .cl-skill-name {
+  grid-row: auto;
+}
+@container (width >= 40em) {
+  body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words {
+    grid-template-columns: minmax(0, 12.5em) minmax(0, 1fr);
+  }
+  body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words .cl-skill-name {
+    grid-row: 1 / span 2;
+  }
+}
+
+/* The Slash commands dialog's filter as the panel's: a 16px magnifier in the dialog's quiet ink 8px in from the field's
+   left, the words 29px in. */
+body:not([data-agent="Codex"]) .cl-slash-box > .cl-search-field {
+  position: relative;
+  flex-shrink: 0;
+  margin-bottom: 10px;
+}
+body:not([data-agent="Codex"]) .cl-slash-box > .cl-search-field > .cl-search {
+  margin-bottom: 0;
+  padding-left: 29px;
+}
+body:not([data-agent="Codex"]) .cl-slash-box > .cl-search-field::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  background-color: var(--cc-dialog-quiet, var(--vscode-descriptionForeground));
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.361 10.36L13.375 13.38M11.689 7.16C11.689 9.66 9.66 11.69 7.157 11.69C4.654 11.69 2.625 9.66 2.625 7.16C2.625 4.65 4.654 2.62 7.157 2.62C9.66 2.62 11.689 4.65 11.689 7.16Z' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.361 10.36L13.375 13.38M11.689 7.16C11.689 9.66 9.66 11.69 7.157 11.69C4.654 11.69 2.625 9.66 2.625 7.16C2.625 4.65 4.654 2.62 7.157 2.62C9.66 2.62 11.689 4.65 11.689 7.16Z' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  pointer-events: none;
+}

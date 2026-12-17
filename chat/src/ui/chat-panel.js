@@ -1171,7 +1171,7 @@ ${pageHead}<div id="worktreeBar" role="status" hidden></div>
       <div id="tools">
         <button id="attach" class="tool-btn" type="button" title="Add images" hidden>${icon('add')}</button>
         <input id="attachFile" type="file" accept="image/*" multiple hidden>
-        <button id="slashBtn" class="tool-btn slash" type="button" title="Show command menu (/)" hidden><span>/</span></button>
+        <button id="slashBtn" class="tool-btn slash" type="button" title="${engine === 'claude' ? 'Show command menu (/)' : 'Commands (/)'}" hidden><span>/</span></button>
         ${ring}
         <details id="background" class="pill" hidden><summary></summary><div class="bg-list"></div></details>
         ${modelPill}

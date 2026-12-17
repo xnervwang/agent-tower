@@ -31,7 +31,7 @@ const AGENT = [{ name: 'compact', description: 'Clear conversation history but k
 const PAGE = [{ name: 'new', description: 'Start a new Claude Code conversation' }, { name: 'history', description: 'Open another conversation of this folder' },
   { name: 'fork', description: 'Continue this session in a copy of it' }, { name: 'archive', description: 'Archive this conversation' },
   { name: 'hooks', description: 'View and edit hooks', over: true }, { name: 'status', description: 'Show version, account, model', over: true },
-  { name: 'extension-settings', description: "Open Agent Tower's settings" }, { name: 'docs', description: "Open Agent Tower's help" },
+  { name: 'extension-settings', description: 'Open extension settings' }, { name: 'docs', description: "Open Agent Tower's help" },
   { name: 'export', description: 'Save this conversation as Markdown', over: true }, { name: 'model', description: 'Choose the model', section: 'Model', trail: 'Opus 5.5' },
   { name: 'thinking', label: 'Thinking', toggle: true, section: 'Model', description: 'Think before replying' },
   { name: 'attach', description: 'Attach files or images' }, { name: 'focus', label: 'Focus view', toggle: false, description: 'Show only your messages' }];
@@ -452,7 +452,8 @@ test("/feedback and /bug are listed while reports are turned off too, and say so
   const OFF = "Feedback is turned off by your organization's policy or this environment's settings.";
   const off = extras({ feedback: () => ({ offered: false, turnedOff: true, offNotice: OFF, savesLocally: true }), submitFeedback: async () => ({}) });
   assert.deepEqual(off.x.pageCommands().find((c) => c.name === 'feedback'),
-    { name: 'feedback', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, aliases: ['bug'], args: true });
+    { name: 'feedback', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, args: true });
+  assert.equal(off.x.pageCommands().filter((c) => c.name === 'bug').length, 1, '/bug a row of its own');
   assert.equal(off.x.runs('bug'), true);
   assert.equal(off.x.run('bug', 'the diff is empty'), true);
   await new Promise((r) => setTimeout(r, 10));

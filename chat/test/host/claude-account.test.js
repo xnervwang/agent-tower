@@ -229,7 +229,9 @@ test('/feedback and /bug are offered while Claude Code lists Report a problem, a
   const box = { offered: true, savesLocally: true, title: 'Feedback', button: 'Save report' };
   const t = extras({ conv: { feedback: () => box, submitFeedback: async () => ({}) } });
   assert.deepEqual(t.x.pageCommands().find((c) => c.name === 'feedback'),
-    { name: 'feedback', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, aliases: ['bug'], args: true });
+    { name: 'feedback', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, args: true });
+  assert.deepEqual(t.x.pageCommands().find((c) => c.name === 'bug'),
+    { name: 'bug', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, args: true, filterOnly: true }, 'a row of its own');
   assert.equal(t.x.runs('bug'), true);
   t.x.run('bug', '  the diff is empty ');
   assert.deepEqual(t.of('claudeOpenDialog').pop(), { type: 'claudeOpenDialog', kind: 'feedback', report: 'the diff is empty', feedback: box });

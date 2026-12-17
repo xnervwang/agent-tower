@@ -5440,6 +5440,10 @@ async function main() {
        show and its Copy under the pointer, as the Claude Code panel's new look draws them, in a dark, a light and both
        high contrast themes, on the stand-in claude program (lib/claude-reply-text.js). */
     if (!real && step('claude-reply-text')) await require('./lib/claude-reply-text').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The words and marks of a Claude Code conversation's menus as the Claude Code panel's: the program's /clear and
+       its other names, a command's shorter words, the terminal's prompt, the lit row's words, and the Effort row's
+       tooltips with the slider's drawn by the page (lib/claude-menu-words.js). */
+    if (!real && step('claude-menu-words')) await require('./lib/claude-menu-words').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

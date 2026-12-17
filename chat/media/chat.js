@@ -12820,14 +12820,16 @@
     /* A click on the label moves to the next level, as the Claude Code panel's effort row does. */
     const label = el('button', 'model-effort-label');
     label.type = 'button';
-    label.title = 'Click for the next effort level';
+    /* On a Claude Code page the whole row says what effort is, as the panel's Effort row does; the label has no words
+       of its own there. */
+    if (AGENT !== 'Claude Code') label.title = 'Click for the next effort level';
     /* No stop of Tab beside the slider, as the panel's Effort row, a row of the menu and no button, is none. */
     if (ES) label.tabIndex = -1;
     label.append('Effort ', el('span', 'model-effort-now', `(${e.name})`));
     /* Where the levels are a slider (a Claude Code or OpenCode page), a row of the list to the keys and a screen reader,
        as the panel's Effort row is (modelRows). */
     if (ES) label.setAttribute('role', 'option');
-    effortBox.title = e.fixed || '';
+    effortBox.title = e.fixed || (AGENT === 'Claude Code' ? 'Set how hard the model tries' : '');
     /* A slider that had the focus has it again once drawn with the level its keys took. */
     const was = document.activeElement;
     const keep = !!(ES && was && effortBox.contains(was) && was.getAttribute && was.getAttribute('role') === 'slider');
@@ -13323,19 +13325,17 @@
    */
   const MODE_ICONS = Object.freeze({ default: 'hand', build: 'hand', acceptEdits: 'code', 'build:auto': 'code', plan: 'plan', auto: 'auto',
     bypassPermissions: 'shield-off', 'build:bypass': 'shield-off', dontAsk: 'circle-slash' });
-  /* The icons the codicons have nothing close to: a raised hand, an A in a ring, and plan mode's page with a bar down its
-     left side, as the Claude Code panel marks plan mode. */
-  /* The icons the codicons have nothing close to: a raised hand, an A in a ring, and Plan's page with lines across it in
-     place of the codicons' page with a folded corner. Manual's raised hand and Accept edits' </> are the panel's own Hand
-     and Code (ThirdPartyNotices.txt), each in its own box (`view`) and in lines of 1.25px on a 16px icon (`line`, in
-     that box's units), as the panel's new look draws them. */
+  /* The icons the codicons have nothing close to: a raised hand, an A in a ring, and Plan's page rolled up at its foot.
+     Manual's raised hand, Accept edits' </> and Plan's scroll are the panel's own Hand, Code and Scroll
+     (ThirdPartyNotices.txt), each in its own box (`view`) and in lines of 1.25px on a 16px icon (`line`, in that box's
+     units), as the panel's new look draws them. */
   const DRAWN_ICONS = Object.freeze({
-    plan: ['M4.4 2.2h7.2a1 1 0 0 1 1 1v9.6a1 1 0 0 1-1 1H4.4a1 1 0 0 1-1-1V3.2a1 1 0 0 1 1-1z', 'M5.9 5.4h4.2', 'M5.9 8h4.2', 'M5.9 10.6h2.6'],
     hand: Object.freeze({ view: '2 2 16 16', line: 1.25, d: ['M16.375 10.35L16.375 7.406C16.375 6.75 15.843 6.218 15.188 6.218C14.532 6.218 14 6.75 14 7.406L14 10.5L14 5.677C14 5.021 13.468 4.489 12.813 4.489C12.157 4.489 11.625 5.021 11.625 5.677L11.625 9.75L11.625 4.813C11.625 4.157 11.093 3.625 10.438 3.625C9.782 3.625 9.25 4.157 9.25 4.813L9.25 9.75L9.25 5.677C9.25 5.021 8.718 4.489 8.063 4.489C7.407 4.489 6.875 5.021 6.875 5.677L6.875 10.7C5.65 8.8 3.29 8.98 3.66 10.28C4.8 14.6 7.3 17.375 10.625 17.375C13.9 17.375 16.375 14.6 16.375 11.2L16.375 8.33'] }),
     code: Object.freeze({ view: '1 1 18 18', line: 1.25 * 18 / 16, d: ['M6.5 6.5L3 10L6.5 13.5M13.5 6.5L17 10L13.5 13.5M9 16.375L11 3.625'] }),
     /* The Claude Code panel's new look's own: a ring of 6.375 and an A in it. */
     auto: ['M8 1.625a6.375 6.375 0 1 1 0 12.75A6.375 6.375 0 0 1 8 1.625z', 'M5.5 10.625L8 4.875L10.5 10.625M6.375 8.875L9.625 8.875'],
-    plan: ['M4 2.2h8a.8.8 0 0 1 .8.8v10a.8.8 0 0 1-.8.8H4a.8.8 0 0 1-.8-.8V3a.8.8 0 0 1 .8-.8z', 'M5.6 2.2v11.6', 'M7.6 5.6h3.2', 'M7.6 8h3.2', 'M7.6 10.4h2'],
+    plan: Object.freeze({ view: '2 2 16 16', line: 1.25, d: ['M14.375 12.62L14.375 5.22C14.375 4.66 14.375 4.38 14.266 4.17C14.17 3.98 14.017 3.83 13.829 3.73C13.615 3.62 13.335 3.62 12.775 3.62L6.225 3.62C5.665 3.62 5.385 3.62 5.171 3.73C4.983 3.83 4.83 3.98 4.734 4.17C4.625 4.38 4.625 4.66 4.625 5.23L4.625 13.18C4.625 14.3 4.625 14.86 4.843 15.28C5.035 15.66 5.341 15.97 5.717 16.16C6.145 16.38 6.705 16.38 7.825 16.38L14.125 16.38C14.824 16.38 15.173 16.38 15.449 16.26C15.817 16.11 16.109 15.82 16.261 15.45C16.375 15.17 16.375 14.82 16.375 14.12C16.375 13.66 16.375 13.43 16.299 13.24C16.197 13 16 12.8 15.758 12.7C15.574 12.62 15.341 12.62 14.875 12.62L9.312 12.62C8.795 12.62 8.375 13.04 8.375 13.56L8.375 14.88C8.375 15.7 7.703 16.38 6.875 16.38',
+      'M7.5 6.88L10.5 6.88M7.5 9.38L8.813 9.38'] }),
     /* Bypass permissions: the Claude Code panel's ShieldSlash, a shield struck through (ThirdPartyNotices.txt). */
     'shield-off': ['M5.9 3.05c.75-.25 1.45-.6 2.1-1.05 1.4 1 3 1.5 5 1.6v4.1c0 .9-.18 1.72-.52 2.47M10.95 12.2C10.13 12.95 9.13 13.56 8 14c-3-1.1-5-3.3-5-6.3V4.3M2.25 2.25l11.5 11.5'],
   });
@@ -14276,6 +14276,18 @@
   function sectionWords(section) {
     return section === 'Slash Commands' ? 'Slash commands' : section;
   }
+  /* A terminal's prompt, > and a line, drawn 16px as the panel's new look draws its icons: round 1.25px strokes in the
+     row's ink. */
+  function promptIcon() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'menu-prompt-icon');
+    svg.setAttribute('viewBox', '2 2 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', 'M4.625 5.625L9 10L4.625 14.375M10.625 14.375H15.375');
+    svg.append(path);
+    return svg;
+  }
   function panelRow(it, i) {
     const out = [];
     const prev = menu.items[i - 1];
@@ -14302,11 +14314,19 @@
       name.append(el('span', 'menu-effort-now', `(${e.name})`));
       row.classList.add('menu-effort');
       row.append(name, effortSteps(e, takeEffort));
+    } else if (it.action === 'slash_command_terminal' && !it.note && !it.trail) {
+      /* Open Claude in Terminal ends with a terminal's prompt at the right, as the panel's row does. */
+      row.append(matchName('', it.label, q), promptIcon());
     } else if (it.action) {
       /* An action's words beside its name show whole or not at all, as the panel's hints do (claude-menu-look.css). */
       if (!it.trail && it.note) row.dataset.noted = 'hint';
       row.append(matchName('', it.label, q), it.trail ? el('span', 'menu-trail', it.trail) : matchDesc(it.label, it.note || '', q));
-    } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.menuDescription || it.description, q));
+    } else {
+      /* The other name typed, after the command's own, as the panel writes "/clear (reset)" (C.slashItems aliasTyped). */
+      const name = matchName('/', it.name, q);
+      if (it.aliasTyped) name.append(` (${it.aliasTyped})`);
+      row.append(name, matchDesc(it.name, it.menuDescription || it.description, q));
+    }
     row.title = it.description || it.menuDescription || '';
     out.push(row);
     return out;
@@ -14832,7 +14852,11 @@
   function paintMarks() {
     const text = input.value;
     const marked = CX ? [...picked, ...CX.marks()] : picked;
-    const ranges = marked.length ? C.mentionRanges(text, marked) : [];
+    const mentions = marked.length ? C.mentionRanges(text, marked) : [];
+    /* A Claude Code or OpenCode page marks the slash command the text starts with too, as the Claude Code panel's box
+       marks a command it took. */
+    const command = AGENT !== 'Codex' ? C.commandRange(text, [...commands, ...hostCommands].map((c) => c && c.name)) : null;
+    const ranges = command ? [command, ...mentions.filter((r) => r.start >= command.end)] : mentions;
     const key = ranges.length ? `${text}\n${ranges.map((r) => `${r.start}-${r.end}`).join(',')}` : '';
     if (key !== marksKey) {
       marksKey = key;
@@ -14842,7 +14866,7 @@
         let at = 0;
         for (const r of ranges) {
           if (r.start > at) parts.push(document.createTextNode(text.slice(at, r.start)));
-          parts.push(el('span', 'mention', text.slice(r.start, r.end)));
+          parts.push(el('span', r === command ? 'mention command-mark' : 'mention', text.slice(r.start, r.end)));
           at = r.end;
         }
         parts.push(document.createTextNode(`${text.slice(at)}\n`));

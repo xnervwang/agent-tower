@@ -17,7 +17,7 @@
  *             switch's words whole or not shown, never cut
  *   "/co"     the lit command's words shown whole, on lines under its name when they do not fit beside it
  *   ArrowDown the lit row on the menu's light fill inside a 1px ring of the focus colour, its name in the menu's ink
- *             and its words in the quiet ink (outside a high contrast theme)
+ *             and its words in the quiet ink mixed toward the strong ink (outside a high contrast theme)
  *   "@zzzq"   the list of files with corners of 8px and the menu shadow, saying No files found
  *
  * The theme and the channel setting are put back as they were.
@@ -81,7 +81,8 @@ function readLook() {
           under: d.getBoundingClientRect().top >= n.getBoundingClientRect().bottom - 0.5 }; })() } : null,
     empty: empty ? empty.textContent : null,
     expect: { shadow: probe('boxShadow', 'var(--cc-menu-shadow)'), ink: resolve('var(--cc-menu-ink)'), quiet: resolve('var(--cc-menu-quiet)'),
-      fill: rgba(probe('backgroundColor', 'var(--at-fill)')), accent: resolve('var(--at-accent)'), fg: resolve('var(--vscode-foreground)') },
+      fill: rgba(probe('backgroundColor', 'var(--at-fill)')), accent: resolve('var(--at-accent)'), fg: resolve('var(--vscode-foreground)'),
+      litQuiet: resolve('color-mix(in oklab, var(--cc-quiet) 80%, var(--cc-menu-strong))') },
   };
 }
 
@@ -142,11 +143,11 @@ async function run(t) {
         const l = lit.lit;
         check(l.bg === lit.expect.fill && SP.isEdge(l.outline[0], 1, PX) && l.outline[1] === 'solid' && l.outline[2] === lit.expect.accent && near(l.offset, -1),
           `(${name}) the lit row is on the menu's light fill inside a 1px ring of the focus colour`, { lit: l, expect: lit.expect });
-        check(l.nameColor === lit.expect.ink && (l.descColor === null || l.descColor === lit.expect.quiet),
-          `(${name}) the lit row's name stays in the menu's ink and its words in the quiet ink`, { lit: l, expect: lit.expect });
+        check(l.nameColor === lit.expect.ink && (l.descColor === null || l.descColor === lit.expect.litQuiet),
+          `(${name}) the lit row's name stays in the menu's ink and its words a little stronger than the quiet ink, as the panel lights them`, { lit: l, expect: lit.expect });
       }
       await pictures[name]({ features: ['claude-menu-look'], part: EDITOR,
-        expect: `The command menu open over the message box in ${idOf} with rounded corners of 8px${contrast ? ' and no shadow' : ' and a soft shadow round it, darker under it'}. Each row's name in the menu's text colour and the words beside it in a quieter colour, all of them starting in one column a little right of the names; long names wrap rather than end in an ellipsis. One row lit${contrast ? ' with the theme\'s ring' : ' on a light fill inside a thin ring of the focus colour, its words no brighter than the others\''}. No row filled with the list's selection colour.` });
+        expect: `The command menu open over the message box in ${idOf} with rounded corners of 8px${contrast ? ' and no shadow' : ' and a soft shadow round it, darker under it'}. Each row's name in the menu's text colour and the words beside it in a quieter colour, all of them starting in one column a little right of the names; long names wrap rather than end in an ellipsis. One row lit${contrast ? ' with the theme\'s ring' : ' on a light fill inside a thin ring of the focus colour, its words a little stronger than the others\''}. No row filled with the list's selection colour.` });
 
       // ML2b. Words typed: the lit command's words shown whole, under its name when they do not fit beside it.
       /* The keys move the light down to the first command with words beside it: an action's words keep their own rule. */

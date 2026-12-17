@@ -42,8 +42,6 @@
   /* The headings of the two parts of the list when /skills opened the dialog. */
   const SKILLS_HEADING = 'Skills';
   const OTHERS_HEADING = 'Other commands';
-  /* The grid of a row's words: the name's column, then the description's and the source's. */
-  const NAME_COLUMN = 'minmax(0, 11em) minmax(0, 1fr)';
   /* This dialog's seqs start far above those of the page's other dialogs (claude-extras.js), so that neither takes the
      other's answers. */
   const SEQ_FROM = 1000000000;
@@ -204,7 +202,11 @@
       /* A state menu floats by its button: it closes when the list scrolls, or on a click anywhere else. */
       content.addEventListener('scroll', () => { if (d && d.menu) { d.menu = ''; paint(); } });
       box.addEventListener('click', (e) => { if (d && d.menu && !(e.target.closest && e.target.closest('.cl-skill-pick'))) { d.menu = ''; paint(); } });
-      box.append(head, filter, content);
+      /* The filter in a field of its own, which draws a magnifier at its left as the panel's does
+         (claude-command-filter.css). */
+      const field = el('div', 'cl-search-field');
+      field.append(filter);
+      box.append(head, field, content);
       cover.append(box);
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) close(); });
       document.addEventListener('keydown', onKey, true);
@@ -257,8 +259,9 @@
       const v = s ? skillView(s) : null;
       const name = r.kind === 'command' ? `/${r.command.name}` : r.name;
       const words = r.kind === 'command' ? button('cl-skill-words cl-option', null, () => { const c = r.command; close(); pick(c); }) : el('div', 'cl-skill-words');
-      /* The names in a column of one width, so that the descriptions line up whether or not a row has a state. */
-      words.style.gridTemplateColumns = NAME_COLUMN;
+      /* The names in a column of one width where the list is wide, so that the descriptions line up whether or not a
+         row has a state; the description under the name where it is narrow (claude-command-filter.css). A command's
+         shorter words for the menu where the program gives them (menuDescription), as the panel's (wordsOf). */
       words.append(el('span', 'cl-skill-name', name), el('span', 'cl-skill-desc', r.kind === 'command' ? wordsOf(r.command) : text(s.description)));
       if (v) words.append(el('span', 'cl-skill-source', v.source));
       if (r.kind === 'command' && r.command.description) words.title = r.command.description;

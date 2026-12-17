@@ -229,7 +229,10 @@ test("in the sidebar a Codex page still draws Codex's own header", () => withPag
 /* ---- the toolbar ---- */
 
 test("a Codex page's toolbar has the other pages' buttons in their order: +, /, the ring and the model, then ℹ and ♪, the mode and send", () => {
-  const tools = (engine) => /<div id="tools">([\s\S]*?)\n {6}<\/div>\n {4}<\/form>/.exec(htmlOf(engine))[1];
+  /* The "/" button's tooltip is each agent's own (Show command menu (/) on a Claude Code page, as its panel's). */
+  const slashTip = (engine) => /<button id="slashBtn"[^>]* title="([^"]*)"/.exec(htmlOf(engine))[1];
+  assert.deepEqual(['claude', 'codex', 'opencode'].map(slashTip), ['Show command menu (/)', 'Commands (/)', 'Commands (/)']);
+  const tools = (engine) => /<div id="tools">([\s\S]*?)\n {6}<\/div>\n {4}<\/form>/.exec(htmlOf(engine))[1].replace(/(<button id="slashBtn"[^>]* title=")[^"]*"/, '$1"');
   assert.equal(tools('codex'), tools('claude'));
   assert.equal(tools('codex'), tools('opencode'));
   const t = tools('codex');

@@ -72,3 +72,9 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #tools .model-pill #model[ar
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
+
+/* A model's line under its name breaks anywhere it must, as the panel's does, so that a long id splits where the room
+   ends rather than at its last hyphen. */
+body:not([data-agent="Codex"]) #modelMenu .menu-item.model-row.described .menu-desc {
+  overflow-wrap: anywhere;
+}
