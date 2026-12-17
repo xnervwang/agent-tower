@@ -1189,4 +1189,7 @@
 ,{ "id": "claude-box-light-focus", "what": "A Claude Code page's message box as the Claude Code panel's new look draws its own: in Light Modern its ground is white 40% into the editor's ground in the side bar too, and the line docked on top of it works its edge at rest in plan mode out from the same ground; a button in the box focused from the keyboard takes the box's edge and the line's back to their edge at rest, in Dark Modern and Light Modern",
   "steps": ["claude-trust-line-mode"], "looks": ["claude-trust-line-mode-05-light-button-focus"], "settings": ["agentTower.chat.claude.channels", "agentTower.chat.engine"],
   "commands": ["agentTower.chat.openSidebar"], "views": [] }
+,{ "id": "claude-reply-tail", "what": "A Claude Code reply's Copy and Bookmark, time line and image as the Claude Code panel's new look draws them with Claude Code Plus's time line, in a dark and a light theme: Copy and Bookmark 24x24 with a 16px icon, the first 5px left of the words and the second right after it with no gap, in the quiet ink, the row 22px high; Copy's icon two squares; the time line at the start of the words' line with the log 600 and 500 pixels wide, the word after it; a reply starting with a heading has its time in the strong ink with the heading's -0.18px spacing; an image in a reply has a 4px corner.",
+  "steps": ["claude-reply-tail"], "looks": ["claude-reply-tail-01-dark", "claude-reply-tail-02-light"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
