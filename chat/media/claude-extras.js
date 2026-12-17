@@ -169,8 +169,10 @@
       title: str(s.title), rows: s.rows.filter((r) => r && r.label).map((r) => ({ label: STATUS_LABELS[r.label] || str(r.label), value: str(r.value) })),
     }));
     const mcp = (Array.isArray(d.mcpServers) ? d.mcpServers : []).filter((m) => m && m.name);
-    /* Not a second time where the program's own sections have its MCP servers. */
-    if (mcp.length && !out.some((x) => /^MCP\b/i.test(x.title))) {
+    /* Not a second time where the program's own sections have its MCP servers: a section of them, or a row of them in
+       another section (Environment's "MCP servers  1 connected · /mcp"), which is all Claude Code's panel shows of
+       them in Status; what is done to a server is on /mcp's pages. */
+    if (mcp.length && !out.some((x) => /^MCP\b/i.test(x.title) || x.rows.some((r) => /^MCP\b/i.test(r.label)))) {
       out.push({ title: 'MCP servers', rows: mcp.map((m) => ({
         label: str(m.name),
         value: [MCP_STATES[m.status] || str(m.status), m.scope ? str(m.scope) : '', Number(m.tools) > 0 ? plural(Number(m.tools), 'tool') : '', m.error ? str(m.error) : ''].filter(Boolean).join(' · '),
@@ -2443,8 +2445,28 @@
         if (next) next.focus();
       });
       dialog.content.replaceChildren(ul);
-      const first = ul.querySelector('.cl-rewind-row');
-      if (first) first.focus();
+      /* The latest message is the current one, on the list's hover fill, while the focus stays on the dialog as the
+         panel's new look keeps it there: the arrows move the current one, Enter picks it, the pointer makes the one
+         under it current. */
+      const rows = [...ul.querySelectorAll('.cl-rewind-row')];
+      let now = 0;
+      const mark = (i) => {
+        now = Math.max(0, Math.min(rows.length - 1, i));
+        rows.forEach((r, j) => r.classList.toggle('cl-current', j === now));
+        ul.setAttribute('aria-activedescendant', rows[now].id);
+        if (typeof rows[now].scrollIntoView === 'function') rows[now].scrollIntoView({ block: 'nearest' });
+      };
+      rows.forEach((r, j) => {
+        r.id = `cl-rewind-${dialog.seq}-${j}`;
+        r.addEventListener('mousemove', () => { if (now !== j) mark(j); });
+      });
+      mark(0);
+      const box = dialog.box;
+      box.addEventListener('keydown', (e) => {
+        if (e.target !== box || !box.contains(ul)) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark(now + (e.key === 'ArrowDown' ? 1 : -1)); }
+        else if (e.key === 'Enter') { e.preventDefault(); rows[now].click(); }
+      });
     }
     /* ---------- the dialogs' changes: each goes to the host and comes back under its number ---------- */
 
@@ -2741,8 +2763,9 @@
           };
           /* In the title bar, with servers or none, as the panel has it. */
           const b = button(dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
-          /* Its words in a span of their own, which a narrow page hides (claude-popup-fit.css), so it has a title too. */
-          b.append(icon('add'), el('span', null, 'Add server'));
+          /* Its words in their own span, which a narrow page or view keeps for a screen reader alone
+             (claude-popup-fit.css, claude-extras.css), so it has a title too. */
+          b.append(icon('add'), el('span', 'cl-hook-add-words', 'Add server'));
           b.title = 'Add server';
           if (dialog.slot) dialog.slot.append(b); else out.push(b);
         }
@@ -2786,7 +2809,8 @@
     function drawMcpServer(d, v, s) {
       const out = [stepHead(bidiSafe(mcpShownName(s)), () => { if (!v.busy) { mcpBack(v); paintDialog(); } }, !!v.busy)];
       out.push(...mcpLines(v, s));
-      if (!(dialog.mcpResult && dialog.mcpResult.warn && v.errorAt !== 'reading') && s.error) out.push(el('div', 'cl-dialog-message warn cl-mcp-error', bidiSafe(mcpErrorLine(s.error))));
+      /* Its error under its buttons, in the box with a crossed circle the panel's new look draws a failure in. */
+      const error = !(dialog.mcpResult && dialog.mcpResult.warn && v.errorAt !== 'reading') && s.error ? el('div', 'cl-dialog-message warn cl-mcp-error', bidiSafe(mcpErrorLine(s.error))) : null;
       const head = el('div', 'cl-mcp-detail-head');
       head.append(mcpBadge(s));
       out.push(head);
@@ -2814,6 +2838,7 @@
       /* A plugin's server comes and goes with its plugin, not from a scope's settings. */
       if (d.mcpRemove === true && MCP_REMOVABLE.includes(s.scope) && s.source !== 'plugin' && !waiting) acts.append(mcpRemoveOf(v, s));
       if (acts.childNodes.length) out.push(acts);
+      if (error) out.push(error);
       if (s.status === 'connected' && s.tools.length) {
         const t = button('cl-text-btn cl-mcp-tools-toggle', `Tools (${s.tools.length})`, () => { v.toolsOpen = !v.toolsOpen; paintDialog(); });
         t.setAttribute('aria-expanded', v.toolsOpen ? 'true' : 'false');

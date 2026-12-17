@@ -1196,6 +1196,8 @@ body:not([data-agent="Codex"]) .cl-cover .cl-dialog-head > .cl-icon-btn {
 }
 body:not([data-agent="Codex"]) .cl-cover .cl-dialog-head > .cl-icon-btn:hover {
   color: var(--cc-primary);
+  /* The panel's hover fill (the text colour at 14%, 11% in a light theme). */
+  background: var(--at-fill-hover);
 }
 /* A mark drawn in lines (claude-signs.js), as the panel's new look draws its icons: the close button's cross in every
    dialog's head and Export session's check, at the panel's icon size, stroked 1.25 of their 16 units in the colour of
@@ -1216,11 +1218,12 @@ body:not([data-agent="Codex"]) .cl-cover .cl-section-title {
 body:not([data-agent="Codex"]) .cl-cover .cl-rows {
   line-height: 1.4;
 }
-/* Account and usage as the panel's new look draws it, in a box 425px wide: its headings Account and Usage for a
-   screen reader alone, the sign-in's value 6.5em from the start of its label (at most 40% of the box), the session's
-   figures at the box's right edge, and Usage by model a heading in the ink of Session. */
+/* Account and usage as the panel's new look draws it, in a box 426px wide: its headings Account and Usage for a
+   screen reader alone, the sign-in's value 6.5em from the start of its label (at most 40% of the box) and read from
+   its start, the session's names each on one line and their figures at the box's right edge, a long figure broken
+   into lines, and Usage by model a heading in the ink of Session. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-usage-box {
-  width: min(425px, calc(100vw - 32px));
+  width: min(426px, calc(100vw - 32px));
 }
 body:not([data-agent="Codex"]) .cl-usage-box .cl-section:has(> .cl-spoken) {
   position: relative;
@@ -1239,13 +1242,39 @@ body:not([data-agent="Codex"]) .cl-usage-box .cl-rows.cl-usage-account {
   grid-template-columns: min(40%, 6.5em) 1fr;
 }
 body:not([data-agent="Codex"]) .cl-usage-box .cl-rows.cl-usage-session {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: max-content minmax(0, 1fr);
 }
 body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-session > .cl-value {
   text-align: end;
 }
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-account > .cl-value {
+  text-align: start;
+  text-wrap: wrap;
+}
+/* Each row 3px over and under its line 1.4 high with no gap between the rows; the account's rows 4px up into the
+   section; the parts 16px either side of the line between them, with 4px more above it; Session 2px over its rows and
+   the models 12px under them; Usage by model in the reading ink, as Session. */
+body:not([data-agent="Codex"]) .cl-usage-box .cl-rows {
+  row-gap: 0;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-rows > * {
+  padding-block: 3px;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-rows.cl-usage-account {
+  margin-top: -4px;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-section:not(:last-child) {
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-sub {
+  margin-bottom: 2px;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-models {
+  margin-top: 12px;
+}
 body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-models-title {
-  color: var(--at-ink-strong);
+  color: var(--at-ink-read);
   font-weight: 600;
 }
 /* Status's facts 6px apart, as the panel's. */

@@ -141,3 +141,9 @@ Claude Code link arrow
 The arrow out of a box that chat/media/claude-reply-body.css (--outward) draws after a link to a web page in a reply is
 the --outward drawing of the [data-outward] mark from webview/newLook.css in the Claude Code extension for VS Code
 (anthropic.claude-code) version 2.1.347, copied unchanged. Copyright Anthropic PBC.
+
+Claude Code error sign
+
+The crossed circle that chat/media/claude-extras.css (--cl-sign-error) holds, the mark of a failed MCP server and of
+the box a server's error is said in, is the --sign-error drawing from webview/newLook.css in the Claude Code extension
+for VS Code (anthropic.claude-code) version 2.1.347, copied unchanged. Copyright Anthropic PBC.

@@ -12081,18 +12081,28 @@
     /* Only what is left and what a click does, as the panel's box over its ring has them before anything is in use. */
     ctxBox.classList.toggle('ctx-brief', AGENT !== 'Codex' && out.length <= 2);
   }
-  /* 7px above the message box, from the ring's left edge, inside the dock; above the model pill while the ring is not drawn
-     (agentTower.chat.contextUsageThreshold), as when /context opens the box. */
+  /* Above the message box; above the model pill while the ring is not drawn (agentTower.chat.contextUsageThreshold), as
+     when /context opens the box. */
   function placeCtxBox() {
     const d = dock.getBoundingClientRect();
     const r = (ring.getClientRects().length ? ring : (modelSel.closest('.model-pill') || modelSel)).getBoundingClientRect();
     /* A Codex conversation's box ends where the meter ends, 6px above it, as Codex Plus places its own. */
     const codex = AGENT === 'Codex';
-    /* Another's ends 7px above the message box, as the Claude Code panel's new look places the box over its ring. */
-    const over = codex ? r.top - 6 : Math.min(r.top - 4, $('composer').getBoundingClientRect().top - 7);
+    /* Another's ends 8px above the message box (6px in a view under 340px), as the Claude Code panel's new look places
+       the box over its ring. */
+    const c = $('composer').getBoundingClientRect();
+    const over = codex ? r.top - 6 : Math.min(r.top - 4, c.top - (window.innerWidth < 340 ? 6 : 8));
     ctxBox.style.bottom = `${Math.round(d.bottom - over)}px`;
-    const left = codex ? r.right - d.left - ctxBox.offsetWidth : r.left - d.left;
-    ctxBox.style.left = `${Math.round(Math.max(0, Math.min(left, d.width - ctxBox.offsetWidth)))}px`;
+    if (codex) {
+      ctxBox.style.left = `${Math.round(Math.max(0, Math.min(r.right - d.left - ctxBox.offsetWidth, d.width - ctxBox.offsetWidth)))}px`;
+      return;
+    }
+    /* The panel's own box, up to 286px wide, starts at the message box's left edge in a view under 520px wide and over
+       the ring in a wider one; the breakdown ends where that box would end, as Claude Code Plus sets its box over the
+       panel's, and stays 8px inside the view. */
+    const tip = window.innerWidth < 520 ? c.left : r.left;
+    const left = ctxBox.classList.contains('ctx-brief') ? tip : Math.max(8, tip + Math.min(286, d.width) - ctxBox.offsetWidth);
+    ctxBox.style.left = `${Math.round(Math.max(Math.min(0, 8 - d.left), Math.min(left - d.left, window.innerWidth - 8 - d.left - ctxBox.offsetWidth)))}px`;
   }
   /* What the work plan has added to the context, as the agent's information box says it (the panel's meterInfo), for a
      conversation whose box has the agent's own rows; asked for when the box opens, at most once in METER_INFO_MS. */

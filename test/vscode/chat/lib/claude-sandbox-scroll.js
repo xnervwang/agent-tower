@@ -119,6 +119,14 @@ async function run(t) {
     const first = await until(() => f.evaluate(readStatus, SEL), 15000, 300);
     if (!check(!!first && (await f.evaluate((s) => document.querySelectorAll(`${s} .cl-option`).length, CONTENT)) === 3,
       '/sandbox opens the Sandbox dialog with the program\'s three modes and its restrictions', first)) return;
+    /* The modes' names as the panel's new look sets them: at 500, on lines 1.35 high, and the modes 8px further left
+       than what is in the dialog starts, their marks where the dialog's words start. */
+    const modes = await f.evaluate((s) => {
+      const label = document.querySelector(`${s} .cl-option-label`), list = document.querySelector(`${s} .cl-options`);
+      const cs = label ? getComputedStyle(label) : null;
+      return label && list ? { weight: Number(cs.fontWeight), lh: parseFloat(cs.lineHeight) / parseFloat(cs.fontSize), off: list.getBoundingClientRect().left - document.querySelector(s).getBoundingClientRect().left - parseFloat(getComputedStyle(document.querySelector(s)).paddingLeft) } : null;
+    }, CONTENT);
+    check(!!modes && modes.weight === 500 && Math.abs(modes.lh - 1.35) <= 0.01 && near(modes.off, -8), 'the modes\' names are at 500 on lines 1.35 high, the modes 8px left of where the dialog\'s words start', modes);
 
     /* The image of what scrolls: the picture, where the part starts in it and how wide and high it is there, and its
        pixels to a page pixel. In a zoomed-out window a picture of the part alone is taken from the part's place in page

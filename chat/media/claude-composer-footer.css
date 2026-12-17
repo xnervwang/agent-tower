@@ -287,6 +287,41 @@ body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining {
 body.vscode-dark:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {
   color: oklab(from var(--cc-quiet, var(--muted)) calc(l + 0.03) a b);
 }
+/* With the breakdown in it, the box as Claude Code Plus draws its own over the panel's ring: the hover widget's
+   background, edge and words, corners of 5px, 8px by 10px around the words, its shadow in every theme, the words 2px
+   under the chat's size; as wide as the view less 16px, up to 352px. The two lines of what is left and what a click
+   does run on as one paragraph, and those two, Free space and the shares are the words at 80% over the background.
+   A category's name is never cut short. */
+body:not([data-agent="Codex"]) #ctxBox:not(.ctx-brief) {
+  --ctx-soft: color-mix(in srgb, var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground)) 80%, var(--vscode-editorHoverWidget-background, var(--at-raised)));
+  width: max(160px, min(352px, 100vw - 16px));
+  padding: 8px 10px;
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--at-float-border));
+  border-radius: 5px;
+  background: var(--vscode-editorHoverWidget-background, var(--at-raised));
+  color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 2px);
+  line-height: 1.5;
+}
+body:not([data-agent="Codex"]) #ctxBox:not(.ctx-brief) > .ctx-remaining {
+  display: inline;
+  margin: 0;
+  color: var(--ctx-soft);
+  font-size: inherit;
+  line-height: inherit;
+}
+body:not([data-agent="Codex"]) #ctxBox:not(.ctx-brief) > .ctx-remaining.ctx-click::before {
+  content: " ";
+}
+body:not([data-agent="Codex"]) #ctxBox:not(.ctx-brief) :is(.ctx-row.free, .ctx-row.free > *, .ctx-pct) {
+  color: var(--ctx-soft);
+}
+body:not([data-agent="Codex"]) #ctxBox:not(.ctx-brief) .ctx-name {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 
 /* The buttons of the row under the message box, the ring among them, take the panel's hover fill for its ghost buttons
    (the text colour at 14%, 11% in a light theme); in a high contrast theme, which has no fills, a dashed outline of the

@@ -86,7 +86,8 @@ test("a dialog's add button in the title bar, its mark alone on a narrow page", 
   assert.match(narrow[1], /\.cl-hook-add > span \{ position: absolute; overflow: hidden; clip-path: inset\(50%\); white-space: nowrap; width: 1px; height: 1px; \}/);
   /* The words are in a span of their own and the button has them as its title, for Add server and Add hook alike. */
   for (const words of ['Add server', 'Add hook']) {
-    assert.match(EXTRAS, new RegExp(`b\\.append\\(icon\\('add'\\), el\\('span', null, '${words}'\\)\\);\\s*(?:/\\*[^*]*\\*/\\s*)?b\\.title = '${words}';`), words);
+    /* Add server's span is also named for the MCP dialog's narrow view (claude-extras.css, b447). */
+    assert.match(EXTRAS, new RegExp(`b\\.append\\(icon\\('add'\\), el\\('span', (?:null|'cl-hook-add-words'), '${words}'\\)\\);\\s*(?:/\\*[^*]*\\*/\\s*)?b\\.title = '${words}';`), words);
   }
 });
 

@@ -7,8 +7,9 @@
  * The Context usage dialog of a Claude Code page as the Claude Code panel's new look sizes it, for
  * test/vscode/chat/run.js on the stand-in claude program, in Dark Modern and Light Modern (media/context-usage.css):
  * at most 466px wide and the page less 32px, in the chat's font size with the count of tokens 1px larger in the strong
- * ink, Compact 26px high, and a bar 10px high on the stronger hairline, worked out in the page from the theme's
- * variables. Each length within half a pixel; a colour a channel off by one at most. The channel setting and the theme
+ * ink, Compact 26px high, 4px under the top of what is in the dialog with corners of 4px and its fill kept under the
+ * pointer, the close button on the panel's hover fill under the pointer, and a bar 10px high on the stronger hairline,
+ * worked out in the page from the theme's variables. Each length within half a pixel; a colour a channel off by one at most. The channel setting and the theme
  * are put back as they were.
  */
 const path = require('path');
@@ -47,6 +48,16 @@ function readUsage() {
     figSize: parseFloat(getComputedStyle(fig).fontSize), figInk: rgba(getComputedStyle(fig).color), strong: rgba(resolve('color', 'var(--at-ink-strong)')),
     trackH: track.getBoundingClientRect().height, trackBg: rgba(getComputedStyle(track).backgroundColor), hairline: rgba(resolve('background-color', 'var(--at-hairline-strong)')),
     compactH: compact ? compact.getBoundingClientRect().height : 0,
+    /* Compact's place and corners, its fill, and the close button's, each with whether the pointer is over it and
+       whether a transition of it is still running. */
+    compactPos: compact ? getComputedStyle(compact).position : '',
+    compactTop: compact ? compact.getBoundingClientRect().top - box.querySelector('.cu-body').getBoundingClientRect().top : 0,
+    compactRadius: compact ? parseFloat(getComputedStyle(compact).borderTopLeftRadius) : 0,
+    compactBg: compact ? rgba(getComputedStyle(compact).backgroundColor) : null,
+    compactHover: !!compact && compact.matches(':hover') && !compact.getAnimations().length,
+    closeBg: rgba(getComputedStyle(box.querySelector('.cl-dialog-head > .cl-icon-btn')).backgroundColor),
+    closeHover: box.querySelector('.cl-dialog-head > .cl-icon-btn').matches(':hover') && !box.querySelector('.cl-dialog-head > .cl-icon-btn').getAnimations().length,
+    fillHover: rgba(resolve('background-color', 'var(--at-fill-hover)')),
   };
 }
 
@@ -89,6 +100,15 @@ async function run(t) {
       check(same(u.figInk, u.strong), `the count of tokens is in the strong ink (${name})`, { fig: u.figInk, strong: u.strong });
       check(near(u.trackH, 10) && same(u.trackBg, u.hairline), `the bar is 10px high on the stronger hairline (${name})`, { h: u.trackH, bg: u.trackBg, want: u.hairline });
       check(near(u.compactH, 26), `Compact is 26px high (${name})`, u.compactH);
+      if (u.compactPos === 'absolute') check(near(u.compactTop, 4), `Compact stands 4px under the top of what is in the dialog, as the panel's new look sets it beside the count (${name})`, u.compactTop);
+      check(near(u.compactRadius, 4), `Compact has corners of 4px (${name})`, u.compactRadius);
+      await f.hover('.cu-box .cu-compact');
+      const ch = await until(async () => { const y = await f.evaluate(readUsage); return y.compactHover ? y : null; }, 5000, 100);
+      check(!!ch && same(ch.compactBg, u.compactBg), `under the pointer Compact keeps its fill, as the panel's (${name})`, { hover: ch && ch.compactBg, rest: u.compactBg });
+      await f.hover('.cu-box .cl-dialog-head > .cl-icon-btn');
+      const xh = await until(async () => { const y = await f.evaluate(readUsage); return y.closeHover ? y : null; }, 5000, 100);
+      check(!!xh && same(xh.closeBg, xh.fillHover), `under the pointer the close button takes the panel's hover fill, the text colour at 14% (11% in a light theme) (${name})`, xh && { bg: xh.closeBg, want: xh.fillHover });
+      await pointerAway(page, f, until);
       if (name === 'dark') {
         await shot('claude-usage-dialogs-01-context-dark', { features: ['claude-usage-dialogs'], part: EDITOR,
           expect: 'A Claude Code chat tab in Dark Modern, the page dimmed under the dialog "Context usage", with the orange line "Couldn\'t load context usage: the agent gave no breakdown" (the stand-in program gives none), the model\'s name in the usual text size, under it the count of tokens in use in bold and a little larger, and under that a grey bar a little thicker than a line of text is tall at a quarter, with a short coloured part at its left. A button "Compact" at the right of the model\'s name, or on a whole line of its own above it where the page is narrow. The text is not smaller than the chat\'s and nothing in the dialog ends in an ellipsis.' });

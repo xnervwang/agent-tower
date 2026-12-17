@@ -118,5 +118,5 @@ test('Add server is in the MCP servers title bar with no server too, and a hairl
   const src = fs.readFileSync(path.join(MEDIA, 'claude-extras.js'), 'utf8');
   assert.match(src, /button\(dialog\.slot \? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add\)/);
   assert.match(src, /if \(dialog\.slot\) dialog\.slot\.append\(b\); else out\.push\(b\);/);
-  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-none`)['border-bottom'], '1px solid var(--at-hairline)');
+  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-hook-foot`)['border-top'], '1px solid var(--at-hairline)', 'the hairline over Learn more, on every page of the dialog');
 });

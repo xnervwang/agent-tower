@@ -1243,13 +1243,19 @@ button.cl-skill-state:hover:not(:disabled) {
 }
 
 /* /rewind's list (claude-extras.js drawRewind): a narrower box of rows, each message on up to two lines with how long
-   ago it was sent at the right, the row in focus framed. */
+   ago it was sent at the right; the current row and the one under the pointer on the list's hover fill (the text colour
+   at 10%), a row the keyboard's focus reached framed. Each row reaches 8px into the box's padding at either side, at
+   least 28px high, the time a step smaller than the message. */
 .cl-dialog-box.cl-rewind-box {
   width: min(534px, calc(100vw - 32px));
 }
 .cl-rewind-box .cl-dialog-content {
-  padding-left: 0;
+  margin-inline: -8px;
+  padding-inline: 8px;
   overflow-y: auto;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-rewind-box > .cl-dialog-content {
+  margin-right: 0;
 }
 .cl-rewind-list {
   display: flex;
@@ -1261,9 +1267,12 @@ button.cl-skill-state:hover:not(:disabled) {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  width: 100%;
+  box-sizing: border-box;
+  width: calc(100% + 16px);
+  min-height: 28px;
+  margin: 0 -8px;
   padding: 4px 8px;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--at-ink-read);
@@ -1271,13 +1280,15 @@ button.cl-skill-state:hover:not(:disabled) {
   font: inherit;
   cursor: pointer;
 }
-.cl-rewind-row:hover {
-  background: var(--at-fill-hover);
+.cl-rewind-row:hover, .cl-rewind-row.cl-current {
+  background: var(--at-fill-control);
 }
-.cl-rewind-row:focus-visible, .cl-rewind-row:focus {
-  border-color: var(--vscode-focusBorder);
-  background: var(--at-fill-hover);
+.cl-rewind-row:focus {
   outline: none;
+}
+.cl-rewind-row:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
 }
 .cl-rewind-text {
   display: -webkit-box;
@@ -1289,7 +1300,7 @@ button.cl-skill-state:hover:not(:disabled) {
 }
 .cl-rewind-ago {
   flex: none;
-  font-size: var(--small);
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
   color: var(--at-ink-quiet);
   white-space: nowrap;
 }
@@ -1862,11 +1873,184 @@ body:not([data-agent="Codex"]) .cl-usage-counts > span {
   white-space: nowrap;
 }
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
-  margin-bottom: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--at-hairline);
+  margin-bottom: 0;
+  padding-block: 24px;
   color: var(--at-ink-quiet);
   text-align: center;
+}
+/* Learn more about MCP takes the width of its words alone. Add server in the title bar as the panel's: its words at
+   500, 4px either side of them, 3px over and under; under the pointer the panel's hover fill and no line under it.
+   In a high contrast theme the link and Add server are underlined. */
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot > .cl-link {
+  align-self: flex-start;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add {
+  padding: 3px 4px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add:hover {
+  background: var(--at-fill-hover);
+  text-decoration: none;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-foot > .cl-link, .cl-dialog-head-slot > .cl-hook-add, .cl-text-btn.cl-mcp-tools-toggle) {
+  text-decoration: underline;
+}
+/* The Add MCP server form and a server's page as the panel's new look draws them: the back button 28px square with
+   corners of 6px, as the dialog's close button; the fields' names a step under the chat's size at 500 in the primary
+   ink, and what is said about a field a step under the chat's size too. */
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head .cl-step-back {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-label {
+  color: var(--cc-primary);
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-label-more, .cl-hook-note) {
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+}
+/* In a view under 340px wide the title stays on one line and Add server shows its plus alone, its words kept for a
+   screen reader, as the panel's narrow dialog has them. */
+@media (max-width: 339.98px) {
+  body:not([data-agent="Codex"]) .cl-mcp-box > .cl-dialog-head > .cl-dialog-title {
+    white-space: nowrap;
+  }
+  body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add > .cl-hook-add-words {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    width: 1px;
+    height: 1px;
+  }
+}
+/* The list of servers as the panel's new look draws it: each scope's heading in the chat's size at 600 in the strong
+   ink, the names under it from the same edge in the strong ink, a server's state at the row's end in the quiet ink a
+   step smaller after a mark of it, then a "›"; no fill under the pointer; a hairline 12px over Learn more on every
+   page of the dialog, under No MCP servers configured too. The marks: a
+   green dot for a connected server, the panel's crossed circle in its error mark for a failed one (whose word is in
+   the error's ink); the mark's own character stays for what reads the page. */
+body:not([data-agent="Codex"]) .cl-mcp-box {
+  --cl-sign-error: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.377'/%3E%3Cpath d='M5.947 5.95L10.053 10.05M10.053 5.95L5.947 10.05'/%3E%3C/svg%3E");
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-scope {
+  color: var(--at-ink-strong);
+  font-size: var(--vscode-chat-font-size, 13px);
+  font-weight: 600;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row {
+  justify-content: flex-start;
+  padding-inline: 0;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row:hover {
+  background: none;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row > .cl-mcp-name {
+  color: var(--at-ink-strong);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row > .cl-mcp-badge {
+  margin-left: auto;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-row::after {
+  content: "\203A" / "";
+  flex: none;
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge {
+  gap: 6px;
+  color: var(--at-ink-quiet);
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge[data-state="failed"] {
+  color: var(--cc-error-text, var(--vscode-errorForeground));
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge:is([data-state="connected"], [data-state="failed"]) > .cl-mcp-badge-mark {
+  flex: none;
+  overflow: hidden;
+  font-size: 0;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge[data-state="connected"] > .cl-mcp-badge-mark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cc-success-mark, var(--ok));
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-badge[data-state="failed"] > .cl-mcp-badge-mark {
+  width: calc(var(--vscode-chat-font-size, 13px) + 1px);
+  height: calc(var(--vscode-chat-font-size, 13px) + 1px);
+  background: var(--cc-error-mark, var(--vscode-errorForeground));
+  mask: var(--cl-sign-error) center / contain no-repeat;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--at-hairline);
+}
+/* A server's page as the panel's new look draws it: its name 2px over the chat's size; Scope's value right after its
+   name with the words about it a step smaller beside it, or under it where there is no room; Reconnect and Disable at
+   the left and Remove at the right end, all three the same quiet buttons, none filled under the pointer; its error
+   under them in a box of the error's mark with the crossed circle; Tools (N) in the quiet ink with a "⌄", the tools'
+   names in the reading ink on lines 1.6 high. */
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-step-title {
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 2px);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-facts {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-facts > .cl-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-facts .cl-help {
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-actions.cl-mcp-detail-actions {
+  flex-wrap: wrap;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-detail-actions > .cl-mcp-remove {
+  margin-left: auto;
+  border-color: var(--at-quiet-button-border);
+  background: var(--at-quiet-button-fill);
+  color: var(--at-quiet-button-text);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-detail-actions > .cl-action:not(.primary):hover:not(:disabled) {
+  background: var(--at-quiet-button-fill);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-error {
+  position: relative;
+  margin: 0 0 12px;
+  padding: 8px 10px 8px calc(var(--vscode-chat-font-size, 13px) + 20px);
+  border: 1px solid color-mix(in srgb, var(--cc-error-mark, var(--vscode-errorForeground)) 50%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--cc-error-mark, var(--vscode-errorForeground)) 12%, transparent);
+  color: var(--at-ink-read);
+  line-height: 1.45;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-error::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 10px;
+  width: calc(var(--vscode-chat-font-size, 13px) + 3px);
+  height: calc(var(--vscode-chat-font-size, 13px) + 3px);
+  background: var(--cc-error-mark, var(--vscode-errorForeground));
+  mask: var(--cl-sign-error) center / contain no-repeat;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-text-btn.cl-mcp-tools-toggle {
+  color: var(--at-ink-quiet);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-text-btn.cl-mcp-tools-toggle::after {
+  content: " \2304" / "";
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-tool {
+  line-height: 1.6;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-tool-name {
+  color: var(--at-ink-read);
 }
 .cl-mcp-list {
   display: flex;
@@ -2016,4 +2200,72 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
 .cl-mcp-tool-note.destructive {
   color: var(--vscode-errorForeground);
   background: color-mix(in srgb, var(--vscode-errorForeground) 12%, transparent);
+}
+
+/* Customize's five dialogs (Hooks, Permission rules, Memory, Plugins, Sandbox) as the panel's new look draws them.
+   Shared: what is said about a thing and where it comes from a step under the chat's size; the title bar's buttons
+   (Add hook, Add rule) and the Plugins tabs at 500, the buttons in the primary ink; what is in the dialog scrolls with
+   the 8px bar of Status and Sandbox. */
+body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) :is(.cl-help, .cl-option-desc, .cl-hook-event-summary, .cl-hook-badge, .cl-hook-disabled, .cl-memory-desc, .cl-rule-desc, .cl-plugin-from) {
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+}
+body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) :is(.cl-dialog-head-slot .cl-text-btn, .cl-text-btn.cl-rule-add) {
+  color: var(--cc-primary);
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-tab {
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content {
+  scrollbar-color: auto;
+}
+body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
+}
+body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box) > .cl-dialog-content::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* Hooks: a hook's command in the monospace font at 0.9 of the chat's size on lines 1.45 high, in the strong ink. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-hooks-box .cl-hook-text {
+  color: var(--at-ink-strong);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.9);
+  line-height: 1.45;
+}
+/* Permission rules with none saved: the two lines in the middle, 20px lower, the first at 500 in the primary ink. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty {
+  margin-top: 24px;
+  text-align: center;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty > p:first-child {
+  color: var(--cc-primary);
+  font-weight: 500;
+}
+/* Memory: a row's name in the reading ink at 500. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-label {
+  color: var(--at-ink-read);
+  font-weight: 500;
+}
+/* Plugins: a plugin's name at 400 in the strong ink, what it does on lines 1.4 high. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-name {
+  color: var(--at-ink-strong);
+  font-weight: 400;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-desc {
+  line-height: 1.4;
+}
+/* Sandbox: the modes' names at 500 in the reading ink on lines 1.35 high, the modes 8px further left. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-sandbox-box .cl-option-label {
+  color: var(--at-ink-read);
+  font-weight: 500;
+  line-height: 1.35;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-sandbox-box .cl-options {
+  margin-left: -8px;
 }
