@@ -11,7 +11,7 @@
  *
  *   cx-chrome           a Codex conversation's tab: no "Latest response" heading on the page of a new chat until its
  *                       first message; the hover of Local in Work locally's menu, Codex's tooltip at the row's right,
- *                       and the row led by Codex's laptop and ended by Codex's check;
+ *                       and the row with Codex's laptop at its start and Codex's check at its end;
  *                       the header's Chat actions, with no hover, Copy alone before the first message and Rename, Copy
  *                       and Archive with lines between them after it, Rename and Archive doing what the tab's commands
  *                       of those names do; a wake-up's badge on a line of its own over the message's time; and Review
@@ -21,13 +21,13 @@
  *                       over the question
  *   cx-chrome-settings  the Codex Settings tab with a ChatGPT sign-in: the sections with their names and the button that
  *                       folds them, the choices as small buttons with a list, Speed in General, Codex instructions,
- *                       Reload hooks only in Hooks, Hooks opened at a layer with that layer's lists open and the
+ *                       Reload hooks only in Hooks, which opened at a layer shows that layer's lists open and the
  *                       others folded, Usage & billing as Codex's page has it; in groups 390 and 250
  *                       pixels wide the list of sections still unfolded, giving way in the narrower one, and no section
  *                       scrolling sideways or with a button past its column, Review delivery's choice under its words;
- *                       the banner of a retiring model naming both models as Codex's composer names them; and the tab
- *                       opened from the Settings menu of a conversation whose group is locked, in that group and as
- *                       wide as it
+ *                       the banner for a model being retired, with the old and new names as Codex's composer has
+ *                       them; and the tab opened from the Settings menu of a conversation whose group is locked, in
+ *                       that group and as wide as it
  */
 const fs = require('fs');
 const path = require('path');
@@ -182,8 +182,8 @@ async function run(t) {
   };
   try {
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
-    /* The chat pages open before, so that the new conversation's page is the one taken and not another Codex page still
-       on screen. */
+    /* The chat pages already open, so that the step picks the new conversation's page and not another Codex page
+       still on screen. */
     const pagesNow = () => ext('return api.test.chatPages();').then((x) => x || [], () => []);
     const had = new Set(await pagesNow());
     void call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
@@ -256,7 +256,7 @@ async function run(t) {
       const lead = hover && hover.row.mark, end = hover && hover.row.tick;
       check(!!lead && ICONS.against(lead.html, 'laptop').same && lead.first && lead.width === 16 && lead.height === 16 && lead.opacity === '1'
         && !!end && ICONS.against(end.html, 'tick').same && end.last && end.width === 16 && end.height === 16 && end.opacity === '1' && !hover.row.codicon,
-      'Local is led by Codex\'s laptop and ended by Codex\'s check, both 16px and whole under the pointer, and has no codicon', hover && hover.row);
+      'Local starts with Codex\'s laptop and ends with Codex\'s check, both 16px and at full opacity under the pointer, and has no codicon', hover && hover.row);
       await shot('cxc2-codex-local-hover', { features: ['cx-chrome-local-hover'], part: '#workbench\\.parts\\.editor',
         expect: 'Over the message box a small menu with "Continue in" in grey over one row, "Local" with a computer icon and a check, highlighted under the pointer; right of that row, 2px from it and level with it, a dark tooltip with round ends reading "Work on main". Nothing else covers the menu.' });
       await page.keyboard.press('Escape');
@@ -586,7 +586,7 @@ async function runSignIn(t) {
       const mine = [tabId, shownId].filter(Boolean);
       const left = await until(async () => { const open = ((await ext('return api.test.chatPages();').catch(() => null)) || []).filter((x) => mine.includes(x)); return open.length ? null : []; }, 5000)
         || ((await ext('return api.test.chatPages();').catch(() => null)) || []).filter((x) => mine.includes(x));
-      check(!left.length, 'the step closes its conversation\'s tab, by the id the tab opened with and the one its page then shows, so that no page of it is left for the next step',
+      check(!left.length, 'the step closes its conversation\'s tab and leaves no page of it for the next step',
         { tabId, shownId, left });
     }
   } finally {
@@ -629,7 +629,7 @@ function readUsage() {
 }
 /* In the Codex Settings tab: whether the page scrolls sideways; what of the section shown sticks out past its column or
    the page (its buttons, choices, switches, fields and the conversation it is for); the list's width and whether it is
-   unfolded; and Review delivery's row, its choice and the choice's buttons, with how wide its words are. */
+   unfolded; and in Review delivery's row, where the choice and its buttons are and how wide the row's words are. */
 function readNarrow() {
   const se = document.scrollingElement || document.documentElement;
   const room = document.documentElement.clientWidth;
@@ -661,7 +661,7 @@ async function narrowSettings(t, tab, visit) {
   const { page, call, check, until, sleep } = t;
   const EDITOR = '#workbench\\.parts\\.editor';
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-  /* The tab's group the share of the editor area that leaves its page `want` pixels wide. */
+  /* Sizes the tab's group to the share of the editor area that leaves its page `want` pixels wide. */
   const widthTo = async (want) => {
     const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
     let share = area > 0 ? Math.min(0.85, Math.max(0.1, want / area)) : 0.3;
@@ -693,7 +693,7 @@ async function narrowSettings(t, tab, visit) {
     if (!check(Math.abs(at250 - 250) <= 2, 'the Codex Settings tab in a group 250 pixels wide', { page: at250 })) return;
     const plugins = await shown('Plugins');
     check(clear(plugins) && plugins.unfolded && plugins.nav < general.nav && plugins.column.right - plugins.column.left >= 150,
-      'at 250 pixels Plugins does not scroll sideways, Browse directory and Add in its column; the list stays unfolded, giving way so that the section keeps its room', plugins);
+      'at 250 pixels Plugins does not scroll sideways, Browse directory and Add in its column; the list stays unfolded but narrower than at 390, and the section\'s column is at least 150px wide', plugins);
     const narrow = await shown('General');
     check(clear(narrow) && inRow(narrow.review), 'at 250 pixels General does not scroll sideways and Review delivery\'s choice is in its row', narrow);
     const rest = {};
@@ -791,8 +791,8 @@ async function runSettings(t) {
     for (const label of ['Configuration', 'MCP servers', 'Hooks', 'Plugins']) { const s = await visit(label); heads[label] = s ? s.refresh : null; }
     check(heads.Hooks && heads.Hooks.join(', ') === 'Reload hooks' && ['Configuration', 'MCP servers', 'Plugins'].every((l) => heads[l] && !heads[l].length),
       'Reload hooks is in the head of Hooks alone, the other sections having no refresh button', heads);
-    /* Opened at a layer of Codex's configuration, as Hook feedback opens it for the hooks that gave the feedback, Hooks
-       opens that layer's lists and folds the others: the user's, then the plugins'. */
+    /* Opened at one layer of Codex's configuration (Hook feedback opens it at the layer of the hooks that sent the
+       feedback), Hooks opens that layer's lists and folds the others: first the user's layer, then the plugins'. */
     const hookFolds = () => tab.evaluate(() => {
       const text = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
       return { title: text(document.querySelector('header.head h1')), folds: [...document.querySelectorAll('main button.fold')].map((b) => [text(b.querySelector('.row-title')), b.getAttribute('aria-expanded')]) };

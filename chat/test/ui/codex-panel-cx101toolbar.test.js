@@ -4,25 +4,26 @@
 
 'use strict';
 /*
- * The row under a Codex page's message box draws Codex's own buttons as Codex's composer footer does:
+ * The row under a Codex page's message box draws its buttons as Codex's composer footer does:
  *
  *   IDE context, Plan, Goal   plain buttons, not pills: 28px high and round, a 1px clear edge and 8px in from it,
- *                             Codex's own 16px icon 4px before 12px words in the description colour, no fill but under
- *                             the pointer or the keys' focus; IDE context showing its icon alone 28px wide
+ *                             Codex's own 16px icon 4px before 12px words in the description colour, no fill unless
+ *                             hovered or focused; IDE context showing its icon alone 28px wide
  *                             (media/codex-chrome.css); the icons Codex's (a pointer with the rays of a click, a light
  *                             bulb with rays, a target with an arrow), each with the round × in its place while the
- *                             pointer or the keys' focus is on the button (media/codex-chrome.js swapMark, the × the
- *                             home page's, media/codex-home.js CLEAR_MARK, put in the page by src/ui/chat-panel.js)
+ *                             button is hovered or focused (media/codex-chrome.js swapMark, the × the home page's,
+ *                             media/codex-home.js CLEAR_MARK, put in the page by src/ui/chat-panel.js)
  *   Goal                      one button, Clear goal: its × stretched over the whole of it, its icon alone where Plan's
- *                             would be (the row no wider than 440px, or Plan's words given up)
- *   the placeholder           on one line cut with an ellipsis, a layer the page draws over the empty box in the quiet
- *                             ink, the box's own placeholder unseen
+ *                             would be (where the row is no wider than 440px, or where Plan's words are hidden)
+ *   the placeholder           on one line cut with an ellipsis, a layer the page draws over the empty box in the
+ *                             --at-ink-quiet colour, the box's own placeholder unseen
  *   the send button           with nothing to send, as the other pages': a faint green under a dimmed green mark (18%
  *                             and 64% of the icon's green, 16% in a light theme), and in a high contrast theme the
  *                             Claude Code panel's dashed edge with no fill (media/chat.css)
  *   the / button              its hover the Claude Code panel's, "Show command menu (/)", on a Codex page only
  *   Work locally              alone over the box, Codex's rail with one row: 5px in from the box's sides, clear edges, its
- *                             top corners round at 16px, on under the box by its corners, 40px over it (codex-chrome.css)
+ *                             top corners round at 16px, reaching under the box by its corners, 40px above it
+ *                             (codex-chrome.css)
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -87,7 +88,7 @@ test('each of the three has the round × in its icon\'s cell, the home page\'s, 
   assert.doesNotMatch(CHROME_JS, /codicon codicon-lightbulb/);
 });
 
-test('the three are Codex\'s 28px plain buttons in the description colour, with no fill but under the pointer', () => {
+test('the three are Codex\'s 28px plain buttons in the description colour, with no fill unless hovered', () => {
   const r = rule(CHROME, BTNS);
   assert.ok(r, 'the buttons\' rule');
   assert.equal(value(r, 'height'), '28px');
@@ -100,13 +101,13 @@ test('the three are Codex\'s 28px plain buttons in the description colour, with 
   assert.equal(value(r, 'font-size'), '12px');
   const hover = rule(CHROME, 'body.cx-chrome #tools :is(#planToggle, #ideCtx).turn-toggle:is(:hover, :focus-visible),\nbody.cx-chrome #tools > .goal-chip:is(:hover, :has(> .goal-off:focus-visible))');
   assert.equal(value(hover, 'background'), 'var(--pill)');
-  /* IDE context while on is no longer drawn with a fill at rest. */
+  /* IDE context while on has no fill at rest either. */
   const on = rule(CHROME, 'body.cx-chrome #tools #ideCtx.on:not(:hover, :focus-visible)');
   assert.equal(value(on, 'background'), 'transparent');
   assert.doesNotMatch(CHROME, /body\.cx-chrome #tools #ideCtx\.on \{\n\s*background: var\(--pill\);/);
 });
 
-test('the round × shows in the icon\'s place only while the pointer or the keys\' focus is on the button', () => {
+test('the round × shows in the icon\'s place only while the button is hovered or focused', () => {
   const cell = rule(CHROME, 'body.cx-chrome #tools .cx-swap');
   assert.equal(value(cell, 'display'), 'inline-grid');
   assert.equal(value(cell, 'width'), '16px');
@@ -121,12 +122,12 @@ test('IDE context with its icon alone is 28px wide, as Codex\'s, by the row\'s w
   const marked = rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx');
   assert.equal(value(marked, 'width'), '28px');
   assert.equal(value(marked, 'padding'), '0');
-  /* A block of its own after the one that hides its words there, which codex-panel-narrowfoot.test.js holds to that rule
-     alone. */
+  /* A separate @container block after the one that hides IDE context's words at that width;
+     codex-panel-narrowfoot.test.js checks that the other block holds only that rule. */
   assert.match(CHROME, /\n@container tools \(max-width: 325px\) \{\n {2}body\.cx-chrome #tools #ideCtx \{\n {4}justify-content: center;\n {4}padding: 0;\n {4}width: 28px;\n {2}\}\n\}\n/);
 });
 
-test('Goal is one Clear goal button, its words given up with Plan\'s', () => {
+test('Goal is one Clear goal button, whose words are hidden along with Plan\'s', () => {
   /* 28px high with its 1px edges, as the two beside it. */
   assert.equal(value(rule(CHROME, 'body.cx-chrome #tools > .goal-chip'), 'box-sizing'), 'border-box');
   const off = rule(CHROME, 'body.cx-chrome #tools > .goal-chip > .goal-off');
@@ -136,13 +137,13 @@ test('Goal is one Clear goal button, its words given up with Plan\'s', () => {
   assert.equal(value(rule(CHROME, 'body.cx-chrome #tools > .goal-chip > .goal-off > .codicon'), 'display'), 'none');
   assert.equal(value(rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="plan"] > .goal-chip > .goal-chip-text'), 'display'), 'none');
   assert.match(block(CHROME, '@container tools (max-width: 440px)'), /\n {2}body\.cx-chrome #tools > \.goal-chip > \.goal-chip-text \{\n {4}display: none;\n {2}\}/);
-  /* The row's fitting reads Goal's words where Plan's would be, and its hover is the page's Clear goal. */
+  /* When fitting the row, codex-chrome.js measures Goal's words in place of Plan's; Goal's hover says Clear goal. */
   assert.match(CHROME_JS, /plan: \(\) => \{\n\s*const goal = row\.querySelector\(':scope > \.goal-chip:not\(\[hidden\]\) > \.goal-chip-text'\);\n\s*return goal \|\| \(planBtn && planBtn\.querySelector\(':scope > span:not\(\.codicon\)'\)\);/);
   assert.match(CHROME_JS, /if \(off\) tip\(off, \['Clear goal'\], \{ centre: true \}\);/);
   assert.match(CHROME_JS, /new MutationObserver\(paintGoal\)\.observe\(toolsRow, \{ childList: true \}\);/);
 });
 
-test('the placeholder is one line cut with an ellipsis, the page\'s layer over the empty box in the quiet ink', () => {
+test('the placeholder is one line cut with an ellipsis, a layer the page draws over the empty box in --at-ink-quiet', () => {
   const hint = rule(CHROME, 'body.cx-chrome #input:placeholder-shown + .cx-input-hint');
   assert.ok(hint);
   assert.equal(value(hint, 'white-space'), 'nowrap');
@@ -166,7 +167,7 @@ test('with nothing to send, a Codex page\'s send button is the other pages\' in 
   assert.equal(value(dark, 'background'), 'color-mix(in srgb, var(--cx-green) 18%, transparent)');
   assert.equal(value(dark, 'color'), 'color-mix(in srgb, var(--cx-green) 64%, transparent)');
   assert.equal(value(rule(CHAT_CSS, 'body.vscode-light[data-agent="Codex"] #send.empty'), 'background'), 'color-mix(in srgb, var(--cx-green) 16%, transparent)');
-  /* The same shares as the other pages'. */
+  /* The same percentages as the other pages: OpenCode's tint is 18% of its blue. */
   const oc = rule(CHAT_CSS, 'body[data-agent="OpenCode"]:not(.vscode-high-contrast) #send.empty');
   assert.match(value(oc, 'background'), /var\(--cc-tint\)/);
   assert.match(CHAT_CSS, /--cc-tint: color-mix\(in srgb, var\(--oc-blue\) 18%, transparent\);/);
@@ -179,15 +180,15 @@ test('with nothing to send, a Codex page\'s send button is the other pages\' in 
 
 test('a Codex page\'s / button has the Claude Code panel\'s hover, the other pages\' keep theirs', () => {
   assert.equal(CH.SLASH_HOVER, 'Show command menu (/)');
-  /* The toolbar's markup stays every page's (codex-shared-chrome.test.js), the panel's hover on a Claude Code page alone;
-     the Codex page's script gives it the hover. */
+  /* Every page has the same toolbar markup (codex-shared-chrome.test.js), whose / button has the panel's hover only on
+     a Claude Code page; on a Codex page the page's script sets the hover. */
   assert.match(PANEL, /<button id="slashBtn" class="tool-btn slash" type="button" title="\$\{engine === 'claude' \? 'Show command menu \(\/\)' : 'Commands \(\/\)'\}" hidden>/);
   assert.match(CHROME_JS, /if \(\$\('slashBtn'\)\) \$\('slashBtn'\)\.title = SLASH_HOVER;/);
 });
 
 test('Work locally alone over the box is Codex\'s rail with its one row: 5px in, clear edges, 16px corners, 40px over the box', () => {
   const w = rule(CHROME, '.cx-where');
-  assert.equal(value(w, 'margin'), '0 5px -13px', '5px in from the box\'s sides, as the goal bar over it, and on under the box by its 12px corners and the 1px edge');
+  assert.equal(value(w, 'margin'), '0 5px -13px', '5px in from the box\'s sides, as the goal bar over it, and reaching under the box by its 12px corners and the 1px edge');
   assert.equal(value(w, 'border'), '1px solid transparent', 'its edges clear in every theme, so only its fill shows it');
   assert.equal(value(w, 'border-radius'), '16px 16px 0 0', 'its top corners round at 16px, as Codex\'s rail');
   /* 1px edge + 10px + its button's 18px + 24px under it, 13px of which is under the box: 40px over the box, its words

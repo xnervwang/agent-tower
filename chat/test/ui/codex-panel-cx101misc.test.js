@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * Six places of a Codex page drawn as Codex's own page or the Claude Code panel draws them:
+ * Six parts of a Codex page that match Codex's own page or the Claude Code panel:
  *   the rail's list   a row's hover holds the first 220 characters of its message, cut there with no ellipsis
  *                     (media/composer.js railRowTip)
- *   a speed           put on or off, from / or from the Speed rows, says nothing, as Codex's composer; a refusal is
- *                     said (src/host/codex-composer.js setSpeed)
- *   MCP servers       in the Codex Settings tab a server's row is its name and its state, with no command line, the rows
- *                     by name, and Add server is Codex's secondary button in its toolbar size (media/codex-settings.js
- *                     and .css)
+ *   a speed           turned on or off from / or from the Speed rows shows no note, as in Codex's composer; a refusal
+ *                     shows one (src/host/codex-composer.js setSpeed)
+ *   MCP servers       in the Codex Settings tab a server's row shows its name and state and no command line, the rows
+ *                     sorted by name, and Add server is Codex's secondary button in its toolbar size
+ *                     (media/codex-settings.js and .css)
  *   the header        in a tab a Codex conversation's title is the Claude Code panel's title button, which renames it
  *                     through the page's /rename, and a Codex sub-agent's a heading (src/ui/chat-panel.js,
  *                     src/ui/claude-page-head.js)
@@ -34,7 +34,8 @@ const { Doc } = require('./home-dom');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
-/* Turns of the event loop until `ok()` holds, at most `n`; whether it held. The fakes below answer at once. */
+/* Runs up to `n` turns of the event loop until `ok()` holds and returns whether it did. The fakes below answer at
+   once. */
 const turns = async (ok, n = 500) => { for (let i = 0; i < n && !ok(); i++) await new Promise((r) => setImmediate(r)); return ok(); };
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* The declarations of the top-level rule `sel` of `css`, or null. */
@@ -61,7 +62,7 @@ function composerOn(engine) {
   return { c, posts };
 }
 
-test('a speed put on or off says nothing, from / and from the Speed rows, as Codex\'s composer; only a refusal is said', async () => {
+test('turning a speed on or off from / or from the Speed rows shows no note, as in Codex\'s composer; a refusal shows one', async () => {
   const set = [];
   let selected = null;
   const engine = {
@@ -88,7 +89,7 @@ test('a speed put on or off says nothing, from / and from the Speed rows, as Cod
     assert.deepEqual(notes(), [], 'no note at the top of the page as a speed goes on or off');
     engine.setServiceTier = async () => { throw new Error('not for this sign-in'); };
     await c.run('ultrafast');
-    assert.deepEqual(notes(), ['Codex did not change its speed: not for this sign-in'], 'a refusal is said');
+    assert.deepEqual(notes(), ['Codex did not change its speed: not for this sign-in'], 'a refusal shows a note');
   } finally { c.dispose(); }
   assert.doesNotMatch(read('src', 'host', 'codex-composer.js'), /speed is on for Codex|back to standard speed\./, 'neither of the old notes is left');
 });
@@ -123,7 +124,7 @@ const SERVERS = [
   { name: 'Alpha', configured: false, enabled: true, status: 'connected', tools: [] },
 ];
 
-test("MCP servers: each server's row is its name and its state, with no command line; the rows by name, as Codex's page sorts them", () => {
+test("MCP servers: each server's row shows its name and state and no command line, and the rows are sorted by name as on Codex's page", () => {
   const p = settingsPage();
   p.say({ type: 'show', section: 'mcp' });
   p.say({ type: 'section', section: 'mcp', data: { servers: SERVERS, can: { writeMcpServer: true } } });
@@ -138,7 +139,7 @@ test("MCP servers: each server's row is its name and its state, with no command 
     assert.doesNotMatch(r.lines.join('\n'), /\/usr\/local\/bin\/node|\/nonexistent\/server|https:\/\/mcp\.example\.com/, `${r.name}: nothing of how it starts`);
   }
   assert.deepEqual(titled.map((r) => r.lines[0]), ['Failed: No such file or directory', 'Connected · 1 tool', 'Connected · 2 tools', 'Disabled', 'Connected · 0 tools', 'Connected · 0 tools'],
-    "the state, which the page shows of the conversation's servers");
+    "the state the page shows for the conversation's servers");
   assert.deepEqual(S.serverGroups([{ name: 'b', configured: true }, { name: 'B', configured: true }, { name: 'a', configured: true }]).mine.map((s) => s.name), ['B', 'a', 'b'],
     'by the names\' characters, as Codex\'s page sorts them');
 });
@@ -177,12 +178,12 @@ test("a Codex conversation in a tab has the Claude Code panel's title button, \"
   assert.match(codex, /<div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session"><span class="title-inner">Untitled<\/span><svg class="title-edit"/);
   assert.doesNotMatch(codex, /<h1 class="page-title">/);
   assert.equal(headOf('codex', { parent: () => ({ id: 'thr_parent', title: 'Import the refunds' }) }), claudePageHead.heading(),
-    "a sub-agent's page heads it with the sub-agent's name and has no Rename (codex-chrome.js)");
+    "a sub-agent's page has the sub-agent's name as its heading and no Rename (codex-chrome.js)");
   assert.equal(headOf('claude'), claudePageHead.html(), "a Claude Code page's as it was");
   assert.equal(headOf('opencode'), claudePageHead.html(), "an OpenCode page's the title button too, as 1.0.0 has it");
 });
 
-test("the title button's new title goes to the host as the page's /rename with the title, which renames a Codex conversation through Codex", async () => {
+test("the title button sends the new title to the host as /rename, which renames the Codex conversation through Codex", async () => {
   const panel = createFakePanel();
   const conversation = Object.assign(createFakeConversation({ turns: [] }), { engine: 'codex' });
   const ran = [];
@@ -202,7 +203,7 @@ test("the title button's new title goes to the host as the page's /rename with t
 
 /* ---- /approve's list ---- */
 
-test("/approve's rows are two lines as Codex's menu rows: the denied action over why, each one line cut short with an ellipsis, the action in the page's font", () => {
+test("/approve's rows have two lines, as Codex's menu rows do: the denied action above the reason, each line cut with an ellipsis, the action in the page's font", () => {
   const css = read('media', 'codex-composer.css');
   const body = rule(css, '.menu-item.approve .menu-name,\n.menu-item.approve .menu-desc');
   assert.ok(body, 'one rule for the two lines');

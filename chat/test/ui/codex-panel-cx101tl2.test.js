@@ -4,24 +4,24 @@
 
 'use strict';
 /*
- * A Codex page's timeline drawn as Codex's page draws it (media/codex-timeline.js, media/codex-timeline.css):
+ * A Codex page's timeline, drawn to match Codex's own page (media/codex-timeline.js, media/codex-timeline.css):
  *
  *   a hook's feedback     its words at most 70% of a column 10px wider than the reply's, less its bubble's 16px on
  *                         either side (calc(70% - 25px)), ending 6px before the reply's edge; Hook feedback 6px past
- *                         that edge; the time over them in the page's words' colour, 8.6px over them; its Copy message
+ *                         that edge; the time above them in the page's text colour, 8.6px above; its Copy message
  *                         button Codex's two squares (COPY_SVG, Codex's 21px frame)
  *   the change card       on the input boxes' colour at half strength, 10px past the reply's edge; its icon on a 40px
  *                         square rounded 10px; Undo at 40% while it cannot be pressed; its counts cut with an ellipsis
  *   the change's preview  the code coloured, an added line's number green and a removed one's red; the file's name in
- *                         the page's words at 13px, its counts at the right, no copy button; 64px narrower than the
- *                         card's box
+ *                         the page's text colour at 13px, its counts at the right, no copy button; 64px narrower than
+ *                         the card's box
  *   a review              its Worked line 30px further under the prompt
  *   a declined call       Declined in a pill and a ring for its dot, as the other pages draw it; a command the user
  *                         declined named without its shell's wrapper
  *   a detached review     no row in the conversation it was asked from; the review's conversation still opens
- *   an MCP server's form  named by the server's name; its words in the page's words' colour
+ *   an MCP server's form  named by the server's name; its text in the page's text colour
  *   Codex's settings      12px words under the title, the title medium, a round 22px ×, the number box 112px by 28px
- *                         rounded 8px, the tick box 16px rounded 6px, the buttons 12px and medium, Cancel on a fill
+ *                         rounded 8px, the tick box 16px rounded 6px, the buttons 12px and medium, Cancel with a fill
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -68,8 +68,8 @@ global.self = global;
 const vm = require('../../src/ui/view-model.js');
 const CT = require('../../media/codex-timeline.js');
 
-/* Codex's Copy message icon (its frame, its paths' count and a digest of them, as test/vscode/chat/lib/cx-icons.js
-   digests an icon). */
+/* Codex's Copy message icon (its viewBox, the number of its paths and a digest of them, as
+   test/vscode/chat/lib/cx-icons.js digests an icon). */
 const COPY = Object.freeze({ viewBox: '0 0 21 21', paths: 1, digest: '917d302bded98e3d' });
 const HOOK = 'body.cx-tl #log details.aside.cx-hook:not(.cx-notice) .cx-fold-line,\nbody.cx-tl #log details.aside.cx-hook:not(.cx-notice) .aside-text';
 
@@ -78,12 +78,12 @@ test('a hook\'s feedback keeps to Codex\'s bubble: 70% of its column less 25px, 
   has(HOOK, 'margin-right', '6px');
   has('.cx-hook-label', 'margin-right', '-6px');
   /* The bubble's column is 10px wider than the reply's and its words 16px in: at 541px wide (a 471px reply column)
-     the words are Codex's 304.7px. */
+     the words are 304.7px wide, as on Codex's page. */
   const words = 0.7 * (471 + 10) - 2 * 16;
   assert.ok(Math.abs(words - (0.7 * 471 - 25)) < 0.01 && Math.abs(words - 304.7) < 0.01);
 });
 
-test('the time over a hook\'s feedback is in the page\'s words\' colour, 8.6px over them', () => {
+test('the time above a hook\'s feedback is in the page\'s text colour, 8.6px above it', () => {
   has('.cx-hook-time', 'color', 'var(--vscode-foreground)');
   has('.cx-hook-time', 'margin-bottom', '8.6px');
 });
@@ -98,7 +98,7 @@ test('Hook feedback\'s Copy message button is Codex\'s icon, 16px', () => {
   has('.cx-hook-copy svg', 'width', '16px');
 });
 
-test('the change card is on the input boxes\' colour, 10px past the reply\'s edge, its icon on a 40px block', () => {
+test('the change card has the input boxes\' colour, reaches 10px past the reply\'s edge and puts its icon on a 40px block', () => {
   const box = 'body.cx-tl #log .changes-card .changes-box';
   assert.equal(value(rule(TL, box), 'background'), 'color-mix(in srgb, var(--vscode-input-background, var(--vscode-editor-background)) 50%, transparent)');
   has(box, 'margin-right', '-10px');
@@ -114,7 +114,7 @@ test('a narrow change card cuts its counts with an ellipsis', () => {
   has('body.cx-tl #log .changes-card .changes-counts > :not(:first-child)', 'margin-left', '4px');
 });
 
-test('a change\'s preview colours its code and its lines\' numbers, and heads its file as Codex\'s page does', () => {
+test('a change\'s preview colours its code and line numbers and shows a file header as Codex\'s page does', () => {
   has('.cx-diff-add .cx-diff-n', 'color', 'var(--vscode-gitDecoration-addedResourceForeground, #81b88b)');
   has('.cx-diff-del .cx-diff-n', 'color', 'var(--vscode-gitDecoration-deletedResourceForeground, #c74e39)');
   assert.ok(value(rule(TL, '.cx-diff-t .hljs-keyword, .cx-diff-t .hljs-selector-tag, .cx-diff-t .hljs-meta, .cx-diff-t .hljs-doctag'), 'color'), 'keywords are coloured');
@@ -124,7 +124,7 @@ test('a change\'s preview colours its code and its lines\' numbers, and heads it
   has('.cx-diff-preview .cx-diff-counts', 'margin-left', 'auto');
   has('.cx-diff-preview .cx-diff-copy', 'display', 'none');
   assert.match(TLJS, /const box = typeof node\.querySelector === 'function' \? node\.querySelector\('\.changes-box'\) : null;\n\s+const at = node\.getBoundingClientRect\(\);\n\s+const wide = box && typeof box\.getBoundingClientRect === 'function' \? box\.getBoundingClientRect\(\) : at;\n\s+const width = Math\.max\(200, wide\.width - 64\);/,
-    'the preview is 64px narrower than the card\'s box, which reaches past its row, and stands over the row as before');
+    'the preview is 64px narrower than the card\'s box, which reaches past its row, and stands over the row');
 });
 
 test('a review\'s Worked line stands 30px further under its prompt', () => {
@@ -141,7 +141,7 @@ test('a declined call is marked as the other pages mark it: Declined in a pill, 
   assert.equal(value(dot, 'border'), '1.5px solid var(--at-ink-quiet, var(--muted))');
 });
 
-test('a command the user declined is named without its shell\'s wrapper; one automatic review declined keeps it', () => {
+test('a command the user declined is named without its shell\'s wrapper; a command declined by an automatic review keeps it', () => {
   assert.match(TLJS, /const line = declinedCommand\(item\) && item\.outcome !== 'declined' \? rawCommand\(inputOf\(item\.input\)\) : shellCommand\(item\.input\);/);
 });
 
@@ -169,14 +169,14 @@ test('a review started in a conversation of its own leaves no row in the convers
   assert.equal(CT.unshown(failed), false, 'a review that did not start keeps its row');
 });
 
-test('an MCP server\'s form is named by the server\'s name, its words in the page\'s words\' colour', () => {
+test('an MCP server\'s form is named by the server\'s name, its text in the page\'s text colour', () => {
   assert.match(TLJS, /`MCP server \\u201c\$\{form\.server\}\\u201d asks for your input`/);
   assert.doesNotMatch(TLJS, /MCP server \\u201c\$\{form\.name\}/);
   has('.question.cx-form .cx-form-message', 'color', 'var(--vscode-foreground)');
   assert.deepEqual(CT.mcpForm({ kind: 'question', server: 'ledger', serverTitle: 'Ledger Books', message: 'ledger: Which currency?' }).server, 'ledger');
 });
 
-test('Codex\'s settings suggestion is in Codex\'s sizes', () => {
+test('Codex\'s settings suggestion uses the sizes of Codex\'s own page', () => {
   has('.cx-settings-title', 'font-weight', '500');
   has('.cx-settings-sub', 'font-size', '12px');
   const x = rule(TL, '.cx-settings-head > .cx-q-close');
@@ -188,5 +188,5 @@ test('Codex\'s settings suggestion is in Codex\'s sizes', () => {
   assert.ok(value(rule(TL, '.cx-settings-save:checked'), 'background-image'), 'a tick once ticked');
   const b = rule(TL, '.cx-settings-buttons > button');
   assert.deepEqual(['font-size', 'font-weight'].map((p) => value(b, p)), ['12px', '500']);
-  assert.ok(value(rule(TL, '.cx-settings-cancel'), 'background'), 'Cancel on a fill');
+  assert.ok(value(rule(TL, '.cx-settings-cancel'), 'background'), 'Cancel with a fill');
 });

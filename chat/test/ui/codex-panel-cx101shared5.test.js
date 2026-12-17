@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * More of a Codex page's request card and call rows drawn as the other pages draw them, after the Claude Code panel's
+ * More of a Codex page's request card and call rows that match the other pages, which follow the Claude Code panel's
  * new look:
  *
- *   - a request card's command box and the words under its question (claude-look.css), its command in lines, words and
- *     steps (command-lines.css, chat.js CommandLines.fill), the box's scrollbar and the row under it
- *     (claude-command-cap.css, chat.js ClaudeCommandCap.paint) and the boxes of odd characters in it with the words on
- *     them (command-odd.css, which gives the card on a Codex page its tokens) reach every page;
- *   - a failed command's output a line at a time (chat.js ClaudeShellFailure.paint, claude-call-marks.css), the words
- *     at the end of a row that open something, a file's link in a dark theme, the space after a shell call's name and
- *     the words under a long output (claude-call-marks.css) reach a Codex page too; a Codex page's rows work out the
- *     link's ink with the lift claude-look.css works out, as the rows have no --cc-lift of their own there.
+ *   - these reach every page: a request card's command box and the words under its question (claude-look.css), its
+ *     command in lines, words and steps (command-lines.css, chat.js CommandLines.fill), the box's scrollbar and the row
+ *     under it (claude-command-cap.css, chat.js ClaudeCommandCap.paint), and the boxes of odd characters in it with the
+ *     words on them (command-odd.css, which gives the card on a Codex page its tokens);
+ *   - these reach a Codex page too: a failed command's output a line at a time (chat.js ClaudeShellFailure.paint,
+ *     claude-call-marks.css), the words at the end of a row that open something, a file's link in a dark theme, the
+ *     space after a shell call's name and the words under a long output (claude-call-marks.css). Its rows compute the
+ *     link colour with the lift claude-look.css computes, as the rows have no --cc-lift of their own there.
  *
  * Claude Code and OpenCode pages keep each rule as it was: a `:not([data-agent="Codex"])` becomes `[data-agent]`, of the
  * same weight, and the items added for a Codex page are new items in a selector list.
@@ -62,7 +62,7 @@ test('every rule of command-lines.css and claude-command-cap.css reaches a Codex
     assert.deepEqual(left, [], `${sheet} leaves no rule out of a Codex page`);
     for (const r of rules(css)) for (const s of r.sels.filter((x) => x.startsWith('body'))) assert.match(s, /^body(\.[\w-]+)*\[data-agent\]( |$)/, `${sheet}: ${s}`);
   }
-  /* The box's lines, its "$" and the hooked arrow's sign, which the row under the box takes too. */
+  /* The box's lines, its "$" and the hooked-arrow sign, which the row under the box uses too. */
   const lines = read('command-lines.css');
   assert.ok(ruleOf(lines, 'body[data-agent]') && decl(ruleOf(lines, 'body[data-agent]').body, '--cc-goes-on-sign'), 'the sign on every page');
   assert.equal(decl(ruleOf(lines, 'body[data-agent] .permission:not(.settled) .perm-what.mono::before').body, 'content'), "'$' / ''");
@@ -84,7 +84,7 @@ test('the command box and the words under the question in claude-look.css reach 
   assert.ok(hc && hc.sels.includes('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) :is(.perm-what.mono, .perm-deny-row)'),
     'the box\'s contrast edge, a new item before the other pages\' item');
   assert.equal(decl(hc.body, 'border-color'), 'var(--vscode-contrastBorder)');
-  /* The tokens the box takes are given to a Codex page's card. */
+  /* A Codex page's card gets the tokens the box uses. */
   const tokens = rules(look).find((r) => r.sels.includes('body[data-agent="Codex"] .permission') && decl(r.body, '--cc-card-well'));
   assert.ok(tokens, 'the card well on a Codex page\'s card');
   /* A Codex page has no command box of its own left to undo the shared one. */
@@ -127,7 +127,7 @@ test('the rest of claude-call-marks.css reaches a Codex page, the exit code\'s p
   }
   const left = rules(css).flatMap((r) => r.sels).filter((s) => s.includes(NOT_CODEX));
   /* Besides those, the link token sits on the other pages' row heads, where claude-page-inks.css has already lifted the
-     link colour, and the other pages write a shell call's name and what it does as one run of words (1.0.1). */
+     link colour, and the other pages write a shell call's name and its summary as one run of text. */
   assert.deepEqual(left, ['body:not([data-agent="Codex"]) .tool-head > .exit-code', 'body.vscode-light:not([data-agent="Codex"]) .tool-head > .exit-code',
     'body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code', 'body.vscode-dark:not([data-agent="Codex"]) .tool-head',
     'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead',
@@ -135,10 +135,10 @@ test('the rest of claude-call-marks.css reaches a Codex page, the exit code\'s p
     'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-name',
     'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty)',
     'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty)::before'],
-  'the other pages\' exit code items, their link token and their shell rows\' one run of words');
+  'the other pages\' exit code items, their link token and their shell rows\' single run of text');
 });
 
-test('a Codex page\'s rows take the link ink the other pages take, with the lift worked out in place', () => {
+test('a Codex page\'s rows use the same link colour as the other pages, with the lift computed in place', () => {
   const css = read('claude-call-marks.css');
   /* The other pages' rows take the link colour as claude-page-inks.css lifts it for their page (--cc-link). */
   assert.equal(decl(ruleOf(css, 'body.vscode-dark:not([data-agent="Codex"]) .tool-head').body, '--cm-link'), 'var(--vscode-textLink-foreground)');
@@ -151,9 +151,9 @@ test('a Codex page\'s rows take the link ink the other pages take, with the lift
   assert.equal(decl(codex.body, '--cm-link'), page.replace('var(--cc-lift)', lift));
 });
 
-test('a Codex page\'s command lines take the lightness the other pages\' take in a dark theme, its other boxes not', () => {
+test('in a dark theme a Codex page\'s command lines get the other pages\' lightness, and its other boxes do not', () => {
   const fill = rules(read('claude-card-fill.css')).find((r) => r.sels.includes('body.vscode-dark[data-agent="Codex"] .permission .perm-what.mono > .cmd-line'));
   assert.ok(fill, 'a new item for a Codex page\'s command lines');
-  assert.ok(fill.sels.includes('body.vscode-dark:not([data-agent="Codex"]) .permission .perm-what.mono > .cmd-line'), 'in the rule the other pages take');
+  assert.ok(fill.sels.includes('body.vscode-dark:not([data-agent="Codex"]) .permission .perm-what.mono > .cmd-line'), 'in the other pages\' rule');
   assert.ok(!fill.sels.some((x) => x.startsWith('body.vscode-dark[data-agent="Codex"]') && x.includes('perm-box-text')));
 });

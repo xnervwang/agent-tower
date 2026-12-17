@@ -92,10 +92,10 @@ async function run(t) {
       "the banner has Codex's title and line and Retry, and no other words", bar || await held.evaluate(readHeld));
     check(!!bar && bar.whiteSpace === 'pre-line' && bar.lines >= 2, 'the title is a line of its own over the line under it', bar && { whiteSpace: bar.whiteSpace, lines: bar.lines });
     check(!!bar && bar.inert && /Earlier answer/.test(bar.log), 'the history shows under it and the message box is out of use', bar && { inert: bar.inert, log: bar.log.slice(0, 200) });
-    check(!!bar && bar.inDock && !bar.box, "the notice is in the message box's place, the box out of sight, as Codex's page puts it in place of its composer", bar && { inDock: bar.inDock, box: bar.box });
+    check(!!bar && bar.inDock && !bar.box, "the notice replaces the message box, as it replaces the composer on Codex's page", bar && { inDock: bar.inDock, box: bar.box });
     await page.mouse.move(2, 450);
     await shot('cxh2-open-elsewhere', { features: ['codex open elsewhere'], part: EDITOR,
-      expect: 'A Codex conversation tab: the log shows "Earlier question" and "Earlier answer", and at the bottom, where the message box would be, a box with round corners and a thin grey edge holding a lock and, in two lines, "This is open in another app" standing out over "Close it there to continue here.", with a plain Retry at its right after a short vertical line. There is no message box and no banner over the log. Nothing says "Open in another Codex process" or "Opening this conversation here".' });
+      expect: 'A Codex conversation tab: the log shows "Earlier question" and "Earlier answer". At the bottom, where the message box would be, is a box with round corners and a thin grey edge. It holds a lock, two lines with "This is open in another app" standing out over "Close it there to continue here.", and a plain Retry at its right after a short vertical line. There is no banner over the log. Nothing says "Open in another Codex process" or "Opening this conversation here".' });
     /* What the banner says over the next half minute, longer than Codex waits for a lock, for the log: nothing tells
        the tab the conversation was let go, so nothing should open it again meanwhile. */
     const said = [];
