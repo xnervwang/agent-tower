@@ -24,7 +24,10 @@
  * - The row's own arrow (.chev) is not drawn then: the one in the button takes its place, so that the row has one.
  * - Nor is the row's head a button of its own then, as the panel's head is none: it leaves the tab order and says
  *   nothing of being open, so that Tab goes from the element before the row to the button and on to the change's box,
- *   and the button alone says whether the row is open (headOf). A click on the head still opens and shuts the row.
+ *   and the button alone says whether the row is open (headOf). The button alone opens and shuts the row too: a click
+ *   of the pointer anywhere else on the head does nothing, and the pointer over the head is the page's own rather than
+ *   the hand (ignores, claude-ended-fold.css). A click no pointer made (Enter or Space on the button, which the page
+ *   passes on to the head, or a find that opens the row) still opens and shuts it.
  * - A press on the button starts no selection off its words (on the caret or the room round them that takes the
  *   pointer), nor as the second of a double click, which folds the box twice, as the panel's buttons there; its words
  *   are selected as any of the row's. Command's words take no part in a selection (claude-ended-fold.css).
@@ -45,6 +48,8 @@
   /* The class of such a button named by its words alone (commands), as well as ON and COUNT. */
   const NAMED = 'named-fold';
   const CARET = 'ended-caret';
+  /* The class of the head of a row whose state is such a button (headOf). */
+  const HEAD = 'state-folds';
 
   /* Whether the row of call `item` ends in a pill that folds its change: its state's words `words` are how the call
      ended where it did not end done (`declined`, the call's P.outcomeOf, on a call that did not end done, or a call
@@ -170,15 +175,28 @@
   }
 
   /* Head `head` of a row whose state `state`, in it, is such a button: no button of its own, out of the tab order and
-     with no aria-expanded. The page calls this after paint and after claude-row-waits.js, which gives every head that
-     is not held its button back, so that a head is a button again once its state no longer is one. Whether it took
-     them; nothing for any other state. */
+     with no aria-expanded, and marked as such a row's head (HEAD), which claude-ended-fold.css gives the page's own
+     pointer. The page calls this after paint and after claude-row-waits.js, which gives every head that is not held
+     its button back, so that a head is a button again once its state no longer is one, and loses the mark then.
+     Whether it took them; nothing but the mark for any other state. */
   function headOf(head, state) {
-    if (!head || typeof head.removeAttribute !== 'function' || !state || !state.classList || !state.classList.contains(ON) || state.parentNode !== head) return false;
+    if (!head || typeof head.removeAttribute !== 'function') return false;
+    const on = !!state && !!state.classList && state.classList.contains(ON) && state.parentNode === head;
+    if (head.classList) head.classList.toggle(HEAD, on);
+    if (!on) return false;
     head.removeAttribute('role');
     head.removeAttribute('tabindex');
     head.removeAttribute('aria-expanded');
     return true;
+  }
+
+  /* Whether click `e` on the head of a row whose state is `state` opens and shuts nothing: while the state is such a
+     button, a click the pointer made (its detail, the count of clicks, above 0) on anything but the button, its words,
+     its caret or the room round them that takes the pointer, as the panel's head, which no click opens. A click no
+     pointer made, detail 0, is not one of them. */
+  function ignores(state, e) {
+    if (!state || !state.classList || !state.classList.contains(ON) || !e || !(e.detail > 0)) return false;
+    return !(e.target && typeof state.contains === 'function' && state.contains(e.target));
   }
 
   /* That button's state of being open, `open`, once the row is opened or folded; nothing for any other state. */
@@ -188,5 +206,5 @@
     if (state.getAttribute('aria-expanded') !== v) state.setAttribute('aria-expanded', v);
   }
 
-  return { folds, counts, commands, label, caret, paint, headOf, expand, startsNoSelection, ON, COUNT, NAMED, COMMAND, CARET, CARET_LINE };
+  return { folds, counts, commands, label, caret, paint, headOf, ignores, expand, startsNoSelection, ON, COUNT, NAMED, COMMAND, CARET, HEAD, CARET_LINE };
 }));

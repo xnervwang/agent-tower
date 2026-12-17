@@ -5054,6 +5054,11 @@ async function main() {
        not drawn where a long folder runs up to them, the pointer there finding the folder's words, in a dark, a light
        and a high contrast theme, on the stand-in claude program (lib/claude-open-diff-wide.js). */
     if (!real && step('claude-open-diff-wide')) await require('./lib/claude-open-diff-wide').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A click on a call row's head where the row's state is the button that folds it (Declined, Failed, a count, a
+       write's lines, Command while a command waits): only the button opens and shuts the row, a click on the head's
+       name, folder or empty room does nothing and the pointer there is the page's own, on a Claude Code page in a dark
+       and a light theme and on an OpenCode page, on the stand-in claude program (lib/claude-head-click.js). */
+    if (!real && step('claude-head-click')) await require('./lib/claude-head-click').run({ page, call, check, shot, until, sleep, folder: p.folder, root, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

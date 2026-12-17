@@ -149,9 +149,11 @@ async function run(t) {
     await fold();
     const refolded = await rowWhen('Edit', opened) || await row('Edit');
     check(opened(refolded), 'folded again, the row is open again as it was left', refolded);
+    /* A click on the tool's name opens and shuts nothing, as the panel's head; the count's click after it shuts the row. */
     await C.tap(f, nameOf('Edit'));
+    await C.tap(f, countOf('Edit'));
     const userShut = await rowWhen('Edit', shut) || await row('Edit');
-    check(shut(userShut), 'a click on its head shuts it', userShut);
+    check(shut(userShut), 'a click on its name does nothing and one on its count shuts it', userShut);
     await fold();
     await rowWhen('Edit', held);
     await fold();

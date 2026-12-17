@@ -181,12 +181,13 @@ async function run(t) {
     check(!!(await read('Edit')).waits && C.fileText(folder, LEVELS.file) === LEVELS.before, 'the request still waits', null);
 
     // FD5. Shut by the user the row has none; unfolded, the card holds the row, with none.
-    await C.tap(f, `${headOf('Edit')} .tool-name`);
+    /* The row folds by its count alone (claude-ended-fold.js), as the panel's. */
+    await C.tap(f, `${headOf('Edit')} > .tool-state`);
     const shutRow = await when('Edit', (x) => !!x && x.freed && !x.open) || await read('Edit');
     await pointHead('Edit');
     const shutPointed = await read('Edit');
-    check(!!shutRow && !shutRow.open && !!shutPointed && shutPointed.display === 'none', 'the row shut by a click on its head has no Open diff, pointed at or not', shutPointed && { open: shutPointed.open, display: shutPointed.display });
-    await C.tap(f, `${headOf('Edit')} .tool-name`);
+    check(!!shutRow && !shutRow.open && !!shutPointed && shutPointed.display === 'none', 'the row shut by a click on its count has no Open diff, pointed at or not', shutPointed && { open: shutPointed.open, display: shutPointed.display });
+    await C.tap(f, `${headOf('Edit')} > .tool-state`);
     await when('Edit', (x) => !!x && x.freed && x.open);
     await fold();
     const again = await when('Edit', (x) => !!x && x.held) || await read('Edit');
