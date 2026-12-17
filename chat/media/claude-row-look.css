@@ -149,7 +149,8 @@ body:not([data-agent="Codex"]) .tool:not(.shut-row:not(.open)) > .tool-head:has(
   content: none;
 }
 /* After words that fold the box, the arrow is in the row's flow 3px after them, always shown, and its right edge 2px
-   past the words' column, as the panel's. */
+   past the words' column, in the words' quiet ink, as the panel's. A change's count that folds its lines has the
+   panel's caret instead (claude-ended-fold.css), which hides this arrow. */
 body:not([data-agent="Codex"]) .tool-head:has(> .tool-state > :is(.n-add, .n-del)) > .chev,
 body:not([data-agent="Codex"]) .tool.shut-row:not(.open) > .tool-head > .chev {
   width: auto;
@@ -163,6 +164,7 @@ body:not([data-agent="Codex"]) .tool.shut-row:not(.open) > .tool-head > .chev::b
   background: none;
   box-shadow: none;
   opacity: 1;
+  color: var(--cc-quiet, var(--muted));
 }
 body:not([data-agent="Codex"]) .tool.open > .tool-head:has(> .tool-state > :is(.n-add, .n-del)) > .chev::before {
   content: '\eab4';

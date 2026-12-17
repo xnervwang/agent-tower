@@ -8,9 +8,10 @@
  * title, as the Claude Code panel's new look draws it, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t2-cards.js, helper/stand-in-turns/claude-row-folds.js; chat/media/claude-row-waits.js, claude-row-waits.css,
  * chat/media/chat.js). Folding the card opens the row by itself on its change: its head a button in the tab order,
- * aria-expanded true, the change's count at its right ("+1 −1" read out as "1 line added, 1 removed"; a new file's
- * "2 lines") and 3px after it the row's arrow, pointing down, its right edge 2px past the row's column, in the ink of
- * the arrow of a row whose change went through. Enter on the head shuts the row and Space opens it, the request
+ * aria-expanded true, the change's count at its right ("+1 −1"; a new file's "2 lines") and 3px after it the new look's
+ * caret, pointing down, its right edge 2px past the row's column, in the ink of the caret of a row whose change went
+ * through; the count and the caret one button named "1 line added, 1 removed, diff" ("2 lines, diff",
+ * chat/media/claude-ended-fold.js). Enter on the head shuts the row and Space opens it, the request
  * still waiting; the card unfolded holds the row again, its change not drawn; a row the user shut stays shut once the
  * card is folded again. The Edit in a dark theme, the Write, its lines numbered from 1, in a light one, which is put
  * back.
@@ -26,8 +27,9 @@ const RIGHT = '"\ueab6"';
 
 /* The row of the last call of `tool`: whether it is held, freed and open, its head's role, tab index attribute,
    aria-expanded and title, its state's words, role and spoken name, the boxes of its state and its arrow, the right end
-   of its column, its arrow's glyph, how it shows and its ink, how its body shows and the rows of its change in sight,
-   whether its call runs, whether a request still waits, and the theme's kind. Null when there is no such row. */
+   of its column, which way its arrow points, whether it shows and its ink, how its body shows and the rows of its
+   change in sight, whether its call runs, whether a request still waits, and the theme's kind. The arrow is the caret
+   in the state where it has one (claude-ended-fold.js), else the row's own. Null when there is no such row. */
 function readRow(tool) {
   const t = [...document.querySelectorAll(`#log .tool[data-tool="${tool}"]`)].pop();
   if (!t) return null;
@@ -37,14 +39,20 @@ function readRow(tool) {
   const state = head.querySelector(':scope > .tool-state');
   const chev = head.querySelector(':scope > .chev');
   const glyph = chev ? getComputedStyle(chev, '::before') : null;
+  const caret = state && state.querySelector(':scope > .ended-caret');
+  const cs = caret && getComputedStyle(caret);
   const body = t.querySelector(':scope > .tool-body');
   const hs = getComputedStyle(head);
   return {
     held: t.classList.contains('waits-card'), freed: t.classList.contains('waits-folded'), open: t.classList.contains('open'), running: t.classList.contains('state-running'),
     role: head.getAttribute('role'), tabindex: head.getAttribute('tabindex'), expanded: head.getAttribute('aria-expanded'), title: head.getAttribute('title') || '',
     words: state ? state.textContent.replace(/\s+/g, ' ').trim() : '', stateRole: state && state.getAttribute('role'), spoken: state && state.getAttribute('aria-label'),
-    state: box(state), chev: box(chev), column: r2(head.getBoundingClientRect().right - parseFloat(hs.paddingRight)),
-    glyph: glyph ? glyph.content : null, glyphShows: !!glyph && glyph.display !== 'none' && glyph.content !== 'none' && Number(glyph.opacity) > 0, ink: glyph ? glyph.color : null,
+    state: box(state), chev: box(caret || chev), column: r2(head.getBoundingClientRect().right - parseFloat(hs.paddingRight)),
+    /* The caret's turn as the glyph that points the same way (DOWN, RIGHT), as this runs in the page. */
+    glyph: caret ? (cs.rotate === '90deg' ? '"\ueab4"' : '"\ueab6"') : glyph ? glyph.content : null,
+    glyphShows: caret ? cs.display !== 'none' && caret.getBoundingClientRect().width > 0
+      : !!glyph && getComputedStyle(chev).display !== 'none' && glyph.display !== 'none' && glyph.content !== 'none' && Number(glyph.opacity) > 0,
+    ink: caret ? cs.stroke : glyph ? glyph.color : null, carets: state ? state.querySelectorAll(':scope > .ended-caret').length : 0,
     body: body ? getComputedStyle(body).display : 'none',
     rows: body ? [...body.querySelectorAll('.diff-row')].filter((n) => n.getClientRects().length > 0).map((n) => n.innerText.replace(/\s+/g, ' ').trim()) : [],
     waits: !!document.querySelector('#log .permission:not(.settled)'), light: document.body.classList.contains('vscode-light'),
@@ -104,13 +112,14 @@ async function run(t) {
     await fold();
     const open1 = await rowWhen('Edit', opened) || await row('Edit');
     check(opened(open1) && open1.title === 'Hide the input and result', 'with the card folded the row opens by itself: a button in the tab order, aria-expanded true, its arrow down', open1);
-    check(!!open1 && open1.words === '+1 −1' && open1.stateRole === 'img' && open1.spoken === '1 line added, 1 removed', 'its count "+1 −1" at its right, read out as "1 line added, 1 removed"', open1 && { words: open1.words, role: open1.stateRole, spoken: open1.spoken });
-    check(placed(open1), 'the arrow 3px after the count, 12px wide, its right edge 2px past the column', open1 && { state: open1.state, chev: open1.chev, column: open1.column });
+    check(!!open1 && open1.words === '+1 −1' && open1.stateRole === 'button' && open1.spoken === '1 line added, 1 removed, diff' && open1.carets === 1,
+      'its count "+1 −1" at its right and the caret after it, one button named "1 line added, 1 removed, diff"', open1 && { words: open1.words, role: open1.stateRole, spoken: open1.spoken, carets: open1.carets });
+    check(placed(open1), 'the caret 3px after the count, 12px wide, its right edge 2px past the column', open1 && { state: open1.state, chev: open1.chev, column: open1.column });
     check(!!open1 && open1.rows.length === 2 && /^− LEVEL = 3$/.test(open1.rows[0]) && /^\+ LEVEL = 4$/.test(open1.rows[1]), 'its change under it: LEVEL = 3 removed, LEVEL = 4 added', open1 && open1.rows);
     await f.evaluate(bringIn, 'Edit');
     await away();
     await shot('claude-row-folds-01-edit-dark', { features: ['claude-row-folds'], part: C.EDITOR,
-      expect: 'In a dark theme the row "Edit levels.py" open, "+1 −1" at its right and after it the arrow pointing down; under the row its change, LEVEL = 3 removed and LEVEL = 4 added; at the foot of the log the card folded to its title "Make this edit to levels.py?" alone. Not: the row closed, an arrow missing after "+1 −1", or the card\'s change and answers drawn.' });
+      expect: 'In a dark theme the row "Edit levels.py" open, "+1 −1" at its right and after it a thin grey caret pointing down; under the row its change, LEVEL = 3 removed and LEVEL = 4 added; at the foot of the log the card folded to its title "Make this edit to levels.py?" alone. Not: the row closed, an arrow missing after "+1 −1", or the card\'s change and answers drawn.' });
 
     // RF2. Enter on the head shuts the row and Space opens it, the request still waiting.
     check(await f.evaluate(focusHead, 'Edit') === true, 'the head takes the focus, so the keyboard reaches it', null);
@@ -157,14 +166,15 @@ async function run(t) {
     await fold();
     const wOpen = await rowWhen('Write', opened) || await row('Write');
     check(opened(wOpen) && wOpen.words === '2 lines', 'with the card folded the Write\'s row opens by itself, "2 lines" at its right and the arrow down', wOpen);
-    check(placed(wOpen), 'the arrow 3px after "2 lines", 12px wide, its right edge 2px past the column', wOpen && { state: wOpen.state, chev: wOpen.chev, column: wOpen.column });
+    check(placed(wOpen), 'the caret 3px after "2 lines", 12px wide, its right edge 2px past the column', wOpen && { state: wOpen.state, chev: wOpen.chev, column: wOpen.column });
+    check(!!wOpen && wOpen.stateRole === 'button' && wOpen.spoken === '2 lines, diff' && wOpen.carets === 1, '"2 lines" and the caret after it are one button named "2 lines, diff"', wOpen && { role: wOpen.stateRole, spoken: wOpen.spoken, carets: wOpen.carets });
     check(!!wOpen && wOpen.rows.length === 2 && wOpen.rows[0] === '1 LEVEL_A = 1' && wOpen.rows[1] === '2 LEVEL_B = 2', 'its lines under it, numbered 1 and 2', wOpen && wOpen.rows);
     const done = await row('Edit');
-    check(!!wOpen && !!done && !done.running && wOpen.ink === done.ink, "the arrow in the ink of the arrow of the Edit's row, whose change went through", { write: wOpen && wOpen.ink, edit: done && done.ink });
+    check(!!wOpen && !!done && !done.running && !!wOpen.ink && wOpen.ink === done.ink, "the caret in the ink of the caret of the Edit's row, whose change went through", { write: wOpen && wOpen.ink, edit: done && done.ink });
     await f.evaluate(bringIn, 'Write');
     await away();
     await shot('claude-row-folds-02-write-light', { features: ['claude-row-folds'], part: C.EDITOR,
-      expect: 'In a light theme the row "Write levels2.py" open, "2 lines" at its right and after it the arrow pointing down; under it its two lines numbered 1 and 2, LEVEL_A = 1 and LEVEL_B = 2; above it the Edit\'s row "+1 −1"; at the foot of the log the card folded to its title. Not: the row closed, "2 lines" without the arrow after it, or lines without their numbers.' });
+      expect: 'In a light theme the row "Write levels2.py" open, "2 lines" at its right and after it a thin grey caret pointing down; under it its two lines numbered 1 and 2, LEVEL_A = 1 and LEVEL_B = 2; above it the Edit\'s row "+1 −1"; at the foot of the log the card folded to its title. Not: the row closed, "2 lines" without the arrow after it, or lines without their numbers.' });
     await fold();
     const wAgain = await rowWhen('Write', held) || await row('Write');
     check(held(wAgain) && wAgain.words === '2 lines', 'the card unfolded holds the Write\'s row again, "2 lines" with no arrow, its lines not drawn', wAgain);

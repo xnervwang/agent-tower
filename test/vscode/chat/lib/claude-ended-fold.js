@@ -13,8 +13,10 @@
  *              "Declined, diff" (and so on), expanded, in the tab order; the caret the panel's small icon (12px at the
  *              chat's 13px), 3px after the pill, its right edge 2px past the words' column, on the pill's middle, in the
  *              row's quiet ink, pointing down; the row's own arrow not drawn, nor one before the pill under the pointer
- *   the Edit that went through, the declined command
- *              no such button: the counts with the row's arrow, the pill alone
+ *   the Edit that went through
+ *              its counts and the same caret after them, the count's button, named "1 line added, 1 removed, diff"
+ *   the declined command
+ *              no such button: the pill alone
  * A click on the declined Edit's button folds its change and turns the caret right; Enter on it opens it again, Space
  * folds it; held by the keyboard it has the page's focus ring round the pill and the caret, 4px past them, 24px high, 1px
  * of the panel's accent and 2px in a high contrast theme.
@@ -129,8 +131,8 @@ async function run(t) {
         check(!!r && !!r.chev && r.chev.hidden && r.chev.display === 'none', `${what}: the row's own arrow is not drawn`, r && r.chev);
       }
       const done = row(name(DONE));
-      check(!!done && !done.folds && done.role !== 'button' && done.carets === 0 && !!done.chev && done.chev.display !== 'none' && done.chev.glyph !== 'none',
-        `${themeName}: the Edit that went through keeps its counts and the row's arrow after them, no button`, done);
+      check(!!done && done.folds && done.role === 'button' && done.label === '1 line added, 1 removed, diff' && done.carets === 1 && !!done.chev && done.chev.display === 'none',
+        `${themeName}: the Edit that went through has its counts and the caret after them, the count's button named for them`, done);
       const bash = got.rows.find((r) => r.tool === 'Bash') || null;
       check(!!bash && bash.words === 'Declined' && !bash.folds && bash.role !== 'button' && bash.carets === 0, `${themeName}: the declined command's pill has no caret: it has no change to fold`, bash);
 
