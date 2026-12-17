@@ -12,9 +12,9 @@
  * Codex's own rows (a warning; a whole turn's change card; the image it looked at; a command automatic review let run,
  * with no row of the review's own), its proposed plan as the row "Codex's plan <title>" whose title opens the plan's
  * tab, a review as a line across the log, the warning the turn's hooks gave above the message box with the turn's Hook
- * stats, the folded hook feedback, whose Hook feedback link opens the Codex settings at its hook's layer, and Agent
- * Tower notice, the wake-up badge, a plan update's explanation, and a permission request with Codex's answers in its
- * order, which a number key answers.
+ * stats, the folded hook feedback, whose Hook feedback link opens the Codex settings at the layer of the hook that gave
+ * it, and Agent Tower notice, the wake-up badge, a plan update's explanation, and a permission request with Codex's
+ * answers in its order, which a number key answers.
  */
 const fs = require('fs');
 const os = require('os');
@@ -29,7 +29,7 @@ const DIFF = ['diff --git a/note.txt b/note.txt', '--- a/note.txt', '+++ b/note.
 /* The files of the turn's diff, as the engine names them with the diff (src/engines/codex/mapper.js). */
 const DIFF_FILES = [{ path: 'note.txt', kind: 'update', added: 1, removed: 0 }, { path: 'src/x.js', kind: 'update', added: 1, removed: 1 }];
 const PLAN = '# Fix x.js\n\n1. Fix `x.js`\n2. Run the tests';
-/* The text of the hook feedback the second turn continues from. */
+/* The text of the hook feedback that a second turn continues from. */
 const HOOK_FEEDBACK = 'Stop hook: the lint still fails.\nRun npm run lint and fix it.';
 /* The hook runs reported as the first turn ends: one that blocked a command, and the user's Stop hook, which warned as
    the turn ended and gave the feedback the next turn continues from. */
@@ -117,7 +117,7 @@ function readPage() {
    around the page. So the page is clicked in its message box, as the user would to put the focus there, and the box
    gives the focus up again. */
 /* How a hook's feedback is drawn (chat/media/codex-timeline.css): its dot and line, the width of its words against its
-   row's, its time, and the Hook feedback block with its hook icon and the Copy message button beside it. */
+   row's, its time, and the Hook feedback block with its hook icon and the Copy message button beside the block. */
 function hookLook() {
   const row = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice'));
   if (!row) return null;
@@ -227,7 +227,7 @@ async function run(t) {
   check(!!hook && hook.dot === 'none' && hook.rail === 'none', "a hook's feedback has no dot and no line of the turn's rows", hook);
   check(!!hook && hook.fold.w <= hook.row.w * 0.7 - 25 + 1 && Math.abs(hook.fold.x + hook.fold.w - (hook.row.x + hook.row.w - 6)) < 2
     && hook.foldWhite === 'nowrap' && hook.foldOverflow === 'ellipsis',
-    "its words stay within Codex's bubble: at most 70% of the log less 25px, 6px in from its right edge, on one line cut with an ellipsis", hook && { row: hook.row, fold: hook.fold, white: hook.foldWhite, overflow: hook.foldOverflow });
+    "the feedback's words stay within Codex's bubble: at most 25px less than 70% of the log, 6px in from the row's right edge, on one line cut with an ellipsis", hook && { row: hook.row, fold: hook.fold, white: hook.foldWhite, overflow: hook.foldOverflow });
   check(!!hook && !!hook.time && !hook.time.hidden && /\d\d:\d\d/.test(hook.time.text) && hook.time.display === 'block'
     && hook.time.box.y + hook.time.box.h <= hook.fold.y + 0.5 && /mono/i.test(hook.time.font),
     'its time is on a line of its own over its words, in the type of the page\'s other times', hook && { time: hook.time, fold: hook.fold });
@@ -272,7 +272,7 @@ async function run(t) {
   }).catch(() => null);
   const layer = settingsTab ? await until(() => hookFolds().then((f) => (f && f.title === 'Hooks' && f.folds.length ? f : null)), 15000) : null;
   check(!!layer && layer.folds.some(([n, x]) => n === 'User config' && x === 'true') && layer.folds.filter(([n]) => n !== 'User config').every(([, x]) => x === 'false'),
-    "the Codex settings open at Hooks with the user's hooks open, the layer of the Stop hook that gave the feedback, and the others folded", layer || (settingsTab && await hookFolds()));
+    "the Codex settings open at Hooks with the user's hooks open, the layer of the Stop hook that gave the feedback, and the other layers folded", layer || (settingsTab && await hookFolds()));
   const closeSettings = () => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /codexSettings/i.test(x.input.viewType));
       if (t.length) await vscode.window.tabGroups.close(t); return t.length;`).catch(() => {});
   if (settingsOpen) {

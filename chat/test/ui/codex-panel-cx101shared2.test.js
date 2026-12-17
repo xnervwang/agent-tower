@@ -5,11 +5,12 @@
 'use strict';
 /*
  * Parts a Codex page shares with the other agents' pages, drawn as on a Claude Code page:
- *  - a stopped turn's Interrupted at 12/13 of the chat's size, its dot centred on that line (chat/media/chat.css,
- *    as claude-interrupted.css draws it on a Claude Code page);
+ *  - a stopped turn's Interrupted at 12/13 of the chat's font size, its dot centred on the Interrupted line
+ *    (chat/media/chat.css, as claude-interrupted.css draws it on a Claude Code page);
  *  - a patch row's change side by side only in a box the shared rule finds wide enough (claude-row-sides.js), not
- *    whenever it removes a line (chat/media/chat.js SIDES);
- *  - your message's fill, ink, first line and fold (chat/media/chat.css), with no rule there that leaves a Codex page out.
+ *    whenever the change removes a line (chat/media/chat.js SIDES);
+ *  - your message's fill, ink, time on its first line and fold (Show more) (chat/media/chat.css), with no rule there
+ *    that leaves a Codex page out.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +30,7 @@ function rule(sel) {
   return Object.fromEntries(body.split(';').map((d) => d.trim()).filter(Boolean).map((d) => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).trim()]; }));
 }
 
-test('a stopped turn says Interrupted at 12/13 of the chat\'s size on a Codex page, its dot centred on its line', () => {
+test('a stopped turn says Interrupted at 12/13 of the chat\'s font size on a Codex page, with the dot centred on the Interrupted line', () => {
   assert.deepEqual(rule('body[data-agent="Codex"] .interrupted-row'), { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' });
   assert.deepEqual(rule('body[data-agent="Codex"] .interrupted-row::before'), { top: 'calc(5px + 0.5lh - 3.5px)' });
   assert.deepEqual(rule('body[data-agent="Codex"] .interrupted-row[data-steps="last"]::after'), { height: '0.5lh' });
@@ -37,7 +38,8 @@ test('a stopped turn says Interrupted at 12/13 of the chat\'s size on a Codex pa
   const cc = fs.readFileSync(path.join(MEDIA, 'claude-interrupted.css'), 'utf8');
   assert.match(cc, /body:not\(\[data-agent="Codex"\]\) \.interrupted-row \{\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/);
   assert.match(cc, /top: calc\(5px \+ 0\.5lh - 3\.5px\);/);
-  /* After the shared hollow dot, which keeps its border for every page. */
+  /* In chat.css the Codex .interrupted-row rule comes after the shared hollow dot's rule, which keeps the dot's border
+     for every page. */
   assert.ok(CSS.indexOf('\nbody[data-agent="Codex"] .interrupted-row {') > CSS.indexOf('\nbody .interrupted-row::before {'));
 });
 
@@ -46,7 +48,8 @@ test('a Codex page\'s patch row draws its change side by side only where the sha
   assert.doesNotMatch(JS, /const SIDES = AGENT !== 'Codex'/);
   assert.doesNotMatch(JS, /change\.rows\.some\(\(r\) => r\.k === '-'\)/, 'no page splits a change because it removes a line');
   assert.match(JS, /const split = SIDES \? \(\) => SIDES\.of\(entry\.diffBox, change\) : \(\) => false;/);
-  /* The shared rule: a box narrower than its width keeps one column, and so does a change that only removes lines. */
+  /* The shared rule: a box narrower than the rule's width keeps one column, and so does a change that only removes
+     lines. */
   const fakeWin = (w) => ({ innerWidth: w, document: { body: {} }, getComputedStyle: () => ({ getPropertyValue: () => '' }) });
   const box = {};
   assert.equal(Sides.sides(fakeWin(500)).of(box, { added: 1, removed: 1 }), false, 'about 390px wide: one column');

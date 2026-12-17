@@ -5,18 +5,19 @@
 'use strict';
 /*
  * The approval mode's menu on a Codex conversation's page in an editor tab, for test/vscode/chat/run.js, as Codex's
- * permissions dropdown draws it: the input surface at 90% with no border and a 16px radius, its question at 12px, each
- * mode's name at 12px over its description at 11px in the description colour, wrapping where the page is narrow rather
- * than cut short, Full access in Codex's warm yellow, rows about 38px high, each mode's icon Codex's own drawing
- * (lib/cx-icons.js), 18px, 11px in from the menu's edge and 5px before the words, at three-quarter opacity, the mode in
- * use checked with Codex's 16px checkmark at three-quarter opacity, 12px in from the menu's right edge, and, opened by
- * a click, no row lit and the arrows still moving through the rows. The button that opens it is drawn as Codex's
- * permissions button: its name alone at 541px, and Codex's 16px hand alone at 262px. At 541 pixels the menu opens again
- * with Agent Tower's plan bar over the message box and covers the bar's "to decide" and supervisor label at the bar's
- * right end: the element on top there is the menu's, and its surface, 90% over an 8px blur as in Codex's dropdowns,
- * hides them (lib/menu-over-bar.js). Then, 541px wide, in Dark 2026, Light 2026 and the two high contrast themes, the
- * menu has the theme's input surface at 90%, no border and a 16px radius, and Full access is in the colour read from
- * Codex's page in that theme. It runs in a new Codex conversation on the stand-in app-server (lib/cx-timeline-rows.js).
+ * permissions dropdown draws it: the input surface at 90% opacity with no border and a 16px radius, its question at
+ * 12px, each mode's name at 12px over its description at 11px in the description colour, wrapping where the page is
+ * narrow rather than cut short, Full access in Codex's warm yellow, rows about 38px high, each mode's icon Codex's own
+ * drawing (lib/cx-icons.js), 18px, 11px in from the menu's edge and 5px before the words, at three-quarter opacity, the
+ * mode in use checked with Codex's 16px checkmark at three-quarter opacity, 12px in from the menu's right edge, and,
+ * opened by a click, no row lit and the arrows still moving through the rows. The button that opens it is drawn as
+ * Codex's permissions button: the mode's name alone on a 541px page, and Codex's 16px hand alone on a 262px page. At
+ * 541 pixels the menu opens again with Agent Tower's plan bar over the message box and covers the bar's "to decide" and
+ * supervisor label at the bar's right end: the element on top there is the menu's, and its surface, 90% over an 8px
+ * blur as in Codex's dropdowns, hides them (lib/menu-over-bar.js). Then, 541px wide, in Dark 2026, Light 2026 and the
+ * two high contrast themes, the menu has the theme's input surface at 90%, no border and a 16px radius, and Full access
+ * is in the colour read from Codex's page in that theme. The step runs in a new Codex conversation on the stand-in
+ * app-server (lib/cx-timeline-rows.js).
  */
 const cx = require('./cx-timeline-rows');
 const ICONS = require('./cx-icons');
@@ -134,7 +135,8 @@ async function run(t) {
         if (w) share = Math.min(0.85, Math.max(0.1, share * want / w));
       }
       await cx.pointerAway(chat);
-      /* The button as Codex's permissions button: its name alone where the row has room for it, else Codex's hand alone. */
+      /* The button as Codex's permissions button: the mode's name alone where the row under the message box has room
+         for it, else Codex's hand alone. */
       const btn = await until(async () => { const x = await chat.evaluate(readButton); return x && (want > 440 ? x.words : x.mark) ? x : null; }, 8000) || await chat.evaluate(readButton);
       if (want > 440) {
         check(!!btn && btn.words === 'Ask for approval' && !btn.mark && !btn.codicon, `${want} wide: the approval mode's button is its name alone, "Ask for approval", with no icon before it, as on Codex's page`, btn);
@@ -177,7 +179,7 @@ async function run(t) {
         check(CW.aboutCodexWidth(m.w, words, m.page) && rows.every((r) => Math.abs(r.h - 38) <= 1), `541 wide: the menu as wide as Codex's for its words in this window's font (407.6 in Linux's), within 12 pixels, with rows about 38 high`,
           { w: m.w, h: m.h, codex: codexW, words, rows: rows.map((r) => r.h) });
         await shot('cx-apprmenu-541', { features: ['codex-approval-menu-look'], part: EDITOR,
-          expect: 'The editor area split in two: on the left a new Codex conversation about 541 pixels wide, its approval mode menu open over the message box\'s row with no border and round corners. At its top a grey "How should Codex actions be approved?" and an underlined "Learn more"; under it three rows, none with a coloured band behind it, each led by a filled icon a little dimmer than its words: "Ask for approval" after a hand, with a thin check at its right, as dim as the icons, "Approve for me" after a shield with a small prompt in it, and "Full access" after a shield with an exclamation mark, in a warm pale yellow, each name over a smaller grey line of description, the Full access one yellow too.' });
+          expect: 'The editor area split in two: on the left a new Codex conversation about 541 pixels wide, its approval mode menu open over the message box\'s row with no border and round corners. At its top a grey "How should Codex actions be approved?" and an underlined "Learn more"; under it three rows, none with a coloured band behind it, each led by a filled icon a little dimmer than its words: "Ask for approval" after a hand, with a thin check at the row\'s right end, as dim as the icons, "Approve for me" after a shield with a small prompt in it, and "Full access" after a shield with an exclamation mark, in a warm pale yellow, each name over a smaller grey line of description, the Full access one yellow too.' });
       } else {
         check(rows.some((r) => r.descLines >= 2), '262 wide: a description too long for one line goes on to a second line, as Codex\'s', rows.map((r) => [r.name, r.descLines]));
         await shot('cx-apprmenu-262', { features: ['codex-approval-menu-look'], part: EDITOR,

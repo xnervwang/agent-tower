@@ -5,11 +5,11 @@
 'use strict';
 /*
  * Codex's suggestion of settings and an MCP server's form on a Codex page, as Codex's own page draws them:
- *  - the card's text word for word as on Codex's page (codex-timeline.js SETTINGS_WORDS);
- *  - a line in the log for each form, "<name> requests information" while it waits over the message box and its
- *    folded "<name> requested information" row once answered (paintFormLine);
+ *  - the settings card's text word for word as on Codex's page (codex-timeline.js SETTINGS_WORDS);
+ *  - a line in the log for each form, "<server> requests information" while it waits over the message box and its
+ *    folded "<server> requested information" row once answered (paintFormLine);
  *  - under a waiting settings card, the information and sound buttons and the context ring, the rest of the message
- *    box out of the page (codex-timeline.css).
+ *    box's contents out of the page (display: none, codex-timeline.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -145,7 +145,7 @@ for (const c of [
   });
 }
 
-test("under a waiting settings card the information and sound buttons and the context ring stay, and the rest of the box is out of the page", () => {
+test("under a waiting settings card the information and sound buttons and the context ring stay, and the rest of the box's contents is out of the page", () => {
   const pre = 'body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer';
   /* The box itself stays on the page, with no edge or background. */
   const box = rule(TL, pre);
@@ -157,16 +157,16 @@ test("under a waiting settings card the information and sound buttons and the co
   assert.ok(gone.includes(`${pre} > :not(#tools)`));
   assert.ok(gone.includes(`${pre} > #tools > :not(#infoBtn, #sound, #ring)`));
   assert.ok(gone.includes(`${pre} > #tools::after`), "the line break of a wide row's second line too");
-  /* At the card's left edge, in Codex's order, 20px high, 24px a button. */
+  /* At the card's left edge, in Codex's order, all three 20px high, each button 24px wide. */
   const row = rule(TL, `${pre} > #tools`);
   assert.deepEqual([row['justify-content'], row.height, row.padding, row['flex-wrap']], ['flex-start', '20px', '0', 'nowrap']);
   assert.deepEqual(['#infoBtn', '#sound', '#ring'].map((id) => rule(TL, `${pre} > #tools > ${id}`).order), ['1', '2', '3']);
   assert.equal(rule(TL, `${pre} > #tools > :is(#infoBtn, #sound)`).width, '24px');
   assert.equal(rule(TL, `${pre} > #tools > :is(#infoBtn, #sound, #ring)`).height, '20px');
-  /* The card in the dock is as wide as the box and in the flow, not the log's request card. */
+  /* The card in the dock is as wide as the box and in the flow, unlike a request card in the log. */
   assert.deepEqual(rule(TL, 'body.cx-tl #dock > .question.cx-settings.docked'), { position: 'relative', bottom: 'auto', width: 'auto', 'max-width': 'none', margin: '0' });
   assert.equal(row['margin-left'], '-1px', "its first button's edge on the card's, past the box's edge");
-  /* An answered form's row is not a timeline row: it has no dot or line and sits on the reply's left edge. */
+  /* An answered form's row is not a timeline row: it has no dot or line and lines up with the replies' left edge. */
   assert.equal(rule(TL, 'body.cx-tl #log .question.cx-form-done')['padding-left'], '0');
   assert.ok(selectorsWith(TL, 'display: none').includes('body.cx-tl #log .question.cx-form-done::before'));
   /* No rule takes the whole box out any more. */

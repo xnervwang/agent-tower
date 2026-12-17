@@ -6,11 +6,12 @@
 /*
  * The rail on the right of a Codex page beside a request in the message box's place (an MCP server's form, Codex's
  * suggestion of settings, a question of Codex's own): the request is in the bottom bar, which stands over the rail.
- * Codex's own question there is exactly as wide as the box (codex-chrome.css), not the width an open request takes over
- * the log's right padding. Where the rail has no room over the bar (a short page with a tall request), the bar leaves
- * the rail's column (codex-timeline.js keepRailOver marks it cx-rail-by): what it holds ends at the log's column and
- * its background stops there, so neither covers the other's buttons. The window step cx-railcard reads the same on
- * pages in a tab and in the side bar, in a window 600 pixels high, with document.elementFromPoint.
+ * Codex's own question there is exactly as wide as the box (codex-chrome.css), not the width an open request in the log
+ * takes over the log's right padding. Where the rail has no room over the bar (a short page with a tall request), the
+ * bar leaves the rail's column (codex-timeline.js keepRailOver marks it cx-rail-by): what it holds ends at the log's
+ * column and its background stops there, so the bar and the rail do not cover each other's buttons. The window step
+ * cx-railcard checks the same layout with document.elementFromPoint, on pages in a tab and in the side bar, in a short
+ * window 600 pixels high.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -54,7 +55,7 @@ function first(v) {
 const BAR_BY = 'body[data-agent="Codex"] #bottom.cx-rail-by';
 const ASK_IN_DOCK = 'body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled)';
 
-test("Codex's own question over the message box is as wide as the box, like the tabbed card there on every page", () => {
+test("Codex's own question over the message box is as wide as the box, like the tabbed question card chat.css docks there on every page", () => {
   assert.equal(value(rule(CHROME, ASK_IN_DOCK), 'width'), '100%', "a question of Codex's own in the dock is the dock's width");
   assert.equal(value(rule(CSS, 'body .permission:not(.settled),\nbody .question:not(.settled)'), 'width'), 'var(--ask-w)',
     'an open request elsewhere takes the width over the log\'s right padding');
@@ -89,7 +90,8 @@ function styleOf() {
   return { getPropertyValue: (n) => props.get(n) || '', setProperty: (n, v) => props.set(n, String(v)), removeProperty: (n) => props.delete(n), props };
 }
 /* A page with the log part 60px under the window's top, the rail 166px high ending `g.railBottom` down the window, the
-   bottom bar starting `g.barTop` down with its 24px fading strip, and `cards` (each { top, height, in }). */
+   bottom bar starting `g.barTop` down with its 24px fading strip, and `cards` (each { top, height, in }, `in` the id of
+   the part it is in, the dock by default). */
 function stage(cards, g) {
   const ids = {};
   for (const id of ['log', 'status', 'dock']) ids[id] = { id };
@@ -129,7 +131,7 @@ const timeline = () => {
   return CT.create({ el, icon: () => el(), entries: () => [], head: () => null, now: () => 0 });
 };
 
-test('a request in the message box\'s place: the bar leaves the rail\'s column while the rail has no room over it, and takes it back once it has', () => {
+test('a request in the message box\'s place: the bar leaves the rail\'s column while the rail has no room over it, and takes the column back once the rail has room', () => {
   /* The bar 150px down, the rail ending 230px down: past the bar's top and its fading strip less 4px (170px). */
   const g = { railBottom: 230, barTop: 150 };
   const s = stage([{ top: 190, height: 260 }], g);

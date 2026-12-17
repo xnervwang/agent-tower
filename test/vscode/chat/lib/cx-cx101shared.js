@@ -4,18 +4,18 @@
 
 'use strict';
 /*
- * Where a Codex page differs from the other agents' pages in the parts the three share, for test/vscode/chat/run.js on
- * the fake backend: a new Codex conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with
- * made-up turns posted to its page the way the extension posts them.
+ * Where a Codex page differs from the other agents' pages in the parts the Codex, Claude Code and OpenCode pages share,
+ * for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the stand-in app-server
+ * (lib/cx-timeline-rows.js), with made-up turns posted to its page the way the extension posts them.
  *
  *   cx-cx101shared   the header has the new look, as on a Claude Code or OpenCode page: 28px buttons, Codex's More and
  *                    Settings, then Bookmarks, Session history and New session; a new conversation's page has no
- *                    heading to see or hear; of two turns only the last reply shows Copy and the others at rest, the
- *                    first's under the pointer; a review's Worked line folded has no line running on under it; a patch
- *                    of three files names each file under the folder with its lines added and removed, a deleted one's
- *                    with none; "/goo" and "/gooal" title the Goal row Gooal and "/go" Goal; and a conversation open in
- *                    another app has its notice, a box with Retry, in the message box's place, the box and Work locally
- *                    out of sight until it opens here
+ *                    heading to see or hear; of two turns only the last reply shows Copy and the reply's other buttons
+ *                    at rest, the first's under the pointer; a review's Worked line folded has no vertical line running
+ *                    on under it; a patch of three files names each file under the workspace folder with its counts of
+ *                    lines added and removed, a deleted one's with none; "/goo" and "/gooal" title the / menu's Goal
+ *                    row Gooal and "/go" Goal; and a conversation open in another app has its notice, a box with Retry,
+ *                    in the message box's place, the message box and Work locally out of sight until it opens here
  */
 const fs = require('fs');
 const os = require('os');
@@ -115,7 +115,7 @@ async function run(t) {
     check(JSON.stringify(head.buttons.map((b) => b.title || b.label)) === JSON.stringify(['Chat actions', 'Settings', 'Bookmarks', 'Session history', 'New session']),
       "Codex's More and Settings, then Bookmarks, Session history and New session", head.buttons);
     check(head.buttons.every((b) => b.w === 28 && b.h === 28), 'each button a 28px square', head.buttons.map((b) => [b.w, b.h]));
-    check(head.buttons.slice(2).every((b) => b.mark === 'drawn'), 'the shared buttons\' marks drawn in lines', head.buttons.map((b) => b.mark));
+    check(head.buttons.slice(2).every((b) => b.mark === 'drawn'), 'the last three buttons\' marks drawn in lines', head.buttons.map((b) => b.mark));
     const edge = Math.max(16, (head.width - 1280) / 2);
     check(Math.abs(head.padLeft - (edge - 6)) <= 1 && Math.abs(head.padRight - (edge - 7)) <= 1,
       "its sides 6px and 7px inside the column's edges, as on a Claude Code page", { padLeft: head.padLeft, padRight: head.padRight, edge });
@@ -205,7 +205,7 @@ async function run(t) {
     const lock = await until(async () => { const l = await chat.evaluate(readLock); return l.bar ? l : null; }, 5000) || await chat.evaluate(readLock);
     check(lock.bar && lock.inDock && lock.beforeForm && !lock.overLog, "the notice is in the message box's place, not over the log", lock);
     check(!lock.composer && !lock.where, 'the message box and Work locally are out of sight meanwhile', lock);
-    check(lock.radius === '24px' && lock.border === '1px' && lock.text === HELD && lock.retry === 'Retry', 'a box with 24px corners and a hairline, the title over its line and Retry', lock);
+    check(lock.radius === '24px' && lock.border === '1px' && lock.text === HELD && lock.retry === 'Retry', 'a box with 24px corners and a hairline, the title over its second line, and Retry', lock);
     await cx.pointerAway(chat);
     await shot('cxs6-lock', { features: ['codex open elsewhere'], part: EDITOR,
       expect: 'A Codex conversation tab: the log of "Tidy the notes." above, and at the bottom, where the message box would be, a box with round corners and a thin grey edge holding a lock, "This is open in another app" in bold over "Close it there to continue here." in a quieter grey, and at its right, after a short vertical line, a plain "Retry". There is no message box, no Work locally row, and nothing over the log.' });

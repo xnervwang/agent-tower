@@ -8,11 +8,11 @@
  * the fake backend: a new Codex conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with
  * made-up turns posted to its page the way the extension posts them.
  *
- *   cx-cx101shared3  your message's box with a transparent 1px edge and a 3px bar, 7px over and under its words, 11px
- *                    after them and 9px after the bar; a long one's Show more on the message's fill with its arrow; one
- *                    with exactly as many lines as a folded message shows is shown whole; a shell call's box on the
- *                    page's well, as on a Claude Code page, inside a 1px edge, its rows 6px in, and the programs of a
- *                    command of several parts in the strong ink at font weight 600
+ *   cx-cx101shared3  your message's box with a transparent 1px edge and a 3px bar at its left, 7px over and under its
+ *                    words, 11px after them and 9px after the bar; a long one's Show more on the message's fill with
+ *                    its arrow; one with exactly as many lines as a folded message shows is shown whole; a shell call's
+ *                    box on the page's well, as on a Claude Code page, inside a 1px edge, its rows 6px in, and the
+ *                    programs of a command of several parts in the strong ink at font weight 600
  */
 const fs = require('fs');
 const os = require('os');
@@ -91,7 +91,7 @@ async function run(t) {
 
     const msg = await until(async () => { const u = await chat.evaluate(readMessage, 'Line 1 '); return u && u.folded && u.more ? u : null; }, 8000) || await chat.evaluate(readMessage, 'Line 1 ');
     check(!!msg && msg.pad === '7px 11px 7px 9px' && msg.left === '3px' && msg.top === '1px' && msg.topColor === 'rgba(0, 0, 0, 0)',
-      'your message\'s box has a transparent 1px edge and a 3px bar, 7px over and under its words, 11px after them and 9px after the bar, as on a Claude Code page', msg);
+      'your message\'s box has a transparent 1px edge and a 3px bar at its left, 7px over and under its words, 11px after them and 9px after the bar, as on a Claude Code page', msg);
     /* The arrow is an item of Show more's flex row, so it is drawn as a block. */
     check(!!msg && !!msg.more && msg.more.bg === msg.fill && !!msg.more.arrow && msg.more.arrow !== 'none' && msg.more.position === 'static',
       'a long one\'s Show more is on a row of its own on the message\'s fill with its arrow, as on a Claude Code page', msg && { more: msg.more, fill: msg.fill });
@@ -112,7 +112,7 @@ async function run(t) {
     await chat.evaluate(() => { const r = document.querySelector('#log .tool.cc-shell'); if (r) r.scrollIntoView({ block: 'center' }); });
     await cx.pointerAway(chat);
     await shot('cxs3-2-shell-box', { features: ['codex shell call box'], part: EDITOR,
-      expect: 'A Codex conversation in a tab: a row "Shell echo totals && python3 --version" with its box open under it, a faint well with a thin edge, "echo" and "python3" in bold in the command, a line, then "totals" and "Python 3.12.3"; under it the reply "The totals are in."' });
+      expect: 'A Codex conversation in a tab: a row "Shell echo totals && python3 --version" with its box open under it, a faint well with a thin edge, "echo" and "python3" in bold in the command, a line, then "totals" and "Python 3.12.3"; under the box the reply "The totals are in."' });
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await cx.dropStandIn(call);

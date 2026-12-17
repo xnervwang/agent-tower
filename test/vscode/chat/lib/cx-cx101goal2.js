@@ -7,14 +7,15 @@
  * A Codex conversation's goal bar and its Goal achieved line, for test/vscode/chat/run.js, against the stand-in
  * app-server (test/fake-codex-app-server.js, with test/fake-codex/goals.js answering for goals) as the first Codex
  * channel, in an editor tab:
- *   the goal bar        with Work locally under it, the rail over the message box as on Codex's page: 5px in from the
- *                       box's sides (x 21 on a 541px page whose box starts at 16), its target 16px and its words 38px
- *                       in from the box's left (x 32 and 54 there), its top corners round at 16px, its edges and Work
- *                       locally's clear, Work locally running on under the box's corners with the box drawn over it
- *   Goal achieved       once the model marks the goal complete: in the colour of descriptions, after a rule of 8% of
- *                       the text's colour; on a 262px page, where the reply's row has no room for it after its
- *                       buttons, on a line of its own under them from the row's start, whole; on a 541px page on the
- *                       buttons' line, 10px after them
+ *   the goal bar        with Work locally under it, the rail over the message box as on Codex's page: 5px in from
+ *                       the box's sides (x 21 on a 541px page whose box starts at 16), its target icon 16px and its
+ *                       words 38px in from the box's left (x 32 and 54 there), its top corners round at 16px, its
+ *                       edges and Work locally's clear, Work locally running on under the box's corners with the box
+ *                       drawn over it
+ *   Goal achieved       once the model marks the goal complete: in the colour of descriptions, after a rule in the
+ *                       foreground colour at 8% opacity; on a 262px page, where the reply's row has no room for it
+ *                       after its buttons, on a line of its own under them from the row's start, whole; on a 541px page
+ *                       on the buttons' line, 10px after them
  *   a new goal          set after it, the line is gone from the reply it was under
  * The channel setting goes back as it was, and the tab closes.
  */
@@ -136,7 +137,8 @@ async function run(t) {
       'Work locally runs on 13px under the message box\'s top (the box\'s 12px corners and the 1px it joins the box\'s edge by), and the box is drawn over it', rail);
 
     /* ── Goal achieved ── */
-    /* The goal's time as Codex would have counted it by then, written into the goals file as another process would. */
+    /* The goal's time as Codex would have counted it by the start of the turn that achieves it, written into the
+       stand-in's goals file as another process would. */
     try {
       const all = JSON.parse(fs.readFileSync(goals, 'utf8'));
       for (const k of Object.keys(all)) all[k] = { ...all[k], timeUsedSeconds: USED };
@@ -154,7 +156,7 @@ async function run(t) {
     }
     const a = at[541];
     check(a.there && a.text === 'Goal achieved in 23m 25s' && a.colour === a.grey && a.rule === a.ruleWant,
-      'Goal achieved is in the colour of descriptions, after a rule of 8% of the text\'s colour, as Codex\'s row draws it', a);
+      'Goal achieved is in the colour of descriptions, after a rule in the foreground colour at 8% opacity, as Codex\'s row draws it', a);
     check(a.there && near(a.mid, a.lastMid, 3) && near(a.left - a.lastRight, 10) && !a.cut,
       '541px: it is on the buttons\' line, 10px after them, whole', a);
     const n = at[262];

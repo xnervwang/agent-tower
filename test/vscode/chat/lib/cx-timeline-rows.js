@@ -345,8 +345,8 @@ function readWords() {
   const mc = mode ? getComputedStyle(mode) : null;
   return { page: innerWidth, tools: Math.round((tools.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 100) / 100,
     icons: tools.dataset.cxIcons || '',
-    /* The room between the row's two groups (its spacer), the approval mode's button as it is drawn, the share after
-       the context ring, and each part's width. */
+    /* The room between the row's left and right groups (its spacer), the approval mode's button as it is drawn, the
+       share of the context window in use after the context ring, and each part's width. */
     room: spacer ? tenth(spacer.getBoundingClientRect().width) : null,
     modeBox: shown(mode) ? { w: tenth(mode.getBoundingClientRect().width), h: tenth(mode.getBoundingClientRect().height), pad: `${mc.paddingTop} ${mc.paddingRight}`,
       edge: `${mc.borderTopWidth} ${mc.borderTopStyle}`, radius: mc.borderTopLeftRadius, size: mc.fontSize } : null,
@@ -381,9 +381,9 @@ function wordsWhole(r) {
   return each && (!r.cutParts.length || allIcons) && r.sendIn && !r.pageScroll;
 }
 
-/* The words Codex's composer footer, with the official panel's buttons beside it, shows on a page `page` pixels wide:
-   the model's name is whole; the approval mode is its icon alone at 440 and below and its words from 500; IDE context
-   is its icon alone at 346 and below and its words from 393. */
+/* The words Codex's composer footer, with the official panel's buttons beside it, shows on a page `page` pixels wide,
+   at the widths it was read at (ROW_WIDTHS, below): the model's name is whole; the approval mode is its icon alone at
+   440 and below and its words from 500; IDE context is its icon alone at 346 and below and its words from 393. */
 function officialWords(r) {
   if (!r || !r.mode || !r.model || r.model.cut) return false;
   const mode = r.page <= 440 ? r.mode.words === '' : r.page >= 500 ? r.mode.words === WHOLE.mode : true;
@@ -562,7 +562,7 @@ async function tabWords(t) {
         `a Codex conversation's page ${want} pixels wide in an editor tab: IDE context, Plan and the approval mode each show their words whole or their icon alone, none cut short, the send button in the box`, got);
       check(!!got && officialWords(got),
         `there the model's name is whole, the approval mode ${want <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${want <= 346 ? 'its icon alone' : 'its words whole'}, as the official footer`, got);
-      check(!!got && officialLayout(got), { narrow: 'there the model\'s name has a line of its own over the buttons, as on the other pages in a narrow box',
+      check(!!got && officialLayout(got), { narrow: 'there the model\'s name has a line of its own over the buttons, as on the Claude Code and OpenCode pages in a narrow box',
         line: 'there the information, Focus view and sound buttons are at the left of a line under the row and the context ring at its right end, as the official footer puts them',
         row: 'there every part of the row is on one line, as the official footer has it' }[layoutAt(want)], got);
       check(officialButton(got), "there the approval mode's button has the size of Codex's permissions button: 28px tall and round, 6px in from a 1px clear edge, its words 12px, 30px wide as its icon alone", got && { modeBox: got.modeBox, words: got.mode && got.mode.words });
@@ -574,8 +574,8 @@ async function tabWords(t) {
       if (want === 541) await shot('cx-tl-plan-tab-541', look); else await shot('cx-tl-plan-tab-500', look);
     }
     /* The share of the window in use after the context ring, as the official panel's meter writes it beside its ring:
-       on one line 786 pixels wide, the row still keeping ROW_KEEP between its groups, and at the right end of the line
-       under the row 541 pixels wide. */
+       on one line 786 pixels wide, the row still keeping at least 8px (ROW_KEEP) between its groups, and at the right
+       end of the line under the row 541 pixels wide. */
     const used = viewOf(events, now);
     await post(chat, { ...used, head: { ...used.head, contextPct: 2 } });
     for (const want of [786, 541]) {
@@ -738,8 +738,9 @@ async function sideFoot(t) {
       /* The pointer off it inside the page: a hover box stays where the pointer leaves the page's frame straight from it. */
       await pointerAway(f);
       await until(async () => { const x = await f.evaluate(readSideRow); return x && !x.tip ? true : null; }, 3000);
-      /* Its menu there, as Codex's in a narrow page: no border, a 16px radius and the input surface at 90%, inside the
-         side bar with room at either side, no description cut short, the mode in use checked with Codex's checkmark. */
+      /* Its menu there, as Codex's in a narrow page: no border, a 16px radius and the input surface at 90% opacity,
+         inside the side bar with room at either side, no description cut short, the mode in use checked with Codex's
+         checkmark. */
       const { readMenu: menuOf } = require('./cx-apprmenu');
       await f.click('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
       const m = (await until(async () => { const x = await f.evaluate(menuOf); return x && x.rows.length >= 3 ? x : null; }, 8000)) || await f.evaluate(menuOf);
@@ -1119,7 +1120,8 @@ async function oneFileCard(t, chat, now) {
   console.log(`  note  the one-file card's preview opened ${shown.after} ms after the pointer came on the card`);
   check(!!shown.at && shown.radius === '12px' && shown.fill === shown.dropDown && /\+2/.test(shown.text || '') && /-0/.test(shown.text || '') && !/new file mode/.test(shown.text || ''),
     'the box is rounded 12px on the drop-downs\' colour, its file +2 -0, git\'s new file mode line not among its lines', shown);
-  /* In the counts' place meanwhile, View changes and Codex's arrow up and out after it, 14px (lib/cx-icons.js). */
+  /* In place of the head's added and removed line counts meanwhile, View changes and Codex's arrow up and out after it,
+     14px (lib/cx-icons.js). */
   const arrow = await chat.evaluate(() => {
     const h = document.querySelector('#log .changes-card .cx-changes-hover');
     const n = h && h.querySelector('.codicon');
@@ -1549,7 +1551,7 @@ async function requests(t) {
   /* A question Codex's model asks (request_user_input): Codex gives it as a request with no call of its own, and the
      page's view model gives it the call a Claude Code question has, so that while it waits the log has the row the
      Claude Code panel keeps for AskUserQuestion, "Question" with the ringed dot of a row that waits for your answer
-     (the page's focus colour, Codex's green on this page, as the MCP call's above), over its card. */
+     (the page's focus colour, Codex's green on this page, as the MCP call's dot above), over its card. */
   const ASK = 'Which date format should the report use?';
   const askSchema = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: ASK,
     oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2024-03-09' }, { const: 'US', title: 'US', description: 'Dates like 03/09/2024' }] } } };

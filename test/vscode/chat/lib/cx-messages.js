@@ -169,7 +169,7 @@ const MD_TITLE = 'Tests #1 fix';
 const MD_COPY = '# Tests \\#1 fix\n\n> Fix the tests\n\n<details><summary>2 previous messages</summary>\n\n> Looking at them.\n>\n> <details><summary>Ran a command</summary>\n>\n> - Ran `npm test`\n>\n> </details>\n</details>\n\nThey pass now.\n';
 const TABLE_REPLY = 'Totals by month:\nJanuary is up, February is down.\n\n| Month | Total |\n| --- | --- |\n| January | 12 |\n| February | 9 |';
 /* A table whose cells are long words that do not break, about 530px wide at the least: wider than the reply on a page
-   NARROW_PAGE wide, within it on one WIDE_PAGE wide or wider. */
+   300px wide (NARROW_PAGE), and within the reply on a page 700px wide (WIDE_PAGE) or wider. */
 const WIDE_TABLE_LAST = 'south_west_standby_zone';
 const WIDE_TABLE_REPLY = 'The hosts:\n\n| Host | Role | Region |\n| --- | --- | --- |\n'
   + '| primary_writer_node_one | read_write_primary_role | north_east_primary_zone |\n'
@@ -301,10 +301,10 @@ async function chatStep(t) {
       && drawn.buttons.map((b) => b.name).join(' ') === 'clear pause edit' && drawn.buttons.every((b) => b.same && !b.codicon && pair(b.box, 14, 14)),
     "the goal's row draws Codex's icons at 14px: its target, and the trash, the pause in a ring and the pencil", drawn);
     /* Their colours are Codex's: the target at 70% of the colour of descriptions, the buttons' icons as bright as the
-       objective. A button pressed while the extension answers turns Codex's spinner, and Goal achieved's icon is Codex's
-       check in a ring: the extension answers at once here, and no turn achieves a goal, so each is read off what the page
-       puts there (goal-bar.js draw, chat.js paintAchieved), a button with the codicon of a press and a line with
-       codicon pass. */
+       objective. A button pressed while the extension answers turns Codex's spinner, and Goal achieved's icon is
+       Codex's check in a ring: the extension answers at once here, and no turn achieves a goal, so each is read off
+       what the page puts there (goal-bar.js draw, chat.js paintAchieved), a button with the codicon a press puts there
+       (codicon-loading) and a line with codicon pass. */
     const goalLook = await chat.evaluate(() => {
       const g = document.querySelector('.goal-bar');
       if (!g) return null;
@@ -481,7 +481,7 @@ async function chatStep(t) {
         return all > 0 ? Math.min(0.85, Math.max(0.08, w / all)) : 0.25; }, px);
       await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
     };
-    /* The page's frame once its width is within `ok`, found again after the layout moved it. */
+    /* The page's frame once `ok` accepts its width, found again after the layout moved it. */
     const sized = async (ok) => until(async () => {
       const f = (await again()) || chat;
       const w = await f.evaluate(() => document.documentElement.clientWidth).catch(() => 0);
@@ -643,7 +643,8 @@ async function editStep(t) {
       expect: `Your message "Run ${USER_CODE} and say what it shows." with "${USER_CODE}" in the editor's font on a faint box, its letters the same colour as the words round it, not a greyer one. Under it the reply "It shows the first five rules."` });
 
     // A long paste sent with a message, as Codex's page draws a pasted file on a message of a conversation on this
-    // computer: a file sent with it, named by the paste's first words, the same chip as the file beside it.
+    // computer: a file sent with it, named by the paste's first words, the same chip as the ordinary file sent with the
+    // message.
     const pasteAt = path.join(t.folder || os.tmpdir(), 'attachments', '0b6f3c1e-5d2a-4c8e-9f10-2a3b4c5d6e7f', 'Pasted text.txt');
     const sentPaste = [{ user: 'Sum these up.', said: ['The total is 21.'],
       attachments: [{ kind: 'file', name: 'budgets.py', path: path.join(t.folder || os.tmpdir(), 'expenses', 'budgets.py') },

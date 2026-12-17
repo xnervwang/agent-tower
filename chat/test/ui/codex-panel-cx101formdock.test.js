@@ -7,7 +7,7 @@
  * An MCP server's form on a Codex page stands in the message box's place while it waits, as Codex's own page draws
  * its requests there (codex-timeline.js settleForms):
  *  - a form from any server but codex_settings goes under Work locally, right over the box, as the settings card does,
- *    leaving its line in the log, and back in the log once answered;
+ *    leaving a line in the log where it was asked, and back in the log once answered;
  *  - one request at a time: when several forms wait, each keeps its line in the log, the latest is over the box, and
  *    the others are out of the page (hidden in the log) until their turn comes; an approval or a question of Codex's
  *    that waits goes first;
@@ -131,7 +131,7 @@ test('the dock and the message box under a waiting form look as they do under th
   const dockRule = all.find(([sels]) => sels.includes('body.cx-tl #dock > .question.cx-settings.docked'));
   assert.ok(dockRule && dockRule[0].includes('body.cx-tl #dock > .question.cx-form.docked'), 'as wide as the box in the dock, like the settings card');
   assert.ok(selectorsWith(TL, 'display: none !important').includes('body.cx-tl #log .question.cx-form-queued'), 'a form waiting its turn is out of the page');
-  /* No rule selects an element by a sibling (no + or ~ combinator). */
+  /* No rule for these cards selects an element by a sibling (no + or ~ combinator). */
   for (const [sels] of all) for (const s of sels) if (/cx-form|cx-settings/.test(s)) assert.ok(!/[+~]/.test(s.replace(/:not\([^)]*\)/g, '')), s);
 });
 
@@ -174,7 +174,7 @@ test('two forms waiting at once: the latest is over the box, the other is out of
   }
 });
 
-test('an approval or a question of Codex\'s that waits goes first; the form takes the box\'s place once that one is answered', () => {
+test('an approval or a question of Codex\'s that waits goes first; the form takes the box\'s place once the approval or question is answered', () => {
   for (const kind of ['approval', 'question']) {
     const p = page();
     const other = kind === 'approval'

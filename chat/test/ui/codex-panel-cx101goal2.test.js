@@ -6,10 +6,10 @@
 /*
  * A Codex conversation's goal bar and its Goal achieved line, as Codex's own page draws them:
  *
- *   the goal bar        with Work locally under it, the rail over Codex's message box: 5px in from the box's sides,
- *                       its top corners round at 16px, its rows' 1px edges clear in every theme, its last row running
+ *   the goal bar        with Work locally under it, the rail over Codex's message box: 5px in from the box's sides, its
+ *                       top corners round at 16px, its rows' 1px edges transparent in every theme, its last row running
  *                       on under the box's 12px corners (media/goal-bar.js)
- *   Goal achieved       in the colour of descriptions, after a rule of 8% of the text's colour, as Codex's row of
+ *   Goal achieved       in the colour of descriptions, after a rule in the foreground colour at 8% opacity, as Codex's
  *                       actions draws it; on a line of its own under the reply's buttons, from the row's start, where
  *                       the row has no room for it after them, as Codex's row wraps (media/goal-bar.js)
  *                       taken off the turn it labels once a goal that is not complete comes in, or a goal is set,
@@ -44,19 +44,19 @@ function goalCss() {
 const px = (v) => { const m = /^(-?\d+(?:\.\d+)?)(?:px)?$/.exec(String(v == null ? '' : v).trim()); return m ? Number(m[1]) : NaN; };
 const sides = (v) => { const p = String(v || '').trim().split(/\s+/); return [p[0], p[1] || p[0], p[2] || p[0], p[3] || p[1] || p[0]]; };
 
-test('the goal bar is Codex\'s rail row: 5px in from the message box, clear 1px edges, top corners round at 16px', () => {
+test('the goal bar is Codex\'s rail row: 5px in from the message box, transparent 1px edges, top corners round at 16px', () => {
   const bar = rule(goalCss(), '.goal-bar');
   assert.ok(bar, 'the bar\'s rule');
   const [top, right, bottom, left] = sides(value(bar, 'margin'));
   assert.deepEqual([px(top), px(right), px(bottom), px(left)], [0, 5, -1, 5], 'Codex\'s rail stands 5px in from its message box\'s sides (x 21 on a page whose box starts at 16)');
-  assert.equal(value(bar, 'border'), '1px solid transparent', 'its edges are clear, a high contrast theme\'s too: no theme colour in them');
+  assert.equal(value(bar, 'border'), '1px solid transparent', 'its edges are transparent, a high contrast theme\'s too: no theme colour in them');
   assert.equal(value(bar, 'border-bottom'), '0', 'no line under it');
   assert.equal(value(bar, 'border-radius'), '16px 16px 0 0', 'its top corners round as Codex\'s rail\'s, 16px');
   assert.equal(value(bar, 'padding'), '2px 10px', 'its room inside stays Codex\'s row\'s: the target 1 + 10px in, as at x 32 on Codex\'s page');
   assert.ok(!/var\(--rule/.test(bar) && !/widget-border/.test(bar), 'no theme edge colour left on the bar');
 });
 
-test('Work locally under the goal bar is the rail\'s next row: as wide, clear edges, and on under the box\'s corners', () => {
+test('Work locally under the goal bar is the rail\'s next row: as wide, transparent edges, and on under the box\'s corners', () => {
   const css = goalCss();
   const where = rule(css, '.goal-bar:not([hidden]) + .cx-where');
   assert.ok(where, 'the rule for Work locally under the bar');
@@ -69,7 +69,7 @@ test('Work locally under the goal bar is the rail\'s next row: as wide, clear ed
   const bar = sides(value(rule(css, '.goal-bar'), 'margin'));
   assert.deepEqual([px(right), px(left)], [px(bar[1]), px(bar[3])], 'as far in from the box\'s sides as the bar, so the two are one panel');
   assert.equal(px(top), 0);
-  assert.equal(value(base, 'border'), '1px solid transparent', 'its edges are clear too');
+  assert.equal(value(base, 'border'), '1px solid transparent', 'its edges are transparent too');
   assert.equal(value(where, 'border-top'), '0', 'no line between it and the bar');
   assert.equal(value(where, 'border-radius'), '0', 'and no corners of its own under the bar');
   /* It runs on under the message box by the box's corner and the 1px it joins the box's edge by. Under the bar, the
@@ -82,14 +82,14 @@ test('Work locally under the goal bar is the rail\'s next row: as wide, clear ed
   assert.equal(value(where, 'padding-bottom'), '18px');
 });
 
-test('Goal achieved is in the colour of descriptions, after a rule of 8% of the text\'s colour, as Codex\'s row draws it', () => {
+test('Goal achieved is in the colour of descriptions, after a rule in the foreground colour at 8% opacity, as Codex\'s row draws it', () => {
   const css = goalCss();
   const line = rule(css, '.goal-achieved');
   assert.equal(value(line, 'color'), 'var(--vscode-descriptionForeground)', 'Codex\'s tertiary text in VS Code is the colour of descriptions, not a lighter one');
   assert.ok(!/--faint/.test(line), 'not the page\'s fainter grey, which a light theme mixes with the page');
   const mark = rule(css, '.goal-achieved-rule');
   assert.equal(value(mark, 'border-left'), '1px solid color-mix(in oklab, var(--vscode-foreground) 8%, transparent)',
-    'the rule is Codex\'s border colour in VS Code, 8% of the text\'s colour, not the theme\'s edge (bright in high contrast)');
+    'the rule is Codex\'s border colour in VS Code, the foreground colour at 8% opacity, not the theme\'s edge (bright in high contrast)');
   assert.equal(value(mark, 'height'), '12px', 'and as tall as Codex\'s, 12px');
 });
 
@@ -101,7 +101,8 @@ test('where the reply\'s row has no room for Goal achieved after its buttons, it
   assert.deepEqual([value(after, 'content'), value(after, 'order')], ["''", '1'], 'an empty item ordered between the buttons and the line');
   const item = rule(css, '.reply-acts > .goal-achieved');
   assert.deepEqual([value(item, 'order'), value(item, 'margin-left')], ['2', '0'], 'the line after it, with no margin: where it wraps, it starts at the row\'s start');
-  /* On the buttons' line, it stands as far after them as before: the row's gap, the item, the gap again. */
+  /* On the buttons' line it stands as far after them as a 6px margin would put it: the row's gap, the empty item,
+     the gap again. */
   const gap = px(value(rule(CHAT_CSS, '.reply-acts'), 'gap'));
   const was = px(value(rule(css, '.goal-achieved'), 'margin-left'));
   assert.equal(gap, 4, 'the reply row\'s gap');
@@ -127,7 +128,7 @@ test('a new goal set takes Goal achieved off the turn it labels, as Codex\'s pan
   assert.deepEqual(marks(next), [['tA', null], ['tB', null], ['tC', null]], 'a new goal running: no turn keeps the old label');
 });
 
-test('a goal paused or resumed takes it off too; a goal cleared, or an event with no goal, leaves it', () => {
+test('a goal paused or resumed takes it off too; a goal cleared, or an event with no goal field, leaves it', () => {
   const done = [...turn('tA', T0, 'All tests pass.'), { type: 'goal', goal: null, achieved: achieved() }];
   for (const status of ['paused', 'active', 'blocked', 'usageLimited', 'budgetLimited']) {
     assert.deepEqual(marks(run([...done, { type: 'goal', goal: goal(status) }])), [['tA', null]], `a goal ${status}`);
