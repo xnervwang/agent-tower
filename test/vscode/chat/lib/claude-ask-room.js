@@ -59,7 +59,7 @@ function readRoom() {
   const a = document.activeElement;
   return {
     question: field ? (field.querySelector('legend') || {}).textContent : '',
-    view, viewFor: window.ClaudeAskRoom ? window.ClaudeAskRoom.viewFor(card, document) : null, under, text,
+    view, viewFor: window.ClaudeAskRoom ? window.ClaudeAskRoom.viewFor(card, document) : null, under, text, laid: card.hasAttribute('data-view-under'),
     cardMax: parseFloat(cs.maxHeight), roomWant: room + 22, cardScrolls: card.scrollHeight > card.clientHeight + 1,
     boxMax: parseFloat(fcs.maxHeight), boxWant: boxCap, boxScrolls: form.scrollHeight > form.clientHeight + 1,
     boxTop: form.scrollTop, boxEnd: form.scrollHeight - form.clientHeight, stepWant: Math.min(form.scrollHeight - form.clientHeight, form.scrollTop + (below > 0 ? (by > 16 ? by : form.clientHeight - 32) : -form.scrollTop)),
@@ -106,7 +106,8 @@ async function run(t) {
 
     await inTheme('Default Dark Modern', 'vscode-dark');
     await c.send('[turn:claude-ask-long] Ask two long questions.');
-    const first = await when((x) => x.question === ALPHA.question && x.boxScrolls);
+    /* Once the card is laid out for its view (data-view-under is on it). */
+    const first = await when((x) => x.question === ALPHA.question && x.boxScrolls && x.view > 0 && Array.isArray(x.under) && x.laid);
     if (!check(!!first, 'the turn asks two long questions, the card on the first with its questions\' box able to scroll', first || await now())) return;
 
     // R1. Only the questions' box scrolls.
