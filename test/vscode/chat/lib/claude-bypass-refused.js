@@ -51,7 +51,7 @@ async function run(t) {
   const log = path.join(root, 'claude-bypass-refused.jsonl');
   let id = '';
   try {
-    await k.setting(BYPASS, false);
+    await k.setting('agentTower.chat.claude.allowDangerouslySkipPermissions', false);
     await k.standIn('Stand-in bypass refused', '', log);
     await theme('Default Dark Modern');
     const trust = await k.trust(folder);
@@ -71,7 +71,7 @@ async function run(t) {
     const before = await read();
     check(!before.offered.includes('bypassPermissions') && before.lines === 0, 'while the setting is off the mode menu does not offer Bypass permissions', before);
 
-    await k.setting(BYPASS, true);
+    await k.setting('agentTower.chat.claude.allowDangerouslySkipPermissions', true);
     const offered = await until(async () => { const x = await read(); return x.offered.includes('bypassPermissions') ? x : null; }, 10000, 200);
     if (!check(!!offered, 'once the setting allows it the mode menu offers Bypass permissions', await read())) return;
     await f.locator('.send-group .mode-pick').first().click({ timeout: 5000 });
