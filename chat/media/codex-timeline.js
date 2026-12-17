@@ -2475,8 +2475,8 @@
        button, its counts and its close button and take their clicks. Where the topmost open request starts, down from
        the top of the log's part of the page, is the rail's --cx-ask-top, which keeps it 4px over the request
        (codex-chrome.css); where the rail has no room over it, the request ends at the log's column instead (cx-rail-by),
-       clear of the rail. Measured again in the next frame once a request is painted, opens or settles, and as one's
-       size, the bottom bar's or the log's changes. */
+       clear of the rail, and so does the bottom bar with a request in the message box's place. Measured again in the
+       next frame once a request is painted, opens or settles, and as one's size, the bottom bar's or the log's changes. */
     let railWatch = null;
     let railFrame = 0;
     const railWatched = new Set();
@@ -2503,6 +2503,18 @@
       /* No room: less than the rail's height and 4px over and under it above the request. */
       const by = top !== null && !rail.hidden && rail.offsetHeight > 0 && top < rail.offsetHeight + 8;
       for (const c of asks) if (c.classList.contains('cx-rail-by') !== (by && c.parentElement && c.parentElement.id === 'log')) c.classList.toggle('cx-rail-by');
+      /* A request in the message box's place is in the bottom bar, which stands over the rail. Where the rail has no room
+         over the bar (chat.css #rail lets it into the bar's fading strip up to 4px short of the strip's foot, and no
+         higher than 4px under the log's top), the bar leaves the rail's column (cx-rail-by, codex-chrome.css). */
+      const bar = document.getElementById('bottom');
+      if (bar && bar.classList) {
+        let low = false;
+        if (!rail.hidden && rail.offsetHeight > 0 && asks.some((c) => c.parentElement && c.parentElement.id === 'dock')) {
+          const fade = parseFloat(getComputedStyle(bar).paddingTop) || 0;
+          low = rail.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + fade - 4 + 0.5;
+        }
+        if (bar.classList.contains('cx-rail-by') !== low) bar.classList.toggle('cx-rail-by');
+      }
     }
     function railOverAsk(entry) {
       if (typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
