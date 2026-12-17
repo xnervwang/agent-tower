@@ -53,7 +53,7 @@ for (const agentName of ['Claude Code', 'OpenCode']) {
     const full = agentName === 'OpenCode' ? { how: { send: true }, row: null } : { how: { pick: 0 }, row: 'agent:compact' };
     assert.deepEqual(enter(agentName, 'compact'), full, '/compact and Enter run the agent\'s /compact');
     assert.deepEqual(enter(agentName, 'SQUASH'), full, 'by another of its names, in any case');
-    assert.deepEqual(enter(agentName, 'stat', 1).how, { send: true }, 'a highlight past the list runs nothing');
+    assert.deepEqual(enter(agentName, 'stat', C.slashItems(AGENT_COMMANDS, PAGE_COMMANDS, 'stat', { agentName }).length).how, { send: true }, 'a highlight past the list runs nothing');
   });
 }
 
@@ -66,8 +66,8 @@ test('on a Codex page Enter takes the row lit, its own commands typed in full in
 
 test('a highlight moved to a row is the row Enter takes; with none lit, a page command named in full still runs here', () => {
   const items = C.slashItems(AGENT_COMMANDS, PAGE_COMMANDS, 'hook', { agentName: 'Claude Code' });
-  assert.deepEqual(items.slice(0, 2).map((c) => c.name), ['hooks', 'update-config']);
-  assert.deepEqual(C.slashEnter({ items, index: 1, query: 'hook', fills: true }), { pick: 1 }, 'the row the arrow keys lit');
+  assert.deepEqual(items.slice(0, 3).map((c) => [c.name, c.page]), [['hooks', true], ['hooks', false], ['update-config', false]], "Hooks, then the program's /hooks beside it");
+  assert.deepEqual(C.slashEnter({ items, index: 2, query: 'hook', fills: true }), { pick: 2 }, 'the row the arrow keys lit');
   const page = C.slashItems([], [{ name: 'Fork', description: 'Fork it' }], 'fork', { agentName: 'Claude Code' });
   assert.deepEqual(C.slashEnter({ items: page, index: -1, query: 'FORK', fills: true }), { pick: 0 }, 'a page command typed in full');
   assert.deepEqual(C.slashEnter({ items: [], index: 0, query: 'x', fills: true }), { send: true });

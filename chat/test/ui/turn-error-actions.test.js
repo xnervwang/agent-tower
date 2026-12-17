@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Tests for the line under a turn that failed, on all three kinds of conversation, as the Claude Code panel draws it:
- * Copy error, Try again, which sends the turn's message once more, and Show Logs.
+ * Copy error, Try again, which sends what P.againWords gives (turn-error-latest.test.js), and Show Logs.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -45,7 +45,7 @@ test("Try again takes your own message of that turn, not another conversation's 
 test('the page draws the three buttons, and the panel shows the logs', () => {
   assert.match(PAGE, /if \(time\) stampIn\(time, item\);\n\s*if \(item\.turnError === true\) entry\.el\.append\(errorActions\(item\)\);/);
   assert.match(PAGE, /row\.append\(btn\('Copy error', \(b\) => \{\n\s*api\.postMessage\(\{ type: 'copy', text: String\(item\.text \|\| ''\) \}\);/);
-  assert.match(PAGE, /if \(asked\) row\.append\(btn\('Try again', \(\) => \{ if \(!head \|\| head\.status === 'idle'\) api\.postMessage\(\{ type: 'send', text: asked \}\); \}\)\);/);
+  assert.match(PAGE, /if \(asked\) row\.append\(btn\('Try again', \(\) => \{ if \(!head \|\| head\.status === 'idle'\) api\.postMessage\(\{ type: 'send', text: P\.againWords\(ordered\.map\(\(x\) => x\.item\)\) \}\); \}\)\);/, 'Try again sends what againWords gives (turn-error-latest.test.js)');
   assert.match(PAGE, /row\.append\(btn\('Show Logs', \(\) => api\.postMessage\(\{ type: 'showLogs' \}\)\)\);/);
   const vscode = createFakeVscode();
   const ran = [];

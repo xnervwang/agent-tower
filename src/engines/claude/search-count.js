@@ -22,6 +22,11 @@
  * searchCountOf() gives what a toolResult carries as `display.search`: { words, opens }, `opens` whether a click on the
  * words opens the call's whole result in an editor tab, as the panel's do but for "No files found" and "No matches
  * found" written alone; null for any other call, a failed one, and an empty result.
+ *
+ * Words that count a list of files ("N files", "First N files") carry the list as well, `list` { folder, files }, where
+ * the panel shows that list under the row in place of opening the result (listOf()): the words are then a button that
+ * folds it, and `opens` is false. `files` are the text's lines as the program wrote them, a path each, relative to
+ * `folder`, the folder the program searched from (the account's cwd).
  */
 const TIMED_OUT = 'The search stopped before it finished, most likely at its time limit, so these results are incomplete: more matches may exist. Search a more specific path or pattern.';
 const PAGED = String.raw`(limit: \d+(, offset: \d+)?|offset: \d+)`;
@@ -60,14 +65,35 @@ function firstWords(first, text) {
   return first && first === lines(text).length ? (first > 1 ? `First ${first} files` : 'First file') : '';
 }
 
+/* The most files a count's list carries to the page; the words of a longer list open the result, as any other count's. */
+const LISTED_MOST = 1000;
+
+/* The list a count of files folds under the row, as the panel's new look lists it: a Glob's lines, less the program's
+   note after a list it cut short, or a Grep's lines after its "Found N files"; where the account names the folder the
+   program searched from (cwd) and counts as many files as those lines, and the search did not time out, skip files
+   ahead (appliedOffset) or give a text in angle brackets. null where the words open the result instead. */
+function listOf(tool, text, meta) {
+  const a = accountOf(meta);
+  if (typeof a.cwd !== 'string' || !a.cwd || a.timedOut === true || a.appliedOffset || text.startsWith('<')) return null;
+  const all = text.split('\n');
+  const files = tool === 'Glob' ? all.slice(0, a.truncated === true && Number(a.numFiles) ? -1 : undefined) : all.slice(1);
+  return files.length > 0 && files.length === Number(a.numFiles) && files.length <= LISTED_MOST ? { folder: a.cwd, files } : null;
+}
+
+/* The count `words` of a list of files, with that list where it folds one (listOf). */
+function filesCount(tool, words, text, meta) {
+  const list = listOf(tool, text, meta);
+  return list ? { words, opens: false, list } : { words, opens: true };
+}
+
 function globCount(text, meta) {
   if (text === 'No files found') return { words: 'No files found', opens: false };
   const a = accountOf(meta);
   const first = firstWords(a.truncated === true && a.timedOut !== true ? Number(a.numFiles) : 0, text);
-  if (first) return { words: first, opens: true };
+  if (first) return filesCount('Glob', first, text, meta);
   const found = lines(text);
   const n = found.length === 1 && found[0] === 'No files found' ? 0 : found.length;
-  return { words: n === 0 ? 'No files found' : plural(n, 'file'), opens: true };
+  return n === 0 ? { words: 'No files found', opens: true } : filesCount('Glob', plural(n, 'file'), text, meta);
 }
 
 function grepCount(text, meta) {
@@ -79,7 +105,7 @@ function grepCount(text, meta) {
   const head = filesFound && says(text, filesFound) ? plural(filesFound, 'file')
     : cutList ? firstWords(a.appliedOffset ? 0 : files, text)
       : a.mode !== 'content' ? (LIST_HEAD.exec(text) || [])[1] : '';
-  if (head) return { words: head, opens: true };
+  if (head) return filesCount('Grep', head, text, meta);
   const matches = counted && a.mode === 'count' ? Number(a.numMatches) : 0;
   if (matches && says(text.slice(text.lastIndexOf('\n') + 1), matches)) return { words: plural(matches, 'match', 'matches'), opens: true };
   if (NO_MATCHES.test(text)) return { words: 'No matches found', opens: false };
@@ -92,4 +118,4 @@ function searchCountOf(tool, text, meta, isError) {
   return tool === 'Glob' ? globCount(text, meta) : grepCount(text, meta);
 }
 
-module.exports = { searchCountOf, lines };
+module.exports = { searchCountOf, lines, LISTED_MOST };

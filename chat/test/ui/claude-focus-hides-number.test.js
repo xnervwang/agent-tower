@@ -89,7 +89,7 @@ test("with the focus in the box for other words, the request card's 4 before it 
   const key = of(LOOK_RULES, 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-key');
   assert.deepEqual([key.flex, key.width, key['min-width']], ['none', '16px', '16px']);
   /* The page's row: the number and the box side by side in one label, the box an input with a name of its own. */
-  assert.match(PAGE, /entry\.denyRow = el\('label', 'perm-deny-row'\);\s*entry\.denyRow\.append\(el\('span', 'perm-key', '4'\), entry\.denyBox\);/);
+  assert.match(PAGE, /entry\.denyRow = el\('label', 'perm-deny-row'\);\s*entry\.denyRow\.append\(el\('span', 'perm-key', String\(entry\.decide\.length \+ 1\)\), entry\.denyBox\);/);
   assert.match(PAGE, /entry\.denyBox = el\('input', 'perm-deny'\);\s*entry\.denyBox\.type = 'text';/);
   assert.match(PAGE, /entry\.denyBox\.setAttribute\('aria-label', `Tell \$\{told\} what to do instead\. Enter denies the request with these words\.`\);/,
     'the box is named by its own label, not by the number beside it');
@@ -140,7 +140,7 @@ test('the keys do what they did: a digit typed in either box is typed, and 4 sti
   const box = { tagName: 'TEXTAREA' };
   assert.equal(keysAnswer({ tagName: 'INPUT', type: 'text' }, box, 60000, false), false, 'with the focus in a box on a card, 1 to 9 are typed into it');
   assert.equal(keysAnswer({ tagName: 'BUTTON' }, box, 0, false), true, 'with the focus on an answer, they answer');
-  assert.match(PAGE, /if \(entry && AGENT !== 'Codex' && !entry\.choiceKey && e\.key === '4' && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/,
+  assert.match(PAGE, /if \(entry && AGENT !== 'Codex' && e\.key === \(entry\.choiceKey \? entry\.denyKey : '4'\) && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled && entry\.el\.contains\(entry\.denyBox\)\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/,
     "4 takes the focus to the box, whose number then hides, on a Claude Code or OpenCode page");
 });
 

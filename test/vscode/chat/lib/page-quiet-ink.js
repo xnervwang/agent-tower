@@ -37,6 +37,7 @@ const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const cx = require('./cx-timeline-rows');
 const t3 = require('./t3-replies-common');
 const { panelInks } = require('./agent-logos');
+const { widthTo } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* The page this wide, as the Claude Code panel's was measured, with an editor beside the chat. */
@@ -273,15 +274,12 @@ async function run(t) {
       try {
         await besideFile();
         /* The chat's group the share of the editor area that leaves its page WIDTH wide. */
-        let chat = null, vw = 0;
-        for (let i = 0, all = await area(), left = all > 0 ? Math.min(0.8, Math.max(0.15, (WIDTH + 2) / all)) : 0.3; i < 4; i++) {
-          await layout(left);
-          await sleep(800);
-          chat = await frameWith(page, `body[data-agent="${p.agent}"] #input`, 20000, opened.id);
-          vw = chat ? await chat.evaluate(() => innerWidth).catch(() => 0) : 0;
-          if (!vw || Math.abs(vw - WIDTH) <= 1) break;
-          left = Math.min(0.8, Math.max(0.15, left * WIDTH / vw));
-        }
+        /* Read once the layout under the page is done (lib/editor-room.js). */
+        const find = () => frameWith(page, `body[data-agent="${p.agent}"] #input`, 20000, opened.id);
+        const all = await area();
+        await widthTo(t, find, WIDTH, { most: 0.8, start: all > 0 ? (WIDTH + 2) / all : 0, layout });
+        const chat = await find();
+        const vw = chat ? await chat.evaluate(() => innerWidth).catch(() => 0) : 0;
         if (!check(!!chat && Math.abs(vw - WIDTH) <= 2, `quiet ink: the ${p.agent} page is about ${WIDTH} pixels wide`, { vw })) continue;
         await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine, file, folder));
         for (const which of ['dark', 'light', 'hc']) {

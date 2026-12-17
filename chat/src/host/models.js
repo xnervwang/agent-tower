@@ -10,6 +10,7 @@
  */
 const brand = require('../brand');
 const noticeTime = require('../shared/notice-time');
+const { engineOfModel } = require('../../../src/engines/index');
 
 const SECTION = brand.prefix;
 const fullId = (m) => (String(m.id).includes('/') || !m.providerId ? m.id : `${m.providerId}/${m.id}`);
@@ -17,11 +18,13 @@ const OPENCODE = 'opencode';
 const providerOf = (m) => (m && m.providerId) || (String((m && m.id) || '').split('/')[0]) || '';
 const MODES = ['auto', 'show', 'hide'];
 
+/* At auto the free models are listed while OpenCode has connected no other provider. The window's list has Claude
+   Code's and Codex's models too (src/engines/index.js listModels), which are not providers of OpenCode's. */
 function visibleModels(list, mode, current) {
   const l = Array.isArray(list) ? list : [];
   const m = MODES.includes(mode) ? mode : 'auto';
   if (m === 'show') return l;
-  if (m === 'auto' && !l.some((x) => providerOf(x) !== OPENCODE)) return l;
+  if (m === 'auto' && !l.some((x) => providerOf(x) !== OPENCODE && engineOfModel(x) === 'opencode')) return l;
   return l.filter((x) => providerOf(x) !== OPENCODE || (current && fullId(x) === current));
 }
 
@@ -46,8 +49,12 @@ function createModels({ vscode, listModels, defaultModel }) {
   const setting = () => String(vscode.workspace.getConfiguration(SECTION).get('model') || '').trim();
   const mode = () => String(vscode.workspace.getConfiguration(SECTION).get('openCodeModels') || 'auto');
 
-  async function pick(placeHolder) {
-    const l = visibleModels(await list(), mode(), setting());
+  /* `opts.agent`: the models of that agent alone, as for an OpenCode conversation's first message, which cannot run on
+     another agent's model. Without it every agent's are listed (Choose Model for New Conversations). */
+  async function pick(placeHolder, opts) {
+    const agent = opts && typeof opts.agent === 'string' ? opts.agent : '';
+    const all = await list();
+    const l = visibleModels(agent ? (Array.isArray(all) ? all : []).filter((m) => engineOfModel(m) === agent) : all, mode(), setting());
     if (!l.length) {
       noticeTime.warning(vscode, 'OpenCode has not listed any models yet. Open a conversation once, or connect a provider in OpenCode (opencode auth login), then try again.');
       return null;

@@ -1,0 +1,14 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Where your pinned message stands on a Claude Code or OpenCode page, as the Claude Code panel's new look pins it,
+   after chat.css, whose place for it this replaces there. A Codex page keeps its own. */
+
+/* 10px below the top of the log, as the new look keeps your message's box 10px below the top of its turn, whose head
+   sticks there. Pushed up by the next message (chat.js pinPlace()), its bottom keeps --pin-below clear of where that
+   message's turn begins: the 10px the new look keeps under the box and the 4px under the turn's head. */
+body:not([data-agent="Codex"]) #pinned {
+  top: 10px;
+  --pin-below: 14px;
+}

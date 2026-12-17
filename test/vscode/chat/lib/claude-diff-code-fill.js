@@ -29,6 +29,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const { pointerAway } = require('./pointer-away');
+const { laidOut } = require('./editor-room');
 
 const MESSAGE = '[turn:claude-diff-code-fill] Rename the function and write the second file.';
 const DARK = 'Default Dark Modern';
@@ -228,11 +229,13 @@ async function run(t) {
           inside.filter((p) => !p.same).map((p) => [p.what, p.t, p.color, p.fill]));
       }
       /* The page narrowed beside an empty group, so that the long line, cut by the program to a thousand characters,
-         takes more than five rows of the row's box and is cut there; read once the box is drawn again at that width,
-         the words of the cut in its lines and its buttons under them. */
-      await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: 0.45 }, { size: 0.55 }] }); return true;');
+         takes more than five rows of the row's box and is cut there; read once the layout under the page is done
+         (lib/editor-room.js) and the box is drawn again at that width, the words of the cut in its lines and its
+         buttons under them. */
+      await laidOut(t, f, () => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: 0.45 }, { size: 0.55 }] }); return true;'));
       const cutRead = () => f.evaluate(readFill, { where: 'row', has: cut });
-      const l = (await until(async () => { const v = await cutRead(); return v && v.kind === kindOf[name] && v.pieces.some((p) => /more characters/.test(p.t)) && v.others.some((p) => !p.inRows && p.what === 'foot') ? v : null; }, 20000, 300)) || await cutRead();
+      const cutDone = (v) => !!v && v.kind === kindOf[name] && v.pieces.some((p) => /more characters/.test(p.t)) && v.others.some((p) => !p.inRows && p.what === 'foot');
+      const l = (await until(async () => { const v = await cutRead(); return cutDone(v) ? v : null; }, 20000, 300)) || await cutRead();
       await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;');
       const words = l ? l.pieces.filter((p) => /more characters/.test(p.t)) : [];
       const under = l ? l.others.filter((p) => !p.inRows) : [];

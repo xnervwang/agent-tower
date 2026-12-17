@@ -39,7 +39,8 @@
  * whose reply after its last tool call is a dash or [[quiet]] (chat/src/host/quiet-turn.js) leaves nothing to read and
  * is passed over: more pages of turns are read, USER_PAGES in all, while every ended turn read is such a turn, and a row
  * whose ended turns read all are has no last reply. lastActiveAt is when the last turn ended for a conversation not
- * running, whatever Codex's recency_at says. The same
+ * running, whatever Codex's recency_at says; for one Codex gives no turns of (taken in from a transcript and not opened
+ * since), as its rollout's end says (waiting-marks.js rolloutState). The same
  * reading gives lastUserAt,
  * when the user last wrote (userAtOf): the turns an active goal goes on with, and those a notice, a wake-up or another
  * conversation's message began, are not the user's; a row not read keeps its last turn's start. Codex's updatedAt is the end of a
@@ -86,6 +87,8 @@ const stateDb = require('./state-db');
 const earlierColors = require('./earlier-colors');
 /* The latest-reply file of a conversation a person started that Agent Tower does not have open. */
 const replyUnopened = require('./reply-unopened');
+/* What a rollout's end says of its newest turn. */
+const { rolloutState } = require('./waiting-marks');
 
 const LIST_LIMIT = 100;
 /* Pages of the newest conversations on the machine. */
@@ -436,17 +439,28 @@ function create(api) {
         let at = 0;
         let userAt = null;
         let failed = false;
+        let none = false;
         try {
           let cursor = null;
           for (let page = 0; page < USER_PAGES && (userAt === null || (ended > 0 && !at)); page++) {
             const r = await s.request('thread/turns/list', { threadId: id, limit: page ? MORE_USER_TURNS : USER_TURNS, itemsView: 'summary', ...(cursor ? { cursor } : {}) });
-            if (!page) ended = lastEndOf(r);
+            if (!page) { ended = lastEndOf(r); none = !(r && Array.isArray(r.data) && r.data.length); }
             if (!at) at = lastShownEndOf(r);
             if (userAt === null) userAt = userAtOf(r);
             cursor = r && r.nextCursor;
             if (!cursor) break;
           }
         } catch (e) { failed = true; log(`thread/turns/list ${id}: ${e.message}`); }
+        /* Codex gives no turns of a conversation it took in from a transcript put in its sessions folder until it is
+           opened, and dates its record to when it took it in: its last turn is read from its rollout (Codex's `path`),
+           when it ended and when it started, the start standing for when the user last wrote. */
+        if (none && !running(t)) {
+          const st = rolloutState(t.path);
+          if (st && !st.working && st.endedMs > 0) {
+            ended = st.endedMs;
+            if (st.startedMs > 0 && st.startedMs <= st.endedMs) userAt = st.startedMs;
+          }
+        }
         reading.delete(id);
         /* A reading that failed leaves the row's start of its last turn as when the user last wrote. */
         replies.set(id, { updatedAt: t.updatedAt, at, ended, userAt: failed ? null : userAt === null ? 0 : userAt });
