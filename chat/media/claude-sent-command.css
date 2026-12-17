@@ -1,0 +1,11 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The name of a slash command you sent (chat.js userWords, page-extras.js sentCommandName) in the command font of
+   Claude Code's panel's new look: its code size, nine tenths of the chat font, weight 600, in the editor's font, a
+   little room before the words after it. Codex's page draws a sent command as Codex does. */
+body:not([data-agent="Codex"]) .msg.user .sent-cmd[data-command-name] {
+  font: 600 calc(var(--vscode-chat-font-size, 13px) * .9) / 1 var(--vscode-editor-font-family, monospace);
+  margin-inline-end: 2px;
+}

@@ -72,6 +72,11 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:
   border-color: var(--cc-trust-mode, var(--cc-edge));
   border-bottom: none;
 }
+/* A button in the box with the keyboard focus takes the box's edge back to its edge at rest (chat.css #composer), and
+   the line's with it. */
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within button:focus-visible) > .trust-line {
+  border-color: var(--cc-trust-at-rest, var(--at-hairline-strong));
+}
 /* On a Claude Code page the line follows the box's mode as the box does (chat.css #composer): with the focus in the box
    its edge is the text colour while edits are accepted, the theme's accent in plan mode, whose edge at rest takes 30% of
    it too, and the panel's error red, one that leans to orange pulled back to red, while permissions are bypassed. The

@@ -1,0 +1,240 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * How Claude Code's request card draws a long line of a file's change, as the Claude Code panel's new look draws it,
+ * for test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-card-long-lines.js;
+ * chat/media/claude-box-cap.js lines and .css). The card asks to Edit three lines, the second indented 4 spaces and 392
+ * characters long, one word in its middle changed:
+ *   the page 393px wide   the removed line is cut to what claude-box-cap.js cutRemoved keeps of it, "… " before it and
+ *       "… N more characters" after it in the main ink at the meta size; the added line drawn whole, the rows it wraps
+ *       onto 6 columns in (its indent and 2), the removed line's 2; both keep their spaces where they wrap; over the box
+ *       "Long lines are cut here." in the read ink at 12/13 of the chat's size with Open diff in the control fill inside
+ *       a hairline, a medium weight, 4px over the box; the box held as any card's (no data-preview).
+ *   Open diff opens the change in a diff.
+ *   the page 600px wide   the lines all fit as the panel reckons it (cardLines): none is cut, no note, and the box
+ *       holds 20 of the chat's lines (data-preview="long lines"); at 393px again they are cut again.
+ *   light and high contrast   the note, its button and the words after the cut in the theme's inks.
+ * Lengths within half a pixel; colours as the theme's tokens resolve on the card. The theme, the layout and the tabs
+ * are put back, and the request is declined.
+ */
+const fs = require('fs');
+const path = require('path');
+const C = require('./t2-cards');
+const B = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-box-cap.js'));
+const L = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-line-cut.js'));
+const { pointerAway } = require('./pointer-away');
+
+const MESSAGE = '[turn:claude-card-long-lines] Change the month in show.js.';
+const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
+const NARROW = 393;
+const WIDE = 600;
+const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+
+/* In the page: the open card's change box, each of its lines (its own text, what a cut added before and after it, its
+   indent, the left of its first two rows), the note over the box and its button, the view and fonts the card is laid
+   out by, and the inks the theme's tokens give inside the box and on the card. */
+function readCard() {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const card = [...document.querySelectorAll('#log .permission:not(.settled)')].find((c) => !c.hidden && c.getClientRects().length > 0);
+  const box = card && card.querySelector(':scope > .perm-diff');
+  if (!box || box.hidden) return null;
+  const rect = (e) => { const r = e.getBoundingClientRect(); return { left: r2(r.left), top: r2(r.top), right: r2(r.right), bottom: r2(r.bottom), width: r2(r.width), height: r2(r.height) }; };
+  const ink = (where, prop, expr) => { const p = document.createElement('span'); p.style[prop] = expr; where.appendChild(p); const v = getComputedStyle(p)[prop]; p.remove(); return v; };
+  const line = box.querySelector('.d-add, .d-del') || box;
+  const body = getComputedStyle(document.body);
+  /* The left of each row the text of `code` takes, the words a cut added and the indent that takes no room left out. */
+  const rowsOf = (code) => {
+    const out = [];
+    const walk = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (n.parentElement.closest('.diff-cut, .diff-indent')) continue;
+      for (let i = 0; i < n.length; i++) {
+        const rg = document.createRange();
+        rg.setStart(n, i);
+        rg.setEnd(n, i + 1);
+        const r = rg.getClientRects()[0];
+        if (!r || r.width === 0) continue;
+        if (!out.some((x) => Math.abs(x.top - r.top) < 2)) out.push({ top: r2(r.top), left: r2(r.left) });
+      }
+    }
+    return out;
+  };
+  const lines = [...box.querySelectorAll(':scope > .diff-rows > .diff-row')].map((row) => {
+    const code = row.querySelector(':scope > .diff-text');
+    const s = code ? getComputedStyle(code) : null;
+    const own = code ? [...code.childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains('diff-cut'))).map((n) => n.textContent).join('') : '';
+    const end = code && code.querySelector(':scope > .diff-cut-end');
+    const front = code && code.querySelector(':scope > .diff-cut:not(.diff-cut-end)');
+    const es = end ? getComputedStyle(end) : null;
+    return { k: row.classList.contains('d-add') ? '+' : row.classList.contains('d-del') ? '-' : ' ', text: own, front: front ? front.textContent : '',
+      end: end ? { words: end.textContent, color: es.color, size: parseFloat(es.fontSize), display: es.display } : null,
+      hang: code ? code.style.getPropertyValue('--hang') : '', padding: s ? parseFloat(s.paddingLeft) : 0, indent: s ? parseFloat(s.textIndent) : 0, wraps: s ? s.whiteSpace : '',
+      left: code ? r2(code.getBoundingClientRect().left) : 0, rows: code ? rowsOf(code) : [] };
+  });
+  const bs = getComputedStyle(box);
+  const note = card.querySelector(':scope > .cc-cut-note');
+  const open = note && note.querySelector('.cc-cut-open');
+  const ns = note ? getComputedStyle(note) : null;
+  const os = open ? getComputedStyle(open) : null;
+  return {
+    request: (card.querySelector('button[data-decision="allowOnce"]') || { dataset: {} }).dataset.request || '',
+    page: { width: innerWidth, height: innerHeight }, chat: parseFloat(body.getPropertyValue('--vscode-chat-font-size')) || 13,
+    code: parseFloat(body.getPropertyValue('--cc-chosen-code-size')) || 0, view: parseFloat(card.style.getPropertyValue('--view')) || 0,
+    hc: document.body.classList.contains('vscode-high-contrast'), light: document.body.classList.contains('vscode-light'),
+    box: { rect: rect(box), preview: box.getAttribute('data-preview'), full: box.hasAttribute('data-full'), max: parseFloat(bs.maxHeight), cap: bs.getPropertyValue('--cap').trim() },
+    lines,
+    note: note && !note.hidden && note.getClientRects().length > 0 ? {
+      text: note.textContent, rect: rect(note), next: note.nextElementSibling === box, color: ns.color, size: parseFloat(ns.fontSize), line: parseFloat(ns.lineHeight),
+      open: open && !open.hidden ? { text: open.textContent, rect: rect(open), color: os.color, bg: os.backgroundColor, shadow: os.boxShadow, weight: os.fontWeight, size: parseFloat(os.fontSize),
+        padding: os.padding, radius: os.borderTopLeftRadius, border: os.borderTopStyle } : null,
+    } : null,
+    inks: { primary: ink(line, 'color', 'var(--cc-primary)'), read: ink(card, 'color', 'var(--cc-ink-read)'), fill: ink(card, 'backgroundColor', 'var(--at-fill-control)'),
+      hairline: ink(card, 'color', 'var(--at-hairline-strong)') },
+  };
+}
+
+/* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until, folder } = t;
+  const { CARD, BEFORE, DONE } = C.turnOf('claude-card-long-lines');
+  C.putFiles(folder, { [CARD.file]: BEFORE });
+  /* The rows the card shows: the Edit's own strings, one unchanged line kept beside the change. */
+  const ROWS = [{ k: ' ', t: 'function show() {' }, { k: '-', t: CARD.oldLine }, { k: '+', t: CARD.newLine }, { k: ' ', t: '}' }];
+  const cut = B.cutRemoved(ROWS).rows[1];
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  await theme(THEMES[0][1]);
+  const conv = await C.open(t, { channel: 'Stand-in card long lines' });
+  if (!conv) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
+  const { f } = conv;
+  const kindOf = (v) => (v.hc ? 'hc' : v.light ? 'light' : 'dark');
+  const cardIn = async (want) => (await until(async () => { const v = await f.evaluate(readCard); return v && want(v) ? v : null; }, 20000, 200)) || f.evaluate(readCard);
+  /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it, once the
+     page has taken the new width. */
+  const sizeTo = async (px) => {
+    const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, C.EDITOR);
+    let share = area > 0 ? Math.min(0.8, Math.max(0.15, px / area)) : 0.3;
+    let w = 0;
+    for (let i = 0; i < 5; i++) {
+      const was = await f.evaluate(() => innerWidth);
+      await layout(share);
+      w = await until(async () => { const x = await f.evaluate(() => innerWidth); return x !== was || x === px ? x : null; }, 10000, 100) || await f.evaluate(() => innerWidth);
+      if (Math.abs(w - px) <= 0) break;
+      share += (px - w) / (area || 1);
+    }
+    return w;
+  };
+  /* The pointer off the card, over the top left of the log, once nothing on the card is under it. */
+  const away = async () => {
+    await f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
+    await until(() => f.evaluate(() => !document.querySelector('#log .permission:not(.settled) :hover')), 5000, 50);
+  };
+  /* The lines `v` shows cut as cardLines cuts them for its view and fonts. */
+  const fitOf = (v) => B.fits(ROWS, { width: v.page.width, height: v.page.height, chat: v.chat, code: v.code });
+  /* Card `v` at the narrow width: the removed line cut, the added one whole and hung, the note and its button. */
+  const judgeCut = (tag, v) => {
+    const [, del, add] = v ? v.lines : [];
+    check(!!v && !fitOf(v) && v.box.preview === null && v.box.cap !== '20', `${tag}: the lines do not all fit, and the box is held as any card's`, v && { page: v.page, box: v.box });
+    check(!!del && del.k === '-' && del.text === cut.t && del.front === '… ' && !!del.end && del.end.words === L.endWords(cut.cut) && del.end.display === 'inline-block',
+      `${tag}: the removed line is cut to ${cut.t.length} of its ${CARD.oldLine.length} characters, "… " before it and "${L.endWords(cut.cut)}" after it`,
+      del && { text: del.text.length, front: del.front, end: del.end });
+    check(!!del && !!del.end && del.end.color === v.inks.primary && near(del.end.size, v.chat * 0.85), `${tag}: the words of the cut in the main ink at the meta size`,
+      del && { end: del.end, primary: v.inks.primary, chat: v.chat });
+    check(!!add && add.k === '+' && add.text === CARD.newLine && !add.end && !add.front, `${tag}: the added line drawn whole`, add && { text: add.text.length, end: add.end });
+    const ch = del ? del.padding / 2 : 0;
+    check(!!add && !!del && del.hang === '0' && add.hang === '4' && near(add.padding, 6 * ch) && add.rows.length >= 2 && near(add.rows[1].left - add.left, 6 * ch) && near(add.rows[0].left, add.left)
+      && del.rows.length >= 2 && near(del.rows[1].left - del.left, 2 * ch),
+      `${tag}: the added line's rows after its first 6 columns in, its indent and 2, the cut line's 2, ${Math.round(ch * 600) / 100}px and ${Math.round(ch * 200) / 100}px`,
+      add && del && { add: { hang: add.hang, padding: add.padding, left: add.left, rows: add.rows.slice(0, 2) }, del: { hang: del.hang, padding: del.padding, left: del.left, rows: del.rows.slice(0, 2) } });
+    check(!!add && !!del && add.wraps === 'break-spaces' && del.wraps === 'break-spaces' && v.lines[0].wraps === 'pre', `${tag}: a changed line keeps its spaces where it wraps, an unchanged one stays on its row`,
+      v && v.lines.map((l) => l.wraps));
+    const n = v && v.note;
+    check(!!n && n.next && n.text === 'Long lines are cut here. Open diff' && near(n.rect.bottom + 4, v.box.rect.top) && n.color === v.inks.read && near(n.size, v.chat * 12 / 13) && near(n.line, v.chat * 18 / 13),
+      `${tag}: over the box, 4px over it, "Long lines are cut here. Open diff" in the read ink at 12/13 of the chat's size`, n ? { note: n, box: v.box.rect, read: v.inks.read } : v && v.note);
+    const o = n && n.open;
+    check(!!o && o.text === 'Open diff' && o.bg === v.inks.fill && o.shadow.startsWith(v.inks.hairline) && o.shadow.includes('inset') && o.weight === '500' && o.padding === '0px 6px'
+      && o.radius === '4px' && o.border === 'none' && near(o.size, v.chat * 12 / 13) && near(o.rect.height, v.chat * 18 / 13),
+      `${tag}: Open diff in the control fill inside a 1px hairline, a medium weight, 6px in, corners of 4px`, o && { open: o, inks: v.inks });
+  };
+
+  try {
+    let got = await sizeTo(NARROW);
+    check(got === NARROW, `the chat's page is ${NARROW}px wide`, got);
+    await C.send(f, MESSAGE);
+    // CL1. 393px, dark: the removed line cut, the note and Open diff over the box.
+    let v = await cardIn((x) => x.lines.length === 4 && !!x.note && kindOf(x) === 'dark');
+    if (!check(!!v && v.lines.length === 4, 'the Edit of show.js asks with its card, its four lines in the box', v)) return;
+    judgeCut('393px, dark', v);
+    await pointerAway(page, f, until);
+    await shot('claude-card-long-lines-01-cut-393', { features: ['claude-card-long-lines'], part: C.EDITOR,
+      expect: 'The chat about 393 pixels wide in a dark theme, the change\'s diff open beside it. The card "Make this edit to show.js?" with its folder, then the line "Long lines are cut here." with a small "Open diff" button on a slightly lighter fill with a thin edge, then the box: "function show() {", the removed line in a red band starting "… CHARLIE DELTA ECHO" over three rows and ending "… 78 more characters" in the text\'s own light colour, then the added line "const message = "alpha bravo…" in a green band, its rows after the first starting about six characters to the right of its first character; "2 more lines" or a similar row under the box. Not: the removed line drawn whole, no note over the box, or the added line\'s wrapped rows starting under its first character.' });
+
+    // CL2. Open diff opens the change in a diff, in front: the page opens it beside the chat as the card asks, so the
+    //      chat's group is brought to the front first.
+    const asked = v.request;
+    const front = async () => ((await C.diffTabs(call)) || []).find((x) => x.request === asked && x.active) || null;
+    await call('await vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup"); return true;').catch(() => {});
+    const behind = await until(async () => ((await front()) ? null : true), 10000, 200);
+    const tapped = await C.tap(f, '#log .permission:not(.settled) > .cc-cut-note > .cc-cut-open');
+    const opened = await until(front, 15000, 200);
+    check(!!behind && tapped && !!opened, 'Open diff over the box opens the change in a diff, in front', { behind: !!behind, tapped, after: opened || await C.diffTabs(call) });
+    await away();
+
+    // CL3. 600px: the lines all fit; none cut, no note, the box holds 20 lines. Back at 393px they are cut again.
+    got = await sizeTo(WIDE);
+    check(got === WIDE, `the chat's page is ${WIDE}px wide`, got);
+    v = await cardIn((x) => x.page.width === WIDE && x.box.preview === 'long lines');
+    const [, del, add] = v ? v.lines : [];
+    check(!!v && fitOf(v), `at ${WIDE}px and ${v ? v.page.height : '?'}px high the lines all fit as the panel reckons it`, v && { page: v.page, chat: v.chat, code: v.code });
+    check(!!v && v.box.preview === 'long lines' && v.box.cap === '20' && !v.note && !!del && del.text === CARD.oldLine && !del.end && !del.front && add.text === CARD.newLine,
+      'none is cut, no note over the box, and the box is marked to hold 20 of the chat\'s lines', v && { box: v.box, note: v.note, del: del && del.text.length });
+    const cap = v ? Math.min(v.view * 0.4, v.chat * 20) + (v.box.full ? 0 : v.chat * 1.85) : 0;
+    check(!!v && v.view > 0 && near(v.box.max, cap) && v.box.rect.height <= cap + 0.5,
+      `its box at most 20 of the chat's lines or 40% of the view when that is less${v && !v.box.full ? ', and 1.85 lines more while they fit' : ''}, ${Math.round(cap * 100) / 100}px`,
+      v && { max: v.box.max, height: v.box.rect.height, view: v.view, full: v.box.full });
+    check(!!del && del.hang === '4' && add.hang === '4' && del.rows.length >= 2 && near(del.rows[1].left - del.left, del.padding) && near(del.padding, add.padding),
+      'both lines drawn whole hang their rows 6 columns in', del && { del: { hang: del.hang, padding: del.padding, rows: del.rows.slice(0, 2), left: del.left }, add: add.hang });
+    await pointerAway(page, f, until);
+    await shot('claude-card-long-lines-02-fit-600', { features: ['claude-card-long-lines'], part: C.EDITOR,
+      expect: 'The chat about 600 pixels wide in a dark theme. The card "Make this edit to show.js?" with no "Long lines are cut here." line; its box shows "function show() {", the whole removed line "const message = "alpha bravo charlie…" over about six rows in a red band, the whole added line the same way in green with "april" marked, and "}", all in the box with no row under it; each line\'s rows after its first start about six characters in. Not: "… N more characters", a note over the box, or the box cut short with a row of more lines under it.' });
+    got = await sizeTo(NARROW);
+    await away();
+    v = await cardIn((x) => x.page.width === NARROW && !!x.note);
+    judgeCut('393px again', v);
+
+    // CL4. Light and high contrast: the note, its button and the words of the cut in the theme's inks.
+    for (const [kind, name] of THEMES.slice(1)) {
+      await theme(name);
+      await away();
+      const x = await cardIn((y) => kindOf(y) === kind && !!y.note && y.lines.length === 4);
+      const d = x && x.lines[1];
+      const n = x && x.note;
+      check(!!d && !!d.end && d.end.color === x.inks.primary && !!n && n.color === x.inks.read && !!n.open && n.open.color === x.inks.read && n.open.bg === x.inks.fill
+        && n.open.shadow.startsWith(x.inks.hairline), `${kind}: the words of the cut in the main ink, the note and Open diff in the read ink, its fill and hairline the theme's`,
+      x && { end: d && d.end, note: n, inks: x.inks });
+      if (kind === 'hc') {
+        await pointerAway(page, f, until);
+        await shot('claude-card-long-lines-03-cut-393-hc', { features: ['claude-card-long-lines'], part: C.EDITOR,
+          expect: 'The same card in the high contrast theme, black with light edges: "Long lines are cut here." in white with "Open diff" in white inside a thin edge of the theme\'s contrast colour and no fill, and in the box the cut removed line ending "… 78 more characters" in white. Not: the words of the cut in grey, or "Open diff" on a grey fill.' });
+      }
+    }
+    await theme(THEMES[0][1]);
+    v = await f.evaluate(readCard);
+    await C.tap(f, `#log .permission:not(.settled) button[data-decision="deny"][data-request="${v ? v.request : ''}"]`);
+    const ended = await until(async () => { const x = await f.evaluate(C.readCards); return x.status === 'idle' && x.log.includes(DONE) ? x : null; }, 30000, 300);
+    check(!!ended && !ended.broken.length && !C.BROKEN.test(ended.log) && !ended.errors.length, 'declined, the turn ends with its reply, and the page logs no error',
+      ended && { broken: ended.broken, errors: ended.errors });
+    check(!!ended && !(await f.evaluate(() => !!document.querySelector('#log .cc-cut-note'))), 'the answered card keeps no note', ended && ended.status);
+    check(C.fileText(folder, CARD.file) === BEFORE, 'the file is left as it was', C.fileText(folder, CARD.file));
+  } finally {
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+    await conv.close();
+  }
+}
+
+module.exports = { run, readCard };

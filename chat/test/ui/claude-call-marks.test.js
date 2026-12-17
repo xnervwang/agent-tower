@@ -1,0 +1,152 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Marks on a call's row on a Claude Code or OpenCode page drawn as the Claude Code panel's new look draws them
+ * (media/claude-call-marks.css, media/claude-shell-failure.js): a failed command's exit code as the panel's failure
+ * pill, its box's edge in a high contrast theme, its output a line at a time with the last line in the error ink, the
+ * underline of the words that open something at 75% of their colour, and a row's file link in a dark theme mixed with
+ * the page's lift. None of the rules reaches a Codex page.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { at: pageAt } = require('./page-order');
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
+const CSS = read('claude-call-marks.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const SF = require('../../media/claude-shell-failure.js');
+
+/* The declarations of the rule whose selector list is exactly `selector`. */
+function decl(selector) {
+  const re = /([^{}]+)\{([^{}]*)\}/g;
+  let m;
+  while ((m = re.exec(CSS))) {
+    if (m[1].trim().replace(/\s+/g, ' ') !== selector) continue;
+    const out = {};
+    for (const part of m[2].split(';')) {
+      const i = part.indexOf(':');
+      if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim().replace(/\s+/g, ' ');
+    }
+    return out;
+  }
+  return null;
+}
+
+test('the sheet loads after the sheets whose rules it replaces and whose inks it takes, the script after the edit failure one', () => {
+  const at = pageAt('claude-call-marks.css');
+  assert.ok(at > 0);
+  for (const before of ['chat.css', 'claude-look.css', 'claude-row-look.css', 'claude-error-ink.css', 'claude-edit-failure.css']) {
+    assert.ok(pageAt(before) >= 0 && pageAt(before) < at, before);
+  }
+  assert.ok(pageAt('claude-shell-failure.js') > pageAt('claude-edit-failure.js'));
+});
+
+test('no rule of the sheet reaches a Codex page', () => {
+  const heads = [...CSS.matchAll(/([^{}]+)\{/g)].map((m) => m[1]);
+  for (const head of heads) for (const one of head.split(/,(?![^()]*\))/)) assert.match(one, /body[^ ]*:not\(\[data-agent="Codex"\]\)/, one);
+});
+
+test("a failed command's exit code is the panel's failure pill", () => {
+  const d = decl('body:not([data-agent="Codex"]) .tool-head > .exit-code');
+  assert.equal(d['font-size'], 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)');
+  assert.equal(d['font-weight'], '500');
+  assert.equal(d['border-radius'], '1em');
+  assert.equal(d['padding'], '0 .5em');
+  assert.equal(d['line-height'], 'normal');
+  assert.equal(d['background'], 'color-mix(in srgb, var(--ef-error-mark) 24%, transparent)');
+  assert.equal(d['color'], 'var(--ef-error-label)');
+  assert.equal(decl('body.vscode-light:not([data-agent="Codex"]) .tool-head > .exit-code')['background'],
+    'color-mix(in srgb, var(--ef-error-mark) 15%, transparent)');
+  const hc = decl('body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code');
+  assert.equal(hc['background'], 'none');
+  assert.equal(hc['outline-color'], 'var(--cc-error-text)');
+  assert.equal(hc['color'], 'var(--cc-error-text)');
+});
+
+test("a failed command's box has the error text's edge in a high contrast theme", () => {
+  assert.equal(decl('body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell.state-error')['--cc-well-border'],
+    'var(--cc-error-text)');
+  assert.match(read('claude-row-look.css'), /\.tool\.cc-shell > \.tool-body \{\s*border: 1px solid var\(--cc-well-border\);/);
+});
+
+test("a failed command's lines wrap under themselves and its last one is in the error ink", () => {
+  const line = decl('body:not([data-agent="Codex"]) .tool-out .fail-line');
+  assert.equal(line['white-space'], 'pre-wrap');
+  assert.equal(line['text-indent'], 'var(--hang, 2ch) hanging');
+  assert.equal(decl('body:not([data-agent="Codex"]) .tool-out .fail-line.fail-last')['color'], 'var(--cc-error-text)');
+});
+
+test('the last line with words is the failing one, each line hung as a kept output line is', () => {
+  const out = SF.shapes('Traceback (most recent call last):\n  File "<string>", line 1, in <module>\nModuleNotFoundError: No module named \'x\'\n\n');
+  assert.deepEqual(out.map((s) => s.failing), [false, false, true, false]);
+  assert.deepEqual(out.map((s) => s.hang), [2, 4, 2, 2]);
+  assert.deepEqual(SF.shapes('').map((s) => s.failing), [false]);
+});
+
+test("the painter draws a span a line, the text unchanged, and once for the same text", () => {
+  const made = [];
+  const doc = { createElement: () => { const s = { classList: { contains: (c) => s.className.split(' ').includes(c) }, style: { setProperty(k, v) { s[k] = v; } } }; made.push(s); return s; } };
+  const pre = { ownerDocument: doc, firstElementChild: null, replaceChildren(...kids) { this.kids = kids; this.firstElementChild = kids[0]; } };
+  const entry = { outPre: pre };
+  SF.paint(entry, 'a\n  b\nerr');
+  assert.deepEqual(pre.kids.map((k) => k.textContent), ['a\n', '  b\n', 'err']);
+  assert.deepEqual(pre.kids.map((k) => k.className), ['fail-line', 'fail-line', 'fail-line fail-last']);
+  assert.equal(pre.kids[1]['--hang'], '4ch');
+  const n = made.length;
+  SF.paint(entry, 'a\n  b\nerr');
+  assert.equal(made.length, n);
+});
+
+test("chat.js draws only a failed command's unfolded output a line at a time, on a page that is not Codex", () => {
+  const js = read('chat.js');
+  assert.match(js, /if \(!OL && AGENT !== 'Codex' && shell && it\.state === 'error' && !fold && window\.ClaudeShellFailure\) window\.ClaudeShellFailure\.paint\(entry, result\);/);
+});
+
+test('the words that open something are underlined at 75% of their colour, in their colour in a high contrast theme', () => {
+  assert.equal(decl('body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens])')['text-decoration-color'],
+    'color-mix(in srgb, currentColor 75%, transparent)');
+  assert.equal(decl('body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens])')['text-decoration-color'],
+    'currentColor');
+});
+
+test("a row's file link in a dark theme is the link colour mixed half with the page's lift", () => {
+  assert.equal(decl('body.vscode-dark:not([data-agent="Codex"])')['--cm-link'],
+    'rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2))');
+  assert.equal(decl('body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link, body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:hover')['color'],
+    'var(--cm-link)');
+});
+
+test("a shell command of one line marks the rows it wraps onto with an arrow under its first word", () => {
+  const pre = decl('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.one-line pre');
+  assert.equal(pre['padding-left'], 'calc(4px + 2ch)');
+  assert.equal(pre['text-indent'], '-2ch');
+  assert.equal(pre['position'], 'relative');
+  const mark = decl('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.one-line pre::after');
+  assert.equal(mark['top'], 'calc(3px + 1lh)');
+  assert.equal(mark['mask'], 'var(--wrap-mark) 0 0 / 100% 1lh repeat-y');
+  assert.equal(mark['background'], 'var(--cc-control-border, var(--at-hairline-strong))');
+  assert.match(read('chat.css'), /:root \{\s*--wrap-mark: url\("data:image\/svg\+xml,/);
+  assert.match(read('chat.js'), /entry\.inBox\.classList\.toggle\('one-line', ccShell && !String\(shownInput\(entry, item\.input\) \|\| ''\)\.trimEnd\(\)\.includes\('\\n'\)\)/);
+});
+
+test("a shell call's name is followed by 3px and a space in the chat's font", () => {
+  assert.equal(decl('body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head .tool-summary:not(:empty)')['margin-left'], '-3px');
+  const sp = decl('body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before');
+  assert.equal(sp['content'], '" "');
+  assert.equal(sp['white-space'], 'pre');
+  /* The row's gap the 3px is taken from. */
+  assert.match(read('chat.css'), /\.tool-head \{\s*display: flex;\s*align-items: baseline;\s*gap: 6px;/);
+});
+
+test('under a narrow box the count and Open in editor keep their words on a line, Open in editor wrapping to the right', () => {
+  assert.equal(decl('body:not([data-agent="Codex"]) .out-foot')['flex-wrap'], 'wrap');
+  assert.equal(decl('body:not([data-agent="Codex"]) .out-foot > :is(.out-more, .out-open), body:not([data-agent="Codex"]) .tool-out .out-fold > :is(.out-more, .out-open)')['white-space'], 'nowrap');
+  assert.equal(decl('body:not([data-agent="Codex"]) .tool-out .out-fold')['flex-wrap'], 'wrap');
+  assert.equal(decl('body:not([data-agent="Codex"]) .tool-out .out-fold > .out-open')['margin-left'], 'auto');
+  assert.match(read('chat.css'), /\.out-open \{\s*margin: 0 4px 0 auto;/);
+});

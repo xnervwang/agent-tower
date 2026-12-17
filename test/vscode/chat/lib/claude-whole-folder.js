@@ -22,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { textOf } = require('../helper/stand-in-turns/claude-whole-folder');
+const { pointerAway } = require('./pointer-away');
 
 const WIDTH = 820;
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
@@ -179,24 +180,24 @@ async function run(t) {
       const changeRoom = /^calc\((\d+\.\d\d)em \+ 0em \+ clamp\(10px, round\(down, var\(--vscode-chat-font-size, 13px\) - 1px, 2px\), 24px\) \+ 12px\)$/;
       for (const [r, same, what] of [[eShort, true, 'the Edit of the file in the short folder'], [eLong, false, 'the Edit of the file in the long folder']]) {
         if (!placed(r, same, `${name}: ${what}`)) continue;
-        atEnd(r, '+1 −1', 13, `${name}: ${what}`, got.quiet, size);
-        check(!!r.caret && near(r.caret.left, r.state.box.right + 3) && near(r.caret.right, r.dir.box.right + 2), `${name}: ${what}: its caret 3px after the counts, its right edge 2px past the folder's`,
+        atEnd(r, '+1 −1', 15, `${name}: ${what}`, got.quiet, size);
+        check(!!r.caret && near(r.caret.left, r.state.box.right + 3) && near(r.caret.right, r.dir.box.right), `${name}: ${what}: its caret 3px after the counts, its right edge at the folder's`,
           { caret: r.caret, state: r.state && r.state.box, dir: r.dir.box });
         const m = changeRoom.exec(r.room);
         check(!!m && near(r.dir.reserved, Number(m && m[1]) * size + icon(got.chat) + 12), `${name}: ${what}: its room is the counts' width, the arrow's icon and 12px`, { room: r.room, reserved: r.dir.reserved });
       }
-      /* A failed Edit: the pill Failed, and the row's arrow in its flow 3px after it, its right edge 2px past the folder's
-         (claude-edit-failure.css), the room the pill's width, its em, the arrow's icon and 12px. */
+      /* A failed Edit: the pill Failed, and the row's arrow in its flow 3px after it, its right edge at the folder's
+         (claude-whole-folder.css), the room the pill's width, its em, the arrow's icon and 12px. */
       if (eFail && placed(eFail, true, `${name}: the failed Edit of the file in the short folder`)) {
-        atEnd(eFail, 'Failed', 13, `${name}: the failed Edit`, '', size);
-        check(!!eFail.chev && near(eFail.chev.left, eFail.state.box.right + 3) && near(eFail.chev.right, eFail.dir.box.right + 2),
-          `${name}: the failed Edit's arrow is 3px after Failed, its right edge 2px past the folder's`, { chev: eFail.chev, state: eFail.state && eFail.state.box, dir: eFail.dir.box });
+        atEnd(eFail, 'Failed', 15, `${name}: the failed Edit`, '', size);
+        check(!!eFail.chev && near(eFail.chev.left, eFail.state.box.right + 3) && near(eFail.chev.right, eFail.dir.box.right),
+          `${name}: the failed Edit's arrow is 3px after Failed, its right edge at the folder's`, { chev: eFail.chev, state: eFail.state && eFail.state.box, dir: eFail.dir.box });
         const m = /^calc\((\d+\.\d\d)em \+ 1em \+ clamp\(10px, round\(down, var\(--vscode-chat-font-size, 13px\) - 1px, 2px\), 24px\) \+ 12px\)$/.exec(eFail.room);
         check(!!m && near(eFail.dir.reserved, Number(m && m[1]) * size + size + icon(got.chat) + 12), `${name}: the failed Edit's room is the pill's width, its em, the arrow's icon and 12px`, { room: eFail.room, reserved: eFail.dir.reserved });
       } else check(!!eFail, `${name}: a row for the failed Edit`, got.rows.length);
       if (tag === 'dark') edge = { content: rLines.content, start: rLines.dir.box.left, reserved: rLines.dir.reserved, font: rLines.dir.font };
 
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       await c.f.evaluate(() => { const log = document.getElementById('log'); if (log) log.scrollTop = 0; });
       await until(() => c.f.evaluate(() => { const log = document.getElementById('log'); return !!log && log.scrollTop === 0; }), 5000, 100);
       const opts = { features: ['claude-whole-folder'], part: common.EDITOR,

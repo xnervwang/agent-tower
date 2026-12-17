@@ -20,13 +20,18 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded > .q-card-head 
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-tab.q-tab-one {
   color: var(--at-ink-strong);
 }
-/* Folded, the room after the headers says "Waiting for your answer…" at 12/13 of the chat's text in the quiet ink, 8px
-   after the headers and 4px before the expand button, kept to the right and out of sight once it no longer fits on the
-   row; the cancel button is gone and the expand button ends the row, as the panel's new look folds the card. */
+/* Open, nothing stands between the headers and the fold button (chat.js ccAskCard's q-card-wait). Folded, the card has
+   no cancel button and says "Waiting for your answer…" there, at the right end beside the fold button, in the quiet ink
+   at 12/13 of the chat's text, as the panel's new look does; the headers keep their own width and the words take the
+   rest of the row. With too little room for all of the words they drop to a second line, cut away, so that none shows
+   rather than a part. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-card-wait {
   display: none;
 }
-body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-head .q-tabs {
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-close {
+  display: none;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded > .q-card-head > .q-tabs {
   flex: 0 1 auto;
 }
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-wait {
@@ -34,26 +39,22 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-wait {
   flex: 1 1 0;
   flex-wrap: wrap;
   justify-content: flex-end;
-  overflow: hidden;
-  min-width: 4px;
+  min-width: 0;
   height: 1lh;
+  overflow: hidden;
+  color: var(--at-ink-quiet);
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
-  font-weight: 400;
-  color: var(--cc-quiet);
+  line-height: 1.5;
 }
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-wait::before {
-  content: "";
+  content: '';
   height: 1lh;
 }
+/* 4px before the words, none after them: the row's 6px gaps on either side of this box stand where the panel has 2px
+   gaps and 8px and 4px inside its box, so the words end 6px before the fold button and show once the box has room for
+   them and 12px more around the gaps, as the panel's. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-wait::after {
-  content: "Waiting for your answer\2026" / "";
+  content: 'Waiting for your answer\2026' / '';
   white-space: nowrap;
-  margin-left: 8px;
-  margin-right: 4px;
-}
-body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-close {
-  display: none;
-}
-body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.q-folded .q-card-fold {
-  margin-right: 0;
+  margin-inline-start: 4px;
 }

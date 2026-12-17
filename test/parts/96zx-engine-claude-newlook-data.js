@@ -164,7 +164,10 @@ module.exports = async ({ eq, tmp, root }) => {
       user(9001, SUMMARY, { isCompactSummary: true, isVisibleInTranscriptOnly: true }),
       user(9100, '<local-command-stdout>Compacted </local-command-stdout>', {}),
     ].join('\n') + '\n');
-    const evs = await H.historyOf(path.join(proj, `${R}.jsonl`));
+    /* Opened from its compaction, as Claude Code's panel opens it, with the page before it in front. */
+    const opened = await H.historyOf(path.join(proj, `${R}.jsonl`));
+    eq(opened[0] && opened[0].type, 'earlierHistory', 'replayed, the conversation opens from its compaction');
+    const evs = [...await H.historyOf(path.join(proj, `${R}.jsonl`), { before: opened[0].before }), ...opened.slice(1)];
     const res = evs.filter((e) => e.type === 'toolResult');
     eq(res.map((e) => [e.id, e.display ? e.display.patch.rows.length : 0]), [['ed1', 8], ['me1', 8], ['ed2', 0], ['ag1', 0], ['ed3', 0]],
       'replayed, an Edit\'s and a MultiEdit\'s results carry display.patch; a declined edit and a result with no structuredPatch carry none');

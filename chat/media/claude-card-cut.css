@@ -1,0 +1,20 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* What a long line of a request card's change has cut off its start and its end (claude-line-cut.js dress, for a box
+   the page does not fold), as the Claude Code panel's card writes it: in the chat's font at the meta size and the quiet
+   ink, never broken, the end's words on a row of their own when they do not fit after the line. After
+   claude-line-cut.css, whose words for a call's row these are. A Codex page keeps its own. */
+body:not([data-agent="Codex"]) .tool-diff.perm-diff .diff-cut {
+  color: var(--cc-quiet);
+  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  white-space: nowrap;
+  user-select: none;
+}
+body:not([data-agent="Codex"]) .tool-diff.perm-diff .diff-cut-end {
+  display: inline-block;
+  text-indent: 0;
+  white-space: normal;
+}

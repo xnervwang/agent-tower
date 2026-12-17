@@ -27,7 +27,9 @@ const NARROW = 346;
 const WIDE = 566;
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
 const NEAR = 0.5;
-const near = (a, b, d = NEAR) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const SP = require('./screen-px');
+let PX = 1;
+const near = (a, b, d = NEAR) => SP.near(a, b, PX, d);
 
 /* In the page: the call row whose change has `has` in it, marked `mark` for the test to click in: its rows (a line by
    its kind, the row in place of removed lines by its words in brackets), that row's box, its button's and its
@@ -88,6 +90,7 @@ function bringIn(has) {
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const file = path.join(folder, FOLD.file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -146,7 +149,7 @@ async function run(t) {
       'the row is as tall as its line, 1.5 of the meta size, right under the removed lines and over the added ones', r && { size: r.size, line: r.line, box: r.box, prev: r.prev, next: r.next, chat: e.chat });
     check(!!r && near(r.button.left - r.box.left, 10 + 12 + 8 - 7) && near(r.button.top, r.box.top - 1) && near(r.button.height, r.box.height + 2),
       'its button 23px in from the row (10 in, a hairline of 12, 8 between, 7 over it) and a pixel over it at its top and bottom', r && { button: r.button, box: r.box });
-    check(!!r && r.before.width === 12 && r.before.top === 1 && r.after.top === 1 && r.before.color === e.hairline && r.after.color === e.hairline && r.gap === 8 && r.padding.join() === '10,10',
+    check(!!r && (PX > 1 ? near(r.before.width, 12) : r.before.width === 12) && SP.isEdge(r.before.top, 1, PX) && SP.isEdge(r.after.top, 1, PX) && r.before.color === e.hairline && r.after.color === e.hairline && r.gap === 8 && r.padding.join() === '10,10',
       'between a hairline 12px wide and one to the row\'s end, 8px from the words, in the hairline\'s ink', r && { before: r.before, after: r.after, gap: r.gap, padding: r.padding, hairline: e.hairline });
     check(!!r && r.color === e.quiet && r.fill === e.quiet && r.deco === 'none', 'its words in the quiet ink, not underlined', r && { color: r.color, fill: r.fill, quiet: e.quiet, deco: r.deco });
     await away();

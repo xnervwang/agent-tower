@@ -249,7 +249,7 @@ test('the box over the ring has neither the cost nor Compact now: the Context us
   assert.deepEqual(['cost', 'compact'].filter((k) => k in box), [], 'the box gives neither');
   /* The page asks the agent's command list, and the Context usage dialog compacts as the slash menu would. */
   assert.match(PAGE, /const agentHas = \(name\) => commands\.some\(\(c\) => c && c\.name === name\);/);
-  assert.match(PAGE, /const usageCompacts = \(\) => agentHas\('compact'\) \|\| caps\.compact === true;/);
+  assert.match(PAGE, /const usageCompacts = \(\) => AGENT === 'Claude Code' \|\| agentHas\('compact'\) \|\| caps\.compact === true;/);
   assert.match(PAGE, /function compactFromUsage\(\) \{[\s\S]{0,240}?api\.postMessage\(\{ type: 'send', text: '\/compact' \}\);/);
   assert.match(PAGE, /if \(!ctxBox\.hidden\) fillCtxBox\(\);/, 'a box that is open follows a new command list');
 });

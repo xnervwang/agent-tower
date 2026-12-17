@@ -13,6 +13,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { pointerAway } = require('./pointer-away');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -117,7 +118,7 @@ async function openClaude(t, env, name) {
 
 /* The box over the ring once `fn(box)` holds, the pointer on the ring; null when it does not within `ms`. */
 async function hoverRing(t, f, fn, ms = 15000) {
-  await t.page.mouse.move(2, 2);
+  await pointerAway(t.page, f, t.until);
   await f.hover('#ring');
   return t.until(async () => { const r = await f.evaluate(readContext); return r.box && fn(r.box) ? r.box : null; }, ms, 200);
 }

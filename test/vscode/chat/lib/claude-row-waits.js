@@ -14,6 +14,7 @@
  * click shuts it. The theme is put back.
  */
 const C = require('./t2-cards');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-row-waits] Raise the rate of the plan.';
 
@@ -74,7 +75,7 @@ async function run(t) {
   const { f } = conv;
   const row = () => f.evaluate(readRow);
   const rowWhen = (pred, ms = 15000) => until(async () => { const x = await row(); return pred(x) ? x : null; }, ms, 200);
-  const away = () => t.page.mouse.move(5, 5);
+  const away = () => pointerAway(t.page, f, until);
   /* The tool's name on the head, in the box it shares with the file's name (tool-file-row.js lead); not the file's name,
      which opens the file. */
   const HEAD_NAME = '#log .tool[data-tool="Edit"] > .tool-head .tool-name';
