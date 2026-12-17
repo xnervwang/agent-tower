@@ -4832,6 +4832,9 @@ async function main() {
        words of an empty list of files, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-menu-look.js). */
     if (!real && step('claude-menu-look')) await require('./lib/claude-menu-look').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The Context usage dialog sized as the Claude Code panel's new look sizes it, in a dark and a light theme, on the
+       stand-in claude program (lib/claude-usage-dialogs.js). */
+    if (!real && step('claude-usage-dialogs')) await require('./lib/claude-usage-dialogs').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

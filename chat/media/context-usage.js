@@ -165,7 +165,8 @@
        place, and before they come nothing, since after a compaction those counts are of the context before it. */
     const kinds = !cats.length && o.breakdown !== true && typeof head.contextBreakdown === 'string' ? head.contextBreakdown.split('\n').filter(Boolean) : [];
     const more = (n) => (n > SHOWN + 1 ? n - SHOWN : 0);
-    const failed = ask && ask.state === 'failed' ? `Couldn’t load context usage: ${ask.reason || 'no answer came'}` : '';
+    /* Before the first reply there is nothing to account for, so an agent that gives no account then has not failed. */
+    const failed = ask && ask.state === 'failed' && (g.used || cats.length) ? `Couldn’t load context usage: ${ask.reason || 'no answer came'}` : '';
     let message = '';
     if (!failed && o.breakdown === true && !cats.length && ask && ask.state === 'loading') message = 'Loading context usage…';
     else if (!g.used && !cats.length) message = 'Context usage shows after the first reply.';

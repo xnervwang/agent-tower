@@ -222,12 +222,12 @@ test('typing in Filter servers… narrows the list and keeps the focus; with no 
   assert.equal(p.box().querySelector('.cl-mcp-unused'), null);
 });
 
-test('with no servers it says No MCP servers configured with Add server under it; a host that cannot read them alone gives the Status dialog\'s, drawn the same way', () => {
+test('with no servers it says No MCP servers configured with Add server in the title bar; a host that cannot read them alone gives the Status dialog\'s, drawn the same way', () => {
   const p = opened([]);
   assert.ok(p.box().textContent.includes('No MCP servers configured'));
   assert.equal(p.box().querySelector('.cl-mcp-filter'), null);
-  assert.equal(p.box().querySelector('.cl-dialog-head-slot').childNodes.length, 0);
-  assert.equal(p.box().querySelector('.cl-dialog-content').querySelector('.cl-hook-add').textContent, 'Add server');
+  assert.equal(p.box().querySelector('.cl-dialog-head-slot').querySelector('.cl-hook-add').textContent, 'Add server');
+  assert.equal(p.box().querySelector('.cl-dialog-content').querySelector('.cl-hook-add'), null);
   const q = opened([{ name: 'fs', status: 'connected', scope: 'user', tools: 3 }], { mcpActions: true });
   assert.deepEqual(q.box().querySelectorAll('.cl-mcp-scope').map((h) => h.textContent), ['User (1)']);
   q.row('fs').fire('click');

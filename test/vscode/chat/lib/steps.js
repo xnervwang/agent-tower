@@ -366,6 +366,7 @@ const NEEDS = {
   'claude-ring-empty': [],
   'claude-reply-prose': [],
   'claude-menu-look': [],
+  'claude-usage-dialogs': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

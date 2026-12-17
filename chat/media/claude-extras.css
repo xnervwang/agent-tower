@@ -1760,6 +1760,58 @@ textarea.cl-memory-text {
 .cl-mcp-box {
   max-width: 574px;
 }
+/* Where the page follows Claude Code's panel, its dialogs as wide as the panel's: MCP servers 600px, Account and usage
+   426px, both at most the page less 32px. */
+body:not([data-agent="Codex"]) .cl-dialog-box.cl-mcp-box {
+  width: min(600px, calc(100vw - 32px));
+  max-width: none;
+}
+body:not([data-agent="Codex"]) .cl-dialog-box.cl-usage-box {
+  width: min(426px, calc(100vw - 32px));
+}
+/* Account and usage as the panel lays it out: the words Account and Usage for a screen reader alone; each value right
+   after its name and set to the right edge, the names whole and a long value broken into lines; Session and Usage by
+   model in the reading ink, and each model's counts a step smaller, broken between its pieces. With no MCP server the
+   MCP servers dialog says so in the middle, in the quiet ink. */
+body:not([data-agent="Codex"]) .cl-usage-box .cl-section {
+  position: relative;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-section > .cl-section-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-rows {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-rows > .cl-value {
+  text-align: right;
+  text-wrap: balance;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-sub {
+  color: var(--at-ink-read);
+}
+body:not([data-agent="Codex"]) .cl-usage-models > .cl-label {
+  color: var(--at-ink-read);
+  font-weight: 600;
+}
+body:not([data-agent="Codex"]) .cl-usage-counts {
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+  line-height: 1.4;
+}
+body:not([data-agent="Codex"]) .cl-usage-counts > span {
+  white-space: nowrap;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--at-hairline);
+  color: var(--at-ink-quiet);
+  text-align: center;
+}
 .cl-mcp-list {
   display: flex;
   flex-direction: column;
