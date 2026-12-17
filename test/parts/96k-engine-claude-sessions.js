@@ -75,8 +75,8 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       const p = { pid: 7, entrypoint: 'cli', kind: 'interactive', cwd: path.join(home, 'proj'), status: 'idle', startedAt };
       const term = (info) => () => ({ program: '', pane: '', tmux: '', screen: '', ...info });
       eq(S.placeOf(p, { home, now, tty: () => 'pts/28', terminal: term({ program: 'tmux', pane: '%0', tmux: 'c58' }) }),
-        { kind: 'terminal', label: `tmux session "c58" in ~${path.sep}proj`, detail: ['tmux pane %0', 'Device: /dev/pts/28', 'pid 7, running for 4s', `in ~${path.sep}proj`], running: false },
-        'claude in a tmux pane is named by its tmux session, and the hover says its pane, its device and how long it has run');
+        { kind: 'terminal', label: `tmux session "c58" in ~${path.sep}proj`, detail: ['tmux pane %0', 'Device: /dev/pts/28', 'pid 7, running for 4s', `in ~${path.sep}proj`], running: false, startedAt },
+        'claude in a tmux pane is named by its tmux session, and the hover says its pane, its device and how long it has run, from the start it also has');
       eq([S.placeOf(p, { home, now, tty: () => 'pts/3', terminal: term({ screen: 'work' }) }).label, S.placeOf(p, { home, now, tty: () => 'pts/3', terminal: term({ program: 'vscode' }) }).label,
         S.placeOf(p, { home, now, tty: () => 'pts/3', terminal: term({ program: 'iTerm.app' }) }).detail],
       [`screen session "work" in ~${path.sep}proj`, `a VS Code terminal in ~${path.sep}proj`, ['Terminal program: iTerm.app', 'pid 7, running for 4s', `in ~${path.sep}proj`]],
@@ -85,7 +85,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       fs.mkdirSync(path.join(root2, 'jobs', 'a1b2c3d4'), { recursive: true });
       fs.writeFileSync(path.join(root2, 'jobs', 'a1b2c3d4', 'state.json'), JSON.stringify({ name: 'nightly  build' }));
       eq(S.placeOf({ pid: 9, kind: 'bg', entrypoint: 'cli', jobId: 'a1b2c3d4', startedAt: startedAt - 3 * 3600e3 }, { root: root2, now }),
-        { kind: 'exec', label: 'claude --bg job "nightly build"', detail: ['pid 9, running for 3h 0m', 'Job a1b2c3d4'], running: false },
+        { kind: 'exec', label: 'claude --bg job "nightly build"', detail: ['pid 9, running for 3h 0m', 'Job a1b2c3d4'], running: false, startedAt: startedAt - 3 * 3600e3 },
         'a claude --bg session is named by its job\'s name, with its job id');
       eq([S.lasted(59e3), S.lasted(61e3), S.lasted(2 * 86400e3 + 5 * 3600e3)], ['59s', '1m 1s', '2d 5h'], 'how long a process has run');
       const proc = tmp('sess-proc');

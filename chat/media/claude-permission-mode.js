@@ -69,6 +69,9 @@
     try { small = typeof deps.media === 'function' ? deps.media(SMALL) : null; } catch (_) { small = null; }
     let auto = null;
     let box = null, shown = '', more = false;
+    /* The line shown, and the parts of its box kept while it stays: the panel keeps the one button that says Learn more
+       or Show less, so that the focus stays on it once it is pressed. */
+    let current = null, parts = null;
     const kinds = new Set();
 
     function paint() {
@@ -76,48 +79,61 @@
       try { empty = typeof deps.empty === 'function' && deps.empty() === true; } catch (_) { empty = false; }
       const mode = typeof deps.mode === 'function' ? String(deps.mode() || '') : '';
       const line = lineOf({ auto, mode, empty, closed: (k) => kinds.has(k) || closed(k), small: !!(small && small.matches) });
-      if (!line) { if (box) { box.remove(); box = null; } shown = ''; more = false; return; }
+      if (!line) { if (box) { box.remove(); box = null; } shown = ''; more = false; current = null; parts = null; return; }
       if (box && shown === `${line.kind}:${more}`) return;
       shown = `${line.kind}:${more}`;
+      current = line;
       const b = box || deps.el('div', 'cl-mode-line');
       b.setAttribute('role', 'group');
       b.setAttribute('aria-label', line.title);
       b.dataset.kind = line.kind;
+      if (!box) {
+        /* The parts that stay while the line does: the words' place, Learn more with the place of the link after it,
+           and the ×. */
+        const words = deps.el('span', 'cl-mode-line-words');
+        const toggle = deps.el('button', 'cl-mode-line-more');
+        toggle.type = 'button';
+        toggle.addEventListener('click', () => { more = !more; paint(); });
+        /* Learn more after the words, and with the description the link under them. */
+        const actions = deps.el('span', 'cl-mode-line-actions');
+        actions.append(toggle);
+        const text = deps.el('span', 'cl-mode-line-text');
+        text.append(words, actions);
+        const x = deps.el('button', 'cl-mode-line-close');
+        x.type = 'button';
+        x.title = WORDS.close;
+        x.setAttribute('aria-label', WORDS.close);
+        x.append(deps.icon('close'));
+        x.addEventListener('click', () => {
+          const kind = current ? current.kind : 'on';
+          /* Closing the default's line closes the other one too. */
+          for (const k of kind === 'fromDefault' ? ['fromDefault', 'on'] : ['on']) { kinds.add(k); keep(k); }
+          if (typeof deps.told === 'function') { try { deps.told(kind); } catch (_) { /* kept on the page alone */ } }
+          paint();
+          if (typeof deps.focus === 'function') deps.focus();
+        });
+        b.replaceChildren(deps.icon('info'), text, x);
+        parts = { words, actions, toggle, link: null };
+      }
       /* The words as the panel lays them out: the title, a dot drawn between the two halves (the typed one is there for
          copying, not shown), then the mode's line or the longer description. Their text reads as textOf() gives it. */
-      const words = deps.el('span', 'cl-mode-line-words');
       const typed = deps.el('span', 'cl-mode-line-dot-typed', '· ');
       typed.setAttribute('aria-hidden', 'true');
-      words.append(deps.el('span', 'cl-mode-line-head', line.title), deps.el('span', 'cl-mode-line-dot', ' '), typed,
+      parts.words.replaceChildren(deps.el('span', 'cl-mode-line-head', line.title), deps.el('span', 'cl-mode-line-dot', ' '), typed,
         deps.el('span', 'cl-mode-line-clause', more ? WORDS.more : WORDS.line));
-      const toggle = deps.el('button', 'cl-mode-line-more', more ? WORDS.showLess : WORDS.learnMore);
-      toggle.type = 'button';
-      toggle.setAttribute('aria-expanded', more ? 'true' : 'false');
-      toggle.addEventListener('click', () => { more = !more; paint(); });
-      /* Learn more after the words, and with the description the link under them. */
-      const actions = deps.el('span', 'cl-mode-line-actions');
-      actions.append(toggle);
-      if (more) {
+      /* Learn more and Show less are the same button, its words and aria-expanded changed. */
+      parts.toggle.textContent = more ? WORDS.showLess : WORDS.learnMore;
+      parts.toggle.setAttribute('aria-expanded', more ? 'true' : 'false');
+      if (more && !parts.link) {
         const link = deps.el('a', 'cl-mode-line-link', WORDS.docs);
         link.href = '#';
         link.addEventListener('click', (e) => { e.preventDefault(); if (typeof deps.openLink === 'function') deps.openLink(DOCS); });
-        actions.append(link);
+        parts.actions.append(link);
+        parts.link = link;
+      } else if (!more && parts.link) {
+        parts.link.remove();
+        parts.link = null;
       }
-      const text = deps.el('span', 'cl-mode-line-text');
-      text.append(words, actions);
-      const x = deps.el('button', 'cl-mode-line-close');
-      x.type = 'button';
-      x.title = WORDS.close;
-      x.setAttribute('aria-label', WORDS.close);
-      x.append(deps.icon('close'));
-      x.addEventListener('click', () => {
-        /* Closing the default's line closes the other one too. */
-        for (const k of line.kind === 'fromDefault' ? ['fromDefault', 'on'] : ['on']) { kinds.add(k); keep(k); }
-        if (typeof deps.told === 'function') { try { deps.told(line.kind); } catch (_) { /* kept on the page alone */ } }
-        paint();
-        if (typeof deps.focus === 'function') deps.focus();
-      });
-      b.replaceChildren(deps.icon('info'), text, x);
       if (!box) {
         box = b;
         if (deps.form && typeof deps.form.prepend === 'function') deps.form.prepend(b);

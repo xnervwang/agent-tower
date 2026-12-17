@@ -103,7 +103,10 @@ test('2.x: when a subagent finishes, the turn OpenCode then starts in the parent
   assert.equal(own.filter((e) => e.type === 'permission').length, 2, "the subagent's request and the parent's own");
   assert.deepEqual(statusAtAsk, ['waiting', 'waiting']);
   assert.equal(own.filter((e) => e.type === 'turnStart').length, 1, 'one turn, not one per step');
-  const end = own[own.length - 1];
+  /* After the turn, what the conversation still waits for (src/engines/contract.js reportsPending). */
+  const endAt = own.map((e) => e.type).lastIndexOf('turnEnd');
+  const end = own[endAt];
+  assert.deepEqual(own.slice(endAt + 1).map((e) => e.type), ['pending'], 'the turn ends with its pending list after it');
   assert.equal(end.type, 'turnEnd');
   assert.equal(end.reason, 'endTurn');
   assert.equal(end.turnId, start.turnId);
@@ -360,4 +363,101 @@ test('2.x: without session/close OpenCode cannot stop one subagent, and none is 
   assert.equal(s.stopsSubagents(), false);
   assert.deepEqual(await s.stopSubagent(CHILD), { ok: false, said: 'This OpenCode cannot stop one subagent on its own.' });
   assert.deepEqual(agents[0].received.filter((m) => m.method === 'session/close'), []);
+});
+
+/* A subagent that, once the parent's turn is over, asks to run a command and then waits on the answer: as OpenCode
+   2.4.1 does on session/close, it is interrupted, but it stops only once its request is answered, after which it says
+   so in a child_update (`stopped`, the status it then sends). `ask` is the request it sends: a permission request or a
+   question form, each naming the subagent in its tool call id. */
+function askingScript(ask, stopped = 'interrupted') {
+  const [init, created, set] = require('./fake-agent').loadScript('v2-subagent.jsonl');
+  const status = (s) => ({ notify: 'opencode/session/child_update', params: { rootSessionId: PARENT, childSessionId: CHILD, parentSessionId: PARENT, depth: 1, title: 'oc sleeper', type: 'status', status: s } });
+  return [init, created, set,
+    { on: 'session/prompt', send: [status('created'), status('running')], reply: { stopReason: 'end_turn' }, after: [ask, status(stopped)] },
+    { on: 'session/close', reply: {} }];
+}
+const CHILD_ASK = {
+  request: 'session/request_permission',
+  params: {
+    sessionId: PARENT,
+    toolCall: {
+      toolCallId: `${CHILD}:call_sleep90`, name: 'shell', title: 'sleep 90', kind: 'execute', status: 'pending', locations: [{ path: CWD }],
+      rawInput: { command: 'sleep 90', cwd: CWD }, _meta: { 'opencode/child-session': { id: CHILD, parentID: PARENT, depth: 1, title: 'oc sleeper' } },
+    },
+    options: [{ optionId: 'once', kind: 'allow_once', name: 'Allow once' }, { optionId: 'always', kind: 'allow_always', name: 'Always allow' }, { optionId: 'reject', kind: 'reject_once', name: 'Reject' }],
+  },
+};
+const CHILD_QUESTION = {
+  request: 'elicitation/create',
+  params: {
+    mode: 'form', sessionId: PARENT, toolCallId: `${CHILD}:call_ask`, message: 'Questions',
+    requestedSchema: { type: 'object', properties: { q0: { type: 'string', title: 'Color', oneOf: [{ const: 'Red', title: 'Red' }, { const: 'Blue', title: 'Blue' }] } }, required: [] },
+  },
+};
+
+test('2.x: a subagent stopped while its permission request waits has the request answered as cancelled after session/close, and its card settled', async (t) => {
+  const { oc, agents } = setup(t, askingScript(CHILD_ASK), V2);
+  const s = await oc.createSession(CWD, { model: GROK });
+  const events = [];
+  s.on((ev) => events.push(ev));
+  await s.send('Start one subagent');
+  await until(() => events.some((e) => e.type === 'permission'));
+  assert.equal(s.status, 'waiting');
+  const requestId = events.find((e) => e.type === 'permission').requestId;
+  const r = await s.stopSubagent(CHILD);
+  assert.deepEqual(r, { ok: true, said: '' }, 'it stops: OpenCode ends it once its request is answered');
+  const got = agents[0].received;
+  const close = got.findIndex((m) => m.method === 'session/close');
+  const answer = got.findIndex((m) => !m.method && m.result && m.result.outcome);
+  assert.ok(close >= 0 && answer > close, 'the request is answered once session/close has interrupted the subagent');
+  assert.deepEqual(got[answer].result, { outcome: { outcome: 'cancelled' } }, 'answered as a client answers the requests of a turn it cancels');
+  assert.ok(events.some((e) => e.type === 'permissionSettled' && e.requestId === requestId && e.decision === 'cancelled'), 'its card is settled');
+  assert.equal(s.respondPermission(requestId, 'allowOnce'), false, 'nothing is left to answer');
+  assert.deepEqual(got.filter((m) => m.method === 'session/cancel'), [], 'the turn is not stopped for it');
+  await until(() => s.status === 'idle');
+  const view = vm.reduceAll(events, vm.initialState(), 1);
+  const card = view.items.find((it) => it.kind === 'permission' && it.requestId === requestId);
+  assert.equal(card.decision, 'cancelled', 'the card says it ended before an answer');
+  assert.deepEqual(view.pending, {}, 'nothing waits on the user');
+  assert.equal(view.status, 'idle');
+});
+
+test('2.x: a subagent stopped while its question waits has the form answered as cancelled after session/close', async (t) => {
+  const { oc, agents } = setup(t, askingScript(CHILD_QUESTION), V2);
+  const s = await oc.createSession(CWD, { model: GROK });
+  const events = [];
+  s.on((ev) => events.push(ev));
+  await s.send('Start one subagent');
+  await until(() => events.some((e) => e.type === 'question'));
+  const requestId = events.find((e) => e.type === 'question').requestId;
+  assert.deepEqual(await s.stopSubagent(CHILD), { ok: true, said: '' });
+  const got = agents[0].received;
+  const close = got.findIndex((m) => m.method === 'session/close');
+  const answer = got.findIndex((m) => !m.method && m.result && m.result.action);
+  assert.ok(close >= 0 && answer > close);
+  assert.deepEqual(got[answer].result, { action: 'cancel' });
+  assert.ok(events.some((e) => e.type === 'questionSettled' && e.requestId === requestId && e.action === 'cancel'), 'its form is settled');
+  assert.equal(s.respondQuestion(requestId, { action: 'accept', content: {} }), false);
+  await until(() => s.status === 'idle');
+});
+
+test("2.x: stopping one subagent leaves the parent's own request open", async (t) => {
+  const other = JSON.parse(JSON.stringify(CHILD_ASK));
+  other.params.toolCall.toolCallId = 'call_parent_own';
+  delete other.params.toolCall._meta;
+  const script = askingScript(CHILD_ASK);
+  script[3].after = [other];
+  script[4] = { on: 'session/close', send: [{ notify: 'opencode/session/child_update', params: { rootSessionId: PARENT, childSessionId: CHILD, parentSessionId: PARENT, depth: 1, title: 'oc sleeper', type: 'status', status: 'interrupted' } }], reply: {} };
+  const { oc, agents } = setup(t, script, V2);
+  const s = await oc.createSession(CWD, { model: GROK });
+  const events = [];
+  s.on((ev) => events.push(ev));
+  await s.send('Start one subagent');
+  await until(() => events.some((e) => e.type === 'permission'));
+  const own = events.find((e) => e.type === 'permission').requestId;
+  assert.deepEqual(await s.stopSubagent(CHILD), { ok: true, said: '' });
+  assert.ok(!events.some((e) => e.type === 'permissionSettled'), "the parent's request is not the subagent's");
+  assert.equal(agents[0].received.filter((m) => !m.method && m.result && m.result.outcome).length, 0);
+  assert.equal(s.status, 'waiting');
+  assert.equal(s.respondPermission(own, 'allowOnce'), true);
 });

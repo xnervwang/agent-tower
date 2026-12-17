@@ -955,21 +955,28 @@ function createOpenCode(opts = {}) {
       if (typeof b.pendingKey === 'string') pendingKey = b.pendingKey;
       m.restore(b.mapper);
     }
-    /* The end of a turn: nothing to start again from, and nothing asked in it any more. */
+    /* The end of a turn: nothing to start again from, and nothing asked in it any more. What the conversation still
+       waits for is sent then, changed or not (src/engines/contract.js reportsPending). */
     function turnOver() {
       h.base = null;
       h.turnAsks = new Map();
       save();
+      notePending(true);
     }
     /* What the conversation still waits for once its turn is over (src/engines/contract.js `pending`): its commands
-       in the background and its subagents that run, sent again whenever that list changes. */
+       in the background and its subagents that run, sent again whenever that list changes, and at the end of each
+       turn (`always`). The conversation host closes one only after it has such a list, empty. */
     let pendingKey = '';
-    function notePending() {
+    function pendingNow() {
       const items = [];
       for (const b of h.background.values()) if (b.status === 'running') items.push({ kind: 'command', label: String(b.title || '') });
       for (const c of children.values()) if (c.status === 'running') items.push({ kind: 'subagent', label: String(c.title || '') });
+      return items;
+    }
+    function notePending(always) {
+      const items = pendingNow();
       const key = JSON.stringify(items);
-      if (key === pendingKey) return;
+      if (key === pendingKey && always !== true) return;
       pendingKey = key;
       const ev = { type: 'pending', items };
       for (const fn of [...subs]) { try { fn(ev); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } }
@@ -1010,6 +1017,34 @@ function createOpenCode(opts = {}) {
       asks.clear();
       for (const q of questions.values()) { q.resolve({ action: 'cancel' }); const k = h.turnAsks.get(q.rpcId); if (k) k.cancelled = true; }
       questions.clear();
+    }
+    /* Answers the requests subagent `cid` asked and still waits on as cancelled, as a client answers those of a turn it
+       cancels, and settles their cards. OpenCode 2.4.1 interrupts a subagent on session/close but waits on the client's
+       answer to a request it asked (it takes cancelled as a rejection), so until then the subagent still runs. */
+    function cancelAsksOf(cid) {
+      let any = false;
+      for (const [requestId, a] of [...asks]) {
+        if (a.child !== cid) continue;
+        asks.delete(requestId);
+        a.resolve({ outcome: { outcome: 'cancelled' } });
+        const k = h.turnAsks.get(a.rpcId);
+        if (k) { k.cancelled = true; k.decision = 'cancelled'; }
+        emit(m.settled(requestId, 'cancelled'));
+        any = true;
+      }
+      for (const [requestId, q] of [...questions]) {
+        if (q.child !== cid) continue;
+        questions.delete(requestId);
+        q.resolve({ action: 'cancel' });
+        const k = h.turnAsks.get(q.rpcId);
+        if (k) { k.cancelled = true; k.action = 'cancel'; }
+        emit([{ type: 'questionSettled', requestId, action: 'cancel' }]);
+        any = true;
+      }
+      if (!any) return;
+      settleStatus();
+      ownArm();
+      saveAfter();
     }
 
     /* contracts.js ConfigOption[] of the shown options. */
@@ -1439,6 +1474,12 @@ function createOpenCode(opts = {}) {
         /* Where OpenCode compacts, once known, for a listener that came after it was given. */
         const given = compactEvent;
         if (given) setImmediate(() => { if (subs.has(listener) && compactEvent === given) { try { listener(given); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } } });
+        /* What it waits for, for a listener that comes while no turn runs, such as the conversation host's for one
+           opened from the list: the end of a running turn sends it (turnOver()). */
+        setImmediate(() => {
+          if (!subs.has(listener) || h.disposed || h.running || h.own) return;
+          try { listener({ type: 'pending', items: pendingNow() }); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); }
+        });
         return () => { subs.delete(listener); };
       },
       /* Asks where OpenCode compacts this conversation on its own, for a window of `window` tokens (noteCompaction()). */
@@ -1635,9 +1676,10 @@ function createOpenCode(opts = {}) {
         const c = proc && proc.info ? sessionCaps(proc) : knownSessionCaps;
         return !!(c && c.close);
       },
-      /* Stops subagent `childId` of this conversation, one that runs, with session/close on its session. It counts as
-         stopped once OpenCode says it no longer runs (its child_update status), given STOP_WAIT_MS. Promise of
-         { ok, said }, `said` a sentence for the user when nothing was stopped. */
+      /* Stops subagent `childId` of this conversation, one that runs, with session/close on its session, and then
+         answers the requests it waits on as cancelled (cancelAsksOf()). It counts as stopped once OpenCode says it no
+         longer runs (its child_update status), given STOP_WAIT_MS. Promise of { ok, said }, `said` a sentence for the
+         user when nothing was stopped. */
       async stopSubagent(childId) {
         const c = children.get(String(childId || ''));
         if (!c || c.status !== 'running') return { ok: false, said: 'It has already ended.' };
@@ -1649,6 +1691,7 @@ function createOpenCode(opts = {}) {
         } catch (e) {
           return { ok: false, said: `OpenCode could not stop it: ${(e && e.message) || e}` };
         }
+        cancelAsksOf(String(childId));
         for (let waited = 0; c.status === 'running' && waited < STOP_WAIT_MS; waited += 100) await new Promise((r) => setTimeout(r, 100));
         return c.status === 'running' ? { ok: false, said: 'OpenCode answered, but it still runs.' } : { ok: true, said: '' };
       },
@@ -1677,7 +1720,7 @@ function createOpenCode(opts = {}) {
           const r = m.permission(requestId, params.toolCall);
           const from = subagentOf(params.toolCall && params.toolCall.toolCallId);
           if (from) for (const ev of r.events) if (ev.type === 'permission' || ev.type === 'toolCall') ev.subagent = from;
-          asks.set(requestId, { resolve, rpcId, options: Array.isArray(params.options) ? params.options : [], tool: r.tool, kind: 'permission', seq });
+          asks.set(requestId, { resolve, rpcId, options: Array.isArray(params.options) ? params.options : [], tool: r.tool, kind: 'permission', seq, child: from ? from.childId : '' });
           if (rpcId !== undefined) h.turnAsks.set(rpcId, { rpcId, requestId, kind: 'permission' });
           ownArm();
           setStatus('waiting', r.tool, 'permission');
@@ -1691,13 +1734,13 @@ function createOpenCode(opts = {}) {
           if (h.running && h.running.sent) taken(h.running);
           const seq = again ? permSeq : ++permSeq;
           const requestId = again || `q${seq}`;
-          questions.set(requestId, { resolve, rpcId, tool: 'question', kind: 'question', seq });
+          const from = subagentOf(params.toolCallId);
+          questions.set(requestId, { resolve, rpcId, tool: 'question', kind: 'question', seq, child: from ? from.childId : '' });
           if (rpcId !== undefined) h.turnAsks.set(rpcId, { rpcId, requestId, kind: 'question' });
           ownArm();
           setStatus('waiting', 'question', 'question');
           const ev = { type: 'question', requestId, message: String(params.message || ''), schema: params.requestedSchema };
           if (typeof params.toolCallId === 'string' && params.toolCallId) ev.toolId = params.toolCallId;
-          const from = subagentOf(params.toolCallId);
           if (from) ev.subagent = from;
           emit([ev]);
           save();

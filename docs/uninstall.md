@@ -10,7 +10,7 @@ If you changed `agentTower.chat.codex.skillsListBudget` or `agentTower.chat.code
 
 Run **Clear Amazon Bedrock API Key** if you stored a Bedrock API key with **Set Amazon Bedrock API Key**. Uninstalling removes both commands but leaves the key in VS Code's secret storage on your computer, where a reinstalled Agent Tower finds it again.
 
-With `agentTower.chat.runInBackground` on (the default), your conversations run in a background process that uses its own copy of Agent Tower and keeps running after you uninstall. Run **Stop Background Conversations** to stop both the background process and the OpenCode process it runs. Otherwise, the background process exits only after 10 minutes with no window connected and nothing running in it.
+With `agentTower.chat.runInBackground` on (the default), your conversations run in a background process that uses its own copy of Agent Tower. It keeps running after you uninstall until you reload every window that had Agent Tower; then it stops, together with the OpenCode process it runs and anything your conversations were still doing. To stop it before you uninstall, run **Stop Background Conversations**.
 
 ## Uninstall it
 

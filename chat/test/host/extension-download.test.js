@@ -50,14 +50,16 @@ fs.writeFileSync(path.join(HOME, 'fake-backend.json'), JSON.stringify({ sessions
 let restored = null;
 
 let api;
-test('no OpenCode: nothing is said of it until an OpenCode conversation is started; then the download is offered once, as the only notification, and the list says how to install it', async () => {
+test('no OpenCode: with OpenCode the agent of new conversations the list says how to install it at once; the download is offered once an OpenCode conversation is started, as the only notification', async () => {
   control.state.answers.push([OFFER, undefined]);
   api = extension.activate(context);
   await api.test.registered;
   const source = api.test.source;
   assert.deepStrictEqual((await source.listSessions({ folders: [HOME] })).sessions, []);
   await settle();
-  assert.strictEqual(source.sessionsNotice(), null, 'a list read in the background says nothing of OpenCode');
+  const early = source.sessionsNotice();
+  assert.match((early && early.text) || '', /^OpenCode was not found\. Install OpenCode 2 with/,
+    'agentTower.chat.engine names OpenCode here: a list read in the background says it is missing (src/host/opencode-wanted.js)');
   assert.strictEqual(control.state.said.filter((s) => s.message.startsWith(OFFER)).length, 0, 'and offers no download');
   assert.strictEqual(await control.state.handlers['agentTower.chat.newConversation'](), false);
   await source.listSessions({ folders: [HOME] });

@@ -6,8 +6,8 @@
 /*
  * The Context usage dialog that a click on the context ring opens, as the Claude Code panel's new look has it, and the
  * words the ring and the box over it share with that dialog. The page loads it as window.ChatUsage, after Agent
- * Tower's kit (window.agentTowerKit), whose token and share formats it uses, and claude-signs.js, whose cross the
- * dialog's close button draws; the tests require it.
+ * Tower's kit (window.agentTowerKit), whose token and share formats it uses, claude-signs.js, whose cross the
+ * dialog's close button draws, and claude-model-name.js, by which it names a Claude model; the tests require it.
  *
  * One share stands for the ring: the tokens in use of the window the agent counts them in, the one its own account
  * names where it gives one, else the model's (ringShare). The ring's fill, its name for a screen reader and the head
@@ -20,10 +20,11 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? require('./kit.js') : root.agentTowerKit, node ? require('./claude-signs.js') : root.ClaudeSigns);
+  const api = factory(node ? require('./kit.js') : root.agentTowerKit, node ? require('./claude-signs.js') : root.ClaudeSigns,
+    node ? require('./claude-model-name.js') : root.ClaudeModelName);
   if (node) module.exports = api;
   else root.ChatUsage = api;
-}(typeof self !== 'undefined' ? self : this, (kit, Signs) => {
+}(typeof self !== 'undefined' ? self : this, (kit, Signs, Names) => {
   const kfmt = kit && typeof kit.kfmt === 'function' ? kit.kfmt : (n) => String(Math.round(n));
   const share = kit && typeof kit.pct === 'function' ? kit.pct : () => '';
   const num = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
@@ -119,12 +120,30 @@
     const b = bareModel(account);
     return !!a && !!b && (a === b || b.includes(a));
   }
+  /* A model's name without the window it is offered with: "Opus 5.5 (1M context)" is "Opus 5.5". */
+  const unwindowed = (name) => String(name).replace(/\s*\([^()]*\bcontext\)$/i, '');
+  /* A Claude model's name read from its id, as the panel's dialog names the model of its account: "Opus 5.5", with
+     " (1M)" for the [1m] mark (claude-model-name.js fromId); '' for an id that names no Claude model of a known family. */
+  const idName = (id) => (Names && typeof Names.fromId === 'function' ? Names.fromId(id, '') : '');
+  /* The name the page's model list gives model `id`: the row whose model it is, else one that resolves to it (the
+     Default), by the name the model button gives that row (claude-model-name.js pillName) or by its own; '' for none. */
+  function listedName(list, id) {
+    const want = bareModel(id);
+    const rows = Array.isArray(list) ? list.filter((r) => r && typeof r === 'object') : [];
+    if (!want || !rows.length) return '';
+    const row = rows.find((r) => bareModel(r.id) === want) || rows.find((r) => typeof r.resolvedModel === 'string' && bareModel(r.resolvedModel) === want);
+    if (!row) return '';
+    const pill = Names && typeof Names.pillName === 'function' ? Names.pillName(row) : '';
+    return pill ? unwindowed(pill) : row.name && row.name !== row.id ? unwindowed(row.name) : '';
+  }
 
   /*
    * What the dialog shows, from the head `h`:
    *   message     '' or what stands in place of the table: the breakdown being read, or nothing in use yet
    *   failed      '' or why the breakdown could not be read ({ state: 'failed', reason } of the host's last word)
-   *   model       the model's name, `modelId` the id the agent's account gives when the name differs
+   *   model       the model's name, `modelId` the id the agent's account gives when the name differs: the model of the
+   *               account as Claude Code's panel names it, read from its id ("Opus 5.5"), else as the head or the
+   *               page's model list names it, else its id
    *   figures     "22k / 400k tokens (6%)", or the count alone without a window
    *   bar         { label, width (% of the window), sw } for each category but free space, in the table's order, `sw`
    *               its swatch (swatches()); one segment of the total for an agent with no account
@@ -135,7 +154,8 @@
    *   agents      the custom agents, largest first: { name, tokens }; `agentsMore` as for the memory files
    *   parts       shares of a category the agent counts apart (the work plan's notes): { label, since, line, tokens, pct }
    *   kinds       the counts by kind of token, for an agent with no account
-   * `o`: { ask, breakdown (the agent gives an account when asked), near(path) (a path as the page names it) }.
+   * `o`: { ask, breakdown (the agent gives an account when asked), near(path) (a path as the page names it), models (the
+   * page's model list, [{ id, name, resolvedModel? }]) }.
    */
   function usageView(h, o = {}) {
     const head = h && typeof h === 'object' ? h : {};
@@ -172,12 +192,15 @@
     else if (!g.used && !cats.length) message = 'Context usage shows after the first reply.';
     const named = head.model && typeof head.model === 'object' ? head.model : null;
     const accountModel = typeof d.model === 'string' ? d.model : '';
-    /* The head's name for the model where it is a name and not its id ("Opus 5.5"), as the panel names it, without the
-       window it is offered with ("(1M context)"), since the head line names the window counted; else the model the
-       agent's account names. */
-    const called = named && named.name && named.name !== named.id ? String(named.name).replace(/\s*\([^()]*\bcontext\)$/i, '') : '';
-    const model = called && (!accountModel || sameModel(named.id, accountModel)) ? called
-      : accountModel || (named ? String(named.name || named.id || '') : '');
+    /* The head's name for the model where it is a name and not its id ("Opus 5.5"), without the window it is offered
+       with ("(1M context)"), since the head line names the window counted. */
+    const called = named && named.name && named.name !== named.id ? unwindowed(named.name) : '';
+    /* The model the agent's account names, as the panel names it: a Claude model by its family and version, read from
+       its id ("claude-opus-5-5" is "Opus 5.5"); an id that names no such model by the head's name when the head is on
+       it, else by the row of the page's model list (`o.models`) that names it, else as the account gives it. */
+    const model = accountModel
+      ? idName(accountModel) || (called && sameModel(named.id, accountModel) ? called : '') || listedName(o.models, accountModel) || accountModel
+      : called || (named ? String(named.name || named.id || '') : '');
     return {
       message, failed, model, modelId: accountModel && accountModel !== model ? accountModel : '',
       figures: g.used ? `${round(g.used)}${g.window ? ` / ${round(g.window)}` : ''} tokens${g.window ? ` (${ringShare(head)}%)` : ''}` : '',
@@ -197,6 +220,7 @@
    *   state()       what compactButton() takes, and `last`, an id of the latest completed compaction, after which the
    *                 dialog asks for the account again as the panel's does
    *   near(path)    a path as the page names it
+   *   models()      optional: the page's model list, which names a model of the account's whose id gives no name
    *   compact()     compacts the conversation, as the button does
    *   focusInput()  takes the focus to the message box
    * open(opener) shows the dialog and asks for the account; `opener`, the ring when the keyboard opened it, has the
@@ -304,7 +328,8 @@
         cur.last = st.last;
         if (deps.breakdown && deps.breakdown()) deps.request();
       }
-      const v = usageView(deps.head(), { ask: deps.ask ? deps.ask() : null, breakdown: !!(deps.breakdown && deps.breakdown()), near: deps.near });
+      const v = usageView(deps.head(), { ask: deps.ask ? deps.ask() : null, breakdown: !!(deps.breakdown && deps.breakdown()), near: deps.near,
+        models: typeof deps.models === 'function' ? deps.models() : [] });
       const c = compactButton(st);
       const hint = deps.memoryHint ? deps.memoryHint() : '';
       /* A head changes many times a turn; the dialog is drawn again only when what it shows does, and the button that had

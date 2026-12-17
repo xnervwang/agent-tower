@@ -2,7 +2,7 @@
 
 You can see how many conversations need you across all VS Code windows on this machine. In the window you're working in, Agent Tower notifies you when a conversation starts waiting for you and also when it stops with a reply you haven't read.
 
-![The status bar entry and its hover, listing one conversation with a question in its plan](../images/shots/status.png)
+![The status bar entry and its hover, listing three conversations that need you](../images/shots/status.png)
 
 ## The status bar count
 
