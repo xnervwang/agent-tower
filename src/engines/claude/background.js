@@ -96,6 +96,9 @@ const SELF_MS = 5000;
 const COST_WAIT_MS = 2 * 60000;
 const COST_EVERY_MS = 30000;
 const MAX_LABEL = 200;
+/* The most of a background command's or monitor's whole name that is kept (wholeName()), as much as the agent map keeps
+   of it (src/host/agent-map.js). */
+const MAX_WHOLE = 1000;
 const MAX_SUMMARY = 4000;
 const MAX_OUTPUT_BYTES = 1 << 20;
 const TAIL_BYTES = 256 * 1024;
@@ -620,7 +623,7 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
     const call = t.toolId ? calls.get(t.toolId) : null;
     if (!call || (call.name !== 'Bash' && call.name !== 'Monitor') || kindOf(t) === 'agent') return;
     const whole = wholeName(t.title, call.input);
-    if (whole) t.title = clip(whole);
+    if (whole) t.title = clip(whole, MAX_WHOLE);
     if (typeof call.input.command === 'string' && call.input.command.trim()) t.command = call.input.command;
   };
   /* The `background` event of task `t`, with its command when its call gave one and the file of its output once known.

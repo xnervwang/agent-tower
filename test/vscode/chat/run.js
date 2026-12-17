@@ -4985,6 +4985,10 @@ async function main() {
        printed after the reply, no figures of the original's under the reply it copied, and the original's time on its
        first message, on the stand-in claude program (lib/claude-side-fork.js). */
     if (!real && step('claude-side-fork')) await require('./lib/claude-side-fork').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* A background command's row, hover text and details on the Agent map have the whole description its Bash call was
+       given, as the Claude Code panel shows them, the details' title at most three lines, on the stand-in claude
+       program (lib/claude-map-task-title.js). */
+    if (!real && step('claude-map-task-title')) await require('./lib/claude-map-task-title').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

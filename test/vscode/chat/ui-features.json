@@ -1321,4 +1321,7 @@
 ,{ "id": "claude-side-fork", "what": "/fork on a Claude Code page in the side bar, as the Claude Code panel forks there: the side bar shows the copy in place of the original and no editor tab opens; the copy still has the line a /rename typed after the reply printed (Session renamed to: ...), its reply copied from the original shows no context share and no cost under it, and its first message shows the time the original's shows",
   "steps": ["claude-side-fork"], "looks": ["claude-side-fork-01-copy-dark", "claude-side-fork-02-copy-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newConversationInSidebar", "agentTower.chat.closeSidebarConversation"], "views": ["agentTower.chat.sidebarSecondary"] }
+,{ "id": "claude-map-task-title", "what": "A background command on a Claude Code conversation's Agent map has the whole description its Bash call was given, as the Claude Code panel shows it, also where the program named the task by the start of it: its row has all of it on one line that the sheet cuts at the row's end with an ellipsis, the row's hover text starts with all of it, and its details are titled with all of it, wrapped, at most three lines shown",
+  "steps": ["claude-map-task-title"], "looks": ["claude-map-task-title-01-list", "claude-map-task-title-02-detail"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]

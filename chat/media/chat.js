@@ -10494,8 +10494,10 @@
     /* A claude -p worker and a claude --bg session by the name Claude Code gives them, a session without one by its job,
        as Codex Plus titles them. */
     const claude = e.kind === 'claudeWorker' || e.kind === 'claudeBg';
-    const title = cutTo(claude ? e.title || (e.kind === 'claudeBg' ? e.job : C.commandTitle(cmd)) || MAP_WORDS[e.kind] : named ? e.title : C.commandTitle(cmd), CMD_SHOWN)
-      || '(command line not read)';
+    const whole = claude ? e.title || (e.kind === 'claudeBg' ? e.job : C.commandTitle(cmd)) || MAP_WORDS[e.kind] : named ? e.title : C.commandTitle(cmd);
+    /* A background task drawn as a row (taskRow) keeps its title whole, as the Claude Code panel does: the row cuts it
+       to its width, and its hover text and its details hold all of it. */
+    const title = (e.kind === 'command' && MX && AGENT !== 'Codex' ? whole : cutTo(whole, CMD_SHOWN)) || '(command line not read)';
     const row = e.kind === 'command' ? rowOf(e) : '';
     /* A background command the engine names by its description (Claude Code's) has its command line on its hover. */
     const notes = [cutTo(e.kind === 'command' && e.commandLine ? String(e.commandLine) : cmd, CMD_HOVER)];
@@ -11039,7 +11041,7 @@
       back.title = 'Back to the agent map';
       back.setAttribute('aria-label', 'Back to the agent map');
       back.append(icon('chevron-left'));
-      top.append(back, el('span', 'map-dot dot-working'), el('h3', 'map-title', cutTo(C.commandTitle(String(task.command || '')) || kindOf(task), CMD_SHOWN)), shut);
+      top.append(back, el('span', 'map-dot dot-working'), el('h3', 'map-title map-task-title', C.commandTitle(String(task.command || '')) || kindOf(task)), shut);
       body.append(taskDetail(task));
       dlg.append(top, body);
       return dlg;
