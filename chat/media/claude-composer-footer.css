@@ -278,3 +278,23 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #tools button.tool-btn:hover
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
+/* The mode's button takes the same hover as the others, and the dashed outline in a high contrast theme; its focus
+   ring goes round the whole button, its icon and its rounded corners, not round the select in it alone, as the
+   panel's new look rings its mode button. */
+body:not([data-agent="Codex"]) #tools .mode-pick:hover {
+  background: var(--at-fill-hover);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #tools .mode-pick:hover {
+  background: transparent;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #tools .mode-pick:hover:not(:has(select:focus-visible)) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+body:not([data-agent="Codex"]) #tools .mode-pick:has(select:focus-visible) {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+body:not([data-agent="Codex"]) #tools .mode-pick select:focus-visible {
+  outline: none;
+}
