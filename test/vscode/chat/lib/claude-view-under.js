@@ -65,7 +65,7 @@ function readWrite() {
   const dir = card.querySelector('.cc-file-dir');
   const px = (v) => parseFloat(v) || 0;
   const m = getComputedStyle(diff).minHeight.match(/min\(size,\s*([\d.]+)px\)/);
-  return { page: innerHeight, view: px(card.style.getPropertyValue('--view')), under: card.getAttribute('data-view-under'), size: px(getComputedStyle(card).fontSize),
+  return { page: innerHeight, width: innerWidth, view: px(card.style.getPropertyValue('--view')), under: card.getAttribute('data-view-under'), size: px(getComputedStyle(card).fontSize),
     chat: px(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     whole: dir ? getComputedStyle(dir).getPropertyValue('--whole').trim() : null, least: m ? Number(m[1]) : null,
     diffLast: diff.hasAttribute('data-last-block') || !!card.querySelector(':scope > .box-row[data-last-block]'), diffBottom: px(getComputedStyle(diff).marginBottom) };
@@ -108,6 +108,10 @@ async function run(t) {
     const f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
 
+    /* One editor group, the chat's, and no panel under the editor area: a group another step left open would take one
+       of the places the layout below hands out. */
+    await call('await vscode.commands.executeCommand("workbench.action.closePanel"); await vscode.commands.executeCommand("workbench.action.joinAllGroups"); return true;');
+    await until(async () => (await page.evaluate(() => document.querySelectorAll('.editor-group-container').length === 1)) || null, 10000, 200);
     const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
     let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
     for (let i = 0; i < 4; i++) {
@@ -133,6 +137,17 @@ async function run(t) {
     const less = whole.page - whole.view;
     const groupPage = whole.page;
     const seen = {};
+    /* The chat's group `high` of the editor area's height, laid out again while the page is not as wide and high as it
+       should be, at most three times; the card read once it is (`want`), or as last read. */
+    const layoutTo = async (high, want) => {
+      let y = null;
+      for (let i = 0; i < 3; i++) {
+        await layout(share, high);
+        y = await settle(want);
+        if (want(y)) break;
+      }
+      return y;
+    };
     const checkAt = (y, aim) => {
       const s = stepsFor(y.view, y.size);
       const name = `at the view ${round(y.view)}px (aimed at ${aim}px)`;
@@ -157,9 +172,8 @@ async function run(t) {
     let shotDark = false;
     for (const aim of AIMS) {
       const high = Math.min(1, Math.max(0.12, (aim + less) / groupPage));
-      await layout(share, high);
-      const want = (y) => listed(y) && Math.abs(y.page - (aim + less)) < groupPage * 0.15;
-      const y = await settle(want);
+      const want = (y) => listed(y) && Math.abs(y.width - WIDTH) <= 2 && Math.abs(y.page - (aim + less)) < groupPage * 0.15;
+      const y = await layoutTo(high, want);
       if (!check(listed(y), `on a group ${Math.round(high * 100)}% as high the card lists the steps of its view`, y)) continue;
       checkAt(y, aim);
       if (!shotDark && y.under === '600 480') {
@@ -175,8 +189,7 @@ async function run(t) {
     /* Light Modern, under 360: the same measures, at the same view. */
     const lowest = Object.values(seen).find((y) => y.under === '600 480 400 360');
     if (lowest) {
-      await layout(share, Math.min(1, Math.max(0.12, (lowest.view + less) / groupPage)));
-      const dark = await settle((y) => listed(y) && y.under === lowest.under && y.dark);
+      const dark = await layoutTo(Math.min(1, Math.max(0.12, (lowest.view + less) / groupPage)), (y) => listed(y) && Math.abs(y.width - WIDTH) <= 2 && y.under === lowest.under && y.dark);
       await theme('Default Light Modern');
       const lit = await settle((y) => listed(y) && y.light && near(y.view, dark.view));
       check(!!lit && lit.light && near(lit.view, dark.view) && lit.under === dark.under && near(lit.around, dark.around) && near(lit.max, dark.max) && near(lit.padTop, dark.padTop)
@@ -203,9 +216,12 @@ async function run(t) {
     if (check(!!wrote, 'the turn asks to write a file, and its card shows the change under its folder line', await f.evaluate(readWrite))) {
       const chatSize = (await f.evaluate(readWrite)).chat;
       for (const aim of [440, 380]) {
-        await layout(share, Math.min(1, Math.max(0.12, (aim + less) / groupPage)));
-        const y = (await until(async () => { const x = await f.evaluate(readWrite); return isWrite(x) && Math.abs(x.page - (aim + less)) < groupPage * 0.15 ? x : null; }, 8000, 200))
-          || await f.evaluate(readWrite);
+        const fits = (x) => isWrite(x) && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - (aim + less)) < groupPage * 0.15;
+        let y = null;
+        for (let i = 0; i < 3 && !fits(y); i++) {
+          await layout(share, Math.min(1, Math.max(0.12, (aim + less) / groupPage)));
+          y = (await until(async () => { const x = await f.evaluate(readWrite); return fits(x) ? x : null; }, 8000, 200)) || await f.evaluate(readWrite);
+        }
         if (!check(isWrite(y), `the write's card at the view ${y && round(y.view)}px lists the steps of its view`, y)) continue;
         const under400 = y.under.split(' ').includes('400');
         const least = under400 ? chatSize * 0.99 * 3.4 : null;
