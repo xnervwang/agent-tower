@@ -506,6 +506,14 @@ body:not([data-agent="Codex"]) .question.settled.q-declined:not(.q-shut) .q-stat
 body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut .q-state .chev::before {
   content: '\eab4';
 }
+/* Opened from there (chat.js marks it q-shut), the box stays and shows each question with all its answers, none
+   picked, as the panel's row opens to them; Other only where it was written in. */
+body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut > .q-box {
+  display: block;
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut .q-box .q-option:not(.q-other-row):has(input:not(.q-other)) {
+  display: grid;
+}
 body:not([data-agent="Codex"]) .question.settled.q-declined .q-state > span:first-child {
   --cc-outcome-ink: var(--cc-ink-read, var(--at-ink-read));
   --cc-outcome-share: 17%;

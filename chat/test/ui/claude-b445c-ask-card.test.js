@@ -63,6 +63,11 @@ test('its arrow points right while its box shows, down once the box is put away'
   assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut .q-state .chev::before'), /content: '\\eab4';/);
 });
 
+test('opened, its box stays and shows every answer of each question, Other only where it was written in', () => {
+  assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut > .q-box'), /display: block;/);
+  assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined.q-shut .q-box .q-option:not(.q-other-row):has(input:not(.q-other))'), /display: grid;/);
+});
+
 test('its box holds the questions with nothing over the first or under the last but its padding', () => {
   assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined .q-box > .q-form'), /margin: 0;/);
   assert.match(rule(ROW, 'body:not([data-agent="Codex"]) .question.settled.q-declined .q-box .q-field:last-of-type'), /margin-bottom: 0;/);

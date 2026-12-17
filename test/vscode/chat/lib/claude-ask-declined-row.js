@@ -19,6 +19,8 @@
  *   size   the pill at 12/13 of the chat's text; the row's name and the questions in a weight of 500; the arrow after the
  *          pill pointing right while the box shows; nothing over the first question or under the last but the box's
  *          padding, and 8px between the two
+ *   open   in Dark Modern, pressing the pill opens the row: its arrow points down and the box shows each question with
+ *          all its answers; pressed again, the box holds only the questions and the arrow points right again
  * Colours are those the theme's variables come to in the page, within one of each channel; lengths within half a
  * pixel. The theme and the channel setting are put back as they were.
  */
@@ -184,7 +186,29 @@ async function run(t) {
       const what = { dark: 'Dark Modern', light: 'Light Modern', hc: 'Default High Contrast' }[name];
       const look = { features: ['claude-ask-declined-row'], part: EDITOR,
         expect: `A Claude Code tab in ${what}. In the log, the row "2 questions" with "Declined" at the right end of the same line in a small rounded pill${name === 'hc' ? ' drawn as an outline' : ' on a faint fill'}, and an arrow after it pointing right; the row's dot at its left is an empty grey ring. Under the title a framed box with a faint ${name === 'hc' ? 'outline only' : 'fill'} holding just "Which drink?" and "Which colour?" on two lines in a medium weight, the box no taller than those two lines and its padding. Under it a line "Interrupted", and no reply after it. Not: a reply "No answers.", an orange-red "Dismissed" line under the title, an orange-red dot, a "Show all options" link, or the answers Tea, Coffee, Red, Blue in the box.` };
-      if (name === 'dark') await shot('claude-ask-declined-row-01-dark', look);
+      if (name === 'dark') {
+        await shot('claude-ask-declined-row-01-dark', look);
+        const opened = (want) => async () => {
+          const x = await c.f.evaluate(() => {
+            const row = document.querySelector('.question.cc-ask.settled.q-declined');
+            const box = row && row.querySelector('.q-box');
+            const chev = row && row.querySelector('.q-state .chev');
+            const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+            return row && { shut: row.classList.contains('q-shut'), box: shown(box), arrow: chev ? getComputedStyle(chev, '::before').content : null,
+              options: box ? [...box.querySelectorAll('.q-option')].filter(shown).map((o) => o.textContent.trim()) : [] };
+          });
+          return x && x.shut === want ? x : null;
+        };
+        await c.f.locator('.question.cc-ask.settled.q-declined .q-state').first().click();
+        const o = await until(opened(true), 10000, 100);
+        check(!!o && o.box && o.arrow === '"' + String.fromCharCode(0xeab4) + '"' && o.options.length === 4,
+          'dark: pressed, the row opens: its arrow points down and the box shows the two questions with all four answers', o);
+        await c.f.locator('.question.cc-ask.settled.q-declined .q-state').first().click();
+        const back = await until(opened(false), 10000, 100);
+        check(!!back && back.box && back.arrow === '"' + String.fromCharCode(0xeab6) + '"' && back.options.length === 0,
+          'dark: pressed again, the box holds only the questions and the arrow points right', back);
+        await pointerAway(t.page, c.f, until);
+      }
       else if (name === 'light') await shot('claude-ask-declined-row-02-light', look);
       else await shot('claude-ask-declined-row-03-hc', look);
     }
