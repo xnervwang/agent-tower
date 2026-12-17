@@ -671,6 +671,7 @@
       ...(where ? [{ find: where, show: where, k: 'u', title: file }] : []),
     ].filter((m) => m.find);
     const out = [];
+    const named = new Set();
     let rest = oneRow(words);
     while (rest) {
       let at = -1;
@@ -682,8 +683,18 @@
       if (!hit) { out.push({ t: rest }); break; }
       if (at) out.push({ t: rest.slice(0, at) });
       out.push({ t: hit.show, k: hit.k, ...(hit.title ? { title: hit.title } : {}) });
+      named.add(hit.find);
       rest = rest.slice(at + hit.find.length);
     }
+    /* "N more" for the rules the words leave out has them in full, one a line, for a tooltip (k 'n'), as the panel's. */
+    const unnamed = rules.map(oneRow).filter((r) => r && !named.has(r));
+    if (!unnamed.length) return out;
+    const i = out.findIndex((p) => !p.k && new RegExp(`(^|\\s)${unnamed.length} more\\b`).test(p.t));
+    if (i < 0) return out;
+    const m = new RegExp(`(^|\\s)(${unnamed.length} more)\\b`).exec(out[i].t);
+    const at = m.index + m[1].length;
+    const pieces = [{ t: out[i].t.slice(0, at) }, { t: m[2], k: 'n', title: unnamed.join('\n') }, { t: out[i].t.slice(at + m[2].length) }];
+    out.splice(i, 1, ...pieces.filter((p) => p.t));
     return out;
   }
   /* `place`, one of the places the request offers (grantPlaces), says where the user has chosen to keep the grant:
@@ -6780,7 +6791,7 @@
     const words = el('span', 'perm-words');
     words.append(...grant.parts.map((p) => {
       if (!p.k) return document.createTextNode(p.t);
-      const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : '', p.t);
+      const s = el(p.k === 'b' ? 'b' : 'span', p.k === 'u' ? `perm-place${places.length > 1 ? ' turns' : ''}` : p.k === 'n' ? 'perm-count' : '', p.t);
       /* What it allows may wrap where the panel breaks a name: after each "__" of an MCP tool's (NB.ruleNodes). */
       if (p.k === 'b' && NB) s.replaceChildren(...NB.ruleNodes(document, p.t));
       if (p.title) s.title = p.title;
