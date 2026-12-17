@@ -6774,6 +6774,8 @@
     entry.el.classList.toggle('open', open);
     entry.head.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (EFOLD) EFOLD.expand(entry.state, open);
+    /* Folded, a row hides again the rest of its change that a find showed (DF), as the panel's does. */
+    if (!open && entry.diffBox && typeof DF !== 'undefined' && DF) DF.hideRest(entry.diffBox);
   }
 
   function fill(entry, item) {
@@ -10912,8 +10914,9 @@
   }
   /* Ctrl+F (Cmd+F on a Mac) on every agent's page opens Find in session in place of VS Code's find box, as on the Claude
      Code panel (media/claude-find.js), Esc there closing it before what is below; a closed call's words come from its
-     item. */
-  if (window.ClaudeFind) window.ClaudeFind.create({ log, item: (id) => (nodes.get(id) || {}).item || null, back: () => input.focus() });
+     item. Where a call's row folds its change (DF), the lines it leaves out are looked in and shown when gone to, as
+     the panel's find shows them; DF is undeclared where a check runs this line on its own. */
+  if (window.ClaudeFind) window.ClaudeFind.create({ log, item: (id) => (nodes.get(id) || {}).item || null, back: () => input.focus(), untilFound: typeof DF !== 'undefined' && !!DF });
 
   /* Esc closes the open box or list, and otherwise declines the request or cancels the question waiting for an answer
      or stops the turn (C.escapeAction); 1, 2 and 3 answer a permission request; , and .

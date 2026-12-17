@@ -321,6 +321,8 @@ function rulesOf(css) {
     const head = body.slice(i, open).trim();
     let depth = 1, j = open + 1;
     while (j < body.length && depth) { if (body[j] === '{') depth++; else if (body[j] === '}') depth--; j++; }
+    /* The rules of a container query, each with the query it holds under (`at`). */
+    if (head.startsWith('@container')) { out.push(...rulesOf(body.slice(open + 1, j - 1)).map((r) => ({ ...r, at: head }))); i = j; continue; }
     const decl = {};
     for (const part of body.slice(open + 1, j - 1).split(/;(?![^(]*\))/)) {
       const colon = part.indexOf(':');
@@ -332,7 +334,8 @@ function rulesOf(css) {
   return out;
 }
 const sheet = (file) => rulesOf(fs.readFileSync(path.join(MEDIA, file), 'utf8'));
-const declOf = (rules, selector) => Object.assign({}, ...rules.filter((r) => r.selector === selector).map((r) => r.decl));
+/* What the rules for `selector` set whatever the box's size: not those of a container query. */
+const declOf = (rules, selector) => Object.assign({}, ...rules.filter((r) => r.selector === selector && !r.at).map((r) => r.decl));
 const FOLD = sheet('claude-diff-fold.css');
 const CAP = sheet('claude-box-cap.css');
 const CMD = sheet('claude-command-cap.css');
