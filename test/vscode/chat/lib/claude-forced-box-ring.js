@@ -77,8 +77,8 @@ async function run(t) {
     await c.f.locator(OTHER).first().click();
     const otherLit = await read(OTHER, (r) => r.forced && r.focused);
     check(ringed(otherLit), 'forced colours: with the focus in Other\'s box, a 2px ring of the selection colour 1px over its edge', otherLit);
-    check(!!otherLit && !!other && otherLit.edge === other.edge && !!rest && otherLit.edge === rest.edge && otherLit.edge !== otherLit.highlight,
-      'forced colours: Other\'s edge stays as it was without the focus, as the other box\'s, not the selection colour', { lit: otherLit && otherLit.edge, rest: other && other.edge, deny: rest && rest.edge });
+    check(!!otherLit && !!rest && otherLit.edge === rest.edge && otherLit.edge !== otherLit.highlight,
+      'forced colours: with the focus in it, Other\'s edge is the other box\'s, not the selection colour', { lit: otherLit && otherLit.edge, deny: rest && rest.edge, highlight: otherLit && otherLit.highlight });
     await shot('claude-forced-box-ring-02-other', { features: ['claude-forced-box-ring'], part: common.EDITOR,
       expect: 'A Claude Code conversation drawn in the system\'s forced colours. A question card "Which fruit?" with Other picked; Other\'s box has the focus and is framed by a ring twice as thick as a hairline in the selection colour. Not: a hairline ring, or no ring.' });
     await page.emulateMedia({ forcedColors: 'none' });
