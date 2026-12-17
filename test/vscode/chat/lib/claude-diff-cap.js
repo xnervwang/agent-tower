@@ -286,7 +286,8 @@ async function run(t) {
     if (grow) await C.tap(f, `${CARD} button[data-decision="allowOnce"][data-request="${grow.request}"]`);
 
     // DC3. The address's card: the card's room and view, the box held to 40% of the view.
-    const isFetch = (x) => !!x.address;
+    /* Read once the page has given the card its view: the address shows before the view is worked out, on a frame after. */
+    const isFetch = (x) => !!x.address && Number.isFinite(x.viewSet) && near(x.viewSet, x.view);
     const fetch = await cardIn('dark', isFetch);
     if (check(!!fetch, 'the WebFetch asks with its card, the address in a box', fetch || await f.evaluate(readCard))) {
       const room = Math.max(fetch.view * 0.7, Math.min(36 * fetch.chat, fetch.view - 118));
