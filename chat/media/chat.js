@@ -3127,15 +3127,16 @@
     }
     put(entry.rowModel, text);
   }
-  /* The arrow after a thinking row's words on a Claude Code or OpenCode page, the Claude Code panel's new look's caret:
-     a chevron pointing right, which chat.css turns down while the row is open. */
+  /* The arrow after a thinking row's words on a Claude Code or OpenCode page, shaped as the Claude Code panel's new look's
+     caret: a chevron pointing right through (6,4), (10,8) and (6,12) of its 16-unit box, written in the relative form of
+     the page's other chevrons (claude-ended-fold.js), which chat.css turns down while the row is open. */
   function thoughtCaret() {
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('class', 'thought-caret');
     svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('aria-hidden', 'true');
     const line = document.createElementNS(SVG_NS, 'path');
-    line.setAttribute('d', 'M6 4L10 8L6 12');
+    line.setAttribute('d', 'M6 4l4 4-4 4');
     svg.append(line);
     return svg;
   }
