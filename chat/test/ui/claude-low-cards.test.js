@@ -301,7 +301,7 @@ test('a folded question card\'s fold button stands at the row\'s end, without th
   assert.ok(compare(specificity(sel), specificity(open)) > 0);
 });
 
-test('a file card\'s note of a review is written as the panel\'s notes on its card, its button as their buttons', () => {
+test('a file card\'s review note is drawn like the panel\'s card notes, and its button like their buttons', () => {
   const rules = sheet('chat.css');
   const note = of(rules, '.cc-file-note');
   assert.deepEqual([note.margin, note.color, note['font-size'], note['line-height']],

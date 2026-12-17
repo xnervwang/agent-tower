@@ -134,7 +134,7 @@ test('the box over the ring starts at the message box in a view under 520px and 
   assert.match(body, /c\.top - \(window\.innerWidth < 340 \? 6 : 8\)/);
 });
 
-test('Status adds no section of MCP servers where a section of the program\'s already has a row of them', () => {
+test('Status adds no MCP servers section when one of the program\'s sections already has an MCP servers row', () => {
   const X = require('../../media/claude-extras.js');
   const mcpServers = [{ name: 'ledger', status: 'connected', scope: 'user', tools: 2 }];
   const env = { title: 'Environment', rows: [{ label: 'Model', value: 'opus' }, { label: 'MCP servers', value: '1 connected · /mcp' }] };

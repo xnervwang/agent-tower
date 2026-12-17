@@ -126,7 +126,7 @@ const asking = (tool, rules) => M.permissionOf({ subtype: 'can_use_tool', tool_n
   permission_suggestions: [{ type: 'addRules', rules, behavior: 'allow', destination: 'localSettings' }] });
 const partsOf = (req) => P.allowLabel(req, 'Claude Code', 'localSettings').parts;
 
-test('a grant of a whole MCP tool alone is "this tool", the rule its tooltip, as the panel\'s new look words it', () => {
+test('a grant of a whole MCP tool alone reads "this tool", with the rule as its tooltip, as in the panel\'s new look', () => {
   const tool = 'mcp__ledger__add_entry';
   const grant = P.allowLabel(asking(tool, [{ toolName: tool }]), 'Claude Code', 'localSettings');
   assert.deepEqual(grant.parts, [{ t: 'Yes, allow ' }, { t: 'this tool', k: 't', title: tool }, { t: ' for ' },
@@ -141,7 +141,7 @@ test('a grant of a whole MCP tool alone is "this tool", the rule its tooltip, as
   assert.equal(partsOf(asking(dashed, [{ toolName: dashed }]))[1].t, 'this tool');
 });
 
-test('any other grant names its rule as before', () => {
+test('any other grant names its rule', () => {
   const bold = (parts) => parts.filter((p) => p.k === 'b').map((p) => p.t);
   const said = (parts) => parts.some((p) => p.t === 'this tool');
   /* A rule with content. */

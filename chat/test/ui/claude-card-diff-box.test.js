@@ -139,7 +139,7 @@ test('the rules win over chat.css\'s for the same box, and come after it', () =>
   assert.ok(beats(BOX, '.tool-diff'), 'over the padding of the change in a call\'s row');
 });
 
-test('every rule for the box reaches every page, a Codex page\'s card too, over chat.css\'s box', () => {
+test('every rule for the box applies on every page, Codex included, and wins over chat.css\'s box rule', () => {
   const touching = LOOK_RULES.filter((r) => /\.perm-diff\b/.test(r.selector));
   assert.ok(touching.length >= 5);
   for (const r of touching) assert.match(r.selector, /^body(\.[\w-]+)*\[data-agent\] /, r.selector);

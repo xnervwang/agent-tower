@@ -130,7 +130,7 @@ test("an added and a removed line take the fills the panel's new look works out 
     "a call's row and a request card draw their lines with them");
 });
 
-test("a Codex page's call rows keep the fills of the theme's inserted and removed lines; its request card takes the others'", () => {
+test("a Codex page's call rows keep the fills of the theme's inserted and removed lines; its request card takes the other pages' fills", () => {
   const chat = rulesOf(CHAT_CSS);
   const codex = setBy(chat, 'body[data-agent="Codex"]');
   assert.deepEqual([codex['--at-diff-add-bg'], codex['--at-diff-del-bg']],
@@ -153,7 +153,7 @@ test("a Codex page's call rows keep the fills of the theme's inserted and remove
   assert.equal(specificity(card[1][0]).join(), specificity(card[2][0]).join(), 'the light and the high contrast fills of the same weight');
   assert.ok(beats(card[1][0], card[0][0]), "the light theme's over the base");
   assert.deepEqual(look.filter((r) => r.decl['--at-diff-add-bg'] || r.decl['--at-diff-del-bg']).map((r) => r.selector), card.map((c) => c[0]),
-    "only a Codex page's request card is given them there; the rest of the page, its call rows too, keeps chat.css's");
+    "on a Codex page only the request card gets them; the rest of the page, call rows included, keeps chat.css's");
   assert.ok(STYLES.findIndex((e) => e[1] === 'claude-look.css') > STYLES.findIndex((e) => e[1] === 'chat.css'), 'after chat.css');
 });
 
@@ -183,7 +183,7 @@ test("in a dark theme a removed line's mark is drawn lighter and less vivid, and
   const box = setBy(rulesOf(read('claude-card-diff.css')), 'body.vscode-light:not([data-agent="Codex"]) .tool-diff .diff-rows', FILL);
   assert.equal(flat(box['-webkit-text-fill-color']), flat('oklab(from currentColor min(l, .48) a b / alpha)'));
   assert.ok(!RULES.some((r) => /vscode-light/.test(r.selector) && r.decl['-webkit-text-fill-color']), 'no light rule of the marks\' own');
-  assert.equal(RULES.filter((r) => r.decl['-webkit-text-fill-color']).length, 2, 'only the removed line\'s mark in a dark theme is drawn so, by a Codex card\'s item too');
+  assert.equal(RULES.filter((r) => r.decl['-webkit-text-fill-color']).length, 2, 'only the removed line\'s mark in a dark theme is drawn this way, on a Codex card through its own item too');
   assert.ok(RULES.some((r) => r.selector === 'body.vscode-dark[data-agent="Codex"] .perm-diff:not(.not-applied) .d-del .diff-sign' && r.at === FILL), 'a Codex card\'s item');
   assert.ok(RULES.filter((r) => r.decl['-webkit-text-fill-color']).every((r) => r.at === FILL), 'only where forced colours are off and the colour can be worked out');
 });
@@ -241,7 +241,7 @@ test('on a Claude Code page a row counts its lines as the panel\'s new look does
   assert.deepEqual(labelOf('Claude Code', { kind: 'edit', added: 0, removed: 0 }), { text: '', parts: [] });
 });
 
-test('a Codex page counts a row as it did', () => {
+test('a Codex page keeps its own way of counting a row', () => {
   assert.deepEqual(labelOf('Codex', { kind: 'edit', added: 1, removed: 1 }), { text: '+1 -1', parts: [['n-add', '+1'], ['n-del', '-1']] });
   assert.equal(labelOf('Codex', { kind: 'edit', added: 1204, removed: 0 }).text, '+1204');
   assert.equal(labelOf('Codex', { kind: 'edit', added: 0, removed: 0 }).text, '+0');

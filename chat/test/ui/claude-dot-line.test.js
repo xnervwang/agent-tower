@@ -55,7 +55,7 @@ const px = (v) => { const m = /^(-?[\d.]+)px$/.exec(String(v || '').trim()); ret
 test('a Claude Code call\'s and answered question\'s dot is on the middle of the row\'s first line, and the line down the rows 7px clear of it', () => {
   assert.equal(of(RULES, `${CLAUDE}::before`).top, 'calc(5px + .5lh - 3.5px)', 'half the line\'s height under the row\'s top padding, less half the dot');
   assert.equal(px(of(RULES, 'body .tl').padding.split(' ')[0]), 5, 'which is the row\'s top padding');
-  assert.equal(of(RULES, `${CLAUDE}::after`)['--dot-mid'], 'calc(5px + .5lh)', 'the line goes from that middle, by the rules every page\'s line has');
+  assert.equal(of(RULES, `${CLAUDE}::after`)['--dot-mid'], 'calc(5px + .5lh)', 'the line starts from that middle, by the line rules every page shares');
   const mid = of(RULES, `${CLAUDE}[data-steps="mid"]::after`);
   const low = of(RULES, `${CLAUDE}[data-steps="mid"] > .meta::after`);
   assert.deepEqual({ top: mid.top, bottom: mid.bottom, height: mid.height, background: mid.background },
@@ -109,7 +109,7 @@ test('the line down the rows stays 7px clear of the dot\'s middle, on a step bet
   }
 });
 
-test('an OpenCode page places the dot so, not a Codex page, and no other rule moves a call\'s dot', () => {
+test('an OpenCode page places the dot this way and a Codex page does not; no other rule moves a call\'s dot', () => {
   const all = [...RULES, ...SCOPED];
   for (const sel of [...setting(all, 'anchor-scope', ANCHOR), ...setting(all, 'anchor-name', ANCHOR), ...setting(all, 'top', ANCHOR), ...setting(all, 'bottom', ANCHOR)]) {
     assert.ok(sel.startsWith(`${CC} `), `${sel} is on an OpenCode page, not a Codex or Claude Code page`);

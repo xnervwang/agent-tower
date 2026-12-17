@@ -82,7 +82,7 @@ test('a row added to the log later is watched once, and nothing inside a reply\'
   let looked = false;
   const words = { nodeType: 1, classList: { contains: () => false }, matches: () => false, closest: (sel) => (sel.includes('.md') ? words : null), querySelectorAll: () => { looked = true; return []; } };
   made.adds[0].cb([{ addedNodes: [words, { nodeType: 3 }] }]);
-  assert.equal(looked, false, 'what goes into a reply\'s words is not searched for rows');
+  assert.equal(looked, false, 'the contents of a reply\'s text are not searched for rows');
 });
 
 test('the heights ResizeObserver gives', () => {
@@ -100,5 +100,5 @@ test('chat.css adds the height to the dot\'s fallback, which the page loads the 
   assert.ok(CSS.includes('calc(100% - var(--cc-meta-h, 0px) - 14.5px)'), 'measured from the row\'s bottom for the line down to a dot');
   assert.ok(at('claude-dot-meta.js') >= 0, 'the page loads claude-dot-meta.js');
   assert.equal(DM.VAR, '--cc-meta-h');
-  assert.ok(DM.ROWS.includes('.tool.tl:not(.subagent)') && DM.ROWS.includes('.question.settled.tl'), 'for the rows chat.css places the dot of by their name');
+  assert.ok(DM.ROWS.includes('.tool.tl:not(.subagent)') && DM.ROWS.includes('.question.settled.tl'), 'for the rows whose dot chat.css places by their name');
 });

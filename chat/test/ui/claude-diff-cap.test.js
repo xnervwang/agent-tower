@@ -346,7 +346,7 @@ const FOLD = sheet('claude-diff-fold.css');
 const CAP = sheet('claude-box-cap.css');
 const CMD = sheet('claude-command-cap.css');
 
-test('the row\'s sheet holds only Claude Code and OpenCode pages, the card\'s every page, and they come after what they replace', () => {
+test('the row\'s sheet applies only to Claude Code and OpenCode pages and the card\'s to every page, and both load after the sheets they replace', () => {
   const OWN = [P, HC, 'body:not(.vscode-high-contrast):not([data-agent="Codex"])'];
   for (const r of FOLD) assert.ok(OWN.some((o) => r.selector.startsWith(o)), r.selector);
   const EVERY = ['body[data-agent] ', `${CARD_HC} `, 'body:not(.vscode-high-contrast)[data-agent] '];

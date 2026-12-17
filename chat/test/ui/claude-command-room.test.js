@@ -100,7 +100,7 @@ test('the command box scrolls with a stable gutter for its 8px scrollbar, so the
   assert.deepEqual(unscrolled.map((r) => `${r.file}: ${r.selector}`), []);
 });
 
-test('the rule reaches every page, a Codex one too, over the command box chat.css draws', () => {
+test('the rule applies on every page, Codex included, and wins over chat.css\'s command box', () => {
   assert.ok(BOX.startsWith('body[data-agent] '), 'an OpenCode and a Codex page have the same box as a Claude Code page');
   const styles = pageFiles.STYLES.map((s) => s[1]);
   assert.ok(styles.indexOf('chat.css') < styles.indexOf('claude-look.css'), 'claude-look.css comes after chat.css');

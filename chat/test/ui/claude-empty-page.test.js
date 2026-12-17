@@ -75,9 +75,9 @@ test("over Learn Claude Code the wordmark is as high as on the empty page and 21
   assert.match(CHAT_CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) \.welcome-words > \.wordmark \{\n\s*margin-bottom: 20px;\n\}/);
   assert.match(CHAT_CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) > \.welcome-words \{\n\s*margin-bottom: -12px;\n\}/, 'the block takes back the gap after it');
   const learnTop = /\n#learn \{\n([^}]*)\}/.exec(CHAT_CSS)[1];
-  assert.match(learnTop, /\n\s*margin-top: 0;\n/, 'the checklist has no room of its own over it');
+  assert.match(learnTop, /\n\s*margin-top: 0;\n/, 'the checklist has no margin of its own above it');
   assert.match(CHAT_CSS, /\n#welcome > \.welcome-words::after \{\n\s*content: "";\n\s*height: 1px;\n\}/, 'the block\'s 1px end');
-  assert.match(CHAT_CSS, /\n#welcome \{\n[^}]*\n\s*gap: 12px;\n/, 'the 12px gap the block takes back');
+  assert.match(CHAT_CSS, /\n#welcome \{\n[^}]*\n\s*gap: 12px;\n/, 'the 12px gap the block\'s negative margin cancels');
   assert.equal(20 + 1 - 12 + 12 + 0, 21);
   for (const [s] of RULES) assert.equal((s.match(/#/g) || []).length, s.includes('#recent') || s.includes('#welcome') ? 1 : 0, s);
 });

@@ -115,7 +115,7 @@ test("a subagent's tool calls end Done, Failed or Stopped, by the names the pane
   assert.match(CHAT, /if \(t\.summary && !ML\.callAlone\(t\.name\)\) words\.append\(' ', el\('span', 'map-tool-sum', String\(t\.summary\)\)\);/);
 });
 
-test("a subagent's details: its state in the strong ink, its report in claude-report-view.js's view, its prompt shut, each call after a dot", () => {
+test("a subagent's details: its state in the strong text colour, its report in claude-report-view.js's view, its prompt collapsed, each call after a dot", () => {
   assert.match(CHAT, /const state = \(\) => \[ML \? el\('span', 'map-state', word\(\)\) : word\(\),/);
   assert.match(CHAT, /if \(e\.ended && e\.summary && RVW\) \{\n\s*out\.push\(RVW\.report\(document, String\(e\.summary\)/);
   assert.match(CHAT, /subFold\(`\$\{e\.key\}:prompt`, 'Prompt', \[el\('pre', 'map-full', prompt\)\], !ML\)/);

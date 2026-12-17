@@ -111,7 +111,7 @@ test('Add server in the title bar: its plus 16px and 2px from its words, 3px 6px
   assert.match(rule(`${SCOPE}.cl-dialog-box`)['--cl-sign-add'], /M8 2\.625L8 13\.375M2\.625 8L13\.375 8/);
 });
 
-test('a change that went through is said in a box of the success mark with the ticked circle, whole in high contrast', () => {
+test('a successful change is shown in a box with the success mark and the ticked circle, whole in high contrast', () => {
   const sel = `${SCOPE}.cl-mcp-box .cl-done:not(.warn):not(.quiet)`;
   const b = rule(sel);
   assert.deepEqual([b.padding, b.border, b['border-radius'], b.background, b.color, b['line-height'], b.margin],

@@ -36,7 +36,7 @@ function strongInk(selector, g) {
   return grey(Function(`'use strict'; return (${js});`)());
 }
 
-test('your message\'s words, in the log and pinned, are in the strong ink on every agent\'s page, the setting\'s colour first', () => {
+test('on every agent\'s page your message\'s text, in the log and pinned, is in the strong text colour unless the setting gives a colour', () => {
   const words = [`${P} .msg.user:not(.peer) .bubble`, `${P} #pinned:not(.peer) .pinned-text`];
   for (const s of words) assert.equal(of(s).color, 'var(--own-text, var(--at-ink-strong))', s);
   /* More specific than the plainer chat.css rule before it. */

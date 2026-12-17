@@ -107,7 +107,7 @@ test('the group is named after VS Code\'s Cut, Copy and Paste, with Mark as Unre
   assert.ok('5_cutcopypaste'.localeCompare('7_agentTower.session') < 0 && '7_agentTower.session'.localeCompare('agentTower.codex') < 0,
     'after VS Code\'s Cut, Copy and Paste and before a Codex page\'s group');
   assert.deepEqual(['markUnread', 'renameConversation', 'addToGroup', 'forkConversation'].map((c) => groupOf(c, true)),
-    ['agentTower.codex@1', 'agentTower.codex@2', '1_agentTower.chat@4', '1_agentTower.chat@1'], 'a Codex page\'s as they were');
+    ['agentTower.codex@1', 'agentTower.codex@2', '1_agentTower.chat@4', '1_agentTower.chat@1'], 'a Codex page\'s menu keeps its own items');
 });
 
 test('the items for words selected in a reply are a group between Cut, Copy and Paste and the conversation\'s, as Claude Code\'s 6_claude', () => {
@@ -147,7 +147,7 @@ test('the page gives the menu whether it is a Codex conversation\'s as the menu 
   assert.match(page, /const AGENT = document\.body\.dataset\.agent \|\| 'OpenCode';/, 'the agent the page names itself by');
 });
 
-test('the terminal Open Claude Code in Terminal opens has Claude Code\'s logo on its tab, the file packed from the official extension', async () => {
+test('the terminal that Open Claude Code in Terminal opens shows Claude Code\'s logo on its tab, from the file copied from the official extension', async () => {
   const made = [];
   const vscode = {
     ViewColumn: { Beside: -2 },

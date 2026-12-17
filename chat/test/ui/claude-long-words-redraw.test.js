@@ -21,7 +21,7 @@ test('a box follows a change of its width only past 32px, as the panel\'s does',
   assert.equal(DF.FOLLOW_STEP, 32);
 });
 
-test('a cut line is cut where its box is first drawn, so a page moved a few pixels keeps that cut', () => {
+test('a line is cut at the width its box was first drawn at, so moving the page a few pixels keeps that cut', () => {
   const line = 'exec ./bin/deploy --some-very-long-flag-name=production --region=us-west-2 --dry-run -v --config=./config/deploy/production.settings.yaml --timeout=600';
   const rows = [{ k: '+', t: line }];
   const narrow = DF.fold({ rows, more: 0 }, { width: 262, fontSize: 11.05, whole: true });
@@ -36,6 +36,6 @@ test('after moving the page to the panel\'s columns, the step moves it past FOLL
   const back = STEP.indexOf('page = await sizeTo(page);', redraw);
   const read = STEP.indexOf('seen = await settled(tag);', back);
   const drawn = STEP.indexOf('the rows are drawn again for the width of their box');
-  assert.ok(nudge > 0 && redraw > nudge && back > redraw && read > back && drawn > read, 'moved there, past the step and back, then read');
+  assert.ok(nudge > 0 && redraw > nudge && back > redraw && read > back && drawn > read, 'resized to that width, then past the step and back, then read');
   assert.match(STEP.slice(nudge, redraw), /if \(seen && page !== got\) \{/, 'only when the page was moved');
 });

@@ -157,7 +157,7 @@ test('the model in use is checked with a drawn check in the strong ink on a Clau
   assert.deepEqual([CHECK.flex, CHECK.width, CHECK.height, CHECK.color], ['none', '16px', '16px', 'var(--cc-menu-strong)']);
 });
 
-test('Plan\'s icon is the panel\'s page rolled up at its foot and Manual\'s its raised hand, drawn on 20 units seen through 16, the other modes keeping theirs', () => {
+test('Plan\'s icon is the panel\'s scroll and Manual\'s its raised hand, drawn on 20 units through a 16-unit view box; the other modes keep their icons', () => {
   const js = read('chat.js');
   assert.match(js, /plan: 'plan', auto: 'auto'/);
   /* Each in its own box and line width (claude-official-glyphs.test.js checks how modeIcon draws them). */

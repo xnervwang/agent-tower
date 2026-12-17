@@ -47,7 +47,7 @@ test('the sheet loads after the sheets whose rules it replaces and whose inks it
   assert.ok(pageAt('claude-shell-failure.js') > pageAt('claude-edit-failure.js'));
 });
 
-test('the rules reach a Codex page as they reach the others, the exit code\'s only in a shell call\'s row and its link ink worked out in its rows', () => {
+test('the rules apply to a Codex page as to the others, except that the exit code rule applies only in a shell call\'s row and the link colour is worked out in its rows', () => {
   const heads = [...CSS.matchAll(/([^{}]+)\{/g)].map((m) => m[1]);
   for (const head of heads) for (const one of head.split(/,(?![^()]*\))/)) {
     assert.match(one.trim(), /^body[^ ]*(:not\(\[data-agent="Codex"\]\)|\[data-agent\] |\[data-agent="Codex"\] \.tool\.cc-shell > |\[data-agent="Codex"\] \.tool-head$)/, one);
@@ -111,7 +111,7 @@ test("chat.js draws only a failed command's unfolded output a line at a time, on
     'on every page, where ClaudeFailedOut (claude-failed-out.test.js) does not draw it');
 });
 
-test('the words that open something are underlined at 75% of their colour, in a high contrast theme too', () => {
+test('clickable text is underlined at 75% of its colour, in a high contrast theme too', () => {
   assert.equal(decl('body[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens])')['text-decoration-color'],
     'color-mix(in srgb, currentColor 75%, transparent)');
   assert.equal(decl('body.vscode-high-contrast[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens])'), null,

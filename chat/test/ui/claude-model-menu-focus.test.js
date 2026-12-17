@@ -191,7 +191,7 @@ test('a press in the message box marks the menu until the next key or a press el
   assert.equal(require('../../media/claude-pointer-leads.js').MARK, 'data-pointer-leads', 'the mark the look reads');
 });
 
-test('a menu a click opened, the pointer\'s or a script\'s, is marked as after a press whatever keys came before; one Enter or Space opened is not', () => {
+test('a menu opened by a click, from the pointer or a script, is marked as opened by a press whatever keys came before; one opened with Enter or Space is not', () => {
   const p = page();
   MF.watchPointer({ doc: p.doc, menu: p.menu, area: p.dock });
   p.doc.fire('keydown', { key: 'a', target: p.input });
@@ -204,7 +204,7 @@ test('a menu a click opened, the pointer\'s or a script\'s, is marked as after a
   assert.equal(p.menu.hasAttribute('data-pressed-last'), true);
   p.doc.fire('keydown', { key: 'Enter', target: p.pill });
   assert.equal(MF.openedBy(p.menu, { type: 'click', isTrusted: true, detail: 0 }), false, 'the click Enter or Space makes on the button');
-  assert.equal(p.menu.hasAttribute('data-pressed-last'), false, 'which leaves the lit row its ring');
+  assert.equal(p.menu.hasAttribute('data-pressed-last'), false, 'which leaves the highlighted row its ring');
   assert.equal(MF.openedBy(p.menu, null), false);
   assert.equal(MF.openedBy(p.menu, { type: 'keydown', isTrusted: true, detail: 0 }), false);
   /* The page passes the model button's click on. */

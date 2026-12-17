@@ -301,7 +301,7 @@ test('a high contrast theme draws the row\'s top edge, no fades, and underlines 
   assert.equal(declOf(CAP, `${HC} .cmd-more:not([aria-disabled])`)['text-decoration'], 'underline');
 });
 
-test('the page loads the row\'s sheet after claude-look.css and its script before chat.js, and chat.js holds each request\'s command on every page', () => {
+test('the row\'s sheet loads after claude-look.css and its script before chat.js; chat.js keeps each request\'s command on every page', () => {
   assert.equal(at('claude-command-cap.css'), at('claude-look.css') + 1);
   assert.ok(at('claude-command-cap.js') > 0 && at('claude-command-cap.js') < at('chat.js'));
   assert.equal(pageFiles.STYLES.filter((s) => s[1] === 'claude-command-cap.css').length, 1);

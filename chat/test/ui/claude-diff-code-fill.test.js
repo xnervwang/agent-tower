@@ -205,8 +205,8 @@ test("a change's text is drawn in the lightness and chroma the panel's new look 
     "a dark theme: each line of a request card's change at a lightness of at least .76, a chroma of at most .15");
   const fills = RULES.filter((r) => r.decl['-webkit-text-fill-color']);
   assert.equal(fills.length, 5, 'only those three, and the two items of a Codex page\'s request card');
-  assert.equal(flat(fillOf(CX_LIGHT)), flat(fillOf(LIGHT)), 'a Codex card\'s light fill is the other pages\'');
-  assert.equal(flat(fillOf(CX_DARK_CODE)), flat(fillOf(DARK_CODE)), 'a Codex card\'s dark fill is the other pages\'');
+  assert.equal(flat(fillOf(CX_LIGHT)), flat(fillOf(LIGHT)), 'a Codex card\'s light fill is the same as on the other pages');
+  assert.equal(flat(fillOf(CX_DARK_CODE)), flat(fillOf(DARK_CODE)), 'a Codex card\'s dark fill is the same as on the other pages');
   assert.ok(fills.every((r) => r.at === FILL), 'only where forced colours are off and a colour can be worked out from another');
   assert.ok(fills.every((r) => Object.keys(r.decl).length === 1 && /^oklab\(from currentColor /.test(r.decl['-webkit-text-fill-color'])),
     "each draws a piece from that piece's own colour, which leaves the colour of the text and of its code as they were");
@@ -245,7 +245,7 @@ test("in a dark theme every line of a request card's change is lifted, a whole f
   assert.deepEqual(reached(DARK_CARD, page('Claude Code', 'light', { card: true }).box), [], 'not in a light theme');
 });
 
-test('an OpenCode page draws its changes so too, and a Codex page its request card\'s change, keeping its own call rows', () => {
+test('an OpenCode page draws its changes the same way, and a Codex page its request card\'s change, while keeping its own call rows', () => {
   assert.equal(reached(LIGHT, page('OpenCode', 'light').box).length, 1);
   assert.equal(reached(DARK_CODE, page('OpenCode', 'dark').box).length, 3);
   for (const [sel, theme, card] of [[LIGHT, 'light', false], [LIGHT, 'light', true], [DARK_CODE, 'dark', false], [DARK_CODE, 'dark', true],

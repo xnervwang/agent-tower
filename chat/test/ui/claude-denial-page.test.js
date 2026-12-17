@@ -63,7 +63,7 @@ test('a call a hook, a rule or Don\'t ask mode refused keeps the line under its 
 /* The rules of `css`: [selector, declarations] each. */
 const rules = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => [m[1].trim(), Object.fromEntries(m[2].split(';').map((d) => d.split(':')).filter((d) => d.length > 1).map(([k, ...v]) => [k.trim(), v.join(':').trim()]))]);
 
-test('the row that ends a stopped turn says Interrupted at 12/13 of the chat\'s size on a Claude Code or OpenCode page', () => {
+test('on a Claude Code or OpenCode page a stopped turn ends with an Interrupted row at 12/13 of the chat font size', () => {
   assert.deepEqual(rules(SHEET), [
     ['body:not([data-agent="Codex"]) .interrupted-row', { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' }],
     ['body:not([data-agent="Codex"]) .interrupted-row::before', { top: 'calc(5px + 0.5lh - 3.5px)', 'border-color': 'var(--cc-quiet, var(--muted))' }],

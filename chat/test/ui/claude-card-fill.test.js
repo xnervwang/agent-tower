@@ -229,7 +229,7 @@ test('a command read out for a screen reader has no lines to lift, nor does a li
   assert.deepEqual(reached(commandCard('Claude Code', 'high-contrast', COMMAND).doc), []);
 });
 
-test("in a dark theme the text of each box of what a request is about is lifted, not a search's sites, and no name is drawn over it", () => {
+test("in a dark theme the text of each request summary box is lightened, except a search's sites, and no name is drawn over it", () => {
   const fetch = boxesCard('Claude Code', 'dark', { tool: 'WebFetch', url: 'https://docs.example.org/guide/start?x=1' });
   assert.deepEqual(reached(fetch.doc), [['perm-box-text', 'https://docs.example.org/guide/start?x=1']], "WebFetch's address");
   assert.ok(!fetch.boxes.all().some((n) => n.className === 'perm-box-label'), 'no name is drawn over it');
@@ -244,7 +244,7 @@ test("in a dark theme the text of each box of what a request is about is lifted,
   assert.deepEqual(reached(boxesCard('Claude Code', 'high-contrast', { tool: 'WebFetch', url: 'https://example.org/' }).doc), [], 'nor in a high contrast one');
 });
 
-test('an OpenCode and a Codex page lift their command lines so too, and a Codex page keeps its own for the rest', () => {
+test('OpenCode and Codex pages lighten their command lines the same way, and a Codex page keeps its own colours for the rest', () => {
   assert.equal(reached(commandCard('OpenCode', 'dark', COMMAND).doc).length, 2);
   assert.equal(reached(commandCard('Codex', 'dark', COMMAND).doc).length, 2);
   assert.deepEqual(reached(boxesCard('Codex', 'dark', { tool: 'WebFetch', url: 'https://example.org/' }).doc), []);

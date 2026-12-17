@@ -117,7 +117,7 @@ test('the answer with the focus is ringed, not its round button: 1px of the quie
   assert.ok(at(`${HC} ${ANSWER}:has(> input:not(.q-other):focus)`) > at(`${P} ${ANSWER}:has(> input:not(.q-other):focus-visible)`));
 });
 
-test('none of these rules reaches a Codex page but the error ink given to its request card, for the counts and the change\'s red', () => {
+test('none of these rules applies to a Codex page except the error text colour on its request card, for the counts and the change\'s red', () => {
   const mine = RULES.filter((r) => /vscode-high-contrast/.test(r.selector) && /\.cc-place-item|\.q-option|--cc-error/.test(r.selector + JSON.stringify(r.decl)));
   assert.ok(mine.length >= 5);
   for (const r of mine) assert.match(r.selector, /:not\(\[data-agent="Codex"\]\)|^body\.vscode-high-contrast:not\(\.vscode-high-contrast-light\)\[data-agent="Codex"\] \.permission$/, r.selector);

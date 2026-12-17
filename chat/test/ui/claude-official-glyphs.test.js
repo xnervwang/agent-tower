@@ -101,7 +101,7 @@ test("the @ list's file and folder marks are the panel's File and Folder, a mark
   assert.equal(css.of(rules, `${list} .menu-item > .codicon`).width, '20px', 'the column stays 20px wide');
 });
 
-test("Open in editor's icon is the panel's ArrowOutSquare and the turn error's Copy its Copy, in lines of 1.25", () => {
+test("Open in editor's icon is the panel's ArrowOutSquare and the turn error's Copy icon is the panel's Copy, in lines of 1.25", () => {
   const WO = require('../../media/claude-write-open');
   assert.deepEqual([...WO.ICON_PATHS], TABLE.ArrowOutSquare);
   const rules = css.rulesOf(read('media/claude-error-ink.css'));

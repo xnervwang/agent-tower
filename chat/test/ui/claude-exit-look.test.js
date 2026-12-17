@@ -73,7 +73,7 @@ const CHAT = 'var(--vscode-chat-font-size, 13px)';
 
 test('the sheet is loaded after chat.css and claude-row-look.css, and every rule of it is for a Claude Code page only', () => {
   assert.ok(pageAt('claude-exit-look.css') >= 0, 'the page loads it');
-  assert.ok(pageAt('chat.css') < pageAt('claude-exit-look.css'), 'after chat.css, whose rules for the box it adds to');
+  assert.ok(pageAt('chat.css') < pageAt('claude-exit-look.css'), 'after chat.css, whose box rules it adds to');
   assert.ok(pageAt('claude-row-look.css') < pageAt('claude-exit-look.css'), 'after claude-row-look.css, which places the box in the column');
   assert.ok(pageAt('claude-look.css') < pageAt('claude-exit-look.css'), 'after claude-look.css, whose inks it takes');
   assert.ok(RULES.length > 0);
@@ -90,7 +90,7 @@ test('the error mark is 16px across, 11px in from the box\'s edge and level with
   assert.match(CHAT_CSS, /\n\.codicon \{\n {2}font-size: 16px;\n {2}line-height: 1;\n\}/);
 });
 
-test('× is 6px in from the box\'s right edge and 6px after the words, half a line of the panel\'s 12/13 text less 4px under the box\'s edge', () => {
+test('× is 6px from the box\'s right edge and 6px after the text, its top half a line of the panel\'s 12/13 text minus 4px below the box\'s edge', () => {
   const close = of(`${P} .exit-close`);
   assert.deepEqual(Object.keys(close), ['margin']);
   assert.equal(close.margin, `calc(0.7 * ${CHAT} * 12 / 13 - 12px) 0 0 -2px`);
@@ -103,7 +103,7 @@ test('× is 6px in from the box\'s right edge and 6px after the words, half a li
   assert.match(CHAT_CSS, /\n\.exit-close \{[^}]*\n {2}width: 24px;\n {2}height: 24px;/);
 });
 
-test('Show logs and Troubleshooting at the panel\'s secondary size, in its quiet ink on a notice, underlined 2px under in 75% of it', () => {
+test('Show logs and Troubleshooting are at the panel\'s secondary size, in its quiet notice text colour, underlined 2px below the text at 75% of that colour', () => {
   const links = of(LINKS);
   assert.equal(links['font-size'], `calc(${CHAT} * 12 / 13)`);
   assert.equal(links.color, 'color-mix(in srgb, var(--cc-quiet, var(--at-ink-quiet)) 65%, var(--cc-ink-read, var(--at-ink-read)))');

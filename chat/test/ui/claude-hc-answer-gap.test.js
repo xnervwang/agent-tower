@@ -233,7 +233,7 @@ for (const agent of ['Claude Code', 'OpenCode']) {
   }
 }
 
-test('in a high contrast theme the gap of an answered card, and of a Codex link card, is what it was without the rule, and a Codex request card\'s answers are 8px apart', () => {
+test('in a high contrast theme an answered card and a Codex link card keep the gap they have without the rule, and a Codex request card\'s answers are 8px apart', () => {
   const without = RULES.filter((r) => r.selector !== HC_RULE);
   for (const [, classes] of THEMES.filter((x) => x[2] === '8px')) {
     const codex = answerRow([...classes, 'cx-tl'], 'Codex', ['permission']);

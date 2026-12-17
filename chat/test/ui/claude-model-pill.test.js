@@ -90,8 +90,8 @@ test('the menu\'s left edge, set on the pill\'s, is the button\'s', () => {
   assert.equal(of(PILL).padding, '0');
 });
 
-test('while the menu is open on a Claude Code or OpenCode page its left edge keeps to the button\'s as the box\'s width changes and the row under it is laid out again, as the panel\'s menu keeps to its button', () => {
-  assert.match(PAGE, /function placeModels\(\) \{\n\s*const room = dock\.getBoundingClientRect\(\);\n\s*const pill = \(modelSel\.closest\('\.model-pill'\) \|\| modelSel\)\.getBoundingClientRect\(\);/, 'one placing, from the box and the button as they are then');
+test('on a Claude Code or OpenCode page the open menu\'s left edge stays aligned with the button as the box\'s width changes and the row under it is laid out again, as the panel\'s menu stays with its button', () => {
+  assert.match(PAGE, /function placeModels\(\) \{\n\s*const room = dock\.getBoundingClientRect\(\);\n\s*const pill = \(modelSel\.closest\('\.model-pill'\) \|\| modelSel\)\.getBoundingClientRect\(\);/, 'placed once, from the box and the button as they are at that moment');
   assert.match(PAGE, /modelMenu\.hidden = false;\n\s*placeModels\(\);/, 'placed as it opens');
   const follow = PAGE.slice(PAGE.indexOf('function placeModels() {'), PAGE.indexOf('function openModels() {'));
   assert.match(follow, /if \(AGENT !== 'Codex'\) \{\n\s*const follow = \(\) => \{ if \(!modelMenu\.hidden\) placeModels\(\); \};/, 'only while it is open, and not on a Codex page');
