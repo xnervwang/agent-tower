@@ -37,7 +37,8 @@
  *
  * The line's closed state that an earlier step leaves on this computer is cleared first, both the pages' storage of it
  * and the extension's file (lib/claude-mode-line-closed.js), and put back after the step, as are the theme, the layout
- * and the channel setting.
+ * and the channel setting. A mode used last other than Auto that an earlier step leaves is changed to Auto on a first
+ * page and picked again at the end.
  */
 const C = require('./t2-cards');
 const LC = require('./claude-mode-line-closed');
@@ -144,6 +145,21 @@ async function look(t) {
   const first = await C.open(t, { channel: 'Stand-in mode look', profile: 't2-cards-auto' });
   if (!first) return;
   const putPage = await LC.keepPage(first.f, { clear: true });
+  /* A new conversation starts in the mode used last in this window (chat/src/host/claude-settings.js), which an earlier
+     step may leave other than Auto (narrow-sidebar picks Manual), and the line shows in auto mode alone: the first
+     page then picks Auto, as the user would, once the program has said its mode (till then the page's value is ''),
+     and the mode it started in is picked again at the end, for the mode used last to be as it was. The first page's
+     own line showing says the extension has taken the pick, before the second page asks it for its mode. */
+  const modeOf = (g) => g.evaluate(() => { const s = document.getElementById('mode'); return s ? s.value : ''; });
+  const modeWas = await until(async () => (await modeOf(first.f)) || null, 30000, 200) || '';
+  if (modeWas && modeWas !== 'auto') {
+    await first.f.selectOption('#mode', 'auto');
+    const picked = await until(() => first.f.evaluate(() => (document.getElementById('mode').value === 'auto' && !!document.querySelector('#composer > .cl-mode-line')) || null), 15000, 200);
+    if (!check(!!picked, `Auto picked on a first page, the mode used last being ${modeWas}, its line shows, for the conversation looked at to start in it`, await modeOf(first.f))) {
+      await first.close();
+      return;
+    }
+  }
   await first.close();
   const conv = await C.open(t, { channel: 'Stand-in mode look', profile: 't2-cards-auto' });
   if (!conv) return;
@@ -254,6 +270,10 @@ async function look(t) {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await page.mouse.move(5, 5).catch(() => {});
     await putPage(f).catch(() => {});
+    if (modeWas && modeWas !== 'auto') {
+      await f.selectOption('#mode', modeWas).catch(() => {});
+      await until(async () => ((await modeOf(f).catch(() => '')) === modeWas) || null, 10000, 200);
+    }
     await conv.close();
   }
 }
