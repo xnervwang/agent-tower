@@ -120,10 +120,10 @@ body[data-agent] .msg.user .user-box > .fold-less {
   position: sticky;
   bottom: -3px;
 }
-/* Opened, Show less fades out the words beside it, as the panel's: two shadows of its fill to its left, 8px out and
+/* Opened, Show less fades out the words beside it, as the panel's: two shadows of its fill (--own-bg) to its left, 8px out and
    blurred 6px, 20px out and blurred 12px, cut 40px from its left edge. A high contrast theme draws it as a link. */
 body:not(.vscode-high-contrast)[data-agent] .msg.user .fold-less {
-  box-shadow: inset 0 0 0 1px transparent, -8px 0 6px var(--own-fill), -20px 0 12px var(--own-fill);
+  box-shadow: inset 0 0 0 1px transparent, -8px 0 6px var(--own-bg), -20px 0 12px var(--own-bg);
   clip-path: inset(0 0 0 -40px);
 }
 

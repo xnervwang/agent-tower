@@ -31,12 +31,14 @@ function readMessage(start) {
   const clip = m.querySelector('.fold-clip');
   const more = m.querySelector('.fold-more');
   const probe = document.createElement('span');
-  probe.style.background = 'var(--own-fill)';
+  /* The fill of your message's buttons on a Claude Code page (claude-own-message.css, b409). */
+  probe.style.background = 'var(--own-bg)';
   box.append(probe);
   const fill = getComputedStyle(probe).backgroundColor;
   probe.remove();
   const bs = getComputedStyle(box);
-  const arrow = more ? more.querySelector('.codicon') : null;
+  /* The new look's caret the fold buttons draw (chat.js foldButton). */
+  const arrow = more ? more.querySelector(':scope > svg.fold-caret, .codicon') : null;
   return {
     pad: bs.padding, left: bs.borderLeftWidth, top: bs.borderTopWidth, topColor: bs.borderTopColor, bar: bs.borderLeftColor,
     folded: !!clip && clip.classList.contains('folded'), fill,
