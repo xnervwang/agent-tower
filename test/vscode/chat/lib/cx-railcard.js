@@ -1,0 +1,240 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * cx-railcard: the rail on the right of a Codex page (top, previous, the list's handle, next, bottom) beside an open
+ * request that waits right above the message box, for test/vscode/chat/run.js on the stand-in app-server
+ * (lib/cx-timeline-rows.js): a command's approval, a change to a file's, an MCP server's form and Codex's suggestion
+ * of settings, each with the page in a tab 1084 and 541 pixels wide and in the secondary side bar 346 and 262 wide.
+ * The rail stays on the log's part of the page over the request, as the rail beside Codex's own page stays over
+ * Codex's message box with the approval in its place: no button of the card (its fold button, its counts, its ×) is
+ * under the rail, and the point in the middle of each is the button's own (document.elementFromPoint).
+ */
+const cx = require('./cx-timeline-rows');
+const { sideLeftAsFound } = require('./editor-room');
+
+const EDITOR = '#workbench\\.parts\\.editor';
+const AUX = '#workbench\\.parts\\.auxiliarybar';
+const TAB_WIDTHS = [1084, 541];
+const SIDE_WIDTHS = [346, 262];
+
+const COMMAND_CHOICES = [
+  { id: 'accept', label: 'Allow once' },
+  { id: 'decline', label: 'Deny' },
+  { id: 'cancel', label: 'Deny and stop the turn' },
+];
+const EDIT_CHOICES = [
+  { id: 'accept', label: 'Allow once' },
+  { id: 'acceptForSession', label: 'Allow for this session' },
+  { id: 'decline', label: 'Deny' },
+];
+const BEFORE = 'const RATE = 0.05;\nfunction monthly(total) {\n  return total / 12;\n}\nmodule.exports = { monthly };\n';
+const AFTER = 'const RATE = 0.05;\nconst MONTHS = 12;\nfunction monthly(total) {\n  return total / MONTHS;\n}\nfunction yearly(total) { return total; }\nmodule.exports = { monthly, yearly };\n';
+const settingsSchema = () => ({
+  type: 'object', required: ['scope', 'reasoning_effort', 'max_concurrent_subagents'],
+  properties: {
+    scope: { type: 'string', title: 'Scope', oneOf: [{ const: 'now', title: 'Now' }, { const: 'save', title: 'Save' }, { const: 'no', title: 'No' }] },
+    reasoning_effort: { type: 'string', title: 'Reasoning effort', enum: ['low', 'medium', 'high'], default: 'high' },
+    max_concurrent_subagents: { type: 'integer', title: 'Subagent limit', default: 6, minimum: 3, maximum: 12 },
+  },
+});
+
+/* The four requests, each the last event of a turn of two messages of yours, so that the rail shows. */
+function casesOf(file) {
+  return [
+    { name: 'command', ask: { type: 'permission', requestId: 'rc-cmd', toolId: 'rcc1',
+      request: { kind: 'command', tool: 'shell', title: 'Create the approval test file', summary: 'touch approval-test.txt', command: 'touch approval-test.txt', cwd: '/w', choices: COMMAND_CHOICES } },
+    call: { type: 'toolCall', id: 'rcc1', name: 'shell', input: { command: 'touch approval-test.txt' } } },
+    { name: 'edit', ask: { type: 'permission', requestId: 'rc-edit',
+      request: { kind: 'edit', tool: 'apply_patch', heading: 'Edit files', title: 'Allow Codex to edit the following file?', summary: `Edit ${file}`, path: file,
+        diff: { path: file, before: BEFORE, after: AFTER }, files: [{ path: file }], choices: EDIT_CHOICES } } },
+    { name: 'mcp form', ask: { type: 'question', requestId: 'rc-form', server: 'ledger', message: 'Which month should the ledger total?',
+      schema: { type: 'object', required: ['month'], properties: { month: { type: 'string', title: 'Month', enum: ['April', 'May', 'June'] } } } } },
+    { name: 'settings', ask: { type: 'question', requestId: 'rc-set', server: 'codex_settings',
+      message: 'Update my settings?\n\nReasoning effort · medium → high\nSubagent limit · 2 → 6', schema: settingsSchema() } },
+  ];
+}
+
+function viewOf(c, now) {
+  const at = (s) => now - 90000 + s * 1000;
+  return cx.viewOf([
+    { type: 'userMessage', text: 'Check the budget totals.', at: at(1) },
+    { type: 'turnStart', turnId: 'rc0', at: at(1) },
+    { type: 'text', delta: 'The totals add up, each category under its limit.', at: at(2) },
+    { type: 'turnEnd', turnId: 'rc0', reason: 'endTurn', at: at(3) },
+    { type: 'userMessage', text: 'Split the monthly total out.', at: at(10) },
+    { type: 'turnStart', turnId: 'rc1', at: at(10) },
+    ...(c.call ? [{ ...c.call, at: at(11) }] : []),
+    { ...c.ask, at: at(12) },
+  ], now);
+}
+
+/* In the page: the open request, where it is (the log or the dock over the message box), the rail and its buttons,
+   and each button of the card: its box, whether it is under the rail, and whose is the point in its middle. */
+function readRailCard() {
+  const rail = document.getElementById('rail');
+  const shownEl = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0
+    && getComputedStyle(e).visibility !== 'hidden';
+  const card = [...document.querySelectorAll('.permission:not(.settled), .question:not(.settled)')].filter(shownEl).pop();
+  if (!card) return null;
+  const box = (e) => { const r = e.getBoundingClientRect(); return { left: Math.round(r.left * 10) / 10, right: Math.round(r.right * 10) / 10, top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10 }; };
+  const railOn = shownEl(rail);
+  const rb = railOn ? box(rail) : null;
+  const meets = (a, b) => !!a && !!b && a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+  const named = (e) => `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? `.${e.className.trim().split(/\s+/).join('.')}` : ''}`;
+  const controls = [...card.querySelectorAll('button, a[href], [role="button"], summary, input, select, textarea, .cc-file-effect')].filter(shownEl)
+    .filter((e) => !(e.tagName === 'INPUT' && (e.type === 'radio' || e.type === 'checkbox') && getComputedStyle(e).opacity === '0'));
+  const parts = controls.map((e) => {
+    const b = box(e);
+    const at = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+    /* The middle of the part of it under the rail: whose a click there is. */
+    const ov = meets(b, rb) ? document.elementFromPoint((Math.max(b.left, rb.left) + Math.min(b.right, rb.right)) / 2, (Math.max(b.top, rb.top) + Math.min(b.bottom, rb.bottom)) / 2) : null;
+    return { what: named(e), text: (e.getAttribute('aria-label') || e.title || e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40), box: b,
+      underRail: meets(b, rb), own: !!at && (at === e || e.contains(at)), railTakes: !!at && !!rail && rail.contains(at), at: at ? named(at) : null,
+      coveredTo: ov ? (rail.contains(ov) ? `rail ${named(ov.closest('.rail-btn') || ov)}` : (ov === e || e.contains(ov) ? 'own' : named(ov))) : null };
+  });
+  const fold = card.querySelector('.perm-fold, .q-card-fold');
+  const log = document.getElementById('log');
+  return {
+    page: { width: innerWidth, height: innerHeight }, where: card.parentElement ? card.parentElement.id || named(card.parentElement) : '',
+    cls: card.className, by: card.classList.contains('cx-rail-by'), card: box(card), rail: rb, railOn, sb: log ? log.offsetWidth - log.clientWidth : null,
+    railButtons: railOn ? [...rail.querySelectorAll('.rail-btn')].filter(shownEl).map((b) => ({ id: b.id, ...box(b) })) : [],
+    overlap: meets(box(card), rb), fold: fold && shownEl(fold) ? parts.find((p) => p.box.left === box(fold).left && p.box.top === box(fold).top) || null : null,
+    under: parts.filter((p) => p.underRail || !p.own), parts: parts.length,
+  };
+}
+
+/* t: { page, call, ext, check, shot, until, sleep, frameWith } */
+async function run(t) {
+  const { page, call, ext, check, shot, until, sleep } = t;
+  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  const single = () => call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+  const post = (frame, v) => frame.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), v);
+  const folder = (await call('const f = vscode.workspace.workspaceFolders; return f && f[0] ? f[0].uri.fsPath : "";').catch(() => '')) || '/w';
+  const file = `${folder.replace(/[\\/]+$/, '')}/src/report/totals.js`;
+  const cases = casesOf(file);
+  const readings = [];
+  /* Each request posted to `frame` and read once its card and the rail show; `where` names the page's place. */
+  const measure = async (frame, where, width) => {
+    for (const c of cases) {
+      await post(frame, viewOf(c, Date.now()));
+      await cx.pointerAway(frame);
+      const got = await until(async () => { const r = await frame.evaluate(readRailCard); return r && r.railOn && Math.abs(r.page.width - width) <= 4 ? r : null; }, 10000, 200)
+        || await frame.evaluate(readRailCard);
+      await sleep(300);
+      const r = (await frame.evaluate(readRailCard)) || got;
+      readings.push({ where, width, card: c.name, r });
+      const at = `${where} ${r ? Math.round(r.page.width) : '?'}x${r ? Math.round(r.page.height) : '?'}, ${c.name}`;
+      console.log(`    measured ${at}: ${JSON.stringify(r)}`);
+      if (!check(!!r && r.railOn, `${at}: the open request and the rail beside it show`, r)) continue;
+      check(!r.under.length, `${at}: no button of the card is under the rail, and the middle of each is the button's own`, { under: r.under, card: r.card, rail: r.rail });
+      if (r.fold) check(r.fold.own && !r.fold.underRail, `${at}: the point in the middle of the card's fold button is the fold button's`, r.fold);
+      check(!r.overlap, `${at}: the rail is clear of the card, on the log's part of the page over it`, { card: r.card, rail: r.rail, where: r.where });
+      if (where === 'tab' && width === TAB_WIDTHS[0] && c.name === 'edit') {
+        await shot('cx-railcard-1-edit-tab', { features: ['codex rail clear of a request'], part: EDITOR,
+          expect: 'A Codex conversation in a wide tab: "Check the budget totals." with its reply, then "Split the monthly total out." and right above the message box the open request "Make this edit to totals.js?" with its change. On the right the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) stands over the log above the card, clear of it: the card\'s fold arrow at the right end of its title is whole and nothing covers it.' });
+      }
+      if (where === 'side' && width === SIDE_WIDTHS[1] && c.name === 'command') {
+        await shot('cx-railcard-2-command-side', { features: ['codex rail clear of a request'], part: AUX,
+          expect: 'The secondary side bar, narrow, with a Codex conversation: right above the message box the open request "Allow this command?" with "$ touch approval-test.txt" and its answers. The strip of five buttons on the right stands over the log above the card, clear of it; the card\'s fold arrow at the right end of its title is whole.' });
+      }
+    }
+  };
+
+  try {
+    /* In a tab: the chat's group the share of the editor area that makes its page `width` wide, an empty group beside it. */
+    const opened = await cx.codexPage(t, {}, 'Rail and request stand-in');
+    if (check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab')) {
+      const { chat } = opened;
+      await post(chat, viewOf(cases[0], Date.now()));
+      const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
+      for (const width of TAB_WIDTHS) {
+        let share = area > 0 ? Math.min(1, Math.max(0.1, width / area)) : 0.5;
+        let got = 0;
+        if (share >= 0.98) { await single(); await sleep(500); got = await chat.evaluate(() => innerWidth); } else {
+          for (let i = 0; i < 6; i++) {
+            await layout(share);
+            await sleep(400);
+            got = await chat.evaluate(() => innerWidth);
+            if (Math.abs(got - width) <= 2) break;
+            share = Math.min(0.95, Math.max(0.08, share + (width - got) / area));
+          }
+        }
+        if (!check(Math.abs(got - width) <= 4 || (width === TAB_WIDTHS[0] && got >= width - 4), `the Codex page in a tab is brought to about ${width} pixels wide`, got)) continue;
+        await measure(chat, 'tab', got);
+      }
+      await single();
+      await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    }
+
+    /* In the secondary side bar, dragged by its left edge to each width. */
+    const state = () => ext('return api.test.sidebar();').catch(() => null);
+    const where = await state();
+    if (check(!!where && where.viewId === 'agentTower.chat.sidebarSecondary', 'the chat view is in the secondary side bar, for a new Codex conversation there', where)) {
+      const engineWas = await call('const i = vscode.workspace.getConfiguration("agentTower.chat").inspect("engine"); return i ? i.globalValue : undefined;');
+      const setEngine = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg, vscode.ConfigurationTarget.Global); return true;', v);
+      const inSide = (selector, ms) => until(async () => {
+        const area = await page.locator(AUX).first().boundingBox().catch(() => null);
+        if (!area) return null;
+        for (const fr of page.frames()) {
+          try {
+            if (!(await fr.$(selector)) || (await fr.evaluate(() => document.body.dataset.agent || '')) !== 'Codex') continue;
+            let top = fr;
+            while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+            const el = top.parentFrame() ? await top.frameElement() : null;
+            const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
+            if (b && b.x + b.width / 2 >= area.x && b.x + b.width / 2 <= area.x + area.width) return fr;
+          } catch (_) { /* detached */ }
+        }
+        return null;
+      }, ms);
+      const widthTo = async (want) => {
+        for (let i = 0; i < 4; i++) {
+          const edge = await page.evaluate(() => {
+            const b = document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect();
+            const s = [...document.querySelectorAll('.monaco-sash.vertical')].map((e) => e.getBoundingClientRect())
+              .find((r) => r.height > 100 && Math.abs((r.left + r.right) / 2 - b.left) < 4);
+            return s && { x: (s.left + s.right) / 2, y: b.top + b.height / 2, width: b.width };
+          });
+          if (!edge) return 0;
+          if (Math.abs(edge.width - want) < 1) break;
+          await page.mouse.move(edge.x, edge.y);
+          await page.mouse.down();
+          await page.mouse.move(edge.x - (want - edge.width), edge.y, { steps: 10 });
+          await page.mouse.up();
+          await sleep(600);
+        }
+        return page.evaluate(() => Math.round(document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect().width));
+      };
+      const widthWas = await page.evaluate(() => { const e = document.getElementById('workbench.parts.auxiliarybar'); return e ? Math.round(e.getBoundingClientRect().width) : 0; });
+      await cx.useStandIn(call, {}, 'Rail and request stand-in');
+      await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+      await setEngine('codex');
+      await call(`await vscode.commands.executeCommand("${where.viewId}.focus"); return true;`).catch(() => {});
+      try {
+        const f = await inSide('#input', 45000);
+        if (check(!!f, "with Codex for new conversations, the side bar shows a new Codex conversation's page", await state())) {
+          for (const want of SIDE_WIDTHS) {
+            const got = await widthTo(want);
+            if (!check(Math.abs(got - want) <= 1, `the secondary side bar is dragged to ${want} pixels`, got)) continue;
+            const w = await until(async () => { const x = await f.evaluate(() => innerWidth); return Math.abs(x - want) <= 4 ? x : null; }, 5000, 200) || await f.evaluate(() => innerWidth);
+            await measure(f, 'side', w);
+          }
+        }
+      } finally {
+        if (widthWas) await widthTo(widthWas);
+        await setEngine(engineWas);
+        await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+      }
+    }
+    console.log(`  note  cx-railcard readings ${JSON.stringify(readings.map((x) => ({ where: x.where, width: x.width, card: x.card, page: x.r && x.r.page, inside: x.r && x.r.where,
+      card_: x.r && x.r.card, rail: x.r && x.r.rail, by: x.r && x.r.by, under: x.r && x.r.under.map((u) => ({ what: u.what, text: u.text, own: u.own, railTakes: u.railTakes, coveredTo: u.coveredTo, box: u.box })) })))}`);
+  } finally {
+    await single();
+    await cx.dropStandIn(call);
+  }
+}
+
+module.exports = { run: sideLeftAsFound(run), readRailCard, viewOf, casesOf };
