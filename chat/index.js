@@ -1865,7 +1865,14 @@ function start(context, log, gate, channel, core) {
     if (e && typeof e.accountChanged === 'function') Promise.resolve().then(() => e.accountChanged()).catch((err) => log(`Claude Code's account could not be read again: ${(err && err.message) || err}`));
     if (engineSources && typeof engineSources.accountChanged === 'function') engineSources.accountChanged();
   };
-  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => { if (engineId === 'claude') claudeAccountChanged(); } });
+  /* Codex's account read again after its sign-in in a terminal, which Codex's app-server takes in without saying so
+     (src/engines/codex/account.js accountChanged); its pages and Account & usage hear the change from the engine. */
+  const codexAccountChanged = () => {
+    let e = null;
+    try { e = backend.engine('codex'); } catch (_) { e = null; }
+    if (e && typeof e.accountChanged === 'function') Promise.resolve().then(() => e.accountChanged()).catch((err) => log(`Codex's account could not be read again: ${(err && err.message) || err}`));
+  };
+  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => { if (engineId === 'claude') claudeAccountChanged(); else if (engineId === 'codex') codexAccountChanged(); } });
   /* Open Claude Code in Terminal: a new claude in a terminal, as Claude Code's panel opens one (src/host/claude-terminal.js). */
   const claudeTerminal = createClaudeTerminal({ vscode, engine: () => (backend.engines() || []).find((x) => x && x.id === 'claude') || null, log });
   /* The MCP servers dialog's Add server: `claude mcp add` (src/host/claude-mcp-add.js). */
