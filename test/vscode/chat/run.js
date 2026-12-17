@@ -4654,6 +4654,11 @@ async function main() {
        columns, on a page 393 and 346 pixels wide in a dark theme and 346 in a light one, on the stand-in claude program
        (lib/claude-long-words.js). */
     if (!real && step('claude-long-words')) await require('./lib/claude-long-words').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Open diff, or Open in editor, in the head of a Claude Code change's row while its request waits with its card
+       folded, as the Claude Code panel's new look has it then: placed and coloured as its count, it opens the request's
+       change, the request still waiting; in a dark and a light theme, on the stand-in claude program
+       (lib/claude-folded-open-diff.js). */
+    if (!real && step('claude-folded-open-diff')) await require('./lib/claude-folded-open-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

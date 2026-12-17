@@ -3412,7 +3412,10 @@ ${files.scripts}
     const file = (item.file && item.file.path) || (item.change && item.change.path) || '';
     let now = null;
     if (file && path.isAbsolute(file)) { try { now = await fs.promises.readFile(file, 'utf8'); } catch (_) { now = null; } }
-    const sides = toolDiffSides(item, now);
+    /* A call whose request still waits, as a Claude Code page's row has Open diff then (claude-row-waits.js), opens
+       that request's change. */
+    const ask = item.permissionItem ? this.state.items.find((it) => it.id === item.permissionItem && it.kind === 'permission') : null;
+    const sides = toolDiffSides(item, now, ask && this.state.diffs ? this.state.diffs[ask.requestId] || null : null);
     if (!sides || this.disposed) return;
     const { Uri, commands } = this.vscode;
     const name = path.basename(file || 'file') || 'file';
