@@ -8,8 +8,9 @@
  * for test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js). A one-line message and a long
  * one with code in it, in a dark and a light theme:
  *   OM1 the box: 7px above and below its words and 11px after them inside a 1px edge, the bar 3px wide and the words
- *       9px after it, filled with the bar's blue over the text colour a tenth (a light theme: 7%) of the way into the
- *       page's colour; the first row of the log, the one-line message, has its box 30px under the log's top;
+ *       9px after it, filled with the text colour a tenth (a light theme: 7%) of the way into the page's colour and
+ *       the bar's blue laid over that inside its edge only, so the edge keeps the fill alone; the first row of the log,
+ *       the one-line message, has its box 30px under the log's top;
  *   OM2 folded, the long one's Show more is on a row of its own under the faded lines, a pixel over them, at the
  *       box's right, 24px high, in the text colour on the message's fill, with its arrow, the panel's 12px chevron cut
  *       out of the ink; opened, the words are at most two fifths of the window high and the box 16px more with its
@@ -67,7 +68,7 @@ function readOwn() {
       words: (m.querySelector('.bubble') || {}).textContent || '',
       box: rect(box), pad: [bs.paddingTop, bs.paddingRight, bs.paddingBottom, bs.paddingLeft].map(parseFloat),
       edge: [bs.borderTopWidth, bs.borderRightWidth, bs.borderBottomWidth, bs.borderLeftWidth].map(parseFloat),
-      bg: bs.backgroundColor, overflowY: bs.overflowY, scrolls: box.scrollHeight > box.clientHeight + 1,
+      bg: bs.backgroundColor, shadow: bs.boxShadow, overflowY: bs.overflowY, scrolls: box.scrollHeight > box.clientHeight + 1,
       line: parseFloat(getComputedStyle(m.querySelector('.bubble')).lineHeight), clip: rect(clip), fade: getComputedStyle(clip).maskImage,
       bar: { width: bar.width, thumb: [thumb.borderTopWidth, thumb.borderTopStyle, thumb.borderRadius, thumb.backgroundClip, thumb.minHeight], track: [track.marginTop, track.marginBottom] },
       more: btn(more), less: btn(less),
@@ -76,6 +77,7 @@ function readOwn() {
       want: Object.assign(resolve(m, 'background:var(--own-bg);color:var(--at-ink-strong)'), {
         fill: resolve(m, 'background:color-mix(in srgb, var(--at-fg) ' + (theme === 'light' ? '7%' : '10%') + ', var(--page-bg))').bg,
         tint: resolve(m, 'background:color-mix(in srgb, var(--own) ' + (theme === 'light' ? '12%' : '18%') + ', color-mix(in srgb, var(--at-fg) ' + (theme === 'light' ? '7%' : '10%') + ', var(--page-bg)))').bg,
+        overlay: resolve(m, 'background:color-mix(in srgb, var(--own) ' + (theme === 'light' ? '12%' : '18%') + ', transparent)').bg,
         read: resolve(m, 'color:var(--at-fg)').color,
       }),
     };
@@ -125,7 +127,8 @@ async function run(t) {
       check(near(s.edge[0], 1) && near(s.edge[1], 1) && near(s.edge[2], 1) && near(s.edge[3], 3), `${tag}: its edge is 1px, the bar 3px (${s.edge.join('/')})`, s);
       check(SP.near(s.box.height, s.edge[0] + 7 + s.line + 7 + s.edge[2], PX), `${tag}: a one-line message's box is its line and 16px high (${s.box.height.toFixed(1)}px)`, s);
       check(near(r.firstTop, 30), `${tag}: the one-line message, the log's first row, has its box 30px under the log's top, as the panel's first message (${r.firstTop}px)`, { firstTop: r.firstTop });
-      check(s.bg === s.want.tint && s.bg === s.want.bg, `${tag}: it is filled with the bar's blue over the text colour ${tag === 'light' ? '7%' : 'a tenth'} of the way into the page's colour, ${s.want.tint}`, { bg: s.bg, want: s.want });
+      check(s.bg === s.want.fill && typeof s.shadow === 'string' && s.shadow.startsWith(`${s.want.overlay} 0px 0px 0px `) && / inset$/.test(s.shadow),
+        `${tag}: it is filled with the text colour ${tag === 'light' ? '7%' : 'a tenth'} of the way into the page's colour, the bar's blue laid over it inside its 1px edge only (${s.want.overlay}), as Claude Code Plus lays it`, { bg: s.bg, shadow: s.shadow, want: s.want });
       // OM2. Folded.
       check(!!l.more.arrow && l.more.position === 'static', `${tag}: Show more has its arrow, on a row of its own`, l.more);
       check(near(l.more.rect.top, l.clip.bottom - 1) && near(l.more.rect.height, 24), `${tag}: Show more is under the faded lines, a pixel over them as the panel's is, 24px high`, { more: l.more.rect, clip: l.clip });
