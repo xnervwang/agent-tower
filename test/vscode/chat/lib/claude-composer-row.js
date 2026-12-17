@@ -64,7 +64,7 @@ function modeRing() {
   select.blur();
   return out;
 }
-/* In the page: the / button's tooltip and the first recent session's tooltips, the row's, its title's and its time's. */
+
 /* In the page: while a turn may run, which of the stop and send buttons shows, the working line's two copies of
    "Esc to stop" (the one for a screen reader and the one drawn, with its key), and each queued message's buttons. */
 function readRunning() {
@@ -101,6 +101,7 @@ function readEdge() {
     settled: box.getAnimations({ subtree: true }).every((x) => x.playState !== 'running') };
 }
 
+/* In the page: the / button's tooltip and the first recent session's tooltips, the row's, its title's and its time's. */
 function tips() {
   const row = document.querySelector('#recent .recent-row');
   const t = (e) => (e ? e.getAttribute('title') : undefined);
