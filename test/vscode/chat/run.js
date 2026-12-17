@@ -210,6 +210,7 @@ function pageTime(text, near) {
 const need = (name) => require(DEPS ? path.join(DEPS, 'node_modules', name) : name);
 const { open, until, sleep, frameWith, pickModel, helpers, focusDiffGroup, fitZoom, CHAT } = require('./lib/window');
 const restricted = require('./lib/restricted');
+const { stylesIn } = require('./lib/styles-in');
 const stewarding = require('./lib/steward');
 const titleOrder = require('./lib/title-order');
 const gapCi = require('./lib/gap-ci');
@@ -871,6 +872,9 @@ async function main() {
         return { empty: s.classList.contains('empty'), opacity: Number(cs.opacity), ink, color: cs.color };
       });
       const dim = (v) => v.opacity < 1 || v.ink < 1;
+      const sendLook = () => chat.evaluate(() => { const s = document.getElementById('send'); return { empty: s.classList.contains('empty'), opacity: Number(getComputedStyle(s).opacity) }; });
+      /* The box is in the DOM before the page's style sheets have loaded, and the dimmed look is chat.css's. */
+      await until(() => chat.evaluate(stylesIn), 30000);
       const dimmed = await sendLook();
       await chat.fill('#input', 'x');
       const lit = await until(async () => { const v = await sendLook(); return v.empty ? null : v; }, 5000);
