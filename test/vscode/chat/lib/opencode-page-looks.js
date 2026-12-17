@@ -7,7 +7,11 @@
  * An OpenCode page draws what it shares with a Claude Code page as the Claude Code panel's new look draws it, for
  * test/vscode/chat/run.js, in Dark Modern:
  *   ring box     hovered, the box over the context ring names OpenCode's model whole, wrapping a long name rather than
- *                cutting it, starts with "N% of context remaining." and has no line saying the usage could not load
+ *                cutting it, has no line saying the usage could not load, and starts with how much is left until
+ *                OpenCode compacts on its own ("88% of context remaining until auto-compact.", 20,000 tokens of the
+ *                170,000 at which it compacts in a 200,000-token window), as the engine's `context` event gives that
+ *                point (src/opencode/compaction-point.js); without one, with compaction.auto off, how much of the
+ *                window is left ("90% of context remaining.")
  *   pressed fold a long output of a command that does not only list ("seq 1 60") shows its first 3 lines, a row with
  *                "52 more lines" and its last 5; its count pressed, 40 more of the middle, its last 5 still under the
  *                row, with Show less at the box's top right and beside the count, drawn as a Claude Code page draws
@@ -27,9 +31,12 @@ const MODEL = Object.freeze({ id: 'amazon-bedrock/global.anthropic.claude-haiku-
 const SIXTY = Array.from({ length: 60 }, (_, i) => String(i + 1)).join('\n');
 const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
 
+/* Where OpenCode 2.4.1 compacts in MODEL's window with no compaction buffer set: 15% under it. */
+const POINT = 170000;
+
 /* The view of an OpenCode conversation of turns `parts` ('fold', 'compacting', 'compacted'), its model MODEL with
-   20,000 of its 200,000 tokens in use. */
-function viewOf(now, part) {
+   20,000 of its 200,000 tokens in use, and where OpenCode compacts it unless `point` is false. */
+function viewOf(now, part, point = true) {
   const at = (s) => now - 60000 + s * 1000;
   const events = [
     { type: 'ui.model', model: MODEL, at: at(0) },
@@ -39,6 +46,7 @@ function viewOf(now, part) {
     { type: 'toolResult', id: 'pl-call-1', content: SIXTY, at: at(3) },
     { type: 'text', delta: 'Counted to sixty.', at: at(4) },
     { type: 'usage', input: 20000, output: 200, contextUsed: 20000, contextWindow: 200000, at: at(5) },
+    ...(point ? [{ type: 'context', window: 200000, autoCompactAt: POINT, modelId: MODEL.id, at: at(5) }] : []),
     { type: 'turnEnd', turnId: 'pl1', reason: 'endTurn', at: at(6) },
   ];
   if (part !== 'fold') {
@@ -107,7 +115,7 @@ async function run(t) {
   if (!check(!!id, 'a new OpenCode conversation opens in a tab')) { await theme(themeWas).catch(() => {}); return; }
   const chat = await frameWith(page, '#input', 30000, id);
   if (!check(!!chat, 'its page loads')) { await theme(themeWas).catch(() => {}); return; }
-  const post = (part) => chat.evaluate((v) => window.postMessage({ type: 'reset', items: v.items, head: v.head, now: Date.now() }, '*'), viewOf(Date.now(), part));
+  const post = (part, point = true) => chat.evaluate((v) => window.postMessage({ type: 'reset', items: v.items, head: v.head, now: Date.now() }, '*'), viewOf(Date.now(), part, point));
   const read = () => chat.evaluate(readLooks);
   const when = async (ok, ms = 15000) => (await until(async () => { const x = await read().catch(() => null); return x && ok(x) ? x : null; }, ms, 300)) || read();
   try {
@@ -122,12 +130,20 @@ async function run(t) {
     check(!!r.ring && !!r.ring.model && r.ring.model.text === MODEL.name && !r.ring.model.cut && r.ring.model.height > r.ring.model.line * 1.5,
       'hovered, the box over the ring names OpenCode\'s long model whole, wrapping it rather than cutting it', r.ring);
     check(!!r.ring && !!r.ring.model && near(r.ring.figuresTop, r.ring.model.top), 'the count at the right of the name\'s first line', r.ring);
-    check(!!r.ring && r.ring.lines[0] === '90% of context remaining.', 'its first line says how much of the window is left', r.ring && r.ring.lines);
+    check(!!r.ring && r.ring.lines[0] === '88% of context remaining until auto-compact.', 'its first line says how much is left until OpenCode compacts on its own', r.ring && r.ring.lines);
     check(!!r.ring && !r.ring.status && !r.ring.lines.some((l) => /Couldn.t load/.test(l)), 'it has no line saying the context usage could not load', r.ring);
     check(!!r.ring && /^20(\.0)?k \/ 200(\.0)?k tokens \(10%\)$/.test(r.ring.figures), 'the count says 20k of 200k tokens, 10%', r.ring && r.ring.figures);
     await shot('opencode-page-looks-01-ring', { features: ['opencode-page-looks'], part: EDITOR,
-      expect: 'An OpenCode chat tab with a turn that ran "seq 1 60"; over the left part of the message box, the box over the context ring: "90% of context remaining.", under it "Click to see usage or compact." or "Click to see usage.", then the model "Claude Haiku 4.5 (Global cross-region inference)" in full on two lines, with "20.0k / 200.0k tokens (10%)" at the right of its first line. Not: the name cut short with an ellipsis, or a grey line "Couldn\'t load context usage…".' });
+      expect: 'An OpenCode chat tab with a turn that ran "seq 1 60"; over the left part of the message box, the box over the context ring: "88% of context remaining until auto-compact.", under it "Click to see usage or compact." or "Click to see usage.", then the model "Claude Haiku 4.5 (Global cross-region inference)" in full on two lines, with "20.0k / 200.0k tokens (10%)" at the right of its first line. Not: the name cut short with an ellipsis, or a grey line "Couldn\'t load context usage…".' });
     await page.mouse.move(2, 2).catch(() => {});
+    // With no point (compaction.auto off), how much of the window is left.
+    await post('fold', false);
+    await when((x) => !!x.fold && x.fold.count.length > 0);
+    await chat.hover('#ring');
+    const r0 = await when((x) => !!x.ring && !!x.ring.lines[0] && !/until/.test(x.ring.lines[0]));
+    check(!!r0.ring && r0.ring.lines[0] === '90% of context remaining.', 'with no point where OpenCode compacts, the first line says how much of the window is left', r0.ring && r0.ring.lines);
+    await page.mouse.move(2, 2).catch(() => {});
+    await post('fold');
 
     // The long output, folded and pressed.
     const f0 = await when((x) => !!x.fold && x.fold.count.length > 0);
