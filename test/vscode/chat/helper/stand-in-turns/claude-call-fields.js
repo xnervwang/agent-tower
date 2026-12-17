@@ -15,8 +15,8 @@ const FIELDS = Object.freeze({
   many: Object.freeze({ query: 'groceries', region: 'us-west', limit: 3, currency: 'USD', since: '2026-01-01', until: '2026-12-01', sort: 'asc', page: 2 }),
   long: Object.freeze({ query: 'groceries', note: LONG, reason: `${LONG}, and the longest of the three by far, so that it is the one given two rows` }),
   names: Object.freeze({ query: 'groceries', include_archived_rates: true, a_name_far_too_long_for_any_column: 'x', 'r\u00e9gion': 'ouest' }),
-  /* Sixty-two fields, more than the panel lists. */
-  lots: Object.freeze(Object.fromEntries(Array.from({ length: 62 }, (_, i) => [`field${i + 1}`, `value ${i + 1}`]))),
+  /* Sixty-two fields, more than the panel lists, the second of two lines and long. */
+  lots: Object.freeze(Object.fromEntries(Array.from({ length: 62 }, (_, i) => [`field${i + 1}`, i === 1 ? `${LONG}\n\tand a second line` : `value ${i + 1}`]))),
   result: 'rate: 0.07',
   closing: 'Done.',
 });

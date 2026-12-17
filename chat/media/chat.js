@@ -7856,7 +7856,7 @@
              under a long one (HD.fields). */
           if (HD && mcp && prompt == null) {
             if (!nameWidth) nameWidth = HD.nameWidth(document);
-            HD.fields(entry.inPre, item.input, document, { measure: nameWidth, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
+            HD.fields(entry.inPre, item.input, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
           }
         }
         /* A row that is a line opens nothing, so it says nothing of opening. */

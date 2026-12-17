@@ -22,14 +22,16 @@
  *       words' top.
  *   CH4 a second turn (helper/stand-in-turns/claude-call-fields.js): a name of 17 to 28 plain ASCII characters stands
  *       in the column on a wide page, a longer one and one not plain ASCII run into their value's line; an input of 62
- *       fields shows its first 4 over "56 more fields" and Open in editor, the count unfolding the first 60 and an
- *       ellipsis, then reading Show less, which folds them again.
+ *       fields shows its first 4 over "56 more fields" and Open in editor, each value on one row, the second's new line
+ *       and tab written as their pictures (" \u2424 ", "\u2409"), the count unfolding the first 60 and an ellipsis,
+ *       then reading Show less, which folds them again.
  * Colours are compared as the page resolves its variables, lengths within half a pixel. The theme, the rows' widths
  * and the channel setting are put back.
  */
 const { kit, sentIn } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
 const { HEADS } = require('../helper/stand-in-turns/claude-call-heads');
+const { FIELDS } = require('../helper/stand-in-turns/claude-call-fields');
 const path = require('path');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light']]);
@@ -114,7 +116,8 @@ function readRequest(at = -1) {
     const n = f.querySelector('.field-name');
     const words = n.firstElementChild;
     const value = f.lastChild && f.lastChild.nodeType === 3 ? f.lastChild : null;
-    return { name: words.textContent, value: value ? value.textContent : '', shown: f.getClientRects().length > 0, past: f.hasAttribute('data-past'),
+    return { name: words.textContent, value: value ? value.textContent : '', shown: f.getClientRects().length > 0, past: f.hasAttribute('data-past'), one: f.hasAttribute('data-one'),
+      height: f.getBoundingClientRect().height, row: parseFloat(getComputedStyle(f).lineHeight),
       nameBox: box(words), valueBox: box(value), nameInk: rgba(getComputedStyle(n).color), valueInk: rgba(getComputedStyle(f).color), nameFont: getComputedStyle(words).fontFamily };
   });
   const foot = inBox.querySelector(':scope > .in-foot');
@@ -246,10 +249,13 @@ async function run(t) {
           if (check(!!lots && lots.fields.length === 60, `${kind}: an input of 62 fields lists the first 60`, lots && lots.fields.length)) {
             check(lots.fields.filter((x) => x.shown).length === 4 && !lots.more && JSON.stringify(lots.foot) === JSON.stringify(['56 more fields', 'Open in editor']),
               `${kind}: it shows the first 4 over "56 more fields" and Open in editor`, { shown: lots.fields.filter((x) => x.shown).map((x) => x.name), foot: lots.foot });
+            const two = lots.fields[1];
+            check(lots.fields.every((x) => x.one) && two.value === FIELDS.lots.field2.replace('\n', ' \u2424 ').replace('\t', '\u2409') && two.height <= two.row + 0.5,
+              `${kind}: each value on one row, the second's new line and tab written as their pictures`, { value: two.value, height: two.height, row: two.row });
             await f.evaluate(() => { const r = [...document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)')].pop(); r.scrollIntoView({ block: 'start' }); });
             await pointerAway(page, f, until);
             await shot('claude-call-heads-05-fields-dark', { features: ['claude-call-heads'], part: EDITOR,
-              expect: 'Two MCP rows "Rates MCP · lookup rate" open under Request: the first box lists "query groceries" and "include_archived_rates true" with their values in one column, "a_name_far_too_long_for_any_column x" with its value right after the long name, and "r\u00e9gion ouest" with its value right after the name; the second lists "field1 value 1" to "field4 value 4" over "56 more fields" with a caret at the left and "Open in editor" at the right. No colon after any name.' });
+              expect: 'Two MCP rows "Rates MCP · lookup rate" open under Request: the first box lists "query groceries" and "include_archived_rates true" with their values in one column, "a_name_far_too_long_for_any_column x" with its value right after the long name, and "r\u00e9gion ouest" with its value right after the name; the second lists "field1 value 1", then "field2 a value long enough to need more than one row" on a single row ending in "\u2424 \u2409and a second line" (or cut short with "\u2026" where it does not fit), then "field3 value 3" and "field4 value 4", over "56 more fields" with a caret at the left and "Open in editor" at the right. No colon after any name.' });
             await f.evaluate(() => [...document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)')].pop().querySelector('.in-foot .out-more').click());
             const open = await until(async () => { const x = await f.evaluate(readRequest, all - 1); return x && x.fields.every((y) => y.shown) ? x : null; }, 5000, 100);
             check(!!open && open.more && open.foot && open.foot[0] === 'Show less', `${kind}: its count unfolds all 60 and the ellipsis, and reads Show less`, open && { foot: open.foot, more: open.more });

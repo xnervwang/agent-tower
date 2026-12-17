@@ -170,15 +170,17 @@ test('fields() puts the names in a column as the panel does: up to 16 characters
   assert.deepEqual(HD.columns(['ab', 'abcd'], null), { names: '4ch', all: '4ch' }, 'without a measure, the longest name\'s length in ch');
 });
 
-test('fields() shows the first 4 of more than 60 fields and folds the rest under their count, which unfolds them and reads Show less', () => {
+test('fields() shows the first 4 of more than 60 fields, each on one row, and folds the rest under their count, which unfolds them and reads Show less', () => {
   const doc = fakeDoc();
   const row = doc.createElement('div');
   const pre = doc.createElement('pre');
   row.append(pre);
   let opened = 0;
-  const input = Object.fromEntries(Array.from({ length: 62 }, (_, i) => [`field${i + 1}`, `value ${i + 1}`]));
-  HD.fields(pre, JSON.stringify(input), doc, { open: () => { opened += 1; } });
+  const input = Object.fromEntries(Array.from({ length: 62 }, (_, i) => [`field${i + 1}`, i === 1 ? 'two\n\tlines' : `value ${i + 1}`]));
+  HD.fields(pre, JSON.stringify(input), doc, { visible: FR.visible, open: () => { opened += 1; } });
   assert.equal(pre.children.length, HD.LISTED + 1, 'sixty fields and an ellipsis');
+  assert.ok(pre.children.slice(0, HD.LISTED).every((f) => f.hasAttribute('data-one')), 'each value on one row');
+  assert.equal(pre.children[1].textContent, 'field2 two \u2424 \u2409lines', 'its new lines and tabs written as their pictures, a new line\'s with a space at each side');
   assert.deepEqual(pre.children.map((f) => f.hidden).filter((h) => !h).length, HD.SHOWN);
   assert.equal(pre.children[HD.LISTED].textContent, '\u2026');
   const foot = row.querySelector(':scope > .out-foot.in-foot');
@@ -191,8 +193,9 @@ test('fields() shows the first 4 of more than 60 fields and folds the rest under
   assert.deepEqual([pre.children.filter((f) => !f.hidden).length, count.textContent], [HD.SHOWN, '56 more fields']);
   open.click();
   assert.equal(opened, 1, 'Open in editor opens the whole input');
-  HD.fields(pre, JSON.stringify({ a: 1 }), doc, {});
+  HD.fields(pre, JSON.stringify({ a: 1, b: 'two\nlines' }), doc, { visible: FR.visible });
   assert.equal(foot.hidden, true, 'an input of few fields has no foot');
+  assert.deepEqual([pre.children[1].hasAttribute('data-one'), pre.children[1].textContent], [false, 'b two\nlines'], 'and its values whole');
 });
 
 test('the editor\'s problems name the file they are asked for apart from "get diagnostics"', () => {
@@ -246,7 +249,9 @@ test('an MCP call\'s input and result under Request show no IN and no OUT, the i
   assert.match(HEADS, /\.field\[data-past\] > \.field-name \{\n\s*display: inline;\n\s*float: none;/);
   assert.match(HEADS, /\.field\[data-past\]\[data-wide\] > \.field-name \{\n\s*display: inline-block;\n\s*white-space: pre;/);
   assert.match(HEADS, /> \.in-foot > \.out-more \{\n\s*margin-left: -4px;/);
-  assert.match(PAGE, /HD\.fields\(entry\.inPre, item\.input, document, \{ measure: nameWidth, open: \(\) => api\.postMessage\(\{ type: 'openToolPart', itemId: item\.id, part: 'input' \}\) \}\);/);
+  assert.match(HEADS, /pre\[data-fields\] > \.field\[data-one\] \{\n\s*overflow: clip;\n\s*white-space: pre;\n\s*text-overflow: ellipsis;/);
+  assert.match(HEADS, /pre\[data-fields\]\[data-unfolded\] > \.field\[data-one\] \{\n\s*white-space: pre-wrap;/);
+  assert.match(PAGE, /HD\.fields\(entry\.inPre, item\.input, document, \{ measure: nameWidth, visible: FR && FR\.visible, open: \(\) => api\.postMessage\(\{ type: 'openToolPart', itemId: item\.id, part: 'input' \}\) \}\);/);
 });
 
 test('the page loads the sheet after the ones whose rules it replaces and the script before chat.js', () => {

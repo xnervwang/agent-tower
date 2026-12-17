@@ -172,6 +172,16 @@ body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in p
 body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field[data-past][data-wide] > .field-name > span {
   white-space: pre-wrap;
 }
+/* Of an input of more than LISTED fields, each value on one row, cut short with "…" at the box's edge, until the
+   count unfolds them, as the panel keeps them. */
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields] > .field[data-one] {
+  overflow: clip;
+  white-space: pre;
+  text-overflow: ellipsis;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in pre[data-fields][data-unfolded] > .field[data-one] {
+  white-space: pre-wrap;
+}
 /* The count of the fields an input of more than LISTED folds, and Open in editor, under its first fields, as under a
    long output (chat.css .out-foot). */
 body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > .tool-in:has(> .in-foot:not([hidden])) {

@@ -17,7 +17,7 @@
  *              on that line only, so that the lines after it start under the tool's name.
  * - fields()   an MCP call's input under its Request, as the panel lists it: a line for each field, its name in a
  *              column of the names when it is short enough, then its value, no colon between; past LISTED fields the
- *              first SHOWN and a count of the rest.
+ *              first SHOWN and a count of the rest, each value on one row.
  *
  * The functions take the row's parts and no state of their own, so the tests can require this file; the page loads it
  * as window.ClaudeCallHeads before chat.js.
@@ -104,9 +104,12 @@
      --names and --all-names); a field whose name is longer than IN_COLUMN characters or not plain ASCII marked
      data-past, and data-wide while it may stand in the wider column. Up to LISTED fields show whole; an input of more
      shows its first SHOWN and folds the rest, the LISTED-th followed by an ellipsis, under a count of them ("56 more
-     fields") that unfolds them and then reads Show less, beside Open in editor (`open`), in a div.out-foot after `pre`.
-     `opts.measure` gives a name's width in em. Marks `pre` data-fields; leaves `pre` as it is, unmarked, for an input
-     that is not an object, and as it is when it holds these fields already. Gives back whether it holds fields. */
+     fields") that unfolds them and then reads Show less, beside Open in editor (`open`), in a div.out-foot after `pre`;
+     each of its values is then on one row (data-one) until they unfold, its new lines and other characters that do
+     not show written as their pictures (`opts.visible`), a new line's with a space at each side, as the panel writes
+     them. `opts.measure` gives a name's width in em. Marks `pre` data-fields; leaves `pre` as it is, unmarked, for an
+     input that is not an object, and as it is when it holds these fields already. Gives back whether it holds
+     fields. */
   function fields(pre, raw, doc, opts = {}) {
     const all = plainFields(raw);
     const key = all ? JSON.stringify(all) : '';
@@ -117,6 +120,8 @@
     const list = all.slice(0, LISTED);
     const shown = all.length <= LISTED ? all.length : SHOWN;
     const left = list.length - shown;
+    const one = all.length > LISTED;
+    const seen = typeof opts.visible === 'function' ? opts.visible : (t) => t;
     const { names, all: wide } = columns(list.map(([k]) => k), opts.measure);
     const rows = list.map(([k, x], i) => {
       const row = doc.createElement('span');
@@ -125,12 +130,13 @@
       row.style.setProperty('--all-names', `calc(${wide} + 2ch)`);
       row.toggleAttribute('data-past', k.length > IN_COLUMN || !wideName(k));
       row.toggleAttribute('data-wide', wideName(k));
+      row.toggleAttribute('data-one', one);
       const name = doc.createElement('span');
       name.className = 'field-name';
       const words = doc.createElement('span');
       words.textContent = k;
       name.append(words, ' ');
-      row.append(name, x);
+      row.append(name, one ? seen(x).replaceAll('\u2424', ' \u2424 ') : x);
       row.hidden = i >= shown;
       return row;
     });
