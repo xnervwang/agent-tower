@@ -52,9 +52,16 @@ body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(
 body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) > .tool-lead > .tool-summary {
   display: inline;
 }
+/* The height of the row's lines, worked out on the row's head, for the ending that is centred on the line it stands on. */
+@property --cc-plan-row-line {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 @container (width < 33em) {
   body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head {
     display: flow-root;
+    --cc-plan-row-line: 1lh;
   }
   body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-lead > .tool-name {
     display: inline;
@@ -66,6 +73,7 @@ body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(
   body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-state:not(:empty) {
     float: right;
     margin-inline-start: 6px;
+    margin-block-start: calc((var(--cc-plan-row-line) - 1lh) / 2);
   }
 }
 

@@ -50,7 +50,10 @@ test('on a log narrower than 33 of its letters every plan row runs on, its endin
   assert.match(rule(narrow, ROW), /display:\s*flow-root;/);
   assert.match(rule(narrow, `${ROW} > .tool-lead > .tool-name`), /display:\s*inline;\s*margin-inline-end:\s*6px;/);
   assert.match(rule(narrow, `${ROW} > .tool-lead > .tool-summary`), /display:\s*inline;/);
-  assert.match(rule(narrow, `${ROW} > .tool-state:not(:empty)`), /float:\s*right;\s*margin-inline-start:\s*6px;/);
+  assert.match(rule(narrow, ROW), /--cc-plan-row-line:\s*1lh;/);
+  assert.match(rule(narrow, `${ROW} > .tool-state:not(:empty)`),
+    /float:\s*right;\s*margin-inline-start:\s*6px;\s*margin-block-start:\s*calc\(\(var\(--cc-plan-row-line\) - 1lh\) \/ 2\);/);
+  assert.match(css, /@property --cc-plan-row-line \{\s*syntax: "<length>";\s*inherits: true;\s*initial-value: 0px;\s*\}/);
 });
 
 test('the row\'s lead takes no box of its own, so the name and the title are words of the row\'s line', () => {
