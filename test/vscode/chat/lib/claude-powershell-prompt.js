@@ -18,6 +18,7 @@ const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { PROMPT } = require('../helper/stand-in-turns/claude-powershell-prompt');
 const SP = require('./screen-px');
+const { widthTo } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-powershell-prompt] List the notes with PowerShell, then with bash.';
@@ -80,7 +81,6 @@ async function run(t) {
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const log = path.join(root, 'claude-powershell-prompt.jsonl');
   let id = '';
   try {
@@ -93,14 +93,8 @@ async function run(t) {
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
 
     /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it. */
-    const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
-    for (let i = 0; i < 3; i++) {
-      await layout(share);
-      const w = await until(async () => { const x = await f.evaluate(() => innerWidth); return Math.abs(x - share * area) < share * area * 0.2 ? x : null; }, 5000, 200) || await f.evaluate(() => innerWidth);
-      if (Math.abs(w - WIDTH) <= 1) break;
-      share = Math.min(0.8, Math.max(0.15, share * WIDTH / w));
-    }
+    /* Laid out once the layout under the page is done (lib/editor-room.js). */
+    await widthTo(t, f, WIDTH, { most: 0.8 });
 
     const went = await k.send(f, log, MESSAGE);
     check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-powershell-prompt]'))), 'the message goes to the stand-in program', sentIn(log));

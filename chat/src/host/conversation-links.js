@@ -89,10 +89,12 @@ function historyEntries(snap) {
  *   on()                     the setting agentTower.chat.conversationLinks
  *   active()                 whether a chat page is open in this window
  *   own()                    Promise of this extension's sessions ({ id, title, cwd, lastActiveAt })
- *   openCore(target)         runs agentTower.openConversation with { sourceId, sessionId, title, cwd }
- *   openOwn(sessionId, handOff)
+ *   openCore(target)         runs agentTower.openConversation with { sourceId, sessionId, title, cwd }, and `onlyOpen`
+ *                            true for openSession()'s `onlyOpen`
+ *   openOwn(sessionId, handOff, onlyOpen)
  *                            opens one of this extension's conversations here; with `handOff` true it resolves false
- *                            instead when another window has it open
+ *                            instead when another window has it open, and with `onlyOpen` true also when no page or
+ *                            tab of this window has it
  *   log(line)                optional
  *   historyWaitMs            optional, HISTORY_WAIT_MS
  */
@@ -217,9 +219,10 @@ function createConversationLinks(deps) {
      * it by. It belongs to the agent whose list it is found in.
      * The lists are tried in order: the links' list; the supervisors that Agent Tower's stewardsOf() names for `from`;
      * Agent Tower's list of every conversation, waiting up to `waitMs` for it; this extension's own sessions. Resolves
-     * as open() does.
+     * as open() does. With `onlyOpen`, as Claude Code Plus opens a supervisor from its label or badge, one that no
+     * window shows and the conversation host does not hold is not opened here: Agent Tower says it is open nowhere.
      */
-    async openSession(sessionId, { from = '', sourceId = '', waitMs = OPEN_WAIT_MS } = {}) {
+    async openSession(sessionId, { from = '', sourceId = '', waitMs = OPEN_WAIT_MS, onlyOpen = false } = {}) {
       if (typeof sessionId !== 'string' || !sessionId || sessionId.length > 200) return 'nowhere';
       const want = sessionId.toLowerCase();
       const agent = typeof sourceId === 'string' ? sourceId : '';
@@ -245,8 +248,9 @@ function createConversationLinks(deps) {
       }
       if (!hit) return 'nowhere';
       const target = { sourceId: text(hit.sourceId, 80), sessionId: hit.sessionId, title: text(hit.title, MAX_TITLE), cwd: text(hit.cwd, 1000) };
-      if (ids.same(target.sourceId, ownId.current()) && (await deps.openOwn(target.sessionId, !!core)) !== false) return 'here';
-      if (core) { await deps.openCore(target); return 'agentTower'; }
+      const only = onlyOpen === true && !!core;
+      if (ids.same(target.sourceId, ownId.current()) && (await deps.openOwn(target.sessionId, !!core, only)) !== false) return 'here';
+      if (core) { await deps.openCore(only ? { ...target, onlyOpen: true } : target); return 'agentTower'; }
       return 'nowhere';
     },
     list: () => list,

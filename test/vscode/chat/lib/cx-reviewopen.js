@@ -10,7 +10,10 @@
  * conversation /review was typed in keeps the row Code review started in a new chat, with no details to open, and a
  * click on it brings the review's tab to the front again. The page is opened as New Codex Conversation in a Tab opens
  * one, its channel the stand-in app-server the engine's checks run against (test/fake-codex-app-server.js), in the
- * window's folder made a git repository with a file changed since its commit.
+ * window's folder made a git repository with a file changed since its commit. Then git init with a page open: on a
+ * new Codex page opened while the folder is no repository again, the / menu has no Code review, and once git init has
+ * made the folder one, the menu opened again lists it with no message sent, as Codex's page offers /review as soon as
+ * the folder is a repository.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -19,6 +22,9 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+/* How long the Codex engine keeps its answer to whether a folder is in a git repository (review-init.js), which it gives
+   a new page's / list /review by. */
+const { REPO_KEPT_MS } = require(path.join(ROOT, 'src', 'engines', 'codex', 'review-init.js'));
 const EDITOR = '#workbench\\.parts\\.editor';
 const QUIET = 'agentTower.notifications.waiting';
 const STARTED = 'Code review started in a new chat';
@@ -49,6 +55,10 @@ const TABS = 'return vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t, i
 /* Closes the webview tabs after the first `keep` of them. */
 const CLOSE_AFTER = 'const web = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input && t.input.viewType); await vscode.window.tabGroups.close(web.slice(arg[0])); return true;';
 
+/* Whether the / menu's rows `rows` list Code review, its /review: the page's list comes with the page's first messages,
+   and the menu opened before it is drawn again once it is there. */
+const listsReview = (rows) => Array.isArray(rows) && rows.some((r) => r.item && r.name === 'Code review');
+
 /* The rows of the / menu, or null while it is closed. */
 function readMenu() {
   const m = document.getElementById('menu');
@@ -75,7 +85,12 @@ async function run(t) {
   const shot = async (name, opts) => { await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {}); return t.shot(name, opts); };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-reviewopen-'));
   const log = path.join(dir, 'fake-codex.jsonl');
-  const undo = t.folder ? makeRepo(t.folder) : () => {};
+  const made = !!t.folder && !fs.existsSync(path.join(t.folder, '.git'));
+  let undo = t.folder ? makeRepo(t.folder) : () => {};
+  /* The step before may have opened a Codex page in this folder while it was none, and a page made while the engine
+     still keeps that answer is given a / list without /review, which it keeps until a turn ends: the page is opened
+     only once that answer has run out. */
+  const madeAt = Date.now();
   await setting(QUIET, false).catch(() => {});
   let kept = null;
   try {
@@ -83,6 +98,7 @@ async function run(t) {
     await setting('agentTower.chat.codex.channels', [{ name: 'Review stand-in', program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: log } }]);
     await sleep(500);
     kept = (await call(TABS).catch(() => [])).filter((x) => x.web).length;
+    if (made) await sleep(Math.max(0, madeAt + REPO_KEPT_MS + 250 - Date.now()));
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     await sleep(1500);
     const first = await until(async () => {
@@ -98,7 +114,7 @@ async function run(t) {
     await first.fill('#input', '');
     await first.click('#input');
     await first.type('#input', '/rev');
-    const rows = await until(() => first.evaluate(readMenu).then((r) => (r && r.length ? r : null)), 8000);
+    const rows = (await until(() => first.evaluate(readMenu).then((r) => (listsReview(r) ? r : null)), 8000)) || await first.evaluate(readMenu).catch(() => null);
     const review = (rows || []).find((r) => r.item && r.name === 'Code review');
     if (!check(!!review, 'the / menu lists Code review, its /review', rows)) return;
     await first.click(`#menu .menu-item[data-index="${review.index}"]`);
@@ -139,6 +155,8 @@ async function run(t) {
     }, 10000);
     const still = back ? await back.evaluate(readRow, STARTED).catch(() => null) : null;
     check(!!again && !!still && !still.open && !still.detailShown && !still.named, "a click on the row brings the review's tab to the front, and opens no details", { again, still });
+
+    if (made) await gitInitWithPageOpen(t, undo).then((u) => { undo = u; });
   } finally {
     if (typeof kept === 'number') await call(CLOSE_AFTER, [kept]).catch(() => {});
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
@@ -148,4 +166,46 @@ async function run(t) {
   }
 }
 
-module.exports = { run };
+/* The folder made no repository again, a new Codex page is opened once the engine's answer about it has run out (so
+   that the page starts knowing it is none), and its / menu has no Code review; git init then, and the menu opened again
+   without a message sent lists Code review, the page asking the engine again as the menu opens. Gives the function
+   that undoes the repository made. */
+async function gitInitWithPageOpen(t, undo) {
+  const { page, call, check, until, sleep } = t;
+  undo();
+  const goneAt = Date.now();
+  await call(`await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`).catch(() => {});
+  await sleep(Math.max(0, goneAt + REPO_KEPT_MS + 250 - Date.now()));
+  const known = new Set();
+  for (const f of page.frames()) known.add(f);
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
+  await sleep(1500);
+  const fresh = await until(async () => {
+    for (const f of page.frames()) {
+      if (known.has(f)) continue;
+      const ok = await f.evaluate(() => !!document.querySelector('body[data-agent="Codex"] #input') && !!document.body.dataset.status
+        && !document.querySelector('#log .tool, #log .user')).catch(() => false);
+      if (ok) return f;
+    }
+    return null;
+  }, 30000);
+  if (!check(!!fresh, 'a new Codex page opens in the folder while it is no git repository', null)) return () => {};
+  const menuOf = async (typed) => {
+    await fresh.fill('#input', '');
+    await fresh.click('#input');
+    await fresh.type('#input', typed);
+  };
+  const close = async () => { await fresh.fill('#input', '').catch(() => {}); await fresh.press('#input', 'Escape').catch(() => {}); };
+  await menuOf('/');
+  const none = await until(() => fresh.evaluate(readMenu).then((r) => (r && r.some((x) => x.item) ? r : null)), 8000);
+  check(!!none && !listsReview(none), 'the / menu has no Code review while the folder is no git repository', none);
+  await close();
+  const again = makeRepo(t.folder);
+  await menuOf('/');
+  const rows = (await until(() => fresh.evaluate(readMenu).then((r) => (listsReview(r) ? r : null)), 3000)) || await fresh.evaluate(readMenu).catch(() => null);
+  check(listsReview(rows), 'git init with the page open: the / menu opened again lists Code review with no message sent', rows);
+  await close();
+  return again;
+}
+
+module.exports = { run, listsReview };

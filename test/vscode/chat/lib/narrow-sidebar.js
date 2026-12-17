@@ -26,10 +26,12 @@
  * the buttons' line, as the panel's footer takes its readings step for a mode that long, and on the buttons' line where
  * they fit; nothing else goes up, the mode cut by no more than it shows beside the side bar's history button. Then the history list in the side bar with words that match none of its rows, in the
  * panel's words: "Search sessions…", no heading, "No sessions found".
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const fs = require('fs');
 const path = require('path');
 const { pillLookNow, chipLook } = require('./narrow-composer');
+const { sideLeftAsFound } = require('./editor-room');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -417,4 +419,4 @@ async function run(t) {
   await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
 }
 
-module.exports = { run };
+module.exports = { run: sideLeftAsFound(run) };

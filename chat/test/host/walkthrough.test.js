@@ -6,8 +6,8 @@
 /*
  * Agent Tower: Open Walkthrough (src/host/walkthrough.js). It opens Get started with Agent Tower as Claude Code's Open
  * Walkthrough opens its own, in the active group. When that group is locked, as the chat tabs' group is
- * (agentTower.chat.lockEditorGroups), VS Code puts the walkthrough in another group, half the editor area or less, where
- * it leaves out the step's picture: that group is then maximized, which VS Code undoes as another group becomes active.
+ * (agentTower.chat.lockEditorGroups), VS Code puts the walkthrough in another group beside it, and no group is then
+ * maximized or resized, so the chat tabs' group stays on the screen.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -38,29 +38,35 @@ function windowWith({ to = 1, lateMs = 0 } = {}) {
   return { vscode, calls };
 }
 
-test('beside the locked group of the chat tabs, the walkthrough\'s group is maximized', async () => {
+const settle = (ms) => new Promise((r) => setTimeout(r, ms));
+const SIZES = /maximize|EditorGroupSizes|evenEditorWidths|increaseViewSize|decreaseViewSize/i;
+
+test('beside the locked group of the chat tabs, no group is maximized or resized: the chat tabs stay on the screen', async () => {
   const w = windowWith({ to: 2 });
   await openWalkthrough(w.vscode, ID);
-  assert.deepEqual(w.calls, [['workbench.action.openWalkthrough', ID, false], ['workbench.action.toggleMaximizeEditorGroup']]);
+  await settle(50);
+  assert.deepEqual(w.calls, [['workbench.action.openWalkthrough', ID, false]]);
 });
 
 test('also when VS Code reports the group it went into a moment after the command ends', async () => {
   const w = windowWith({ to: 2, lateMs: 120 });
-  await openWalkthrough(w.vscode, ID, { waitMs: 1000 });
-  assert.deepEqual(w.calls.map((c) => c[0]), ['workbench.action.openWalkthrough', 'workbench.action.toggleMaximizeEditorGroup']);
+  await openWalkthrough(w.vscode, ID);
+  await settle(400);
+  assert.equal(w.calls.filter((c) => SIZES.test(c[0])).length, 0, 'no command that changes the size of a group');
+  assert.deepEqual(w.calls, [['workbench.action.openWalkthrough', ID, false]]);
 });
 
-test('in a group that is not locked it opens there, as Claude Code\'s does, and no group changes size', async () => {
+test('in a group that is not locked it opens there, as Claude Code\'s does, at once', async () => {
   const w = windowWith({ to: 1 });
   const at = Date.now();
-  await openWalkthrough(w.vscode, ID, { waitMs: 200 });
+  await openWalkthrough(w.vscode, ID);
   assert.deepEqual(w.calls, [['workbench.action.openWalkthrough', ID, false]]);
-  assert.ok(Date.now() - at < 1000, 'it waits no longer than it was given');
+  assert.ok(Date.now() - at < 200, 'it waits for nothing after the command');
 });
 
 test('a window that has no groups to read still opens the walkthrough', async () => {
   const calls = [];
-  await openWalkthrough({ window: {}, commands: { executeCommand: async (...a) => { calls.push(a); } } }, ID, { waitMs: 50 });
+  await openWalkthrough({ window: {}, commands: { executeCommand: async (...a) => { calls.push(a); } } }, ID);
   assert.deepEqual(calls, [['workbench.action.openWalkthrough', ID, false]]);
 });
 

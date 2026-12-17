@@ -266,7 +266,7 @@ function initialState() {
     others: {},
     meter: null,
     achieved: null,
-    /* The program quit while the latest turn ran (exitOf): { at, turn, by, details }, until the next message. */
+    /* The program quit while the latest turn ran (exitOf): { at, turn, by, details, open?, end?, failed?, output? }, until the next message. */
     exited: null,
   };
 }
@@ -717,6 +717,37 @@ function callShares(s) {
   return { ...s, turn: { ...s.turn, unwindowed: false } };
 }
 
+/* The rows that show a reply's figures on a Claude Code page: its turn's figures under the reply where the turn ended,
+   else a row of words, thinking or a call. */
+const LINE_KINDS = new Set(['figures', 'text', 'reasoning', 'tool']);
+/* The figures `text` of a reply's line (figuresText, callFigures) as they stand once a compaction has emptied the
+   context, as Claude Code Plus writes them on the newest reply: "ctx 0%" for a line that showed a share and the cost so
+   far, the duration and the model where they were; null for a line that showed neither a share nor a cost. */
+function emptiedFigures(s, text) {
+  const parts = String(text || '').split(' \u00b7 ').filter(Boolean);
+  const counted = (p) => p.startsWith('ctx ') || p.startsWith('cost ');
+  const from = parts.findIndex(counted);
+  if (from < 0) return null;
+  const rest = parts.filter((p) => !counted(p));
+  const cost = s.costKnown ? figuresText({ durationMs: 0, contextUsed: 0, costUsd: s.costUsd }, s.engine) : '';
+  const share = parts.some((p) => p.startsWith('ctx ')) ? ['ctx 0%'] : [];
+  return [...rest.slice(0, from), ...share, ...(cost ? [cost] : []), ...rest.slice(from)].join(' \u00b7 ');
+}
+/* The newest reply's line, its id, where it shows a share or a cost; '' otherwise. */
+function newestLine(s) {
+  const it = lastItem(s, (x) => !!x && LINE_KINDS.has(x.kind) && x.quiet !== true && x.hidden !== true);
+  return it && emptiedFigures(s, lineText(it)) != null ? it.id : '';
+}
+const lineText = (it) => (it.kind === 'figures' ? it.text : it.kind === 'tool' ? it.callFigures : it.rowModel);
+/* Line `id` (newestLine) given the figures of a context a compaction emptied (emptiedFigures). */
+function emptyLine(s, id) {
+  const it = s.items[indexOf(id)];
+  const text = it ? emptiedFigures(s, lineText(it)) : null;
+  if (text == null) return s;
+  if (it.kind === 'figures') return replace(s, id, { text, contextUsed: 0, contextPct: 0, ...(s.costKnown ? { costUsd: s.costUsd } : {}) });
+  return replace(s, id, it.kind === 'tool' ? { callFigures: text, callFacts: null } : { rowModel: text, callFacts: null });
+}
+
 function clip(text, max = MAX_SHOWN) {
   const s = String(text == null ? '' : text);
   return s.length > max ? `${s.slice(0, max)}\n… (${s.length - max} more characters)` : s;
@@ -853,11 +884,75 @@ const EXIT_WORDS = /\bexited (?:with code (-?\d+)|on (SIG[A-Z0-9]+))|\bexited \(
 /* OpenCode's words for its program quitting (chat/src/opencode/client.js shut, index.js processGone), which its engine
    gives as an error of no particular kind. */
 const OPENCODE_EXIT = /^OpenCode (?:exited \(|stopped$)/;
+/* The lines of a program's error output that the Claude Code panel takes for words of its own (its page's u0e()): those
+   with a letter, other than a log line (a time, then a level in brackets) and a stack's line; an output of
+   ERRORS_CUT characters or more lost its start, so its first line is not counted. */
+const LOG_HEAD = /^(?:\d{4}-\S+Z \[[A-Z]+\] |\s+at )/;
+const ERRORS_CUT = 2040;
+function outputWords(output) {
+  const lines = String(output || '').split('\n');
+  return lines.slice(String(output || '').length >= ERRORS_CUT ? 1 : 0).filter((l) => /\p{L}/u.test(l) && !LOG_HEAD.test(l)).join('\n').trim();
+}
+/* An error output as the panel shows it (its page's XA(), and for an output of one line its eQe()): { text, lostStart }.
+   A line alone is that line. Otherwise the output without the log lines, each with the stack lines under it, those of
+   ERROR and WARN put back at the end; without lines of ==== only; a line beginning "panic" first; an output that lost
+   its start without the part line before its first log line. An output with no letter outside its log lines is shown
+   whole. `lostStart`: the output lost its start and what is shown still begins with the cut line. */
+const LOG_LINES = /^\d{4}-\S+Z \[[A-Z]+\] .*(?:\n +at .*)*\n?/gm;
+const LOST_START = /^(?!\d{4}-\S+Z \[).*(?:\n +at .*)*\n(?=\d{4}-\S+Z \[)/;
+const LOUD_LOG = /^\S+ \[(?:ERROR|WARN)\]/;
+const RULES = /^={4,}$\n?/gm;
+const PANIC = /^panic\b.*$\n?/m;
+function panelOutput(output) {
+  const raw = String(output || '');
+  const cut = raw.length >= ERRORS_CUT;
+  const all = raw.replace(/\r\n/g, '\n');
+  if (!cut && !all.trim().includes('\n')) return { text: raw.trim(), lostStart: false };
+  const whole = cut ? all.replace(LOST_START, '') : all;
+  const rest = whole.replace(LOG_LINES, '').trimEnd();
+  if (!/\p{L}/u.test(rest)) return { text: all, lostStart: cut };
+  const loud = (whole.match(LOG_LINES) || []).filter((l) => LOUD_LOG.test(l)).join('');
+  const panic = PANIC.exec(rest);
+  const body = rest.replace(RULES, '');
+  return { text: `${(panic ? `${panic[0].trimEnd()}\n${body.replace(PANIC, '')}` : body).trimEnd()}\n${loud}`.trimEnd(),
+    lostStart: !panic && cut && whole === all && all.search(LOG_LINES) !== 0 };
+}
+/* An error output as the panel shows it under an ordinary error: panelOutput's, the indent its lines share taken off. */
+function shownOutput(output) {
+  const lines = panelOutput(output).text.trimEnd().replace(/^\n+/, '').split('\n');
+  const indent = Math.min(...lines.map((l) => l.search(/[^ ]|$/)));
+  return lines.map((l) => l.slice(indent)).join('\n');
+}
+/* The first sentence of the Claude Code panel's error for a program that quit (its host's getProcessExitError()), as
+   its page shows it, by what ended the program; '' when that is not known. */
+function exitSentence(by) {
+  if (/^SIG[A-Z0-9]+$/.test(by)) return `Error: Claude Code process terminated by signal ${by}.`;
+  const code = /^exit code (-?\d+)$/.exec(by);
+  return code ? `Error: Claude Code process exited with code ${code[1]}.` : '';
+}
+/* What Details opens to in the box of a Claude Code program that stopped unexpectedly, as the panel's page has it (its
+   eQe()): the error output as panelOutput shows it, then on its own line the error's first sentence. `open`: Details
+   is open from the start, as the output may say why the program stopped: it has a letter once its DEBUG and VERBOSE log
+   lines, and the cut line of an output that lost its start, are left out. `end`: it opens at its end, for an output
+   that lost its start. */
+const QUIET_LOGS = /^\d{4}-\S+Z \[(?:DEBUG|VERBOSE)\] .*$/gm;
+const CUT_LINE = /^(?!\d{4}-\S+Z \[).*\n/;
+function exitDetails(stderr, sentence) {
+  const shown = stderr ? panelOutput(stderr) : { text: '', lostStart: false };
+  const words = shown.lostStart ? shown.text.replace(CUT_LINE, '') : shown.text;
+  const output = clip(shown.text.trimEnd().replace(/^\n+/, ''), 4000);
+  return { details: output ? `${output}\n${sentence}` : sentence, open: /\p{L}/u.test(words.replace(QUIET_LOGS, '')), end: shown.lostStart };
+}
 /*
  * The page's `exited` for a turn that ended because the agent's program quit while it ran, or null for any other end:
  * `by`, the signal or "exit code N" when the error gives it (its `signal` or `exitCode`, else its words), '' when not,
- * and `details`, what the engine said. The Claude Code panel's new look tells of it in a box over the log rather than
- * in it. A Codex conversation keeps its notice, as Codex's own page has one.
+ * and `details`, what Details opens to: what the engine said, or on a Claude Code page, once what ended the program is
+ * known, the panel's words for it under its error output (exitDetails), with `open` when Details is open from the
+ * start and `end` when it opens at its end. The Claude Code panel's new look tells of it in a box over the log rather
+ * than in it. A Codex conversation keeps its notice, as Codex's own page has one.
+ * A program that ended with exit code 1 having written words of its own to its error output (the error's `stderr`) is
+ * told of by the panel as an ordinary error in that box, not as one that stopped unexpectedly (its page's a6()): then
+ * `failed` is true and `output` is that output as the panel shows it.
  */
 function exitOf(error, engine) {
   if (!error || typeof error !== 'object' || engine === 'codex') return null;
@@ -867,7 +962,12 @@ function exitOf(error, engine) {
   const code = Number.isInteger(error.exitCode) ? error.exitCode : null;
   const m = signal || code != null ? null : EXIT_WORDS.exec(message);
   const by = signal || (code != null ? `exit code ${code}` : m ? m[2] || m[3] || `exit code ${m[1] || m[4]}` : '');
-  return { by, details: clip(message.trim(), 4000) };
+  const stderr = typeof error.stderr === 'string' ? error.stderr : '';
+  if (by === 'exit code 1' && outputWords(stderr)) return { by, details: clip(message.trim(), 4000), failed: true, output: clip(shownOutput(stderr), 4000) };
+  const sentence = engine === 'claude' ? exitSentence(by) : '';
+  if (!sentence) return { by, details: clip(message.trim(), 4000) };
+  const d = exitDetails(stderr, sentence);
+  return { by, details: d.details, ...(d.open ? { open: true } : {}), ...(d.end ? { end: true } : {}) };
 }
 
 /* Claude Code's panel ends a turn the user stopped with no line of its own: the call it stopped says Stopped. */
@@ -2674,8 +2774,11 @@ function reduce(s, ev, now) {
       /* `ringReset`: a Claude Code conversation's ring stands at 0% from a finished compaction until a call counts the
          context again, as the Claude Code panel zeroes its ring's count at a compact boundary; the counts it held then
          (`stale`: the head's and the last call's, `callContext`), which the turn's own end may report again, do not
-         count. */
-      const reset = status === 'completed' && s.engine === 'claude' ? { ringReset: { stale: [s.contextUsed, s.callContext] } } : {};
+         count. The newest reply's line (`line`, newestLine) shows the context at 0% too, and the cost so far, as Claude
+         Code Plus keeps the newest reply's figures up to date until a newer reply shows. */
+      const line = status === 'completed' && s.engine === 'claude' ? newestLine(s) : '';
+      if (line) s = emptyLine(s, line);
+      const reset = status === 'completed' && s.engine === 'claude' ? { ringReset: { stale: [s.contextUsed, s.callContext], ...(line ? { line } : {}) } } : {};
       return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}), ...reset };
     }
 
@@ -2810,6 +2913,9 @@ function reduce(s, ev, now) {
         }
         s = callShares(s);
       }
+      /* A cost counted while a finished compaction leaves the context at 0%, the compaction's own at the end of its turn
+         among them, goes on the newest reply's line while it is still the newest (case 'compaction'). */
+      if (cost != null && s.ringReset && s.ringReset.line && newestLine(s) === s.ringReset.line) s = emptyLine(s, s.ringReset.line);
       return s;
     }
 
@@ -3161,7 +3267,8 @@ function head(s) {
     /* Codex Plus chimes for a turn whatever its reply, so a Codex conversation's never ends quiet. */
     quietEnd: s.engine !== 'codex' && !s.turn && lastFigures(s) !== null && lastFigures(s).quiet === true,
     earlier: !!s.earlier,
-    /* The agent's program quit while the latest turn ran: { at, turn, by, details } for the page's box over the log. */
+    /* The agent's program quit while the latest turn ran: { at, turn, by, details, open?, end?, failed?, output? } for the page's box over
+       the log. */
     exited: s.exited || null,
   };
 }

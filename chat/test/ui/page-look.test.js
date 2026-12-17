@@ -239,7 +239,7 @@ test('a history button by the info button runs the host\'s /history, shown while
 test('every agent\'s empty page has its wordmark, its words and the latest conversations, a Codex page too', () => {
   const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(PANEL, /\n<div id="welcome"><div class="welcome-words"><div class="wordmark">\$\{wordmarkOf\(engine, agent\)\}<\/div><p>\$\{welcomeWords\(engine, agent\)\}<\/p><div id="recent" hidden><\/div><\/div><div id="learn" hidden><\/div><template id="agentMarks">\$\{AGENT_MARK_SET\}<\/template><\/div>\n/);
-  assert.match(PANEL, /postRecent\(\) \{\n\s*if \(!this\.recent\) return;/);
+  assert.match(PANEL, /postRecent\(changed = false\) \{\n\s*if \(!this\.recent\) return;/);
   assert.doesNotMatch(PANEL, /codexWelcome/);
 });
 

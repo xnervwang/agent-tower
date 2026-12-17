@@ -121,7 +121,9 @@ module.exports = async ({ eq, tmp, root }) => {
       { ...agentOrigin('afake0002', '[Subagent hand-back] REPORT-2'), handback: true, handbackReportText: 'REPORT-2', handbackToolUseId: 'tu_hb2' }),
     say(172000, 'mt6', 'Got the second.'), result(172100),
   ]);
-  eq(shape(ran), ['result tu_b1', `peer from nightly-check session ${BG} at 12000: PEER-MID`, 'result tu_ag1',
+  /* The line of the end of the subagent the turn waited for, which finished (mapper.js agentEndNotice()). */
+  const ENDED = 'task-notification at 60000: <task-notification>\n<task-id>afake0001</task-id>\n<tool-use-id>tu_ag1</tool-use-id>\n<status>completed</status>\n<summary>Agent "Check the build" finished</summary>\n</task-notification>';
+  eq(shape(ran), ['result tu_b1', `peer from nightly-check session ${BG} at 12000: PEER-MID`, 'result tu_ag1', ENDED,
     'subagent-message from Check the build agent tu_ag1 at 50000: SUB-MID', 'text All done.', 'end'],
   'messages taken up while a turn runs go into it where the model read them, after the results they came with, at the time they came, each once');
   eq(messages(ran)[0], { type: 'userMessage', text: envelope('PEER-MID'), at: T0 + 12000, synthetic: true, origin: 'peer', messageId: 'q-peer-1', from: 'nightly-check', fromSession: BG },
@@ -171,7 +173,7 @@ module.exports = async ({ eq, tmp, root }) => {
     reply(172000, 'a-6', 'mt6', [{ type: 'text', text: 'Got the second.' }], 'end_turn'),
   ].join('\n') + '\n');
   const replay = await H.historyOf(file);
-  eq(shape(replay), ['start', 'user: Run the long check.', 'result tu_b1', `peer from nightly-check session ${BG} at 12000: PEER-MID`, 'result tu_ag1',
+  eq(shape(replay), ['start', 'user: Run the long check.', 'result tu_b1', `peer from nightly-check session ${BG} at 12000: PEER-MID`, 'result tu_ag1', ENDED,
     'subagent-message from Check the build agent tu_ag1 at 50000: SUB-MID', 'text All done.', 'end',
     'start by peer', `peer from nightly-check session ${BG} at 100000: PEER-IDLE`, 'text Noted.', 'end',
     'start by subagent-message', 'subagent-message from Background check agent tu_ag2 at 150000: SUB-BG', 'text It said hello.', 'end',

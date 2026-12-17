@@ -90,8 +90,10 @@
  *   { kind: 'aborted', message: string } |
  *   { kind: 'stuck', message: string } |
  *   { kind: 'notStarted', message: string } |
- *   { kind: 'exited', message: string }
+ *   { kind: 'exited', message: string, exitCode?: number, signal?: string, stderr?: string }
  * )} ProviderError
+ * Claude Code's 'exited' error of a program that wrote to its error output has that output as its message and in
+ * `stderr`, with its `exitCode` or `signal`, which the message then no longer names.
  */
 
 /**
@@ -223,7 +225,7 @@
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number } |
  *   { type: 'options', options: ConfigOption[] } |
- *   { type: 'commands', commands: Array<{ name: string, description: string, aliases?: string[] }> } |
+ *   { type: 'commands', commands: Array<{ name: string, description: string, menuDescription?: string, aliases?: string[] }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string } |
  *   { type: 'subagent', childId: string, title: string, status: 'running' | 'done' | 'stopped' | 'failed', toolId?: string, error?: string, event?: AgentEvent,
  *     tokens?: number, transcript?: string, model?: string, startedAt?: number, at?: number } |

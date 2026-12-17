@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
+const { widthTo } = require('./editor-room');
 
 const PROFILE = 'claude-switch-default';
 const SONNET = 'claude/us.anthropic.claude-sonnet-5-5';
@@ -61,24 +62,13 @@ async function run(t) {
   const read = () => c.f.evaluate(readCut);
   const when = async (ok, ms = 20000) => (await until(async () => { const r = await read().catch(() => null); return r && ok(r) ? r : null; }, ms, 200)) || read().catch(() => null);
   const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
-  /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it, found by
-     setting a share and reading the page's width once its frame and the page inside it have taken it. */
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, common.EDITOR);
-  const pageWidth = () => (c.f ? c.f.evaluate(() => innerWidth).catch(() => 0) : 0);
-  const frameWidth = async () => { const fe = c.f ? await c.f.frameElement().catch(() => null) : null; const b = fe ? await fe.boundingBox() : null; return b ? Math.round(b.width) : 0; };
+  /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it, found by
+     setting a share and reading the page's width once the layout under it is done (lib/editor-room.js). */
   const sizeTo = async (px) => {
-    let share = area > 0 ? Math.min(0.8, Math.max(0.1, px / area)) : 0.2;
-    let w = 0;
-    for (let i = 0; i < 6; i++) {
-      const was = await frameWidth();
-      await layout(share);
-      await c.again(5000);
-      w = await until(async () => { const v = await pageWidth(); const fw = await frameWidth(); return v && fw === v && (fw !== was || fw === px) ? v : null; }, 15000, 100) || await pageWidth();
-      if (!w || Math.abs(w - px) <= 2) break;
-      share = Math.min(0.8, Math.max(0.1, share + (px - w) / area));
-    }
-    return w;
+    const sized = await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), px, { most: 0.8, least: 0.1, tries: 6 });
+    await c.again(5000);
+    return sized.width;
   };
   try {
     await c.send('Reply with the single word READY');

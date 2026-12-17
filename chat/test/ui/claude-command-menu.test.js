@@ -40,13 +40,14 @@ const shown = (q) => C.slashItems(AGENT, PAGE, q, how).map((c) => `${c.section}:
 test("with no words the panel's actions come under its sections, then the slash commands by name; New and Resume session wait for words", () => {
   assert.deepEqual(shown(''), ['Context:Attach file', 'Session:Export session', 'Model:Switch model', 'Model:Thinking', 'Customize:Hooks',
     'Settings:Extension settings', 'Settings:Focus view', 'Slash Commands:/archive', 'Slash Commands:/compact', 'Slash Commands:/config',
-    'Slash Commands:/fork', 'Slash Commands:/update-config', 'Support:Status', 'Support:View help docs']);
+    'Slash Commands:/fork', 'Slash Commands:/hooks', 'Slash Commands:/status', 'Slash Commands:/update-config', 'Support:Status', 'Support:View help docs'],
+    "the program's /hooks and /status under Slash Commands beside the actions that stand in for them, as the panel lists every command of the program's");
   assert.deepEqual(shown('new'), ['Session:New session']);
   assert.deepEqual(shown('resume'), ['Session:Resume session']);
 });
 
 test('the words find the actions by their names and descriptions with the slash commands, each section where its best match is', () => {
-  assert.deepEqual(shown('conf'), ['Slash Commands:/config', 'Slash Commands:/update-config', 'Settings:Extension settings', 'Customize:Hooks'],
+  assert.deepEqual(shown('conf'), ['Slash Commands:/config', 'Slash Commands:/update-config', 'Slash Commands:/hooks', 'Settings:Extension settings', 'Customize:Hooks'],
     'as Claude Code\'s panel lists /conf');
   assert.deepEqual(shown('cmpct'), [], 'nothing near enough: the menu says so');
   const items = C.slashItems(AGENT, PAGE, 'general', how);
@@ -72,7 +73,8 @@ test("the page draws the panel's rows: section names with a line between, no ico
 test("an OpenCode conversation's menu is laid out as a Claude Code one's, in its own words for its AGENTS.md; a Codex one has Codex's own under Codex", () => {
   const oc = C.slashItems(AGENT, PAGE, '', { agentName: 'OpenCode' });
   assert.ok(oc.length && oc.every((c) => c.panel), 'the panel layout');
-  assert.deepEqual(oc.map((c) => c.section), C.slashItems(AGENT, PAGE, '', how).map((c) => c.section), 'the same sections in the same order');
+  const sections = (list) => list.map((c) => c.section).filter((s, i, a) => a.indexOf(s) === i);
+  assert.deepEqual(sections(oc), sections(C.slashItems(AGENT, PAGE, '', how)), 'the same sections in the same order');
   const page = PAGE.concat([{ name: 'instructions', description: "Open this folder's AGENTS.md, made empty if there is none" }]);
   const note = (agentName) => C.slashItems(AGENT, page, 'instructions', { agentName }).map((c) => [c.section, c.label, c.note]);
   assert.deepEqual(note('OpenCode'), [['Customize', 'Instructions', 'AGENTS.md files']]);
@@ -120,8 +122,10 @@ test("Customize has Slash commands after Plugins and Output styles, with Respons
   const all = C.slashItems(agent, page, '', how);
   assert.deepEqual(all.filter((c) => c.section === 'Customize').map((c) => [c.label, c.note || '']), [['Plugins', ''], ['Slash commands', ''], ['Hooks', ''],
     ['Memory', 'What Claude remembers'], ['Output styles', 'Response format'], ['Permissions', '']]);
-  assert.equal(all.some((c) => c.section === 'Slash Commands' && c.name === 'output-style'), false, "/output-style is Customize's Output styles, in place of the program's");
-  const styles = C.slashItems(agent, page, 'output-style', how)[0];
+  assert.equal(all.some((c) => c.section === 'Slash Commands' && c.name === 'output-style' && !c.page), true, "the program's /output-style is listed under Slash Commands beside Customize's Output styles, as the panel lists it");
+  const typed = C.slashItems(agent, page, 'output-style', how);
+  assert.deepEqual([typed[0].section, typed[0].name, typed[0].page], ['Slash Commands', 'output-style', false], "the program's, typed in full, first");
+  const styles = typed.find((c) => c.label === 'Output styles');
   assert.deepEqual([styles.section, styles.label, styles.name, styles.page], ['Customize', 'Output styles', 'output-style', true], 'found by its command and opening the dialog the page opens for it');
   assert.equal(C.slashItems(agent, page, 'slash', how)[0].label, 'Slash commands', 'found by its name');
 });
@@ -330,7 +334,7 @@ test('picking a command closes the dialog and takes it as the menu does; Esc and
 
 test("/help and Customize's Slash commands open the dialog, which lists the Slash Commands section; a command picked is taken as the menu takes it", () => {
   assert.match(PAGE_JS, /const SD = AGENT === 'Claude Code' && window\.ClaudeSlashDialog \? window\.ClaudeSlashDialog\.create\(\{ el, icon, post: \(m\) => api\.postMessage\(m\),\n\s*commands: \(typed\) => slashSection\(typed\), pick: \(it\) => setTimeout\(\(\) => pickSlash\(it\), 0\), after: \(\) => input\.focus\(\),\n\s*before: \(\) => \{ closeMenu\(\); if \(CL && CL\.dialogOpen\(\)\) CL\.closeDialog\(\); \} \}\) : null;/);
-  assert.match(PAGE_JS, /list\.push\(\{ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true, over: true,\n\s*run: \(\) => \{ if \(SD\) \{ SD\.open\(\); return; \} input\.value = '\/';/);
+  assert.match(PAGE_JS, /list\.push\(\{ name: 'help', description: '', menuDescription: 'Browse slash commands', menuId: 'help-alias', sortPriority: 0, icon: 'question', filterOnly: true, over: true,\n\s*run: \(\) => \{ if \(SD\) \{ SD\.open\(\); return; \} input\.value = '\/';/);
   assert.match(PAGE_JS, /if \(SD\) list\.push\(\{ name: 'browse-slash-commands', description: 'Browse slash commands', icon: 'list-flat', run: \(\) => SD\.open\(\) \}\);/);
   assert.match(PAGE_JS, /const slashSection = \(typed\) => C\.slashItems\(commands, pageCommands\(\)\.map\(\(c\) => \(typed && c\.filterOnly \? \{ \.\.\.c, filterOnly: false \} : c\)\), '', \{ agentName: AGENT \}\)\n\s*\.filter\(\(c\) => c\.section === 'Slash Commands' && !\(c\.page && c\.name === 'help'\)\);/);
   assert.match(PAGE_JS, /function pickSlash\(it\) \{\n\s*if \(!it \|\| typeof it\.name !== 'string'\) return;\n\s*if \(it\.page && typeof it\.run === 'function' && \(typeof it\.toggle === 'boolean' \|\| !X\.takesWords\(it\.name, hostCommands\)\)\) \{ it\.run\(\); return; \}\n\s*const lead = `\/\$\{it\.name\} `;/);
@@ -366,7 +370,8 @@ test("Bookmarks under Session, MCP servers under Customize and the Account secti
   assert.deepEqual(of('Account'), [['Account and usage', '']]);
   assert.deepEqual(all.map((c) => c.section).filter((s, i, a) => a.indexOf(s) === i), ['Context', 'Session', 'Model', 'Customize', 'Settings', 'Account', 'Slash Commands', 'Support'],
     'Account between Settings and the slash commands');
-  assert.equal(all.some((c) => c.section === 'Slash Commands' && ['mcp', 'usage', 'bookmarks'].includes(c.name)), false, "in place of the program's /mcp and /usage");
+  assert.deepEqual(all.filter((c) => c.section === 'Slash Commands' && ['mcp', 'usage', 'bookmarks'].includes(c.name)).map((c) => [c.name, c.page]), [['mcp', false], ['usage', false]],
+    "the program's /mcp and /usage under Slash Commands beside the actions, as the panel lists them; no /bookmarks, which the program does not list");
   assert.match(PAGE_JS, /own\(\{ name: 'bookmarks', description: 'Show your bookmarked responses beside the session', icon: 'bookmark', over: true,\n\s*run: \(\) => openAfterPick\(\(\) => \{ if \(!outlineOpen\) toggleOutline\(\); \}\) \}\);/,
     'Bookmarks opens the list of your messages and bookmarks, as the header\'s Bookmarks does');
   assert.match(PAGE_JS, /if \(hostCommands\.some\(\(c\) => c\.name === 'status'\)\) \{\n\s*own\(\{ name: 'mcp', description: 'Configure Model Context Protocol servers', icon: 'server', over: true, run: \(\) => \{ if \(CL\) CL\.openMcp\(\); \} \}\);/,
@@ -385,8 +390,12 @@ test('/resume and /continue find Resume session and open it when typed in full, 
     assert.ok(at >= 0, `/${q} lists Resume session`);
     assert.deepEqual(C.slashEnter({ items, index: -1, query: q, fills: true }), { pick: at }, `/${q} and Enter opens it`);
   }
+  /* The command's own other names are for typing in full: the menu does not find Rewind by them, as the panel's action
+     has none, and /undo sent opens it (chat.js bareOver). */
   const undo = C.slashItems(AGENT, page, 'undo', how);
-  assert.deepEqual(C.slashEnter({ items: undo, index: -1, query: 'undo', fills: true }), { pick: undo.findIndex((c) => c.name === 'rewind') }, '/undo opens Rewind');
+  assert.equal(undo.some((c) => c.name === 'rewind'), false, "Rewind is not found by the command's other names");
+  assert.deepEqual(C.slashEnter({ items: undo, index: -1, query: 'undo', fills: true }), { send: true });
+  assert.match(PAGE_JS, /list\.find\(\(c\) => c && Array\.isArray\(c\.aliases\) && c\.aliases\.includes\(m\[1\]\)\)/, '/undo sent opens Rewind');
   const contin = C.slashItems(AGENT, page, 'contin', how);
   assert.equal(C.slashLit(contin, 'contin', how), true, 'part of a name lights the first row, a good match');
   assert.deepEqual(C.slashEnter({ items: contin, index: 0, query: 'contin', fills: true }), { pick: 0 }, 'and Enter takes it, as on the panel');
@@ -439,7 +448,7 @@ function extras(conv) {
   return { vscode, x, of: (type) => posted.filter((m) => m.type === type) };
 }
 
-test("/feedback and /bug are listed while reports are turned off too, and say so in a notification, as Claude Code's panel does", async () => {
+test("/feedback and /bug are listed while reports are turned off too, and say so in a notification, as Claude Code's panel does, but where the organization refuses feedback", async () => {
   const OFF = "Feedback is turned off by your organization's policy or this environment's settings.";
   const off = extras({ feedback: () => ({ offered: false, turnedOff: true, offNotice: OFF, savesLocally: true }), submitFeedback: async () => ({}) });
   assert.deepEqual(off.x.pageCommands().find((c) => c.name === 'feedback'),
@@ -452,6 +461,15 @@ test("/feedback and /bug are listed while reports are turned off too, and say so
   const on = extras({ feedback: () => box, submitFeedback: async () => ({}) });
   on.x.run('feedback', '');
   assert.deepEqual([on.of('claudeOpenDialog').pop(), on.vscode.rec.infos], [{ type: 'claudeOpenDialog', kind: 'feedback', report: '', feedback: box }, []], 'while reports are taken the box opens as before');
-  assert.equal(extras({ feedback: () => ({ offered: false }), submitFeedback: async () => ({}) }).x.runs('feedback'), false,
-    'a program that says nothing of reports (one older than feedback_mode) keeps /feedback its own');
+  const older = extras({ feedback: () => ({ offered: false, offNotice: OFF }), submitFeedback: async () => ({}) });
+  assert.equal(older.x.runs('feedback'), true, 'listed for a program that says nothing of reports (one older than feedback_mode) too');
+  older.x.run('feedback', '');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual([older.vscode.rec.infos, older.of('claudeOpenDialog')], [[OFF], []], 'which says so when picked');
+  const early = extras({ feedback: () => null, submitFeedback: async () => ({}) });
+  early.x.run('feedback', 'words');
+  assert.deepEqual(early.of('claudeOpenDialog').pop(), { type: 'claudeOpenDialog', kind: 'feedback', report: 'words', feedback: null },
+    'before the program has answered, the box opens, as the panel opens its dialog then');
+  const org = extras({ feedback: () => ({ offered: false, turnedOff: true, productDisabled: true, offNotice: OFF }), submitFeedback: async () => ({}) });
+  assert.equal(org.x.pageCommands().some((c) => c.name === 'feedback'), false, 'not listed once a turn said the organization refuses feedback, as the panel takes Report a problem out');
 });

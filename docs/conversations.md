@@ -2,7 +2,7 @@
 
 The **Conversations** sidebar lists this workspace's Claude Code, Codex and OpenCode conversations together. You can start a conversation there too.
 
-![The Conversations sidebar with conversations in their sections, each with its status dot](../images/shots/conversations.png)
+![The Conversations sidebar with four conversations, two of them with a status dot](../images/shots/conversations.png)
 
 ## Open the sidebar
 
@@ -228,7 +228,7 @@ Press Down in the search box to move to the rows. Press Enter in the box to open
 
 Click the × button (**Clear search**) or press Escape to empty the box. Press Escape again to close it. Redrawing the view keeps your search. Reloading the window clears it.
 
-![A search for "budget" in the Conversations sidebar, with one matching conversation](../images/shots/conversations-search.png)
+![A search for "import" in the Conversations sidebar, with two matching conversations](../images/shots/conversations-search.png)
 
 ### Show only some agents
 
@@ -244,7 +244,7 @@ You can search across the list regardless of your choices in the filter menu, se
 
 You see up to 200 conversations, with open conversations first, then the newest. Each item shows the title and agent's name, with ` · archived` after the name if it's archived. The session ID appears below.
 
-![Find Conversation by Title or ID with "budget" typed](../images/shots/conversations-find.png)
+![Find Conversation by Title or ID with "import" typed and two matches](../images/shots/conversations-find.png)
 
 ### Move to the next or previous conversation
 
@@ -276,7 +276,7 @@ By default, the list archives a conversation after 14 days without a message. [A
 
 You see one block in `Account & usage` for each agent that reports account and usage information. The section is hidden when no agent reports it.
 
-![The Account & usage section of the Conversations sidebar, with an agent's account details and usage bars](../images/shots/account-usage.png)
+![The Account & usage section of the Conversations sidebar, with the account details of OpenCode, Claude Code and Codex](../images/shots/account-usage.png)
 
 Each block starts with the agent's logo and name and up to three links. Next come labels and their values, then up to four usage bars. Each bar shows its percentage and turns orange at 80%.
 

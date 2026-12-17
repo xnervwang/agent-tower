@@ -77,6 +77,7 @@ Whichever way you log out, you see `Log out?` with the message `You’ll need to
 | What | Where | Appears with |
 | --- | --- | --- |
 | Rate limits and when they reset | `/status`, and Codex's block of Account & usage in the Conversations sidebar | A ChatGPT sign-in |
+| **Upgrade for higher limits**, which opens ChatGPT's pricing page in your browser | The **Settings** menu in the conversation's header | A ChatGPT sign-in on the free or Go plan |
 | [Usage & billing](#usage--billing) | Codex Settings | A ChatGPT sign-in, or a model provider that reports its own usage |
 | [Speeds](#speed) | The **Speed** row of the model list, `/fast`, `/ultrafast` and **Cycle Codex Speed** | A ChatGPT or Amazon Bedrock sign-in |
 | [The banner of a retiring model](#when-a-model-is-hidden-missing-or-retiring) | Over the message box | A ChatGPT sign-in |

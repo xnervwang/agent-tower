@@ -7,7 +7,7 @@
  * Opening a conversation through a source (src/views.js): a window takes another window's request to open a
  * conversation when its source's `shows` says the window shows it; when no window has the conversation, the message
  * conversation opens in this window if the source lists `openHere` in its features, and is said to be open nowhere
- * only when it cannot.
+ * only when it cannot, or when a supervisor's label or badge asks for it (`onlyOpen`).
  */
 const fs = require('fs');
 const path = require('path');
@@ -32,6 +32,21 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await b.control.state.handlers['agentTower.openConversation']({ sourceId: 'codex', sessionId: S, title: 'Galaxy', cwd: '/w' });
     for (let i = 0; i < 100 && !nowhere().length; i++) await wait(20);
     eq(nowhere(), [['"Galaxy" is not open in any VS Code window on this machine.', []]], 'and when it cannot open it here, that it is open nowhere is said');
+    b.close();
+  }
+  {
+    /* A supervisor's label or badge (onlyOpen) does not open here one that no window shows and the host does not hold,
+       as Claude Code Plus opens a supervisor: that it is open nowhere is said. */
+    const b = boot(root, tmp, { viewOptions });
+    const revealed = [], here = [];
+    b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['openHere'], listConversations: async () => [],
+      reveal: async (id) => { revealed.push(id); return false; }, openHere: async (id, row) => { here.push([id, row.title]); return true; } });
+    await wait(60);
+    await b.control.state.handlers['agentTower.openConversation']({ sourceId: 'codex', sessionId: S, title: 'Lead', cwd: '/w', onlyOpen: true });
+    const nowhere = () => b.control.state.said.filter((m) => /not open in any/.test(m.message)).map((m) => m.message);
+    for (let i = 0; i < 100 && !nowhere().length; i++) await wait(20);
+    eq([revealed, here, nowhere()], [[S], [], ['"Lead" is not open in any VS Code window on this machine.']],
+      'a supervisor\'s label for a lead no window shows and the host does not hold opens nothing here and says it is open nowhere');
     b.close();
   }
   {

@@ -19,7 +19,9 @@ const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf
 test("a chat tab is recorded under its conversation's title, else its resource's name", () => {
   assert.match(INDEX, /title: titleOf\(ap\.sessionOfUri\(t\.input\.uri\)\) \|\| ap\.nameOfUri\(t\.input\.uri\), viewColumn: g\.viewColumn, active: t\.isActive/);
   assert.ok(INDEX.indexOf('const titleOf = (id) =>') < INDEX.indexOf('const tabRecord = createTabRecord({'), 'titleOf is there before the record reads the tabs');
-  /* A recorded title opens the tab again under the resource that carries it. */
-  assert.match(INDEX, /reopen: \(t\) => Promise\.resolve\(vscode\.commands\.executeCommand\('vscode\.openWith', ap\.uriOf\(t\.sessionId, t\.title\)/);
+  /* A recorded title opens the tab again under the resource that carries it: the tab that was in front of its group
+     in front, the others behind it, named as a restored tab is, with the envelope of a reply not looked at yet. */
+  assert.match(INDEX, /reopen: \(t, \{ later = \[\] \} = \{\}\) => \{\s+if \(t\.active === true\) \{\s+return Promise\.resolve\(vscode\.commands\.executeCommand\('vscode\.openWith', ap\.uriOf\(t\.sessionId, t\.title\)/);
+  assert.match(INDEX, /executeCommand\('_workbench\.openWith', ap\.uriOfName\(t\.sessionId, restoredName\(t\.sessionId, t\.title\)\), ap\.VIEW_TYPE,/);
   assert.match(SOURCE, /const uriOf = \(sessionId, title\) => vscode\.Uri\.from\(\{ scheme: SCHEME, path: `\/\$\{sessionId\}\/\$\{tabName\(title\) \|\| NO_TITLE\}` \}\);/);
 });

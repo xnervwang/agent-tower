@@ -15,13 +15,16 @@
  *   without that room                      when the row decides; one 4px shorter than the room allows on the name's line
  * The room is the panel's: 6em for a read, which has no words on an OpenCode page; an edit's counts their width, the
  * arrow's icon where one follows them and 12px. No folder's words run into the room. A file in the workspace keeps its
- * row. The calls are OpenCode's, in lower case (read, edit). The theme, the layout and the tab are put back as they were.
+ * row. The calls are OpenCode's, in lower case (read, edit). The page is laid out to its width once the layout under it
+ * is done, with the secondary side bar closed while it runs (lib/editor-room.js). The theme, the layout, the side bar
+ * and the tab are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
 const oc = require('./opencode-turns');
 const { readRows } = require('./claude-whole-folder');
 const { pointerAway } = require('./pointer-away');
+const { sideBarAway, widthTo } = require('./editor-room');
 
 const WIDTH = 820;
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
@@ -58,21 +61,14 @@ async function run(t) {
   for (const f of [path.join(short, 'notes.txt'), path.join(long, 'deep.txt'), inside]) fs.writeFileSync(f, textOf());
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  /* The secondary side bar a step before this one left shown, closed while the page is WIDTH wide. */
+  const putSide = await sideBarAway(t);
   const c = await oc.open(t);
-  if (!c) return;
+  if (!c) { await putSide(); return; }
   try {
-    /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it. */
-    const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-    const widthNow = () => c.f.evaluate(() => innerWidth).catch(() => 0);
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    let share = area > 0 ? Math.min(0.9, Math.max(0.15, WIDTH / area)) : 0.6;
-    for (let i = 0; i < 4; i++) {
-      const was = await widthNow();
-      await layout(share);
-      const w = await until(async () => { const n = await widthNow(); return n && (n !== was || Math.abs(n - WIDTH) <= 1) ? n : null; }, 10000, 100) || await widthNow();
-      if (!w || Math.abs(w - WIDTH) <= 1) break;
-      share = Math.min(0.9, Math.max(0.15, share * WIDTH / w));
-    }
+    /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it, once
+       the layout under the page is done (lib/editor-room.js). */
+    await widthTo(t, c.f, WIDTH);
     await c.again();
     await c.play([...readOf(path.join(short, 'notes.txt')), ...readOf(path.join(long, 'deep.txt')), ...readOf(inside),
       ...editOf(path.join(short, 'notes.txt')), ...editOf(path.join(long, 'deep.txt'))], DONE, 'Read and edit the files outside the workspace.');
@@ -181,6 +177,7 @@ async function run(t) {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await c.close();
+    await putSide();
   }
 }
 

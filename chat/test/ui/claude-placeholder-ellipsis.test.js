@@ -73,7 +73,7 @@ test('the box for other words ends its placeholder in an ellipsis on a Claude Co
   /* The page's box: an input in the numbered row under the answers, its placeholder the words the panel lays over it. */
   assert.match(PAGE, /entry\.denyBox = el\('input', 'perm-deny'\);/, 'the box for other words is an input of class perm-deny');
   assert.match(PAGE, /entry\.denyBox\.placeholder = `Tell \$\{told\} what to do instead`;/, 'its placeholder is "Tell … what to do instead"');
-  assert.match(PAGE, /entry\.denyRow = el\('label', 'perm-deny-row'\);\s*entry\.denyRow\.append\(el\('span', 'perm-key', '4'\), entry\.denyBox\);/,
+  assert.match(PAGE, /entry\.denyRow = el\('label', 'perm-deny-row'\);\s*entry\.denyRow\.append\(el\('span', 'perm-key', String\(entry\.decide\.length \+ 1\)\), entry\.denyBox\);/,
     'the box is in the numbered row the rule names');
 });
 

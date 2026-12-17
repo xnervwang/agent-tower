@@ -28,13 +28,15 @@
  *                     right side; folded, the header in its row again; one too tall to fit, its questions' box
  *                     scrolling and the card not (media/claude-ask-room.js), keeps its header in its row, in the quiet ink
  * Colours are compared with the panel's formulas worked out from the theme's colours in the page, a channel off by one
- * at most; lengths within half a pixel. Each click and key is followed by waiting for the card to show it; the theme
+ * at most; lengths within half a pixel. In a zoomed-out window an edge, a ring and a ring's offset are whole screen
+ * pixels and a length is within a screen pixel (lib/screen-px.js). Each click and key is followed by waiting for the card to show it; the theme
  * and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-count');
 const WORDS = require('../helper/stand-in-turns/claude-ask-words');
+const SP = require('./screen-px');
 
 const [DRINK, COLOR] = ASK.questions;
 const CARD = '.question.cc-ask.docked:not(.settled)';
@@ -102,12 +104,16 @@ function readParts() {
 }
 
 const same = (a, b) => !!a && !!b && Array.isArray(a) && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
-const ringIs = (r, width, color, offset) => !!r && r.style === 'solid' && near(r.width, width) && near(r.offset, offset) && same(r.color, color);
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+/* An outline `width` wide, `offset` off its box: both drawn as whole screen pixels in a zoomed-out window. */
+const ringIs = (r, width, color, offset) => !!r && r.style === 'solid' && SP.isEdge(r.width, width, PX) && Math.abs(r.offset - Math.sign(offset) * SP.edge(Math.abs(offset), PX)) <= 0.5
+  && same(r.color, color);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
   const c = await common.open(t, 'ask-card-parts');

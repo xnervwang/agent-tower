@@ -10,10 +10,11 @@
  * "Click to see usage or compact.", at most 286px wide, from the ring's left edge, ending 8px above the message box,
  * with 8px corners and the menu's background, its first line at 12/13 of the chat's size and the second at 0.85; the
  * ring hovered with the 14% fill (--at-fill-hover) in Dark Modern, and in Default High Contrast with no fill and a 1px
- * dashed outline of the accent. The theme is put back as it was.
+ * dashed outline of the accent (a whole screen pixel in a zoomed-out window, lib/screen-px.js). The theme is put back as it was.
  */
 const { openClaude, hoverRing, EDITOR } = require('./t4-context');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
 
 const EMPTY_NAME = '0% context used, see usage or compact';
 const LINES = ['100% of context remaining until auto-compact.', 'Click to see usage or compact.'];
@@ -86,7 +87,7 @@ async function run(t) {
     const hc = await until(() => f.evaluate(() => document.body.classList.contains('vscode-high-contrast') || null), 15000);
     await f.hover('#ring');
     const h = await until(async () => { const x = await f.evaluate(look); return x.hc && x.ringHover.outline === 'dashed' ? x : null; }, 10000) || await f.evaluate(look);
-    check(!!hc && h.ringHover.outline === 'dashed' && h.ringHover.outlineWidth === '1px' && h.ringHover.outlineColor === h.want.accent && /rgba\(0, 0, 0, 0\)|transparent/.test(h.ringHover.background),
+    check(!!hc && h.ringHover.outline === 'dashed' && SP.isEdge(h.ringHover.outlineWidth, 1, await SP.screenPx(t.page)) && h.ringHover.outlineColor === h.want.accent && /rgba\(0, 0, 0, 0\)|transparent/.test(h.ringHover.background),
       'in Default High Contrast the hovered ring has a 1px dashed outline of the accent and no fill', h.ringHover);
   } finally {
     await t.page.mouse.move(2, 2).catch(() => {});
