@@ -1290,8 +1290,7 @@ body.vscode-high-contrast .md table {
   line-height: 1;
   vertical-align: -1px;
 }
-/* A reply's table on Codex's page (chat.js wrapTables): the table scrolling sideways in its box, faded at a side that
-   has more. */
+/* A reply's table (chat.js wrapTables): the table scrolling sideways in its box, faded at a side that has more. */
 .md-table {
   display: flex;
   flex-direction: column;
@@ -1316,9 +1315,9 @@ body.vscode-high-contrast .md table {
 .md-table > .table-scroll.more-left.more-right {
   mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
 }
-/* On a Claude Code page the box is what has the table's edge, rounded corners and fill, as the Claude Code panel's new
-   look's data-table-box does: no wider than its table, it stays in place while the table scrolls inside it, which has
-   none of them. */
+/* On a Claude Code or OpenCode page the box is what has the table's edge, rounded corners and fill, as the Claude Code
+   panel's new look's data-table-box does: no wider than its table, it stays in place while the table scrolls inside it,
+   which has none of them. */
 body .md .md-table.boxed {
   display: block;
   box-sizing: border-box;

@@ -183,8 +183,8 @@ function wrapOne(agent) {
   return { box: put, table };
 }
 
-test('on a Claude Code page a reply\'s table is in the Claude Code panel\'s box: the edge, corners and fill on it, a scrolling group named Table inside', () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex' \|\| AGENT === 'Claude Code'\) wrapTables\(target\);/);
+test('on a Claude Code or OpenCode page a reply\'s table is in the Claude Code panel\'s box: the edge, corners and fill on it, a scrolling group named Table inside', () => {
+  assert.match(PAGE, /\n    wrapTables\(target\);\n/);
   const { box, table } = wrapOne('Claude Code');
   assert.equal(box.className, 'md-table boxed');
   assert.equal(box.children.length, 1);
@@ -194,6 +194,7 @@ test('on a Claude Code page a reply\'s table is in the Claude Code panel\'s box:
   assert.equal(scroll.getAttribute('aria-label'), 'Table');
   assert.equal(scroll.tabIndex, 0);
   assert.deepEqual(scroll.children, [table]);
+  assert.equal(wrapOne('OpenCode').box.className, 'md-table boxed', 'an OpenCode page\'s as a Claude Code one\'s');
   assert.equal(wrapOne('Codex').box.className, 'md-table', 'a Codex page\'s as before');
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
   const boxed = rule('body .md .md-table.boxed');
