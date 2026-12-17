@@ -14,6 +14,8 @@
  *   shown too (`--spare`); more than that puts a row under the command, Show more where its words start and Open in
  *   editor at the right (footOf).
  * - Show more shows the whole command (shownRows), under Show less, which folds it again.
+ * - Over its permission request's card folded to its title (lifted), any command of one line shows LIFTED_ROWS rows
+ *   the same way, with Show more under them once more than one row more is hidden, as the panel's Bash row does then.
  *
  * A command of several lines whose box opens in an editor on a click whatever it shows, as the panel's does (opens:
  * longer than LONG characters, or of more than OPEN_LINES lines), each line a row block of its own in the box
@@ -101,15 +103,23 @@
 
   /* The rows a folded command of one line shows: ROWS, or all of them once Show more was pressed (`presses` over 0). */
   const shownRows = (presses) => (Number(presses) > 0 ? ALL : ROWS);
+  /* The rows a command of one line shows over its permission request's card folded to its title: one, as the panel's
+     Bash row shows it then. */
+  const LIFTED_ROWS = 1;
+
+  /* Whether the row of `entry` waits on its permission request with the card folded to its title, as the page leaves
+     such a row: marked as waiting, and open again on its command rather than held shut (`held` false; chat.js). */
+  const lifted = (entry) => !!entry && !!entry.el && !!entry.el.classList && entry.el.classList.contains('waiting') && entry.held === false;
 
   /*
-   * What a folded command of one line of `rows` rows shows, Show more pressed or not (`presses` over 0): { spare, more,
-   * less }. One row past what it shows is shown with it (`spare`); more rows than that hidden give Show more; once
-   * pressed, Show less. `rows` 0 is a box not laid out, which shows nothing under it.
+   * What a folded command of one line of `rows` rows shows, Show more pressed or not (`presses` over 0), `least` rows
+   * shown before a press (ROWS, or LIFTED_ROWS over a folded card): { spare, more, less }. One row past what it shows
+   * is shown with it (`spare`); more rows than that hidden give Show more; once pressed, Show less. `rows` 0 is a box
+   * not laid out, which shows nothing under it.
    */
-  function footOf(rows, presses) {
+  function footOf(rows, presses, least = ROWS) {
     if (Number(presses) > 0) return { spare: false, more: false, less: true };
-    const hidden = Math.max(0, (Number(rows) || 0) - ROWS);
+    const hidden = Math.max(0, (Number(rows) || 0) - least);
     return { spare: hidden === 1, more: hidden > 1, less: false };
   }
 
@@ -464,8 +474,8 @@
     if ('wordsFirst' in pre) pre.wordsFirst = pre.firstChild;
   }
 
-  /* Folds `entry`'s command of one line, `text`. */
-  function paintOne(entry, text, w, open) {
+  /* Folds `entry`'s command of one line, `text`, to `least` rows before a press of Show more. */
+  function paintOne(entry, text, w, open, least = ROWS) {
     const box = entry.inBox;
     const pre = entry.inPre;
     if (box.classList.contains('cmd-lines')) { unrow(entry); box.classList.remove('cmd-lines', 'cmd-open'); }
@@ -476,8 +486,8 @@
     const again = () => {
       if (!box.classList.contains('cmd-folds') || box.classList.contains('cmd-lines')) return;
       const presses = entry.cmdPresses || 0;
-      pre.style.setProperty('--rows', String(shownRows(presses)));
-      const f = footOf(rowsOf(pre, w), presses);
+      pre.style.setProperty('--rows', String(presses > 0 ? ALL : least));
+      const f = footOf(rowsOf(pre, w), presses, least);
       pre.style.setProperty('--spare', f.spare ? '1' : '0');
       box.classList.toggle('cmd-spare', f.spare);
       const foot = barFor(entry, pre.ownerDocument, false);
@@ -571,7 +581,9 @@
     const pre = entry && entry.inPre;
     if (!box || !pre) return;
     const w = win || pre.ownerDocument.defaultView;
-    if (takes(text)) paintOne(entry, text, w, open);
+    const oneLine = !str(text).trimEnd().includes('\n');
+    if (oneLine && lifted(entry)) paintOne(entry, text, w, open, LIFTED_ROWS);
+    else if (takes(text)) paintOne(entry, text, w, open);
     else if (takesLines(text)) paintLines(entry, text, w, open, bash !== false);
     else clear(entry);
   }
@@ -593,7 +605,7 @@
   /* Whether a click on `entry`'s box opens the command, not the call's whole input: its command is folded. */
   const folds = (entry) => !!(entry && entry.inBox && entry.inBox.classList.contains('cmd-folds'));
 
-  return { ROW_CHARS, LONG, ROWS, ALL, SHOW_MORE, SHOW_LESS, OPEN, OPEN_LINES, MANY, HEAD, LINE_ROWS, START_ROWS, TAIL, STEP,
+  return { ROW_CHARS, LONG, ROWS, ALL, LIFTED_ROWS, lifted, SHOW_MORE, SHOW_LESS, OPEN, OPEN_LINES, MANY, HEAD, LINE_ROWS, START_ROWS, TAIL, STEP,
     SHARERS, REST, CUT, BUDGET, takes, opens, linesOf, takesLines, shownRows, footOf, script, tailFrom, stepRows, columnsOf,
     sharersOf, capRows, tooLong, revealed, countWords, planOf, rowsOf, cutRows, paint, clear, folds };
 }));

@@ -150,3 +150,28 @@ test('paint() writes a command\'s hyphenated words in spans that do not break an
   const program = pre.children.find((n) => typeof n !== 'string' && n.dataset.part === 'program' && n.textContent === 'apt-get');
   assert.ok(program && program.children.length === 1 && program.children[0].className === 'cmd-word', 'a program with a hyphen is one piece inside its span');
 });
+
+/* A Bash row over its permission request's card folded to its title (media/claude-command-fold.js lifted), as the
+   panel shows it: its command of one line held to one row, Show more under it once more than one row more is hidden. */
+const CF = require('../../media/claude-command-fold.js');
+const PAGE = read('chat.js');
+
+test('a command of one line over its request\'s folded card shows one row, with Show more under it', () => {
+  const row = (classes, held) => ({ el: { classList: { contains: (c) => classes.includes(c) } }, held });
+  assert.equal(CF.lifted(row(['tool', 'waiting'], false)), true, 'waiting, its card folded: the page has the row open again');
+  assert.equal(CF.lifted(row(['tool', 'waiting'], true)), false, 'waiting, its card open: the row is held shut');
+  assert.equal(CF.lifted(row(['tool'], false)), false, 'answered');
+  assert.equal(CF.lifted(row(['tool', 'waiting'], undefined)), false, 'a row the page does not shut for its card');
+  assert.equal(CF.LIFTED_ROWS, 1);
+  assert.deepEqual(CF.footOf(1, 0, CF.LIFTED_ROWS), { spare: false, more: false, less: false }, 'a command of one row as it is');
+  assert.deepEqual(CF.footOf(2, 0, CF.LIFTED_ROWS), { spare: true, more: false, less: false }, 'its second row shows rather than a row of buttons');
+  assert.deepEqual(CF.footOf(5, 0, CF.LIFTED_ROWS), { spare: false, more: true, less: false });
+  assert.deepEqual(CF.footOf(5, 0), { spare: true, more: false, less: false }, 'four rows, the fifth with them, otherwise');
+  const src = read('claude-command-fold.js');
+  assert.match(src, /if \(oneLine && lifted\(entry\)\) paintOne\(entry, text, w, open, LIFTED_ROWS\);\s*else if \(takes\(text\)\) paintOne\(entry, text, w, open\);/,
+    'any command of one line folds so over a folded card, a long one otherwise');
+  const marks = PAGE.indexOf("${waiting ? ' waiting' : ''}");
+  const held = PAGE.indexOf('entry.held = heldShut;');
+  const paint = PAGE.indexOf('CFD.paint(entry, shownInput(entry, item.input)');
+  assert.ok(marks > 0 && held > marks && paint > held, 'chat.js marks the row as waiting and sets whether it is held shut before it folds the command');
+});
