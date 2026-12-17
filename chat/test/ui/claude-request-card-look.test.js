@@ -193,12 +193,12 @@ test('the answer lit follows the focus and stays lit after it leaves, and Enter 
   assert.equal(RC.highlighted([b('allowOnce', { classList: cls(false) }), b('allowSession', { classList: cls(true), hidden: true }), no]).dataset.decision, 'allowOnce');
 
   const paintLit = new Function('RC', `${slice('  function paintLit(entry) {', '\n  function setOpen(')}\nreturn paintLit;`)(RC);
-  const wire = new Function('entry', 'RC', 'NEW_LOOK', 'paintLit', slice("        if (RC && NEW_LOOK) {\n          entry.actions.dataset.lit = '';", "        entry.hint = el('div', 'prompt-hint'"));
+  const wire = new Function('entry', 'RC', 'NEW_LOOK', 'paintLit', 'AGENT', slice("        if (RC && NEW_LOOK) {\n          entry.actions.dataset.lit = '';", "        entry.hint = el('div', 'prompt-hint'"));
   const entry = { actions: el('div', 'perm-actions'), decide: [answerButton('allowOnce', 'primary'), answerButton('allowSession'), answerButton('deny')], item: { kind: 'permission', decision: null }, choiceKey: '' };
   const box = el('input');
   box.closest = () => null;
   entry.actions.append(...entry.decide, box);
-  wire(entry, RC, true, paintLit);
+  wire(entry, RC, true, paintLit, 'Claude Code');
   const lit = () => entry.decide.filter((x) => x.classList.contains('primary')).map((x) => x.dataset.decision);
   assert.equal(entry.actions.dataset.lit, '', 'the card says its answer lit moves');
   fire(entry.actions, 'focusin', { target: entry.decide[1] });
@@ -221,11 +221,14 @@ test('the answer lit follows the focus and stays lit after it leaves, and Enter 
   fire(entry.actions, 'focusin', { target: entry.decide[1] });
   assert.equal(entry.lit, '', 'nor does an answered request change');
   const other = { actions: el('div', 'perm-actions'), decide: [answerButton('allowOnce', 'primary')] };
-  wire(other, null, true, paintLit);
-  assert.deepEqual([other.actions.dataset.lit, (other.actions.listeners.focusin || []).length], [undefined, 0], "a Codex or an OpenCode page's card keeps its first lit");
+  wire(other, null, true, paintLit, 'Codex');
+  assert.deepEqual([other.actions.dataset.lit, (other.actions.listeners.focusin || []).length], [undefined, 0], "a Codex page's card keeps its first lit");
+  const opencode = { actions: el('div', 'perm-actions'), decide: [answerButton('allowOnce', 'primary')] };
+  wire(opencode, null, true, paintLit, 'OpenCode');
+  assert.deepEqual([opencode.actions.dataset.lit, (opencode.actions.listeners.focusin || []).length], ['', 1], "an OpenCode page's lights the answer the focus is on too (log-focus.test.js)");
 
   assert.match(PAGE, /if \(NEW_LOOK && AGENT === 'Claude Code'\) entry\.decide\[1\]\.title = '';\n\s*if \(RC && NEW_LOOK\) paintLit\(entry\);/, 'each time the card is filled');
-  assert.match(PAGE, /const lit = RC && NEW_LOOK && !entry\.approvalCard && !entry\.choiceKey \? RC\.highlighted\(entry\.decide\) : null;\n\s*if \(lit\) \{ answer\(entry, lit\.dataset\.decision\); return true; \}/,
+  assert.match(PAGE, /const lit = RC && NEW_LOOK && !entry\.approvalCard && !entry\.choiceKey \? RC\.highlighted\(entry\.decide\)\n\s*: AGENT === 'OpenCode' && !entry\.approvalCard \? [^\n]* : null;\n\s*if \(lit\) \{ answer\(entry, lit\.dataset\.decision\); return true; \}/,
     'Enter on the card gives the answer lit');
   assert.match(CSS, /body \.permission:not\(\.settled\) \.perm-actions:not\(\[data-lit\]\) > button\[data-decision\]:first-child,\nbody \.permission:not\(\.settled\) \.perm-actions\[data-lit\] > button\.primary\[data-decision\] \{/,
     "Claude Code's card fills the answer lit, the pointer over it too; another card its first");

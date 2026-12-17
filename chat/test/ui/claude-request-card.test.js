@@ -207,7 +207,7 @@ test('Enter with the message box empty answers the request with its highlighted 
   assert.equal(RC.highlighted([]), null);
   /* The page takes Enter before the message box does, on a Claude Code page only. */
   assert.match(PAGE, /const RC = AGENT === 'Claude Code' && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
-  assert.match(PAGE, /if \(!RC\.entersAnswer\(e, \{ active: document\.activeElement, box: input, body: document\.body, listOpen: !!menu \}\)\) return;\n\s*const entry = openPermission\(\);\n\s*if \(!entry \|\| entry\.approvalCard \|\| entry\.el\.classList\.contains\('folded'\)\) return;/);
+  assert.match(PAGE, /const active = document\.activeElement === log \? document\.body : document\.activeElement;\n\s*if \(!RC\.entersAnswer\(e, \{ active, box: input, body: document\.body, listOpen: !!menu \}\)\) return;\n\s*const entry = openPermission\(\);\n\s*if \(!entry \|\| entry\.approvalCard \|\| entry\.el\.classList\.contains\('folded'\)\) return;/);
   assert.match(PAGE, /answer\(entry, decision\);\n\s*\}, true\);/, 'in the capture phase');
   assert.ok(pageAt('slash-match.js') > 0 && pageAt('claude-request-card.js') === pageAt('slash-match.js') + 1 && pageAt('claude-request-card.js') < pageAt('chat.js'), 'the page loads it before chat.js');
 });

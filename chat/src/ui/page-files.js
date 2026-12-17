@@ -62,9 +62,14 @@ const STYLES = Object.freeze([
   /* A command's output line by line on a Claude Code or OpenCode page, after chat.css, whose rule for the box's text
      wraps every line. */
   ['media', 'claude-out-lines.css'],
+  /* The row of a fold over the middle of a long output on a Claude Code page, after chat.css, whose rules for the count
+     and Open in editor under the box it sets again in the row. */
+  ['media', 'claude-out-fold.css'],
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
   ['media', 'claude-ended-fold.css'],
+  /* How the lines of a running command's box fade as it scrolls, after claude-row-look.css, which draws the box. */
+  ['media', 'claude-live-box.css'],
   ['media', 'claude-cloud.css'],
   ['media', 'claude-chrome.css'],
   ['media', 'claude-export.css'],
@@ -107,6 +112,13 @@ const STYLES = Object.freeze([
   /* A row's long lines cut and the rows a line wraps onto indented, after chat.css, claude-whole-file.css and
      claude-diff-fold.css, whose rules for its lines it adds to. */
   ['media', 'claude-line-cut.css'],
+  /* The edge round a row's change drawn by its box rather than the row's body, after chat.css, whose edge of the body
+     it moves, and claude-line-cut.css, whose focus ring of the box it puts right inside that edge. */
+  ['media', 'claude-diff-box-edge.css'],
+  /* What a selection of a change's lines takes and copies, and those lines laid out for a screen reader, after
+     claude-line-cut.css, whose rules for the lines they add to. */
+  ['media', 'claude-diff-copy.css'],
+  ['media', 'claude-diff-spoken.css'],
   /* A row's removed lines folded to a row of their own, after claude-diff-fold.css, whose rules for its button it adds
      to. */
   ['media', 'claude-removed-fold.css'],
@@ -177,6 +189,9 @@ const STYLES = Object.freeze([
   /* A Claude Code question's card folded to its headers, after chat.css and claude-look.css, whose spacing of the card
      and its row of headers and whose ink for one question's header it replaces there. */
   ['media', 'claude-folded-ask.css'],
+  /* A Claude Code page's request card 6px over the message box, after chat.css, whose rules for the card's place, the
+     bar's fade and the button to the latest message it replaces. */
+  ['media', 'claude-card-gap.css'],
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
   ['media', 'claude-menu-hover.css'],
@@ -185,6 +200,12 @@ const STYLES = Object.freeze([
   ['media', 'claude-command-sections.css'],
   /* The colours of a Claude Code or OpenCode page's scroll bar thumbs, from claude-look.css's inks. */
   ['media', 'claude-scrollbar-colors.css'],
+  /* A Claude Code page's log and list of files where the system's scroll bars float, after claude-scrollbar-colors.css
+     and claude-file-rows.css, whose bars it turns off and narrows there. */
+  ['media', 'claude-standing-bars.css'],
+  /* A Claude Code page's empty page scrolling as the panel's column, after chat.css, whose rules for it and the parts
+     in it it replaces there. */
+  ['media', 'claude-start-scroll.css'],
   /* The line across the log where the model switched between turns, in chat.css's inks; the date line keeps chat.css's
      rules. */
   ['media', 'switch-line.css'],
@@ -203,12 +224,29 @@ const STYLES = Object.freeze([
   ['media', 'claude-folder-odd.css'],
   /* The dialog of a change a Claude Code call proposes, in claude-look.css's inks and chat.css's floating edge. */
   ['media', 'claude-diff-preview.css'],
+  /* A Claude Code row's folder written whole from the root and the words at the row's right, after tool-file-row.css,
+     claude-row-look.css, claude-ended-fold.css and claude-edit-failure.css, whose rules for these parts it replaces. */
+  ['media', 'claude-whole-folder.css'],
+  /* The message box out of the page while a Claude Code request is opened in its place, after chat.css and
+     claude-row-look.css, whose rules for the bar under the log it replaces there. */
+  ['media', 'claude-card-states.css'],
+  /* The wordmark and the rows of Recent sessions on a Claude Code or OpenCode page's empty page, after chat.css, whose
+     rules for them it replaces. */
+  ['media', 'claude-empty-page.css'],
+  /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
+     after the sheets whose rules for the card and its blocks it replaces. */
+  ['media', 'claude-view-under.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
   /* The ground of a page whose theme has its editor or side bar background on the other side of its kind, first, so
      that the scripts after it start on the body it gives the page. */
   ['media', 'page-ground.js'],
+  /* Whether the system's scroll bars take room on a Claude Code page (the body's data-standing-bars), before chat.js,
+     which measures the log's bar. */
+  ['media', 'claude-standing-bars.js'],
+  /* Whether a Claude Code page's empty page holds more than it shows (its data-overflows). */
+  ['media', 'claude-start-scroll.js'],
   ['media', 'codex-agents.js'],
   ['media', 'codex-ask.js'],
   ['media', 'codex-hooks.js'],
@@ -245,6 +283,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'model-menu-focus.js'],
   ['media', 'bookmarks-panel.js'],
   ['media', 'learn.js'],
+  /* How long ago each row of an empty page's Recent sessions was, kept current; chat.js reads it as
+     window.RecentAges. */
+  ['media', 'recent-ages.js'],
   ['media', 'subagent-unread.js'],
   ['media', 'resume-failed.js'],
   ['media', 'early-send.js'],
@@ -264,11 +305,16 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-write-open.js'],
   ['media', 'claude-read-lines.js'],
   ['media', 'claude-read-row.js'],
+  ['media', 'claude-status-room.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
   /* After claude-card-diff.js, whose partners it uses; before claude-diff-fold.js, which cuts with it. */
   ['media', 'claude-line-cut.js'],
   ['media', 'claude-diff-fold.js'],
+  /* What a selection of a change's lines takes and copies, which chat.js follows the page with. */
+  ['media', 'claude-diff-copy.js'],
+  /* A change's lines laid out for a screen reader, which chat.js lays them out with. */
+  ['media', 'claude-diff-spoken.js'],
   ['media', 'claude-command-cap.js'],
   ['media', 'command-odd.js'],
   ['media', 'command-lines.js'],
@@ -286,6 +332,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-lines.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],
+  /* What a Claude Code command running in the foreground has printed so far, under its card, which chat.js asks for
+     as it draws the card. */
+  ['media', 'claude-live-box.js'],
   ['media', 'claude-command-edit.js'],
   /* After claude-command-edit.js, whose «U+XXXX» it uses. */
   ['media', 'claude-grant-shown.js'],
@@ -301,6 +350,10 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-ended-fold.js'],
   /* The new text a click on an Edit's file selects, which chat.js reads as window.ClaudeEditSearch. */
   ['media', 'claude-edit-search.js'],
+  /* The states of the Claude Code request that waits first, which chat.js gives its cards. */
+  ['media', 'claude-card-states.js'],
+  /* Marks the bar under the log while a request card waits there, for claude-card-gap.css; it starts itself. */
+  ['media', 'claude-card-gap.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

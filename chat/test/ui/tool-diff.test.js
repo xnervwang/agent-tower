@@ -56,7 +56,7 @@ test('the button is on an edit\'s or a write\'s row of a page other than Codex\'
   assert.equal(P.opensDiff({ ...edit, state: 'error' }, 'Claude Code'), false, 'an edit that failed changed nothing');
   assert.equal(P.opensDiff(callOf('Bash', { command: 'ls' }).item, 'Claude Code'), false);
   assert.match(PAGE, /if \(entry\.item && entry\.item\.id\) api\.postMessage\(\{ type: 'openToolDiff', itemId: entry\.item\.id \}\);/);
-  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !entry\.previews;/);
+  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, AGENT\)\);/);
 });
 
 test('the panel opens that change in VS Code\'s diff, named as Claude Code\'s panel names it', async () => {

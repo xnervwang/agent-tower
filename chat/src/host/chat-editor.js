@@ -16,8 +16,9 @@
  * (onReleased) or when the banner's Retry is pressed. One the Agent Tower background process has while it is busy there,
  * in a window that runs its conversations itself (src/host/host-let-go.js), shows its history as that process has it
  * under a banner that says what it does there, its icon's dot saying so too as it did while the conversation ran here,
- * answers there a prompt it puts meanwhile (backgroundAnswer), and opens once that process lets it go
- * (watchBackground). A Codex
+ * answers there a prompt it puts meanwhile (backgroundAnswer), stops there the turn that runs, sends there a message
+ * typed meanwhile and moves a call of that turn to the background (backgroundAct), and opens once that process lets
+ * it go (watchBackground). A Codex
  * conversation that failed to open otherwise shows the row
  * Codex's own page shows then, over no history, with Retry (src/host/resume-failed.js). One whose failure deps.failAction
  * has something to do about gets a button for it under the text.
@@ -66,6 +67,10 @@ function heldText(where, engine) {
   if (where) return `Open in ${where}. This tab opens it here once it is closed there.`;
   return AGENTS[engine] ? `Open in another ${AGENTS[engine]} process.` : 'Open in another program.';
 }
+
+/* What the Agent Tower background process says a conversation does there while its turn runs: the history page's
+   message box, Stop and Run in background then reach that turn (backgroundAct). */
+const TURN_THERE = new Set(['working', 'waiting']);
 
 /* Where a conversation is open, from the message of an error that names it but carries no `where` of its own, as the
    engines' router words the error it raises before it asks the engine (src/engines/index.js session()). */
@@ -120,6 +125,14 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *   backgroundAnswer(sessionId, method, params)
  *                            optional: answers a prompt of that conversation in the background process (host-let-go.js
  *                            answer()), for the history page's permission and question cards
+ *   backgroundAct(sessionId, method, params), backgroundTakes(sessionId)
+ *                            optional: does in that conversation's turn in the background process what the history
+ *                            page's Stop, message box and Run in background ask for (host-let-go.js act()), and says
+ *                            whether that process takes them (takes()); the page's message box is in use while a turn
+ *                            runs or waits for an answer there (the banner's `live`)
+ *   backgroundLater(sessionId, text, extra)
+ *                            optional: keeps a message the history page sent that the background process did not take,
+ *                            as it let go of the conversation first, to be sent once the conversation opens here
  *   engineOf(sessionId)      optional: the conversation's engine id, for an error that does not name it
  *   log(line)                optional
  */
@@ -338,13 +351,16 @@ class ChatEditorProvider {
 
   /* Shows `id`, which the Agent Tower background process has while it is busy there (host-let-go.js): its history as
      that process has it, read again as its account changes, under a banner that says what it does there (the error's
-     words), a permission prompt or question in it answered in that process (backgroundAnswer), and opens it once that
-     process lets go of it. Where no history page can be made, the words alone. */
+     words), a permission prompt or question in it answered in that process (backgroundAnswer), its turn's Stop, a
+     message and Run in background done there while the turn runs (backgroundAct), and opens it once that process lets
+     go of it. Where no history page can be made, the words alone. */
   background(id, tab, r) {
     let engine = r.engine || '';
     try { if (!engine && this.deps.engineOf) engine = String(this.deps.engineOf(id) || ''); } catch (_) { engine = ''; }
     const text = String(r.error || '');
-    const banner = { text, retry: true, busy: false };
+    const acts = typeof this.deps.backgroundAct === 'function';
+    const liveIn = (state) => (acts && TURN_THERE.has(String(state || '')) ? { live: true } : {});
+    const banner = { text, retry: true, busy: false, ...liveIn(r.background) };
     this.heldIcon(id, tab, r.background);
     if (tab.view) {
       try {
@@ -354,8 +370,13 @@ class ChatEditorProvider {
     } else {
       const read = this.deps.backgroundHistory ? () => this.deps.backgroundHistory(id) : null;
       const answer = this.deps.backgroundAnswer ? (method, params) => this.deps.backgroundAnswer(id, method, params) : undefined;
+      const turn = acts ? {
+        act: (method, params) => this.deps.backgroundAct(id, method, params),
+        ...(this.deps.backgroundTakes ? { takes: () => this.deps.backgroundTakes(id) } : {}),
+        ...(this.deps.backgroundLater ? { later: (words, extra) => this.deps.backgroundLater(id, words, extra) } : {}),
+      } : {};
       let view = null;
-      try { view = this.deps.heldPage && read ? this.deps.heldPage(tab.panel, { sessionId: id, engine, banner, retry: () => this.retry(id, tab), read, answer }) || null : null; } catch (e) {
+      try { view = this.deps.heldPage && read ? this.deps.heldPage(tab.panel, { sessionId: id, engine, banner, retry: () => this.retry(id, tab), read, answer, ...turn }) || null : null; } catch (e) {
         this.log(`showing the history of ${id} from the background process failed: ${(e && e.stack) || e}`);
         view = null;
       }
@@ -371,7 +392,7 @@ class ChatEditorProvider {
         if (info && typeof info.state === 'string') this.heldIcon(id, tab, info.state);
         if (!tab.view) return;
         try {
-          if (info && info.words) tab.view.banner({ text: info.words, retry: true, busy: false });
+          if (info && info.words) tab.view.banner({ text: info.words, retry: true, busy: false, ...liveIn(info.state) });
           if (typeof tab.view.refresh === 'function') tab.view.refresh();
         } catch (_) { /* the next change tells it again */ }
       };

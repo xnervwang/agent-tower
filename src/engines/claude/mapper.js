@@ -838,6 +838,8 @@ const domainsOf = (v) => [v].flat().filter((d) => typeof d === 'string' && d.tri
  *   url              the address WebFetch asks to fetch, which a page shows and does not open
  *   query, allowedDomains, blockedDomains   what WebSearch asks to search for, and on which sites only or not
  *   host             the host SandboxNetworkAccess asks to connect to
+ *   description      what a Bash or PowerShell call says its command does (its input's description), which the panel
+ *                    shows under the command
  * `detail` is then that address, query or host rather than the call's whole input, and no input at all ({}) is no
  * detail. Any other call's request carries its input as it is in `input`, beside its JSON in `detail`, and a Read's
  * the file it reads in `path`.
@@ -857,6 +859,9 @@ function requestOf(req) {
   }
   if (tool === 'Bash' || tool === 'PowerShell') {
     const out = { kind: 'command', tool, summary: String(input.description || summary), command: String(input.command || ''), detail: req.decision_reason || undefined };
+    /* What the call says its command does, which Claude Code's panel shows under the command from the request itself,
+       also for a request that comes before the call's own row (or with none at all). */
+    if (typeof input.description === 'string' && input.description.trim()) out.description = input.description.trim();
     /* A command the model asks to run outside the sandbox, which Claude Code's panel asks about in words of its own,
        unless the session runs no command in the sandbox (no_sandbox). */
     if (input.dangerouslyDisableSandbox === true && req.no_sandbox !== true) Object.assign(out, { outsideSandbox: true, question: 'Run outside sandbox?' });

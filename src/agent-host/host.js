@@ -73,6 +73,7 @@
  *                                         says that its engine leaves its program running for the next host
  *   info { key }                          the conversation's info() rows for its information box, or null
  *   runInBackground { key, toolId }       moves a call running in the foreground to the background ('moved', 'notFound', ...)
+ *   commandOutput { key, toolId }         what a call running in the foreground has printed so far, or null
  *   contextUsage { key, estimate }        the context window's use by category, or null
  *   sideQuestion { key, question, history }  what the conversation's sideQuestion() resolves to; one asked at a time for
  *                                         each conversation, which cancelSideQuestion { key } withdraws
@@ -99,7 +100,8 @@
  *                                         'notOpen'. Background work of it that ended keeps it LET_GO_SETTLE_MS longer
  *                                         (from the end of the turn that ran then, if one did), for the turn its program
  *                                         may begin for that end, which is let go of as any turn is; one asked about
- *                                         meanwhile is 'later' as one whose work goes on ('background')
+ *                                         meanwhile is 'later' as one whose work goes on ('background'). A turn that ends
+ *                                         with messages held behind it keeps it as long, for the turn that takes them
  *   peek { id }                           { key, events, state } of a conversation open here, its events as attach
  *                                         gives them whole, for the window that waits for it to be let go, which
  *                                         answers its prompts with `key` (respondPermission, respondQuestion); null
@@ -189,7 +191,9 @@ const LET_GO = 'a window that runs its conversations itself opens it';
    program may begin a turn of its own for that end, as Claude Code tells the model that a background command or a
    subagent ended, or that a timer fired, in a turn it begins a few milliseconds later (src/engines/claude/mapper.js
    noteEnd), and letting go before that turn began would stop the program with nothing running, cutting it off. Work
-   that ended while a turn ran counts from that turn's end, since the program begins its turn for it then. */
+   that ended while a turn ran counts from that turn's end, since the program begins its turn for it then. A turn that
+   ends with messages held behind it (heldIds()) keeps it as long, for the turn its program begins with them: let go
+   first, those messages would not be sent. */
 const LET_GO_SETTLE_MS = 5000;
 
 /* The backend calls a window may make through `call`. */
@@ -558,6 +562,15 @@ function createHost(deps) {
     const still = new Set(pendingItems(ev).map((x) => JSON.stringify(x)));
     return rec.pending.some((x) => !still.has(JSON.stringify(x)));
   }
+  /* The messages `rec`'s conversation holds behind its turn, from its events: a userMessage with `held` and its
+     messageId adds one, the same messageId without `held` (taken up) or a userMessageWithdrawn takes it away; and the
+     items of Codex's own queue (`queue` events with `items`). */
+  function noteHeld(rec, ev) {
+    const id = typeof ev.messageId === 'string' ? ev.messageId : '';
+    if (ev.type === 'userMessage' && id) { if (ev.held === true) rec.held.add(id); else rec.held.delete(id); } else if (ev.type === 'userMessageWithdrawn' && id) rec.held.delete(id);
+    else if (ev.type === 'queue' && Array.isArray(ev.items)) rec.queuedItems = ev.items.length;
+  }
+  const heldIds = (rec) => rec.held.size + (rec.queuedItems || 0);
   /* Keeps ended event `ev` under `k` as the newest, dropping the oldest ended ones past MAX_ENDED_WORK. */
   function keepEnded(rec, k, ev) {
     rec.work.delete(k);
@@ -588,10 +601,13 @@ function createHost(deps) {
     rec.lastActiveAt = now();
     const ended = endsWork(rec, ev);
     track(rec, ev);
+    noteHeld(rec, ev);
     /* Work that ended: the program may begin a turn of its own for it (LET_GO_SETTLE_MS), at once, or once the turn
        that runs now has ended. */
     if (ended) { rec.workEndedAt = now(); rec.workEndedInTurn = !turnOver(rec.conv); }
     if (ev.type === 'turnEnd' && rec.workEndedInTurn) { rec.workEndedInTurn = false; rec.workEndedAt = now(); }
+    /* A turn that ended with messages held behind it: its program begins the turn that takes them at once. */
+    if (ev.type === 'turnEnd' && heldIds(rec) > 0) rec.workEndedAt = now();
     const snap = freshSnap(rec);
     const params = { key: rec.key, epoch: rec.epoch, seq, ev };
     if (snap) params.snap = snap;
@@ -624,6 +640,7 @@ function createHost(deps) {
     }
     const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(), work: new Map(), over: new Set(),
       pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {}, owner: createTurnOwner(), receipts: new Set(), handed: [], handedSeq: 0,
+      held: new Set(), queuedItems: 0,
       /* The quiet check of its turns, when the latest that ended was quiet (0 when it said something), and its last reply
          that said something, for noteState. */
       quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0 };
@@ -634,6 +651,8 @@ function createHost(deps) {
     /* What the history says still runs counts as background work until an event says otherwise. */
     for (const ev of base) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) track(rec, ev);
     if (saved) for (const x of saved.events) if (x.ev && (x.ev.type === 'background' || x.ev.type === 'subagent' || x.ev.type === 'pending')) track(rec, x.ev);
+    for (const ev of base) if (ev && typeof ev === 'object') noteHeld(rec, ev);
+    if (saved) for (const x of saved.events) if (x.ev && typeof x.ev === 'object') noteHeld(rec, x.ev);
     records.set(key, rec);
     /* Taken, listened to and played in one go, so that no event comes in between. */
     const gap = took();
@@ -1029,6 +1048,10 @@ function createHost(deps) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.runInBackground === 'function' ? rec.conv.runInBackground(String(p.toolId || '')) : 'notFound';
     },
+    async commandOutput(p) {
+      const rec = recordOrThrow(p && p.key);
+      return typeof rec.conv.commandOutput === 'function' ? rec.conv.commandOutput(String(p.toolId || '')) : null;
+    },
     async contextUsage(p) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.contextUsage === 'function' ? rec.conv.contextUsage({ estimate: p.estimate === true }) : null;
@@ -1206,7 +1229,7 @@ function createHost(deps) {
     windowResult(p, c) { return actions.answer(c, p || {}); },
     module(p, c) { return parts().call(p || {}, c); },
   };
-  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'stopBackground',
+  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'commandOutput', 'stopBackground',
     'takeBack', 'sendNow']);
 
   function answer(c, id, method, params) {

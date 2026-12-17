@@ -147,13 +147,16 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #ctxPill .ctx-drop:hover:not
 }
 
 /* A row wider than the narrow box that does not fit on its line as it is (#tools data-fit="1", composer-fit.js), squeezed
-   as the panel squeezes its footer at fit stage 1: no gaps between its parts, which keep their widths but for the pill;
+   as the panel squeezes its footer at fit stage 1: no gaps between its parts, nor between the mode and the send button,
+   which the panel's footer holds as two of its parts, the send button keeping its 2px margin; the parts keep their
+   widths but for the pill;
    the pill against its neighbours and 6px in at each end, without its mark and its last word ("3 lines" for "3 lines selected"), its words taking
    6em and growing to their own width, and cut short down to its 52px; its × 18px wide 5px past its end, which, where
    the pill is cut short, goes onto a line of its own out of sight until the pointer or the focus is on the pill and
    then shows over the words' end on their fill. While the prompt cache is warm, its watch loses its mark
    (data-squeeze~="clock"), then its minutes too ("countdown"), where the row needs that room. */
-body:not([data-agent="Codex"]) #tools[data-fit="1"] {
+body:not([data-agent="Codex"]) #tools[data-fit="1"],
+body:not([data-agent="Codex"]) #tools[data-fit="1"] .send-group {
   column-gap: 0;
 }
 body:not([data-agent="Codex"]) #tools[data-fit="1"] > :not(#ctxPill, .spacer) {
@@ -201,4 +204,18 @@ body:not([data-agent="Codex"]) #tools[data-fit="1"] #ctxPill:is(:hover, :focus-w
 body:not([data-agent="Codex"]) #tools[data-fit="1"][data-squeeze~="clock"] .cl-cache[data-cache-window="warm"] > .codicon,
 body:not([data-agent="Codex"]) #tools[data-fit="1"][data-squeeze~="countdown"] .cl-cache[data-cache-window="warm"] {
   display: none;
+}
+
+/* On the narrow box's lines (chat.css, @container composer), the pill stands 6px further from the model's name than the
+   row's gap, as the panel's chip does at its footer's fit stage 2, where it shares a line with the model's name. */
+@container composer (max-width: 400px) or style(--fit-lines: 1) {
+  body:not([data-agent="Codex"]) #ctxPill {
+    margin-left: 6px;
+  }
+}
+
+/* The Focus view button at 0.6 of its opacity while Focus view is off, and whole while it is on, as Claude Code Plus
+   draws its own beside the panel's buttons. */
+body:not([data-agent="Codex"]) #focusBtn:not([aria-pressed="true"]) {
+  opacity: 0.6;
 }

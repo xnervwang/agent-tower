@@ -1,0 +1,24 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The edge round an edit's or a write's change on its call row on a Claude Code or OpenCode page, drawn by the change's
+   box itself, as the Claude Code panel's new look draws it on its diff box. After chat.css, which draws a call's box
+   edge on the row's body, and claude-line-cut.css, which draws the box's focus ring. A Codex page keeps chat.css's.
+
+   While the change's box is all the body shows, the body draws no edge and the box draws a 1px one, in the style, the
+   colour and the corners the rules for the body give it (chat.css, claude-line-cut.css under the pointer in a high
+   contrast theme, claude-edit-failure.css for a failed call), so that the focus ring 2px inside the box runs right
+   inside that edge and round its corners, as on the panel. Room for the lines does not change: the box is as wide as
+   the body and its lines take what is inside the edge, as before. Where the body shows more than the change (a failed
+   call's words above it), the edge stays the body's, round both. */
+body:not([data-agent="Codex"]) .tool > .tool-body:has(> .tool-diff.cc-row:not([hidden])):not(:has(> :not(.tool-diff):not([hidden]))) {
+  border-width: 0;
+}
+body:not([data-agent="Codex"]) .tool > .tool-body:has(> .tool-diff.cc-row:not([hidden])):not(:has(> :not(.tool-diff):not([hidden]))) > .tool-diff.cc-row {
+  border-width: 1px;
+  border-style: inherit;
+  border-color: inherit;
+  border-radius: inherit;
+  overflow: hidden;
+}

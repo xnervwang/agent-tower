@@ -121,8 +121,9 @@ test('Tab goes round inside it; Escape, Close or the dim closes it and the focus
 
 test("the page opens it from a waiting call's row once the card is folded, in place of the editor's diff", () => {
   assert.match(PAGE, /entry\.previews = !!DPV && NEW_LOOK && item\.state === 'running' && !!item\.permissionItem && !!HR && HR\.freed\(item, card\)\n\s*&& !!item\.change && \(item\.change\.kind === 'edit' \|\| item\.change\.kind === 'write'\);/);
-  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !entry\.previews;/);
-  assert.match(PAGE, /if \(entry\.previews\) \{ previewChange\(entry\); return; \}/);
+  /* Shown there through the folded card's own rule (claude-row-waits.js opensDiff), which a row that previews is one of. */
+  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, AGENT\)\);/);
+  assert.match(PAGE, /if \(entry\.previews && !\(WO && entry\.diffAct\.classList\.contains\(WO\.OPENS_TEXT\)\)\) \{ previewChange\(entry\); return; \}/);
   assert.match(PAGE, /drawChange\(rows, change, false, MARKS \? MARKS\.signOf : null, null\);/);
   assert.match(PAGE, /const DPV = AGENT === 'Claude Code' && window\.ClaudeDiffPreview \? window\.ClaudeDiffPreview : null;/);
   /* The box's own opening goes through the row's Open diff (claude-diff-fold.js). */

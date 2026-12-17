@@ -26,6 +26,8 @@
  *                  context only while it is on, a click turning it off and /ide (in Codex's words) on again, with its
  *                  two-line hover; on a narrow page the approval mode only its icon, and on a
  *                  narrower one the model and IDE context only theirs too (codex-chrome.css), as Codex's composer;
+ *                  where the row has no room for every part whole, IDE context, Plan and the approval mode show
+ *                  their words whole where they fit, the mode's first, else their icons alone (wordsOff);
  *                  the model named as "5.5 Medium" and Codex's hover ("Select model" or "Select effort",
  *                  Ctrl+Shift+M), Ctrl+Shift+M for the model popup, which is the page's own as every agent's page
  *                  draws it, with Codex's parts in it: in its list Default, the recommended set of Codex's default
@@ -579,6 +581,28 @@
   }
   /* The button's word: the mode's name, and Custom for config.toml's, as Codex's button names them. */
   const approvalWord = (name) => String(name || '').replace(/\s*\(config\.toml\)\s*$/, '').trim();
+  /*
+   * The words Codex's own buttons in the row under the message box give up where the row has no room for every part of
+   * it whole. The approval mode keeps its words where they fit with the others' given up, then Plan where its words
+   * fit beside those kept, then IDE context in the room left: Codex's composer footer keeps the words of its
+   * permissions and of its Plan down to a fixed width, and shows IDE context's by the room it has after them, the mode
+   * first as the other pages' mode keeps its words longest. A button whose words do not fit shows its icon alone,
+   * never its words cut short. `fits(off)` lays the row out with the words `off` given up and says whether every part
+   * of it fits on its line whole; `shown(word)` whether that button shows its words now (WORDS_GIVE_WAY's names).
+   * Returns the words given up: none where the row fits as it is, and all that show where none of them fits, the
+   * model's name then cut short as on the other pages.
+   */
+  const WORDS_GIVE_WAY = Object.freeze(['ide', 'plan', 'mode']);
+  function wordsOff(fits, shown = () => true) {
+    if (fits([])) return [];
+    const off = WORDS_GIVE_WAY.filter((w) => shown(w));
+    for (const w of [...WORDS_GIVE_WAY].reverse()) {
+      if (!off.includes(w)) continue;
+      const kept = off.filter((x) => x !== w);
+      if (fits(kept.slice())) off.splice(off.indexOf(w), 1);
+    }
+    return off;
+  }
   /*
    * The channel select while the conversation moves to another channel (the host's `moving` on its options): it names
    * the channel it goes to Moving… and takes no pick until the move has ended, when the next options paint it again.
@@ -2195,6 +2219,83 @@
       paintRecent();
       if (turnExtras.size) paintReviewMarks();
     }
+    /* Codex's own buttons' words in a row wider than the narrow box, whole or not at all (wordsOff): worked out again
+       from none whenever the row's width or its parts change, and marked on #tools (data-cx-icons), which
+       codex-chrome.css draws. In the narrow box the row is laid out by the rules every page shares (composer-fit.js)
+       and these show their icons alone by their width (codex-chrome.css), so nothing is marked there. Only where the
+       page lays itself out. */
+    const row = $('tools');
+    if (row && typeof getComputedStyle === 'function' && typeof row.getBoundingClientRect === 'function') {
+      const shownEl = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+      const px = (v) => parseFloat(v) || 0;
+      const wordsOf = {
+        ide: () => ideBtn && ideBtn.querySelector(':scope > span:not(.codicon)'),
+        plan: () => planBtn && planBtn.querySelector(':scope > span:not(.codicon)'),
+        mode: () => row.querySelector('.cx-mode .cx-mode-words'),
+      };
+      const mark = (off) => {
+        const v = off.join(' ');
+        if (v) { if (row.dataset.cxIcons !== v) row.dataset.cxIcons = v; } else if (row.dataset.cxIcons !== undefined) delete row.dataset.cxIcons;
+      };
+      /* The pixels of `e`'s words cut short at most, in it or in anything inside it, as composer-fit.js counts them:
+         none of what is placed out of the flow or set inline, nor what is held to its own width in pixels (max-width),
+         which is cut as it is meant to be. */
+      const cutBy = (e) => {
+        let most = 0;
+        const held = (x) => {
+          for (let y = x; y; y = y === e ? null : y.parentElement) {
+            const c = getComputedStyle(y);
+            if (y !== x && (c.position === 'absolute' || c.position === 'fixed')) return true;
+            if (/px$/.test(c.maxWidth) && y.clientWidth >= parseFloat(c.maxWidth) - 1) return true;
+          }
+          return false;
+        };
+        for (const x of [e, ...e.querySelectorAll('*')]) {
+          if (!(x instanceof HTMLElement)) continue;
+          const c = getComputedStyle(x);
+          if (c.position === 'absolute' || c.position === 'fixed' || c.display === 'inline' || c.display === 'none') continue;
+          const d = x.scrollWidth - x.clientWidth;
+          if (d > 1 && !held(x)) most = Math.max(most, d);
+        }
+        return most;
+      };
+      /* Every shown part whole and the last ending inside the row's padding, allowing for the 64ths of a device pixel
+         the page is laid out in (composer-fit.js lineFits). */
+      const GRAIN = 2 / 64;
+      const rowFits = () => {
+        const s = getComputedStyle(row);
+        const edge = row.getBoundingClientRect().right - px(s.borderRightWidth) - px(s.paddingRight);
+        let end = -Infinity;
+        for (const e of row.children) {
+          if (!shownEl(e) || e.classList.contains('spacer')) continue;
+          const c = getComputedStyle(e);
+          if (c.position === 'absolute' || c.position === 'fixed') continue;
+          if (cutBy(e) > 0) return false;
+          end = Math.max(end, e.getBoundingClientRect().right + px(c.marginRight));
+        }
+        return end <= edge + GRAIN / (window.devicePixelRatio || 1);
+      };
+      let queued = false;
+      const fitWords = () => {
+        queued = false;
+        mark([]);
+        if (getComputedStyle(row, '::before').content !== 'none') return;
+        mark(wordsOff((off) => { mark(off); return rowFits(); }, (w) => shownEl(wordsOf[w]())));
+      };
+      const later = () => {
+        if (queued) return;
+        queued = true;
+        (window.requestAnimationFrame || ((f) => setTimeout(f, 16)))(fitWords);
+      };
+      let width = -1;
+      if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (row.clientWidth !== width) { width = row.clientWidth; later(); } }).observe(row);
+      /* Its parts shown or hidden, their words and classes; not data-cx-icons, which this sets. */
+      if (typeof MutationObserver === 'function') {
+        new MutationObserver(later).observe(row, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+      }
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(later, () => {});
+      later();
+    }
     /* Where Codex's models are, for the pill (modelPillState): 'loading' until the host tells the page the list
        ('models') and again from a retry until it tells it again, 'failed' while it could not list them, after the
        asks Codex's composer makes first (modelRetries). */
@@ -2807,7 +2908,7 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, agentsShown, approvalRows, approvalWord, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, agentsShown, approvalRows, approvalWord, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     FOCUS_KEYS, keyboardFocus, create };

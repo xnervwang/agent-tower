@@ -87,6 +87,7 @@ function page(width = 265) {
     return e;
   };
   doc.createElement = (tag) => new El(tag);
+  doc.createElementNS = (ns, tag) => new El(tag);
   doc.createTextNode = (v) => new Text(v);
   doc.body = new El('body');
   const win = { document: doc, innerWidth: 346, innerHeight: 900, navigator: { userAgent: 'Linux' },
@@ -291,7 +292,7 @@ test('the focus ring\'s colour is the panel\'s in each theme', () => {
 test('the page gives the box what the row\'s Open diff does while the row shows it, after that button is set', () => {
   const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
   assert.match(src, /if \(DF\) DF\.opens\(entry\.diffBox, \(\) => \(!entry\.diffAct\.hidden \? \{ label: entry\.diffAct\.getAttribute\('aria-label'\), run: \(\) => entry\.diffAct\.click\(\) \} : null\)\);/);
-  assert.match(src, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !entry\.previews;\n\s*if \(entry\.diffAct && WO\) WO\.paint\(entry\.diffAct, item, \{ agent: AGENT, wf: WF \}\);\n\s*if \(DF\) DF\.recheck\(entry\.diffBox\);/,
+  assert.match(src, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, AGENT\)\);\n\s*if \(entry\.diffAct && WO\) WO\.paint\(entry\.diffAct, item, \{ agent: AGENT, wf: WF \}\);\n\s*if \(DF\) DF\.recheck\(entry\.diffBox\);/,
     'checked again once the button is shown or hidden and named');
   assert.match(src, /entry\.diffAct\.setAttribute\('aria-label', 'Open diff'\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*entry\.diffAct\.tabIndex = -1;/, 'the row\'s own Open diff out of the tab order, the box in its place');
 });

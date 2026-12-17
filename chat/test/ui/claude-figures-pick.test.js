@@ -93,7 +93,7 @@ test('rows written before the pick resolves, as a reopened conversation replays 
   const after = vm.reduce(before, OPUS, 7000);
   assert.deepEqual(rows(after), [['Read', 'ctx 2% · opus-5-5 medium'], ['reply', '4s · ctx 2% · cost $0.054 · opus-5-5 medium'],
     ['Read', 'ctx 2% · cost $0.054 · sonnet-4-6[1m] medium'], ['reply', '4s · ctx 2% · cost $0.108 · sonnet-4-6[1m] medium']], "another model's rows keep the mark");
-  assert.equal(after.items.find((it) => it.kind === 'reasoning').rowModel, 'opus-5-5 medium');
+  assert.equal(after.items.find((it) => it.kind === 'reasoning').rowModel, 'ctx 2% · opus-5-5 medium', "the thinking row's figures, as its call's");
   assert.equal(after.items.filter((it) => it.kind === 'figures')[0].model, 'claude-opus-5-5');
   assert.equal(vm.reduce(after, OPUS, 8000), after, 'the same resolution again changes nothing');
   const codex = vm.reduceAll([{ type: 'ui.agent', engine: 'codex' }, { type: 'turnStart', turnId: 'c1', at: 1, modelId: 'openai/claude-opus-5-5[1m]' }], vm.initialState(), 2);
