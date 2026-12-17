@@ -69,9 +69,7 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-whole pre {
   overflow: visible;
 }
 body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  display: inline-block;
   margin: -1px 0 -4px -4px;
   padding: 3px 5px 3px 7px;
   border: 1px solid transparent;
@@ -87,12 +85,9 @@ body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list {
 body:not([data-agent="Codex"]) .tool-out .out-foot > .out-more:not([hidden]) + button.out-less-list {
   margin-left: -6px;
 }
-body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list::after {
-  content: "\eab7" / "";
-  margin-right: 0;
-  font-family: codicon;
-  font-size: 12px;
-  line-height: 1;
+/* Under a shell call's box the foot's buttons are 10px apart (below), so Show less after the count starts 8px back. */
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow) > .out-more:not([hidden]) + button.out-less-list {
+  margin-left: -8px;
 }
 /* Open in editor wrapped onto a row of its own under them starts a row and a half of the words and 8px under theirs,
    as the panel's does: the gap between the rows less the 3px it stands under the count. */
