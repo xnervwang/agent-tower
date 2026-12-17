@@ -11,7 +11,7 @@
  *                 answer's right end, the answer 26px in from that end for it; the arrow in the answer's own colour,
  *                 both resolved, and a click on it opens the menu of places
  *   no choice     a grant with no place to choose (a switch to plan mode for this session) has no arrow, no room kept
- *                 for one (its right padding that of the first answer), and its place is not a menu's anchor; in a
+ *                 for one (the answer 4px in from its right end, as the panel's), and its place is not a menu's anchor; in a
  *                 picture of the answer, its last 25px hold the arrow's ink on the first card and only the answer's
  *                 ground on the second
  * Every length within half a pixel. The theme, the place the grant is kept in, the channel setting and the tab are put
@@ -158,8 +158,8 @@ async function run(t) {
       if (!check(!!x, `${at}: the card is open`)) continue;
       check(!x.strip && x.kids.length === 1 && x.kids[0] === 'perm-words', `${at}: the second answer is its words alone, with no arrow`, x.kids);
       check(!!x.place && !x.place.turns && !x.place.anchored, `${at}: its place is not one the user can change, nor a menu's anchor`, x.place);
-      check(near(x.answer.padRight, x.firstPadRight) && !near(x.answer.padRight, 26),
-        `${at}: no room kept for an arrow: its right padding is the first answer's (${x.firstPadRight}px), not 26px`, { second: x.answer.padRight, first: x.firstPadRight });
+      check(near(x.answer.padRight, 4) && near(x.firstPadRight, 8),
+        `${at}: no room kept for an arrow: the answer 4 pixels in from its right end, as the panel's second answer is without one (the first answer 8)`, { second: x.answer.padRight, first: x.firstPadRight });
       check(typeof x.wordsRight === 'number' && x.wordsRight < x.answer.right - STRIP, `${at}: its words end before the answer's last ${STRIP} pixels`, { words: x.wordsRight, right: x.answer.right });
       const ink = await endInk(x, x.answer.rgb);
       check(ink.peak < 0.15 && ink.bbox === null, `${at}: a picture of the answer's last ${STRIP} pixels holds only its ground, no arrow drawn there`, ink);

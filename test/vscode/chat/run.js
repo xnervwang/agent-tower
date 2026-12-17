@@ -4583,8 +4583,8 @@ async function main() {
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
     /* The second answer of a Claude Code request card ends in its arrow only when the grant may be kept in more than
-       one place, the arrow opening the menu of places; a grant with no place to choose is its words alone, with no
-       room kept for an arrow, in a dark and a light theme, on the stand-in claude program
+       one place, the arrow opening the menu of places; a grant with no place to choose is its words alone, 4px in from
+       its right end with no room kept for an arrow, in a dark and a light theme, on the stand-in claude program
        (lib/claude-answer-arrow-places.js). */
     if (!real && step('claude-answer-arrow-places')) await require('./lib/claude-answer-arrow-places').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
