@@ -5856,6 +5856,16 @@ body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-desc {
 }
 body:not([data-agent="Codex"]) #menu .menu-item.slash.panel .menu-trail {
   font-size: calc(1em * 12 / 13);
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* What an action shows at its right is cut with an ellipsis when the row is too narrow for it (a long model name of an
+   OpenCode conversation in a narrow side bar), and the list never scrolls sideways, as on Claude Code's panel. */
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] {
+  overflow-x: hidden;
 }
 /* On a Codex page at the same sizes, the command menu being one all the pages share: a section's name at 12/13 of the
    rows' text in a medium weight (heavier in a high contrast theme), the words beside a row's name at .85 of it. */
