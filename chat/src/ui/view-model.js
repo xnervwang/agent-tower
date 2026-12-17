@@ -1101,6 +1101,12 @@ function hookWentOn(s, at) {
 const PHASES = new Set(['commentary', 'partial_answer', 'final_answer']);
 const phaseOf = (ev) => (PHASES.has(ev.phase) ? ev.phase : '');
 
+/* Whether the user answered Deny on the permission request the call asked (an OpenCode call's card). */
+function deniedOnCard(s, callId) {
+  const asked = lastItem(s, (it) => it.kind === 'permission' && it.toolItem === callId);
+  return !!asked && asked.decision === 'deny';
+}
+
 /* Clears `permissionItem` on the call that asked, if it still names this request. */
 function unwait(s, permissionId) {
   const req = s.items[indexOf(permissionId)];
@@ -2367,6 +2373,9 @@ function reduce(s, ev, now) {
         const found = s.items[indexOf(itemId)];
         if (s.engine === 'codex' && found && found.todos && typeof ev.content === 'string' && ev.content.trim()) patch.explanation = clip(ev.content.trim(), 4000);
         if (s.engine === 'claude' && !ev.isError) s = taskCreated(s, found, ev.content);
+        /* An OpenCode call the user denied on its card ends failed, in OpenCode's own words; it is marked declined, as
+           Claude Code says of a call the user declined, so that its row says Declined rather than Failed. */
+        if (s.engine === 'opencode' && patch.state === 'error' && !patch.outcome && deniedOnCard(s, itemId)) patch.outcome = 'declined';
         s = replace(s, itemId, patch);
         const asked = s.items[indexOf(itemId)].questionItem;
         if (asked) s = replace(s, asked, { doneAt: at });
@@ -2578,7 +2587,12 @@ function reduce(s, ev, now) {
       const choice = typeof ev.choice === 'string' && ev.choice ? { choice: ev.choice } : {};
       /* A plan the user kept planning on that brought the conversation back to plan mode (Claude Code). */
       const back = ev.backToPlan === true ? { backToPlan: true } : {};
-      return settle({ ...replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice, ...back }), pending });
+      let next = replace(unwait(s, itemId), itemId, { decision: ev.decision, ...choice, ...back });
+      /* An OpenCode call whose failure came before the user's Deny was settled is marked declined then. */
+      const asked = next.items[indexOf(itemId)];
+      const call = s.engine === 'opencode' && ev.decision === 'deny' && asked && asked.toolItem ? next.items[indexOf(asked.toolItem)] : null;
+      if (call && call.kind === 'tool' && call.state === 'error' && !call.outcome) next = replace(next, call.id, { outcome: 'declined' });
+      return settle({ ...next, pending });
     }
 
     case 'other':
