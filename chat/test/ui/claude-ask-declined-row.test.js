@@ -73,13 +73,14 @@ test('no rule of it reaches a Codex page', () => {
   }
 });
 
-test('in a high contrast theme the header shown among several is underlined 3px in its own ink, with no line of 1px over it', () => {
+test('in a high contrast theme the header shown among several keeps its 2px underline in its own ink, a 1px line inside it over that', () => {
   const sel = 'body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active {';
   const at = LOOK.indexOf(sel);
   assert.ok(at >= 0);
   const body = LOOK.slice(at + sel.length, LOOK.indexOf('}', at));
-  assert.match(body, /border-bottom: 3px solid currentColor;/);
-  assert.doesNotMatch(body, /box-shadow/);
+  assert.match(body, /border-bottom-color: currentColor;/);
+  assert.match(body, /box-shadow: inset 0 -1px currentColor;/);
+  assert.doesNotMatch(body, /border-bottom: 3px/);
 });
 
 test('the question card\'s headers are at 0.9 of the chat\'s text where their row is under 283px wide', () => {
