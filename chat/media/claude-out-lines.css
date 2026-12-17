@@ -37,11 +37,13 @@ body:not([data-agent="Codex"]) .tool-out.out-lined .out-rows {
   overflow: hidden;
 }
 /* A box that is a stop of the Tab key (claude-out-lines.js stops) draws no ring of its own: focused from the keyboard,
-   its row is ringed 2px inside the row's edge in the focus outline, as the panel rings the row of an output's box. */
+   its row is ringed 2px inside the row's edge in the focus outline, its lower corners round inside the card's, as the
+   panel rings the row of an output's box. */
 body:not([data-agent="Codex"]) .tool-out.out-lined .out-wrap > pre[data-out-stop]:focus-visible {
   outline: none;
 }
 body:not([data-agent="Codex"]) .tool-out.out-lined.out-ringed {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -2px;
+  border-radius: 0 0 7px 7px;
 }

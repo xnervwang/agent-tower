@@ -369,7 +369,7 @@ test('a kept line is cut short with an ellipsis and clipped, a wrapping one wrap
     'a pressed listing\'s line longer than its share cut to it');
   assert.deepEqual(of(rules, `${P} .out-wrap > pre[data-out-stop]:focus-visible`), { outline: 'none' }, 'the box draws no ring of its own');
   assert.deepEqual(of(rules, 'body:not([data-agent="Codex"]) .tool-out.out-lined.out-ringed'),
-    { outline: 'var(--at-focus-outline, 1px solid var(--vscode-focusBorder))', 'outline-offset': '-2px' }, 'its row ringed 2px inside its edge');
+    { outline: 'var(--at-focus-outline, 1px solid var(--vscode-focusBorder))', 'outline-offset': '-2px', 'border-radius': '0 0 7px 7px' }, 'its row ringed 2px inside its edge');
 });
 
 /* ---------- the page ---------- */

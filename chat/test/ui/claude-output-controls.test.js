@@ -107,7 +107,10 @@ test('a listing\'s whole box is as tall as its lines; Show less only changes its
     ['-1px 0 -4px -4px', '3px 5px 3px 7px', '1px solid transparent', '1.5', 'var(--at-ink-quiet)', 'nowrap'], 'a listing\'s drawn as its count is');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out .out-foot > .out-more:not([hidden]) + button.out-less-list')['margin-left'], '-6px',
     '2px after the count\'s edge, as the panel spaces them');
-  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list::after').content, '"\\eab7" / ""', 'its arrow up, not read out');
+  const arrow = of(FOLD, 'body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list::after');
+  assert.deepEqual([arrow.content, arrow['margin-right']], ['"\\eab7" / ""', '0'], 'its arrow up, not read out, as wide as the count\'s');
+  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out.out-lined.out-whole .out-foot')['row-gap'], '5px',
+    'Open in editor wrapped under them a row and a half and 8px under their words');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list:hover').color, 'var(--vscode-foreground)');
   assert.equal(of(TAILCSS, 'body[data-agent="Claude Code"] .tool-out .out-less:hover').color, 'var(--vscode-foreground)');
   assert.equal(read('claude-out-fold.css').includes('button.out-less[data-out-whole]::before'), false, 'no words drawn by the sheet');

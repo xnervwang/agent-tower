@@ -89,9 +89,15 @@ body:not([data-agent="Codex"]) .tool-out .out-foot > .out-more:not([hidden]) + b
 }
 body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list::after {
   content: "\eab7" / "";
+  margin-right: 0;
   font-family: codicon;
   font-size: 12px;
   line-height: 1;
+}
+/* Open in editor wrapped onto a row of its own under them starts a row and a half of the words and 8px under theirs,
+   as the panel's does: the gap between the rows less the 3px it stands under the count. */
+body:not([data-agent="Codex"]) .tool-out.out-lined.out-whole .out-foot {
+  row-gap: 5px;
 }
 body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list:hover {
   color: var(--vscode-foreground);
