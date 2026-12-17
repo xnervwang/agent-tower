@@ -23,7 +23,8 @@
  *                 from those widths only, never from a frame that has not followed its group yet or a width the page
  *                 passes through. Returns the page's width at the end, the share that left it so and the widths it was
  *                 laid out to.
- *   laidOut       Page `f`'s width once a change of the layout a step makes itself is done, read the same way.
+ *   laidOut       Page `f`'s width once a change of the layout a step makes itself is done, read the same way; with
+ *                 `high`, once its height is done too, the frame as much shorter than its group as it was before.
  * Both then wait for the page to draw two frames at that width, for what it lays out from the width itself.
  *
  * `f` is the page's frame, or a function that finds it again, for a step whose page can be built again meanwhile.
@@ -103,6 +104,31 @@ function groupWidthAt(box) {
   return g ? g.getBoundingClientRect().width : 0;
 }
 
+/* In the window: the width and height of the editor group whose box holds the middle of `box`, or null. */
+function groupBoxAt(box) {
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const g = [...document.querySelectorAll('#workbench\\.parts\\.editor .editor-group-container')].find((e) => {
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  });
+  return g ? { width: g.getBoundingClientRect().width, height: g.getBoundingClientRect().height } : null;
+}
+
+/* Page `f`'s webview frame, the editor group under it and the page, in both directions, read once. */
+async function sizesOf({ page }, f) {
+  const fr = await frameNow(f).catch(() => null);
+  if (!fr) return null;
+  const el = await frameElementOf(fr).catch(() => null);
+  const box = el ? await el.boundingBox().catch(() => null) : null;
+  if (!box || box.width <= 0 || box.height <= 0) return null;
+  const group = await page.evaluate(groupBoxAt, box).catch(() => null);
+  const own = await fr.evaluate(() => [innerWidth, innerHeight]).catch(() => null);
+  return group && own ? { frame: [box.width, box.height], group: [group.width, group.height], page: own } : null;
+}
+/* The page as large as its frame both ways, and the frame `inset` ([width, height]) smaller than its group. */
+const sizesDone = (r, inset) => !!r && [0, 1].every((i) => Math.abs(r.page[i] - r.frame[i]) < PAGE_SLACK && (!inset || Math.abs(r.group[i] - inset[i] - r.frame[i]) <= FRAME_SLACK));
+
 /* Page `f`'s webview frame, the editor group under it and the page's own width, read once. */
 async function widthsOf({ page }, f) {
   const fr = await frameNow(f).catch(() => null);
@@ -172,7 +198,16 @@ async function widthTo(t, f, px, { most = 0.9, least = 0.15, tries = 5, start = 
 }
 
 /* t: { page, call, until }; `act` the step's change of the layout. Page `f`'s width once it is done, or 0. */
-async function laidOut(t, f, act, ms = 10000) {
+async function laidOut(t, f, act, ms = 10000, { high = false } = {}) {
+  if (high) {
+    const was = await t.until(async () => { const r = await sizesOf(t, f); return sizesDone(r, null) ? r : null; }, ms, 100);
+    if (!was) return 0;
+    const inset = [was.group[0] - was.frame[0], was.group[1] - was.frame[1]];
+    await act();
+    const x = await t.until(async () => { const r = await sizesOf(t, f); return sizesDone(r, inset) ? r : null; }, ms, 100);
+    if (x) await painted(f);
+    return x ? x.page[0] : 0;
+  }
   const inset = await frameInset(t, f);
   await act();
   const w = inset === null ? 0 : await settledWidth(t, f, inset, ms);

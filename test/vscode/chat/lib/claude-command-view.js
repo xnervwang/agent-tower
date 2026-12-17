@@ -27,7 +27,7 @@ const { movedBlocks } = require('./claude-view-themes');
 const { viewFrom } = require('./claude-command-end');
 const SP = require('./screen-px');
 const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
-const { widthTo } = require('./editor-room');
+const { laidOut, widthTo } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
@@ -117,8 +117,9 @@ async function run(t) {
     await shot('claude-command-view-01-dark', { features: ['claude-command-view'], part: EDITOR,
       expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern with the card "Allow this bash command?" over the message box. Its command box starts "$ echo" and goes on with a long run of the letters abcdefghij over about ten lines, each after a small ↳, cut off at the box's foot, with a thin scrollbar at the box's far right near the top of its track. Joined under the box, a row with a ↳, "More" and an arrow pointing down at its left, "End of command" in grey at its right, and under both the end of the command after "…", ending "> ${CAP.tallFile}". Under the row "Write a long run of letters", then the answers 1 to 4, all inside the card; the message box under the card, its bottom about 16 pixels over the tab's foot. No line of the command shows under the row, and the card does not run under the message box.` });
 
-    /* A lower page: the view less by what the page is less, the box held to its 40%. */
-    await layout(share, LOWER);
+    /* Each height read once the layout under the page is done both ways (lib/editor-room.js).
+       A lower page: the view less by what the page is less, the box held to its 40%. */
+    await laidOut(t, f, () => layout(share, LOWER), 10000, { high: true });
     const isLower = (y) => isTall(y) && y.page < x.page - 20;
     const lower = await until(async () => (isLower(await f.evaluate(readView)) ? true : null), 15000, 200);
     const low = lower ? await settled(isLower) : null;
@@ -133,7 +134,7 @@ async function run(t) {
         `the lower page lays out the blocks under the card as the taller one does, so its view is less by what the page is less, ${x.page - low.page}px, and its box at most ${round(low.max)}px high`,
         { moved: shifted, views: [x.viewSet, low.viewSet], pages: [x.page, low.page], height: low.height });
     }
-    await layout(share, 1);
+    await laidOut(t, f, () => layout(share, 1), 10000, { high: true });
     await until(async () => { const y = await f.evaluate(readView); return y && y.page === x.page && near(y.viewSet, x.viewSet) ? y : null; }, 15000, 200);
 
     /* The short command: at most 40% of the view and 1.85 of the chat's lines, not held, in a dark and a light theme. */

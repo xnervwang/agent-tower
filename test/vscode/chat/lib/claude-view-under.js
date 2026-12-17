@@ -24,7 +24,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
-const { widthTo } = require('./editor-room');
+const { laidOut, widthTo } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
@@ -186,8 +186,10 @@ async function run(t) {
       for (let i = 0; i < 3; i++) {
         /* A try after the first splits the chat's column again from one whole group, rather than asking the grid for
            the layout it already failed to give. */
-        if (i > 0 && high < 1) await layout(share, 1);
-        await layout(share, high);
+        if (i > 0 && high < 1) await laidOut(t, f, () => layout(share, 1), 10000, { high: true });
+        /* Read once the layout under the page is done both ways (lib/editor-room.js), never from a height the page
+           passes through on its way. */
+        await laidOut(t, f, () => layout(share, high), 10000, { high: true });
         y = await settle(want);
         if (want(y)) break;
       }
@@ -268,7 +270,7 @@ async function run(t) {
     check(!!done, 'the turn ends once both are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
 
     /* A write's card: over 400 and under it, its folder line and its change. */
-    await layout(share, 1);
+    await laidOut(t, f, () => layout(share, 1), 10000, { high: true });
     const sentWrite = await k.send(f, log, DIFF_TURN);
     check(sentWrite && !!(await k.readIn(log, (w) => w.startsWith(DIFF_TURN))), 'the second message goes to the stand-in program', sentIn(log));
     /* The write's card under 400 alone lists 360 too when it was over as its steps were listed, as the panel's card does;
@@ -284,7 +286,7 @@ async function run(t) {
         const fits = (x) => isWrite(x) && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - (aim + less)) < groupPage * 0.15 && x.view > x.page / 2;
         let y = null;
         for (let i = 0; i < 3 && !fits(y); i++) {
-          await layout(share, Math.min(1, Math.max(0.12, (aim + less) / groupPage)));
+          await laidOut(t, f, () => layout(share, Math.min(1, Math.max(0.12, (aim + less) / groupPage))), 10000, { high: true });
           y = (await until(async () => { const x = await f.evaluate(readWrite); return fits(x) ? x : null; }, 8000, 200)) || await f.evaluate(readWrite);
         }
         if (!check(isWrite(y), `the write's card at the view ${y && round(y.view)}px lists the steps of its view`, y)) continue;
@@ -314,7 +316,7 @@ async function run(t) {
        words (-2px and 1px under 360), the boxes with nothing over them and 6px under them, none as the last block under
        400. */
     const deny = '.permission:not(.settled) .perm-actions > button[data-decision="deny"]';
-    await layout(share, 1);
+    await laidOut(t, f, () => layout(share, 1), 10000, { high: true });
     const sentFetch = await k.send(f, log, FETCH_TURN);
     check(sentFetch && !!(await k.readIn(log, (w) => w.startsWith(FETCH_TURN))), 'the third message goes to the stand-in program', sentIn(log));
     const bash = await until(async () => (await f.evaluate(() => !!document.querySelector('.permission:not(.settled) .perm-what.mono'))) || null, 30000, 300);
@@ -332,7 +334,7 @@ async function run(t) {
         let y = null;
         for (let i = 0; i < 6; i++) {
           const at = high;
-          await layout(share, at);
+          await laidOut(t, f, () => layout(share, at), 10000, { high: true });
           y = (await until(async () => { const x = await f.evaluate(readFetch); return x && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - groupPage * at) < groupPage * 0.1 ? x : null; }, 8000, 200))
             || await f.evaluate(readFetch);
           if (!y || !(y.view > 0) || under(y, 400) === low) break;

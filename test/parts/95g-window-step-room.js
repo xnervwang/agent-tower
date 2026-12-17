@@ -20,9 +20,22 @@ const path = require('path');
    frame follows after `lag` reads, the page one read after that by way of a width halfway. `frames` is how many times
    the page is built again; a page built again replaces the one before after the first read of a layout. */
 function fakeWindow({ area = 1088, lag = 2, start = 393, side = false, rebuild = false } = {}) {
-  const w = { area, group: start + 1, frame: start, page: start, pending: null, side, layouts: [], commands: [], built: 1, painted: 0 };
+  const w = { area, group: start + 1, frame: start, page: start, pending: null, side, layouts: [], commands: [], built: 1, painted: 0,
+    groupH: 740, frameH: 700, pageH: 700, pendingH: null };
   const main = { parentFrame: () => null };
+  /* The height follows its group as the width does: the frame `lag` reads late, the page by way of a height halfway. */
+  const stepH = () => {
+    const p = w.pendingH;
+    if (!p) return;
+    p.reads++;
+    if (p.reads <= lag) return;
+    if (w.frameH !== w.groupH - 40) { w.frameH = w.groupH - 40; return; }
+    if (!p.passed) { p.passed = true; w.pageH = Math.round((w.pageH + w.frameH) / 2); return; }
+    w.pageH = w.frameH;
+    w.pendingH = null;
+  };
   const step = () => {
+    stepH();
     const p = w.pending;
     if (!p) return;
     p.reads++;
@@ -34,12 +47,13 @@ function fakeWindow({ area = 1088, lag = 2, start = 393, side = false, rebuild =
     w.pending = null;
   };
   const frameOf = (n) => {
-    const outer = { parentFrame: () => main, frameElement: async () => ({ boundingBox: async () => { step(); return { x: 400, y: 80, width: w.frame, height: 700 }; } }) };
+    const outer = { parentFrame: () => main, frameElement: async () => ({ boundingBox: async () => { step(); return { x: 400, y: 80, width: w.frame, height: w.frameH }; } }) };
     return {
       n, parentFrame: () => outer, isDetached: () => n !== w.built,
       evaluate: async (fn) => {
         if (n !== w.built) throw new Error('Frame was detached');
         if (/requestAnimationFrame/.test(String(fn))) { w.painted++; return true; }
+        if (/innerHeight/.test(String(fn))) return [w.page, w.pageH];
         return w.page;
       },
     };
@@ -49,8 +63,14 @@ function fakeWindow({ area = 1088, lag = 2, start = 393, side = false, rebuild =
     evaluate: async (fn, arg) => {
       if (typeof arg === 'string' && arg.includes('auxiliarybar')) return w.side;
       if (typeof arg === 'string') return w.area;
+      if (fn && fn.name === 'groupBoxAt') return { width: w.group, height: w.groupH };
       return w.group;
     },
+  };
+  /* The chat's group `high` of the editor area's height, 900px high. */
+  const layHigh = (high) => {
+    const g = Math.round(high * 900);
+    if (g !== w.groupH) { w.groupH = g; w.pendingH = { reads: 0, passed: false }; }
   };
   const lay = (share) => {
     w.layouts.push(share);
@@ -68,7 +88,7 @@ function fakeWindow({ area = 1088, lag = 2, start = 393, side = false, rebuild =
   const until = async (test) => { for (let i = 0; i < 200; i++) { const v = await test(); if (v) return v; } return null; };
   const checks = [];
   const check = (cond, what, data) => { checks.push({ cond: !!cond, what, data }); return !!cond; };
-  return { w, lay, frame: () => current, t: { page, call, until, check }, checks };
+  return { w, lay, layHigh, frame: () => current, t: { page, call, until, check }, checks };
 }
 
 /* The step files of the chat window test but Codex's, with their text. */
@@ -145,6 +165,21 @@ module.exports = async ({ eq, root }) => {
     const { w, frame, lay, t } = fakeWindow({ lag: 3 });
     const got = await room.laidOut(t, frame(), async () => lay(0.5));
     eq([got, w.page, w.painted], [543, 543, 1], 'laidOut: the width a step\'s own layout leaves, read once the frame has followed the group and the page the frame, not on the way');
+  }
+  {
+    const { w, frame, layHigh, t } = fakeWindow({ lag: 3 });
+    const seen = [];
+    const real = frame().evaluate;
+    const f = frame();
+    f.evaluate = async (fn) => { const v = await real(fn); if (Array.isArray(v)) seen.push(v[1]); return v; };
+    const got = await room.laidOut(t, f, async () => layHigh(0.6), 10000, { high: true });
+    eq([got > 0, w.pageH, w.frameH, w.painted], [true, 500, 500, 1], 'laidOut with high: done once the frame has followed its group\'s new height and the page the frame');
+    eq(seen.includes(600), true, 'laidOut with high: the page passed through a height on its way, which was not taken for the one laid out');
+  }
+  {
+    const { w, frame, t } = fakeWindow();
+    const got = await room.laidOut(t, frame(), async () => {}, 10000, { high: true });
+    eq([got, w.painted], [w.page, 1], 'laidOut with high: a layout that changes nothing is done at once');
   }
 
   // The step files.
