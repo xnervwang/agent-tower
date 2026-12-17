@@ -564,9 +564,10 @@
   /* Whether the conversation's background agents show over the message box, from its log's items and the host's latest
      message about its sub-agents (`host`, by default the last one received). With a host message, the panel's own rule
      decides (codex-agents.js panelOf): a sub-agent the host reports as running shows even if the log last recorded it
-     as stopped. Without one, the panel shows when the log's latest turn started a sub-agent (a call's `child`, or a row
-     of its own) that the log has not since recorded as stopped, interrupted or failed (the panel leaves those out too,
-     codex-agents.js cutShort), and when no approval or question is waiting for the user in that turn. */
+     as stopped. Without a host message, the panel shows when the log's latest turn started a sub-agent (a call's
+     `child`, or a row of its own) that the log has not since recorded as stopped, interrupted or failed (the panel
+     leaves those out too, codex-agents.js cutShort), and when no approval or question is waiting for the user in that
+     turn. */
   function agentsShown(items, host = hostAgents) {
     const list = (Array.isArray(items) ? items : []).filter(Boolean);
     const agents = agentsOf();

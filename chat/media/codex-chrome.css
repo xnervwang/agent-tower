@@ -693,7 +693,7 @@ body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx {
   width: 28px;
 }
 /* Goal is a single Clear goal button, as in Codex: its clear control (chat.js setGoalMode) is stretched over the whole
-   chip with that control's own codicon hidden, so that a click anywhere on it leaves goal mode. */
+   chip with that control's own codicon hidden, so that a click anywhere on the chip leaves goal mode. */
 body.cx-chrome #tools > .goal-chip {
   flex: none;
   box-sizing: border-box;

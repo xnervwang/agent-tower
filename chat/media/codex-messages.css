@@ -340,8 +340,8 @@ body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon {
   color: var(--vscode-descriptionForeground, var(--muted));
   background: color-mix(in srgb, var(--vscode-editor-background, var(--page-bg)) 92%, #000);
 }
-/* Codex's pasted-text mark, two lines inside four rounded corners, replaces the card's codicon; its 20px viewBox is
-   drawn at 24px. */
+/* Codex's pasted-text mark, two lines inside four rounded corners, replaces the card's codicon; the mark's 20px viewBox
+   is drawn at 24px. */
 body[data-agent="Codex"] #attachments .att-card.att-paste > .codicon-note::before {
   content: '';
   display: block;

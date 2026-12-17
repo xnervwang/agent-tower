@@ -820,8 +820,8 @@ body .question.cx-form:not(.settled) .perm-title .perm-label {
 .question.cx-form .perm-actions > [hidden] {
   display: none;
 }
-/* On a Codex page an open request's title hides the tool name when the request has none. The card, its title and its
-   fold button are drawn as on the other agents' pages (claude-look.css, the request card). */
+/* On a Codex page a pending permission request's title hides the tool name when the request has none. The card, its
+   title and its fold button are drawn as on the other agents' pages (claude-look.css, the request card). */
 body[data-agent="Codex"] .permission:not(.settled) .perm-title > .tool-name:empty {
   display: none;
 }
