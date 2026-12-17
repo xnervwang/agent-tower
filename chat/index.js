@@ -1778,7 +1778,8 @@ function start(context, log, gate, channel, core) {
     return true;
   }
   /* Clear session on a Claude Code page: a new conversation in its place (src/host/claude-clear.js). */
-  const claudeClear = require('./src/host/claude-clear').createClaudeClear({ vscode, snapshot: (id) => manager.snapshot(id), asking: (st) => asking(st),
+  const { createClaudeClear, repliedOn } = require('./src/host/claude-clear');
+  const claudeClear = createClaudeClear({ vscode, snapshot: (id) => manager.snapshot(id), asking: (st) => asking(st),
     goesOn: () => backend.usesHost, create: (o) => newConversationId(o), log, rename: (id, t) => renameConversation(id, t),
     /* The line for the new conversation's page, once its page is open (at most CLEAR_NOTE_MS later). */
     noteOn: async (id, text) => {
@@ -1787,7 +1788,9 @@ function start(context, log, gate, channel, core) {
       let chat = chatOf();
       while (!chat && Date.now() < until) { await new Promise((r) => setTimeout(r, 100)); chat = chatOf(); }
       if (chat) chat.post({ type: 'note', text });
-    } });
+    },
+    /* Whether the conversation has had a reply, as its pages here show it (repliedOn). */
+    replied: (id) => repliedOn(pagesOf(id).map((c) => c.state)) });
   const CLEAR_NOTE_MS = 15000;
 
   /* The name of a conversation's agent, for the words the page and the commands show. */
