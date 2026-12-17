@@ -2344,11 +2344,86 @@
     /* ---- a code review's prompt and a hook's feedback ---- */
 
     /* A review's prompt, which Codex's page shows as the message of yours the review answers: once the review has one,
-       its line across the log gives way to the prompt drawn as your message. */
+       its line across the log gives way to the prompt drawn as your message is (chat.js's user row: its box, its time on
+       the first line, then its words), so that it takes that row's look. */
+    const KIT = typeof self !== 'undefined' && self.agentTowerKit ? self.agentTowerKit : null;
+    const p2 = (n) => String(n).padStart(2, '0');
+    const stampOf = (ms) => {
+      if (!ms) return '';
+      if (KIT && typeof KIT.stamp === 'function') return KIT.stamp(ms);
+      const d = new Date(ms);
+      return `${p2(d.getMonth() + 1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+    };
     function paintReview(entry) {
-      const prompt = String((entry.item && entry.item.text) || '').trim();
+      const item = entry.item || {};
+      const prompt = String(item.text || '').trim();
       entry.el.classList.toggle('cx-review-bubble', !!prompt);
-      if (entry.details && prompt) entry.details.open = true;
+      if (!prompt) {
+        if (entry.cxPrompt) { entry.cxPrompt.el.remove(); entry.cxPrompt = null; }
+        return;
+      }
+      if (!entry.cxPrompt) {
+        const p = { el: el('div', 'msg user cx-review-msg') };
+        const box = el('div', 'user-box');
+        const fold = el('div', 'fold');
+        const clip = el('div', 'fold-clip');
+        const meta = el('div', 'meta');
+        p.time = el('span', 'time');
+        p.body = el('div', 'bubble');
+        meta.append(p.time);
+        clip.append(meta, p.body);
+        fold.append(clip);
+        box.append(fold);
+        p.el.append(box);
+        entry.cxPrompt = p;
+      }
+      if (entry.cxPrompt.el.parentNode !== entry.el) entry.el.append(entry.cxPrompt.el);
+      put(entry.cxPrompt.time, stampOf(item.at));
+      put(entry.cxPrompt.body, prompt);
+    }
+    /* The review's own work folded into one line under its prompt, Worked, as Codex's page draws it, in the look of a
+       turn's Worked for (codex-composer.js foldRow): the rows after the prompt up to the review's reply (the last reply
+       before your next message) show only while it is open. It is open while the review runs and folded once it is
+       over, until a click opens or folds it. */
+    const reviewOpen = new Map();
+    const reviewLines = new Map();
+    function reviewLine(id) {
+      const r = { el: el('div', 'cx-worked tl cx-review-worked') };
+      r.el.setAttribute('role', 'button');
+      r.el.tabIndex = 0;
+      r.label = el('span', 'cx-worked-label');
+      r.el.append(r.label, el('span', 'chev'));
+      const toggle = () => { reviewOpen.set(id, !r.open); repaint(); };
+      r.el.addEventListener('click', toggle);
+      r.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      return r;
+    }
+    function reviewWork(entries) {
+      const out = new Set();
+      const kept = new Set();
+      entries.forEach((e, i) => {
+        if (!e.review || !e.cxPrompt) return;
+        const id = e.item.id;
+        let end = entries.findIndex((x, j) => j > i && x.item.kind === 'user');
+        if (end < 0) end = entries.length;
+        let reply = -1;
+        for (let j = i + 1; j < end; j += 1) if (entries[j].item.kind === 'text') reply = j;
+        const running = e.item.state === 'running';
+        if (reply < 0 || running) reply = end;
+        let r = reviewLines.get(id);
+        if (!r) { r = reviewLine(id); reviewLines.set(id, r); }
+        kept.add(id);
+        r.open = reviewOpen.has(id) ? reviewOpen.get(id) : running;
+        const cls = `cx-worked tl cx-review-worked${r.open ? ' open' : ''}${running ? ' running' : ''}`;
+        if (r.el.className !== cls) r.el.className = cls;
+        put(r.label, running ? 'Working' : 'Worked');
+        r.el.title = r.open ? 'Fold the review’s work away' : 'Show what the review did';
+        r.el.setAttribute('aria-expanded', r.open ? 'true' : 'false');
+        if (e.el.nextElementSibling !== r.el) e.el.after(r.el);
+        if (!r.open) for (let j = i + 1; j < reply; j += 1) out.add(entries[j]);
+      });
+      for (const [id, r] of reviewLines) if (!kept.has(id)) { r.el.remove(); reviewLines.delete(id); }
+      for (const e of entries) if (out.has(e) || (e.el.cxMarks && e.el.cxMarks['cx-review-work-out'])) mark(e.el, 'cx-review-work-out', out.has(e));
     }
     /* A hook's feedback, which made the turn go on, and a notice Agent Tower sent the agent: their words on the right, as
        Codex's page draws a message from the user's side, folded to one dim line (asideFold) that a click opens on all of
@@ -2644,6 +2719,7 @@
         /* A turn's change card is not drawn in the everyday detail mode, as on Codex's page. */
         if (e.changes) e.el.classList.toggle('cx-prose-out', prose());
       }
+      reviewWork(entries);
 
       paintParent(null);
       /* While a request waits in its place, the message box is put away, as on Codex's page. */

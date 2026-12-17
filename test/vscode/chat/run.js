@@ -4731,6 +4731,9 @@ async function main() {
        page: Esc on the card denies the request, the other two stop the turn, on the fake backend
        (lib/opencode-request-escape.js). */
     if (!real && step('opencode-request-escape')) await require('./lib/opencode-request-escape').run({ page, call, check, shot, until });
+    /* A code review on a Codex page: its prompt drawn as a message of yours, and the review's work folded into Worked under
+       it, on the stand-in app-server (lib/cx-cxreview.js). */
+    if (!real && step('cx-cxreview')) await require('./lib/cx-cxreview').run({ page, call, check, shot, until, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

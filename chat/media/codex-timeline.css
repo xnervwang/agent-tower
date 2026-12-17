@@ -958,36 +958,18 @@ body.cx-tl #implementAsk:not([hidden]) {
   min-width: 1em;
   opacity: 0.7;
 }
-/* A code review's prompt, drawn as the message of yours the review answers, in place of the review's line; a hook's
-   feedback on the right, as Codex's page draws a message from the user's side, with Hook feedback and its anchor under
-   it. */
+/* A code review's prompt, drawn as the message of yours the review answers is (codex-timeline.js paintReview), in place
+   of the review's line, with that message's look and room around it; the rows of the review's work its Worked line
+   folds away; a hook's feedback on the right, as Codex's page draws a message from the user's side, with Hook feedback
+   and its anchor under it. */
 body.cx-tl #log .review-start.cx-review-bubble > .compaction-line,
-body.cx-tl #log .review-start.cx-review-bubble > details > summary,
+body.cx-tl #log .review-start.cx-review-bubble > details,
+body.cx-tl #log .cx-review-work-out,
 body.cx-tl #log details.aside.cx-hook > summary {
   display: none;
 }
 body.cx-tl #log .review-start.cx-review-bubble {
-  --own: var(--vscode-charts-blue, #3794ff);
-  --own-bar: var(--vscode-focusBorder, var(--vscode-textLink-foreground, var(--own)));
-  --own-bg: color-mix(in srgb, var(--own) 18%, var(--vscode-input-background, var(--page-bg)));
-}
-body.vscode-light.cx-tl #log .review-start.cx-review-bubble {
-  --own: var(--vscode-charts-blue, #1a85ff);
-  --own-bg: color-mix(in srgb, var(--own) 12%, var(--vscode-input-background, var(--page-bg)));
-}
-body.vscode-high-contrast.cx-tl #log .review-start.cx-review-bubble {
-  --own-bg: var(--page-bg);
-}
-body.cx-tl #log .review-start.cx-review-bubble > details > .md {
-  display: flow-root;
-  margin: 10px 0;
-  padding: 4px 6px 4px 8px;
-  white-space: pre-wrap;
-  color: var(--vscode-foreground);
-  background: var(--own-bg);
-  border: 1px solid color-mix(in srgb, var(--own) 28%, transparent);
-  border-left: 3px solid var(--own-bar);
-  border-radius: 6px;
+  margin: 0;
 }
 body.cx-tl #log details.aside.cx-hook {
   padding: 6px 0;
