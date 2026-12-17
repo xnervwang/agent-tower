@@ -73,7 +73,9 @@ function readWrite() {
     chat: px(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     whole: dir ? getComputedStyle(dir).getPropertyValue('--whole').trim() : null, least: m ? Number(m[1]) : null,
     over: [card, diff].some((e) => e.scrollHeight - e.clientHeight > 1),
-    diffLast: diff.hasAttribute('data-last-block') || !!card.querySelector(':scope > .box-row[data-last-block]'), diffBottom: px(getComputedStyle(diff).marginBottom) };
+    /* The last block is the change, or the row under it once it scrolls, the change then joined to the row. */
+    diffLast: diff.hasAttribute('data-last-block') || !!card.querySelector(':scope > .box-row[data-last-block]'),
+    diffBottom: px(getComputedStyle(card.querySelector(':scope > .box-row[data-last-block]') || diff).marginBottom) };
 }
 
 /* In the page: the open WebFetch's card, its address box and the boxes around it. */
@@ -264,7 +266,7 @@ async function run(t) {
         const least = chatSize * 0.99 * lines;
         check(y.whole === (under400 ? '3em' : '6em'), `at the view ${round(y.view)}px the folder over the change shows at most ${under400 ? 'its last two lines' : 'its last four lines'} (--whole ${under400 ? '3em' : '6em'})`, y.whole);
         check(near(y.least, least), `at the view ${round(y.view)}px the change keeps at least ${lines} em of the panel's box, ${round(least)}px, as the card squeezes it`, y.least);
-        check(y.diffLast && near(y.diffBottom, under400 ? 0 : 6), `at the view ${round(y.view)}px the change, the last block before the answers, keeps ${under400 ? 0 : 6}px under it`, { last: y.diffLast, bottom: y.diffBottom });
+        check(y.diffLast && near(y.diffBottom, under400 ? 0 : 6), `at the view ${round(y.view)}px the change, or the row under it, the last block before the answers, keeps ${under400 ? 0 : 6}px under it`, { last: y.diffLast, bottom: y.diffBottom });
       }
     }
     /* The write and then the edit, each denied once its card is open. */
