@@ -16,13 +16,16 @@
  * long command's rows after its first start where its first one's words do, its ↳ 2.25ch before them and level with
  * the row; its words with a hyphen are the pieces the panel keeps on one row and a row may break after a path's slash
  * as the panel lets it (chat/media/claude-shell-words.js); the command of two lines has its second under the first
- * one's words. The theme is put back.
+ * one's words. On an OpenCode page, from a turn posted to it, the listing's foot and the script's fold row are the same.
+ * The theme is put back.
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-foot');
 const { pointerAway } = require('./pointer-away');
 const SP = require('./screen-px');
 const SW = require('../../../../chat/media/claude-shell-words.js');
+const { frameWith } = require('./window');
+const vm = require('../../../../chat/src/ui/view-model.js');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default Light Modern', 'vscode-light'], ['Default High Contrast', 'vscode-high-contrast']]);
 /* How far a measured size may be from the expected one: within one screen pixel too where the window is zoomed out,
@@ -222,9 +225,70 @@ async function run(t) {
     const T = (await read()).rows.two.cmd;
     check(!!T && !T.lines && T.starts.length === 2 && near(T.starts[1].left, T.starts[0].left) && near(T.starts[0].left, T.contentLeft),
       'the command of two lines has its second line under the first one\'s words, not under the "$"', T);
+    await openCodeFoot(t);
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();
+  }
+}
+
+/* The view of an OpenCode conversation with one turn that runs the listing and the script with its bash tool. */
+function openCodeView(now) {
+  const at = (s) => now - 60000 + s * 1000;
+  const calls = OUT.calls.filter((c) => c.key === 'list' || c.key === 'rows');
+  const events = [
+    { type: 'userMessage', text: 'Run the two commands.', at: at(1) },
+    { type: 'turnStart', turnId: 'of1', at: at(1) },
+    ...calls.flatMap((c, i) => [
+      { type: 'toolCall', id: `of-call-${i + 1}`, name: 'bash', input: { command: c.command, description: c.description }, at: at(2 + i * 2) },
+      { type: 'toolResult', id: `of-call-${i + 1}`, content: c.output, at: at(3 + i * 2) },
+    ]),
+    { type: 'text', delta: OUT.done, at: at(7) },
+    { type: 'turnEnd', turnId: 'of1', reason: 'endTurn', at: at(8) },
+  ];
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'opencode' });
+  s = vm.reduceAll(events, s, now);
+  return vm.toView(s);
+}
+
+/* OFT8. On an OpenCode page, from a turn posted to it, the same foot: claude-out-fold.css and claude-out-tail.css reach
+   every page but Codex's. In Dark Modern. */
+async function openCodeFoot(t) {
+  const { page, call, check, until } = t;
+  const activeId = () => call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x && x.input instanceof vscode.TabInputCustom ? x.input.uri.path.split("/")[1] : "";');
+  const was = await activeId();
+  await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");').catch(() => {});
+  const id = await until(async () => { const x = await activeId(); return x && x !== was ? x : null; }, 30000);
+  const oc = id && await frameWith(page, '#input', 30000, id);
+  if (!check(!!oc, 'a new OpenCode conversation opens in a tab', { id })) return;
+  try {
+    check(await oc.evaluate(() => document.body.dataset.agent) === 'OpenCode', 'the page is an OpenCode page');
+    await oc.evaluate((v) => window.postMessage({ type: 'reset', items: v.items, head: v.head, now: Date.now() }, '*'), openCodeView(Date.now()));
+    const marked = await until(() => oc.evaluate((calls) => {
+      const rows = [...document.querySelectorAll('#log .tool.cc-shell')];
+      for (const r of rows) {
+        if (!r.classList.contains('open')) r.querySelector('.tool-head').click();
+        const cmd = (r.querySelector('.tool-in pre') || {}).textContent || ''; const k = calls.find((x) => x.command === cmd); if (k) r.dataset.ofKey = k.key;
+      }
+      return document.querySelectorAll('#log .tool.cc-shell[data-of-key] .tool-out .out-foot, #log .tool.cc-shell[data-of-key] .tool-out .out-fold').length >= 2 || null;
+    }, OUT.calls.map((x) => ({ key: x.key, command: x.command }))), 20000, 200);
+    check(!!marked, 'OpenCode: the listing and the script have their boxes, each folded', marked);
+    await oc.evaluate(() => { const r = document.querySelector('#log .tool.cc-shell[data-of-key="list"]'); if (r) r.scrollIntoView({ block: 'start' }); });
+    await pointerAway(page, oc, until);
+    const v = await oc.evaluate(readFoot).catch(() => null);
+    const L = v && v.rows.list;
+    const f = L && L.foot;
+    const k = f && f.caret;
+    check(!!k && k.display === 'inline-block' && len(k.w, 12) && k.ml === '3px' && k.mr === '1px' && k.bg === k.color && /M4 6l4 4 4-4|M4 6L8 10L12 6/.test(k.mask),
+      'OpenCode: the caret after "31 more lines" is the 12px shape in the button\'s colour, 3px after the words and 1px before its end, as on a Claude Code page', k);
+    if (check(!!f && f.moreText.startsWith('31 more lines') && !!f.open && !!f.more && L.lines.length === 5, 'OpenCode: the listing shows five lines over "31 more lines" and Open in editor', L)) {
+      check(near(f.more.top, f.open.top - 4) && near(f.more.bottom, f.open.bottom + 4) && near(f.more.left, L.lines[0].left - 8) && near(f.open.top - L.lines[4].bottom, 3) && near(f.open.right, L.linesRight),
+        'OpenCode: the count\'s button reaches 4px over and under Open in editor\'s line and starts 8px before the lines, Open in editor 3px under the last line at their right', { f, lines: L.lines, right: L.linesRight });
+    }
+    const fk = v && v.rows.rows && v.rows.rows.fold && v.rows.rows.fold.caret;
+    check(!!fk && len(fk.w, 12) && fk.bg === fk.color, 'OpenCode: so is the caret after "22 more lines" in the script\'s fold row', fk);
+  } finally {
+    await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => {});
   }
 }
 
