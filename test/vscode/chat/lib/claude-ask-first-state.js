@@ -55,7 +55,7 @@ function readState() {
   }
   const welcome = document.getElementById('welcome');
   const status = document.getElementById('status');
-  const line = document.querySelector('#composer > .cl-mode-line');
+  const line = document.querySelector('#dock > .cl-mode-line');
   return {
     rows: [...document.getElementById('log').children].filter((e) => e.id !== 'status' && e.id !== 'queued' && !e.hidden && !e.classList.contains('cc-perch')).map((e) => e.className),
     perch: perchOf(open),
@@ -81,7 +81,7 @@ function denyAndRead() {
       if (!card.classList.contains('settled')) return;
       watch.disconnect();
       requestAnimationFrame(() => {
-        const line = document.querySelector('#composer > .cl-mode-line');
+        const line = document.querySelector('#dock > .cl-mode-line');
         resolve({ rows: [...document.getElementById('log').children].filter((e) => e.id !== 'status' && e.id !== 'queued' && !e.hidden && !e.classList.contains('cc-perch')).map((e) => e.className),
           perch: !!document.querySelector('#log > .cc-perch'),
           line: !!line && line.getClientRects().length > 0, welcome: document.getElementById('welcome').className });
@@ -130,7 +130,7 @@ async function run(t) {
     /* A new conversation starts in the mode used last (chat/src/host/claude-settings.js), which an earlier step may have
        left other than Auto: the first page picks Auto, as the user would, and the program on it takes it. */
     await first.f.selectOption('#mode', 'auto');
-    const picked = await until(() => first.f.evaluate(() => (document.getElementById('mode').value === 'auto' && !!document.querySelector('#composer > .cl-mode-line')) || null), 15000, 100);
+    const picked = await until(() => first.f.evaluate(() => (document.getElementById('mode').value === 'auto' && !!document.querySelector('#dock > .cl-mode-line')) || null), 15000, 100);
     check(!!picked, 'Auto picked on the first page, its line shows, for the conversation the step opens to start in it', await first.f.evaluate(() => document.getElementById('mode').value));
     await first.close();
 

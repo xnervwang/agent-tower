@@ -199,6 +199,9 @@ const STYLES = Object.freeze([
      ground in a light theme and the focus ring of the row's buttons, after chat.css, claude-permission-mode.css and
      claude-composer-footer.css, whose rules for them it replaces. */
   ['media', 'claude-footer-marks.css'],
+  /* A Claude Code page's auto mode line docked on top of the message box, outside it, after claude-permission-mode.css and
+     claude-footer-marks.css, whose rules for the line inside the box it replaces. */
+  ['media', 'claude-mode-line-dock.css'],
   /* A call's row held while its own permission request waits with its card open, after chat.css, whose pointer for a
      call's head it replaces. */
   ['media', 'claude-row-waits.css'],

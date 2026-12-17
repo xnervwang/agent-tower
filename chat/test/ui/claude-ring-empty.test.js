@@ -85,7 +85,7 @@ test('the box over the ring is drawn as the panel draws the box over its own', (
   assert.match(hint, /margin-top: 2px;/);
   assert.match(hint, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 0\.85\);/);
   assert.match(PAGE, /ctxBox\.classList\.toggle\('ctx-brief', AGENT !== 'Codex' && out\.length <= 2\);/);
-  assert.match(PAGE, /const over = codex \? r\.top - 6 : Math\.min\(r\.top - 4, \(under \? under\.top : form\.getBoundingClientRect\(\)\.top\) - 7\);/);
+  assert.match(PAGE, /const over = codex \? r\.top - 6 : Math\.min\(r\.top - 4, \$\('composer'\)\.getBoundingClientRect\(\)\.top - 7\);/);
 });
 
 test('the row\'s buttons take the panel\'s hover fill, and a dashed outline in a high contrast theme', () => {

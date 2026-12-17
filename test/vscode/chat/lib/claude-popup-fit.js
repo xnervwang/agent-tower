@@ -8,8 +8,9 @@
  * its own (media/claude-popup-fit.css, media/claude-context-hues.css), for test/vscode/chat/run.js on the stand-in
  * claude program with the profile helper/stand-in-profiles/claude-popup-fit.js:
  *
- *   line       a new conversation's auto mode line at the top of the message box: the / list ends 7px over the box's
- *              top edge under the line and the model menu 8px over the inside of the box there, both over the line
+ *   line       a new conversation's auto mode line docked on top of the message box, outside it: the / list ends 7px
+ *              over the box's top and the model menu 8px over its inside, both over the line, which they hide while
+ *              open, the box then with its own round top corners
  *   menus      the view the page measures for its menus is the box's foot under the top of the page's part below its
  *              header, and 51px more; the / list is half of it and the model menu 60%, within 24em to 32em and 34em to
  *              44em and the room over the box: that view less the box's padding box and 70px
@@ -45,16 +46,15 @@ const STEPS = Object.freeze({ dark: { deep: 0.62, mid: 0.72, pale: 0.83 }, light
 const HUES = Object.freeze({ prompt: ['pale', 0.12, 50], tools: ['deep', 0.15, 260], servers: ['deep', 0.1, 150], 'server-text': ['pale', 0.08, 135],
   agents: ['deep', 0.07, 25], memory: ['mid', 0.14, 95], skills: ['mid', 0.15, 315], messages: ['mid', 0.12, 210] });
 
-/* In the page: the auto mode line at the top of the message box, the box's top edge under it and where the model menu
-   stands on the inside of the box there, and the open / list's and model menu's feet, each with whether it lies over
-   the line. */
+/* In the page: the auto mode line docked on top of the message box, the box's top and corners, where the model menu
+   stands on the inside of the box, and the open / list's and model menu's feet, each with whether it lies over the
+   line. */
 function readLine() {
-  const line = document.querySelector('#composer > .cl-mode-line');
+  const line = document.querySelector('#dock > .cl-mode-line');
   const box = document.getElementById('composer');
-  if (!line || !line.getClientRects().length) return { line: null };
-  const lr = line.getBoundingClientRect(), b = box.getBoundingClientRect(), cs = getComputedStyle(box);
-  const foot = lr.bottom + (parseFloat(getComputedStyle(line).marginBottom) || 0);
-  const padded = b.bottom - parseFloat(cs.borderBottomWidth) - foot;
+  if (!line || !line.getClientRects().length) return { line: null, inBox: !!box.querySelector('.cl-mode-line') };
+  const lr = line.getBoundingClientRect(), b = box.getBoundingClientRect(), cs = getComputedStyle(box), ls = getComputedStyle(line);
+  const padded = b.height - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth);
   const menuAt = (id) => {
     const m = document.getElementById(id);
     if (!m || m.hidden || !m.getClientRects().length) return null;
@@ -62,7 +62,8 @@ function readLine() {
     const hit = document.elementFromPoint((r.left + r.right) / 2, lr.top + lr.height / 2);
     return { top: r.top, bottom: r.bottom, over: !!hit && m.contains(hit) };
   };
-  return { line: { top: lr.top, bottom: lr.bottom, boxTop: foot - parseFloat(cs.borderTopWidth), modelFoot: b.bottom - parseFloat(cs.borderBottomWidth) - Math.max(padded, Math.round(padded)) },
+  return { line: { top: lr.top, bottom: lr.bottom, shown: ls.visibility !== 'hidden', radius: ls.borderRadius, bottomEdge: ls.borderBottomStyle },
+    box: { top: b.top, radius: [cs.borderTopLeftRadius, cs.borderTopRightRadius].join(' '), modelFoot: b.bottom - parseFloat(cs.borderBottomWidth) - Math.max(padded, box.clientHeight) },
     menu: menuAt('menu'), model: menuAt('modelMenu') };
 }
 
@@ -262,33 +263,38 @@ async function run(t) {
       'New Conversation in Side Bar shows a new Claude Code conversation in the secondary side bar', await ext('return api.test.sidebar();'))) return;
     check(Math.abs((await widthTo(WIDE)) - WIDE) <= 1, `the secondary side bar is ${WIDE} pixels wide`, null);
 
-    // PF0. A new conversation's auto mode line: the / list and the model menu stand on the box under it, over the line.
-    const lined = await until(async () => (await f.evaluate(readLine)).line ? true : null, 20000, 200);
-    if (check(!!lined, 'the new conversation shows the auto mode line at the top of the message box', await f.evaluate(readLine))) {
+    // PF0. A new conversation's auto mode line, docked on top of the message box outside it: the / list and the model
+    // menu stand on the box, over the line, which they hide while they are open.
+    const lined = await until(async () => { const x = await f.evaluate(readLine); return x.line ? x : null; }, 20000, 200);
+    if (check(!!lined && lined.line.shown, 'the new conversation shows the auto mode line over the message box', lined || await f.evaluate(readLine))) {
+      check(near(lined.line.bottom, lined.box.top) && lined.line.radius === '12px 12px 0px 0px' && lined.line.bottomEdge === 'none' && lined.box.radius === '0px 0px',
+        "the line is outside the box, right on its top: its corners round at its top, no edge at its bottom, the box's top corners square under it", lined);
       await f.fill('#input', '/');
       const s = await until(async () => { const x = await f.evaluate(readLine); return x.menu ? x : null; }, 15000, 200);
-      check(!!s && near(s.menu.bottom, s.line.boxTop - 7) && s.menu.over,
-        "the / list ends 7px over the box's top edge under the line, over the line, as the panel's list over its notice", s);
+      check(!!s && near(s.menu.bottom, s.box.top - 7) && s.menu.over, "the / list ends 7px over the box's top, over the line", s);
+      check(!!s && !s.line.shown && s.box.radius === '12px 12px' && near(s.line.bottom, s.box.top),
+        'while it is open the line is hidden and keeps its room, and the box has its own top corners', s);
       await pointerAway(page, f, until);
       await shot('claude-popup-fit-08-line-slash', { features: ['claude-popup-fit'], part: SIDE,
-        expect: 'The secondary side bar in Dark Modern with a new Claude Code conversation: the command list open over the lower part of the side bar, its bottom edge a little above the thin line that parts the "Auto mode is on" notice from the message box under it, so the list covers most of the notice; the notice\'s info sign and words are hidden under the list, the message box under the line in view.' });
+        expect: 'The secondary side bar in Dark Modern with a new Claude Code conversation: the command list open over the lower part of the side bar, its bottom edge a few pixels above the message box, which has round corners at its top and an orange edge all round; no "Auto mode is on" notice shows between the list and the box.' });
       await f.fill('#input', '');
-      await until(async () => !(await f.evaluate(readLine)).menu || null, 5000, 100);
+      const back = await until(async () => { const x = await f.evaluate(readLine); return !x.menu && x.line && x.line.shown ? x : null; }, 5000, 100);
+      check(!!back && back.box.radius === '0px 0px', 'closed, the line shows again over the box with its square top corners', back || await f.evaluate(readLine));
       await f.click('#model');
       const m = await until(async () => { const x = await f.evaluate(readLine); return x.model ? x : null; }, 15000, 200);
-      check(!!m && near(m.model.bottom, m.line.modelFoot - 8) && m.model.over,
-        'the model menu stands 8px over the inside of the box under the line, over the line', m);
+      check(!!m && near(m.model.bottom, m.box.modelFoot - 8) && m.model.over && !m.line.shown,
+        'the model menu stands 8px over the inside of the box, over the line, which it hides', m);
       await page.keyboard.press('Escape');
       await until(async () => !(await f.evaluate(readLine)).model || null, 5000, 100);
-      /* The box over the ring stands 7px over the box's top edge under the line too, over the line. */
+      /* The box over the ring stands 7px over the box's top too, over the line. */
       if (await f.evaluate(() => { const r = document.getElementById('ring'); return !!r && r.getClientRects().length > 0; })) {
         await f.hover('#ring');
         const b = await until(async () => {
           const x = await f.evaluate(readLine);
           const box = await f.evaluate(() => { const e = document.getElementById('ctxBox'); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect().bottom : null; });
-          return box === null ? null : { ...x, box };
+          return box === null || !x.line ? null : { ...x, ctx: box };
         }, 5000, 100);
-        check(!!b && near(b.box, b.line.boxTop - 7), "the box over the ring ends 7px over the box's top edge under the line", b);
+        check(!!b && near(b.ctx, b.box.top - 7), "the box over the ring ends 7px over the box's top, over the line", b);
         await pointerAway(page, f, until);
       }
     }

@@ -57,9 +57,10 @@
   const textOf = (line, more) => `${line.title} · ${more ? WORDS.more : WORDS.line}`;
 
   /*
-   * The line on a page. `deps`: { el, icon, form, mode(), empty(), openLink(href), store (localStorage, or null to keep
-   * nothing), media(query) (matchMedia, or null), observe(fn) (calls fn when the conversation gains or loses its rows),
-   * focus() (back to the message box once it is closed), told(kind) (tells the extension that line `kind` was closed) }.
+   * The line on a page. `deps`: { el, icon, form, place(line) (puts the line where the page docks it; without it the
+   * line goes at the top of `form`), mode(), empty(), openLink(href), store (localStorage, or null to keep nothing),
+   * media(query) (matchMedia, or null), observe(fn) (calls fn when the conversation gains or loses its rows), focus()
+   * (back to the message box once it is closed), told(kind) (tells the extension that line `kind` was closed) }.
    */
   function create(deps) {
     const store = deps.store || null;
@@ -120,7 +121,9 @@
       b.replaceChildren(deps.icon('info'), text, x);
       if (!box) {
         box = b;
-        if (deps.form && typeof deps.form.prepend === 'function') deps.form.prepend(b);
+        /* Where the page docks it (deps.place), else at the top of the message box. */
+        if (typeof deps.place === 'function') deps.place(b);
+        else if (deps.form && typeof deps.form.prepend === 'function') deps.form.prepend(b);
       }
     }
 

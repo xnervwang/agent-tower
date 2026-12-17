@@ -7,15 +7,15 @@
  * The focus ring of a high contrast theme round a Claude Code page's message box while it shows the auto mode line, as
  * Claude Code's panel rings its input under a notice, measured in the window for test/vscode/chat/run.js on the
  * stand-in claude program with the profile whose model runs auto mode (lib/t2-cards.js, stand-in-profiles/
- * t2-cards-auto.js), the page 393px wide, in Default High Contrast and Default High Contrast Light. With the focus in
- * the message box:
+ * t2-cards-auto.js), the page 393px wide, in Default High Contrast and Default High Contrast Light. The line is docked
+ * on top of the message box, outside it, as the panel docks its notice. With the focus in the message box:
  *   the line      keeps its own edge: 1px of the contrast border at its top and sides, nothing of the focus colour
  *                 outside it
- *   under it      the box's part under the line is ringed 2px in the focus colour, one pixel over the box's edge and
- *                 one outside it, at its sides and bottom
- *   between       2px of the focus colour: the line's bottom edge and the row above it, reaching 1px out past the
- *                 line's sides
- * and the whole box has no ring of its own. With the focus on the line's Learn more the box has no ring and its edges
+ *   under it      the box is ringed 2px in the focus colour, its own ring, one pixel over its edge and one outside it,
+ *                 at its sides and bottom
+ *   between       2px of the focus colour: the box's top edge and the row above it, reaching 1px out past the line's
+ *                 sides
+ * and the line has no ring. With the focus on the line's Learn more the box has no ring and its edges
  * are the contrast border. The colours are compared with the theme's colours worked out in the page, a channel off by
  * one at most; the places in the screenshot's pixels, the ring's box in getComputedStyle within half a pixel.
  *
@@ -42,14 +42,14 @@ function readRing() {
   const cx = cv.getContext('2d', { willReadFrequently: true });
   const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
   const box = document.getElementById('composer');
-  const line = document.querySelector('#composer > .cl-mode-line');
+  const line = document.querySelector('#dock > .cl-mode-line');
   if (!box || !line || !line.getClientRects().length) return null;
   const rect = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, right: r.right, bottom: r.bottom }; };
   const edges = (c) => ({ top: rgba(c.borderTopColor), right: rgba(c.borderRightColor), bottom: rgba(c.borderBottomColor), left: rgba(c.borderLeftColor) });
   const b = getComputedStyle(box), a = getComputedStyle(box, '::after'), l = getComputedStyle(line);
   return { width: innerWidth, hc: document.body.classList.contains('vscode-high-contrast'), light: document.body.classList.contains('vscode-high-contrast-light'),
     focused: box.matches(':focus-within'), inLine: line.matches(':focus-within'), settled: box.getAnimations({ subtree: true }).every((x) => x.playState !== 'running'),
-    box: rect(box), line: rect(line), boxOutline: b.outlineStyle, boxEdges: edges(b), boxBorder: [b.borderTopWidth, b.borderLeftWidth].map(parseFloat),
+    box: rect(box), line: rect(line), boxOutline: b.outlineStyle, boxRing: [b.outlineStyle, parseFloat(b.outlineWidth), rgba(b.outlineColor), parseFloat(b.outlineOffset)], boxEdges: edges(b), boxBorder: [b.borderTopWidth, b.borderLeftWidth].map(parseFloat),
     lineEdges: edges(l), lineWidths: [l.borderTopWidth, l.borderRightWidth, l.borderBottomWidth, l.borderLeftWidth].map(parseFloat),
     ring: { content: a.content, position: a.position, outline: [a.outlineStyle, parseFloat(a.outlineWidth), rgba(a.outlineColor), parseFloat(a.outlineOffset)],
       inset: [a.top, a.right, a.bottom, a.left].map(parseFloat), radius: [a.borderTopLeftRadius, a.borderTopRightRadius, a.borderBottomRightRadius, a.borderBottomLeftRadius] },
@@ -94,7 +94,7 @@ function zoomedPicture(check, px, v, want, name) {
   const one = Math.round(SP.edge(1, PX) / PX), two = Math.round(SP.edge(2, PX) / PX);
   const isFocus = (p) => same(p, want.focus);
   const at = (x, y) => px.dot(x, y);
-  const L = X(o.x), R = X(o.right) - 1, T = Y(v.line.y), B = Y(o.bottom) - 1, S = Y(v.line.bottom) - 1;
+  const L = X(o.x), R = X(o.right) - 1, T = Y(v.line.y), B = Y(o.bottom) - 1, S = Y(o.y);
   const midLine = Y((v.line.y + v.line.bottom) / 2), midBox = Y((v.line.bottom + o.bottom) / 2), midX = X((o.x + o.right) / 2);
 
   const left = runOf(px, true, midLine, L, want.hairline), right = runOf(px, true, midLine, R, want.hairline), top = runOf(px, false, midX, T, want.hairline);
@@ -119,7 +119,7 @@ function zoomedPicture(check, px, v, want, name) {
   const seamOk = dots(seam) === two && !isFocus(at(midX, seam[0] - 1)) && !isFocus(at(midX, seam[1] + 1))
     && isFocus(at(edgeL, row)) && isFocus(at(edgeR, row)) && !isFocus(at(edgeL - 2, row)) && !isFocus(at(edgeR + 2, row))
     && !isFocus(at(edgeL - 1, row - 1)) && !isFocus(at(edgeR + 1, row - 1));
-  check(seamOk, `high contrast ${name}: in the picture the line and the box meet in 2px of the focus colour, the line's bottom edge and the row over it, reaching 1px past the line's sides`,
+  check(seamOk, `high contrast ${name}: in the picture the line and the box meet in 2px of the focus colour, the box's top edge and the row over it, reaching 1px past the line's sides`,
     { seam, at: S, sides: [at(edgeL, row), at(edgeR, row)], past: [at(edgeL - 1, row), at(edgeR + 1, row), at(edgeL - 2, row), at(edgeR + 2, row)], over: [at(edgeL - 1, row - 1), at(edgeR + 1, row - 1)], dots: two, want: want.focus });
 }
 
@@ -198,20 +198,15 @@ async function run(t) {
       check(near(v.width, WIDTH, 2), `high contrast ${name}: the chat's page is about ${WIDTH} pixels wide`, v.width);
       const want = await f.evaluate(inks, FORMULAS);
       const o = v.box;
-      /* The ring's box, from the box's padding edge. */
-      const ring = { x: o.x + v.boxBorder[1] + v.ring.inset[3], y: o.y + v.boxBorder[0] + v.ring.inset[0], right: o.right - v.boxBorder[1] - v.ring.inset[1], bottom: o.bottom - v.boxBorder[0] - v.ring.inset[2] };
-      check(v.boxOutline === 'none' && v.ring.content !== 'none' && v.ring.position === 'absolute' && v.ring.outline[0] === 'solid' && near(v.ring.outline[1], 2) && near(v.ring.outline[3], -1) && same(v.ring.outline[2], want.focus),
-        `high contrast ${name}: the whole box has no ring, and a box laid over it is ringed 2px in the focus colour ${want.focus.slice(0, 3)}, 1px inside its edge`,
-        { boxOutline: v.boxOutline, ring: v.ring, want: want.focus });
-      check(near(ring.y, v.line.bottom - 1) && near(ring.x, o.x) && near(ring.right, o.right) && near(ring.bottom, o.bottom) && v.ring.radius[0] === '0px' && v.ring.radius[1] === '0px' && v.ring.radius[2] === v.boxRadius && v.ring.radius[3] === v.boxRadius,
-        `high contrast ${name}: the ring's box is the message box under the line, from the line's bottom edge to the box's outer edge, square at the top and with the box's ${v.boxRadius} corners at the bottom`,
-        { ring: { y: round(ring.y - o.y), x: round(ring.x - o.x), fromRight: round(o.right - ring.right), fromBottom: round(o.bottom - ring.bottom) }, lineBottom: round(v.line.bottom - o.y), radius: v.ring.radius, boxRadius: v.boxRadius });
+      check(v.boxRing[0] === 'solid' && near(v.boxRing[1], 2) && near(v.boxRing[3], -1) && same(v.boxRing[2], want.focus) && v.ring.content === 'none' && near(v.line.bottom, o.y),
+        `high contrast ${name}: the box under the line is ringed itself, 2px in the focus colour ${want.focus.slice(0, 3)} 1px inside its edge, with no box laid over it, the line right on its top`,
+        { boxRing: v.boxRing, ring: v.ring.content, lineBottom: round(v.line.bottom - o.y), want: want.focus });
       check([0, 1, 3].every((i) => SP.isEdge(v.lineWidths[i], 1, PX)) && ['top', 'left', 'right'].every((k) => same(v.lineEdges[k], want.hairline)),
         `high contrast ${name}: the line keeps its own 1px edge of the contrast border at its top and sides`, { widths: v.lineWidths, edges: v.lineEdges, want: want.hairline });
       const px = await grab(page, f, v);
       if (check(!!px, `high contrast ${name}: the message box's pixels are read from a screenshot`) && PX > 1) zoomedPicture(check, px, v, want, name);
       else if (px) {
-        const L = Math.round(o.x), R = Math.round(o.right) - 1, T = Math.round(v.line.y), B = Math.round(o.bottom) - 1, S = Math.round(v.line.bottom) - 1;
+        const L = Math.round(o.x), R = Math.round(o.right) - 1, T = Math.round(v.line.y), B = Math.round(o.bottom) - 1, S = Math.round(o.y);
         const midLine = Math.round((v.line.y + v.line.bottom) / 2), midBox = Math.round((v.line.bottom + o.bottom) / 2), midX = Math.round((o.x + o.right) / 2);
         const isFocus = (p) => same(p, want.focus);
         const read = (pts) => Object.fromEntries(Object.entries(pts).map(([k, [x, y]]) => [k, px(x, y)]));
@@ -224,7 +219,7 @@ async function run(t) {
           `high contrast ${name}: in the picture the box under the line is ringed 2px in the focus colour at its sides and bottom, over its edge and 1px outside`, { ...boxSide, want: want.focus });
         const seam = read({ edge: [midX, S], over: [midX, S - 1], above: [midX, S - 2], under: [midX, S + 1], outside: [L - 1, S - 1], rightOutside: [R + 1, S - 1], outsideAbove: [L - 1, S - 2] });
         check(isFocus(seam.edge) && isFocus(seam.over) && !isFocus(seam.above) && !isFocus(seam.under) && isFocus(seam.outside) && isFocus(seam.rightOutside) && !isFocus(seam.outsideAbove),
-          `high contrast ${name}: in the picture the line and the box meet in 2px of the focus colour, the line's bottom edge and the row over it, reaching 1px past the line's sides`, { ...seam, row: round(S - o.y), want: want.focus });
+          `high contrast ${name}: in the picture the line and the box meet in 2px of the focus colour, the box's top edge and the row over it, reaching 1px past the line's sides`, { ...seam, row: round(S - o.y), want: want.focus });
       }
       await pictures[name]();
     }
@@ -236,8 +231,8 @@ async function run(t) {
     const m = await until(async () => { const x = await now(); return x && x.hc && !x.light && x.inLine && x.settled ? x : null; }, 20000, 300) || await now();
     if (check(!!m && m.inLine, 'with the focus on the line\'s Learn more the focus is in the line', m && { inLine: m.inLine, focused: m.focused })) {
       const want = await f.evaluate(inks, FORMULAS);
-      check(m.ring.content === 'none' && m.boxOutline === 'none' && ['left', 'right', 'bottom'].every((k) => same(m.boxEdges[k], want.hairline)) && same(m.lineEdges.bottom, want.hairline),
-        'with the focus on Learn more the box has no ring and its edges, the one under the line too, are the contrast border at rest', { ring: m.ring.content, outline: m.boxOutline, edges: m.boxEdges, lineBottom: m.lineEdges.bottom, want: want.hairline });
+      check(m.ring.content === 'none' && m.boxOutline === 'none' && ['top', 'left', 'right', 'bottom'].every((k) => same(m.boxEdges[k], want.hairline)),
+        'with the focus on Learn more the box has no ring and its edges, the one under the line too, are the contrast border at rest', { ring: m.ring.content, outline: m.boxOutline, edges: m.boxEdges, want: want.hairline });
       const px = await grab(page, f, m);
       if (px && PX > 1) {
         /* One screen pixel of the contrast border at the box's side, and nothing of the focus colour outside it. */
