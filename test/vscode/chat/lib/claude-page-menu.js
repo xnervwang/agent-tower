@@ -12,21 +12,32 @@
  *   web link    on a link to a web page: Open in Integrated Browser and Copy Link, and nothing else (no Cut, Copy and
  *               Paste, no item of the conversation's)
  *   file link   on a link to a file: Reveal in Explorer View and Copy Link, and nothing else
+ *   words       on words selected in a reply: Cut, Copy and Paste, then Quote Reply Text (and Ask Side Question About
+ *               Reply Text where the engine asks side questions), then the conversation's items
  *
  * and the terminal Open Claude Code in Terminal opens, on a channel whose program waits, with Claude Code's logo on its
- * tab in Dark Modern, as the panel's terminal has (src/host/claude-terminal.js); what the tab draws in Light Modern is noted. The menu is read where VS Code draws it, with the lines
- * between its groups. The theme, the channel setting, the file the reply names and the terminal are put back.
+ * tab, as the panel's terminal has (src/host/claude-terminal.js): in Dark Modern and the two high contrast themes, and
+ * in Light Modern where VS Code's style sheet of the file icon theme comes before its sheet of terminals' icons, as on
+ * the panel's terminal (the first start of a new profile has them the other way round, see sheetOrder). The menu is
+ * read where VS Code draws it, with the lines between its groups. The theme, the channel setting, the file the reply
+ * names and the terminal are put back.
  */
 const fs = require('fs');
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
-const { FILE, WEB } = require('../helper/stand-in-turns/claude-page-menu');
+const { FILE, WEB, REPLY } = require('../helper/stand-in-turns/claude-page-menu');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-page-menu] Where are the notes?';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']]);
+/* The themes the terminal's tab is looked at in after Dark Modern: each its name, its id and the workbench's class. */
+const OTHER_THEMES = Object.freeze([['Light Modern', 'Default Light Modern', 'vs'], ['High Contrast', 'Default High Contrast', 'hc-black'],
+  ['High Contrast Light', 'Default High Contrast Light', 'hc-light']]);
 const CLIPBOARD = ['Cut', 'Copy', 'Paste'];
 const SESSION = ['Mark as Unread', 'Rename Conversation', 'Add to Group...', 'Fork Conversation'];
+/* The items for words selected in a reply, and the reply's last paragraph, words with no link in them, to select. */
+const REPLY_ITEMS = ['Quote Reply Text', 'Ask Side Question About Reply Text'];
+const WORDS = REPLY.split('\n').pop();
 const MENU = '.context-view .monaco-menu';
 /* A channel whose program waits until it is stopped, so that the terminal it runs in stays open to be looked at. */
 const HOLD = Object.freeze({ name: 'Stand-in hold', program: process.execPath, args: ['-e', 'setInterval(() => {}, 60000)'], env: {} });
@@ -51,6 +62,18 @@ function terminalTabs() {
     const b = getComputedStyle(l, '::before');
     return { shown: l.getClientRects().length > 0, image: b.backgroundImage, width: b.width, size: b.backgroundSize, uri: l.classList.contains('terminal-uri-icon') };
   });
+}
+
+/* In the workbench: where in the document's head VS Code's style sheet of the file icon theme is, and its sheet of the
+   rules for terminals' own icons on their editor tabs, -1 for one not there. VS Code makes the first as it first applies
+   a file icon theme, which a window does at once from what it kept of the theme and the first start of a new profile
+   only once the theme's extension is read, and the second as its terminals start; in a light theme the file icon
+   theme's rule for its light icons (.vs .show-file-icons .file-icon::before) is as specific as the terminals' rule, and
+   the later of the two wins. */
+function sheetOrder() {
+  const head = [...document.head.children];
+  return { fileIcons: head.findIndex((e) => e.classList.contains('contributedFileIconTheme')),
+    terminals: head.findIndex((e) => e.tagName === 'STYLE' && /\.terminal-tab\.terminal-uri-icon-/.test(e.textContent || '')) };
 }
 
 /* In the workbench, for a failure's evidence: the style rules VS Code wrote for terminals' own icons, and what the
@@ -151,11 +174,39 @@ async function run(t) {
           expect: `The same tab in ${tag} with VS Code's context menu open on the link "${FILE}" in the reply: two items, Reveal in Explorer View and Copy Link. No Cut, Copy or Paste, no item of the conversation's, and no line between groups.` });
       }
       await closeMenu();
+
+      // PM5. On words selected in a reply: Cut, Copy and Paste, then Quote Reply Text (with Ask Side Question About
+      // Reply Text where the engine asks side questions), then the conversation's items, as Claude Code's panel has its
+      // 6_claude group between them.
+      const at = await f.evaluate((words) => {
+        const p = [...document.querySelectorAll('#log .msg.reply p')].filter((x) => x.textContent.trim() === words).pop();
+        if (!p) return null;
+        const r = document.createRange();
+        r.selectNodeContents(p);
+        const s = window.getSelection();
+        s.removeAllRanges();
+        s.addRange(r);
+        const b = r.getBoundingClientRect();
+        return { x: Math.round(b.left + Math.min(12, b.width / 2)), y: Math.round(b.top + b.height / 2), words: String(s).trim() };
+      }, WORDS);
+      const frame = at ? await (await f.frameElement()).boundingBox() : null;
+      if (frame) await page.mouse.click(frame.x + at.x, frame.y + at.y, { button: 'right' });
+      await page.locator(`${MENU} .action-label`, { hasText: 'Quote Reply Text' }).first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+      const onWords = await page.locator(`${MENU} .actions-container > li`).evaluateAll(groupsOf);
+      check(!!at && at.words === WORDS && onWords.length === 3 && onWords[0].join('|') === CLIPBOARD.join('|') && onWords[1][0] === 'Quote Reply Text'
+        && onWords[1].every((w) => REPLY_ITEMS.includes(w)) && onWords[2].join('|') === SESSION.join('|'),
+      `${tag}: a right click on words selected in a reply shows Cut, Copy and Paste, then after a line Quote Reply Text, then after another the conversation's items, as Claude Code's panel has its reply items between them`, { at, onWords });
+      if (name === 'dark') {
+        await shot('claude-page-menu-05-words-dark', { features: ['claude-page-menu-words'], part: EDITOR,
+          expect: `The same tab in ${tag} with the words "${WORDS}" of the reply selected and VS Code's context menu open on them: Cut, Copy and Paste; under a line, Quote Reply Text (and Ask Side Question About Reply Text when it is there); under another line, Mark as Unread, Rename Conversation, Add to Group... and Fork Conversation. Not: Quote Reply Text above Cut.` });
+      }
+      await closeMenu();
+      await f.evaluate(() => { const s = window.getSelection(); if (s) s.removeAllRanges(); });
     }
 
-    // PM4. Open Claude Code in Terminal: the terminal's tab has Claude Code's logo, in Dark Modern. In a light theme the
-    // file icon theme's own rule for a light theme (.vs .show-file-icons .file-icon::before) is as specific as VS Code's
-    // rule for a terminal's own icon, and which of the two VS Code puts later wins; what the tab draws there is noted.
+    // PM4. Open Claude Code in Terminal: the terminal's tab has Claude Code's logo, in Dark Modern and the high contrast
+    // themes; in Light Modern where VS Code's two style sheets are in the order that lets it, as on the tab of Claude
+    // Code's panel's terminal (sheetOrder).
     await theme('Default Dark Modern');
     await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
     await k.setting('agentTower.chat.claude.channels', [...((await k.channels()) || []), HOLD]);
@@ -175,9 +226,25 @@ async function run(t) {
       icon || { tabs: await page.evaluate(terminalTabs), rules: await page.evaluate(iconRules) });
     await shot('claude-page-menu-04-terminal-icon', { features: ['claude-terminal-icon'], part: EDITOR,
       expect: 'In Dark Modern, an editor tab beside the chat tab, holding a terminal: its icon is Claude Code\'s orange logo, the same as on the chat tab, not VS Code\'s terminal icon (a prompt sign in a square).' });
-    await theme('Default Light Modern');
-    await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-light'))) || null, 15000, 200);
-    console.log(`  note  Light Modern: the terminal's tab draws ${JSON.stringify(await page.evaluate(terminalTabs))}`);
+    for (const [tag, idOf, kind] of OTHER_THEMES) {
+      await theme(idOf);
+      await until(async () => (await page.evaluate((x) => document.querySelector('.monaco-workbench').classList.contains(x), kind)) || null, 15000, 200);
+      const order = await page.evaluate(sheetOrder);
+      const drawn = await until(async () => (await page.evaluate(terminalTabs)).find((x) => x.shown && /claude\.svg/.test(x.image)) || null, 3000, 200);
+      if (kind !== 'vs') {
+        check(!!drawn && drawn.width === '16px' && drawn.size === '16px', `${tag}: the terminal's tab draws that logo 16px wide, as the tab of Claude Code's panel's terminal does`,
+          drawn || { tabs: await page.evaluate(terminalTabs), order, rules: await page.evaluate(iconRules) });
+      } else {
+        check(order.fileIcons >= 0 && order.terminals >= 0 && !!drawn === order.fileIcons < order.terminals,
+          `${tag}: the terminal's tab draws that logo when VS Code's style sheet of the file icon theme comes before its sheet of terminals' icons, and the theme's light file icon otherwise, as on the tab of Claude Code's panel's terminal in the same window`,
+          { drawn, order, tabs: await page.evaluate(terminalTabs) });
+        console.log(`  note  ${tag}: the file icon theme's style sheet is ${order.fileIcons < order.terminals ? 'before' : 'after'} the terminals' (the window's ${order.fileIcons < order.terminals ? 'icon theme came from a start before' : 'first start'}): the tab draws ${drawn ? 'the logo' : 'the light file icon'}`);
+      }
+      if (kind === 'hc-light') {
+        await shot('claude-page-menu-06-terminal-icon-hc-light', { features: ['claude-terminal-icon-themes'], part: EDITOR,
+          expect: 'In Default High Contrast Light, the terminal\'s editor tab beside the chat tab: its icon is Claude Code\'s orange logo, not VS Code\'s terminal icon and not a file icon (lines of text).' });
+      }
+    }
   } finally {
     await call('for (const x of globalThis.__claudePageMenuTerminals || []) x.dispose(); delete globalThis.__claudePageMenuTerminals; return true;').catch(() => {});
     await page.keyboard.press('Escape').catch(() => {});
@@ -188,4 +255,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, groupsOf, terminalTabs, iconRules };
+module.exports = { run, groupsOf, terminalTabs, iconRules, sheetOrder };

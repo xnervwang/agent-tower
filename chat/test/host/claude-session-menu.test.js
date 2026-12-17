@@ -8,8 +8,9 @@
  * Paste (group 5_cutcopypaste, left out where the page's context sets preventDefaultContextMenuItems), in VS Code's
  * order: groups by name, navigation first and those with none last, each group by its order. A Claude Code page has
  * the conversation's items after Cut, Copy and Paste, Mark as Unread, Rename Conversation and Add to Group... in the
- * order of Claude Code's panel, then Fork Conversation, which the panel's menu has not; a link's menu has only the
- * link's items, as the panel's has; a Codex page's menu is as it was. The tab of the terminal Open Claude Code in
+ * order of Claude Code's panel, then Fork Conversation, which the panel's menu has not; words selected in a reply add
+ * Quote Reply Text and Ask Side Question About Reply Text between the two, as the panel does; a link's menu has only
+ * the link's items, as the panel's has; a Codex page's menu is as it was. The tab of the terminal Open Claude Code in
  * Terminal opens has Claude Code's logo, as the panel's terminal has.
  */
 const test = require('node:test');
@@ -85,10 +86,11 @@ test('the reader of conditions reads =~, && before || and the parentheses', () =
 test('a Claude Code page\'s menu has Cut, Copy and Paste, then Mark as Unread, Rename, Add to Group and Fork, as Claude Code\'s panel has its session items under them', () => {
   assert.deepEqual(menuFor(on({})), [['Cut', 'Copy', 'Paste'], SESSION]);
   assert.deepEqual(TITLES['agentTower.chat.markUnread'], 'Mark as Unread');
-  /* Words selected in a reply add their own group above Cut, Copy and Paste; the conversation's stays last. */
-  const picked = menuFor(on({ selected: 'simple habit' }));
-  assert.deepEqual(picked.slice(-2), [['Cut', 'Copy', 'Paste'], SESSION]);
-  assert.deepEqual(picked[0], ['Quote Reply Text']);
+  /* Words selected in a reply add their own group between Cut, Copy and Paste and the conversation's, as Claude Code's
+     panel has its 6_claude group. */
+  assert.deepEqual(menuFor(on({ selected: 'simple habit' })), [['Cut', 'Copy', 'Paste'], ['Quote Reply Text'], SESSION]);
+  assert.deepEqual(menuFor(on({ selected: 'simple habit', aside: true })),
+    [['Cut', 'Copy', 'Paste'], ['Quote Reply Text', 'Ask Side Question About Reply Text'], SESSION]);
   /* What the engine cannot do is left out, the others keep their order. */
   assert.deepEqual(menuFor({ ...on({}), 'agentTower.chat.canFork': false, 'agentTower.chat.canRename': false }), [['Cut', 'Copy', 'Paste'], ['Mark as Unread', 'Add to Group...']]);
   /* An OpenCode page has the same menu: it is not a Codex page. */
@@ -106,6 +108,17 @@ test('the group is named after VS Code\'s Cut, Copy and Paste, with Mark as Unre
     ['agentTower.codex@1', 'agentTower.codex@2', '1_agentTower.chat@4', '1_agentTower.chat@1'], 'a Codex page\'s as they were');
 });
 
+test('the items for words selected in a reply are a group between Cut, Copy and Paste and the conversation\'s, as Claude Code\'s 6_claude', () => {
+  const groupsOf = (command) => MENU.filter((m) => m.command === `agentTower.chat.${command}`).map((m) => [/!agentTowerChatCodex/.test(m.when) ? 'other' : 'codex', m.group]);
+  assert.deepEqual(groupsOf('quoteSelection'), [['other', '6_agentTower.reply@1'], ['codex', '2_reply@1']]);
+  assert.deepEqual(groupsOf('askAboutSelection'), [['other', '6_agentTower.reply@2'], ['codex', '2_reply@2']]);
+  for (const m of MENU.filter((x) => /^agentTower\.chat\.(quoteSelection|askAboutSelection)$/.test(x.command))) {
+    assert.match(m.when, /&& agentTowerChatReplySelected( |$)/);
+    assert.match(m.when, /&& !?agentTowerChatCodex$/, 'a Codex page\'s and the others\', never both');
+  }
+  assert.ok('5_cutcopypaste'.localeCompare('6_agentTower.reply') < 0 && '6_agentTower.reply'.localeCompare('7_agentTower.session') < 0);
+});
+
 test('a link\'s menu has only its two items, on a web link and on a link to a file, as Claude Code\'s panel has it', () => {
   assert.deepEqual(menuFor(on({ link: 'https://example.com/notes' })), [['Open in Integrated Browser', 'Copy Link']]);
   assert.deepEqual(menuFor(on({ file: 'src/a.js', link: 'src/a.js#L3' })), [['Reveal in Explorer View', 'Copy Link']]);
@@ -121,6 +134,8 @@ test('a Codex page\'s menu is as it was: Cut, Copy and Paste on a link too, Fork
   assert.equal('agentTowerChatCodex' in P.menuContext({}), false);
   assert.deepEqual(menuFor(codex({})), [['Fork Conversation', 'Add to Group...'], ['Cut', 'Copy', 'Paste'], ['Mark as Unread', 'Rename Conversation']]);
   assert.deepEqual(menuFor(codex({ link: 'https://example.com/notes' })), [['Open in Integrated Browser', 'Copy Link'], ['Cut', 'Copy', 'Paste']]);
+  assert.deepEqual(menuFor(codex({ selected: 'simple habit' })),
+    [['Fork Conversation', 'Add to Group...'], ['Quote Reply Text'], ['Cut', 'Copy', 'Paste'], ['Mark as Unread', 'Rename Conversation']], 'Quote Reply Text above Cut, Copy and Paste');
   assert.equal('preventDefaultContextMenuItems' in P.menuContext({ codex: true, link: 'https://example.com/notes' }), false);
 });
 

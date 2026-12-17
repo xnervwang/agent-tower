@@ -104,7 +104,7 @@ test('the page opens it from /btw, the selection\'s bar and the right-click item
   const cmd = PKG.contributes.commands.find((c) => c.command === 'agentTower.chat.askAboutSelection');
   assert.equal(cmd.title, 'Ask Side Question About Reply Text');
   assert.ok(PKG.contributes.menus['webview/context'].some((m) => m.command === 'agentTower.chat.askAboutSelection'
-    && m.when === 'webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected && agentTowerChatSideQuestion'));
+    && m.when === 'webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatReplySelected && agentTowerChatSideQuestion && !agentTowerChatCodex'));
   assert.ok(pageAt('side-question.js') > 0);
   assert.ok(pageAt('side-question.js') < pageAt('chat.js'), 'loaded before chat.js');
 });

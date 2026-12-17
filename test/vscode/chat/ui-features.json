@@ -1455,4 +1455,9 @@
   "commands": [], "views": [] }
 ,{ "id": "claude-terminal-icon", "what": "The terminal Open Claude Code in Terminal opens has Claude Code's logo on its tab, as the Claude Code panel's terminal has, not VS Code's terminal icon",
   "steps": ["claude-page-menu"], "looks": ["claude-page-menu-04-terminal-icon"], "settings": ["agentTower.chat.claude.channels"], "commands": ["agentTower.chat.openClaudeInTerminal"], "views": [] }
+,{ "id": "claude-page-menu-words", "what": "A Claude Code page's right-click menu on words selected in a reply, as the Claude Code panel has it: VS Code's Cut, Copy and Paste first, then after the line between groups Quote Reply Text (with Ask Side Question About Reply Text where the engine asks side questions), then after another line Mark as Unread, Rename Conversation, Add to Group... and Fork Conversation; in Dark Modern and Light Modern",
+  "steps": ["claude-page-menu"], "looks": ["claude-page-menu-05-words-dark"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.quoteSelection"], "views": [] }
+,{ "id": "claude-terminal-icon-themes", "what": "The tab of the terminal Open Claude Code in Terminal opens draws Claude Code's logo 16px wide in Default High Contrast and Default High Contrast Light, as the Claude Code panel's terminal does; in Light Modern it draws the logo where VS Code's style sheet of the file icon theme comes before its sheet of terminals' icons, and the file icon theme's light icon where it comes after, as in the first start of a new profile, the same as the Claude Code panel's terminal there",
+  "steps": ["claude-page-menu"], "looks": ["claude-page-menu-06-terminal-icon-hc-light"], "settings": ["agentTower.chat.claude.channels"], "commands": ["agentTower.chat.openClaudeInTerminal"], "views": [] }
 ]
