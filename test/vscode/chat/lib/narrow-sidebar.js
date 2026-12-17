@@ -17,8 +17,11 @@
  * with the send button. The cache's minutes are left out, as the panel leaves them out of such a footer; the model's
  * tooltip still has them. On the lines the pill starts 8px after the part before it, the row's gap and 6px, as the
  * panel's chip at its footer's second fit stage. Dragged wider, from 560 down to 440 pixels, a row squeezed onto one
- * line with the cache warm keeps the pill whole with its × until the watch has given up its mark and its minutes, and
- * somewhere on the way the watch is without its mark beside the whole pill. An OpenCode page 346 pixels wide with nothing
+ * line with the cache warm cuts the pill short down to its least width, its × out of sight, before the watch gives up
+ * its mark and again before it gives up its minutes, as the panel counts its chip at its least width at fit stage 1: no
+ * squeeze is taken where the pill could still give way; just over the width where the watch first gives up its mark the
+ * pill is cut short beside the whole watch, and somewhere on the way the watch is without its mark beside the whole
+ * pill. An OpenCode page 346 pixels wide with nothing
  * selected, in its mode Ask before edits: the ring after the model's name where the mode's words would be cut with it on
  * the buttons' line, as the panel's footer takes its readings step for a mode that long, and on the buttons' line where
  * they fit; nothing else goes up, the mode cut by no more than it shows beside the side bar's history button. Then the history list in the side bar with words that match none of its rows, in the
@@ -104,6 +107,38 @@ function squeezeNow() {
   const on = !!pill && !!x && !x.hidden && (() => { const pb = pill.getBoundingClientRect(), xb = x.getBoundingClientRect(); return xb.top >= pb.top - 1 && xb.bottom <= pb.bottom + 1 && xb.right <= pb.right + 1; })();
   return { composer: document.getElementById('composer').clientWidth, fit: tools.dataset.fit || '', squeeze: tools.dataset.squeeze || '', lines: document.getElementById('composer').dataset.fit || '',
     warm: !!tools.querySelector('.cl-cache[data-cache-window="warm"]'), pill: !!pill && !pill.hidden, whole: on };
+}
+/* A squeezed row (#tools data-fit="1") as it is and with the last squeeze it took given back: the pill's width, its
+   least width, and how far the last part, with its margin, ends past the row's inner edge. The squeeze is given back
+   and put again in one go, with no frame between: composer-fit.js does not watch data-squeeze, so it is not fitted
+   again. Null where the row is not squeezed. */
+function squeezeNeedNow() {
+  const tools = document.getElementById('tools'), pill = document.getElementById('ctxPill');
+  if (!pill || pill.hidden || tools.dataset.fit !== '1') return null;
+  const px = (v) => parseFloat(v) || 0;
+  const read = () => {
+    const s = getComputedStyle(tools);
+    const edge = tools.getBoundingClientRect().right - px(s.borderRightWidth) - px(s.paddingRight);
+    let end = -Infinity;
+    for (const e of tools.children) {
+      if (e.hidden || !e.getClientRects().length || e.classList.contains('spacer')) continue;
+      const c = getComputedStyle(e);
+      if (c.display === 'none' || c.position === 'absolute' || c.position === 'fixed') continue;
+      end = Math.max(end, e.getBoundingClientRect().right + px(c.marginRight));
+    }
+    return { pill: Math.round(pill.getBoundingClientRect().width * 100) / 100, past: Math.round((end - edge) * 100) / 100 };
+  };
+  const was = tools.dataset.squeeze || '';
+  const taken = was.split(' ').filter(Boolean);
+  const now = read();
+  let fewer = null;
+  if (taken.length) {
+    const less = taken.slice(0, -1).join(' ');
+    if (less) tools.dataset.squeeze = less; else delete tools.dataset.squeeze;
+    fewer = read();
+    tools.dataset.squeeze = was;
+  }
+  return { squeeze: was, least: px(getComputedStyle(pill).minWidth), now, fewer };
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, folder } */
@@ -245,21 +280,50 @@ async function run(t) {
   await cache(Date.now());
   await until(() => f.evaluate(() => { const c = document.querySelector('#tools .cl-cache'); return !!c && c.dataset.cacheWindow === 'warm'; }), 10000);
 
-  // NS10. Wider, the cache warm and the lines selected: squeezed onto one line, the watch gives up its mark and then its
-  // minutes before the pill loses its ×, as the panel gives up its watch before its chip.
+  // NS10. Wider, the cache warm and the lines selected: squeezed onto one line, the pill is cut short down to its least
+  // width, its × out of sight, before the watch gives up its mark and again before it gives up its minutes, as the
+  // panel counts its chip at its least width at fit stage 1.
   await select();
   const sweep = [];
-  for (let w = 560; w >= 440; w -= 6) {
+  /* The row this wide, with what giving back its last squeeze would leave (squeezeNeedNow). */
+  const sample = async (w) => {
     const got = await widthTo(w);
     await sleep(300);
     const v = await until(async () => { const x = await f.evaluate(squeezeNow).catch(() => null); return x && x.pill ? x : null; }, 5000);
-    if (v) sweep.push({ side: got, ...v });
+    return v ? { side: got, ...v, need: await f.evaluate(squeezeNeedNow).catch(() => null) } : null;
+  };
+  for (let w = 560; w >= 440; w -= 6) {
+    const v = await sample(w);
+    if (v) sweep.push(v);
   }
-  const early = sweep.filter((v) => v.fit === '1' && v.warm && !v.whole && !/\bcountdown\b/.test(v.squeeze));
-  check(sweep.length >= 15 && !early.length, 'squeezed onto one line with the cache warm, the pill keeps its × until the watch has given up its mark and its minutes, from 560 down to 440 pixels', { early, sweep });
+  /* Squeezed, the pill at its least width at most 0.5px short and the row inside its edge; and each squeeze taken only
+     where, given back, the pill would be at its least width and the row past its edge: none while the pill could still
+     give way. */
+  const needless = sweep.filter((v) => v.fit === '1' && v.warm && (!v.need || v.need.now.pill < v.need.least - 0.5 || v.need.now.past > 0.5
+    || (v.need.fewer && !(v.need.fewer.pill <= v.need.least + 0.5 && v.need.fewer.past > 0))));
+  check(sweep.length >= 15 && !needless.length,
+    "squeezed onto one line with the cache warm, from 560 down to 440 pixels, the pill is cut short down to its least width before the watch gives up its mark, and again before it gives up its minutes, as the Claude Code panel counts its chip at its least width at fit stage 1: no squeeze is taken while the pill can still give way", { needless, sweep });
+  /* Just over the widest width where the watch is without its mark, 2px at a time: there the pill is cut short, its ×
+     out of sight, beside the whole watch, as the panel's chip is at 396 to 390 pixels before its watch gives up its mark. */
+  const marked = sweep.find((v) => v.fit === '1' && v.warm && /\bclock\b/.test(v.squeeze));
+  const over = [];
+  for (const d of marked ? [2, 4] : []) {
+    const v = await sample(marked.side + d);
+    if (v) over.push(v);
+  }
+  const cutBeside = [...over, ...sweep].find((v) => v.fit === '1' && v.warm && !v.squeeze && v.pill && !v.whole);
+  check(!!cutBeside, "just over the width where the warm cache's watch first gives up its mark, the pill is cut short, its × out of sight, beside the whole watch", { marked, over });
+  if (cutBeside) {
+    await widthTo(cutBeside.side);
+    const again = await until(async () => { const x = await f.evaluate(squeezeNow).catch(() => null); return x && x.fit === '1' && !x.squeeze && !x.whole ? x : null; }, 5000);
+    if (again) {
+      await picture('ns12-claude-squeezed-pill-cut-dark', { features: ['squeezed row pill before watch'],
+        expect: `The secondary side bar, ${cutBeside.side} pixels wide, with a Claude Code page in Default Dark Modern whose prompt cache is warm and lines 3 to 5 of narrow-side.txt selected. Under the message box's field one line: +, /, the round context ring, the model's name and effort, a grey pill "3 lines" with no lines mark and no × (its words whole, no ellipsis), then the cache's watch with its clock mark and its minutes, the information, Focus view and sound buttons, the mode and the send button at the right end inside the box. Not a × on the pill, not the watch without its mark, not a second line.` });
+    }
+  }
   check(sweep.some((v) => v.fit === '1' && v.warm && v.whole && /\bclock\b/.test(v.squeeze) && !/\bcountdown\b/.test(v.squeeze)),
     'at some width the watch is without its mark and the pill whole beside it', sweep);
-  console.log(`  note  narrow side bar: squeezed by width: ${sweep.map((v) => `${v.side}:${v.fit || v.lines || '0'}${v.squeeze ? `[${v.squeeze}]` : ''}${v.whole ? '' : '-cut'}`).join(' ')}`);
+  console.log(`  note  narrow side bar: squeezed by width: ${[...sweep, ...over].sort((a, b) => b.side - a.side).map((v) => `${v.side}:${v.fit || v.lines || '0'}${v.squeeze ? `[${v.squeeze}]` : ''}${v.whole ? '' : '-cut'}${v.need ? `(${v.need.now.pill}${v.need.fewer ? `/${v.need.fewer.pill},${v.need.fewer.past}` : ''})` : ''}`).join(' ')}`);
   await unselect();
   await widthTo(SIDE);
 
