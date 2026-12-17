@@ -441,8 +441,10 @@ function start(context, log, gate, channel, core) {
      fork it (OpenCode says so once it has started). With no chat tab in front they say what OpenCode can do. The
      commands check the conversation they are given again, since a tab's context menu can be opened on a tab behind. */
   let capsShown = '';
-  /* Codex keeps no record of a temporary conversation to hold a name, so one cannot be renamed until it is kept; set
-     once the temporary conversations are known (below). */
+  /* A temporary Codex conversation is an ordinary Codex thread, which Codex writes down with its first message: until
+     then Codex keeps no record of it to hold a name, so one with no message yet cannot be renamed. Once it has one it is
+     renamed as any other, the hourglass drawn before its title and never stored in it. Set once the temporary
+     conversations are known (below). */
   let unnamable = () => false;
   const canRenameHere = (id) => backend.canRename(id || undefined) === true && !(id && unnamable(id));
   const noteRename = () => {
@@ -560,7 +562,23 @@ function start(context, log, gate, channel, core) {
   const temporaries = temporary.createTemporaries({ sources: { opencode: ap.ID, ...Object.fromEntries(engineAgents.AGENTS.map((a) => [a.engine, a.id])) },
     engineOf: (id) => backend.engineOf(id), log });
   subs.push(temporaries);
-  unnamable = (id) => { try { return backend.engineOf(id) === 'codex' && temporaries.is(id); } catch (_) { return false; } };
+  /* Whether this window has conversation `id` open with no message and no reply yet, and no earlier turns on a page of
+     it. false when it has neither its record nor a page of it here: Codex's own answer to the rename then decides. */
+  const noMessageYet = (id) => {
+    const s = manager && manager.snapshot(id);
+    const pages = pagesOf(id);
+    if (!s && !pages.length) return false;
+    if (s && (s.lastUserAt > 0 || s.lastReplyAt > 0)) return false;
+    return !pages.some((c) => c.state.earlier || c.state.items.some((it) => it.kind === 'user' || it.kind === 'text'));
+  };
+  /* The temporary Codex conversations last found with no message yet, whose Rename comes with their first message. */
+  const namedLater = new Set();
+  unnamable = (id) => {
+    let no = false;
+    try { no = backend.engineOf(id) === 'codex' && temporaries.is(id) && noMessageYet(id); } catch (_) { no = false; }
+    if (no) namedLater.add(id); else namedLater.delete(id);
+    return no;
+  };
   subs.push(temporaries.onDidChange(() => noteRename()));
   const temps = temporaries.of('opencode');
   if (core) for (const a of engineAgents.AGENTS) temporaries.of(a.engine).attach(core);
@@ -673,6 +691,8 @@ function start(context, log, gate, channel, core) {
   });
   subs.push(manager);
   subs.push(manager.onDidChange((e) => { const s = e && manager.snapshot(e.sessionId); if (s) unseenRecord.note(s.sessionId, s.unseen === true); }));
+  /* A temporary Codex conversation's first message gives its tab's menu and its page the Rename it had not. */
+  subs.push(manager.onDidChange((e) => { const id = e && e.sessionId; if (id && namedLater.has(id) && !unnamable(id)) noteRename(); }));
   modelChanges = createSetModel({
     manager,
     models: () => models.list().then(() => models.shown()),
@@ -1001,7 +1021,9 @@ function start(context, log, gate, channel, core) {
     /* /instructions: the folder the conversation works in, else the window's first. */
     const instructionsFolder = () => conv.cwd || folderPaths()[0] || '';
     const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
+    /* Its model pill names the model /persistent puts it on at once (onModel), as after a pick in its model menu. */
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
+      onModel: () => chat.showModel(conv.getModel()),
       undo: codexUndo.createCodexUndo({ id: entry.id, backend, post: (m) => chat.post(m), log }), onCommands: () => chat.postCommands(), memo }) : null;
     /* Its page's message box as Codex's panel has it: the focus of Ctrl+N and the Enter behavior (src/host/codex-cmds.js). */
     if (cxComposer) codexCmds.page(cxComposer, { panel, post: (m) => chat.post(m) });
@@ -2859,8 +2881,8 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.closeSidebarConversation`, () => sidebar.close()),
     /* The sidebar's history button: shows the view with its history list open, at the top of its page. Without the
        session list's rows, Open Conversation, which opens the one picked in the sidebar. */
-    /* The walkthrough of the chat pages (package.json walkthroughs), as Claude Code's Open Walkthrough, its group
-       maximized to show its pictures when the chat tabs' locked group put it beside them (src/host/walkthrough.js). */
+    /* The walkthrough of the chat pages (package.json walkthroughs), as Claude Code's Open Walkthrough: beside the chat
+       tabs' locked group, both groups on the screen (src/host/walkthrough.js). */
     vscode.commands.registerCommand(`${brand.prefix}.openWalkthrough`, () => openWalkthrough(vscode,
       `${context.extension ? context.extension.id : 'xnervwang.agent-tower'}#agentTower.chatWalkthrough`)),
     /* The sidebar's history button: a second press closes the list, as Claude Code's Hide does. */

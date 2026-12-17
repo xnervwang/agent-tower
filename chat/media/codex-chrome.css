@@ -300,6 +300,17 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   font-size: 0.9em;
   opacity: 0.7;
 }
+/* The link icon at the end of a row that opens a page in the browser: three quarters faint, full while the row is
+   pointed at or has the focus, as Codex's. */
+.cx-pop-item .cx-pop-ext {
+  flex: none;
+  margin-left: auto;
+  opacity: 0.75;
+}
+.cx-pop-item:hover .cx-pop-ext,
+.cx-pop-item:focus .cx-pop-ext {
+  opacity: 1;
+}
 /* The MCP list's rows are none to pick: each dimmed to half, as Codex's. */
 .cx-pop.cx-mcp .cx-pop-item:disabled {
   opacity: 0.5;

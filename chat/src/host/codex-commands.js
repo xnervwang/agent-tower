@@ -9,7 +9,8 @@
  *   agentTower.chat.openCodexSettings   the Codex Settings tab (src/host/codex-settings-panel.js), for the Codex of the
  *                                       conversation it is given or of the chat tab in front, else of a channel
  *   agentTower.chat.openCodexConfig     Codex's config.toml in the editor, made empty first when it is not there, as
- *                                       Codex's Open config.toml does
+ *                                       Codex's Open config.toml does; in the Codex Settings tab's group while that tab
+ *                                       is in front, as Codex's page opens it as one more tab of its own group
  *   agentTower.chat.logOutOfCodex       signs a channel's Codex out of its account after "Log out?", as Codex's profile
  *                                       menu does; Account & usage then shows it signed out. Only where Codex's page
  *                                       offers its Log out (the engine's logOutState()): elsewhere it says why and asks
@@ -107,7 +108,7 @@ function createCodexCommands(deps) {
 
   const settings = createCodexSettings({
     vscode, extensionUri: deps.extensionUri, engine, channels, conversation: conversationOf, folder: () => deps.folder() || '',
-    openConfig: (o) => openConfig(o), log,
+    openConfig: (o, at) => openConfig(o, at), log,
   });
 
   /* The engine's `o` for a command's argument: a conversation id, { sessionId?, channel? }, or the Codex tab in front. */
@@ -121,12 +122,21 @@ function createCodexCommands(deps) {
     return { ...(channel ? { channel } : {}), ...(folder ? { cwd: folder } : {}) };
   };
 
-  async function openConfig(o) {
+  /* Codex's page opens config.toml with vscode.open and no options: one more tab of the group its settings page is in,
+     a preview tab the focus goes to. Here that group is the Codex Settings tab's, given by its number (`at.viewColumn`
+     from the tab, or the tab's own while it is the tab in front), as a number takes the group even when it is locked:
+     the tab opened from a conversation whose group is locked is in that group (codex-settings-panel.js columnFor), and
+     with no number VS Code would open config.toml in a new group beside it. With no Settings tab in front, VS Code
+     places it as before. */
+  async function openConfig(o, at) {
     const e = engine();
     if (!e || typeof e.configFile !== 'function') { tell('Codex has not started in this window.'); return false; }
     const f = await e.configFile({ ...(o || {}), create: true });
     if (!f || !f.path) return false;
-    await vscode.window.showTextDocument(vscode.Uri.file(f.path));
+    const group = (n) => (Number.isInteger(n) && n > 0 ? n : 0);
+    const tab = settings.panel;
+    const column = group(at && at.viewColumn) || (tab && tab.active ? group(tab.viewColumn) : 0);
+    await vscode.window.showTextDocument(vscode.Uri.file(f.path), ...(column ? [{ viewColumn: column }] : []));
     return true;
   }
 

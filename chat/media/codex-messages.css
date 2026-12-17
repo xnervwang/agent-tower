@@ -424,22 +424,6 @@ body[data-agent="Codex"] .msg.user .bubble code {
 
 /* ---------- replies ---------- */
 
-/* A reply that is only a dash or [[quiet]] shows, as on Codex's panel, drawn as Markdown (media/chat.js): a lone dash
-   is an empty list, drawn as a dim "-"; the turn's figures stay under it. */
-body[data-agent="Codex"] .msg.reply.quiet {
-  display: block;
-}
-body[data-agent="Codex"]:not([data-off~="turnFigures"]) .figures-row.quiet {
-  display: block;
-}
-body[data-agent="Codex"] .msg.reply .md > ul:only-child:has(> li:only-child:empty) {
-  list-style: none;
-  padding-inline-start: 0;
-}
-body[data-agent="Codex"] .msg.reply .md > ul:only-child > li:only-child:empty::before {
-  content: "-";
-  color: var(--vscode-descriptionForeground);
-}
 /* A link to another conversation: the link colour, underlined only while the pointer is on it; its hover label is the
    page's own (codex-messages.js fileLinks). */
 body[data-agent="Codex"] .md a.conv-link {

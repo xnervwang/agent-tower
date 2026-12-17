@@ -556,12 +556,9 @@ test('the list of a Codex conversation\'s messages has 11px words, 5px corners a
   assert.match(cssRule('body[data-agent="Codex"] #outline .outline-row,\nbody[data-agent="Codex"] #outline .outline-none'), /padding: 4px 10px;/);
 });
 
-test('a Codex reply that is only a dash shows as a dim dash, drawn as Markdown, with its turn\'s figures', () => {
-  assert.match(cssRule('body[data-agent="Codex"] .msg.reply.quiet'), /display: block;/);
-  assert.match(cssRule('body[data-agent="Codex"]:not([data-off~="turnFigures"]) .figures-row.quiet'), /display: block;/);
-  assert.match(cssRule('body[data-agent="Codex"] .msg.reply .md > ul:only-child:has(> li:only-child:empty)'), /list-style: none;/);
-  assert.match(cssRule('body[data-agent="Codex"] .msg.reply .md > ul:only-child > li:only-child:empty::before'), /content: "-";\n\s*color: var\(--vscode-descriptionForeground\);/);
-  assert.match(PAGE, /if \(e\.item && e\.item\.quiet === true && !CM\) \{ e\.body\.textContent = e\.text;/, 'a Claude Code page still hides it');
+test('a Codex reply that is only a dash is drawn as Markdown, and hidden with its turn\'s figures as on the other pages', () => {
+  assert.ok(!/body\[data-agent="Codex"\][^{]*\.msg\.reply\.quiet/.test(CSS), 'no rule of a Codex page\'s own shows a quiet reply');
+  assert.match(PAGE, /if \(e\.item && e\.item\.quiet === true && !CM\) \{ e\.body\.textContent = e\.text;/, 'only a page other than Codex\'s draws it as its words');
 });
 
 test('with userMessageEdge off, a Codex supervisor\'s and another conversation\'s message keep their bar and fill, as on the other pages', () => {

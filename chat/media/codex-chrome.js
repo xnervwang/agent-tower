@@ -358,7 +358,8 @@
   /*
    * The header's Settings menu, as Codex's profile menu has it on its VS Code page. `auth` is what the host sends
    * ('cxChromeAuth', the engine's authState()), or null before Codex has answered. First how Codex is signed in: with
-   * ChatGPT the email, a click on which copies the user ID, then the workspace or else Personal account; with an API key
+   * ChatGPT the email, a click on which copies the user ID, then the workspace or else Personal account, then Upgrade
+   * for higher limits while the plan is a free or Go one (UPGRADE_PLANS), which opens ChatGPT's pricing page; with an API key
    * or Amazon Bedrock a greyed "Logged in with ..."; Sign in with ChatGPT where Codex needs an OpenAI sign-in and has no
    * ChatGPT, API key or token sign-in nor an OpenAI one kept. Then a line, Codex settings and Keyboard shortcuts, then
    * Log out while Codex needs an OpenAI sign-in. A provider of config.toml that needs no OpenAI sign-in, and Vertex AI,
@@ -367,12 +368,16 @@
    */
   const AUTH_WORDS = Object.freeze({ apiKey: 'Logged in with API key', amazonBedrock: 'Logged in with Amazon Bedrock' });
   const OPENAI_KINDS = Object.freeze(['chatgpt', 'apiKey', 'personalAccessToken']);
+  /* The ChatGPT plans Codex's profile menu offers its upgrade for, and the row's words, icon and link icon. */
+  const UPGRADE_PLANS = Object.freeze(['free', 'go']);
+  const UPGRADE_ROW = Object.freeze({ id: 'upgrade', label: 'Upgrade for higher limits', icon: 'sparkle-filled', external: true });
   function settingsRows(auth) {
     const a = auth && typeof auth === 'object' && auth.read === true ? auth : null;
     const top = [];
     if (a && a.kind === 'chatgpt') {
       if (a.email) top.push({ id: 'email', label: String(a.email), icon: 'account', dim: true, ariaLabel: `Copy user ID for ${a.email}`, disabled: !a.userId });
       top.push({ id: 'account', label: a.workspace ? String(a.workspace) : 'Personal account', icon: 'organization', disabled: true });
+      if (UPGRADE_PLANS.includes(String(a.plan || '').toLowerCase())) top.push({ ...UPGRADE_ROW });
     }
     if (a && Object.prototype.hasOwnProperty.call(AUTH_WORDS, a.kind)) top.push({ id: 'auth', label: AUTH_WORDS[a.kind], icon: 'account', disabled: true });
     if (a && a.required && !OPENAI_KINDS.includes(a.kind) && !a.openAIAuth) top.push({ id: 'signin', label: 'Sign in with ChatGPT', icon: 'sign-in' });
@@ -409,7 +414,7 @@
     if (cites) out.push({ id: 'memories', label: memoryWords(cites), icon: 'book' });
     return out;
   }
-  const HEADER_PARTS = { HEAD_WORDS, recentLabel, recentLive, titleWords, runningCount, AUTH_WORDS, settingsRows, authOf, COPIED_WORDS, copiedNote, LATEST_WORDS,
+  const HEADER_PARTS = { HEAD_WORDS, recentLabel, recentLive, titleWords, runningCount, AUTH_WORDS, UPGRADE_PLANS, settingsRows, authOf, COPIED_WORDS, copiedNote, LATEST_WORDS,
     memoryWords, reviewWords, replyMenuRows };
 
   /*
@@ -1753,6 +1758,8 @@
         if (r.secondary) words.append(el('span', 'cx-pop-desc', r.secondary));
         b.append(r.lead ? el('span', 'cx-pop-key', r.lead) : r.mark ? markOf(r.mark) : icon(r.icon || 'blank'), words);
         if (r.trail) b.append(el('span', 'cx-pop-trail', r.trail));
+        /* A row that opens a page in the browser ends in Codex's link icon, faint until the row is pointed at. */
+        if (r.external) { const ext = icon('link-external'); ext.classList.add('cx-pop-ext'); b.append(ext); }
         if (r.sub) b.append(icon('chevron-right'));
         else if (r.current) b.append(r.tick ? markOf(r.tick, 'cx-pop-tick') : icon('check'));
         b._row = r;
@@ -2159,6 +2166,7 @@
       else if (r.id === 'shortcuts') api.postMessage({ type: 'cxChromeShortcuts' });
       else if (r.id === 'email' && auth && auth.userId) api.postMessage({ type: 'copy', text: auth.userId, tag: 'userId' });
       else if (r.id === 'signin') api.postMessage({ type: 'cxChromeSignIn' });
+      else if (r.id === 'upgrade') api.postMessage({ type: 'cxChromeUpgrade' });
       else if (r.id === 'logout') api.postMessage({ type: 'cxChromeLogOut' });
     }));
     newBtn.addEventListener('click', () => page('new'));

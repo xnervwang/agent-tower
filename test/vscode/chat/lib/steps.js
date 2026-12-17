@@ -285,6 +285,7 @@ const NEEDS = {
   'claude-ended-fold': [],
   'claude-long-lines': [],
   'claude-step-leftovers': [],
+  'claude-open-file-kinds': [],
   'claude-call-cost': [],
   'claude-deny-box-lit': [],
   'claude-suggestion-key': [],
@@ -445,6 +446,16 @@ const NEEDS = {
   'claude-page-tip': [],
   'claude-plan-tab-look': [],
   'claude-compaction-keys': [],
+  'cx-planhover': [],
+  'cx-cxtemprename': [],
+  'cx-mapquiet': [],
+  'cx-configopen': [],
+  'opencode-map-me-dot': [],
+  'cx-upgrade': [],
+  'cx-hostreopen': [],
+  'cx-hostreopen-off': [],
+  'cx-rowtime': [],
+  'cx-judge': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

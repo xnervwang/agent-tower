@@ -59,6 +59,7 @@ const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const galleryRun = require(path.join(ROOT, 'test', 'fake-codex', 'gallery-run.js'));
 const { awayAndBack, awayAndBackByLog, clickLog } = require('./focus-back');
 const ICONS = require('./cx-icons');
+const SP = require('./screen-px');
 /* The message cx-tl-thinking sends, which handle() answers with a turn whose thinking streams after a pause. */
 const THINK = 'Think it over before you answer.';
 const THINK_PAUSE_MS = 4000;
@@ -812,6 +813,11 @@ function pngOf(w, h) {
 const FILES = [['src/refunds/import.js', 'update', 14, 3], ['src/refunds/rows.js', 'add', 22, 0], ['test/refunds.test.js', 'add', 30, 0],
   ['docs/refunds.md', 'update', 4, 1], ['src/ledger/totals.js', 'update', 2, 2]];
 
+/* Whether a box read as `n` ({ edgeWidth }, its computed border-top-width) has the 1px edge Codex's page gives the change
+   card and its View changes, as the screen draws it where one screen pixel is `px` page pixels: a whole number of
+   screen pixels, 1.44px in a window zoomed to level -2 (lib/screen-px.js). */
+const cardEdgeOk = (n, px = 1) => !!n && SP.isEdge(n.edgeWidth, 1, px);
+
 async function cards(t) {
   const { call, check, shot, until, sleep, folder } = t;
   const opened = await codexPage(t);
@@ -902,7 +908,9 @@ async function cards(t) {
     view.hidden = wasHidden;
     return out;
   });
-  check(look.edgeWidth === '1px' && Math.abs(alpha(look.edge) - 0.08) < 0.01 && look.radius === '10px' && look.head === 64,
+  /* A 1px edge is drawn as one screen pixel at least, 1.44px in a window zoomed to level -2 (lib/screen-px.js). */
+  const PX = await SP.screenPx(chat);
+  check(cardEdgeOk(look, PX) && Math.abs(alpha(look.edge) - 0.08) < 0.01 && look.radius === '10px' && look.head === 64,
     'the change card has a 1px edge of the words\' colour at 8%, rounded 10px, and a 64px head', look);
   check(look.iconFill === 'rgba(0, 0, 0, 0)' && look.glyph === '24px' && look.iconBox[0] === 40 && look.iconBox[1] === 24,
     'its icon is 24px in a 40px cell with no block under it', look);
@@ -910,7 +918,7 @@ async function cards(t) {
     'its title is 13px and medium, its counts 12px on one line', look);
   check(!!look.undo && look.undo.font === '12px' && look.undo.height === 28 && look.undo.radius === '10px' && look.undo.glyph === '14px' && alpha(look.undo.fill) === 0,
     'Undo is 28px high, rounded 10px, in 12px words with a 14px arrow, on no fill', look.undo);
-  check(!!look.view && look.view.font === '12px' && look.view.height === 28 && look.view.radius === '10px' && look.view.edgeWidth === '1px'
+  check(!!look.view && look.view.font === '12px' && look.view.height === 28 && look.view.radius === '10px' && cardEdgeOk(look.view, PX)
     && Math.abs(alpha(look.view.edge) - 0.08) < 0.01 && Math.abs(alpha(look.view.fill) - 0.025) < 0.01,
     'View changes is 28px high, rounded 10px, in 12px words, a 2.5% fill in a 1px edge at 8% of the words\' colour', look.view);
   check(Math.abs(look.place.words - 63) <= 1 && Math.abs(look.place.undoToView - 8) <= 1 && Math.abs(look.place.afterView - 13) <= 1,
@@ -1730,4 +1738,4 @@ async function galleryLive(t) {
   await dropStandIn(call);
 }
 
-module.exports = { plan, cards, commands, requests, thinking, galleryLive, handle, codexPage, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, THINK };
+module.exports = { plan, cards, commands, requests, thinking, galleryLive, handle, codexPage, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
