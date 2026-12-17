@@ -17,6 +17,7 @@
  * put back to Dark 2026 and WIDTH.
  */
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
 const WIDE = 786;
 const NEAR = 0.5;
 
@@ -74,6 +75,7 @@ async function run(t) {
   check(!!later, `claude empty page: the rows' times (${first.times.join(', ')}) worked out again a minute on, as the Claude Code panel's`, later || first);
   if (later) console.log(`  note  claude empty page, a minute on: times ${later.times.join(' ')}`);
 
+  const PX = await SP.screenPx(f);
   for (const [name, fill, edge] of [['Dark 2026', 'fill14', false], ['Light 2026', 'fill11', false], ['Default High Contrast', 'none', true], ['Default High Contrast Light', 'listHover', true]]) {
     await lookTheme(theme(name));
     f = (await pageOf(id)) || f;
@@ -83,7 +85,10 @@ async function run(t) {
     if (v) console.log(`  note  claude empty page, ${name} under the pointer: ${say(v)}; want fill ${v.want[fill]}, ink ${v.want.ink}, accent ${v.want.accent}`);
     check(!!v && v.hovered && v.fill === v.want[fill], `claude empty page, ${name}: a row under the pointer on the panel's hover fill (${fill})`, v);
     check(!!v && v.time === v.want.ink && v.want.ink !== v.want.quiet, `claude empty page, ${name}: its time in the page's primary ink under the pointer, not the quiet ink`, v);
-    if (edge) check(!!v && v.outline === `dashed 1px ${v.want.accent}` && v.offset === '-1px', `claude empty page, ${name}: a dashed 1px edge of the focus colour inside the row`, v);
+    /* A 1px edge is drawn as one screen pixel at least, 1.44px in a window zoomed to level -2 (lib/screen-px.js). */
+    const [style, width, ...ink] = v && typeof v.outline === 'string' ? v.outline.split(' ') : [];
+    if (edge) check(!!v && style === 'dashed' && SP.isEdge(width, 1, PX) && ink.join(' ') === v.want.accent && SP.isEdge(-parseFloat(v.offset), 1, PX),
+      `claude empty page, ${name}: a dashed 1px edge of the focus colour inside the row`, v);
     else check(!!v && v.outline.startsWith('none'), `claude empty page, ${name}: no edge round the row`, v);
     if (name === 'Dark 2026') {
       await clear();
