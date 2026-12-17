@@ -4789,6 +4789,9 @@ async function main() {
        edge colour, the words 10px in and one quoted line one line high, in a dark, a light and a high contrast theme, on
        the stand-in claude program (lib/claude-reply-quote.js). */
     if (!real && step('claude-reply-quote')) await require('./lib/claude-reply-quote').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A subagent picked in the subagent filter with Focus view on shows its rows alone, no line of the main
+       conversation's calls, on the stand-in claude program (lib/claude-subagent-only-rows.js). */
+    if (!real && step('claude-subagent-only-rows')) await require('./lib/claude-subagent-only-rows').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
