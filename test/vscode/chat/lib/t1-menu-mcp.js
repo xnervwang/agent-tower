@@ -92,7 +92,7 @@ function readForm() {
   if (!box) return null;
   const boxes = [...box.querySelectorAll('.cl-hook-input, .cl-hook-select')].map((n) => {
     const cs = getComputedStyle(n);
-    return { tag: n.tagName, height: n.getBoundingClientRect().height, paddingTop: cs.paddingTop, paddingRight: cs.paddingRight, lineHeight: cs.lineHeight,
+    return { tag: n.tagName, height: n.getBoundingClientRect().height, minHeight: cs.minHeight, paddingTop: cs.paddingTop, paddingRight: cs.paddingRight, lineHeight: cs.lineHeight,
       mono: cs.fontFamily === getComputedStyle(document.body).getPropertyValue('--vscode-editor-font-family').trim() || /mono/i.test(cs.fontFamily),
       appearance: cs.appearance, image: cs.backgroundImage, fill: cs.backgroundColor };
   });
@@ -100,7 +100,8 @@ function readForm() {
   const foot = box.querySelector('.cl-hook-actions + .cl-hook-foot');
   const transport = box.querySelector('#cl-mcp-transport');
   const fill = boxes.length ? boxes[0].fill : '';
-  return { title: (box.querySelector('.cl-step-title') || {}).textContent || '', boxes,
+  /* macOS draws a one-line box taller than its line and padding (27.07px with the same rules). */
+  return { title: (box.querySelector('.cl-step-title') || {}).textContent || '', boxes, mac: /Mac/.test(navigator.platform),
     transports: transport ? [...transport.options].map((o) => o.textContent) : [],
     footLink: foot && foot.querySelector('.cl-link') ? foot.querySelector('.cl-link').textContent : '',
     footGap: acts && foot ? foot.getBoundingClientRect().top - acts.getBoundingClientRect().bottom : null,
@@ -174,7 +175,8 @@ async function run(t) {
     const formSeen = form || await f.evaluate(readForm);
     if (check(!!form && form.title === 'Add MCP server', 'Add server opens the Add MCP server form', formSeen)) {
       const one = form.boxes.filter((b) => b.tag !== 'TEXTAREA');
-      check(one.every((b) => near(b.height, 26.2) && b.paddingTop === '3px' && b.lineHeight === '18.2px'), 'its one-line boxes and choices are 26.2px high, 3px over and under their words on lines 1.4 high', one);
+      check(one.every((b) => b.minHeight === '26px' && b.paddingTop === '3px' && b.lineHeight === '18.2px' && (form.mac ? b.height <= 27.5 : near(b.height, 26.2))),
+        'its one-line boxes and choices are at least 26px high, 3px over and under their words on lines 1.4 high: 26.2px (on macOS at most 27.5px)', one);
       check(form.boxes.filter((b) => b.tag === 'TEXTAREA').every((b) => near(b.height, 68.6)), 'its two boxes for more than one line are three lines high, 68.6px', form.boxes);
       check(form.boxes.filter((b) => b.tag !== 'SELECT').every((b) => b.mono), 'what is typed in its boxes is in the editor\'s font', form.boxes);
       const picks = form.boxes.filter((b) => b.tag === 'SELECT');
