@@ -149,11 +149,14 @@ module.exports = async ({ eq, root }) => {
 
   // The step files.
   const files = stepFiles(root);
-  /* Opens a conversation in the side bar of the step's window: by the command, or by focusing the chat's side bar view. */
-  const opens = (s) => /newConversationInSidebar|viewId\}?\.focus|viewId \+ "\.focus"|arg \+ "\.focus"|sidebarSecondary\.focus|\$\{VIEW\}\.focus/.test(s);
+  /* Where a step opens the chat's side bar view or a conversation in it: the commands, or a focus of the view. */
+  const OPENS = /newConversationInSidebar|agentTower\.chat\.openSidebar|viewId\}?\.focus|viewId \+ "\.focus"|arg \+ "\.focus"|sidebarSecondary\.focus|\$\{VIEW\}\.focus/g;
+  const lastOpen = (s) => { let at = -1; for (const m of s.matchAll(OPENS)) at = m.index; return at; };
+  /* A step that opens the view in a window of its own (t.open()) closes that window. */
   const ownWindow = (s) => /await t\.open\(\)/.test(s) && !/newConversationInSidebar/.test(s.replace(/w\.call\([^\n]*/g, ''));
-  const puts = (s) => /sideLeftAsFound|sideKept|sideBarAway|closeAuxiliaryBar/.test(s);
-  eq(files.filter((f) => opens(f.text) && !ownWindow(f.text) && !puts(f.text)).map((f) => f.name), [],
+  /* Leaves the side bar as it found it through lib/editor-room.js, or closes it after the last place it opens it. */
+  const puts = (s) => /sideLeftAsFound|sideKept|sideBarAway/.test(s) || s.lastIndexOf('closeAuxiliaryBar') > lastOpen(s);
+  eq(files.filter((f) => lastOpen(f.text) >= 0 && !ownWindow(f.text) && !puts(f.text)).map((f) => f.name), [],
     'every step file but Codex\'s that opens a conversation in the side bar leaves the side bar as it found it');
   const weak = [
     ['reads the width as soon as it differs from the one before', /\b(?:n|fw|x|w|v) !== was\b|\.view !== before\b|width - before\) > 0\.5/],
