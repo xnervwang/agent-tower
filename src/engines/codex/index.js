@@ -371,6 +371,8 @@ function createEngine(ctx = {}) {
     return k.stamp === listStampNow() ? rowsCopy(k.rows) : null;
   };
   const rowsCopy = (rows) => rows.map((r) => ({ ...r }));
+  /* Rows given again with no app-server read, with where each is open now (elsewhere.js keptRows). */
+  const marked = (rows) => { each('keptRows', rows); return rows; };
   /* The rows the last listing of the same folders gave, else the newest listing's, else none. */
   const lastListed = (opts) => {
     const k = listings.get(JSON.stringify(opts || {}));
@@ -1274,11 +1276,11 @@ function createEngine(ctx = {}) {
       if (background !== true) {
         /* Nothing changed since the last listing (quietRows): its rows, with no app-server started or kept. */
         const kept = quietRows(o);
-        if (kept) return Promise.resolve(mine(kept));
+        if (kept) return Promise.resolve(mine(marked(kept)));
         if (entry) entry.usedAt = Date.now();
         return listShared(o, listNow).then(mine);
       }
-      if (!entry) return Promise.resolve(mine(lastListed(o)));
+      if (!entry) return Promise.resolve(mine(marked(lastListed(o))));
       return quietly(() => listShared(o, listNow)).then(mine);
     },
     /* The app-servers running, as the idle sweep sees them (stopIdle): [{ channel, pid, usedAt }], `usedAt` the time
