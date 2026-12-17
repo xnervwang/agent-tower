@@ -25,8 +25,8 @@ const OFFICIAL = Object.freeze({
   profile: Object.freeze({ viewBox: '0 0 20 20', paths: 2, digest: '8eb4709594e6b32a' }),
   /* The check at the right of the menu row of the mode in use. */
   tick: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '9fe6cf893f73ed2b' }),
-  /* The permissions button where it shows no words: Ask for approval's hand, Codex's 16px one (each other mode's is
-     the icon of its menu row). */
+  /* The permissions button when it shows only its icon: a 16px hand for Ask for approval (each other mode uses the
+     icon of its menu row). */
   hand: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '48c5d3549762b382' }),
   /* The change card: its square with a plus over a minus, Undo's arrow turning back to the left, Reapply's two arrows
      going round. */

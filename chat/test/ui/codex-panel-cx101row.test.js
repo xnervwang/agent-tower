@@ -63,7 +63,7 @@ const px = (v, nth = 0) => { const parts = String(v || '').split(/\s+/); const m
 
 /* Codex's permissions button as measured on its page in an editor tab (Dark 2026): 30 by 28 with only its icon at
    262 to 440 pixels wide, 111.9 by 28 with "Ask for approval" from 500, 6px of padding either side of a 1px clear
-   edge, round, its words 12px. */
+   edge; it is round and its words are 12px. */
 const OFFICIAL_BUTTON = Object.freeze({ icon: [30, 28], words: [111.9, 28], radius: '9999px', size: '12px' });
 
 /* ---- a fake page with just enough elements for create() ---- */
@@ -327,8 +327,7 @@ test("codex-chrome.js: the placeholder offers \"@ to tag an agent\" whenever the
   /* From the log alone, a stopped sub-agent shows no agent. */
   assert.equal(CH.agentsShown(logOf('running'), null), true);
   assert.equal(CH.agentsShown(logOf('stopped'), null), false);
-  /* With the host's word, decided as the panel decides: a sub-agent the host says runs again is shown, and one the
-     host does not list is not. */
+  /* With the host's word: a sub-agent the host says runs again is shown, and one the host does not list is not. */
   assert.equal(CH.agentsShown(logOf('stopped'), { agents: [MINE], canStop: true }), true, 'the host says it runs again');
   assert.equal(CH.agentsShown(logOf('running'), { agents: [], canStop: false }), false, 'the host lists none');
   const agents = require('../../media/codex-agents.js');

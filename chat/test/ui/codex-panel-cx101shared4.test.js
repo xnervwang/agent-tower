@@ -9,7 +9,7 @@
  *
  *   - The request card's frame, title and fold button (claude-look.css, the request card), the card's spacing and its
  *     command box's heights (claude-command-cap.css) apply on every page, and the card on a Codex page gets the
- *     tokens they are computed from. codex-timeline.css does not place the fold button in the title on a Codex page.
+ *     tokens they are computed from.
  *   - A shell call's exit code pill, its failed box's edge in a high contrast theme and the arrows on the rows a
  *     wrapped command runs onto (claude-call-marks.css) apply to a Codex page's shell call, whose row gets the error
  *     inks those rules use (claude-error-ink.css, claude-edit-failure.css). chat.js marks a command without a line

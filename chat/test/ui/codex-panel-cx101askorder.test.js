@@ -7,9 +7,9 @@
  * A Codex page shows one request at a time, as Codex's own page does (codex-timeline.js settleForms):
  *  - of a turn, a question of Codex's own (request_user_input) comes before an approval, and an approval before an
  *    MCP server's form, the latest of each kind first;
- *  - the others wait their turn out of the page: an approval hidden in its place in the log, a question's card hidden
- *    back in its place in the log rather than in the dock where chat.js puts it, so that no key answers one that is
- *    not shown;
+ *  - the others wait out of sight in the log: an approval hidden where it was asked, and a question's card moved from
+ *    the dock (where chat.js puts it) back to its hidden place there, so that no key answers a request that is not
+ *    shown;
  *  - once the one shown is answered, the next appears; a request answered while it waited is left to chat.js.
  */
 const test = require('node:test');
@@ -34,8 +34,7 @@ const itemsOf = (events) => vm.reduceAll([{ type: 'userMessage', text: 'Go.', at
 
 /* A Codex page with its requests where chat.js leaves them: an approval's card in the log; a question of Codex's
    own docked under Work locally, over the box, while it waits (chat.js dockAsk, with a hidden askSlot keeping its
-   place in the log), and moved back to that place once answered; the card of an MCP server's form in the log.
-   codex-timeline.js's paintItem runs after chat.js fills each one. */
+   place in the log), and moved back to that place once answered; the card of an MCP server's form in the log. */
 function page() {
   const log = el('main');
   log.id = 'log';
@@ -124,7 +123,7 @@ function page() {
   return { log, dock, where, box, entries, show, fill, byId, shown, escape, posted, declined, keys };
 }
 
-test('a question of Codex\'s own and an approval waiting in one turn: the question alone, then the approval once it is answered', () => {
+test('a question of Codex\'s own and an approval waiting in one turn: the question alone, then the approval once the question is answered', () => {
   for (const order of [['a1', 'p1'], ['p1', 'a1']]) {
     const p = page();
     const ev = order.map((id, i) => (id === 'a1' ? ask(id, 2 + i) : approval(id, 2 + i)));
@@ -136,7 +135,7 @@ test('a question of Codex\'s own and an approval waiting in one turn: the questi
     const a = p.byId('p1');
     assert.equal(q.el.parent, p.dock, 'the question over the box');
     assert.deepEqual(p.dock.children, [q.el, p.where, p.box]);
-    assert.ok(a.el.hidden && p.log.children.includes(a.el), 'the approval waits its turn in its place in the log, out of the page');
+    assert.ok(a.el.hidden && p.log.children.includes(a.el), 'the approval waits, hidden in its place in the log');
     p.show(ev);
     assert.deepEqual(p.shown(), ['a1'], 'drawn again, the same');
     p.show([...ev, askDone('a1')]);
@@ -179,7 +178,6 @@ test('two questions of Codex\'s own waiting: the latest over the box, the other 
 });
 
 test('a request answered while it waited its turn: left to chat.js', () => {
-  /* An approval: chat.js hides it once answered. */
   const p = page();
   const ev = [approval('p1', 2), ask('a1', 3)];
   p.show(ev);
@@ -194,7 +192,7 @@ test('a request answered while it waited its turn: left to chat.js', () => {
   r.show(ev2);
   const q1 = r.byId('a1');
   r.show([...ev2, askDone('a1')]);
-  assert.ok(!q1.el.hidden && q1.el.parent === r.log, 'answered, its card in the log');
+  assert.ok(!q1.el.hidden && q1.el.parent === r.log, 'once answered, its card is back in the log');
   assert.ok(!r.log.children.includes(q1.askSlot), 'its askSlot removed from the log');
   assert.deepEqual(r.shown(), ['a2']);
 });

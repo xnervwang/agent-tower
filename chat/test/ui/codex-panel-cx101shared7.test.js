@@ -193,7 +193,7 @@ test('claude-box-cap.css, claude-view-under.css and claude-file-named.css apply 
   assert.ok(ruleOf(under, 'body[data-agent] .permission:not(.settled)[data-view-under~="400"] > .perm-diff'), 'its change box under 400');
 });
 
-test('chat.js holds a Codex page\'s change box in its card and draws the file line there', () => {
+test('chat.js holds a Codex page\'s change box in its card and draws the card\'s file line', () => {
   assert.match(PAGE, /\n\s*if \(window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint\(entry\.el, document\);/, 'the box is held in its card on every page');
   assert.doesNotMatch(PAGE, /AGENT !== 'Codex' && window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint/);
   assert.match(PAGE, /const OCFILE = \(AGENT === 'OpenCode' \|\| AGENT === 'Codex'\) && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);

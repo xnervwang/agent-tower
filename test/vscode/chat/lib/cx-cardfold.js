@@ -79,7 +79,7 @@ async function run(t) {
       if (!check(!!got && Math.abs(got.innerWidth - width) <= 4, `the Codex page is brought to about ${width} pixels wide`, got)) continue;
       const lineMid = got.label.top + got.line / 2;
       const foldMid = (got.fold.top + got.fold.bottom) / 2;
-      /* As on the other pages: .8em less 2px under the card's edge, level with the title's first line. */
+      /* As on the other pages: .8em less 2px under the card's edge. */
       const foldTop = got.card.top + 1 + got.foldFont * 0.8 - 2;
       check(Math.abs(got.fold.top - foldTop) <= 1 && Math.abs(foldMid - lineMid) <= 3, `${at}: the fold button is level with the first line of "Allow this command?", not on a line of its own`,
         { foldMid, lineMid, foldTop, fold: got.fold, card: got.card, label: got.label, line: got.line });

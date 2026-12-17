@@ -88,8 +88,8 @@ async function run(t) {
     const r = await until(async () => { const x = await read(); return x && x.text && x.buttons.length >= 5 ? x : null; }, 15000) || await read();
     if (!check(!!r && r.cc && !!r.text, "the header's title uses the Claude Code panel's title button", r)) return;
     check(r.inner.words === 'Untitled' && !r.text.named && r.text.opacity === '0' && r.edit.display === 'none' && r.heading === 0,
-      'before the conversation has a title its "Untitled" button is there but not drawn, and the header has no heading', r);
-    check(r.text.label === 'Rename session' && r.text.title === 'Untitled', 'the button renames the session, its hover "Untitled"', r.text);
+      'before the conversation has a title, its "Untitled" button is present but not drawn, and the header has no heading', r);
+    check(r.text.label === 'Rename session' && r.text.title === 'Untitled', 'the button is labelled Rename session and its hover says "Untitled"', r.text);
     await chat.locator('#pageHead .title-group').hover();
     const hv = await until(async () => { const x = await read(); return x && x.text.opacity === '1' && x.edit.display === 'block' ? x : null; }, 5000) || await read();
     check(hv.text.opacity === '1' && hv.edit.display === 'block', 'under the pointer "Untitled" shows with a pencil after it', hv);
@@ -130,7 +130,7 @@ async function run(t) {
     await shot('cxm2-renamed', { features: ['codex page title button'], part: EDITOR,
       expect: `The Codex conversation after its title was changed in the header: "${TITLE}" in bold at the header's top left, no box open there, the tab named "${TITLE}", the log with "${FIRST}" and the stand-in's reply. Not: "Untitled", a VS Code input box at the top of the window, or a box still open in the header.` });
 
-    /* The toasts: "Link copied!" with no close button, another copy's note with its x. */
+    /* The toasts: "Link copied!" with no close button, and the working directory's copy toast with one. */
     await chat.evaluate(() => { for (const x of document.querySelectorAll('.cx-toasts .cx-toast-x')) x.click(); });
     await chat.evaluate(() => { window.postMessage({ type: 'copied', tag: 'cwd', ok: true }, '*'); window.postMessage({ type: 'copied', tag: 'deeplink', ok: true }, '*'); });
     const toasts = await until(async () => { const x = await chat.evaluate(readToasts); return x.length >= 2 ? x : null; }, 5000) || await chat.evaluate(readToasts);

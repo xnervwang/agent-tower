@@ -7,8 +7,7 @@
  * The goal bar of a Codex conversation (media/goal-bar.js), drawn like the goal's row on Codex's own panel. Its target
  * and its buttons' icons are Codex's drawings at 14px, and so is the mark of Sent as goal under a message. The row's
  * spacing is Codex's (10px inside the edges, the target 8px before the words, 24px buttons 4px apart, 8px between the
- * words and the buttons). The figure sits after the objective in the box that is cut short, and Work locally's row
- * stays as far under the goal's as on Codex's.
+ * words and the buttons). The figure sits after the objective in the box that is cut short.
  *
  * The numbers come from Codex's panel measured at 18 page widths from 262 to 786 in six themes: the panel's edges 21px
  * in from the page's, the goal's words starting at 54 and their box ending 120px before the page's right edge; the

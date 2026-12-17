@@ -106,7 +106,7 @@ async function run(t) {
     check(!!d && d.button === 'Ask for approval', 'while it is open the button still names the mode in use', d && d.button);
     check(!!d && d.caps.length === 3 && d.caps.map((c) => c.title).join(', ') === 'Files and folders, Terminal commands, Internet and connected apps'
       && d.caps.every((c) => c.icon && c.iconBox && c.iconBox[0] === 24 && c.iconBox[1] === 24),
-      'it lists Codex\'s three kinds, each after its 24px coloured icon', d && d.caps);
+      'it lists Codex\'s three kinds of access, each after its 24px coloured icon', d && d.caps);
     check(!!d && /^This comes with risks like loss or exposure of sensitive data and prompt injection\. You can turn this off\. Learn more$/.test(d.risk) && d.learn
       && d.cancel === 'Cancel' && d.confirm === 'Confirm' && d.confirmMark, 'then the risk with Learn more, Cancel, and Confirm after its warning', d && { risk: d.risk, cancel: d.cancel, confirm: d.confirm, mark: d.confirmMark, bg: d.confirmBg });
     check((await dialogs()) === before, 'no VS Code dialog opens instead', { before, now: await dialogs() });
@@ -152,7 +152,7 @@ async function run(t) {
     await chat.hover('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
     const tip = await until(() => chat.evaluate(readTip), 5000);
     check(!!tip && tip.light && tip.bg === tip.fg && tip.colour === tip.dd,
-      'in Light 2026 the approval mode\'s hover is the theme\'s foreground with the dropdowns\' colour on it, as Codex\'s tooltip there', tip);
+      'in Light 2026 the approval mode\'s hover has the theme\'s foreground as its background and the dropdowns\' colour as its text, as Codex\'s tooltip does in that theme', tip);
     await shot('cx101menu-3-light-hover', { features: ['codex-approval-menu-edge'], part: EDITOR,
       expect: 'A Codex conversation in a tab in a light theme; over the approval mode\'s button in the row under the message box a small rounded hover box, dark with light words, "Change permissions".' });
   } finally {

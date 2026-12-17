@@ -180,7 +180,7 @@ async function run(t) {
     check(a.lines.includes('codex_settings requested information') && !a.lines.includes('codex_settings requests information'),
       'once answered the log says codex_settings requested information', a.lines);
     check(a.dot === 'none' && w.lineAt != null && a.lineAt != null && Math.abs(w.lineAt - a.lineAt) <= 1 && (w.replyAt == null || Math.abs(w.lineAt - w.replyAt) <= 2),
-      'the line has no timeline dot and starts where the reply\'s words do, waiting and answered alike', { dot: a.dot, waiting: w.lineAt, answered: a.lineAt, reply: w.replyAt });
+      'the line has no timeline dot and starts where the reply\'s words do, both while it waits and once it is answered', { dot: a.dot, waiting: w.lineAt, answered: a.lineAt, reply: w.replyAt });
     check(!(a.card && a.card.shown) && !!a.input && a.input.shown, 'once answered, the card leaves the box\'s place and the message box comes back', { card: a.card, input: a.input });
     check(!!w.card && !!a.composer && Math.abs(w.card.left - a.composer.left) <= 1 && Math.abs(w.card.right - a.composer.right) <= 1 && w.sideways <= 0
       && Math.abs((w.card.top - w.where.bottom) - (a.composer.top - a.where.bottom)) <= 1,
@@ -191,7 +191,7 @@ async function run(t) {
     await shot('cxst-2-settings-answered', { features: ['codex settings card'], part: EDITOR,
       expect: 'The same conversation: under the reply line a grey row "codex_settings requested information"; the card is gone and the message box is back under Work locally with its row of buttons. Not there: the line "codex_settings requests information".' });
 
-    /* An MCP server's own form: the same place over the box, the same row under it. */
+    /* An MCP server's own form. */
     await post(cx.viewOf(formEvents(at), now));
     const f = await until(async () => { const s = await chat.evaluate(readForms); return s && s.card && s.card.shown && s.lines.includes('docs requests information') ? s : null; }, 8000) || await chat.evaluate(readForms);
     check(f.cards.length === 1 && /\bcx-form\b/.test(f.cards[0].cls) && f.order.join(' ') === 'where card box' && !!f.where && f.card.top > f.where.top + f.where.height / 2 && f.card.top <= f.where.bottom + 1,
@@ -231,7 +231,7 @@ async function run(t) {
     await post(cx.viewOf(askEvents(at), now));
     const both = await until(async () => { const s = await chat.evaluate(readAsks); return s && s.open.some((o) => o.inDock && o.words.includes(ASK)) ? s : null; }, 8000) || await chat.evaluate(readAsks);
     check(both.open.length === 1 && both.open[0].inDock && both.open[0].words.includes(ASK) && both.held === 1,
-      'a question of Codex\'s own and an approval waiting at once: the question alone over the box, the approval held back', both);
+      'a question of Codex\'s own and an approval waiting at once: only the question is over the box and the approval is held back', both);
     check(both.rows.includes('Question'), 'the log keeps the question\'s Question row while it waits', both.rows);
     console.log(`  note  question and approval waiting ${JSON.stringify(both)}`);
     await cx.pointerAway(chat);
