@@ -77,8 +77,8 @@ test('a model the model box switched to between turns is a line across the log n
   const typed = s.items.find((it) => it.kind === 'other');
   assert.equal(typed.switchedTo, undefined);
   assert.equal(O.otherStyle(typed), 'line');
-  assert.match(PAGE, /if \(style === 'switch'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'switch-line'\);\n\s*entry\.lineLabel = el\('span', 'switch-label'\);\n\s*entry\.el\.append\(el\('span', 'switch-wave'\), entry\.lineLabel, el\('span', 'switch-wave'\)\);/);
-  assert.match(PAGE, /put\(entry\.lineLabel, `Switched to \$\{named \|\| \(known && listedName\(known\)\) \|\| said \|\| P\.modelLabel\(id\)\}`\);/);
+  assert.match(PAGE, /if \(style === 'switch'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'switch-line'\);\n\s*entry\.lineLabel = el\('span', 'switch-label'\);\n\s*if \(AGENT !== 'Codex'\) openableSwitch\(entry\);\n\s*entry\.el\.append\(el\('span', 'switch-wave'\), entry\.lineLabel, el\('span', 'switch-wave'\)\);/);
+  assert.match(PAGE, /put\(entry\.lineFull \|\| entry\.lineLabel, `Switched to \$\{named \|\| \(known && listedName\(known\)\) \|\| said \|\| P\.modelLabel\(id\)\}`\);/);
   assert.match(PAGE, /const listedName = \(m\) => \(m\.description \? C\.modelWords\(m\.name, m\.description\)\.name : m\.name\);/, 'named as its row in the model list names it');
   const C = require('../../media/composer.js');
   assert.equal(C.modelWords('Sonnet', 'Sonnet 5.5 · Most efficient for simpler tasks').name, 'Sonnet 5.5');

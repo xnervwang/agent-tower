@@ -4698,6 +4698,7 @@
       entry.line = style;
       entry.el = el('div', 'switch-line');
       entry.lineLabel = el('span', 'switch-label');
+      if (AGENT !== 'Codex') openableSwitch(entry);
       entry.el.append(el('span', 'switch-wave'), entry.lineLabel, el('span', 'switch-wave'));
       return;
     }
@@ -4759,6 +4760,29 @@
     entry.lineBody.replaceChildren(...(lead ? [el('b', 'warning-head', lead)] : []), ...spans(said.slice(lead.length)));
     entry.el.replaceChildren(entry.lineTime, icon('warning'), entry.lineBody);
   }
+  /* A Claude Code or OpenCode page's switch line, as the Claude Code panel's new look draws it: its words a button with
+     a chevron after them that opens them whole, wrapped, and closes them again; on a page 330px wide or less the short
+     words "Switched model" (switch-line.css). */
+  function openableSwitch(entry) {
+    const label = entry.lineLabel;
+    entry.lineFull = el('span', 'switch-full');
+    label.append(entry.lineFull, el('span', 'switch-short', 'Switched model'), el('span', 'switch-chevron'));
+    label.classList.add('openable');
+    label.setAttribute('role', 'button');
+    label.tabIndex = 0;
+    label.setAttribute('aria-expanded', 'false');
+    const toggle = () => {
+      const open = !label.classList.contains('open');
+      label.classList.toggle('open', open);
+      label.setAttribute('aria-expanded', String(open));
+    };
+    label.addEventListener('click', () => { const sel = window.getSelection(); if (!sel || sel.isCollapsed) toggle(); });
+    label.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      if (!e.repeat) toggle();
+    });
+  }
   function fillOther(entry, item, prev) {
     if (entry.ask) { fillAsk(entry, item); return; }
     if (entry.cxOwn) { CX.fillOther(entry, item); return; }
@@ -4779,7 +4803,7 @@
       /* A model the list has no row of, as before the list came to a reloaded page, by what the program said it set
          (media/claude-model-name.js setName); applyModels names the line again by the list. */
       const said = !known && MN ? MN.setName(item.title || item.text) : '';
-      put(entry.lineLabel, `Switched to ${named || (known && listedName(known)) || said || P.modelLabel(id)}`);
+      put(entry.lineFull || entry.lineLabel, `Switched to ${named || (known && listedName(known)) || said || P.modelLabel(id)}`);
       return;
     }
     if (entry.line === 'line') {
