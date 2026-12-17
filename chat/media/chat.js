@@ -2247,6 +2247,32 @@
     try { const u = new URL(s); return u.protocol === 'http:' || u.protocol === 'https:' ? s : ''; } catch (_) { return ''; }
   }
 
+  /* The words a code block's copy button puts on the clipboard, as the Claude Code panel copies a block: its text without
+     the line breaks and spaces at its end, so that a line pasted into a terminal is not run there and then; a diff or a
+     patch, known by its language or by its first lines, whole. `className` is the class of the block's <code>. */
+  function codeCopyText(text, className) {
+    const t = text == null ? '' : String(text);
+    if (/\blanguage-(?:diff|patch)\b/i.test(String(className || ''))) return t;
+    if (/^(?:diff --git |(?:(?:Index:|diff) [^<\n]*\n|=+\n)*--- .*\n\+\+\+ )/.test(t)) return t;
+    return t.trimEnd();
+  }
+
+  /* How a reply shows an image it names by an address the page does not read, a web address or a relative path, on the
+     page of `agent`: { text, title, file }. One at a web address is a link that opens it in the browser, its hover saying
+     why, in OpenCode Agent Plus's words. One at a path is a link that opens the file in the editor (`file`), as the
+     Claude Code panel opens it: on a Claude Code page named "[Image: <its words or its file's name>]" with no hover, as
+     the panel's new look draws it; on another page by its words, its path the hover, as OpenCode Agent Plus has it. One
+     at another scheme is its words, its address the hover. */
+  function imageLink(raw, alt, agent) {
+    const src = String(raw || '');
+    const words = String(alt || '');
+    if (webAddress(src)) return { text: words || src, title: WEB_IMAGE_TIP, file: false };
+    const to = linkFile(src);
+    if (!to) return { text: words || src, title: src, file: false };
+    if (agent === 'Claude Code') return { text: `[Image: ${words || to.path.split(/[\\/]/).pop()}]`, title: '', file: true };
+    return { text: words || src, title: src, file: true };
+  }
+
   /* A turn's error as the Claude Code panel's new look draws a failed reply: { head, rest }, `head` the words it colours
      as the error ("API Error", "API Error: 529", or the words before the first ": " or ". "), `rest` the words after
      them; no head for words that start otherwise. */
@@ -2288,7 +2314,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
 }));
 
 (function () {
@@ -2735,7 +2761,7 @@
     const fileEl = t && t.closest('.file-link');
     const a = !fileEl && t ? t.closest('a[href]') : null;
     const href = a ? a.getAttribute('href') || '' : '';
-    const to = a && !a.classList.contains('image-link') ? P.linkFile(href) : null;
+    const to = a && (!a.classList.contains('image-link') || a.classList.contains('image-file')) ? P.linkFile(href) : null;
     const selected = replyWords() || pressedWords;
     pressedWords = '';
     const file = fileEl && fileEl.dataset.path ? fileEl.dataset.path : to ? to.path : '';
@@ -8708,10 +8734,12 @@
       if (!caps.replyImages && C.imageKind(src, true) !== 'link') { img.replaceWith(imageOff(src, img.alt)); continue; }
       const kind = C.imageKind(src, caps.replyImages);
       if (kind === 'data') continue;
+      /* One the page does not read, at a web address or a relative path, is a link (P.imageLink). */
       if (kind === 'link') {
-        const a = el('a', 'image-link', img.alt || raw);
+        const shown = P.imageLink(raw, img.alt, AGENT);
+        const a = el('a', shown.file ? 'image-link image-file' : 'image-link', shown.text);
         a.setAttribute('href', raw);
-        a.title = P.WEB_IMAGE_TIP;
+        if (shown.title) a.title = shown.title;
         img.replaceWith(a);
         continue;
       }
@@ -14691,8 +14719,9 @@
     const link = target.closest('a[href]');
     if (link) {
       e.preventDefault();
-      /* A link to a file opens it in the editor, at its line; any other goes to the extension, which opens a web one. */
-      const to = link.classList.contains('image-link') ? null : P.linkFile(link.getAttribute('href'));
+      /* A link to a file opens it in the editor, at its line, an image's at a path too; any other goes to the extension,
+         which opens a web one. */
+      const to = link.classList.contains('image-link') && !link.classList.contains('image-file') ? null : P.linkFile(link.getAttribute('href'));
       if (to) api.postMessage({ type: 'openFile', path: to.path, line: to.line, col: to.col });
       else api.postMessage({ type: 'openLink', href: link.getAttribute('href') });
       return;
@@ -14705,7 +14734,8 @@
     const copy = target.closest('button.copy');
     if (copy) {
       const pre = copy.parentElement.querySelector('pre');
-      api.postMessage({ type: 'copy', text: pre ? pre.textContent : '' });
+      const code = pre && pre.querySelector('code');
+      api.postMessage({ type: 'copy', text: pre ? P.codeCopyText(pre.textContent, code ? code.className : '') : '' });
       copy.classList.add('copied');
       copy.replaceChildren(icon('check'));
       copy.title = 'Copied';
