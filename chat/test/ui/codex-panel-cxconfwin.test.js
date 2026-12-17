@@ -12,10 +12,14 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
 const path = require('path');
 const markdownit = require('markdown-it');
 const C = require('../../media/composer.js');
 const replyimg = require('../../../test/vscode/chat/lib/cx-replyimg.js');
+const CW = require('../../../test/vscode/chat/lib/cx-apprmenu-width.js');
+
+const STEP = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'test', 'vscode', 'chat', 'lib', 'cx-apprmenu.js'), 'utf8');
 
 /* The page's markdown, as media/chat.js makes it. */
 const md = markdownit({ html: false, linkify: true, breaks: true });
@@ -62,4 +66,35 @@ test('the reply image step keeps a Linux or macOS path as it is, as the page doe
   assert.equal(replyimg.shownPath(files.big), files.big);
   assert.equal(shown['big picture'], files.big);
   assert.equal(replyimg.shownPath(files.noise), shown.noise);
+});
+
+/* The menu's words on one line in Linux's window font, as the step reads them at 541: the four widths Codex's own page
+   gives on one line (its descriptions 290.5, 280.2 and 361.6, Learn more 68.4) are the same. */
+const LINUX = Object.freeze({ title: 243.9, learn: 68.4, rows: [
+  { name: 97.9, desc: 290.5, current: true }, { name: 93.1, desc: 280.2, current: false }, { name: 64.8, desc: 361.6, current: false }] });
+/* The same words in a font an eighth narrower. */
+const NARROWER = Object.freeze({ title: LINUX.title * 0.875, learn: LINUX.learn * 0.875,
+  rows: LINUX.rows.map((r) => ({ name: r.name * 0.875, desc: r.desc * 0.875, current: r.current })) });
+
+test("Codex's approval menu from its words in Linux's font is its 407.6 at 541, Full access's description the widest line", () => {
+  assert.equal(CW.codexMenuWidth(LINUX, 541), 407.6);
+  assert.equal(CW.CODEX_WORDS.rows.map((r) => r.name).join(', '), 'Ask for approval, Approve for me, Full access');
+  assert.equal(CW.CODEX_WORDS.rows[2].desc, 'Unrestricted access to the internet and any file on your computer');
+  assert.ok(CW.aboutCodexWidth(407.6, LINUX, 541));
+  /* Narrower than the page allows, it stops at the page less 16px. */
+  assert.equal(CW.codexMenuWidth(LINUX, 262), 246);
+});
+
+test("Codex's approval menu follows the font: in a narrower one it is as much narrower, and a menu kept at 408 is not as Codex's", () => {
+  const w = CW.codexMenuWidth(NARROWER, 541);
+  assert.equal(w, Math.round((46 + 361.6 * 0.875) * 10) / 10);
+  assert.ok(CW.aboutCodexWidth(361.5, NARROWER, 541), `361.5 is within 12 of ${w}`);
+  assert.equal(CW.aboutCodexWidth(408, NARROWER, 541), false);
+});
+
+test('the approval menu step judges its width at 541 against Codex\'s for the words in the window\'s font, not a fixed 408', () => {
+  assert.doesNotMatch(STEP, /Math\.abs\(m\.w - 408\)/);
+  assert.match(STEP, /const words = await chat\.evaluate\(CW\.readWords, CW\.CODEX_WORDS\);/);
+  assert.match(STEP, /check\(CW\.aboutCodexWidth\(m\.w, words, m\.page\) && rows\.every\(\(r\) => Math\.abs\(r\.h - 38\) <= 1\)/);
+  assert.match(String(CW.readWords), /font-family: var\(--vscode-font-family\)/);
 });
