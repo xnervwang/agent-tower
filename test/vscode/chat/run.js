@@ -5237,6 +5237,11 @@ async function main() {
        scrolls, the categories of Context usage coloured by their ids, Status's label column and MCP servers' Add
        server and link on a narrow page and in high contrast, on the stand-in claude program (lib/claude-popup-fit.js). */
     if (!real && step('claude-popup-fit')) await require('./lib/claude-popup-fit').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
+    /* The Claude Code panel's own icons on a Claude Code page: the small arrows after "More", "N more lines" and "N more
+       options", the hooked arrows of a command's card, the carets of the cards' fold buttons and of the second answer,
+       and the question card's cross, each the panel's drawing, in a dark, a light and a high contrast theme, on the
+       stand-in claude program (lib/claude-panel-icons.js). */
+    if (!real && step('claude-panel-icons')) await require('./lib/claude-panel-icons').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

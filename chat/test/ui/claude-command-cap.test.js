@@ -276,8 +276,12 @@ test('its button, its label and the end take the panel\'s sizes, weights and ink
   assert.equal(declOf(CAP, `${CARD} .cmd-more:hover`).background, 'var(--at-fill-hover)');
   const off = declOf(CAP, `${CARD} .cmd-more[aria-disabled]`);
   assert.deepEqual([off.color, off['font-weight'], off['pointer-events']], ['var(--cc-quiet)', '400', 'none']);
-  const arrow = declOf(CAP, `${CARD} .cmd-more > .cmd-more-arrow.codicon`);
-  assert.deepEqual([arrow['font-size'], arrow.color, arrow.margin], ['12px', 'var(--cc-quiet)', '0 -1px 0 3px']);
+  const arrow = declOf(CAP, `${CARD} .cmd-more > .cmd-more-arrow:is(.cc-arrow-down, .cc-arrow-up)`);
+  assert.deepEqual([arrow['--cc-arrow'], arrow.width, arrow.height, arrow.color, arrow.background, arrow.margin, arrow['vertical-align'], arrow.translate, arrow.mask],
+    ['clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)', 'var(--cc-arrow)', 'var(--cc-arrow)', 'var(--cc-quiet)', 'currentColor',
+      '0 -1px 0 3px', 'round(.3em - var(--cc-arrow) / 2, 1px)', '0 -1px', 'var(--cc-sign-arrow-down) center / 100% 100% no-repeat'],
+    'the panel\'s small arrow, as it sizes, places and inks it');
+  assert.equal(declOf(CAP, `${CARD} .cmd-more > .cmd-more-arrow.cc-arrow-up`)['mask-image'], 'var(--cc-sign-arrow-up)');
   const label = declOf(CAP, `${CARD} .cmd-end-label`);
   assert.deepEqual([label.color, label['margin-right'], label['text-align'], label['text-overflow']], ['var(--cc-quiet)', '10px', 'right', 'ellipsis']);
   const end = declOf(CAP, `${CARD} .cmd-end`);
@@ -387,7 +391,7 @@ test('paint gives an open command card its view and a row under the box, which s
   assert.equal(more.tagName, 'BUTTON');
   assert.equal(more.textContent, '29 more lines');
   assert.equal(more.getAttribute('aria-label'), 'Show 29 more lines below');
-  assert.equal(more.children[1].className, 'cmd-more-arrow codicon codicon-arrow-down');
+  assert.equal(more.children[1].className, 'cmd-more-arrow cc-arrow-down');
   assert.equal(label.textContent, 'End of command');
   assert.equal(row.hasAttribute('data-below'), true);
   const ends = row.children.filter((c) => c.className === 'cmd-end');

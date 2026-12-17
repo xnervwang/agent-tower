@@ -108,3 +108,10 @@ Claude Code shield icon
 The struck-through shield that chat/media/chat.js draws for Bypass permissions (DRAWN_ICONS 'shield-off') is the
 ShieldSlash drawing from webview/index.js in the Claude Code extension for VS Code (anthropic.claude-code) version
 2.1.347, its path copied unchanged. Copyright Anthropic PBC.
+
+Claude Code icons
+
+The icons that chat/media/claude-panel-icons.css holds (--cc-sign-arrow-down, --cc-sign-arrow-up, --cc-sign-caret-down,
+--cc-sign-caret-up, --cc-sign-caret-down-small, --cc-sign-x and --cc-sign-warning) are the ArrowDown, ArrowUp,
+CaretDown, CaretUp, X and Warning drawings of the icon table in webview/index.js of the Claude Code extension for VS
+Code (anthropic.claude-code) version 2.1.347, their paths unchanged. Copyright Anthropic PBC.

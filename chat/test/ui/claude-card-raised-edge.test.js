@@ -92,19 +92,11 @@ test('the fold button draws a caret of two round strokes, down while open and up
   assert.equal(open.decl.width, '16px');
   assert.equal(open.decl.height, '16px');
   assert.equal(open.decl.background, 'currentColor');
-  const svg = (v) => decodeURIComponent((/url\("data:image\/svg\+xml,([^"]+)"\)/.exec(v) || [])[1] || '');
-  for (const key of ['mask', '-webkit-mask']) {
-    const s = svg(open.decl[key]);
-    assert.match(s, /viewBox='0 0 16 16'/, key);
-    assert.match(s, /d='M4 6l4 4 4-4'/, `${key}: points down while open`);
-    assert.match(s, /stroke-width='1.25'/, key);
-    assert.match(s, /stroke-linecap='round'/, key);
-    assert.match(s, /stroke-linejoin='round'/, key);
-    assert.match(open.decl[key], /center \/ 16px 16px no-repeat$/, key);
-  }
+  /* The carets are the panel's own (claude-panel-icons.css, whose drawings claude-panel-icons.test.js reads). */
+  for (const key of ['mask', '-webkit-mask']) assert.equal(open.decl[key], 'var(--cc-sign-caret-down) center / 16px 16px no-repeat', `${key}: points down while open`);
   const folded = ruleOf(LOOK, 'body:not([data-agent="Codex"]) .permission.folded:not(.settled) .perm-fold::before');
   assert.ok(folded, 'a non-Codex rule turns the folded card\'s arrow up');
-  for (const key of ['mask-image', '-webkit-mask-image']) assert.match(svg(folded.decl[key]), /d='M4 10l4-4 4 4'/, `${key}: points up once folded`);
+  for (const key of ['mask-image', '-webkit-mask-image']) assert.equal(folded.decl[key], 'var(--cc-sign-caret-up)', `${key}: points up once folded`);
   const forced = ruleOf(LOOK, 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold::before', '@media (forced-colors: active)');
   assert.ok(forced, 'with forced colours the caret is drawn in the button text colour');
   assert.equal(forced.decl.background, 'ButtonText');

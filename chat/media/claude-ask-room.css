@@ -188,8 +188,9 @@ body:not(.vscode-high-contrast)[data-agent="Claude Code"] .question.cc-ask.cc-ta
 
 /* The row under the box while answers are cut by it: 1.7 of the chat's lines less 8px, set over the box's 8px under
    it, its button at .85 of the chat's text in a medium weight in the read ink, a pointer's target 4px above it and 2px
-   at its other sides, filled under the pointer, its arrow in the quiet ink; underlined in a high contrast theme,
-   framed in dashes under the pointer. Under a view of 360px there is no row. */
+   at its other sides, filled under the pointer, its arrow the panel's small one (claude-panel-icons.css) in the quiet
+   ink, as the request card's rows draw it (claude-command-cap.css); underlined in a high contrast theme, framed in
+   dashes under the pointer. Under a view of 360px there is no row. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-more-row] {
   --count-row: round(1.7 * var(--vscode-chat-font-size, 13px) - 8px, 1px);
 }
@@ -207,7 +208,7 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[dat
   display: none;
 }
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-more-step {
-  --q-icon: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 16px);
+  --q-icon: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
   position: relative;
   margin: 2px;
   padding: 1px 6px;
@@ -227,12 +228,27 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-more-step::after {
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-more-step:hover {
   background: var(--at-fill-hover);
 }
-body[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-more-step > .codicon {
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-more-step > .q-more-arrow {
+  display: inline-block;
+  width: var(--q-icon);
+  height: var(--q-icon);
   margin: 0 -1px 0 3px;
   color: var(--at-ink-quiet);
-  font-size: var(--q-icon);
+  background: currentColor;
   vertical-align: round(.3em - var(--q-icon) / 2, 1px);
   translate: 0 -1px;
+  -webkit-mask: var(--cc-sign-arrow-down) center / 100% 100% no-repeat;
+  mask: var(--cc-sign-arrow-down) center / 100% 100% no-repeat;
+}
+body[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-more-step > .q-more-arrow.cc-arrow-up {
+  -webkit-mask-image: var(--cc-sign-arrow-up);
+  mask-image: var(--cc-sign-arrow-up);
+}
+@media (forced-colors: active) {
+  body[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-more-step > .q-more-arrow {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
 body.vscode-high-contrast[data-agent="Claude Code"] .question.cc-ask.cc-tabs .q-more-step {
   text-decoration: underline;

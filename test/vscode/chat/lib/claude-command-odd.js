@@ -26,6 +26,7 @@ const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { ODD } = require('../helper/stand-in-turns/claude-command-odd');
 const SP = require('./screen-px');
+const { DRAWN, svgOf } = require('./claude-panel-icons');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-command-odd] Run the command with odd characters in it.';
@@ -165,8 +166,8 @@ async function run(t) {
             `read out (${name}): in a 1px edge of the theme's warning colour, corners of 8px, the warning ground, the read ink at 12/13 of the chat's size`,
             { border: q.border, edge: r.tokens.border, radius: q.radius, ground: q.ground, fill: r.tokens.fill, ink: q.ink, read: r.tokens.ink, size: q.size });
           check(q.sign.content === '""' && q.sign.position === 'absolute' && near(q.sign.left, 7) && near(q.sign.top, 4) && near(q.sign.w, icon) && near(q.sign.h, q.lh)
-            && sameColour(q.sign.colour, r.tokens.mark) && /^url\(/.test(q.sign.mask),
-            `read out (${name}): a warning sign ${icon}px wide and a line high at the words' start, 7px in, in the theme's warning mark colour`, q.sign);
+            && sameColour(q.sign.colour, r.tokens.mark) && svgOf(q.sign.mask) === DRAWN.warning,
+            `read out (${name}): the panel's own warning sign ${icon}px wide and a line high at the words' start, 7px in, in the theme's warning mark colour`, { ...q.sign, mask: svgOf(q.sign.mask) });
           if (name === 'dark') {
             await shot('claude-command-odd-02-read-out', { features: ['claude-command-odd'], part: EDITOR,
               expect: `The same Claude Code chat tab in Dark Modern, the page read out for a screen reader. Over the command box, as wide as it, a box with rounded corners, a faint amber edge and ground, a small amber warning triangle at its left and the words "${WORDS}". The command box under it holds the five lines as plain text with no edges around any character and no hooked arrows: "cd notes && grep --line-number alpha file-one.txt | sort --reverse" and the four lines after it.` });

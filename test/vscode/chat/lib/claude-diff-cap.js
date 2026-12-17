@@ -188,7 +188,7 @@ async function run(t) {
     const r = v && v.row;
     const d = v && v.diff;
     const want = d ? `${d.below} more ${d.below === 1 ? 'line' : 'lines'}` : '';
-    check(!!r && d.below > 0 && r.words === want && r.label === `Show ${want} below` && /codicon-arrow-down/.test(r.arrow) && r.below,
+    check(!!r && d.below > 0 && r.words === want && r.label === `Show ${want} below` && /\bcc-arrow-down\b/.test(r.arrow) && r.below,
       `${tag}: the row's button says "${want}" with an arrow down, the lines that reach under the box`, r && { words: r.words, label: r.label, arrow: r.arrow, below: d.below });
     check(!!r && r.side === v.inks.edge && r.top === (v.hc ? v.inks.contrast : 'rgba(0, 0, 0, 0)') && r.bg === v.inks.raised,
       `${tag}: the row's edge is the box edge's colour at its sides and foot, ${v && v.hc ? 'the contrast border' : 'clear'} at its top, on the card's ground`, r && { side: r.side, top: r.top, bg: r.bg, inks: v.inks });
@@ -242,7 +242,7 @@ async function run(t) {
     check(presses.length > 0 && presses.every((p) => p.by > 0 && p.by <= p.shown + Math.max(0.5, PX > 1 ? PX : 0) && (p.end || p.lineAtTop)),
       'the row\'s button pages the box down by what shows over the row at most, stopping at the start of a line, to its end', presses);
     const up = at && at.row;
-    check(!!up && !up.below && /codicon-arrow-up/.test(up.arrow) && up.words === `${at.diff.above} more ${at.diff.above === 1 ? 'line' : 'lines'}` && up.label.endsWith(' above'),
+    check(!!up && !up.below && /\bcc-arrow-up\b/.test(up.arrow) && up.words === `${at.diff.above} more ${at.diff.above === 1 ? 'line' : 'lines'}` && up.label.endsWith(' above'),
       'at the box\'s end the button counts the lines over it, with an arrow up', up && { words: up.words, label: up.label, arrow: up.arrow, above: at.diff.above });
     await C.tap(f, `${CARD} .box-more`);
     const back = await until(async () => { const x = await f.evaluate(readCard); return x && x.diff && x.diff.scroll.top === 0 && x.row && x.row.below ? x : null; }, 5000, 100);

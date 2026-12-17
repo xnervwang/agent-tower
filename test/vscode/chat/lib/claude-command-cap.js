@@ -160,7 +160,7 @@ async function run(t) {
     const r = x.row;
     check(near(r.rect.top, x.box.bottom - 1) && near(r.rect.left, x.box.left) && near(r.rect.width, x.box.width) && x.footRadius.every((v) => v === 0) && r.footRadius.every((v) => near(v, 8)),
       'the row is right under the box, as wide, their edges meeting: the box has no corners at its foot, the row corners of 8px', { row: r.rect, box: x.box, footRadius: [x.footRadius, r.footRadius] });
-    check(r.words === 'More' && r.label === 'Show more below' && /codicon-arrow-down/.test(r.arrow) && r.below && r.goesOn,
+    check(r.words === 'More' && r.label === 'Show more below' && /\bcc-arrow-down\b/.test(r.arrow) && r.below && r.goesOn,
       'the row\'s button says "More" with an arrow down, as the one line under the box is taller than two rows, and a ↳ before it as that line goes on', { words: r.words, label: r.label, arrow: r.arrow, below: r.below, goesOn: r.goesOn });
     const metaSize = x.chat * 0.85;
     check(near(r.more.size, metaSize) && r.more.weight === '500' && near(r.more.rect.left - r.rect.left, 1 + 2 + 1.4 * metaSize),
@@ -190,7 +190,7 @@ async function run(t) {
     }
     const end = at;
     check(!!end.row && !end.row.below && atEnd(end), `the box reaches its end in ${steps} presses`, { scroll: end.scroll, presses });
-    check(end.row.words === 'More' && end.row.label === 'Show more above' && /codicon-arrow-up/.test(end.row.arrow),
+    check(end.row.words === 'More' && end.row.label === 'Show more above' && /\bcc-arrow-up\b/.test(end.row.arrow),
       'at its end the button says "More" with an arrow up, for the lines above', { words: end.row.words, label: end.row.label, arrow: end.row.arrow });
     await shot('claude-command-cap-02-end', { features: ['claude-command-cap'], part: EDITOR,
       expect: `A Claude Code chat tab about ${WIDTH} pixels wide in Dark Modern with the card "Allow this bash command?" over the message box. Its command box shows the end of a long run of the letters abcdefghij, its last line "... > ${CAP.tallFile}", with a thin scrollbar at its far right near the bottom of its track. Under the box, joined to it, a row in the same dark well: at its left "More" with a small arrow pointing up, at its right "End of command" in grey, and under both the end of the command after "…". The row's edge is faint at its sides and foot, with rounded corners at the foot only.` });

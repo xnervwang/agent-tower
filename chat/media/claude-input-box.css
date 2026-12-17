@@ -11,7 +11,7 @@
    rows of its own takes both columns, its value 2ch in under its name, each of its lines going on with a hooked arrow
    in the 2ch before it as a command's line does (command-lines.css). With data-long-names a row's value goes under its
    name when they do not fit side by side, 12px in. The words on unusual characters over the box are a caution in the
-   warning colours, a warning sign at their start (command-odd.css). */
+   warning colours (command-odd.css), the panel's warning sign at their start (claude-panel-icons.css). */
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-detail.cc-inputs {
   box-sizing: border-box;
   margin: 2px 0 6px;

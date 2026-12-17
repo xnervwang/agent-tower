@@ -77,7 +77,7 @@ function readRoom() {
     marks: [form.classList.contains('q-more-above'), form.classList.contains('q-more-below')],
     topLine: rgb(fcs.borderTopColor), footLine: rgb(fcs.borderBottomColor), quiet: ink('--at-ink-quiet'), mask: fcs.maskImage,
     row: row && { hidden: row.getAttribute('aria-hidden'), height: row.getBoundingClientRect().height, countRow, words: step ? step.textContent : '',
-      arrow: step && step.querySelector('.codicon') ? step.querySelector('.codicon').className : '', after: row.previousElementSibling === form },
+      arrow: step && step.querySelector('.q-more-arrow') ? step.querySelector('.q-more-arrow').className : '', after: row.previousElementSibling === form },
     focus: a ? `${a.tagName}.${a.className}${a.value ? `:${a.value}` : ''}` : '',
     low: lowOf(),
   };
