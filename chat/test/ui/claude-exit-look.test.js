@@ -9,9 +9,11 @@
  * words' first line; × in its 24px button 6px in from the box's right edge and 6px after the words, half a line of the
  * panel's 12/13 text less 4px under the box's edge; Show logs and Troubleshooting at the panel's secondary size, in its
  * quiet ink on a notice, underlined 2px under the words in 75% of that ink, on a line of their size 3px under Details
- * or 7px under an open output; Details right under the words, at that size. The sheet comes after chat.css and
- * claude-row-look.css, whose rules for the box it adds to, and only reaches a Claude Code page: an OpenCode page and a
- * Codex page keep chat.css's.
+ * or 7px under an open output; Details right under the words, at that size. The error mark in the panel's ink for an
+ * error's mark, worked out from its error colour in each kind of theme; under the pointer × in the page's primary ink
+ * on the panel's hover fill, and the links in its strong ink, underlined in all of it. The sheet comes after chat.css
+ * and claude-row-look.css, whose rules for the box it adds to, and claude-error-ink.css, whose error colour it takes,
+ * and only reaches a Claude Code page: an OpenCode page and a Codex page keep chat.css's.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -76,14 +78,18 @@ test('the sheet is loaded after chat.css and claude-row-look.css, and every rule
   assert.ok(pageAt('chat.css') < pageAt('claude-exit-look.css'), 'after chat.css, whose rules for the box it adds to');
   assert.ok(pageAt('claude-row-look.css') < pageAt('claude-exit-look.css'), 'after claude-row-look.css, which places the box in the column');
   assert.ok(pageAt('claude-look.css') < pageAt('claude-exit-look.css'), 'after claude-look.css, whose inks it takes');
+  assert.ok(pageAt('claude-error-ink.css') < pageAt('claude-exit-look.css'), 'after claude-error-ink.css, whose error colour it takes');
   assert.ok(RULES.length > 0);
-  assert.deepEqual(RULES.filter((r) => !r.selector.startsWith(`${P} `)).map((r) => r.selector), [], 'an OpenCode page and a Codex page keep chat.css\'s box');
+  /* A Claude Code page's body, in any theme or in the one its classes name. */
+  const page = /^body\[data-agent="Claude Code"\](\.vscode-(dark|light|high-contrast|high-contrast-light))? /;
+  assert.deepEqual(RULES.filter((r) => !page.test(r.selector)).map((r) => r.selector), [], 'an OpenCode page and a Codex page keep chat.css\'s box');
   assert.deepEqual(RULES.filter((r) => r.at).map((r) => r.selector), [], 'no rule only in some pages or widths');
 });
 
 test('the error mark is 16px across, 11px in from the box\'s edge and level with the words\' first line, the words 8px after it', () => {
   assert.deepEqual(of(`${P} .exit-box`), { 'padding-right': '6px', 'padding-left': '11px' });
-  assert.deepEqual(of(`${P} .exit-box > .codicon-error`), { 'margin-top': '0', 'font-size': '16px' });
+  const mark = of(`${P} .exit-box > .codicon-error`);
+  assert.deepEqual({ 'margin-top': mark['margin-top'], 'font-size': mark['font-size'] }, { 'margin-top': '0', 'font-size': '16px' });
   /* chat.css keeps the box's 8px between its parts, its 8px top padding and the mark's line of one 16px glyph. */
   assert.match(CHAT_CSS, /\n\.exit-box \{[^}]*\n {2}gap: 8px;[^}]*\n {2}padding: 8px 4px 8px 12px;/);
   assert.match(CHAT_CSS, /\n\.codicon \{\n {2}font-size: 16px;\n {2}line-height: 1;\n\}/);
@@ -107,9 +113,52 @@ test('Show logs and Troubleshooting at the panel\'s secondary size, in its quiet
   assert.equal(links.color, 'color-mix(in srgb, var(--cc-quiet, var(--at-ink-quiet)) 65%, var(--cc-ink-read, var(--at-ink-read)))');
   assert.equal(links['text-decoration-color'], 'color-mix(in srgb, currentColor 75%, transparent)');
   assert.equal(links['text-underline-offset'], '2px');
-  assert.equal(of(`${P} .exit-acts > :is(.exit-logs, .exit-help):hover`).color, 'var(--cc-ink-strong, var(--at-ink-strong, var(--vscode-foreground)))');
+  /* All of the ink in a high contrast theme, as the panel's tinted notice sets its underline there. */
+  assert.deepEqual(of(`${P}.vscode-high-contrast .exit-acts > :is(.exit-logs, .exit-help)`), { 'text-decoration-color': 'currentColor' });
   /* chat.css's rule they override, which an OpenCode page keeps: the page's small size and its quiet ink. */
   assert.match(CHAT_CSS, /\n\.exit-logs,\n\.exit-help \{[^}]*\n {2}color: var\(--at-ink-quiet, var\(--muted\)\);[^}]*\n {2}font-size: var\(--small\);/);
+});
+
+test('Show logs and Troubleshooting under the pointer in the panel\'s strong ink, underlined in all of it', () => {
+  assert.deepEqual(of(`${LINKS}:hover`), {
+    color: 'var(--cc-ink-strong, var(--at-ink-strong, var(--vscode-foreground)))',
+    'text-decoration-color': 'currentColor',
+  });
+  /* chat.css's, which an OpenCode page keeps: the page's strong ink, its underline the link's own. */
+  assert.match(CHAT_CSS, /\n\.exit-logs:hover,\n\.exit-help:hover \{\n {2}color: var\(--at-ink-strong, var\(--vscode-foreground\)\);\n\}/);
+});
+
+test('the error mark in the panel\'s ink for an error\'s mark, from its error colour, in each kind of theme', () => {
+  const MARK = '.exit-box > .codicon-error';
+  /* The panel's --app-error-mark from its --app-error-foreground, which claude-error-ink.css's --cc-error is. */
+  assert.equal(of(`${P} ${MARK}`).color, 'oklch(from var(--cc-error) clamp(.7, l, .78) max(c, .14) h / 1)');
+  assert.deepEqual(of(`${P}.vscode-dark ${MARK}`), { color: 'oklch(from var(--cc-error) clamp(.65, l, .68) max(c, .19) h / 1)' });
+  assert.deepEqual(of(`${P}.vscode-light ${MARK}`), { color: 'oklab(from var(--cc-error) min(l, .55) a b / 1)' });
+  assert.deepEqual(of(`${P}.vscode-high-contrast-light ${MARK}`), { color: 'var(--cc-error-text)' });
+  /* A high contrast light theme is a light one too in some versions of VS Code, so its rule comes after the light one's. */
+  const at = (sel) => RULES.findIndex((r) => r.selector === sel);
+  assert.ok(at(`${P}.vscode-light ${MARK}`) < at(`${P}.vscode-high-contrast-light ${MARK}`));
+  /* chat.css's, which an OpenCode page keeps: the theme's error colour as it is. */
+  assert.match(CHAT_CSS, /\n\.exit-box > \.codicon-error \{[^}]*\n {2}color: var\(--vscode-errorForeground\);/);
+  /* The colours it is worked out from, on a Claude Code page. */
+  const INK = read('claude-error-ink.css');
+  assert.match(INK, /\nbody:not\(\[data-agent="Codex"\]\) \{\n {2}--cc-error: /);
+  assert.match(INK, /\n {2}--cc-error-text: /);
+});
+
+test('× under the pointer in the page\'s primary ink on the panel\'s hover fill, a dashed line in a high contrast theme', () => {
+  assert.deepEqual(of(`${P} .exit-close:hover`), {
+    color: 'var(--cc-primary, var(--vscode-foreground))',
+    background: 'color-mix(in srgb, var(--cc-primary, var(--vscode-foreground)) 14%, transparent)',
+  });
+  assert.deepEqual(of(`${P}.vscode-light .exit-close:hover`), { background: 'color-mix(in srgb, var(--cc-primary, var(--vscode-foreground)) 11%, transparent)' });
+  assert.deepEqual(of(`${P}.vscode-high-contrast .exit-close:hover`), { background: 'var(--at-fill-hover)' });
+  assert.deepEqual(of(`${P}.vscode-high-contrast .exit-close:hover:not(:focus-visible)`), { outline: '1px dashed var(--at-accent)', 'outline-offset': '-1px' });
+  /* The page's hover fill in a high contrast theme, none in a dark one and the list's in a light one (chat.css). */
+  assert.match(CHAT_CSS, /\n {2}--at-fill-hover: transparent;/);
+  assert.match(CHAT_CSS, /\nbody\.vscode-high-contrast-light:not\(\[data-agent="Codex"\]\) \{\n {2}--at-fill-hover: var\(--vscode-list-hoverBackground\);/);
+  /* chat.css's, which an OpenCode page keeps. */
+  assert.match(CHAT_CSS, /\n\.exit-close:hover \{\n {2}color: var\(--at-ink-strong, var\(--vscode-foreground\)\);\n {2}background: var\(--pill\);\n\}/);
 });
 
 test('Details right under the words; the line of links 1.4 of its own size high, 3px under Details or 7px under an open output', () => {
