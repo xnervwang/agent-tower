@@ -4780,6 +4780,11 @@ async function main() {
        with marks drawn in lines and the panel's names, "Untitled" with a pencil under the pointer, and a rename from
        the title's box, in Dark 2026 and Light 2026, on the stand-in claude program (lib/claude-page-head.js). */
     if (!real && step('claude-page-head')) await require('./lib/claude-page-head').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code card's long removed line cut to 120 characters, with "… N more characters" after it and "Long lines
+       are cut here." and Open diff over the box, the lines of a change that all fit in the view drawn whole in a box of 20
+       lines, every line hung 2 columns past its indent, as the Claude Code panel's new look draws them, in a dark, a light
+       and a high contrast theme, on the stand-in claude program (lib/claude-card-long-lines.js). */
+    if (!real && step('claude-card-long-lines')) await require('./lib/claude-card-long-lines').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

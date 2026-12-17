@@ -353,6 +353,7 @@ const NEEDS = {
   'claude-shell-frame': [],
   'opencode-request-escape': [],
   'claude-page-head': [],
+  'claude-card-long-lines': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
