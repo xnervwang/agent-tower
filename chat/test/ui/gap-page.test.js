@@ -466,6 +466,8 @@ test('on a Claude Code or OpenCode page your message is pinned as soon as its bo
      box, 36px. */
   const at = (rects, h = 36) => P.pinPlace(rects, h, 10, 14);
   assert.equal(at([{ top: 10, bottom: 46 }, { top: 300, bottom: 336 }]), null, 'a box right where the pin would stand is not pinned');
+  assert.equal(at([{ top: 9.5, bottom: 45.5 }, { top: 300, bottom: 336 }]), null, 'nor one half a pixel over, where a jump to it can leave it');
+  assert.deepEqual(at([{ top: 9.25, bottom: 45.25 }, { top: 300, bottom: 336 }]), { index: 0, up: 0 });
   assert.deepEqual(at([{ top: 9, bottom: 45 }, { top: 300, bottom: 336 }]), { index: 0, up: 0 },
     'once its top is past where the pin stands, the message is pinned, though most of its box is still in sight');
   assert.deepEqual(at([{ top: -300, bottom: -264 }, { top: -100, bottom: -64 }, { top: 500, bottom: 536 }]), { index: 1, up: 0 });
@@ -511,8 +513,8 @@ test('the pin of a Claude Code or OpenCode page reads only the boxes it needs, s
   /* Against a plain walk down the boxes, over boxes of random heights and gaps, some hidden. */
   const oneByOne = (rects, room) => {
     let at = -1;
-    for (let i = 0; i < rects.length && rects[i].top < 10; i++) at = i;
-    if (at < 0 || rects[at].bottom >= 10 + room) return null;
+    for (let i = 0; i < rects.length && rects[i].top < 9.5; i++) at = i;
+    if (at < 0 || rects[at].bottom >= 9.5 + room) return null;
     const next = rects[at + 1];
     const { end } = rects[at];
     if (!next && typeof end !== 'number') return { index: at, up: 0 };

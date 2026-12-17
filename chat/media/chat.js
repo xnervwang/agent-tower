@@ -410,11 +410,14 @@
   function pinPlace(rects, height, top, below) {
     const list = pinList(rects);
     const n = list && list.length > 0 ? list.length : 0;
-    const out = pinPast(list, n, (r) => r.top < top);
+    /* A box less than half a pixel past the pin is not past it: with half-pixel line heights, a scroll to put a box
+       where the pin stands, as a jump to it does, can leave it half a pixel over. */
+    const past = top - 0.5;
+    const out = pinPast(list, n, (r) => r.top < past);
     if (!out) return null;
     const [at, box] = out;
     const room = typeof height === 'function' ? height(at) : height;
-    if (box.bottom >= top + room) return null;
+    if (box.bottom >= past + room) return null;
     const next = pinShown(list, at + 1, 1, n - 1);
     const end = next ? undefined : list.end(at);
     if (!next && typeof end !== 'number') return { index: at, up: 0 };
@@ -9607,12 +9610,13 @@
     /* On a Codex page, the room the pin needs: its height with the message it would show (one line or two, so measured
        with that text in it), its 8px from the top, and a line of that message's turn below it; with less, only the
        line down the reply would show under the pin, as if the message had no reply. On a Claude Code or OpenCode page,
-       the pin's own height, which pinPlace() keeps clear of the next message (claude-reply-ring.css gives the room). */
+       the pin's own height, to the fraction of a pixel, which pinPlace() keeps clear of the next message
+       (claude-pin-place.css gives the room). */
     const codex = AGENT === 'Codex';
     const height = (k) => {
       fill(users[k]);
       pinEl.hidden = false;
-      return pinEl.offsetHeight + (codex ? 8 + PIN_TURN_ROOM : 0);
+      return codex ? pinEl.offsetHeight + 8 + PIN_TURN_ROOM : pinEl.getBoundingClientRect().height;
     };
     let place = null;
     let pinTop = 0;
