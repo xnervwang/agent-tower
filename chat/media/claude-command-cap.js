@@ -418,12 +418,16 @@
   }
   const styleOf = (s, e) => s.doc.defaultView.getComputedStyle(e);
   const lineOf = (s) => parseFloat(styleOf(s, s.box).lineHeight) || 18;
-  /* What shows of the card: its box inside its edge. */
-  function areaOf(s) {
-    const r = s.card.getBoundingClientRect();
-    const top = r.top + s.card.clientTop;
-    return { top, bottom: top + s.card.clientHeight };
+  /* What shows of card `card` (an element, `edge` its bottom border's width): its box inside its edge, its foot where the
+     card's layout puts it to the fraction of a pixel, as the browser holds the row and the answers from there while
+     clientHeight rounds it; over a scrollbar across it. */
+  function areaFrom(card, edge) {
+    const r = card.getBoundingClientRect();
+    const top = r.top + card.clientTop;
+    const bar = card.scrollWidth > card.clientWidth ? Math.max(0, card.offsetHeight - card.clientTop - card.clientHeight - Math.round(edge)) : 0;
+    return { top, bottom: r.bottom - edge - bar };
   }
+  const areaOf = (s) => areaFrom(s.card, parseFloat(styleOf(s, s.card).borderBottomWidth) || 0);
   /* One pixel below the row's foot while the row is held (sticky): the bottom of the card's visible part less its
      padding and the row's offset from there, the part it has sunk (--sunk) left out; null while the row is not held. */
   function floorOf(s, area) {
@@ -746,5 +750,5 @@
   }
 
   return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, UNDER, BLOCKS, stepsOf, markLast, paintUnder, clearUnder, viewOf, underOf, innerOf, jumpOf, asksOnly, asksTop, watchRows, viewFor, wantsRoom, endWidth, endPiece, endLines, endWords,
-    firstAt, offsetAt, rowState, rowHold, wheelStep, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
+    firstAt, offsetAt, rowState, rowHold, areaFrom, wheelStep, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
 }));
