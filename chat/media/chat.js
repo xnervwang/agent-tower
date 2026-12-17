@@ -4441,15 +4441,31 @@
     entry.askState.type = 'button';
     entry.askWords = el('span', null, 'Answered');
     entry.askState.append(entry.askWords, el('span', 'chev'));
-    entry.askState.setAttribute('aria-expanded', 'true');
-    entry.askState.title = 'Fold the answer';
+    entry.paintAskState = () => paintAskState(entry);
+    entry.paintAskState();
     entry.heading.addEventListener('click', () => {
       if (!entry.el.classList.contains('settled') || !entry.el.classList.contains('decision-answered') && !entry.el.classList.contains('q-declined')) return;
       entry.askShut = !entry.askShut;
       entry.el.classList.toggle('q-shut', entry.askShut);
-      entry.askState.setAttribute('aria-expanded', entry.askShut ? 'false' : 'true');
-      entry.askState.title = entry.askShut ? 'Show the answer' : 'Fold the answer';
+      entry.paintAskState();
     });
+  }
+  /* Whether an answered question's row shows its box, for its button's state. A declined row (q-declined) starts with
+     its box folded and q-shut opens it (claude-row-look.css), so its button says so the other way round; it has no
+     tooltip and is named "Declined · 2 questions", as the Claude Code panel's new look names it. */
+  function paintAskState(entry) {
+    if (!entry.askState) return;
+    const declined = entry.el.classList.contains('q-declined');
+    const open = declined ? !!entry.askShut : !entry.askShut;
+    entry.askState.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (declined) {
+      entry.askState.removeAttribute('title');
+      const n = (entry.item && entry.item.fields || []).length;
+      entry.askState.setAttribute('aria-label', n > 0 ? `Declined \u00b7 ${n} ${n === 1 ? 'question' : 'questions'}` : 'Declined');
+    } else {
+      entry.askState.title = entry.askShut ? 'Show the answer' : 'Fold the answer';
+      entry.askState.removeAttribute('aria-label');
+    }
   }
   /* Show all options on an answered question once `unpicked` choices are left out of it: only from two, as the Claude
      Code panel's new look shows every choice when one is left out. */
@@ -8591,6 +8607,7 @@
           const declined = AGENT === 'Claude Code' && NEW_LOOK && decided && item.decision !== 'answered';
           entry.el.classList.toggle('q-declined', declined);
           if (entry.askWords) put(entry.askWords, declined ? 'Declined' : 'Answered');
+          if (entry.paintAskState) entry.paintAskState();
           if (entry.paintPages && !decided) entry.paintPages();
           else put(entry.submit, many ? 'Submit answers' : 'Submit answer');
           /* Answered, its row in the log shows every question with its answer. */
