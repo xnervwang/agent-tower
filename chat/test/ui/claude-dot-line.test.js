@@ -18,7 +18,21 @@ const path = require('path');
 const { rulesOf, of, specificity, compare } = require('./css-rules');
 
 const ROOT = path.join(__dirname, '..', '..');
-const RULES = rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8'));
+const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const RULES = rulesOf(SHEET);
+/* The rules inside the sheet's @supports (anchor-scope: all) blocks, where a name every row has is given
+   (page-anchor-scope.test.js). */
+const SCOPED = rulesOf((() => {
+  const text = SHEET.replace(/\/\*[\s\S]*?\*\//g, '');
+  let out = '';
+  for (let i = text.indexOf('@supports (anchor-scope: all)'); i >= 0; i = text.indexOf('@supports (anchor-scope: all)', i + 1)) {
+    const open = text.indexOf('{', i);
+    let depth = 1, j = open + 1;
+    while (j < text.length && depth) { if (text[j] === '{') depth++; else if (text[j] === '}') depth--; j++; }
+    out += text.slice(open + 1, j - 1) + '\n';
+  }
+  return out;
+})());
 
 const CC = 'body[data-agent="Claude Code"]';
 const ROW = `${CC} :is(.tool:not(.subagent), .question.settled).tl`;
@@ -27,13 +41,14 @@ const ANCHOR = '--cc-row-name';
 const MID = `anchor(${ANCHOR} center, 14.5px)`;
 
 /* The selectors of the rules that set `prop` to a value that has `word` in it. */
-const setting = (prop, word) => RULES.filter((r) => prop in r.decl && r.decl[prop].includes(word)).map((r) => r.selector);
+const setting = (rules, prop, word) => rules.filter((r) => prop in r.decl && r.decl[prop].includes(word)).map((r) => r.selector);
 const px = (v) => { const m = /^(-?[\d.]+)px$/.exec(String(v || '').trim()); return m ? Number(m[1]) : NaN; };
 
 test('a Claude Code call\'s and answered question\'s dot is placed by the row\'s own name', () => {
-  assert.equal(of(RULES, ROW)['anchor-scope'], ANCHOR, 'each row keeps the name to itself');
-  for (const sel of NAMES) assert.equal(of(RULES, sel)['anchor-name'], ANCHOR, sel);
-  assert.deepEqual(setting('anchor-name', ANCHOR), NAMES, 'nothing else is that name');
+  assert.equal(of(SCOPED, ROW)['anchor-scope'], ANCHOR, 'each row keeps the name to itself');
+  for (const sel of NAMES) assert.equal(of(SCOPED, sel)['anchor-name'], ANCHOR, sel);
+  assert.deepEqual(setting(SCOPED, 'anchor-name', ANCHOR), NAMES, 'nothing else is that name');
+  assert.deepEqual(setting(RULES, 'anchor-name', ANCHOR), [], 'and the name is given only where it is kept to the row');
   assert.equal(of(RULES, `${ROW}::before`).top, `calc(${MID} - 3.5px)`, 'the dot\'s middle is level with the name\'s middle');
   assert.equal(px(of(RULES, '.tl::before').height), 7, 'which is half the dot\'s 7px above its top');
   /* Without a name to go by it stays where every page's dot is. */
@@ -69,7 +84,8 @@ test('the line down the rows stays 7px clear of the dot\'s middle, on a step bet
 });
 
 test('only a Claude Code page places the dot so, and no other rule moves a call\'s dot', () => {
-  for (const sel of [...setting('anchor-scope', ANCHOR), ...setting('anchor-name', ANCHOR), ...setting('top', ANCHOR), ...setting('bottom', ANCHOR)]) {
+  const all = [...RULES, ...SCOPED];
+  for (const sel of [...setting(all, 'anchor-scope', ANCHOR), ...setting(all, 'anchor-name', ANCHOR), ...setting(all, 'top', ANCHOR), ...setting(all, 'bottom', ANCHOR)]) {
     assert.ok(sel.startsWith(`${CC} `), `${sel} is on a Claude Code page only`);
   }
   /* Every page's rules keep the dot and the line where they were. */
