@@ -2872,6 +2872,9 @@
   const SIDES = window.ClaudeRowSides ? window.ClaudeRowSides.sides(window) : null;
   /* How much of its change such a row shows, as the new look folds it (claude-diff-fold.js). */
   const DF = AGENT !== 'Codex' && CD && window.ClaudeDiffFold ? window.ClaudeDiffFold.folds(window, SIDES ? SIDES.widthOf : null) : null;
+  /* A Codex page's request card cuts its change's long lines as DF cuts a card's on the other pages (capOf, with their
+     words), its call rows not: drawChange is given it for the card alone (fill, a request's card). */
+  const CARD_CUT = AGENT === 'Codex' && window.ClaudeDiffFold ? window.ClaudeDiffFold.folds(window, SIDES ? SIDES.widthOf : null) : null;
   /* What a selection of a change's lines takes, and the text a Write's row copies as when all of it is selected, as the
      new look has them (claude-diff-copy.js). */
   const DCP = AGENT !== 'Codex' && window.ClaudeDiffCopy ? window.ClaudeDiffCopy.follow(window) : null;
@@ -4737,10 +4740,14 @@
     return out;
   }
   /* `signOf(k)` gives the mark of a row of kind `k`; by default the kind itself. `painter`, given the rows, gives what
-     fills the text of row i in colour (claude-card-diff.js painter). */
-  function drawChange(box, change, split = false, signOf = null, painter = null) {
+     fills the text of row i in colour (claude-card-diff.js painter). `cut`, where there is no DF, cuts the long lines of
+     a box DF would not hold as DF does (CARD_CUT, a Codex page's request card). */
+  function drawChange(box, change, split = false, signOf = null, painter = null, cut = null) {
     if (!change) { box.replaceChildren(); return; }
-    const args = [box, change, split, signOf, painter];
+    const args = [box, change, split, signOf, painter, cut];
+    /* What cuts the long lines of a box DF does not hold: DF, else `cut`. DF is undeclared where a check runs
+       drawChange on its own. */
+    const cuts = typeof DF !== 'undefined' && DF ? DF : cut;
     /* On a Codex page each file's row ends with its lines added and removed, counted in the whole change before any of
        its lines are left out below. AGENT is undeclared where a check runs drawChange on its own. */
     const counts = typeof AGENT !== 'undefined' && AGENT === 'Codex' ? fileCounts(change.rows) : null;
@@ -4754,12 +4761,12 @@
     /* Each of those lines with the indent of the rows it wraps onto, a long one cut (claude-line-cut.js). */
     if (kept && DF.dressOf) painter = DF.dressOf(kept, painter);
     /* A box DF does not hold (a request card) with its long lines cut as the panel builds a change, each with its words. */
-    const capped = !kept && typeof DF !== 'undefined' && DF && DF.capOf ? DF.capOf(change, !!whole) : null;
-    if (capped) { painter = DF.painterOf(capped, painter, change.rows); change = capped.change; }
+    const capped = !kept && cuts && cuts.capOf ? cuts.capOf(change, !!whole) : null;
+    if (capped) { painter = cuts.painterOf(capped, painter, change.rows); change = capped.change; }
     /* A request card's lines, which DF does not hold, also break their long words as a row of the card holds them. */
     if (!kept && typeof DF !== 'undefined' && DF && DF.cardDressOf && box.classList && box.classList.contains('cc-card'))
       painter = DF.cardDressOf(box, change, painter, box.classList.contains('not-applied'), !!whole);
-    else if (capped) painter = DF.cutWordsOf(capped, painter);
+    else if (capped) painter = cuts.cutWordsOf(capped, painter);
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
     const paint = painter ? painter(change.rows) : null;
@@ -7910,7 +7917,7 @@
         /* That card marks a line removed with a minus sign and keeps an unchanged line on one row (chat.css .cc-card). */
         entry.cardDiff.classList.toggle('not-applied', !!file && file.notApplied);
         entry.cardDiff.classList.toggle('cc-card', !!file);
-        if (entry.change !== shown) { entry.change = shown; drawChange(entry.cardDiff, shown, false, file ? RC.signOf : null, file ? cardPainter(req.path) : null); }
+        if (entry.change !== shown) { entry.change = shown; drawChange(entry.cardDiff, shown, false, file ? RC.signOf : null, file ? cardPainter(req.path) : null, CARD_CUT); }
         entry.cardDiff.hidden = !shown || (!!file && file.hidesChange);
         /* The box a group, Proposed change, and its lines one named for the file, as on the Claude Code panel's card
            (claude-diff-name.js); drawn here alone, so named again each time. */
