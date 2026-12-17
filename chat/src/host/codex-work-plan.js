@@ -43,6 +43,11 @@
  *   checking()    whether a message, or the start of a conversation, waits for a pass that had not listed the hooks
  *                 when it came (beforeConversation), as after an update the window's first pass installs the new
  *                 plugin: their pages say so too
+ *   onDidChangeHooks
+ *                 fires when the hooks waiting for trust, by key, hash and status, are not those the window last
+ *                 listed: after an install or a load of the plugin, a trust, a stop; not for what a pass takes up from
+ *                 an earlier look, which is what Codex holds still. The open Codex pages read Review hooks again then
+ *                 (codex-hooks.js followPlan)
  *   config.json   from the token mode (plugin.js settingsValues); in Custom, agentTower.chat.workPlan,
  *                 agentTower.chat.conversationBrief and agentTower.chat.tellCodexYourTimeZone decide; replyImages
  *                 follows agentTower.chat.replyImages outside Interface
@@ -291,6 +296,11 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   let review = [];
   /* Whether a pass has listed the hooks waiting for trust in this window. */
   let listed = false;
+  /* Those hooks as the window last listed them, by key, hash and status (onDidChangeHooks). */
+  let shownHooks = '';
+  const hooksListed = new vscode.EventEmitter();
+  subs.push(hooksListed);
+  const hooksKey = () => review.map((h) => `${h && h.key}\u0000${h && h.currentHash}\u0000${h && h.trustStatus}`).sort().join('\n');
   /* The other copies of the plugin Codex loaded at the last look, and config.toml as it was then: while it is
      unchanged, so is that answer. */
   let others = [];
@@ -358,6 +368,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (n !== shownNotice) { shownNotice = n; changed.fire(); }
     const f = JSON.stringify(plansFrom());
     if (f !== shownFrom) { shownFrom = f; say(f === '[]' ? 'the plans are read from this copy\'s folder' : `the plans are read from ${JSON.parse(f).join(', ')}`); fromChanged.fire(); }
+    const h = hooksKey();
+    if (h !== shownHooks) { shownHooks = h; hooksListed.fire(); }
   }
 
   const notInstalled = (step, said) => ({ title: 'The plugin that writes work plans is not installed', description: 'click to try again',
@@ -547,6 +559,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (f.listed) listed = true;
     problems.python = heldOff || python ? null : noPython();
     problems.trust = review.length ? NOT_TRUSTED : null;
+    shownHooks = hooksKey();
     return true;
   }
 
@@ -864,6 +877,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
        ends or for PASS_WAIT_MS; onDidChangeChecking hears each change, with true or false. */
     checking: () => checks > 0,
     onDidChangeChecking: checkingChanged.event,
+    /* Fires when the hooks waiting for trust are not those last listed (the header above). */
+    onDidChangeHooks: hooksListed.event,
     /* The reader's zone for the time-zone hook, unless another copy of the plugin holds this one back. */
     writeZone: (z) => (z && writable() ? run((e) => writeZoneIn(e, z)).catch(() => false) : Promise.resolve(false)),
     settings,
