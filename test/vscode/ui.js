@@ -5039,6 +5039,24 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       check(/^Managed by Release supervisor 👑: 1/.test(count), 'and the heading counts it, the supervisor now with its crown', count);
       await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor 👑: 1, the title in full with the crown after it. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
         page.locator('#workbench\\.parts\\.panel'));
+      /* The Lead mark's explanation shows while the pointer is on it, in a box the page draws in VS Code's hover colours above
+         or below the mark, as Claude Code Plus's panel shows it; the mark carries no native title, and moving off takes the
+         box away. */
+      await f.hover('li.row .role.lead');
+      const tip = await until(() => f.evaluate(() => {
+        const b = document.querySelector('[data-sup-why]'), lead = document.querySelector('li.row .role.lead');
+        if (!b || !lead) return null;
+        const r = b.getBoundingClientRect(), l = lead.getBoundingClientRect(), s = getComputedStyle(b);
+        return { text: b.textContent, why: lead.dataset.why, title: lead.getAttribute('title'), bg: s.backgroundColor, border: s.borderTopStyle,
+          clear: r.bottom <= l.top + 0.5 || r.top >= l.bottom - 0.5, shown: r.width > 0 && r.height > 0 };
+      }), 5000, 200);
+      check(!!tip && tip.shown && tip.text === tip.why && /^This supervisor leads it/.test(tip.text) && tip.title === null && tip.bg !== 'rgba(0, 0, 0, 0)'
+        && tip.border === 'solid' && tip.clear,
+      'pointing at Lead shows its explanation in a box of the hover colours beside the mark, with no native title on it', tip);
+      await look('supervisor-panel-hover', { expect: 'The same Supervisor view with the pointer on the orange Lead of Port the parser: a small box with a thin border, in the theme\'s hover colours, sits just above or below Lead and reads This supervisor leads it: only the lead acts on a conversation, and the other supervisors that manage it observe it, wrapped over a few lines; the rest of the panel is as before.' },
+        page.locator('#workbench\\.parts\\.panel'));
+      await f.hover('.who');
+      check(!!(await until(() => f.evaluate(() => !document.querySelector('[data-sup-why]')), 5000, 200)), 'and moving off takes the box away');
       /* The heading at the panel's widths, from as wide as the window allows (at most 1138 px) down to 290 px every 30 px:
          the panel moved beside the editor, the side bars closed, and narrowed by dragging the edge between the editor
          and it. At every width the title is whole, the heading's words being narrower than the panel, and the two
