@@ -167,7 +167,8 @@
     /* Whether the message box's Enter and number keys leave request `entry` alone: while it is folded. */
     const keepsKeys = (entry) => shownOf(entry) === FOLDED;
     /* Whether key event `e` would answer a folded card on the page: Enter in the empty box, a number key in the box or
-       out of every text field. It is kept from the page's own keys, the box typing the number. */
+       out of every text field. It is kept from the page's own keys, the box typing the number; Enter in the empty box
+       then does nothing, as the panel's. */
     const answers = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return false;
       if (e.key === 'Enter') return !e.shiftKey && e.target === o.box && !String(o.box.value || '').trim();
@@ -177,7 +178,7 @@
       if (e.defaultPrevented || !firstEntry || !firstEntry.el) return;
       const state = stateOf(first);
       if (!overBox(state)) return;
-      if (state === FOLDED && answers(e)) { e.stopImmediatePropagation(); return; }
+      if (state === FOLDED && answers(e)) { if (e.key === 'Enter') e.preventDefault(); e.stopImmediatePropagation(); return; }
       if (shiftTab(e) && e.target === o.box) {
         e.preventDefault();
         (shiftTabTo(firstEntry.el) || firstEntry.el).focus();

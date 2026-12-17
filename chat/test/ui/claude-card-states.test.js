@@ -231,10 +231,10 @@ test('a folded card is answered by no key from the box or from nowhere: the page
   assert.deepEqual(stops(p.box, '1'), [true, false]);
   assert.deepEqual(stops(p.doc.body, '2'), [true, false]);
   assert.deepEqual(stops(a.fold, '3'), [true, false]);
-  /* Enter in the box holding words is the box's own, sending them; in the empty box it answers nothing. */
+  /* Enter in the box holding words is the box's own, sending them; in the empty box it answers nothing and does nothing. */
   assert.deepEqual(stops(p.box, 'Enter'), [false, false]);
   p.box.value = '';
-  assert.deepEqual(stops(p.box, 'Enter'), [true, false]);
+  assert.deepEqual(stops(p.box, 'Enter'), [true, true]);
   assert.deepEqual(stops(p.box, 'Enter', { shiftKey: true }), [false, false]);
   assert.deepEqual(stops(p.box, '1', { ctrlKey: true }), [false, false]);
   /* Opened, the card takes its keys again. */

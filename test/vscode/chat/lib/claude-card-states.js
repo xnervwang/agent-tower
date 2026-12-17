@@ -13,7 +13,8 @@
  *       out of the page and the bar under the log fading nothing, the focus kept on its fold button, Collapse; answered
  *       with 1, the box is back with its words, its caret where it was and the focus.
  *   the second, the box's words changed  folded as it comes in, the focus left in the box; 1 typed in the box types,
- *       Shift+Tab goes to its fold button, Expand, and a letter typed there goes to the box; in Light Modern the same.
+ *       Shift+Tab goes to its fold button, Expand, a letter typed there goes to the box, and Enter in the emptied box does
+ *       nothing; in Light Modern the same.
  *   the third and fourth at once  the third over the box's unchanged words, a request having been answered since they
  *       changed; folded and opened, then answered, the fourth comes in opened with the focus, and once it is answered
  *       the box is back.
@@ -168,6 +169,13 @@ async function run(t) {
     const toBox = await once((y) => y.active === 'box' && y.box.value.endsWith('y'));
     check(toBox.active === 'box' && toBox.box.value === `${DRAFT} morey`, 'a letter typed on its fold button goes to the box', toBox.box);
     await page.keyboard.press('Backspace');
+    /* Enter in the emptied box answers nothing and does nothing. */
+    await box.fill('');
+    await box.press('Enter');
+    const empty = await once((y) => y.box.value === '' && !!y.card && y.card.state === 'folded');
+    check(empty.box.value === '' && !!empty.card && empty.card.state === 'folded' && empty.card.words.includes('print(2)'),
+      'Enter in the emptied box leaves it empty and the folded card waiting', { box: empty.box, card: empty.card });
+    await box.fill(`${DRAFT} more`);
     await shot('claude-card-states-02-folded-dark', { features: ['claude-card-states'], part: EDITOR,
       expect: `A Claude Code chat tab in Dark Modern: over the message box, which holds "${DRAFT} more", a card folded to one row, a blue dot before "Allow this bash command?" and an arrow pointing up at its right. Not: the card's command or answers, or the box empty.` });
 
