@@ -34,6 +34,8 @@ const THEMES = Object.freeze({ dark: ['Default Dark Modern', 'vscode-dark'], lig
 const KEYS = 'Left or Right arrow changes where this is saved';
 /* Words without their spaces: the space after a title's question is drawn by the style sheet, not in its text. */
 const squash = (s) => String(s || '').replace(/\s+/g, '');
+/* Whether paths `a` and `b` are the same, a Windows drive's letter in either case. */
+const samePath = (a, b) => typeof a === 'string' && typeof b === 'string' && (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 
 /* In the page: the open request card, its title's lines as drawn, its folder line, its input box and the second answer;
@@ -180,7 +182,7 @@ async function run(t) {
     await inTheme('dark');
 
     x = await ask('folder', (y) => !!y.second && y.second.text.includes('made/here'));
-    check(!!x && x.second.desc === `${KEYS}. Rules and folders, 2 in all: (1) "mkdir -p made/here" (2) "${path.join(folder, 'made')}"`, 'a rule and a folder: the folder is read out in full', x && x.second.desc);
+    check(!!x && samePath(x.second.desc, `${KEYS}. Rules and folders, 2 in all: (1) "mkdir -p made/here" (2) "${JSON.stringify(path.join(folder, 'made')).slice(1, -1)}"`), 'a rule and a folder: the folder is read out in full', x && x.second.desc);
     check(!!(await no()), 'No ends the turn');
 
     x = await ask('mode', (y) => !!y.second && y.second.text === "Yes, and don't ask again");
@@ -192,7 +194,8 @@ async function run(t) {
     x = await ask('long', (y) => y.title.includes(LONG_NAME));
     check(!!x && x.titleLines.length === 2 && squash(x.titleLines[0]).startsWith('Allowwritetoquarterly-') && squash(x.titleLines.join('')) === squash(`Allow write to ${LONG_NAME}?`),
       `at ${w353} pixels the title is two lines, the file's name starting on the first right after "Allow write to"`, x && x.titleLines);
-    check(!!x && near(x.titleRect.h, 2 * 21, 1) && !!x.folderRect && x.folderRect.y > x.titleRect.y + x.titleRect.h - 0.5, 'the title two lines high, the folder line under it', x && { title: x.titleRect, folder: x.folderRect });
+    /* A line of the title is 21px, 22px where the system's fonts set the name's higher (Windows). */
+    check(!!x && x.titleRect.h >= 2 * 21 - 0.5 && x.titleRect.h <= 2 * 22 + 0.5 && !!x.folderRect && x.folderRect.y > x.titleRect.y + x.titleRect.h - 0.5, 'the title two lines high, the folder line under it', x && { title: x.titleRect, folder: x.folderRect });
     check(!!x && !x.viewDiff, 'no View diff line under the answers', x && x.viewDiff);
     await shot('claude-card-asks-02-long-name-dark', { features: ['claude-card-asks'], part: common.EDITOR,
       expect: `A Claude Code chat tab about 353 pixels wide in Dark Modern with the card "Allow write to ${LONG_NAME}?" in bold over two lines: "Allow write to quarterly-…" with the name going on at the end of the first line and the rest of it on the second. Under it the grey folder "created" and "Creates the file.", the new file's one line, then the answers. Not wanted: "Allow write to" alone on the first line, or a small grey "View diff" under the answers.` });
@@ -208,11 +211,14 @@ async function run(t) {
     for (const key of ['dark', 'light']) {
       await inTheme(key);
       x = await ask('outside', (y) => y.title.includes('note.txt'));
-      check(!!x && squash(x.title).startsWith('Allowreadingfromnote.txt?') && x.folder === outside && !x.box && !x.json && !x.what,
+      check(!!x && squash(x.title).startsWith('Allowreadingfromnote.txt?') && samePath(x.folder, outside) && !x.box && !x.json && !x.what,
         `${key}: a Read outside the folder: "Allow reading from note.txt?", the folder in full under it, and no box of its input`, x && { title: x.title, folder: x.folder, box: !!x.box, json: x.json });
       check(!!x && !!x.folderRect && x.folderRect.y >= x.titleRect.y + x.titleRect.h - 0.5, `${key}: the folder line under the title`, x && { title: x.titleRect, folder: x.folderRect });
-      check(!!x && !!x.second && x.second.text === `Yes, allow reading from ${outside}/** for this session` && x.second.desc === `${KEYS}. Rules and folders, 1 in all: (1) "/${outside}/**"`,
-        `${key}: its second answer allows reading from the folder, the rule read out in full`, x && x.second);
+      /* The program's rule is //<folder>/** on Linux and macOS; the stand-in writes no Windows form of it. */
+      if (process.platform !== 'win32') {
+        check(!!x && !!x.second && x.second.text === `Yes, allow reading from ${outside}/** for this session` && x.second.desc === `${KEYS}. Rules and folders, 1 in all: (1) "/${outside}/**"`,
+          `${key}: its second answer allows reading from the folder, the rule read out in full`, x && x.second);
+      }
       if (key === 'dark') {
         await shot('claude-card-asks-03-read-outside-dark', { features: ['claude-card-asks'], part: common.EDITOR,
           expect: `A Claude Code chat tab in Dark Modern with the card "Allow reading from note.txt?", the file name in the editor's font, and under it the grey folder "${outside}". Then the answers. Not wanted: "Allow Read?", a line "Read", or a box with {"file_path": …}.` });
@@ -221,10 +227,10 @@ async function run(t) {
     }
     await inTheme('dark');
     x = await ask('odd', (y) => y.title.includes('note.txt') && !!y.folder);
-    check(!!x && x.folder === `${outside}-x<U+2066>y` && x.odd.join('|') === '<U+2066>', 'a mark that turns the direction of text in the folder is written by its code, boxed', x && { folder: x.folder, odd: x.odd });
+    check(!!x && samePath(x.folder, `${outside}-x<U+2066>y`) && x.odd.join('|') === '<U+2066>', 'a mark that turns the direction of text in the folder is written by its code, boxed', x && { folder: x.folder, odd: x.odd });
     check(!!(await no()), 'No ends the turn');
     x = await ask('inside', (y) => y.title.includes('README.md'));
-    check(!!x && squash(x.title).startsWith('AllowreadingfromREADME.md?') && x.folder === folder && !x.box && !x.json, 'a Read inside the folder: its title and the folder in full', x && { title: x.title, folder: x.folder });
+    check(!!x && squash(x.title).startsWith('AllowreadingfromREADME.md?') && samePath(x.folder, folder) && !x.box && !x.json, 'a Read inside the folder: its title and the folder in full', x && { title: x.title, folder: x.folder });
     check(!!(await no()), 'No ends the turn');
 
     /* ---------- the box of the input's fields ---------- */
