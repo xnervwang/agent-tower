@@ -74,13 +74,20 @@ function readRows() {
     const cursor = (e) => (e ? getComputedStyle(e).cursor : null);
     const nb = (name || state).getBoundingClientRect();
     const y = r2(nb.top + nb.height / 2);
-    /* The right end of the words of `e` on that line, as their text is drawn rather than their box. */
+    /* The right end of the words of `e` on that line, as their text is drawn rather than their boxes: each text node on
+       its own, since a range over an element counts the whole box of each element in it, and the folder's box runs on
+       to the state. */
     const textRight = (e) => {
       if (!e) return null;
-      const r = document.createRange();
-      r.selectNodeContents(e);
-      const on = [...r.getClientRects()].filter((b) => b.width > 0 && b.top <= y && b.bottom >= y);
-      return on.length ? Math.max(...on.map((b) => b.right)) : null;
+      let right = null;
+      const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!n.textContent.trim()) continue;
+        const r = document.createRange();
+        r.selectNodeContents(n);
+        for (const b of r.getClientRects()) if (b.width > 0 && b.top <= y && b.bottom >= y) right = right === null ? b.right : Math.max(right, b.right);
+      }
+      return right;
     };
     const from = Math.max(head.getBoundingClientRect().left, ...[name, file, dir].map(textRight).filter((n) => n !== null)) + 2;
     let spans = [[from, state.getBoundingClientRect().left - 6]];
