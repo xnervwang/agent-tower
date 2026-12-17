@@ -52,7 +52,7 @@ Ctrl+click a row (Cmd+click on macOS) to add it to the selection or take it out.
 
 Right-click any selected row to open the menu for the selection. That row decides which items you see: a pinned row offers **Unpin** instead of **Pin**.
 
-An item shows a count only if it applies to more than one selected row. For example, with three rows selected and one already pinned, right-clicking an unpinned row shows **Pin 2 Conversations**.
+An item acts on each selected row it applies to. Items for one conversation, such as **Rename** and **Copy Session ID**, aren't in the menu while several rows are selected.
 
 Drag any selected row onto a group or onto **Ungrouped** to move the selection there. Selected archived rows stay where they are.
 
@@ -120,15 +120,15 @@ For a conversation open in another VS Code window, **Open in Tab** and **Open in
 | **Resume Session** | One row is selected, its conversation isn't open in a VS Code window, and its agent can open conversations from the list |
 | **Open in Tab**, **Open in Sidebar** | The conversation isn't open in this window, and its agent can open it in a tab or in the sidebar, as the item says |
 | **Open in Agent Tower Chat** | It is a Claude Code or Codex conversation that isn't open in this window. It opens on its [chat page](chat.md) in a tab |
-| **Rename** | Its agent can rename conversations |
-| **Title Color** | Always, except in Restricted Mode |
+| **Rename** | One row is selected, and its agent can rename conversations |
+| **Title Color** | One row is selected, except in Restricted Mode |
 | **Pin**, **Unpin** | **Pin** when it is neither pinned nor archived; **Unpin** when it is pinned |
-| **New Group from Conversation** | It isn't archived |
+| **New Group from Conversation** | It isn't archived. With several rows selected, it is **New Group from Conversations** |
 | **Add to Group** | It isn't archived, and there is a group to add it to |
 | **Remove from Group** | It is in a group |
 | **Mark as Unread**, **Mark as Read** | Whichever it isn't |
-| **Copy Session ID** | Always, except in Restricted Mode. With several rows selected, it copies each one's ID, one per line |
-| **Fork Conversation**; on a Codex conversation with a goal, **Pause Goal**, **Resume Goal** or **Clear Goal** | The conversation can be forked, or its goal can be paused, resumed or cleared ([Codex conversations](codex.md)). A conversation another extension adds can have that extension's own items here |
+| **Copy Session ID** | One row is selected, except in Restricted Mode |
+| **Fork Conversation**; on a Codex conversation with a goal, **Pause Goal**, **Resume Goal** or **Clear Goal** | One row is selected, and the conversation can be forked, or its goal can be paused, resumed or cleared ([Codex conversations](codex.md)). A conversation another extension adds can have that extension's own items here |
 | **Make Temporary...** | It is open in this window and not archived, and its agent supports [temporary conversations](temporary-conversations.md) |
 | **Archive**, **Unarchive** | **Archive** when it isn't archived; **Unarchive** when it is |
 | **Delete...** | It isn't pinned and its agent can delete conversations; one that is open or running is [not deleted yet](archive-and-delete.md#delete-a-conversation) |

@@ -3588,8 +3588,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await slRowLoc(SLT.cc).click({ modifiers: ['ControlOrMeta'] });
     await slRowLoc(SLT.cc).click({ button: 'right' });
     const many = await slMenu();
-    check(!!many && many.includes('Archive 2 Conversations') && many.includes('New Group from 2 Conversations'),
-      'Ctrl or Cmd and a click selects several conversations, of any agents, and the menu acts on them all', many);
+    check(!!many && many.includes('Archive') && many.includes('New Group from Conversations') && !many.some((x) => /\d/.test(x))
+      && !['Rename', 'Title Color', 'Copy Session ID', 'Switch to Session', 'Resume Session'].some((x) => many.includes(x)),
+      'Ctrl or Cmd and a click selects several conversations, of any agents, and the menu acts on them all: no counts, and no item for one conversation', many);
     await slClose();
     await page.keyboard.press('Escape');
     check(!!await until(() => sl.evaluate(() => !document.querySelector('.sl-row.sl-selected')), 5000, 200), 'and Esc clears the selection');
