@@ -4718,6 +4718,25 @@ async function main() {
     /* The folder a Write's request card names for a path with a ".." name past the conversation's folder: in full, on
        the stand-in claude program (lib/claude-card-folder-climbs.js). */
     if (!real && step('claude-card-folder-climbs')) await require('./lib/claude-card-folder-climbs').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code request card 6px over the message box, open and folded, its ground under its shadow and the bar's
+       strip clear while it waits, and the button to the latest message 8px over it, in Dark 2026, Light 2026 and both
+       high contrast themes, on the stand-in claude program (lib/claude-card-gap.js). */
+    if (!real && step('claude-card-gap')) await require('./lib/claude-card-gap').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code request that comes before the conversation's first message: the command's description under its
+       box, the conversation not running and the status bar saying it needs the user, the empty page over the card;
+       once No answers it, the auto mode line and the empty page gone in that frame though no row comes, in a dark and a
+       light theme, on the stand-in claude program inside helper/claude-ask-first.js (lib/claude-ask-first-state.js). */
+    if (!real && step('claude-ask-first-state')) await require('./lib/claude-ask-first-state').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
+    /* A Claude Code page's empty page scrolling once what it holds does not fit over the message box, as the Claude
+       Code panel's new look's column does: a lane of 8px at each side, its parts laid out as before while it fits, the
+       pointer taken only while it scrolls, its thumb 4px wide 2px from the right, its ends fading, in a dark and a light
+       theme, on the stand-in claude program (lib/claude-start-scroll.js). */
+    if (!real && step('claude-start-scroll')) await require('./lib/claude-start-scroll').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code page's log bar where the system's scroll bars float over the page and where they take room: the
+       body's data-standing-bars as a thin bar takes room or not, the system's thin bar in the slider colour without it,
+       --sb following the log's lane and the list of files' bar reaching no further in, in a dark theme, on the stand-in
+       claude program (lib/claude-floating-bars.js). */
+    if (!real && step('claude-floating-bars')) await require('./lib/claude-floating-bars').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -2369,19 +2369,53 @@
   keepQueuedLast();
   /* The empty page's mark and hint go once the log has a row (chat.css #welcome.log-has-rows): the working line does not
      count, nor the queue while it is empty, as :empty has it (no element and no text). Only the log's and the queue's
-     own children are watched. */
+     own children are watched. On a Claude Code page requests that wait for their answer do not count either while the
+     log holds nothing else, as the Claude Code panel keeps its requests out of its messages (claude-command-cap.js
+     asksOnly): the empty page stays over them, down to the first one's top (paintAsksRoom), and goes once one is
+     answered and stays as a row, which the page watches too (watchRows). */
   const welcomeEl = $('welcome');
   const blank = (e) => ![...e.childNodes].some((c) => c.nodeType === 1 || (c.nodeType === 3 && c.data.length > 0));
+  const ASKS_CAP = AGENT === 'Claude Code' ? window.ClaudeCommandCap || null : null;
   function paintWelcome() {
     if (!welcomeEl) return;
     let rows = false;
     for (let n = log.firstElementChild; n && !rows; n = n.nextElementSibling) rows = n !== statusEl && !(n === queuedEl && blank(n));
+    asksNow = rows && !!ASKS_CAP && ASKS_CAP.asksOnly(log);
+    if (asksNow) rows = false;
     if (welcomeEl.classList.contains('log-has-rows') !== rows) welcomeEl.classList.toggle('log-has-rows', rows);
+    paintAsksRoom();
+    watchAsks();
+  }
+  /* The empty page over requests alone ends at the first one's top (`--asks-h`, its distance from the foot of the log's
+     part of the page, which the empty page is placed in), as the Claude Code panel's empty page ends where its message
+     box's stack, with the request at its top, begins. Drawn again as a card's height or the log's changes. */
+  let asksNow = false;
+  function paintAsksRoom() {
+    const top = asksNow ? ASKS_CAP.asksTop(log) : null;
+    const mid = $('middle');
+    const room = top === null || !mid ? null : `${Math.max(0, Math.round(mid.getBoundingClientRect().bottom - top))}px`;
+    if (welcomeEl.classList.contains('asks-room') !== (room !== null)) welcomeEl.classList.toggle('asks-room', room !== null);
+    if (room !== null && welcomeEl.style.getPropertyValue('--asks-h') !== room) welcomeEl.style.setProperty('--asks-h', room);
+  }
+  let asksSized = null;
+  const sizedAsks = new Set();
+  function watchAsks() {
+    if (!asksNow || typeof ResizeObserver !== 'function') {
+      if (asksSized) { asksSized.disconnect(); asksSized = null; sizedAsks.clear(); }
+      return;
+    }
+    if (!asksSized) { asksSized = new ResizeObserver(paintAsksRoom); asksSized.observe(log); }
+    for (const e of Array.from(log.children)) {
+      if (!sizedAsks.has(e) && (e.classList.contains('permission') || e.classList.contains('question'))) { sizedAsks.add(e); asksSized.observe(e); }
+    }
   }
   if (welcomeEl && typeof MutationObserver === 'function') {
-    const rowsWatch = new MutationObserver(paintWelcome);
-    rowsWatch.observe(log, { childList: true });
-    if (queuedEl) rowsWatch.observe(queuedEl, { childList: true });
+    if (ASKS_CAP) ASKS_CAP.watchRows(document, paintWelcome);
+    else {
+      const rowsWatch = new MutationObserver(paintWelcome);
+      rowsWatch.observe(log, { childList: true });
+      if (queuedEl) rowsWatch.observe(queuedEl, { childList: true });
+    }
   }
   paintWelcome();
   /* Claude Code's panel's second answer when the request names nothing it grants. */
@@ -2443,6 +2477,12 @@
   }
   const toRender = new Set();
   let head = null;
+  /* Whether the conversation runs, for the send and stop buttons, the message box and the working line: on a Claude Code
+     page while a turn runs or a message goes to the program, not while a request waits with neither, as one that comes
+     before the first message (the head's `runs`, view-model.js runs()); on another page while it is not idle. Esc reads
+     the head's `runs` the same way where it asks what the conversation does (a head whose `runs` is false is idle to it,
+     which on another page it is anyway). */
+  const running = () => !!head && (AGENT === 'Claude Code' && typeof head.runs === 'boolean' ? head.runs : head.status !== 'idle');
   let skew = 0;
   let supBadge = { mode: 'auto', ui: '' };
   const supLang = () => P.badgeLanguage(supBadge.mode, supBadge.ui);
@@ -9219,7 +9259,7 @@
   /* What the user attached to the message: images, PDF and text files, and selections added with their button. */
   const attached = () => images.length > 0 || documents.length > 0 || selections.length > 0 || (!!CM && CM.hasCards());
   function paintSend() {
-    const busy = !!head && head.status !== 'idle';
+    const busy = running();
     const typed = !!input.value.trim() || attached();
     stopBtn.hidden = !busy;
     sendBtn.hidden = busy && !typed;
@@ -11052,7 +11092,7 @@
   function escapeFromDeny(entry) {
     const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny');
     if (!RC || !NEW_LOOK || !no || no.dataset.esc !== 'Esc' || !entry.item || entry.item.decision || entry.sent) return false;
-    const act = C.escapeAction({ status: head ? head.status : 'idle', stops: composerSet.escapeStops !== false, request: true });
+    const act = C.escapeAction({ status: head && head.runs !== false ? head.status : 'idle', stops: composerSet.escapeStops !== false, request: true });
     if (act !== 'abort' && act !== 'deny') return false;
     input.value = RC.escapeWords(input.value, entry.denyBox.value);
     input.dispatchEvent(new Event('input'));
@@ -11102,7 +11142,7 @@
     if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey) {
       const waiting = openPermission();
       const asked = waiting ? null : dockedAsk();
-      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head ? head.status : 'idle', stops: composerSet.escapeStops !== false,
+      const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head && head.runs !== false ? head.status : 'idle', stops: composerSet.escapeStops !== false,
         request: !!waiting, ask: !!asked });
       /* With the focus on Claude Code's waiting card, Esc is the card's own, as on the Claude Code panel (RC.cardEscape):
          it declines the request as Esc in the card's box does (escapeFromDeny()), not stopping the turn, and does
@@ -11185,7 +11225,8 @@
   function renderStatus() {
     if (CX) CX.tickTimeline();
     if (CT) CT.tick();
-    if (!head || head.status === 'idle') {
+    /* A Claude Code request that waits with no turn running has no working line, as no turn works (running()). */
+    if (!running()) {
       /* Questions the agent left in its reply wait for the next message once the turn is over; Codex's page says
          nothing of them under the conversation. */
       const asked = !!head && head.asking > 0 && AGENT !== 'Codex';
@@ -12154,7 +12195,7 @@
     const anyCommand = AGENT === 'OpenCode' ? commands.length > 0 : slashCommands('').length > 0;
     if (anyCommand) hints.push('/ for commands');
     if (caps.files) hints.push('@ for files');
-    const busy = !!head && head.status !== 'idle';
+    const busy = running();
     input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
     /* The idle box reads as Claude Code's panel has it, Ask and the agent's name, on every agent's page; the hints stay
        in the tooltip. */

@@ -1920,7 +1920,7 @@ ${files.scripts}
   delivered(text) {
     if (this.disposed) return;
     const t = String(text || '');
-    if (t.trim() && this.state.status !== 'idle') this.dispatch({ type: 'ui.queued', text: t });
+    if (t.trim() && vm.runs(this.state)) this.dispatch({ type: 'ui.queued', text: t });
   }
 
   postPermissionMode() {
@@ -2768,7 +2768,8 @@ ${files.scripts}
         if (!text.trim() && !attached) break;
         /* One that stands by sends nothing: the message, with what goes with it, starts a conversation in its place. */
         if (this.standsBy()) { this.sendAnew(text, ide ? { ...extra, ideContext: ide } : extra); break; }
-        const queued = this.state.status !== 'idle';
+        /* A Claude Code request waiting with no turn running leaves a message to go at once (view-model.js runs()). */
+        const queued = vm.runs(this.state);
         if (queued) {
           this.dispatch({ type: 'ui.queued', text, images: (extra.images || []).length, documents: (extra.documents || []).length, selections: Array.isArray(msg.selections) ? msg.selections.length : 0 });
         } else {
