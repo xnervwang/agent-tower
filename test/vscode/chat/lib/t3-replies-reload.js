@@ -11,6 +11,10 @@
  * remark on it (a grey dot on the line of the calls) while the line alone is not, though a call of its turn follows
  * it. After a reload the window draws the turn again from the events the host kept, with each row's time and delay and
  * the remark as they were. Then the tab is closed, the setting goes back off and the host is stopped.
+ *
+ * The stand-in starts slowly (CLAUDE_STAND_IN_START_MS), so it records the message seconds after the page sent it, as
+ * a program slow to start does: the message's row shows the time the program recorded it at, which its replay gives,
+ * as the Claude Code panel shows it, before the reload as after it, and each reply's delay is counted from that time.
  */
 const fs = require('fs');
 const path = require('path');
@@ -18,6 +22,12 @@ const common = require('./t3-replies-common');
 const { REMARK, ALONE, BASH, CLOSING, FIRST_WAIT_MS } = require('../helper/stand-in-turns/t3-replies-reload');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
+/* How long the stand-in reads nothing after it starts: it starts as the page comes up, so it takes the message the page
+   sends then seconds later. */
+const START_MS = 5000;
+const WORDS = '[turn:t3-replies-reload]';
+/* The seconds of the day of a row's time, HH:MM:SS at its end. */
+const clock = (v) => { const m = /(\d+):(\d+):(\d+)$/.exec(v || ''); return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : NaN; };
 
 /* The page's message, reply and call rows in order: what each says, its time and delay, and whether it is a remark. */
 function readTimes() {
@@ -48,15 +58,22 @@ async function run(t) {
     await reloaded();
     return;
   }
-  const c = await common.open(t, 'reload');
+  const c = await common.open(t, 'reload', { CLAUDE_STAND_IN_START_MS: String(START_MS) });
   try {
     if (!c) return;
     // L2. The turn, its rows' times and its remark.
-    await c.send('[turn:t3-replies-reload]');
+    const sentAt = Date.now();
+    await c.send(WORDS);
     const ended = await c.ended(CLOSING, 60000);
     if (!check(!!ended, "the message plays the stand-in's turn in the host, and the turn ends", await c.state().catch(() => null))) return;
     const before = await c.f.evaluate(readTimes);
     const user = before.find((r) => r.kind === 'user');
+    /* When the stand-in read the message, in the page's own clock: its replay of the message says it recorded it then. */
+    const read = c.received().find((l) => l.received === WORDS && Number(l.at) > 0);
+    const readClock = read ? await c.f.evaluate((ms) => { const d = new Date(ms); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(); }, read.at) : NaN;
+    const off = (secs) => Math.min(Math.abs(secs - readClock), 86400 - Math.abs(secs - readClock));
+    check(!!user && off(clock(user.time)) <= 1, "the message's row shows the time the program recorded it at, as its replay gives it, not the time the page sent it",
+      { user, readAt: read ? read.at : null, sentAt, lateBy: read ? read.at - sentAt : null });
     const remark = before.find((r) => r.kind === 'reply' && r.words === REMARK);
     const alone = before.find((r) => r.kind === 'reply' && r.words === ALONE);
     const last = before.find((r) => r.kind === 'reply' && r.words === CLOSING);
@@ -70,8 +87,8 @@ async function run(t) {
     common.drewCleanly(check, await c.state(), 'the turn in the host before the reload');
     await c.f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = 0; });
     const timesOf = (rows) => rows.filter((r) => r.kind !== 'user').map((r) => `"${r.words}" ${r.time} ${r.elapsed}`).join('; ');
-    await shot('t3-reload-before', { features: ['claude-reply-times'], part: common.EDITOR,
-      expect: `A Claude Code chat tab: the message "[turn:t3-replies-reload]" at ${user ? user.time : '?'}, then "${REMARK}" with a grey dot on the line down the left side like a call's, the call rows "Read" (README.md) and "Bash" (${BASH.description}) each with a green dot, the line "${ALONE}" with no dot, and the reply "${CLOSING}". Over each row its time and delay: ${timesOf(before)}. No red error card.` });
+    await shot('t3-reload-before', { features: ['claude-reply-times', 'claude-message-recorded-time'], part: common.EDITOR,
+      expect: `A Claude Code chat tab: the message "[turn:t3-replies-reload]" at ${user ? user.time : '?'}, the time the stand-in recorded it at, which a slow start made ${read ? Math.round((read.at - sentAt) / 1000) : '?'}s after the page sent it, then "${REMARK}" with a grey dot on the line down the left side like a call's, the call rows "Read" (README.md) and "Bash" (${BASH.description}) each with a green dot, the line "${ALONE}" with no dot, and the reply "${CLOSING}". Over each row its time and delay from the message's time: ${timesOf(before)}. No red error card.` });
 
     // L3. A reload: the page drawn again from the events the host kept.
     await reloaded();
@@ -86,13 +103,13 @@ async function run(t) {
     check(!!back, 'the page shows the whole turn again', await c.state().catch(() => null));
     const after = await c.f.evaluate(readTimes);
     const same = (a, b) => a.length === b.length && a.every((r, i) => r.kind === b[i].kind && r.words === b[i].words && r.time === b[i].time && r.elapsed === b[i].elapsed);
-    check(same(after, before), "after the reload each row has the time and delay it had: a reply's is not the message's", { before, after });
+    check(same(after, before), "after the reload each row has the time and delay it had, the message's included: a reply's is not the message's", { before, after });
     check(after.map((r) => r.remark).join() === before.map((r) => r.remark).join(), 'and the line said with the Read call is still the only remark', { before, after });
     common.drewCleanly(check, await c.state(), 'the turn in the host after the reload');
     await c.f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = 0; });
-    await shot('t3-reload-after', { features: ['claude-reply-times'], part: common.EDITOR,
+    await shot('t3-reload-after', { features: ['claude-reply-times', 'claude-message-recorded-time'], part: common.EDITOR,
       unchanged: 'The rows of the conversation, and the time and delay over each, which must read the same as before the reload.',
-      expect: `The same chat tab after a window reload, the same rows in the same order: "${REMARK}" still with its grey dot on the line, "${ALONE}" still without one. Over each row the same time and delay as before: ${timesOf(after)}; none of the replies has the message's time with a delay of 0s. No red error card.` });
+      expect: `The same chat tab after a window reload, the same rows in the same order: the message still at ${user ? user.time : '?'}, "${REMARK}" still with its grey dot on the line, "${ALONE}" still without one. Over each row the same time and delay as before: ${timesOf(after)}; none of the replies has the message's time with a delay of 0s. No red error card.` });
   } finally {
     if (c) await c.close();
     await setting('agentTower.chat.runInBackground', false);

@@ -38,7 +38,7 @@ test('a Codex page matches "/" as Codex\'s menu does, with the home page\'s func
   assert.deepEqual(names('pm'), ['plan'], 'a later word\'s start of its title, Plan mode');
   assert.deepEqual(names('ic'), ['ide'], 'IDE context');
   assert.deepEqual(names('agents'), [], 'not by its description');
-  assert.deepEqual(rows(C.slashItems(agent, page, '', how)), ['page:ide', 'page:plan', 'agent:compact', 'agent:init', 'agent:review', 'agent:sketch'], 'all of them as given with no words');
+  assert.deepEqual(rows(C.slashItems(agent, page, '', how)), ['agent:review', 'agent:compact', 'page:ide', 'agent:init', 'page:plan', 'agent:sketch'], 'all of them by title with no words, as Codex lists its commands');
   /* One matcher for both pages. */
   assert.equal(HOME.slashMatcher('pm')('Plan mode'), M.codexMatcher('pm')('Plan mode'));
   assert.equal(HOME.slashScore('ic', { name: 'IDE context', match: 'ide-context' }), M.codexScore('ic', ['IDE context', 'ide-context']));
@@ -90,7 +90,7 @@ test('an OpenCode page matches "/" as Claude Code\'s panel does', () => {
 test('both pages load the matcher, and a conversation\'s page tells it the agent', () => {
   assert.ok(pageAt('slash-match.js') > 0 && pageAt('slash-match.js') < pageAt('composer.js'), 'before composer.js');
   assert.match(read('src', 'host', 'chat-sidebar.js'), /\['kit\.js', 'codex-composer\.js', 'codex-chrome\.js', 'slash-match\.js', 'codex-home\.js'[,\]]/);
-  assert.match(read('media', 'chat.js'), /C\.slashItems\(commands, pageCommands\(\), query, \{ agentName: AGENT, titleOf: CH \? CH\.slashTitle : null, box \}\)/);
+  assert.match(read('media', 'chat.js'), /C\.slashItems\(commands, pageCommands\(\), query, \{ agentName: AGENT, titleOf: CH \? CH\.slashTitle : null, idOf: CH \? CH\.slashId : null, box \}\)/);
 });
 
 test('a Codex page finds Goal by "goo" and "gooal", as Codex takes the words for it', () => {

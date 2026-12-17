@@ -15,8 +15,13 @@
  *   high contrast light  nothing, the switch not filled
  *   light, tab           black at 8/255
  *
- * The colours of code are weighed against the same well (--cc-code-well) in each. The engine for new conversations, the
- * theme and the channel setting are put back as they were.
+ * The colours of code are weighed against the same well (--cc-code-well) in each. Then a turn
+ * (helper/stand-in-turns/claude-side-box-well.js) runs a Bash command, asks to Write a file and replies with a code
+ * block, in the side bar's page and in a tab's, and the fills of the command's box and the code block are read as the
+ * page paints them over its background: in Dark 2026's side bar the page's well, black at 66/255 over the side bar's
+ * background; in Light 2026's the text colour at 5% and the editor's background as before; in a tab the faint fill of
+ * a box there, white at .043 or black at .031. The Write card and the change's rows are not in either. The engine for
+ * new conversations, the theme and the channel setting are put back as they were.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
@@ -54,6 +59,42 @@ function readWell() {
     track: ts ? { bg: rgba(ts.backgroundColor), ring: ts.boxShadow, row: (track.closest('.model-switch') || track).textContent.trim() } : null };
   probe.remove();
   return out;
+}
+
+/* In the page: the fills of its last command's box, code block, pending Write card and change's rows as it paints them,
+   each with what is under it, over the page's background, as [r, g, b]; and the colours they are compared with, worked
+   out the same way from the page's own colours. */
+function readBoxes() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+  const x = cv.getContext('2d', { willReadFrequently: true });
+  const body = getComputedStyle(document.body);
+  const over = (fills) => {
+    x.clearRect(0, 0, 1, 1);
+    x.fillStyle = '#000'; x.fillStyle = body.backgroundColor; x.fillRect(0, 0, 1, 1);
+    for (const f of fills) { x.fillStyle = 'rgb(0 0 0 / 0)'; x.fillStyle = f; x.fillRect(0, 0, 1, 1); }
+    return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  const painted = (el) => {
+    if (!el) return null;
+    const fills = [];
+    for (let e = el; e && e !== document.body; e = e.parentElement) fills.unshift(getComputedStyle(e).backgroundColor);
+    return over(fills);
+  };
+  const last = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).pop() || null;
+  const bash = last('#log .tool.cc-shell.open > .tool-body');
+  const code = last('#log .md pre');
+  const card = last('#log .permission:not(.settled) .perm-diff');
+  const rows = last('#log .tool .tool-diff .diff-row');
+  const probe = document.createElement('i');
+  document.body.append(probe);
+  const fill = (expr) => { probe.style.backgroundColor = ''; probe.style.backgroundColor = expr; return getComputedStyle(probe).backgroundColor; };
+  const want = { dark: over(['rgb(0 0 0 / 0.2588)']), lightBash: over([fill('color-mix(in srgb, var(--at-fg) 5%, transparent)')]),
+    editor: over([fill('var(--vscode-editor-background)')]), tabDark: over(['rgb(255 255 255 / 0.043)']), tabLight: over(['rgb(0 0 0 / 0.031)']) };
+  probe.remove();
+  const inBox = (el) => !!el && !!el.closest('.tool.cc-shell > .tool-body, .md pre');
+  return { place: document.documentElement.dataset.place || '', theme: document.body.dataset.vscodeThemeId || '', ground: document.body.dataset.ground || null,
+    page: over([]), bash: painted(bash), code: painted(code), card: painted(card), rows: painted(rows),
+    cardInBox: inBox(card), rowsInBox: inBox(rows), want };
 }
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most; any two with nothing showing. */
@@ -158,6 +199,54 @@ async function run(t) {
       await shot('claude-side-well-03-light-tab', { features: ['claude-side-well'], part: EDITOR,
         expect: 'A Claude Code page in a tab in Default Light Modern, its model menu open. Ultracode\'s switch is off: its rounded track a very faint grey, just darker than the white menu, inside a thin grey ring, its knob at the left.' });
       await shut(g);
+    }
+
+    // SW3. A command's box and a code block in Dark 2026's side bar are the page's well; in Light 2026's and in a tab they
+    // keep what they had, and the Write card and the change's rows are not in them.
+    const near = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= 1);
+    const turnIn = async (p, where) => {
+      const went = await k.send(p, log, '[turn:claude-side-box-well] go');
+      check(went, `(${where}) the message goes to the stand-in program`, went);
+      const card = await until(async () => { const r = await p.evaluate(readBoxes); return r.card ? r : null; }, 30000, 300);
+      if (check(!!card, `(${where}) the Write call asks first: its card shows the file's lines`, await p.evaluate(readBoxes))) {
+        await p.click('#log .permission:not(.settled) button[data-decision="allowOnce"]').catch(() => {});
+      }
+      const done = await until(async () => { const r = await p.evaluate(readBoxes); return r.bash && r.code && r.rows ? r : null; }, 30000, 300);
+      check(!!done, `(${where}) the turn ends with the command's box open, the change's rows and a code block in the reply`, await p.evaluate(readBoxes));
+      return card;
+    };
+    const boxes = async (p, id, kind) => { await inTheme(p, id, kind); await page.mouse.move(5, 5); return until(async () => { const r = await p.evaluate(readBoxes); return r.bash && r.code ? r : null; }, 15000, 300); };
+    await theme('Dark 2026');
+    await inTheme(f, 'Dark 2026', 'vscode-dark');
+    const pending = await turnIn(f, 'side bar');
+    if (pending) {
+      check(!pending.cardInBox, '(Dark 2026, side bar) the Write card is not a command\'s box or a code block', pending);
+      console.log(`  note  claude side well: the Write card in Dark 2026's side bar ${JSON.stringify({ card: pending.card, page: pending.page })}`);
+    }
+    const d = await boxes(f, 'Dark 2026', 'vscode-dark');
+    if (check(!!d && d.place === 'sidebar' && !d.ground, '(Dark 2026, side bar) the page is in the side bar with no ground', d)) {
+      check(near(d.bash, d.want.dark), "(Dark 2026, side bar) the command's box is the page's well, black at 66/255 over the side bar's background", { got: d.bash, want: d.want.dark, page: d.page });
+      check(near(d.code, d.want.dark), "(Dark 2026, side bar) the code block is the page's well too", { got: d.code, want: d.want.dark, page: d.page });
+      check(!d.rowsInBox, "(Dark 2026, side bar) the change's rows are not in either", d);
+      console.log(`  note  claude side well: Dark 2026's side bar ${JSON.stringify({ page: d.page, bash: d.bash, code: d.code, rows: d.rows })}`);
+      await shot('claude-side-well-04-dark-boxes', { features: ['claude-side-well'], part: SIDE,
+        expect: 'The secondary side bar in Dark 2026 with a Claude Code page after one turn: a Bash row open on "$ ls" and "README.md", a Write row for note.js with its added lines, and the reply "The note is written. It reads:" over a code block "const LIMIT = 10;". The Bash box and the code block are a little darker than the side bar\'s dark grey around them, not lighter.' });
+    }
+    const l = await boxes(f, 'Light 2026', 'vscode-light');
+    if (check(!!l && l.place === 'sidebar' && !l.ground, '(Light 2026, side bar) the page is in the side bar with no ground', l)) {
+      check(near(l.bash, l.want.lightBash), "(Light 2026, side bar) the command's box keeps the text colour at 5% over the side bar's background", { got: l.bash, want: l.want.lightBash });
+      check(near(l.code, l.want.editor), "(Light 2026, side bar) the code block keeps the editor's background", { got: l.code, want: l.want.editor });
+      console.log(`  note  claude side well: Light 2026's side bar ${JSON.stringify({ page: l.page, bash: l.bash, code: l.code, rows: l.rows })}`);
+    }
+    if (g) {
+      await inTheme(g, 'Dark 2026', 'vscode-dark');
+      await turnIn(g, 'tab');
+      for (const [id, kind, key] of [['Dark 2026', 'vscode-dark', 'tabDark'], ['Light 2026', 'vscode-light', 'tabLight']]) {
+        const r = await boxes(g, id, kind);
+        if (!check(!!r && r.place === 'tab', `(${id}, tab) the page is in a tab`, r)) continue;
+        check(near(r.bash, r.want[key]) && near(r.code, r.want[key]), `(${id}, tab) the command's box and the code block keep the faint fill of a box in a tab`, { bash: r.bash, code: r.code, want: r.want[key] });
+        console.log(`  note  claude side well: ${id} in a tab ${JSON.stringify({ page: r.page, bash: r.bash, code: r.code, rows: r.rows })}`);
+      }
     }
   } finally {
     await page.keyboard.press('Escape').catch(() => {});

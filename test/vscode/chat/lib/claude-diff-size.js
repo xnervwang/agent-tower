@@ -24,6 +24,7 @@
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-row-diff] Raise the version, write the total and raise its limit.';
 /* The width the Claude Code panel draws a change bigger from (its YL). */
@@ -71,7 +72,9 @@ function bringIn(has) {
   return !!diff;
 }
 
-const near = (a, b) => Math.abs(a - b) <= 0.5;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
   ['high contrast', 'Default High Contrast', 'vscode-high-contrast']]);
 /* The size the user's chosen code size takes in the page's body (src/ui/chat-fonts.js CHOSEN). */
@@ -97,6 +100,7 @@ function sizedAs(check, r, size, what, tag) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const { EDIT, WRITE, DENIED } = C.turnOf('claude-row-diff');
   C.putFiles(folder, { [EDIT.file]: EDIT.before });

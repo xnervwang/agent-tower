@@ -32,6 +32,7 @@
 const path = require('path');
 const { kit } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
@@ -83,10 +84,13 @@ function readSlider() {
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 /* A colour with nothing of it showing, whatever its channels. */
 const clear = (a) => !!a && a[3] === 0;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -177,8 +181,9 @@ async function run(t) {
     for (let i = 0; i < 8 && !(await f.evaluate((q) => document.activeElement === document.querySelector(q), sel)); i++) await page.keyboard.press('Tab');
     const ringed = await f.evaluate(readSlider);
     const accent = (await f.evaluate(inks, FORMULAS.dark)).accent;
-    check(!!ringed.slider && ringed.slider.focused && !!ringed.slider.ring && ringed.slider.ring.style === 'solid' && ringed.slider.ring.width === '1px'
-      && ringed.slider.ring.offset === '1px' && same(ringed.slider.ring.ink, accent),
+    /* The ring 1px wide, drawn as one screen pixel where the window is zoomed out, and 1px out, within that pixel there. */
+    check(!!ringed.slider && ringed.slider.focused && !!ringed.slider.ring && ringed.slider.ring.style === 'solid' && SP.isEdge(ringed.slider.ring.width, 1, PX)
+      && near(parseFloat(ringed.slider.ring.offset), 1, 0) && same(ringed.slider.ring.ink, accent),
     'Tab reaches the slider, ringed 1px outside it in the accent, as the panel rings it', { ring: ringed.slider && ringed.slider.ring, focused: ringed.slider && ringed.slider.focused, accent });
     check(!!ringed.slider && ringed.slider.role === 'slider' && ringed.slider.label === 'Effort' && ringed.slider.min === '1' && ringed.slider.max === '5'
       && ringed.slider.now === '3' && ringed.slider.text === 'High' && ringed.slider.title === 'Click or drag to set effort level' && ringed.slider.tab === 0,
@@ -213,10 +218,13 @@ async function run(t) {
         const bg = (q) => getComputedStyle(s.querySelector(q)).backgroundColor;
         const cs = getComputedStyle(s), knob = getComputedStyle(s.querySelector('.effort-thumb'));
         return { want, fill: bg('.effort-fill'), knob: knob.backgroundColor, knobRing: `${knob.outlineStyle} ${knob.outlineWidth} ${knob.outlineColor}`,
-          marks: [...s.querySelectorAll('.effort-step')].map((m) => getComputedStyle(m).backgroundColor), track: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor} ${cs.outlineOffset}` };
+          marks: [...s.querySelectorAll('.effort-step')].map((m) => getComputedStyle(m).backgroundColor), track: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor} ${cs.outlineOffset}`,
+          knobLine: [knob.outlineStyle, knob.outlineWidth, knob.outlineColor], trackLine: [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.outlineOffset] };
       }), 10000, 200);
-      check(!!forced && forced.fill === forced.want.lit && forced.knob === forced.want.litText && forced.knobRing === `solid 1px ${forced.want.lit}`
-        && forced.marks.every((m) => m === forced.want.text) && forced.track === `solid 1px ${forced.want.text} -1px`,
+      /* Each line 1px wide, one screen pixel where the window is zoomed out, the track's 1px in, within that pixel there. */
+      const line = (l, ink) => !!l && l[0] === 'solid' && SP.isEdge(l[1], 1, PX) && l[2] === ink;
+      check(!!forced && forced.fill === forced.want.lit && forced.knob === forced.want.litText && line(forced.knobLine, forced.want.lit)
+        && forced.marks.every((m) => m === forced.want.text) && line(forced.trackLine, forced.want.text) && near(parseFloat(forced.trackLine[3]), -1, 0),
       "with the system's forced colours the track is framed in the text colour, the marks in it, the fill in the selection colour and the knob on it in the selection's text colour inside a ring of the selection colour, as the panel's", forced);
     } finally {
       await page.emulateMedia({ forcedColors: null });

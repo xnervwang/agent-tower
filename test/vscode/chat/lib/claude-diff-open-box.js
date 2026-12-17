@@ -41,7 +41,7 @@ const TEXT_HINT = 'Press Enter to open the full text in an editor tab';
 const FOLDS = 'Stand-in open box';
 
 /* In the page: the call row box whose change has `has` in it, marked `mark`: whether and how it opens, its focus, its
-   ring, its edge (its row's body's), the words and buttons under its lines, the row's own Open diff, and the inks the
+   ring, its edge, the words and buttons under its lines, the row's own Open diff, and the inks the
    page resolves. Null while there is no such box shown. */
 function readBox({ has, mark }) {
   const box = [...document.querySelectorAll('#log .tool .tool-diff.cc-row')].find((d) => !d.hidden && d.getClientRects().length > 0 && d.textContent.includes(has));
@@ -53,13 +53,12 @@ function readBox({ has, mark }) {
   const words = foot && foot.querySelector(':scope > .diff-foot-open');
   const ink = (expr) => { const p = document.createElement('span'); p.style.color = expr; box.appendChild(p); const v = getComputedStyle(p).color; p.remove(); return v; };
   const s = getComputedStyle(box);
-  const b = getComputedStyle(box.parentElement);
   const text = box.querySelector('.diff-text');
   const hs = head && getComputedStyle(head);
   return {
     tabindex: box.getAttribute('tabindex'), hint: box.getAttribute('aria-description'), cursor: s.cursor, textCursor: text ? getComputedStyle(text).cursor : null,
     focused: document.activeElement === box, ring: box.matches(':focus-visible') ? { style: s.outlineStyle, width: parseFloat(s.outlineWidth), color: s.outlineColor, offset: parseFloat(s.outlineOffset) } : null,
-    edge: { style: b.borderTopStyle, color: b.borderTopColor }, hovered: box.matches(':hover'),
+    edge: { style: s.borderTopStyle, color: s.borderTopColor }, hovered: box.matches(':hover'),
     head: head ? { hidden: head.hidden, tabIndex: head.tabIndex, display: hs.display, opacity: hs.opacity } : null,
     buttons: foot ? [...foot.querySelectorAll(':scope > button')].map((x) => x.textContent.trim()) : [],
     words: words ? { text: words.textContent, tag: words.tagName, hidden: words.getAttribute('aria-hidden'), tabIndex: words.tabIndex, color: getComputedStyle(words).color } : null,

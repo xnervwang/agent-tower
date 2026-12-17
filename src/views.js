@@ -559,11 +559,13 @@ function create(host, opts = {}) {
     } catch (e) { return end('failed', String((e && e.message) || e), false); }
   };
   /* Whether a conversation's agent goes on in the conversation host while no other VS Code window shows it (src/host.js),
-     the other windows' entries read afresh: a tab this window closed a moment ago is no reason to ask them first. The
-     caller looks at this window's own tabs (showsHere). */
+     the host's state and the other windows' entries read afresh: a tab this window closed a moment ago is no reason to
+     ask them first, nor is a conversation the host began to hold since its state was last read. The caller looks at
+     this window's own tabs (showsHere). */
   const aliveUnshown = (sourceId, sessionId) => {
     try {
-      if (typeof host.hostAlive !== 'function' || host.hostAlive(sourceId, sessionId) !== true) return false;
+      const held = typeof host.hostAliveNow === 'function' ? host.hostAliveNow : host.hostAlive;
+      if (typeof held !== 'function' || held(sourceId, sessionId) !== true) return false;
       if (typeof host.shownElsewhereNow === 'function') return !host.shownElsewhereNow(sourceId, sessionId);
       return !(typeof host.shownAnywhere === 'function' && host.shownAnywhere(sourceId, sessionId));
     } catch (_) { return false; }

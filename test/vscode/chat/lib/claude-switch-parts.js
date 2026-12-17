@@ -26,6 +26,7 @@
 const path = require('path');
 const { kit } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* Each theme: its name for the step, its id, the class VS Code puts on the page's body and its editor background. */
@@ -85,7 +86,9 @@ function readSwitches(system) {
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* A 1px edge drawn inside (`inset`) or round a part, in colour `colour`. */
 const edge = (s, colour, inset) => !!s && !!s.offset && s.inset === inset && near(s.spread, 1) && near(s.blur, 0) && near(s.offset[0], 0) && near(s.offset[1], 0) && same(s.color, colour);
 const sized = (x) => near(x.track.w, 32) && near(x.track.h, 18);
@@ -98,6 +101,7 @@ const onLook = (x, want) => sized(x) && near(x.knob.x, 16) && near(x.knob.y, 2) 
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();

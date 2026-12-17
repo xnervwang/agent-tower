@@ -13,8 +13,9 @@
  *   moving      Down moves to the next place and goes no further than the menu
  *   Esc, Enter  each closes the menu and reaches the page's window; Esc declines nothing, Enter keeps the place checked,
  *               and the second answer has the focus again
- *   VS Code     Ctrl+Shift+E reaches VS Code, which shows the Explorer, and the menu closes as the page loses the focus;
- *               F1 shows the Command Palette, and the menu closes too
+ *   VS Code     Ctrl+Shift+E (Cmd+Shift+E on macOS, where VS Code binds the Explorer to it) reaches VS Code, which
+ *               shows the Explorer, and the menu closes as the page loses the focus; F1 shows the Command Palette, and
+ *               the menu closes too
  *
  * Whether a key reaches VS Code is read where VS Code reads it: whether it reached the page's window once the page's
  * own handlers ran. Whether it answered the request is read on the card's answers, which the page disables as soon as
@@ -30,6 +31,9 @@ const MESSAGE = '[turn:claude-place-menu] Make the output folder.';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']]);
 const ARROW = '.permission:not(.settled) .perm-actions > button[data-decision] > .perm-more.opens-places';
 const CHECKED = 'This project (just you)';
+/* The keys VS Code shows the Explorer with, as Playwright presses them and as they are named: Cmd+Shift+E on macOS,
+   Ctrl+Shift+E elsewhere. */
+const EXPLORER = process.platform === 'darwin' ? Object.freeze(['Meta+Shift+E', 'Cmd+Shift+E']) : Object.freeze(['Control+Shift+E', 'Ctrl+Shift+E']);
 
 /* In the page: the keys the page heard, on its document before any other handler, and those that reached its window
    once its own handlers ran, with whether their default was prevented by then. Put once. */
@@ -153,13 +157,13 @@ async function run(t) {
         waiting(after, `${tag}, Enter on the place checked`);
       }
 
-      // PK5. Ctrl+Shift+E reaches VS Code, which shows the Explorer.
+      // PK5. Ctrl+Shift+E (Cmd+Shift+E on macOS) reaches VS Code, which shows the Explorer.
       if (check(!!await open(), `${tag}: the menu opens again`, await read())) {
-        const x = await press('Control+Shift+E');
-        check(!!x && x.reached, `${tag}: Ctrl+Shift+E reaches the page's window, and so VS Code`, x);
+        const x = await press(EXPLORER[0]);
+        check(!!x && x.reached, `${tag}: ${EXPLORER[1]} reaches the page's window, and so VS Code`, x);
         const away = await until(async () => { const y = await read(); const b = await bench(); return y && !y.hasFocus && !y.menu && b.explorer ? { ...y, ...b } : null; }, 10000, 100);
         check(!!away, `${tag}: VS Code shows the Explorer, and the menu closes as the page loses the focus`, away || { ...(await read()), ...(await bench()) });
-        waiting(away || await read(), `${tag}, Ctrl+Shift+E with the menu open`);
+        waiting(away || await read(), `${tag}, ${EXPLORER[1]} with the menu open`);
         if (name === 'light' && away) {
           await shot('place-menu-keys-02-explorer-light', { features: ['claude-place-menu-keys'],
             expect: `The window in ${tag} with the Explorer shown on the left, headed Explorer over the workspace's files, and the Claude Code chat tab on the right with the request card still waiting, its second answer filled in the button colour. No menu of places over the card or anywhere in the chat.` });

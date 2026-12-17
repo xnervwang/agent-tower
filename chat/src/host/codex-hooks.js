@@ -15,7 +15,9 @@
  * sorted by key as Codex's composer sorts them. 'codexTrustHooks' { keys } trusts the ones named with setHookState,
  * each with the currentHash hookList gave for it, and is answered by 'codexHooksDone' { ok } or { ok: false, error:
  * 'overridden' | 'failed' } ('overridden' when another layer of Codex's configuration overrides the setting);
- * 'codexHooksSettings' opens Codex Settings at its Hooks section.
+ * 'codexHooksSettings' opens Codex Settings at its Hooks section. 'codexHooksRead' reads them again: the page says it
+ * once the line over its box about the work plan hooks goes (chat/media/codex-composer.js), as the window may have
+ * installed the work plan plugin meanwhile with another app-server, whose hooks a trust dialog then left untrusted.
  */
 const brand = require('../brand');
 
@@ -88,6 +90,7 @@ function createCodexHooks({ conversation, engine, post, vscode, log = () => {} }
     onMessage(msg) {
       if (!msg || disposed) return false;
       if (msg.type === 'codexTrustHooks') { trust(msg.keys); return true; }
+      if (msg.type === 'codexHooksRead') { read(); return true; }
       if (msg.type === 'codexHooksSettings') {
         Promise.resolve(vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: sid(), section: 'hooks' }))
           .catch((err) => log(`opening Codex Settings: ${messageOf(err)}`));

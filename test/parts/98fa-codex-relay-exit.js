@@ -11,7 +11,8 @@
  *
  * A message Codex neither answered, nor reported, nor wrote down goes to the app-server started after it, once: the
  * receipt says it was taken and the new program runs one turn for it. One the old program reported or wrote down before
- * it exited is not sent again, so that the model does not get it twice; the receipt then says why it did not start.
+ * it exited is not sent again, so that the model does not get it twice; the receipt says it was taken, since Codex has
+ * it, and the turn's end says why it did not start.
  */
 const fs = require('fs');
 const path = require('path');
@@ -71,9 +72,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await until(() => api.record(key) && api.record(key).status !== 'working');
       const evs = (api.events(key, since).events || []).map((x) => x.ev);
       const mine = evs.findIndex((e) => e.type === 'userMessage' && String(e.text || '').includes(words));
+      const failed = mine >= 0 ? evs.slice(mine + 1).find((e) => e.type === 'turnEnd' && e.reason === 'error') : null;
       return { r, before, after: pid(), done: doneOf(id), shown: evs.filter((e) => e.type === 'userMessage' && String(e.text || '').includes(words)).length,
         began: mine >= 0 ? evs.slice(mine + 1).filter((e) => e.type === 'turnStart').length : 0,
-        replied: mine >= 0 && evs.slice(mine + 1).some((e) => e.type === 'turnEnd' && e.reason !== 'error') };
+        replied: mine >= 0 && evs.slice(mine + 1).some((e) => e.type === 'turnEnd' && e.reason !== 'error'),
+        end: failed && failed.error ? String(failed.error.message || '') : '' };
     };
 
     /* Neither answered, reported nor written down: it goes to the next program, once. */
@@ -94,19 +97,20 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         'where the new app-server has no thread/turns/list, its thread/read with the turns says the message is not in the record, and it goes once');
     }
 
-    /* Written down before the program exited: not sent again. */
+    /* Written down before the program exited: not sent again, and submitted, since Codex has it: an answer that it was
+       not received would have it sent again, and the model would get it twice. */
     {
       const x = await handOver('idle-kept', 'Relay three, written down.', { on: 'turn/start', records: true });
-      eq([x.r.outcome, asked('turn/start', 'Relay three').length, x.began], ['notReceived', 1, 0],
-        'one the old program wrote down before it exited is not sent to the new one: the model would get it twice');
-      eq(/Codex recorded the message/.test(x.r.reason), true, `and the answer says Codex has it in the conversation's record: ${x.r.reason}`);
+      eq([x.r.outcome, asked('turn/start', 'Relay three').length, x.began], ['submitted', 1, 0],
+        'one the old program wrote down before it exited is not sent to the new one, and is submitted: Codex has it');
+      eq(/Codex recorded the message/.test(x.end), true, `and the turn's end says Codex has it in the conversation's record: ${x.end}`);
     }
 
-    /* Reported before the program exited: not sent again. */
+    /* Reported before the program exited: the same. */
     {
       const x = await handOver('idle-said', 'Relay four, reported.', { on: 'turn/start', says: true });
-      eq([x.r.outcome, asked('turn/start', 'Relay four').length, x.began], ['notReceived', 1, 0],
-        'nor one the old program reported (its userMessage item) before it exited');
+      eq([x.r.outcome, asked('turn/start', 'Relay four').length, x.began], ['submitted', 1, 0],
+        'as is one the old program reported (its userMessage item) before it exited');
     }
 
     /* While a turn runs the message joins it (turn/steer); one the old program wrote down is not started again. */

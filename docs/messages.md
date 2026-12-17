@@ -84,7 +84,7 @@ All VS Code windows on this machine and Agent Tower's background process share t
 
 ## Limits
 
-You can send messages only to conversations on this machine, through its VS Code windows or Agent Tower's background process. See [Known limits](known-limits.md#windows-of-one-machine).
+You can send messages only to conversations on this machine, through its VS Code windows or Agent Tower's background process. See [Known limits](known-limits.md#vs-code-windows-on-one-machine).
 
 Your message can contain up to 19000 characters, excluding the first line Agent Tower adds. A longer message is refused with `the message is <n> characters long; at most 19000 fit`.
 

@@ -21,6 +21,9 @@ const path = require('path');
 const { kit } = require('./t1-menu');
 const { inks } = require('./claude-styleset');
 const { FORMULAS } = require('./claude-effort-slider');
+const SP = require('./screen-px');
+/* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
+let PX = 1;
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
@@ -54,6 +57,7 @@ const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - 
 
 /* t: { page, call, check, shot, until, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, frameWith, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -96,7 +100,7 @@ async function run(t) {
       const on = await when((x) => x.keys !== 'model');
       const accent = (await f.evaluate(inks, FORMULAS[name])).accent;
       check(!!on && on.keys === 'slider' && on.open, `(${name}) one Tab puts the keys on the slider, the menu staying open, as one Tab from the panel's model button does`, on || await read());
-      check(!!on && !!on.ring && on.ring.style === 'solid' && on.ring.width === '1px' && on.ring.offset === '1px' && same(on.ring.ink, accent)
+      check(!!on && !!on.ring && on.ring.style === 'solid' && SP.isEdge(on.ring.width, 1, PX) && SP.isEdge(on.ring.offset, 1, PX) && same(on.ring.ink, accent)
         && on.ringed.length === 1 && /\bmodel-effort-steps\b/.test(on.ringed[0]),
       `(${name}) the slider ringed 1px outside it in the theme's accent, as the panel rings it, and nothing else in the menu ringed`, { ring: on && on.ring, ringed: on && on.ringed, accent });
       const opts = { features: ['claude-model-menu-tab'], part: EDITOR,

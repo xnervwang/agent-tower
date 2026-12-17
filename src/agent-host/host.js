@@ -363,6 +363,7 @@ function createHost(deps) {
       cwd: String(c.cwd || ''),
       engine: rec.engine,
       ...(c.takenSignal === true ? { takenSignal: true } : {}),
+      ...(c.steerSignal === true ? { steerSignal: true } : {}),
       model: read(() => (typeof c.getModel === 'function' ? String(c.getModel() || '') : ''), ''),
       options: read(() => (typeof c.options === 'function' ? c.options() : []), []),
       commands: read(() => (typeof c.commands === 'function' ? c.commands() : []), []),

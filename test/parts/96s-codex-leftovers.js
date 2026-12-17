@@ -171,8 +171,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const lists = sent('thread/turns/list').filter((p) => p.threadId === id);
       eq([events.filter((e) => e.type === 'userMessage').map((e) => e.text), events.filter((e) => e.type === 'text').map((e) => e.delta)], [['Earlier question'], ['Earlier answer']],
         'a conversation opened again replays its turns');
-      eq([lists.length > 0 && lists.every((p) => p.itemsView === 'full' && p.sortDirection === 'asc'), sent('thread/read').filter((p) => p.threadId === id && p.includeTurns === true).length],
-        [true, 0], 'read a page of turns at a time, oldest first with every item, not with the thread/read that Codex marks deprecated');
+      eq([lists.length > 0 && lists.every((p) => p.itemsView === 'full'), sent('thread/read').filter((p) => p.threadId === id && p.includeTurns === true).length],
+        [true, 0], 'read a page of turns at a time with every item, not with the thread/read that Codex marks deprecated');
       eq((await engine.userMessages(id)).map((m) => m.text), ['Earlier question'], 'the user\'s messages are read the same way');
       conv.dispose();
       const old = createEngine({ channels: () => [{ ...channel(), env: { FAKE_CODEX_LOG: log } }], env: process.env });

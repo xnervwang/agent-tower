@@ -28,6 +28,7 @@
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
+const SP = require('./screen-px');
 const { EXPECT } = require('./claude-styleset');
 
 /* [name, theme, the class the page's body has in it]. */
@@ -77,13 +78,16 @@ function readRows([sel, list]) {
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 const clear = (c) => !!c && c[3] === 0;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* Whether outline `o` is a `style` line `width` wide of colour `color`, `offset` from the edge. */
 const line = (o, style, width, color, offset) => !!o && o.style === style && near(o.width, width) && near(o.offset, offset) && same(o.color, color);
 const none = (o) => !!o && o.style === 'none';
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();

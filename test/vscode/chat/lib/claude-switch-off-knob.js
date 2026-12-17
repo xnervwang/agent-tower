@@ -23,6 +23,7 @@
 const path = require('path');
 const { kit } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* Each theme: its name for the step, its id, the class VS Code puts on the page's body and its editor background. */
@@ -57,7 +58,9 @@ function readKnob(where) {
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* A knob on a 32px by 18px track: drawn whole with its left edge `left` px in (`whole`), or at four fifths of its size
    round its middle at the track's left end. */
 const placed = (x, whole, left = 2) => !!x && !!x.knob && near(x.track.w, 32) && near(x.track.h, 18)
@@ -65,6 +68,7 @@ const placed = (x, whole, left = 2) => !!x && !!x.knob && near(x.track.w, 32) &&
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();

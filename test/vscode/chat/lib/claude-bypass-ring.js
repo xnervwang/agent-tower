@@ -29,6 +29,7 @@ const path = require('path');
 const pixels = require('../../lib/pixels');
 const { kit, sentIn } = require('./t1-menu');
 const { expected } = require('./claude-export-marks');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:echo] Ready to switch.';
@@ -102,10 +103,17 @@ function readFeedback() {
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+/* A window size in page pixels as page.setViewportSize takes it: a zoomed-out window takes it in screen pixels. */
+const dots = (v) => (PX > 1 ? Math.round(v / PX) : v);
+/* Whether a pixel of the picture ([r, g, b]) is in colour `c`, each channel within 24 of it. */
+const inRing = (p, c) => p.every((v, i) => Math.abs(v - c[i]) <= 24);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -151,12 +159,22 @@ async function run(t) {
     const sides = async (x, at0 = null) => {
       const bb = await (at0 || f.locator(ANSWERS).nth(x.lit)).boundingBox();
       const img = pixels.decode(await page.screenshot());
-      const at = (px, py) => { const i = (Math.floor(py) * img.width + Math.floor(px)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
+      /* A zoomed-out window's picture has its screen pixels from its top left: a page pixel is 1 / PX of one. */
+      const k = PX > 1 ? 1 / PX : 1;
+      const pixel = (ix, iy) => { const i = (iy * img.width + ix) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
+      /* The pixel at page point (px, py); where the window is zoomed out, the one of it and its neighbours across the line
+         (dx, dy) one screen pixel each way that is in the ring's colour, if one is, as a line one screen pixel wide falls
+         on whichever of them the screen's rounding gives it. */
+      const at = (px, py, dx, dy) => {
+        const ix = Math.floor(px * k), iy = Math.floor(py * k);
+        const all = PX > 1 ? [0, -1, 1].map((d) => pixel(ix + d * dx, iy + d * dy)) : [pixel(ix, iy)];
+        return all.find((p) => inRing(p, x.ring.color)) || all[0];
+      };
       const o = x.ring.offset, w = x.ring.width / 2;
       const midX = bb.x + bb.width / 2, midY = bb.y + bb.height / 2;
-      return { left: at(bb.x - o - w, midY), right: at(bb.x + bb.width + o + w, midY), top: at(midX, bb.y - o - w), bottom: at(midX, bb.y + bb.height + o + w) };
+      return { left: at(bb.x - o - w, midY, 1, 0), right: at(bb.x + bb.width + o + w, midY, 1, 0), top: at(midX, bb.y - o - w, 0, 1), bottom: at(midX, bb.y + bb.height + o + w, 0, 1) };
     };
-    const off = (s, colour) => Object.keys(s).filter((side) => !s[side].every((v, i) => Math.abs(v - colour[i]) <= 24));
+    const off = (s, colour) => Object.keys(s).filter((side) => !inRing(s[side], colour));
     /* Moves the focus down to the last answer with the arrow keys, each press waited for until it lights the next. */
     const toLast = async (x) => {
       let y = x;
@@ -219,8 +237,8 @@ async function run(t) {
     const exp = await f.evaluate(expected, { kind: 'vscode-dark', success: '#000' });
     const at = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
     sized = at;
-    await page.setViewportSize({ width: at[0], height: 330 });
-    await until(async () => ((await page.evaluate(() => window.innerHeight)) === 330) || null, 5000, 100);
+    await page.setViewportSize({ width: dots(at[0]), height: dots(330) });
+    await until(async () => near(await page.evaluate(() => window.innerHeight), 330) || null, 5000, 100);
     const x = await ask('low view');
     if (x) {
       check(x.scroll.height > x.scroll.client + 0.5, `in a window 330px high the dialog is taller than its box, which scrolls (${x.scroll.height}px in ${x.scroll.client}px)`, x.scroll);
@@ -239,8 +257,8 @@ async function run(t) {
       }
       await close();
     }
-    await page.setViewportSize({ width: sized[0], height: sized[1] });
-    await until(async () => ((await page.evaluate(() => window.innerHeight)) === sized[1]) || null, 5000, 100);
+    await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) });
+    await until(async () => near(await page.evaluate(() => window.innerHeight), sized[1]) || null, 5000, 100);
     sized = null;
 
     /* The Feedback dialog keeps its buttons in the part that scrolls, with room there for the ring of the one with the focus. */
@@ -279,7 +297,7 @@ async function run(t) {
     }
   } finally {
     await page.mouse.move(2, 2).catch(() => {});
-    if (sized) await page.setViewportSize({ width: sized[0], height: sized[1] }).catch(() => {});
+    if (sized) await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) }).catch(() => {});
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});

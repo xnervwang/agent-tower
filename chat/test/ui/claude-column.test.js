@@ -7,8 +7,9 @@
  * The column of a Claude Code or OpenCode page as wide as the Claude Code panel's new look draws its own
  * (media/claude-row-look.css): its --chat-margin, max(16px, half of what is left of 1280px), at both sides of the log,
  * the log's scrollbar counted in the right one; the pinned message and the find bar over the same column; an open
- * request as wide as the message box. While the rail can show, the right side keeps at least the rail's room. The
- * declarations are worked out here for pages of the widths the panel was measured at and held against its readings.
+ * request as wide as the message box. While the rail can show, the right side keeps at least the rail's room, 35px
+ * beside the scrollbar, as Claude Code Plus keeps beside the panel's. The declarations are worked out here for pages of
+ * the widths the panel was measured at and held against its readings.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -76,7 +77,10 @@ const PANEL = {
   1542: { column: [131, 1411], box: [131, 1411] },
   1920: { column: [320, 1600], box: [320, 1600] },
 };
+/* The rail's room beside the scrollbar. Claude Code Plus keeps the same beside the panel's: with its rail on, the panel's
+   column ends 45px from the right of a 463px page, the 10px scrollbar among them. */
 const RAIL_ROOM = 35;
+const PLUS_RAIL = { 463: [16, 418] };
 
 /* What the sheet makes of a page `W` wide: the log's column, the request's edges, the pinned message's and the find
    bar's. */
@@ -97,10 +101,10 @@ function laidOut(W, opts) {
   };
 }
 
-test('the column is set on the log, the pinned message and the find bar of a Claude Code or OpenCode page, and the rail\'s room is 35px while it can show', () => {
+test('the column is set on the log, the pinned message and the find bar of a Claude Code or OpenCode page, and the rail\'s room is 35px beside the scrollbar while it can show', () => {
   const page = decls(PAGE);
   assert.equal(page['--chat-edge'], '16px');
-  assert.equal(page['--rail-room'], '35px', 'the rail\'s 27px buttons and 8px clear of them');
+  assert.equal(page['--rail-room'], 'calc(35px + var(--sb, 0px))', 'the rail\'s 35px beside the scrollbar');
   assert.equal(decls(OFF)['--rail-room'], '0px', 'with agentTower.chat.conversationNavigation off');
   const margin = 'max(var(--chat-edge), calc((100% - var(--dock)) / 2))';
   const right = 'max(var(--chat-edge), calc((100% - var(--dock)) / 2), var(--rail-room))';
@@ -123,23 +127,24 @@ for (const W of Object.keys(PANEL).map(Number)) {
   });
   test(`a page ${W}px wide with the rail keeps the rail's room at the right only where the panel's margin is narrower`, () => {
     const margin = PANEL[W].column[0];
-    const end = W - Math.max(margin, RAIL_ROOM);
     for (const sb of [10, 0]) {
+      const end = W - Math.max(margin, RAIL_ROOM + sb);
       const v = laidOut(W, { nav: true, sb });
       assert.deepEqual(v.column, [margin, end], `the log's column, a scrollbar ${sb}px wide`);
       assert.deepEqual(v.pinned, [margin, end], 'the pinned message');
       assert.deepEqual(v.find, [margin, end], 'the find bar');
       assert.deepEqual(v.card, PANEL[W].box, 'an open request still over the message box');
     }
-    if (margin >= RAIL_ROOM) assert.deepEqual(laidOut(W, { nav: true, sb: 10 }).column, PANEL[W].column, 'the panel\'s own column');
+    if (margin >= RAIL_ROOM + 10) assert.deepEqual(laidOut(W, { nav: true, sb: 10 }).column, PANEL[W].column, 'the panel\'s own column');
+    if (PLUS_RAIL[W]) assert.deepEqual(laidOut(W, { nav: true, sb: 10 }).column, PLUS_RAIL[W], 'the column the panel keeps beside Claude Code Plus\'s rail');
   });
 }
 
-test('in the pages between 1312 and 1350 pixels, whose margin is wider than 16px but narrower than the rail\'s room, an open request is still as wide as the message box', () => {
-  for (const W of [1312, 1320, 1331, 1349]) {
+test('in the pages between 1312 and 1370 pixels, whose margin is wider than 16px but narrower than the rail\'s room and a 10px scrollbar, an open request is still as wide as the message box', () => {
+  for (const W of [1312, 1320, 1331, 1349, 1350, 1360, 1369]) {
     const margin = (W - 1280) / 2;
     const v = laidOut(W, { nav: true, sb: 10 });
-    assert.deepEqual(v.column, [margin, W - RAIL_ROOM]);
+    assert.deepEqual(v.column, [margin, W - RAIL_ROOM - 10]);
     assert.deepEqual(v.card, [margin, margin + 1280]);
   }
 });

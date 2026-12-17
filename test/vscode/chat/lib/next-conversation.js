@@ -15,10 +15,11 @@ const SCHEME = 'agenttowerchat-session:';
 const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
 const EDITOR = '#workbench\\.parts\\.editor';
 const LIST = '#workbench\\.parts\\.sidebar';
+const { settle } = require('./trust-ahead');
 
-/* t: { page, call, ext, check, shot, until, sleep, chatUris } */
+/* t: { page, call, ext, check, shot, until, sleep, chatUris, folder } */
 async function run(t) {
-  const { page, call, ext, check, shot, until, sleep, chatUris } = t;
+  const { page, call, ext, check, shot, until, sleep, chatUris, folder } = t;
   const exec = (command, arg) => call('return vscode.commands.executeCommand(arg[0], arg[1]);', [command, arg]);
   const state = () => ext('return api.test.sidebar();');
   const snapshot = (id) => ext('return api.test.snapshot(arg);', id);
@@ -114,6 +115,11 @@ async function run(t) {
   if (!N) {
     console.log('  note  the empty view held no new conversation of Claude Code here; the steps that pass over it are left out');
   } else {
+    /* The empty view's page asks about the folder once it is up, in VS Code's modal box, which takes every click in the
+       window while it is up: Cancel, so that nothing starts. */
+    const standbyPage = await pageIn(part, 'body[data-agent="Claude Code"] #input', 30000);
+    const trust = standbyPage ? await settle(t, standbyPage, folder) : '';
+    check(trust !== '' && trust !== 'box still up', "Claude Code's question about the folder of the sidebar's new conversation is settled", trust);
     const U = await made(false);
     const rows = U ? await until(async () => { const ids = await listed(); return ids.indexOf(U) >= 0 && ids.indexOf(N) === ids.indexOf(U) + 1 && ids.indexOf(T) === ids.indexOf(N) + 1 ? ids : null; }, 20000) : null;
     check(!!rows, 'a new tab U, then the sidebar\'s new conversation N, then T: newest first', { U, N, T, rows: await listed() });

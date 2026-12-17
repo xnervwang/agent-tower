@@ -6,13 +6,13 @@ The **Conversations** sidebar lists this workspace's Claude Code, Codex and Open
 
 ## Open the sidebar
 
-Click **Agent Tower - Conversations** in the activity bar to open the sidebar. Look for a box over two boxes, just above the **Agent Tower** icon by default. The view inside the sidebar has the same name. The **Agent Tower** icon holds the **Work plan** view.
+Click **Agent Tower - Conversations** in the activity bar to open the sidebar. Look for a box over two boxes, just above the **Agent Tower** icon by default. The view inside the sidebar is also called **Agent Tower - Conversations**. The **Agent Tower** icon holds the **Work plan** view.
 
 ### The badge on the icon
 
-The number on the icon tells you how many conversations in this [project](#what-the-list-shows) are waiting for you. Their rows have a red dot or a red ring. Hover over the icon to see the count in words, such as `3 conversations need you`.
+The number on the **Agent Tower - Conversations** icon tells you how many conversations in this [project](#what-the-list-shows) are waiting for you. Their rows have a red dot or a red ring. Hover over the icon to see the count in words, such as `3 conversations need you`.
 
-The badge includes conversations from agents you've hidden with the agent filter. Temporary conversations don't count. With `agentTower.sessions.hideBackground` on, background runs, sub-agents and empty conversations don't count either.
+The badge includes conversations from agents you've hidden with the agent filter. [Temporary conversations](temporary-conversations.md) don't count. With `agentTower.sessions.hideBackground` on, background runs, sub-agents and empty conversations don't count either.
 
 The [status bar count](notifications.md#the-status-bar-count) covers every project on this machine.
 
@@ -30,7 +30,7 @@ An empty list shows `No conversations yet`.
 
 ### When an agent doesn't list its conversations
 
-After 10 seconds without a list from an agent, you still see the rows Agent Tower last read from it. Above the list, you'll see `<Agent> did not list its conversations in time`. When Agent Tower can't find an agent's program or can't read its conversations, a note there has up to three buttons.
+After 10 seconds without a list from an agent, you still see the rows Agent Tower last read from it. Above the list, you'll see `<Agent> did not list its conversations in time`. When Agent Tower can't find an agent's program or can't read its conversations, a note above the list has up to three buttons.
 
 ### When Codex can't be found
 
@@ -290,9 +290,9 @@ Until you trust the workspace, you can see and open conversations that other ext
 
 You can still use the filter menu, search box, agent filter and **Agent Tower: Find Conversation by Title or ID...**. **Mark as Unread** and **Mark as Read** take effect only in this window. Once you trust the workspace, Agent Tower saves your read and unread marks in the list's records.
 
-You won't see the **New** bar, the hourglass or the row buttons. **New Session** and **New Group** are still visible in the view's title bar, but you can't use them. Dragging and renaming conversations don't work either.
+You won't see the **New** bar, the hourglass or the row buttons. **New Session** and **New Group** are still visible in the view's title bar, but you can't use them. Dragging and renaming conversations don't work either. The list doesn't archive or delete conversations automatically.
 
-The row menu offers only **Switch to Session**, **Resume Session**, **Open in Tab**, **Open in Sidebar**, **Mark as Unread** and **Mark as Read**. The list doesn't archive or delete conversations automatically.
+The row menu offers only **Switch to Session**, **Resume Session**, **Open in Tab**, **Open in Sidebar**, **Mark as Unread** and **Mark as Read**.
 
 Above the list, you see `Restricted Mode: the list shows conversations and changes nothing. Some agents start only in a trusted workspace.` and a **Manage Workspace Trust** button.
 

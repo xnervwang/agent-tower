@@ -13,14 +13,20 @@
  *       high contrast theme), in Dark Modern, Light Modern and Default High Contrast
  *   30 make lines and three comments   counted by its lines, its end the last make line, "… +2 lines" and the last
  *       comment
- *   a chain too tall with its steps whole and short enough with them wrapping, sized from the page and the box's
- *       font, its steps 20 characters long or a few more   given the rows (data-command-takes "room top rows"), every
- *       step wrapping as its line does, the command whole with no row
- * Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they were.
+ *   a chain too tall with its steps whole and short enough with them wrapping, sized from the card's view and the
+ *       box's font, its steps 20 characters long or a few more   given the rows (data-command-takes "room top rows"),
+ *       every step wrapping as its line does, the command whole with no row; with its steps whole it overflows the box
+ *       given room, half the view and 1.85 of the chat's lines
+ * The view is worked out here from the page as the panel works out a card's over its message box, and is the one the
+ * card has: the log's height and the 35px over it, at most the page's, less the blocks the bar under the log shows in
+ * its flow and the panel's 26px for its button to the latest message; not the bar's own height, which takes in its
+ * fade over the log and the room under the message box. Every length within half a pixel. The channel setting, the
+ * theme, the layout and the tab are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { END } = require('../helper/stand-in-turns/claude-command-end');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-end]';
@@ -30,7 +36,9 @@ const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['
 const WORDS = Object.freeze(['alpha-beta-gamma', 'file-one.txt', 'file-two.txt']);
 
 /* In the page: the open command card, its box and the row under it, the hooked arrows of the box's first line, of the
-   row's button and of the command's end, as the page paints them. */
+   row's button and of the command's end, as the page paints them; the log's height, the page's, and the blocks the bar
+   under the log shows in its flow, each inside its edges in whole pixels as the panel's clientHeight gives them
+   (`bar`, for viewFrom), and the view the card has. */
 function readEnd() {
   const box = document.querySelector('.permission:not(.settled) .perm-what.mono');
   if (!box || !box.getClientRects().length) return null;
@@ -54,8 +62,10 @@ function readEnd() {
   const log = document.getElementById('log');
   const bar = document.getElementById('bottom');
   const rect = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height, width: r.width }; };
+  const inFlow = (e) => { const s = getComputedStyle(e); return s.display !== 'none' && s.position !== 'absolute' && s.position !== 'fixed'; };
   const out = {
-    view: Math.max(0, Math.min(log.clientHeight + 35, innerHeight) - bar.offsetHeight), chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
+    bar: { log: log.clientHeight, page: innerHeight, blocks: [...bar.children].filter(inFlow).reduce((a, e) => a + e.clientHeight, 0) },
+    viewSet: parseFloat(card.style.getPropertyValue('--view')), chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     takes: card.dataset.commandTakes || '', card: rect(card), box: rect(box), full: box.hasAttribute('data-full'), line: parseFloat(c.lineHeight),
     scroll: { height: box.scrollHeight, client: box.clientHeight }, text: lines.length ? lines.map((l) => l.textContent).join('\n') : box.textContent,
     lines: lines.length, chains: box.querySelectorAll(':scope > .cmd-chain').length, steps: [...box.querySelectorAll('.cmd-step')].map((s) => getComputedStyle(s).whiteSpace),
@@ -96,12 +106,36 @@ function measureSteps(command) {
   probe.remove();
   return { whole, rows };
 }
+/* In the page: the open card's command box given room (data-command-takes "room", its steps whole), its height at most
+   and its scroll and client heights, read with that take set for a moment; the card is put back as it was. */
+function overGivenRoom() {
+  const card = document.querySelector('.permission:not(.settled)');
+  const box = card && card.querySelector(':scope > .perm-what.mono');
+  if (!box) return null;
+  const was = card.dataset.commandTakes;
+  card.dataset.commandTakes = 'room';
+  const out = { max: parseFloat(getComputedStyle(box).maxHeight), height: box.scrollHeight, client: box.clientHeight };
+  if (was === undefined) delete card.dataset.commandTakes; else card.dataset.commandTakes = was;
+  return out;
+}
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* How far over the log the panel lets a card reach, and its button to the latest message inside its edge, which it
+   lays out among the blocks under a card even while it is hidden. */
+const OVER_TOP = 35;
+const JUMP = 26;
+/* The view of a request card over the message box, as the Claude Code panel's new look works it out, from what readEnd
+   reads (`bar`): the log's height and the strip over it, at most the page's, less the blocks of the bar under the log
+   and the button to the latest message. */
+const viewFrom = ({ log, page, blocks }) => Math.max(0, Math.min(log + OVER_TOP, page) - blocks - JUMP);
+
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const sameColour = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === 4 && a.every((v, i) => Math.abs(v - b[i]) <= 1);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -136,6 +170,10 @@ async function run(t) {
     check(went && !!(await k.readIn(log, (w) => w.startsWith(TURN))), 'the message goes to the stand-in program', sentIn(log));
     const first = await until(async () => { const y = await f.evaluate(readEnd); return y && y.row && y.text === END.long ? y : null; }, 30000, 300);
     if (!check(!!first, 'the turn asks to run the long line, and the card holds it with a row under it', first || await f.evaluate(readEnd))) return;
+    const view = viewFrom(first.bar);
+    check(near(first.viewSet, view),
+      `the card's view is the log's height and 35px, at most the page's, less the blocks of the bar under the log and 26px for the button to the latest message, not the bar's own height (${view}px)`,
+      { set: first.viewSet, view, bar: first.bar });
 
     for (const [name, idOf, kind] of THEMES) {
       await theme(idOf);
@@ -183,14 +221,14 @@ async function run(t) {
       'the end is the last make line, how many comments are between, and the last comment', ends.map((v) => ({ text: v.text, cls: v.cls, words: v.words })));
 
     /* A chain too tall with its steps whole and short enough with them wrapping: the box's height given room and the
-       card's room once its margin is 90px, both from the page, decide its steps, how long each is and the short lines
+       card's room once its margin is 90px, both from the card's view, decide its steps, how long each is and the short lines
        under it, measured while a command card is open. Steps of 20 characters are tried first; where the box's rows
        take a whole number of them with little to spare, as the fonts of some systems make them, steps a few
        characters longer leave more of each row empty while they are whole. */
     const x = first;
-    const boxMax = x.view * 0.5 + 1.85 * x.chat;
+    const boxMax = view * 0.5 + 1.85 * x.chat;
     const around = x.card.height - x.box.height - (x.row.rect.height + 6 - 1);
-    const cardRoom = Math.max(0.7 * x.view, x.view - 90) + 22;
+    const cardRoom = Math.max(0.7 * view, view - 90) + 22;
     let plan = null;
     const most = [];
     for (let wide = 0; wide <= 12 && !plan; wide++) {
@@ -206,7 +244,7 @@ async function run(t) {
       }
       most.push({ wide, gap });
     }
-    if (!check(!!plan, `a chain is found that overflows the box given room (${Math.round(boxMax)}px) with its steps whole and fits with them wrapping`, { view: x.view, boxMax, around, cardRoom, most })) return;
+    if (!check(!!plan, `a chain is found that overflows the box given room (${Math.round(boxMax)}px) with its steps whole and fits with them wrapping`, { view, boxMax, around, cardRoom, most })) return;
     await deny(f);
     check(!!(await idle(f)), 'the turn ends once both are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
     const went2 = await k.send(f, log, `${TURN} steps=${plan.n} pad=${plan.pad} wide=${plan.wide}`);
@@ -218,6 +256,9 @@ async function run(t) {
     check(settled.takes === 'room top rows' && settled.steps.every((v) => v === 'pre-wrap') && !settled.full && !settled.row && settled.scroll.height <= settled.scroll.client + 1,
       `with its steps whole ${plan.whole + plan.pad * x.line}px, over the box given room, the command is given its rows, every step wrapping, and shows whole with no row`,
       { takes: settled.takes, steps: [...new Set(settled.steps)], full: settled.full, row: !!settled.row, scroll: settled.scroll, plan });
+    const room = await f.evaluate(overGivenRoom);
+    check(!!room && near(settled.viewSet, view) && near(room.max, boxMax) && room.height > room.client + 1,
+      `given room, at most half the view and 1.85 lines (${Math.round(boxMax)}px), the box cannot hold the chain with its steps whole`, { room, boxMax, view, set: settled.viewSet });
     await shot('claude-command-end-03-rows', { features: ['claude-command-end'], part: EDITOR,
       expect: `A Claude Code chat tab about ${WIDTH} pixels wide in Dark Modern with the card "Allow this bash command?". Its command box shows the whole of a chain "mkdir -p notes/q/a00${'x'.repeat(plan.wide)} && touch notes/q/a01${'x'.repeat(plan.wide)} && touch ..." up to "notes/q/a${String(plan.n - 1).padStart(2, '0')}${'x'.repeat(plan.wide)}"${plan.pad ? ` and ${plan.pad} short "touch notes/q/b.." lines under it` : ''}, its rows filled: a row may end inside a step, before "notes/q/a..", with a grey ↳ before every row the chain wraps onto. The box has no scrollbar and no row under it, the card's answers under the box. Not wanted: each step alone on its own row, or a "More" row under the box.` });
     await deny(f);
@@ -231,4 +272,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readEnd, measureSteps };
+module.exports = { run, readEnd, measureSteps, overGivenRoom, viewFrom };

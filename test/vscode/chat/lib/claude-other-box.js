@@ -23,6 +23,7 @@
 const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { ASK } = require('../helper/stand-in-turns/claude-other-box');
+const SP = require('./screen-px');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
 const BOX = '.question.cc-ask.docked:not(.settled) .q-field:not([hidden]) .q-other-row .q-other';
@@ -71,10 +72,13 @@ function readOther() {
 }
 
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
@@ -111,7 +115,7 @@ async function run(t) {
       if (!check(!!e, `${name}: the box is open, empty, with the focus in it`, e)) continue;
       check(near(e.box.x, e.name.x) && near(e.box.right, e.name.right) && near(e.box.y, e.name.bottom + 4) && near(e.row.bottom - e.box.bottom, 3 + e.row.padBottom),
         `${name}: the box under Other's name and as wide as it, 4px under it and 3px over the foot of the row`, { box: e.box, name: e.name, row: e.row });
-      check(e.pad.join(' ') === '6 8 6 8' && e.edgeW === 1 && e.edgeStyle === 'solid' && e.radius === '6px' && near(e.line, e.em * 1.4, 0.05) && near(e.size, e.em, 0.05)
+      check(e.pad.join(' ') === '6 8 6 8' && SP.isEdge(e.edgeW, 1, PX) && e.edgeStyle === 'solid' && e.radius === '6px' && near(e.line, e.em * 1.4, 0.05) && near(e.size, e.em, 0.05)
         && near(e.box.h, e.line + 12 + 2 * e.edgeW), `${name}: the words 6px from its top and 8px in inside a 1px edge, on lines 1.4 high at the chat's size, corners of 6px`,
         { pad: e.pad, edge: [e.edgeW, e.edgeStyle], radius: e.radius, line: e.line, size: e.size, h: e.box.h });
       check(same(e.hint.ink, want.hint) && near(e.hint.opacity, HINT_OPACITY[name], 0.01),

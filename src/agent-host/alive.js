@@ -11,7 +11,10 @@
  * agent, as when a tab shows it. Only once the host has let go of it is it not open.
  *
  *   createAlive({ instancesDir, readStates, alive, everyMs, now })
- *     has(sourceId, sessionId)   whether the host has that conversation open; OpenCode's two source ids count as one
+ *     has(sourceId, sessionId, fresh)
+ *                                whether the host has that conversation open; OpenCode's two source ids count as one;
+ *                                with `fresh` the file is read now, for a click that must not go by a reading taken before
+ *                                the host began to hold it
  *     engineOf(sessionId)        the engine of the conversation the host has open under that id, or ''
  *     list()                     [{ sourceId, sessionId, engine, state, attached, title, cwd, lastActiveAt, lastReplyAt?,
  *                                quietAt?, waitingFor? }], `state` 'working', 'waiting', 'background' or 'stopped',
@@ -40,8 +43,8 @@ function processAlive(pid) {
 function createAlive({ instancesDir, readStates = require('./state').readStates, alive = processAlive, everyMs = EVERY_MS, now = Date.now } = {}) {
   let at = -Infinity;
   let rows = [];
-  const read = () => {
-    if (now() - at < everyMs) return rows;
+  const read = (fresh) => {
+    if (!fresh && now() - at < everyMs) return rows;
     at = now();
     let states = [];
     try { states = (instancesDir && readStates(instancesDir)) || []; } catch (_) { states = []; }
@@ -59,9 +62,9 @@ function createAlive({ instancesDir, readStates = require('./state').readStates,
     return rows;
   };
   return {
-    has(sourceId, sessionId) {
+    has(sourceId, sessionId, fresh = false) {
       if (typeof sourceId !== 'string' || typeof sessionId !== 'string' || !sessionId) return false;
-      return read().some((r) => r.sessionId === sessionId && sourceIds.same(r.sourceId, sourceId));
+      return read(fresh === true).some((r) => r.sessionId === sessionId && sourceIds.same(r.sourceId, sourceId));
     },
     engineOf(sessionId) {
       if (typeof sessionId !== 'string' || !sessionId) return '';

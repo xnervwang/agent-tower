@@ -26,7 +26,7 @@ For each VS Code window, `test/vscode/run.js` and `test/vscode/chat/run.js` poin
 
 ## Build and try a package
 
-`bash build/pack.sh` builds `build/xnervwang.agent-tower-<version>.vsix`. To try the package, run `code --install-extension <file> --force` first, then install the extension that uses it. A rebuilt `.vsix` has the same version number as the installed package, so you need `--force` to replace it.
+`bash build/pack.sh` builds `build/xnervwang.agent-tower-<version>.vsix`. To try the package, run `code --install-extension <file> --force`. A rebuilt `.vsix` has the same version number as the installed package, so you need `--force` to replace it.
 
 If the rebuilt `.vsix` changes a view's `when` clause, quit VS Code and open it again. Reloading the window is not enough.
 
@@ -34,7 +34,7 @@ If the rebuilt `.vsix` changes a view's `when` clause, quit VS Code and open it 
 
 ## Screenshots
 
-`test/vscode/readme-shots.js` takes the [handbook](docs/README.md) screenshots. It opens a separate copy of VS Code with only the Agent Tower `.vsix` you supply installed. It runs no `claude`, `codex` or `opencode` program. The demo conversations run on the same stand-ins as the window tests, so the pages show the conversations as they were recorded. The script's header lists its requirements and describes how a shot is written.
+`test/vscode/readme-shots.js` takes the [handbook](docs/README.md) screenshots. It opens a separate copy of VS Code with only the Agent Tower `.vsix` you supply installed. It runs no `claude`, `codex` or `opencode` program. The demo conversations run on the same stand-ins as the window tests, so the screenshots show the conversations as they were recorded. The script's header lists its requirements and describes how a shot is written.
 
 The script copies the demo project and conversations from the demo pack into a throwaway home folder. The pack's `pack.json` lists the Claude Code and Codex conversations. Its `opencode` entry names the folder that holds OpenCode's database. If your machine has a copy of the work tree but not the pack, copy the pack into `.shots-pack/` at the work tree's root and pass `--pack .shots-pack`. The records contain paths from the machine where the conversations were recorded, so `.gitignore` keeps `.shots-pack/` out of git.
 

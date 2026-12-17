@@ -23,6 +23,7 @@ const path = require('path');
 const C = require('./t2-cards');
 const { roomFor } = require('./claude-two-sides');
 const { helpers } = require('./window');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-row-diff] Raise the version, write the total and raise its limit.';
 const RAIL = 'agentTower.chat.conversationNavigation';
@@ -70,7 +71,9 @@ function bringIn(has) {
   return !!diff;
 }
 
-const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* Where the column's edges are on a page `w` wide, its scrollbar `sb` wide, with the rail on or off. */
 const leftOf = (w) => Math.max(EDGE, (w - DOCK) / 2);
 const rightOf = (w, sb, rail) => w - (rail ? Math.max(RAIL_ROOM + sb, (w - DOCK) / 2) : Math.max(EDGE, (w - DOCK) / 2));
@@ -79,6 +82,7 @@ const panelWider = (w, sb) => (w - DOCK) / 2 >= RAIL_ROOM + sb;
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, frameWith, folder } = t;
   const { setting } = helpers(call);
   const { EDIT, WRITE } = C.turnOf('claude-row-diff');

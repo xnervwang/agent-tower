@@ -16,7 +16,10 @@
  *                    click on its title brings that tab to the front, opening it again once closed, with no untitled
  *                    document; Yes closes it; on a page about 460 pixels wide with plan mode on and the sub-agent
  *                    filter, the row under the message box stays in the box, the send button in sight, with no
- *                    sideways scrolling
+ *                    sideways scrolling; the approval mode only its icon in a row no wider than 460px and its words in
+ *                    a wider one; a new Codex conversation in a side bar 289 and 240 pixels wide has the model's name
+ *                    over one line of buttons, the approval mode its icon alone with its hover Change permissions, the
+ *                    send button in the box
  *   cx-tl-cards      a turn's change card at the log's edge with no dot, its file rows with no tip of their own, Show N
  *                    more files and Collapse files its last row across it; Continued from chat after a branch icon, in
  *                    the middle of its line, underlined only under the pointer; a model change's line with no dot; an
@@ -255,6 +258,7 @@ async function plan(t) {
   await closePlanTabs(call);
   await closeTab(call, uri);
   await narrowFoot(t);
+  await sideFoot(t);
   await dropStandIn(call);
 }
 
@@ -277,11 +281,22 @@ function readFoot() {
   const se = document.scrollingElement || document.documentElement;
   const plan = document.getElementById('planToggle');
   const words = plan ? plan.querySelector('span:not(.codicon)') : null;
+  const mode = tools.querySelector('.cx-mode');
+  const modeWords = mode ? mode.querySelector('.cx-mode-words') : null;
+  const cs = getComputedStyle(tools);
   return { page: innerWidth, box: { left: Math.round(b.left), right: Math.round(b.right), width: Math.round(b.width) }, items, send: s,
     sendIn: s.width > 0 && s.left >= b.left && s.right <= b.right + 0.5, past: items.filter((x) => x.right > b.right + 1).map((x) => x.what),
     pageScroll: se.scrollWidth > se.clientWidth, plan: !!plan && plan.getBoundingClientRect().width > 0 && plan.getAttribute('aria-pressed') === 'true',
-    planWords: !!words && words.getBoundingClientRect().width > 0 };
+    planWords: !!words && words.getBoundingClientRect().width > 0,
+    /* The row's own width, as its container query reads it, and whether the approval mode writes its words. */
+    tools: Math.round((tools.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 100) / 100,
+    modeShown: !!mode && !mode.hidden && mode.getBoundingClientRect().width > 0,
+    modeWords: !!modeWords && getComputedStyle(modeWords).display !== 'none' ? modeWords.textContent : null };
 }
+
+/* The widest row under the message box whose approval mode shows only its icon, as Codex's composer footer does on a
+   narrow page. */
+const MODE_ICON_ROW = 460;
 
 /* The row under the message box of a Codex page NARROW_PAGE pixels wide, with plan mode on and the sub-agent filter
    shown, as when an editor is opened beside the conversation: it stays in the box, the send button in sight, and the
@@ -324,12 +339,186 @@ async function narrowFoot(t) {
     || await chat.evaluate(readFoot);
   check(!!foot && Math.abs(foot.page - NARROW_PAGE) <= 12 && foot.plan && foot.items.some((x) => x.what === 'subBtn') && foot.sendIn && !foot.past.length && !foot.pageScroll,
     `on a Codex page about ${NARROW_PAGE} pixels wide, with plan mode on and the sub-agent filter, the row under the message box stays in the box, the send button in sight, and the page does not scroll sideways`, foot);
+  check(!!foot && foot.modeShown && foot.tools <= MODE_ICON_ROW && foot.modeWords === null,
+    `there, the row no wider than ${MODE_ICON_ROW}px, the approval mode shows only its icon`, foot && { tools: foot.tools, modeShown: foot.modeShown, modeWords: foot.modeWords });
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-narrow', { features: ['codex-narrow-footer'], part: '#workbench\\.parts\\.editor',
-    expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box, inside its rounded border, one row: +, /, the context ring, the model's name (it may end in an ellipsis), the Plan switch as a lightbulb alone without its word, the IDE context switch as its icon alone where it is on, the information, Focus view and sound buttons, a pill "All · 1", then the approval mode and the round send button at the right end. Nothing of the row is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
+    expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box, inside its rounded border, one row: +, /, the context ring, the model's name (it may end in an ellipsis), the Plan switch as a lightbulb alone without its word, the IDE context switch as its icon alone where it is on, the information, Focus view and sound buttons, a pill "All · 1", then the approval mode as its person icon alone, with no words after it, and the round send button at the right end. Nothing of the row is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
+  /* Each side of the width where the approval mode gives up its words: a row a little narrower than MODE_ICON_ROW shows
+     its icon alone, a row a little wider its icon and its words. The page's width for a row's comes from this page, the
+     row being as much narrower than the page at any width. */
+  const aside = foot ? foot.page - foot.tools : 0;
+  for (const [want, name] of [[MODE_ICON_ROW - 6, 'icon'], [MODE_ICON_ROW + 14, 'words']]) {
+    if (!aside) break;
+    const pageWant = Math.round(want + aside);
+    const all = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
+    if (all > 0) await layout(Math.min(0.85, Math.max(0.15, pageWant / all)));
+    chat = (await frameWith(page, 'body[data-agent="Codex"] #input', 20000)) || chat;
+    const got = await until(async () => { const f = await chat.evaluate(readFoot); return f && Math.abs(f.page - pageWant) <= 4 ? f : null; }, 10000) || await chat.evaluate(readFoot);
+    const iconOnly = name === 'icon';
+    check(!!got && got.modeShown && (iconOnly ? got.tools <= MODE_ICON_ROW && got.modeWords === null : got.tools > MODE_ICON_ROW && /^Ask for approval$/.test(got.modeWords || ''))
+      && got.sendIn && !got.pageScroll,
+    iconOnly ? `a row ${want}px wide, just under ${MODE_ICON_ROW}px, shows the approval mode's icon alone, the send button in the box`
+      : `a row ${want}px wide, just over ${MODE_ICON_ROW}px, shows the approval mode's icon and its words, the send button in the box`,
+    got && { page: got.page, tools: got.tools, modeWords: got.modeWords, sendIn: got.sendIn, past: got.past, pageScroll: got.pageScroll });
+    await pointerAway(chat);
+    await quiet(call);
+    if (iconOnly) {
+      await shot('cx-tl-plan-mode-icon', { features: ['codex-narrow-approval-icon'], part: '#workbench\\.parts\\.editor',
+        expect: `The editor area split in two, a Codex conversation on the left a little wider than before, its row under the message box ${want} pixels wide. In that row the approval mode is its person icon alone, with no words after it, right before the round send button at the right end, inside the box.` });
+    } else {
+      await shot('cx-tl-plan-mode-words', { features: ['codex-narrow-approval-icon'], part: '#workbench\\.parts\\.editor',
+        expect: `The editor area split in two, a Codex conversation on the left, its row under the message box ${want} pixels wide. In that row the approval mode is its person icon followed by its words "Ask for approval" (they may end in an ellipsis where the row has no room for them), right before the round send button at the right end, inside the box.` });
+    }
+  }
   await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
   await closeTab(call, opened.uri);
+}
+
+/* A new Codex conversation's page in the side bar, as wide as the Claude Code panel's side bar is in a window of common
+   size and narrower, and the side bar part the pictures show. */
+const SIDE_WIDE = 289;
+const SIDE_NARROW = 240;
+const AUX = '#workbench\\.parts\\.auxiliarybar';
+
+/* In the page: the parts the row under the message box shows, the send button's group as its approval mode and send
+   button, by line from the top, each line's left to right; their tops and heights; the approval mode's words, icon and
+   hover's words; and whether the send button is inside the box. */
+function readSideRow() {
+  const tools = document.getElementById('tools');
+  const box = document.getElementById('composer');
+  const send = document.getElementById('send');
+  const mode = tools ? tools.querySelector('.cx-mode') : null;
+  if (!tools || !box || !send || !mode) return null;
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
+  const name = (e) => (e.classList.contains('cx-mode') ? 'mode' : e.classList.contains('model-pill') ? 'model' : e.id || e.classList[0] || e.tagName);
+  const parts = [...tools.children].filter((e) => !e.classList.contains('spacer') && shown(e))
+    .flatMap((e) => (e.classList.contains('send-group') ? [...e.children].filter(shown) : [e]))
+    .map((e) => { const r = e.getBoundingClientRect(); return { what: name(e), left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), height: Math.round(r.height), mid: r.top + r.height / 2 }; });
+  const lines = [];
+  for (const p of [...parts].sort((a, b) => a.mid - b.mid)) {
+    const line = lines.find((l) => Math.abs(l.mid - p.mid) <= 6);
+    if (line) line.parts.push(p); else lines.push({ mid: p.mid, parts: [p] });
+  }
+  lines.forEach((l) => l.parts.sort((a, b) => a.left - b.left));
+  const words = mode.querySelector('.cx-mode-words');
+  const icon = mode.querySelector('.codicon');
+  const b = box.getBoundingClientRect(), s = send.getBoundingClientRect();
+  const cs = getComputedStyle(tools);
+  const tip = document.querySelector('.cx-tip[role="tooltip"]');
+  return { page: innerWidth, tools: Math.round((tools.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 100) / 100,
+    lowered: tools.dataset.lowered || '', lines: lines.map((l) => l.parts.map((p) => p.what)),
+    tops: lines.map((l) => l.parts.map((p) => `${p.what} ${p.top}+${p.height}`)),
+    mode: { words: shown(words) ? words.textContent : '', icon: shown(icon), width: Math.round(mode.getBoundingClientRect().width), label: mode.getAttribute('aria-label') || '' },
+    tip: tip ? tip.textContent.trim() : '',
+    sendIn: s.width > 0 && s.left >= b.left - 0.5 && s.right <= b.right + 0.5 && s.top >= b.top - 0.5 && s.bottom <= b.bottom + 0.5,
+    past: parts.filter((p) => p.right > b.right + 1 || p.left < b.left - 1).map((p) => p.what) };
+}
+
+/* The model's name on a line of its own over the buttons, as on the other pages in a narrow message box, the context
+   ring after it where the buttons have no room for it; every button on one line under it, from + to the approval mode
+   and the send button, the 26px ones with the same top; the approval mode its icon alone; the send button in the box. */
+function oneButtonLine(r, readTops) {
+  if (!r || r.lines.length !== 2) return false;
+  const [up, down] = r.lines;
+  const tops = readTops(r.tops[1]);
+  const tall = tops.filter((x) => x.height >= 24);
+  return up[0] === 'model' && up.every((w) => w === 'model' || w === 'ring') && down[0] === 'attach'
+    && down.slice(-2).join(' ') === 'mode send' && !down.includes('model') && tall.length >= 3 && tall.every((x) => Math.abs(x.top - tall[0].top) <= 1)
+    && r.mode.icon && r.mode.words === '' && r.sendIn && !r.past.length;
+}
+const readTops = (list) => list.map((s) => { const m = /^(\S+) (-?\d+)\+(\d+)$/.exec(s); return m ? { what: m[1], top: Number(m[2]), height: Number(m[3]) } : { what: s, top: NaN, height: 0 }; });
+
+/* The side bar's new Codex conversation, SIDE_WIDE and SIDE_NARROW pixels wide: one line of buttons under the model's
+   name, the approval mode only its icon, its hover still Change permissions, the send button in the box. */
+async function sideFoot(t) {
+  const { page, call, ext, check, shot, until, sleep } = t;
+  const state = () => ext('return api.test.sidebar();');
+  const where = await state();
+  if (!check(!!where && where.viewId === 'agentTower.chat.sidebarSecondary', 'the chat view is in the secondary side bar, for a new Codex conversation there', where)) return;
+  const engineWas = await call('const i = vscode.workspace.getConfiguration("agentTower.chat").inspect("engine"); return i ? i.globalValue : undefined;');
+  const setEngine = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg, vscode.ConfigurationTarget.Global); return true;', v);
+  /* The frame of the side bar's own page that has `selector`, of a Codex page: the one whose webview lies over the side
+     bar. */
+  const inSide = (selector, ms) => until(async () => {
+    const area = await page.locator(AUX).first().boundingBox().catch(() => null);
+    if (!area) return null;
+    for (const fr of page.frames()) {
+      try {
+        if (!(await fr.$(selector)) || (await fr.evaluate(() => document.body.dataset.agent || '')) !== 'Codex') continue;
+        let top = fr;
+        while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+        const el = top.parentFrame() ? await top.frameElement() : null;
+        const b = el && (await el.isVisible()) ? await el.boundingBox() : null;
+        if (b && b.x + b.width / 2 >= area.x && b.x + b.width / 2 <= area.x + area.width) return fr;
+      } catch (_) { /* detached */ }
+    }
+    return null;
+  }, ms);
+  /* The side bar dragged by its left edge until it is `want` pixels wide; its width then. */
+  const widthTo = async (want) => {
+    for (let i = 0; i < 4; i++) {
+      const edge = await page.evaluate(() => {
+        const b = document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect();
+        const s = [...document.querySelectorAll('.monaco-sash.vertical')].map((e) => e.getBoundingClientRect())
+          .find((r) => r.height > 100 && Math.abs((r.left + r.right) / 2 - b.left) < 4);
+        return s && { x: (s.left + s.right) / 2, y: b.top + b.height / 2, width: b.width };
+      });
+      if (!edge) return 0;
+      if (Math.abs(edge.width - want) < 1) break;
+      await page.mouse.move(edge.x, edge.y);
+      await page.mouse.down();
+      await page.mouse.move(edge.x - (want - edge.width), edge.y, { steps: 10 });
+      await page.mouse.up();
+      await sleep(600);
+    }
+    return page.evaluate(() => Math.round(document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect().width));
+  };
+  const widthWas = await page.evaluate(() => { const e = document.getElementById('workbench.parts.auxiliarybar'); return e ? Math.round(e.getBoundingClientRect().width) : 0; });
+
+  await useStandIn(call);
+  await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+  await setEngine('codex');
+  await call(`await vscode.commands.executeCommand("${where.viewId}.focus"); return true;`).catch(() => {});
+  const f = await inSide('#input', 45000);
+  try {
+    if (!check(!!f, 'with Codex for new conversations, the side bar shows a new Codex conversation\'s page', await state())) return;
+    const ready = await until(() => f.evaluate(() => {
+      const m = document.querySelector('#tools .cx-mode');
+      const model = document.getElementById('model');
+      return m && !m.hidden && model && !/Loading/.test(model.textContent) ? true : null;
+    }), 20000);
+    check(!!ready, 'its approval mode and model are drawn', await f.evaluate(readSideRow));
+    for (const want of [SIDE_WIDE, SIDE_NARROW]) {
+      const got = await widthTo(want);
+      check(Math.abs(got - want) <= 1, `the secondary side bar is dragged to ${want} pixels`, got);
+      await pointerAway(f);
+      const r = (await until(async () => { const x = await f.evaluate(readSideRow); return x && Math.abs(x.page - want) <= 4 && oneButtonLine(x, readTops) ? x : null; }, 10000))
+        || await f.evaluate(readSideRow);
+      check(oneButtonLine(r, readTops),
+        `${want} pixels wide, the new Codex conversation's row has the model's name on its line and every button on one line under it, + first and the approval mode then the send button last, their tops the same; the approval mode is its icon alone with no words, and the send button is in the box`, r);
+      /* Its hover, the same at every width. */
+      await f.hover('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
+      const tip = await until(async () => { const x = await f.evaluate(readSideRow); return x && x.tip ? x.tip : null; }, 5000);
+      check(tip === 'Change permissions', `and its hover there says Change permissions`, tip);
+      /* The pointer off it inside the page: a hover box stays where the pointer leaves the page's frame straight from it. */
+      await pointerAway(f);
+      await until(async () => { const x = await f.evaluate(readSideRow); return x && !x.tip ? true : null; }, 3000);
+      await quiet(call);
+      if (want === SIDE_WIDE) {
+        await shot('cx-tl-plan-side-289', { features: ['codex-narrow-approval-icon'], part: AUX,
+          expect: `The secondary side bar, ${SIDE_WIDE} pixels wide, with a new Codex conversation: "Work locally" over the message box, "Ask Codex" in it. Under its field two lines: on top the model's name with its effort, and the round context ring where it went up after it; under that one line of buttons, + at the left, then /, IDE context as its icon alone, and the round send button at the right end with the approval mode right before it as its person icon alone, no words after it. All the buttons of that lower line stand on the same line, none on a line of its own, and the send button is whole inside the box's rounded border.` });
+      } else {
+        await shot('cx-tl-plan-side-240', { features: ['codex-narrow-approval-icon'], part: AUX,
+          expect: `The secondary side bar, ${SIDE_NARROW} pixels wide, with a new Codex conversation. Under the message box's field two lines, not three: on top the model's name with its effort, and the context ring where it went up after it; under it one line of buttons, + at the left, then IDE context as its icon alone and the other buttons that have room, and the round send button at the right end with the approval mode right before it as its person icon alone, no words after it. No button stands on a line of its own over the model's name, and the send button is whole inside the box's rounded border.` });
+      }
+    }
+  } finally {
+    if (widthWas) await widthTo(widthWas);
+    await setEngine(engineWas);
+    await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+  }
 }
 
 /* ---------- cx-tl-cards ---------- */
@@ -380,7 +569,9 @@ async function cards(t) {
     { type: 'turnEnd', turnId: 'cd1', reason: 'endTurn', at: at(8) },
   ];
   await post(chat, viewOf(events, now));
-  const drawn = await until(() => chat.evaluate(() => (document.querySelector('#log .changes-card') && document.querySelector('#log .cx-forked') ? true : null)), 10000);
+  /* The card is read once the Codex page's own pass has gone over it (codex-timeline.js paintChanges, which puts its
+     hit area in): a reset's rows are made a slice at a time on a slow machine, and that pass comes after the last. */
+  const drawn = await until(() => chat.evaluate(() => (document.querySelector('#log .changes-card .cx-changes-hit') && document.querySelector('#log .cx-forked') ? true : null)), 10000);
   if (!check(!!drawn, 'the Codex page draws the turn\'s change card and the line it was forked with', await chat.evaluate(() => (document.getElementById('log').innerText || '').slice(0, 600)))) return;
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; });
 
