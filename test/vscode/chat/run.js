@@ -4559,6 +4559,10 @@ async function main() {
        switched 22px under them, the last reply's room as before, and the pointer, the focus and a bookmark showing them
        without moving anything, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-room.js). */
     if (!real && step('claude-reply-room')) await require('./lib/claude-reply-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The folder line of a Claude Code Write's card for a file whose name is not plain: the whole path with the name at
+       its end, data-has-name on it and the card's title held to four lines; a plain name's folder alone, the title not
+       held; in a dark and a light theme, on the stand-in claude program (lib/claude-card-folder-names.js). */
+    if (!real && step('claude-card-folder-names')) await require('./lib/claude-card-folder-names').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

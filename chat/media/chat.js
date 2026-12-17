@@ -6643,6 +6643,9 @@
     }
     entry.fileLine.hidden = false;
     entry.fileLine.classList.toggle('has-words', !!file.effect);
+    /* A folder line that names the file too (RC.namesFile) holds the card's title to four lines (claude-file-named.css). */
+    if (file.named) entry.fileLine.setAttribute('data-has-name', '');
+    else entry.fileLine.removeAttribute('data-has-name');
     /* The folder wraps after its slashes, a long one cut in its middle and opened by the focus (RC.paintFolder). */
     RC.paintFolder(entry.fileDir, file.folder, document);
     /* Its hover and what it is read out as: the whole path, its unseen characters by their code (RC.pathShown). */
