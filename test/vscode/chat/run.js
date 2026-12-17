@@ -4701,6 +4701,11 @@ async function main() {
        once it is answered, the next request opened after one answered there, with their views, groups, focus and keys, in
        a dark and a light theme, on the stand-in claude program (lib/claude-card-states.js). */
     if (!real && step('claude-card-states')) await require('./lib/claude-card-states').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Parts of Claude Code's question card as the Claude Code panel's new look draws them: the main button's edge,
+       fill and weight at rest, under the pointer and from the keys, the fold button's name, the keys' rings round the
+       fold button and round a header, the question's words in paragraphs, and one question's header cut while its card
+       fits, in a dark, a light and both high contrast themes, on the stand-in claude program (lib/claude-ask-card-parts.js). */
+    if (!real && step('claude-ask-card-parts')) await require('./lib/claude-ask-card-parts').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
