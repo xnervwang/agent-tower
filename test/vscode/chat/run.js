@@ -4741,6 +4741,11 @@ async function main() {
        box copying the text it wrote, the lines read laid out for a screen reader, and a Python parameter's self coloured
        as every self, in a dark and a light theme, on the stand-in claude program (lib/claude-diff-copy.js). */
     if (!real && step('claude-diff-copy')) await require('./lib/claude-diff-copy').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code page's model menu and mode menu in the Claude Code panel's new look's inks: the model in use named in
+       the strong ink while another row is lit, the Effort row lit by the pointer over its slider, a drawn check; the mode
+       menu's shadow, lines, inks and Plan's icon, and the message box keeping its focus edge while it is open, in a dark
+       and a high contrast theme, on the stand-in claude program (lib/claude-menu-inks.js). */
+    if (!real && step('claude-menu-inks')) await require('./lib/claude-menu-inks').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
