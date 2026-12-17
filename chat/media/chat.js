@@ -8015,9 +8015,9 @@
         paintFileCard(entry, file);
         /* Its lines laid out as a call row's are, a long removed one cut with a note over the box unless they all fit, when
            the box holds more of them, as the Claude Code panel's new look draws them (claude-box-cap.js lines). The
-           note's Open diff opens the change whenever the request brings one, as View diff would, though the open card
-           of the new look does not show View diff. */
-        if (RC && window.ClaudeBoxCap) window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: () => (req.hasDiff ? () => entry.diffBtn.click() : null) });
+           note's Open in editor opens the call's own change as text beside the conversation, as the panel's does in
+           VS Code (proposedText), whether or not the card shows View diff. */
+        if (RC && window.ClaudeBoxCap) window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: () => { const text = window.ClaudeBoxCap.proposedText(req.input); return text ? () => api.postMessage({ type: 'openProposedChange', text }) : null; } });
         entry.diffBtn.dataset.request = item.requestId;
         for (const b of entry.decide) b.dataset.request = item.requestId;
         entry.result.textContent = decided ? O.choiceWords(req, item.choice) || DECISION_WORDS[item.decision] || item.decision : '';

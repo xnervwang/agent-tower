@@ -4,51 +4,81 @@
 
 'use strict';
 /*
- * Open diff in the note over a Claude Code request card's cut lines (media/claude-box-cap.js paintNote, wired in
- * media/chat.js): the Claude Code panel's new look always puts it after "Long lines are cut here.", also on the open
- * card that has no View diff line, so the page offers it whenever the request brings a change, and a press of it opens
- * the change as View diff would.
+ * Open in editor in the note over a Claude Code request card's cut lines (media/claude-box-cap.js proposedText and
+ * paintNote, wired in media/chat.js; src/ui/chat-panel.js openProposedChange, src/host/open-content.js): as the Claude
+ * Code panel's new look does in VS Code, the note always offers it, also on the open card that has no View diff line,
+ * and a press of it opens the call's own change as text, an edit's old text each line after "- " over its new text
+ * each line after "+ ", a write's text, in a read-only editor beside the conversation titled Proposed change.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const B = require('../../media/claude-box-cap.js');
+const { openContent } = require('../../src/host/open-content.js');
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+const HOST = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
 const CALL = 'window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: ';
 
-/* The page's `open` for the card's lines, as a function of the request `req` and the card's `entry`. */
+test('the button says Open in editor, and the text it opens is the panel\'s', () => {
+  assert.equal(B.OPEN_WORDS, 'Open in editor');
+  assert.equal(B.PROPOSED, 'Proposed change');
+  assert.equal(B.proposedText({ file_path: '/p/a.js', old_string: '  a = 1;\n  b = 2;', new_string: '  a = 3;' }), '-   a = 1;\n-   b = 2;\n+   a = 3;',
+    'an edit\'s old text over its new text, each line after its sign and a space');
+  assert.equal(B.proposedText(JSON.stringify({ file_path: '/p/a.js', old_string: 'x', new_string: '' })), '- x\n+ ', 'its input given as JSON too');
+  assert.equal(B.proposedText({ file_path: '/p/b.js', content: 'one\ntwo\n' }), 'one\ntwo\n', 'a write\'s text as it is');
+  for (const none of [null, undefined, '', 'not json', {}, { command: 'ls' }]) assert.equal(B.proposedText(none), '', JSON.stringify(none));
+});
+
+/* The page's `open` for the card's lines, as a function of the request `req` and the page's `api`. */
 function opener() {
   const at = SRC.indexOf(CALL);
   assert.ok(at > 0, 'the page lays out the card\'s lines with an opener');
-  const end = SRC.indexOf(' });\n', at);
-  const expr = SRC.slice(at + CALL.length, end);
+  const expr = SRC.slice(at + CALL.length, SRC.indexOf(' });\n', at));
+  const window = { ClaudeBoxCap: B };
   // eslint-disable-next-line no-new-func
-  return new Function('req', 'entry', `return (${expr})();`);
+  return (req, api) => new Function('req', 'api', 'window', `return (${expr})();`)(req, api, window);
 }
 
-test('the note\'s Open diff opens the change of a request that brings one, though View diff is hidden', () => {
+test('the note\'s button posts the change\'s text to open, also while View diff is hidden', () => {
   const open = opener();
-  let clicks = 0;
-  const entry = { diffBtn: { hidden: true, click: () => { clicks++; } } };
-  const run = open({ hasDiff: true }, entry);
-  assert.equal(typeof run, 'function', 'offered on the open card, whose View diff the new look hides');
+  const sent = [];
+  const api = { postMessage: (m) => sent.push(m) };
+  const run = open({ hasDiff: true, input: { old_string: 'a', new_string: 'b' } }, api);
+  assert.equal(typeof run, 'function');
   run();
-  assert.equal(clicks, 1, 'pressed, it opens the change as View diff does');
-  entry.diffBtn.hidden = false;
-  assert.equal(typeof open({ hasDiff: true }, entry), 'function', 'and where View diff shows');
-});
-
-test('no Open diff for a request that brings no change', () => {
-  const open = opener();
-  const entry = { diffBtn: { hidden: false, click: () => assert.fail('nothing to open') } };
-  assert.equal(open({ hasDiff: false }, entry), null);
-  assert.equal(open({}, entry), null);
-});
-
-test('the open card of the new look still shows no View diff line', () => {
-  assert.ok(SRC.includes("entry.diffBtn.hidden = !req.hasDiff || (!decided && NEW_LOOK && AGENT === 'Claude Code');"));
+  assert.deepEqual(sent, [{ type: 'openProposedChange', text: '- a\n+ b' }]);
+  assert.equal(open({ hasDiff: false, input: { content: 'new file' } }, api) !== null, true, 'whether or not the request brings a diff');
+  assert.equal(open({ hasDiff: true, input: { command: 'ls' } }, api), null, 'none for a call with no change of its own');
   const at = SRC.indexOf(CALL);
-  const expr = SRC.slice(at, SRC.indexOf(' });\n', at));
-  assert.ok(!expr.includes('diffBtn.hidden'), 'the note\'s Open diff does not follow it');
+  assert.ok(!SRC.slice(at, SRC.indexOf(' });\n', at)).includes('diffBtn'), 'it does not follow View diff, which the new look\'s open card hides');
+  assert.ok(SRC.includes("entry.diffBtn.hidden = !req.hasDiff || (!decided && NEW_LOOK && AGENT === 'Claude Code');"));
+});
+
+test('the host opens it titled Proposed change, read-only, in the group beside the conversation', async () => {
+  const at = HOST.indexOf("case 'openProposedChange': {");
+  assert.ok(at > 0);
+  const body = HOST.slice(at, HOST.indexOf('break;', at));
+  assert.match(body, /openContent\(this\.vscode, \{ title: 'Proposed change', text, named: this\.state\.engine === 'claude', column: beside \}\)/);
+  assert.match(body, /const beside = this\.vscode\.ViewColumn \? this\.vscode\.ViewColumn\.Beside : undefined;/);
+  const shown = [];
+  const docs = new Map();
+  const vscode = {
+    ViewColumn: { Beside: -2 },
+    Uri: { from: (u) => ({ ...u, toString: () => `${u.scheme}:${u.path}?${u.query}` }) },
+    workspace: {
+      registerTextDocumentContentProvider: (scheme, p) => { docs.set(scheme, p); return { dispose() {} }; },
+      openTextDocument: async (uri) => ({ uri, languageId: 'plaintext', getText: () => docs.get(uri.scheme).provideTextDocumentContent(uri) }),
+      textDocuments: [],
+    },
+    window: { showTextDocument: async (doc, o) => { shown.push({ text: doc.getText(), o, path: doc.uri.path }); }, tabGroups: { all: [] } },
+  };
+  assert.equal(await openContent(vscode, { title: 'Proposed change', text: '- a\n+ b', named: true, column: -2 }), true);
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0].text, '- a\n+ b');
+  assert.deepEqual(shown[0].o, { preview: true, viewColumn: -2 });
+  assert.match(shown[0].path, /\/Proposed change $/, 'its tab labelled Proposed change alone');
+  await openContent(vscode, { title: 'x', text: 'y' });
+  assert.deepEqual(shown[1].o, { preview: true }, 'no group asked for: where the editor puts it, as before');
 });
