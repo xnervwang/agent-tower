@@ -178,6 +178,7 @@ async function run(t) {
       expect: 'The message box holding "/review keep it short": "/review" on a faint blue rounded patch a little wider than the word at either side but not above or below it; "keep it short" plain. No menu open, or the command menu for those words.' });
     await f.fill('#input', '');
 
+    const litShot = { dark: (o) => shot('menu-words-02-lit-dark', o), light: (o) => shot('menu-words-03-lit-light', o) };
     for (const [name, idOf, kind] of THEMES) {
       await theme(idOf);
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
@@ -198,7 +199,7 @@ async function run(t) {
       check(!!atTop && atTop.scrolls && atTop.before.opacity === '0' && near(atTop.after.height, 16) && !!atEnd && atEnd.after.opacity === '0' && near(atEnd.before.height, 16),
         `(${name}) the list fades 16px at its foot while it can scroll down and at its top once scrolled, as the panel's`, { atTop, atEnd: atEnd || await f.evaluate(readFades, '') });
       await f.evaluate(readFades, 'top');
-      await shot(`menu-words-0${name === 'dark' ? 2 : 3}-lit-${name}`, { features: ['claude-menu-words'], part: EDITOR,
+      await litShot[name]({ features: ['claude-menu-words'], part: EDITOR,
         expect: `The command menu in ${idOf}, one row lit on a light fill; the words beside that row's name a little ${name === 'dark' ? 'brighter' : 'darker'} than the words of the other rows. Nothing cut off mid-word in the rows' words.` });
     }
     await f.fill('#input', '');
