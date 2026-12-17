@@ -29,6 +29,16 @@ test('a recent conversation waiting for you says Needs input', () => {
   assert.match(INDEX, /\.\.\.\(r\.status === 'waiting' \? \{ waiting: true \} : \{\}\) \}\)\);/, 'else the engine\'s list');
 });
 
+test('Needs input in the list is the Claude Code panel\'s pill on the Claude Code and OpenCode pages, not on Codex\'s', () => {
+  const rule = (sel) => { const i = CSS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
+  const pill = rule('body:not([data-agent="Codex"]) #recent .recent-needs');
+  for (const decl of ['--cc-outcome-share: 17%;', 'padding-inline: .5em;', 'border-radius: 1em;', 'font-weight: 500;',
+    'background: color-mix(in srgb, var(--cc-outcome-ink) var(--cc-outcome-share), transparent);', 'color: var(--cc-outcome-ink);']) assert.ok(pill.includes(decl), decl);
+  assert.ok(rule('body:not([data-agent="Codex"]).vscode-light #recent .recent-needs').includes('--cc-outcome-share: 15%;'));
+  const hc = rule('body:not([data-agent="Codex"]).vscode-high-contrast #recent .recent-needs');
+  assert.ok(hc.includes('background: none;') && hc.includes('outline-color: var(--vscode-contrastBorder);'));
+});
+
 test('a conversation in another working tree has the bar, and Open opens that folder in a new window', async () => {
   const run = async (tree) => {
     const vscode = createFakeVscode();
