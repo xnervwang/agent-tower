@@ -2245,10 +2245,14 @@
     return [];
   }
   /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
-     Claude Code panel's new look writes them: { title, next, fold }, `fold` naming the signal or exit code when known. */
+     Claude Code panel's new look writes them: { title, next, fold, help }, `fold` naming the signal or exit code when
+     known. `help` is the link after Show logs on a Claude Code page, to Claude Code's troubleshooting page as that panel
+     links it there; null on an OpenCode page, which has no such page. */
+  const CLAUDE_TROUBLESHOOTING = 'https://code.claude.com/docs/en/vs-code#troubleshooting';
   function exitWords(agent, exited) {
     const by = exited && typeof exited.by === 'string' ? exited.by : '';
-    return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details' };
+    return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details',
+      help: agent === 'Claude Code' ? { words: 'Troubleshooting', href: CLAUDE_TROUBLESHOOTING } : null };
   }
 
   /* The hover text of Stop on a claude -p worker's card, by `os`, the system of the extension host that stops it
@@ -14698,8 +14702,9 @@
   /* The head's `exited` ({ at, by, details }) on a Claude Code or OpenCode page: the agent's program quit while a turn
      ran, and a red box over the log says so, as the Claude Code panel's new look does: its error mark, "<agent> stopped
      unexpectedly.", "Send a message to continue this session.", Details with the signal or exit code, which opens to
-     what the engine said, Show logs, and × at the right, which closes it for that exit while the page lives. The next
-     message takes it away (view-model reduce). */
+     what the engine said, Show logs (and on a Claude Code page Troubleshooting 10px after it, to its troubleshooting page), and ×
+     at the right, which closes it for that exit while the page lives. The next message takes it away (view-model
+     reduce). */
   let exitBox = null;
   let exitClosed = null;
   function applyExit(exited) {
@@ -14728,6 +14733,13 @@
       logs.addEventListener('click', () => api.postMessage({ type: 'showLogs' }));
       const acts = el('div', 'exit-acts');
       acts.append(logs);
+      const help = P.exitWords(AGENT, null).help;
+      if (help) {
+        const link = el('a', 'exit-help', help.words);
+        link.setAttribute('href', help.href);
+        link.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); api.postMessage({ type: 'openLink', href: help.href }); });
+        acts.append(link);
+      }
       words.append(title, next, fold, detail, acts);
       const close = el('button', 'exit-close');
       close.type = 'button';

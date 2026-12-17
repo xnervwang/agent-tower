@@ -50,7 +50,7 @@ const RED = 'var(--vscode-charts-red, #ef4444)';
 
 test('a Codex page\'s pill: its own green while work runs, its own red while a sub-agent waits', () => {
   assert.deepEqual(computed('Codex', 'working', 'background'),
-    { value: '#22c55e', sel: 'body[data-agent="Codex"] #background[data-dot="working"] > summary::before' });
+    { value: 'var(--cx-green)', sel: 'body[data-agent="Codex"] #background[data-dot="working"] > summary::before' });
   assert.deepEqual(computed('Codex', 'waiting', 'background'),
     { value: '#ef4444', sel: 'body[data-agent="Codex"] #background[data-dot="waiting"] > summary::before' });
 });

@@ -72,6 +72,10 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:
   border-color: var(--cc-trust-mode, var(--cc-edge));
   border-bottom: none;
 }
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within) > .trust-line {
+  border-color: var(--cc-edge);
+  border-bottom: none;
+}
 /* A button in the box with the keyboard focus takes the box's edge back to its edge at rest (chat.css #composer), and
    the line's with it. */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within button:focus-visible) > .trust-line {

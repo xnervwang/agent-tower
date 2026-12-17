@@ -121,10 +121,13 @@ test('Log Out of Codex: a provider that takes no OpenAI sign-in is not logged ou
     engine.channelsChanged && engine.channelsChanged(['Work']);
     assert.equal(await signOut({ channel: 'Local' }), false, 'the channel of the provider still does not log out');
     assert.equal(told[told.length - 1], 'Codex uses Ollama on the channel Local, which takes no OpenAI sign-in, so there is nothing to log out of.');
+    assert.equal((await engine.logOutState({ channel: 'Work' })).offered, true, 'the ChatGPT channel can log out');
+    assert.deepEqual((await engine.logOutChannels()).map((c) => [c.channel, c.offered]), [['Local', false], ['Work', true]]);
+    assert.equal(await until(() => key() === false), true, 'with a channel that can log out the command is offered again');
     assert.equal(await signOut({ channel: 'Work' }), true, 'the ChatGPT channel logs out after "Log out?"');
     assert.deepEqual([asked[asked.length - 1].text, chatgpt.asked().includes('account/logout'), own.asked().includes('account/logout')], ['Log out?', true, false]);
-    await engine.logOutState({ channel: 'Work' });
-    assert.equal(await until(() => key() === false), false, 'with a channel that can log out the command is offered again');
+    /* Codex tells the window the sign-in ended (account/updated with no auth mode): no channel is signed in to log out of now. */
+    assert.equal(await until(() => key() === true), true, 'once that channel has logged out the command is left out again');
 
     /* An Amazon Bedrock sign-in, which Codex's page logs out of. */
     specs = [bedrock.spec];
