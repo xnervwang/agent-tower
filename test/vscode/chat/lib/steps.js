@@ -394,6 +394,7 @@ const NEEDS = {
   'cx-goalpill': [],
   'cx-bgstop': [],
   'cx-cx101shared': [],
+  'cx-cx101menu': [],
   'cx-cx101goal2': [],
   'cx-cx101shared2': [],
   'cx-cx101misc': [],
