@@ -168,10 +168,30 @@ test('a command of one line over its request\'s folded card shows one row, with 
   assert.deepEqual(CF.footOf(5, 0, CF.LIFTED_ROWS), { spare: false, more: true, less: false });
   assert.deepEqual(CF.footOf(5, 0), { spare: true, more: false, less: false }, 'four rows, the fifth with them, otherwise');
   const src = read('claude-command-fold.js');
-  assert.match(src, /if \(oneLine && lifted\(entry\)\) paintOne\(entry, text, w, open, LIFTED_ROWS\);\s*else if \(takes\(text\)\) paintOne\(entry, text, w, open\);/,
-    'any command of one line folds so over a folded card, a long one otherwise');
+  assert.match(src, /const least = lifted\(entry\) \? LIFTED_ROWS : 0;\s*if \(takes\(text\)\) paintOne\(entry, text, w, open, least \|\| ROWS\);/,
+    'a command of one line that folds is held to one row over a folded card, four otherwise; a shorter one shows all its rows either way');
   const marks = PAGE.indexOf("${waiting ? ' waiting' : ''}");
   const held = PAGE.indexOf('entry.held = heldShut;');
   const paint = PAGE.indexOf('CFD.paint(entry, shownInput(entry, item.input)');
   assert.ok(marks > 0 && held > marks && paint > held, 'chat.js marks the row as waiting and sets whether it is held shut before it folds the command');
+});
+
+/* A command of several lines over its permission request's card folded to its title, as the panel shows it: each line
+   held to one row while the lines are folded, the rows they hide counted from that for Show more; a command too short
+   to fold shows all its rows. */
+test('each line of a folded command of several lines over its request\'s folded card shows one row', () => {
+  const block = (rows, starts = false) => ({ hidden: false, scrollWidth: 100, clientWidth: 100, scrollHeight: rows * 16, dataset: starts ? { starts: '' } : {} });
+  const lines = [block(3), block(2), block(1), block(1)];
+  assert.equal(CF.cutRows(lines, 16), 1, 'two rows a line otherwise: only the first line hides one');
+  assert.equal(CF.cutRows(lines, 16, CF.LIFTED_ROWS), 3, 'one row a line over a folded card: its lines hide three rows');
+  assert.equal(CF.cutRows([block(5, true)], 16, CF.LIFTED_ROWS), 4, 'a line that starts a statement too');
+  assert.equal(CF.cutRows([block(5, true)], 16), 1, 'which shows four rows otherwise');
+  const src = read('claude-command-fold.js');
+  assert.match(src, /else if \(takesLines\(text\)\) paintLines\(entry, text, w, open, bash !== false, least\);\s*else clear\(entry\);/,
+    'a command of several lines that folds by its lines is held so over a folded card; a shorter one is not folded');
+  assert.match(src, /if \(least && !unfolded\) pre\.style\.setProperty\('--rows', String\(least\)\);\s*else pre\.style\.removeProperty\('--rows'\);/,
+    'the pre\'s --rows holds each line while folded, and is dropped once Show more unfolds them');
+  assert.match(src, /cutRows\(rows, line, least\)/, 'the rows hidden are counted from what each line shows');
+  assert.equal(CF.takesLines('echo one\necho two'), false, 'two short lines do not fold');
+  assert.equal(CF.takes("python3 -c \"print('alpha-beta-gamma-delta-epsilon-zeta-eta-theta-iota-kappa-lambda-mu')\""), false, 'nor does a line of 88 characters');
 });

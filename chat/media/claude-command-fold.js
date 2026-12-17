@@ -14,8 +14,9 @@
  *   shown too (`--spare`); more than that puts a row under the command, Show more where its words start and Open in
  *   editor at the right (footOf).
  * - Show more shows the whole command (shownRows), under Show less, which folds it again.
- * - Over its permission request's card folded to its title (lifted), any command of one line shows LIFTED_ROWS rows
- *   the same way, with Show more under them once more than one row more is hidden, as the panel's Bash row does then.
+ * - Over its permission request's card folded to its title (lifted), it shows LIFTED_ROWS rows the same way, with Show
+ *   more under them once more than one row more is hidden, as the panel's Bash row does then. A shorter command shows
+ *   all its rows there too, as it does anywhere.
  *
  * A command of several lines whose box opens in an editor on a click whatever it shows, as the panel's does (opens:
  * longer than LONG characters, or of more than OPEN_LINES lines), each line a row block of its own in the box
@@ -30,6 +31,8 @@
  *   between show. A single line in between shows rather than a count of it.
  * - A command of MANY lines or fewer with a line longer than CUT characters has the row under it, with Show more, while
  *   its lines hide more than one row between them (cutRows); a single hidden row is shown with them (`--spare`).
+ * - Over its permission request's card folded to its title (lifted), each line shows LIFTED_ROWS rows while the lines
+ *   are folded (`--rows` on the pre), the rows it hides counted from that.
  * - Each press of the count shows more of the lines it counts (revealed): STEP rows of them, then three times that,
  *   then seven times, each line counted by the rows it takes at the box's width (columnsOf), up to the share of a
  *   line that takes many (sharersOf); all of them once REST would be left at most. Every line then shows all its
@@ -103,8 +106,8 @@
 
   /* The rows a folded command of one line shows: ROWS, or all of them once Show more was pressed (`presses` over 0). */
   const shownRows = (presses) => (Number(presses) > 0 ? ALL : ROWS);
-  /* The rows a command of one line shows over its permission request's card folded to its title: one, as the panel's
-     Bash row shows it then. */
+  /* The rows a folded command of one line, or each line of a folded command of several, shows over its permission
+     request's card folded to its title: one, as the panel's Bash row shows it then. */
   const LIFTED_ROWS = 1;
 
   /* Whether the row of `entry` waits on its permission request with the card folded to its title, as the page leaves
@@ -328,14 +331,14 @@
     return Math.round((pre.scrollHeight - pad) / line);
   }
 
-  /* The rows the shown lines of `rows` hide between them, each held to its rows at `line` pixels a row; Infinity once
-     a line runs past the box's side. */
-  function cutRows(rows, line) {
+  /* The rows the shown lines of `rows` hide between them, each held to its rows at `line` pixels a row, or to `least`
+     rows each if given; Infinity once a line runs past the box's side. */
+  function cutRows(rows, line, least = 0) {
     let n = 0;
     for (const row of rows) {
       if (row.hidden) continue;
       if (row.scrollWidth > row.clientWidth + 1) return Infinity;
-      const most = row.dataset.starts !== undefined ? START_ROWS : LINE_ROWS;
+      const most = least || (row.dataset.starts !== undefined ? START_ROWS : LINE_ROWS);
       n += Math.max(0, Math.round(row.scrollHeight / line) - most);
     }
     return n;
@@ -499,8 +502,9 @@
     again();
   }
 
-  /* Folds `entry`'s command of several lines, `text`, read as a shell command for its here-documents if `bash`. */
-  function paintLines(entry, text, w, open, bash) {
+  /* Folds `entry`'s command of several lines, `text`, read as a shell command for its here-documents if `bash`; each
+     line held to `least` rows while folded, if given. */
+  function paintLines(entry, text, w, open, bash, least = 0) {
     const box = entry.inBox;
     const pre = entry.inPre;
     const lines = linesOf(text);
@@ -512,7 +516,6 @@
       entry.cmdScript = bash ? script(lines) : null;
     }
     box.classList.add('cmd-folds', 'cmd-lines');
-    pre.style.removeProperty('--rows');
     const rows = rowsIn(entry, pre, lines.length);
     entry.cmdOn = (kind) => {
       if (kind === 'less') entry.cmdUnfolded = null;
@@ -533,6 +536,9 @@
       const unfolded = entry.cmdUnfolded;
       const plan = planOf(lines, entry.cmdScript, unfolded);
       box.classList.toggle('cmd-open', !!unfolded);
+      /* Each line's rows come from the pre's --rows (claude-command-fold.css): `least` while folded. */
+      if (least && !unfolded) pre.style.setProperty('--rows', String(least));
+      else pre.style.removeProperty('--rows');
       /* Only what changed is written, as a command may have thousands of lines and this runs as its box changes size. */
       const cap = unfolded ? String(capRows(unfolded)) : '';
       rows.forEach((row, i) => {
@@ -559,7 +565,7 @@
       let spare = false;
       if (state && state.ifCut && !unfolded && !foot.contains(doc.activeElement)) {
         const line = parseFloat(w.getComputedStyle(pre).lineHeight);
-        const cut = line > 0 ? cutRows(rows, line) : 0;
+        const cut = line > 0 ? cutRows(rows, line, least) : 0;
         spare = cut === 1;
         if (!(cut > 1)) state = null;
       }
@@ -581,10 +587,9 @@
     const pre = entry && entry.inPre;
     if (!box || !pre) return;
     const w = win || pre.ownerDocument.defaultView;
-    const oneLine = !str(text).trimEnd().includes('\n');
-    if (oneLine && lifted(entry)) paintOne(entry, text, w, open, LIFTED_ROWS);
-    else if (takes(text)) paintOne(entry, text, w, open);
-    else if (takesLines(text)) paintLines(entry, text, w, open, bash !== false);
+    const least = lifted(entry) ? LIFTED_ROWS : 0;
+    if (takes(text)) paintOne(entry, text, w, open, least || ROWS);
+    else if (takesLines(text)) paintLines(entry, text, w, open, bash !== false, least);
     else clear(entry);
   }
 
