@@ -13457,6 +13457,17 @@
       if (btw[1] && btw[1].trim()) SQ.ask(btw[1]);
       return;
     }
+    /* /clear with words after it on a Claude Code page is Clear session, the words not sent but the name of the
+       conversation it leaves, as on the Claude Code panel (src/host/claude-clear.js). */
+    const clearWords = AGENT === 'Claude Code' ? /^\/clear\s+(\S[\s\S]*)$/.exec(text.trim()) : null;
+    if (clearWords && pageCommands().some((c) => c.name === 'clear' && c.over === true)) {
+      input.value = '';
+      closeMenu();
+      saveDraft();
+      paintSend();
+      api.postMessage({ type: 'pageCommand', name: 'clear', text: clearWords[1] });
+      return;
+    }
     /* One that stands in for the agent's command of its name, typed bare, runs here as picked from the menu. */
     const bare = P.bareOver(text, pageCommands());
     if (bare) {

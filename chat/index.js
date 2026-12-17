@@ -1089,7 +1089,7 @@ function start(context, log, gate, channel, core) {
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
         if (name === 'mcp') return showMcp(entry.id);
-        if (name === 'clear' && conv.engine === 'claude') return claudeClear.clear(conv, panel);
+        if (name === 'clear' && conv.engine === 'claude') return claudeClear.clear(conv, panel, text);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
         if (clExtras && clExtras.runs(name)) return clExtras.run(name, text);
         /* Codex Settings, at the section the page names (a plugin a message names opens Plugins). */
@@ -1774,7 +1774,16 @@ function start(context, log, gate, channel, core) {
   }
   /* Clear session on a Claude Code page: a new conversation in its place (src/host/claude-clear.js). */
   const claudeClear = require('./src/host/claude-clear').createClaudeClear({ vscode, snapshot: (id) => manager.snapshot(id), asking: (st) => asking(st),
-    goesOn: () => backend.usesHost, create: (o) => newConversationId(o), log });
+    goesOn: () => backend.usesHost, create: (o) => newConversationId(o), log, rename: (id, t) => renameConversation(id, t),
+    /* The line for the new conversation's page, once its page is open (at most CLEAR_NOTE_MS later). */
+    noteOn: async (id, text) => {
+      const chatOf = () => [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === id) || null;
+      const until = Date.now() + CLEAR_NOTE_MS;
+      let chat = chatOf();
+      while (!chat && Date.now() < until) { await new Promise((r) => setTimeout(r, 100)); chat = chatOf(); }
+      if (chat) chat.post({ type: 'note', text });
+    } });
+  const CLEAR_NOTE_MS = 15000;
 
   /* The name of a conversation's agent, for the words the page and the commands show. */
   function engineLabel(id) {

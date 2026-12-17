@@ -11,13 +11,15 @@
  *       claude-word-breaks.js);
  *   Needs input in the empty page's list of recent conversations is a pill: weight 500, its ends round (1em), half its
  *       size wide each side, the reading ink on 17% of itself;
+ *   /clear hello there, in a conversation with a reply, opens a new conversation in its tab, sends none of the words and
+ *       says "The text after /clear wasn’t sent. It’s now the name of the earlier session in Session history.";
  *   the + in the chat sidebar's title bar reads New Session; Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in the
  *       sidebar's message box puts the focus in the file editor.
  * The channel setting, the engine setting and the tabs are put back.
  */
 const fs = require('fs');
 const path = require('path');
-const { kit, litRow, EDITOR } = require('./t1-menu');
+const { kit, litRow, readMenu, sentIn, EDITOR } = require('./t1-menu');
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const VIEW = 'agentTower.chat.sidebarSecondary';
@@ -106,7 +108,26 @@ async function run(t) {
     check(pill.weight === '500' && near(pill.padL, pill.font / 2) && near(pill.padR, pill.font / 2) && near(pill.radius, pill.font) && pill.color === pill.ink
       && /^rgba\(/.test(pill.background) && pill.background !== 'rgba(0, 0, 0, 0)',
     'Needs input in the list of recent conversations is a pill: weight 500, half its size of room at each side, its ends round, in the reading ink on a fill of it', pill);
-    await k.close(a.id);
+
+    // Y5. /clear with words, in a conversation with a reply: a new conversation, the words not sent, the line about them.
+    const NOTE = 'The text after /clear wasn\u2019t sent. It\u2019s now the name of the earlier session in Session history.';
+    check(await k.send(f, log, '[turn:echo] Ready.'), 'a first message goes to the stand-in program', sentIn(log));
+    check(!!await until(async () => { const x = await f.evaluate(readMenu); return x.status === 'idle' && x.log.split('Ready.').length > 2 ? x : null; }, 30000, 500),
+      'and its reply comes', (await f.evaluate(readMenu)).log.slice(0, 300));
+    const known = ((await k.tabs()) || []).map((x) => x.id);
+    await f.fill('#input', '/clear hello there');
+    await f.press('#input', 'Enter');
+    const next = await until(async () => { const x = ((await k.tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
+    const nf = next ? await until(() => k.pageOf(next), 30000) : null;
+    if (next) ids.push(next);
+    const said = nf ? await until(async () => { const x = await nf.evaluate(readMenu); return x.note === NOTE ? x : null; }, 15000) : null;
+    check(!!said, `/clear hello there opens a new conversation in the tab's place whose page says "${NOTE}"`, nf ? await nf.evaluate(readMenu).then((x) => x.note) : next);
+    check(!sentIn(log).some((m) => /hello there/.test(JSON.stringify(m))), 'and the words after /clear are not sent to the program', sentIn(log));
+    if (said) {
+      await shot('claude-y6-misc-03-clear-words', { features: ['claude-y6-misc'], part: EDITOR,
+        expect: `A new, empty Claude Code chat tab with the line "${NOTE}" over its message box, and no message "/clear hello there" in it.`,
+        avoid: 'No earlier "[turn:echo] Ready." message or its reply on this page, and no "/clear hello there" sent as a message.' });
+    }
 
     // Y4. The sidebar's + reads New Session; Ctrl+Esc in its message box goes to the file editor.
     const file = path.join(folder, 'claude-y6-misc.txt');
