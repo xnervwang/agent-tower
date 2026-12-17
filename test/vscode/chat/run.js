@@ -932,8 +932,8 @@ async function main() {
           return p ? { label: p.querySelector('.perm-label').textContent, tool: p.querySelector('.perm-title .tool-name').textContent,
             summary: p.querySelector('.perm-title .perm-summary').textContent, what: what.hidden ? '' : what.textContent } : null;
         });
-        check(!!box && box.label === 'Allow' && box.tool === 'edit_file?' && !box.summary && box.what === 'Edit sum.js',
-          'the request\'s first line is the question and the line below names the call, as in Claude Code', box);
+        check(!!box && box.label === 'Make this edit to' && box.tool === 'sum.js?' && !box.summary && box.what === 'Edit sum.js',
+          'the request asks Make this edit to with the file\'s name and the line below names the call, as the Claude Code panel\'s new look asks', box);
         const floating = await chat.evaluate(() => {
           const at = (e) => e.getBoundingClientRect();
           const log = document.getElementById('log'), bar = at(document.getElementById('bottom')), form = at(document.getElementById('composer'));
@@ -953,8 +953,8 @@ async function main() {
           return { waiting: r.classList.contains('waiting'), state: r.querySelector('.tool-state').textContent, dot: dot.backgroundColor, animation: dot.animationName,
             replyDot: getComputedStyle(reply, '::before').backgroundColor };
         });
-        check(!!waitRow && waitRow.waiting && waitRow.state === '' && waitRow.animation === 'none' && waitRow.dot === waitRow.replyDot,
-          "while the request is open, the call that asks has a still grey dot like a reply row's and no status after its summary, as in Claude Code", waitRow);
+        check(!!waitRow && waitRow.waiting && waitRow.state === '' && waitRow.animation === 'none' && waitRow.dot !== waitRow.replyDot,
+          "while the request is open, the call that asks has a still dot in the page's mark, not a reply row's grey, and no status after its summary, as the Claude Code panel's new look draws a waiting call", waitRow);
         const spacing = await chat.evaluate(() => {
           const at = (e) => e.getBoundingClientRect();
           const dot = (e) => at(e).top + (parseFloat(getComputedStyle(e, '::before').top) || 0) + 3.5;
