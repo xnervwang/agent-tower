@@ -21,10 +21,9 @@
  * - The card's other words (an address, a query, a host, its detail) are at most 40% of the view and 1.85 lines more,
  *   and once they are over that, held to the 40% (`data-full`) and scrolling.
  * - A card that shows its input's fields in a box (claude-input-box.js) instead of a change holds that box the same
- *   way. A one-line field is one line of the box and a multi-line field gives each of its lines. The row comes under
- *   the box once a line reaches below it, and when the last field is a multi-line string, the row shows "End of text"
- *   at its right with the end of that string under the button, as a command's row shows its end (claude-command-cap.js
- *   endLines).
+ *   way. The row comes under the box once a line reaches below it, and when the last field is a multi-line string, the
+ *   row shows "End of text" at its right with the end of that string under the button, as a command's row shows its end
+ *   (claude-command-cap.js endLines).
  *
  * The long lines of a file's change on Claude Code's card (lines; media/chat.js calls it for each file card it fills,
  * after the change is drawn): a removed line of more than CUT_OVER characters that has a line across from it is cut to
@@ -209,7 +208,7 @@
     if (s.inputs) drawEnd(s);
   }
   /* A box of fields whose last field is a multi-line value: "End of text" at the row's right and under it the end of
-     that value, cut as a command's end is (claude-command-cap.js endLines), in that row's look (claude-command-cap.css
+     that value, cut and drawn like a command's end (claude-command-cap.js endLines, claude-command-cap.css
      .cmd-end). */
   function drawEnd(s) {
     const text = typeof s.endText === 'string' ? s.endText : null;
@@ -416,9 +415,8 @@
     else ends.delete(card);
   }
   /*
-   * Holds request card `card` in document `doc` while it waits for its answer: its view, and the change in its box when
-   * it shows one, else the box of its fields (claude-input-box.js) with the same row under it once its lines are over,
-   * the end of its last value (endOf) after "End of text". An answered card lets go of both.
+   * Holds request card `card` in document `doc` while it waits for its answer: its view, and the box of its change or
+   * of its fields (claude-input-box.js) with the row under it. An answered card lets go of both.
    */
   function paint(card, doc) {
     if (!card || !doc) return;

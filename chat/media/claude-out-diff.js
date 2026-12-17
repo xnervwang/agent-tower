@@ -36,8 +36,7 @@
   const WORDS = /--(?:word-diff|color-words)/;
   /* A diff's head folds once the diff has at least FOLD_PAST lines and its first change is at least FIRST_CHANGE lines
      in; up to SPARE lines past what a fold shows are shown as they are, and SHOWN lines of the hunk show after its
-     first change.
-     */
+     first change. */
   const FOLD_PAST = 8;
   const FIRST_CHANGE = 5;
   const SPARE = 3;

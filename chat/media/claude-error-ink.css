@@ -3,8 +3,8 @@
    All rights reserved. */
 
 /* The Claude Code panel's error ink on a Claude Code or OpenCode page, worked out from the theme's error colour by the
-   panel's own formulas, and the severity of an error in a getDiagnostics call's box drawn in it. A Codex page keeps the
-   theme's error colour (chat.css) but in a shell call's row, whose exit code and failed box take the panel's
+   panel's own formulas, and the severity of an error in a getDiagnostics call's box is drawn in that ink. A Codex page
+   keeps the theme's error colour (chat.css) but in a shell call's row, whose exit code and failed box take the panel's
    (claude-call-marks.css), and on a request card, where it gives the change box its red when the page is drawn on the
    editor's background (claude-look.css --cc-diff-del). */
 

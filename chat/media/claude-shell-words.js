@@ -15,7 +15,8 @@
  *   characters and are LONG characters at most (programs()).
  * - A word with a hyphen in it is kept on one row (`cmd-word`), at most HYPHEN_SIDE characters on either side of its
  *   hyphen, so that a longer one wraps in pieces of that size; in a line with a long run of characters that are not
- *   blanks a row may break after a slash of a path (a <wbr>); both in the line's first LONG characters (breaks()).
+ *   blanks a row may break after a slash of a path (a <wbr>); both apply only within the line's first LONG characters
+ *   (breaks()).
  *
  * programs() reads the command as a shell would far enough to know which word of a part names its program: the words
  * after the assignments before it, after a keyword such as "if", "do" or "!", after a program that runs another one
@@ -196,7 +197,7 @@
 
   /* A hyphenated word, at most HYPHEN_SIDE characters on either side of the hyphen that are not blanks or slashes: the
      panel keeps it on one row (`cmd-word`, claude-call-marks.css), so that a command wraps between words and not at a
-     hyphen, and a longer one in pieces of that size. */
+     hyphen. */
   const HYPHEN_SIDE = 12;
   const HYPHENED = new RegExp(`([^\\s\\\\/]{0,${HYPHEN_SIDE}}-[^\\s\\\\/]{0,${HYPHEN_SIDE}})`, 'u');
   /* A slash after three characters that are not blanks, or at the start, and before three that are neither blanks nor

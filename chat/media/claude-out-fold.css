@@ -85,7 +85,7 @@ body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list {
 body:not([data-agent="Codex"]) .tool-out .out-foot > .out-more:not([hidden]) + button.out-less-list {
   margin-left: -6px;
 }
-/* Under a shell call's box the foot's buttons are 10px apart (below), so Show less after the count starts 8px back. */
+/* With the foot's buttons 10px apart under a shell call's box (below), Show less after the count starts 8px back. */
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow) > .out-more:not([hidden]) + button.out-less-list {
   margin-left: -8px;
 }

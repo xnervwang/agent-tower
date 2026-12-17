@@ -54,8 +54,7 @@
     summary.toggleAttribute('data-together', n > 0 && n <= TOGETHER);
   }
 
-  /* Sets data-beside on `lead` (the run of the row's words) to `text`, the words at the right of its first line;
-     removes it when there are none. */
+  /* Sets data-beside on `lead` (the run of the row's words) to `text`; removes it when there are none. */
   function beside(lead, text) {
     if (!lead) return;
     const words = typeof text === 'string' ? text : '';
@@ -88,8 +87,8 @@
   const wideName = (n) => n.length <= WIDE && /^[ -~]*$/.test(n);
 
   /* The widths of the columns of `names`, as CSS lengths: { names } for those of up to IN_COLUMN characters, { all }
-     for every one that may stand in the wider column (wideName), each the widest name's width as `measure` gives it
-     in em (a number), or its length in ch where there is no `measure`. */
+     for every one that may stand in the wider column (wideName), each the width of the widest name, in em as `measure`
+     gives it (a number), or in ch where there is no `measure`. */
   function columns(names, measure) {
     const widest = (list) => {
       if (!list.length) return measure ? '0.00em' : '0ch';
@@ -100,15 +99,16 @@
   }
 
   /* Writes `raw`'s fields (plainFields) in `pre` as the panel lists them under Request: a field to a line, span.field,
-     its name in span.field-name, then its value, the names in a column (columns(), in --names and --all-names); a field
-     whose name is longer than IN_COLUMN characters or not plain ASCII marked data-past, and data-wide while it may
-     stand in the wider column. Up to LISTED fields show whole; an input of more shows its first SHOWN and folds the
-     rest, the LISTED-th followed by an ellipsis, under a count of them ("56 more fields") that unfolds them and then
-     reads Show less; the count and Open in editor (`open`) sit in a div.out-foot after `pre`. Each of its values is
-     then on one row (data-one) until they unfold, its new lines and other characters that do not show written as their
-     pictures (`opts.visible`), a new line's picture with a space at each side, as the panel writes them. `opts.measure`
-     gives a name's width in em. Marks `pre` data-fields; leaves `pre` as it is, unmarked, for an input that is not an
-     object, and as it is when it holds these fields already. Gives back whether it holds fields. */
+     its name in span.field-name, then its value, the names in a column whose widths columns() sets in --names and
+     --all-names; a field whose name is longer than IN_COLUMN characters or not plain ASCII marked data-past, and
+     data-wide while it may stand in the wider column. An input with up to LISTED fields shows them all; one with more
+     shows its first SHOWN and folds the rest, the LISTED-th followed by an ellipsis, under a count of them ("56 more
+     fields") that unfolds them and then reads Show less; the count and Open in editor (`open`) sit in a div.out-foot
+     after `pre`. Each of its values is then on one row (data-one) until they unfold, its new lines and other characters
+     that do not show written as their pictures (`opts.visible`), a new line's picture with a space at each side, as the
+     panel writes them. `opts.measure` gives a name's width in em. Marks `pre` data-fields; leaves `pre` as it is,
+     unmarked, for an input that is not an object, and as it is when it holds these fields already. Returns true when
+     `pre` holds the fields. */
   function fields(pre, raw, doc, opts = {}) {
     const all = plainFields(raw);
     const key = all ? JSON.stringify(all) : '';

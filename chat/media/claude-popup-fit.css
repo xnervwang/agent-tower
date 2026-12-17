@@ -20,11 +20,11 @@
      words left for a screen reader.
    - the MCP servers dialog's link in the panel's link colour, at a lightness of at least .76 in a dark theme and at
      most .52 in a light one, and in a high contrast theme underlined at 75% of its colour, 2px under the words;
-   - that dialog with no server laid out as the panel lays out its empty state: "No MCP servers configured" 24px over
-     and under its line, then 12px down a hairline across the dialog and the link 12px under it, padded 4px at each side
-     and 4.5px above and below, rounded 4px, the padding taking no room in the layout; the dialog's content 4px deeper
-     into the room under it, so that the link's 4.5px under its words stays inside the content and the content does not
-     scroll and keep a scroll bar's width at its right.
+   - that dialog with no server, laid out like the panel's empty state: "No MCP servers configured" 24px over and under
+     its line, then 12px down a hairline across the dialog and the link 12px under it, padded 4px at each side and 4.5px
+     above and below, rounded 4px, the padding taking no room in the layout; the dialog's content 4px deeper into the
+     room under it, so that the link's 4.5px under its words stays inside the content and the content does not scroll
+     and keep a scroll bar's width at its right.
    After chat.css, claude-extras.css, claude-look.css and claude-file-rows.css, whose rules for these it replaces. A
    Codex page keeps its own. */
 

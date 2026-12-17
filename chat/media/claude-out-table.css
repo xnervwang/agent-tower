@@ -8,8 +8,8 @@
    whose rules for the box's lines it adds to. A Codex page keeps its own boxes.
 
    A box narrower than all the columns leaves out the time column, and the length and the name then follow the mode; a
-   box narrower than the length and name columns also leaves out the length: the column is drawn before the line's
-   start, out of sight, its room taken back. The spaces after a name take no room. A line naming the folder wraps
+   box narrower than the length and name columns also leaves out the length: the column is moved out of sight before the
+   line's start and takes no space. The spaces after a name take no space either. A line naming the folder wraps
    anywhere, preferring a break between parts of its path, and its rows after the first are indented six characters; two
    blank lines in a row are half a row each. */
 body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-table .out-line > :is(.out-written, .out-length) {

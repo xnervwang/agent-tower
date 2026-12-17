@@ -24,9 +24,9 @@
   const HOLD = 'Auto';
   const VAR = '--cl-plan-room';
 
-  /* The room in ems: the wider of `hold` and `own` as `width(words)` measures them, over the font size `px`, rounded up
-     at the sixth place so that it never comes out narrower than the words; null where there is no font size or both
-     widths are 0. */
+  /* The room in ems: the wider of `hold` and `own` measured by `width(words)`, divided by the font size `px` and
+     rounded up at the sixth place so that it never comes out narrower than the words; null where there is no font size
+     or both widths are 0. */
   function room(width, px, own, hold = HOLD) {
     if (!(px > 0)) return null;
     const w = Math.max(width(hold) || 0, width(own || '') || 0);

@@ -31,8 +31,8 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono[role=
   border-bottom-color: color-mix(in srgb, var(--at-accent) 99%, transparent);
   border-left-color: color-mix(in srgb, var(--at-accent) 99%, transparent);
 }
-/* The ring's inner line, but on a row over the box's end or with under half a line of the box over it, which keep
-   their own shadow (claude-command-cap.css). */
+/* The ring's inner line, except on a row that covers the box's end or has less than half a line of the box above it;
+   those rows keep their own shadow (claude-command-cap.css). */
 body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-what.mono[role="textbox"]:focus + .cmd-row:not([data-covers]):not([data-sliver]) {
   box-shadow: inset 1px -1px var(--at-accent), inset -1px -1px var(--at-accent);
 }

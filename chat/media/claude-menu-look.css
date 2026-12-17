@@ -101,8 +101,8 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-sw
 body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel.menu-switch:has(> .menu-desc) {
   column-gap: 10px;
 }
-/* The lit row's words a little stronger than the others', as the panel draws its lit command's (and as the model menu
-   draws a lit model's line, claude-look.css). */
+/* The highlighted row's words a little stronger than the others', as on the panel (and as the model menu draws a lit
+   model's line, claude-look.css). */
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"] .menu-item.active :is(.menu-desc, .menu-trail, .menu-effort-now) {
   color: color-mix(in oklab, var(--cc-quiet) 80%, var(--cc-menu-strong));
 }

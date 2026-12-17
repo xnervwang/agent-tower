@@ -32,8 +32,8 @@ body:not([data-agent="Codex"]) :is(.msg.reply, .notice.said-note) > .reply-acts 
 body:not([data-agent="Codex"]) :is(.msg.reply, .notice.said-note) > .reply-acts > .reply-act > .codicon {
   font-size: 16px;
 }
-/* The panel's copy icon, the one its code blocks have (chat.js copySquares): two squares with round corners in lines
-   1.25 wide, the front one over the top left of the one behind. */
+/* The panel's copy icon, as on its code blocks (chat.js copySquares): two squares with round corners in lines 1.25
+   wide, the front one over the top left of the one behind. */
 body:not([data-agent="Codex"]) :is(.msg.reply, .notice.said-note) > .reply-acts > .reply-copy > .codicon-copy::before {
   content: "";
   display: block;
@@ -46,12 +46,12 @@ body:not([data-agent="Codex"]) :is(.msg.reply, .notice.said-note) > .reply-acts 
 
 /* A reply's time line starts its first line at every width, the reply's words going on after it, as Claude Code Plus
    puts its stamp at the start of the reply's first block; it wraps there when the column is too narrow, its lines as
-   far apart as its type's (1.5 of it, claude-time-line.css). The box holding it has the words' type and their line (1.5
-   of their type), so that its line is laid out as the first line of the block it would start: the stamp's last line
-   sits on that line's baseline, and the line is as tall as the stamp and the words' type need, which is the words' own
-   line height when the stamp does not wrap. The words continue 0.7 of the stamp's type size after it, the room the
-   stamp keeps after itself (claude-time-line.css), as there. Below chat.css's narrow log, which put it on a line of its
-   own, and the line its figures had there. */
+   far apart as its type's (1.5 of it, claude-time-line.css). The box holding it has the words' type and line height
+   (1.5), so that it is laid out like the first line of the block it would start: the stamp's last line sits on that
+   line's baseline, and the line is as tall as the stamp and the words' type need, which is the words' own line height
+   when the stamp does not wrap. The words continue 0.7 of the stamp's type size after it, the room the stamp keeps
+   after itself (claude-time-line.css). Below chat.css's narrow log, which put it on a line of its own, and the line its
+   figures had there. */
 body[data-agent="Claude Code"] .msg.reply.tl > .meta:not(.with-figures),
 body[data-agent="Claude Code"] .msg.reply.tl > .meta.with-figures {
   float: left;

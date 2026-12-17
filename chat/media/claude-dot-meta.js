@@ -20,7 +20,8 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.ClaudeDotMeta = factory();
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* The rows whose dot chat.css places by their name, and the name of the value it adds to the fallback. */
+  /* The rows whose dot chat.css places by the row's name, and the custom property whose value it adds to the
+     fallback. */
   const ROWS = '.tool.tl:not(.subagent), .question.settled.tl';
   const VAR = '--cc-meta-h';
   /* Rows added inside a reply's words or code are not looked for. */

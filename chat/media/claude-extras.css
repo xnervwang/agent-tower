@@ -33,10 +33,10 @@
 }
 
 /* The prompt cache's clock, with its words on hover: while the cache is warm in the buttons' colour with the minutes
-   left after it, once it has gone cold alone, in the error colour on a Codex page and the quiet ink on another. Sized
-   as the Claude Code panel's new look sizes its clock: the icon alone in a box 20px wide, so that in a narrow message
-   box it has room after the context ring; with the minutes as wide as they need, 2px before the icon and 4px after
-   them. */
+   left after it, once cold, alone (without the minutes), in the error colour on a Codex page and the quiet ink on
+   another. Sized as the Claude Code panel's new look sizes its clock: the icon alone in a box 20px wide, so that in a
+   narrow message box it has room after the context ring; with the minutes as wide as they need, 2px before the icon and
+   4px after them. */
 .cl-cache {
   position: relative;
   flex: none;
@@ -53,7 +53,7 @@
   color: var(--vscode-errorForeground);
 }
 /* On a Claude Code or OpenCode page the warm clock is a round face with one hand, 8.7px across in its 20px box; after a
-   compaction the cold clock keeps the buttons' colour rather than the error colour, as the panel's clock does then. */
+   compaction the cold clock keeps the buttons' colour rather than the error colour, like the panel's clock. */
 body:not([data-agent="Codex"]) .cl-cache.cold.compacted {
   color: inherit;
 }
@@ -241,8 +241,8 @@ body:not([data-agent="Codex"]) .cl-cache.cold > .codicon-watch::before {
 .cl-mcp-capped {
   overflow-wrap: anywhere;
 }
-/* Their answers side by side in a row, as on the Claude Code panel's new look: each as wide as its words, on the
-   control fill inside the strong hairline, the first in the main button's colours. */
+/* Their answers side by side, as on the Claude Code panel's new look: each as wide as its words, on the control fill
+   inside the strong hairline, the first in the main button's colours. */
 body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions {
   flex-direction: row;
   flex-wrap: wrap;
@@ -281,8 +281,8 @@ body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-act
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:hover:enabled {
   border-color: var(--vscode-focusBorder);
 }
-/* In a light theme the others are on the card's raised ground, the fill laid over it under the pointer, as the panel's
-   answers are on a card that warns. */
+/* In a light theme the others sit on the card's raised ground, with the hover fill over it under the pointer, as the
+   panel's answers do on a card that warns. */
 body.vscode-light:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child) {
   background: var(--at-raised);
 }
@@ -1933,7 +1933,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-foo
 }
 /* The Add MCP server form and a server's page, as on the panel's new look: the back button 28px square with corners of
    6px, as the dialog's close button; the fields' names a step under the chat's size at 500 in the primary ink, and a
-   field's description a step under the chat's size too. */
+   field's description at the same size. */
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head .cl-step-back {
   width: 28px;
   height: 28px;
@@ -2044,9 +2044,8 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot {
 }
 /* A server's page: its name 2px over the chat's size; Scope's value right after its name with the words about it a step
    smaller beside it, or under it where there is no room; Reconnect and Disable at the left and Remove at the right end,
-   all three the same quiet buttons, none filled under the pointer; its error under them in a box of the error's mark
-   with the crossed circle; Tools (N) in the quiet ink with a "⌄", the tools' names in the reading ink on lines 1.6
-   high. */
+   all three the same quiet buttons, none filled under the pointer; its error under them in an error box with the
+   crossed circle; Tools (N) in the quiet ink with a "⌄", the tools' names in the reading ink on lines 1.6 high. */
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-step-title {
   font-size: calc(var(--vscode-chat-font-size, 13px) + 2px);
 }
@@ -2149,8 +2148,8 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot {
   display: block;
   margin-top: 12px;
 }
-/* 4px under what the dialog holds, inside where it scrolls and taken back outside it, as the panel's has: room for the
-   link's padding under its line, so that a dialog whose page fits does not scroll by it. */
+/* 4px of room under the dialog's content, inside its scrolling area and taken back outside it, as on the panel: room
+   for the link's padding under its line, so that a dialog whose page fits does not scroll by those pixels. */
 body:not([data-agent="Codex"]) .cl-mcp-box > .cl-dialog-content {
   padding-bottom: 4px;
   margin-bottom: -4px;
@@ -2201,7 +2200,7 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet)::befo
    either side on lines 1.4 high in the strong ink, the settings' input edge, filled with the dialog's well in a dark
    theme (the panel's scrim at .19); what is typed in the editor's font; the two multi-line lists three lines high, 6px
    over and under; the two choices the panel's own, a corner drawn 10px in from the right, the description of the picked
-   one 1px further down; the button 16px under the fields, where it is, on lines 1.4 high. */
+   one 1px further down; the button 16px under the fields, on lines 1.4 high. */
 body:not([data-agent="Codex"]) .cl-mcp-box {
   --cl-field-fill: transparent;
   --cl-example: 100%;
@@ -2414,9 +2413,9 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-actions > .cl-action {
 }
 
 /* Customize's five dialogs (Hooks, Permission rules, Memory, Plugins, Sandbox) as the panel's new look draws them.
-   Shared: what is said about a thing and where it comes from a step under the chat's size; the title bar's buttons
-   (Add hook, Add rule) and the Plugins tabs at 500, the buttons in the primary ink; what is in the dialog scrolls with
-   the 8px bar of Status and Sandbox. */
+   Shared: descriptions and sources a step under the chat's size; the title bar's buttons (Add hook, Add rule) and the
+   Plugins tabs at 500, the buttons in the primary ink; what is in the dialog scrolls with the 8px bar of Status and
+   Sandbox. */
 body:not([data-agent="Codex"]) .cl-cover > :is(.cl-hooks-box, .cl-settings-box, .cl-plugins-box, .cl-sandbox-box) :is(.cl-help, .cl-option-desc, .cl-hook-event-summary, .cl-hook-badge, .cl-hook-disabled, .cl-memory-desc, .cl-rule-desc, .cl-plugin-from) {
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
 }
@@ -2457,12 +2456,10 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty > p:f
   color: var(--cc-primary);
   font-weight: 500;
 }
-/* Memory: a row's name in the reading ink at 500. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-label {
   color: var(--at-ink-read);
   font-weight: 500;
 }
-/* Plugins: a plugin's name at 400 in the strong ink, what it does on lines 1.4 high. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-name {
   color: var(--at-ink-strong);
   font-weight: 400;
@@ -2566,11 +2563,8 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-help.cl-memory-e
   font-size: var(--vscode-chat-font-size, 13px);
   line-height: 1.5;
 }
-/* Plugins: the tabs 16px apart on lines of the font's own height, 4px over and 8px under their words, their line over
-   the bar's; a tab's count at 400 a step smaller, 2px over and under and half its size either side; the search 26px
-   high on lines 1.4 high, filled with the dialog's well in a dark theme, 12px under the tabs and over the list; no line
-   under Installed; Install 24px high, 8px either side of its words a step under the chat's size; where a plugin comes
-   from at the smaller size on lines 1.5 high, 4px under what it does. */
+/* Plugins: the tabs' line over the bar's; the search filled with the dialog's well in a dark theme; no line under
+   Installed; where a plugin comes from at the smaller size, under its description. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-tabs {
   gap: 16px;
   margin-bottom: 12px;

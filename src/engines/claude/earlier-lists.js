@@ -57,8 +57,8 @@ const OFFICIAL = 'anthropic.claude-code';
 const ARCHIVED_KEY = 'hiddenSessionIds';
 const GROUPS_KEY = 'sessionGroups:';
 const UNREAD_KEY = 'sessionUnread:';
-/* The session key's mark of a conversation that runs in the cloud, how many keys Claude Code keeps and reads, and the
-   longest key it reads, in UTF-16 units. */
+/* The mark in a session key that says its conversation runs in the cloud, how many keys Claude Code keeps and reads,
+   and the longest key it reads, in UTF-16 units. */
 const REMOTE = 'remote:';
 const UNREAD_MAX = 500;
 const KEY_MAX = 200;

@@ -2,20 +2,20 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A unified diff a listing command printed, in its box on a Claude Code or OpenCode page, as the Claude Code panel's
+/* A unified diff printed by a listing command, in its box on a Claude Code or OpenCode page, as the Claude Code panel's
    new look draws it (claude-out-diff.js), after chat.css and claude-out-lines.css, whose rules for the box's lines it
    adds to. A Codex page keeps its own boxes.
 
    The lines naming the file and the hunk in the quiet ink. A line of a hunk reaches the box's edges, its sign set apart
-   by two characters, its words wrapping under where they start: while the box is folded a line it keeps is on one row,
-   cut short with "…" (claude-out-lines.css), and a line added or removed wraps anywhere onto two rows at most, as all
-   its lines wrap once it shows them all (out-wraps). An added line is on the page's fill for added lines with its sign
-   in their green (--cc-added-text), and a removed line on the fill for removed lines with its sign in their red
-   (--cc-removed-text); the characters it changed are in the strong ink on the rounded fill of a word added or removed
-   (claude-card-diff.css). The words of a hunk's lines are no lighter than a mid grey in a light theme, and those of an
-   added or removed line no darker than a light grey in a dark theme, their colour toned down, as the panel keeps them
-   readable on its fills. In a high contrast theme the line gets a bar of that colour at its left and its words take the
-   colour too, with the changed characters underlined, as on the panel. */
+   by two characters, its words wrapping under where they start: while the box is folded, each line still shown is on
+   one row, cut short with "…" (claude-out-lines.css), and a line added or removed wraps anywhere onto two rows at most,
+   as all its lines wrap once it shows them all (out-wraps). An added line is on the page's fill for added lines with
+   its sign in their green (--cc-added-text), and a removed line on the fill for removed lines with its sign in their
+   red (--cc-removed-text); the characters it changed are in the strong ink on the rounded fill of a word added or
+   removed (claude-card-diff.css). The words of a hunk's lines are no lighter than a mid grey in a light theme, and
+   those of an added or removed line no darker than a light grey in a dark theme, their colour toned down, as the panel
+   keeps them readable on its fills. In a high contrast theme the line gets a bar of that colour at its left and its
+   words take the colour too, with the changed characters underlined, as on the panel. */
 /* The box's text set out to the edges of a command's box (claude-row-look.css pads it 6px) and in again by as much,
    so that its words stay where they were and a line reaching the edges leaves nothing to scroll sideways. */
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body > .tool-out.out-lined pre.out-diff {

@@ -2,11 +2,12 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* What a long line of a request card's change has cut off its start and its end (claude-line-cut.js dress, for a box
-   the page does not fold), as the Claude Code panel's card writes it: in the page's font (the chat's on a Claude Code
-   or OpenCode page, chat.css --at-page-font) at the meta size and the quiet ink, never broken, the end's words on a row
-   of their own when they do not fit after the line, on every page's card (a Codex page's call rows do not cut their
-   lines). They follow claude-line-cut.css, which draws the same words in a call's row. */
+/* The words that say how much a long line of a request card's change has cut from its start and its end
+   (claude-line-cut.js dress, for a box the page does not fold), as the Claude Code panel's card writes it: in the
+   page's font (the chat's on a Claude Code or OpenCode page, chat.css --at-page-font) at the meta size and the quiet
+   ink, never broken, the end's words on a row of their own when they do not fit after the line, on every page's card (a
+   Codex page's call rows do not cut their lines). They follow claude-line-cut.css, which draws the same words in a
+   call's row. */
 body[data-agent] .tool-diff.perm-diff .diff-cut {
   color: var(--cc-quiet);
   font-family: var(--at-page-font);

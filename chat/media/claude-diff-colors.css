@@ -7,8 +7,8 @@
    the minus sign at the start of a line added or removed, in a call's row and on a request card, and the +N and the
    minus N at the end of an edit's or a write's row (their size is that of a row's other words, claude-row-look.css);
    the numbers of the lines in the quiet ink, and on a request card those of the lines added and removed in the text
-   colour. The lines' own fills are the page's --at-diff-add-bg and --at-diff-del-bg (chat.css). A Codex page keeps
-   its own, but on a request card, whose marks and numbers are drawn so by items of its own of the same weight. */
+   colour. The lines' own fills are the page's --at-diff-add-bg and --at-diff-del-bg (chat.css). A Codex page keeps its
+   own colours except on a request card, where its own items draw the marks and numbers this way at the same weight. */
 body[data-agent="Codex"] .perm-diff:not(.not-applied) .d-add .diff-sign,
 body:not([data-agent="Codex"]) .tool-diff:not(.not-applied) .d-add .diff-sign,
 body:not([data-agent="Codex"]) .tool-state > .n-add {

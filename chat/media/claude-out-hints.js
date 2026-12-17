@@ -7,7 +7,7 @@
  * Two kinds of git message that a command's output on a Claude Code or OpenCode page hides, as the Claude Code panel's
  * new look does (media/chat.js showOutput; claude-out-hints.css):
  *
- *   warnings()      the warnings about line endings a git command that touches files prints first, one for each
+ *   warnings()      the line-ending warnings that a git command touching files prints first, one for each
  *                   file, more than SPARE of them: they fold into one line over the rest of the output, "5 line ending
  *                   warnings", with Open in editor at its right, the count showing them and then reading Show less
  *                   (paintWarnings). The rest of the output folds as it would on its own.
@@ -33,8 +33,8 @@
   const STATUS_MOST = SPARE + 8;
   const STATUS_SHOWN = 8;
 
-  /* A git command, optionally after one cd or Set-Location, that touches files and so may warn of their line endings.
-     */
+  /* A git command, optionally after one cd or Set-Location, that touches files and so may warn of their line
+     endings. */
   const TOUCHES = /^\s*(?:(?:cd|Set-Location) [^;&|\n]+(?:&&|;|\n)\s*)?git (?:--no-pager |-[Cc] \S+ )*(?:add|checkout|commit|diff|reset|restore|stash|status|switch)(?![\w-])/;
   /* A warning about a file's line endings, in git's newer and older words, and the line that may follow one. */
   const TURN = '(?:LF will be replaced by CRLF|CRLF will be replaced by LF)';
@@ -63,9 +63,8 @@
   const ADVICE = /^(?: {2}\(use "git (?:add|checkout|pull|push|reset|restore|rm)\b[^"]*" (?:to|if) [^"]+\))?$/;
   const LAST = /^no(?: changes|thing) added to commit .*\(use "git add"/;
 
-  /* The indexes of the lines of advice among `lines`, what `command` printed: those after the first, until a line that
-     is neither git status's own nor advice, and the last advice; none for any other command, or a status in the
-     middle of something. */
+  /* The indexes of the lines of advice among `lines`: those after the first, until a line that is neither git status's
+     own nor advice, and the last advice; none for any other command, or a status in the middle of something. */
   function hints(command, lines) {
     const out = new Set();
     if (!STATUS.test(String(command || '')) || lines.some((l) => BUSY.test(l))) return out;
@@ -78,12 +77,12 @@
     return out;
   }
 
-  /* The fold of `text`, the output of `command`, with its lines of advice left out: `base` as the page folds a listing
-     (ClaudeOutLines.foldOf: { head, hidden, rest, total }), or null for an output that does not fold; base as it is for
-     an output with no advice or a fold over the middle. Once the advice is left out the lines shown are those up to the
-     last of STATUS_SHOWN lines of git's own when more than STATUS_MOST of them are left, all of them otherwise, and
-     `hints` the indexes of the lines of advice among them, which the box holds but does not show; `hidden` counts them
-     with those left out under the count. An output left with SPARE lines or fewer out of sight shows whole (null). */
+  /* The fold of `text` with its lines of advice left out: `base` as the page folds a listing (ClaudeOutLines.foldOf: {
+     head, hidden, rest, total }), or null for an output that does not fold; base as it is for an output with no advice
+     or a fold over the middle. Once the advice is left out the lines shown are those up to the last of STATUS_SHOWN
+     lines of git's own when more than STATUS_MOST of them are left, all of them otherwise, and `hints` the indexes of
+     the lines of advice among them, which the box holds but does not show; `hidden` counts them with those left out
+     under the count. An output left with SPARE lines or fewer out of sight shows whole (null). */
   function fold(command, text, base) {
     if (!base || typeof base.tail === 'string') return base;
     const lines = String(text == null ? '' : text).split('\n');
@@ -97,8 +96,7 @@
     return { head: lines.slice(0, upTo).join('\n'), hidden: lines.length - upTo + inHead.length, rest: lines.slice(upTo).join('\n'), total: lines.length, hints: inHead };
   }
 
-  /* Whether `text`, the output of `command`, is a git status with advice that folds (`base`, the page's own fold of it,
-     is one under the box). */
+  /* Whether `text` is a git status with advice that folds (`base`, the page's own fold of it, is one under the box). */
   function status(command, text, base) {
     return !!base && typeof base.tail !== 'string' && hints(command, String(text == null ? '' : text).split('\n')).size > 0;
   }
@@ -115,9 +113,9 @@
     });
   }
 
-  /* The line of `warned` (warnings(), or null for none) over the output in the box of `entry`, made the first time:
-     div.out-warn, its count, a button that shows the warnings (pre.out-warn-lines under it) and then reads Show less,
-     and Open in editor, which calls `open`. A box with no warnings has neither. */
+  /* The warnings line over the output in `entry`'s box for `warned` (from warnings(), null for none), created on first
+     use: div.out-warn, its count, a button that shows the warnings (pre.out-warn-lines under it) and then reads Show
+     less, and Open in editor, which calls `open`. A box with no warnings has neither. */
   function paintWarnings(entry, warned, open) {
     const pre = entry && entry.outPre;
     if (!pre) return;

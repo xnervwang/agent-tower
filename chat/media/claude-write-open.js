@@ -22,9 +22,9 @@
   const OPENS_TEXT = 'opens-text';
   const ICON_CLASS = 'open-text-icon';
   const SVG = 'http://www.w3.org/2000/svg';
-  /* Open in editor's icon, the panel's own ArrowOutSquare (ThirdPartyNotices.txt), as its new look draws it: on a 16px
-     square, in lines 1.25px wide with round ends and joins, a box with rounded corners that is open at its top right,
-     and an arrow from inside it out past that corner. */
+  /* Open in editor's icon, the panel's own ArrowOutSquare (ThirdPartyNotices.txt), as its new look draws it on a 16px
+     square in 1.25px lines with round ends and joins: a rounded box open at its top right, with an arrow from inside it
+     out past that corner. */
   const ICON_PATHS = Object.freeze([
     'M11.375 10L11.375 10.175C11.375 11.295 11.375 11.855 11.157 12.283C10.965 12.659 10.659 12.965 10.283 13.157C9.855 13.375 9.295 13.375 8.175 13.375L5.825 13.375C4.705 13.375 4.145 13.375 3.717 13.157C3.341 12.965 3.035 12.659 2.843 12.283C2.625 11.855 2.625 11.295 2.625 10.175L2.625 7.825C2.625 6.705 2.625 6.145 2.843 5.717C3.035 5.341 3.341 5.035 3.717 4.843C4.145 4.625 4.705 4.625 5.825 4.625L6 4.625',
     'M7 9L13.375 2.625M13.375 6.625L13.375 2.625L9.375 2.625',

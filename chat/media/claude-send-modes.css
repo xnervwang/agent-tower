@@ -2,13 +2,13 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A Claude Code page's send button in the permission mode in use (chat.js paintModePill names it on the body), as the
-   Claude Code panel's new look colours it. The mode's colour is the text's ink in Accept edits and the theme's accent
-   in Plan; Manual and Auto keep Claude's orange (chat.css). With something to send the button is filled: in Accept
-   edits with that ink, lifted or deepened to stay clear of the page, its arrow in the page's ink; in Plan with the
-   theme's button colour, kept from going too dark or too light. With nothing to send it has the mode's faint tint, 10%
-   of the ink or 18% of the accent, and its arrow is the mode's colour at 40% in Accept edits or 70% in Plan, over the
-   box's raised background. High contrast themes keep their own outline (chat.css). */
+/* The send button on a Claude Code page, coloured for the permission mode in use (chat.js paintModePill names it on the
+   body) as the Claude Code panel's new look colours it. The mode's colour is the text's ink in Accept edits and the
+   theme's accent in Plan; Manual and Auto keep Claude's orange (chat.css). With something to send the button is filled:
+   in Accept edits with that ink, lifted or deepened to stay clear of the page, its arrow in the page's ink; in Plan
+   with the theme's button colour, kept from going too dark or too light. With nothing to send it has the mode's faint
+   tint, 10% of the ink or 18% of the accent, and its arrow is the mode's colour at 40% in Accept edits or 70% in Plan,
+   over the box's raised background. High contrast themes keep their own outline (chat.css). */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast)[data-cl-mode="acceptEdits"] {
   --cl-send-mode: var(--vscode-foreground);
   --cl-send-tint: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);

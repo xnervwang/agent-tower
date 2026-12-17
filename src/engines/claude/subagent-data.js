@@ -94,9 +94,8 @@ function decorate(events, of, at = 0) {
  * The subagents of a running conversation, by the id of the call that started each. see(msg, at) takes in one of the
  * program's messages, sent at `at`, and returns the ids of the calls whose subagent the message changed (its tokens or
  * transcript) or moved to the background; their events show these changes as they happen, while a subagent's model and
- * where its task started go with its next event. fields(id) gives those fields for one subagent. `transcript()` gives
- * the conversation's own transcript, '' while it is not known; the subagent's is looked for again at its next message
- * until it is.
+ * where its task started go with its next event. `transcript()` gives the conversation's own transcript, '' while it is
+ * not known; the subagent's is looked for again at its next message until it is.
  */
 function createSubagentData({ transcript = () => '' } = {}) {
   const subs = new Map();
@@ -142,7 +141,7 @@ function createSubagentData({ transcript = () => '' } = {}) {
         if (s === 'task_started' && msg.task_type === 'local_agent') {
           return change(id, (x) => { named(x, str(msg.task_id)); if (typeof msg.is_backgrounded === 'boolean') x.backgrounded = msg.is_backgrounded || x.backgrounded === true; });
         }
-        /* The program moved a foreground subagent to the background; its events show the change at once. */
+        /* The program moved a foreground subagent to the background. */
         if (s === 'task_updated' && msg.patch && typeof msg.patch === 'object' && msg.patch.is_backgrounded === true) {
           const found = [...subs].find(([, x]) => x.agentId && x.agentId === str(msg.task_id));
           if (!found || found[1].backgrounded === true) return [];

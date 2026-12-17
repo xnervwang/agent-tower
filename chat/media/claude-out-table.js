@@ -10,7 +10,7 @@
  *   rowOf()  a line of the listing parted into its columns: the mode, the time it was last written, the length, the
  *            name and the spaces after it.
  *   table()  the listing's lines, and how wide its columns are: all of them (NAME_AT and the longest name, NAME_MOST
- *            at most), the time's, the length's; null for an output that is no such listing.
+ *            at most), and those of the time and length columns; null for an output that is not such a listing.
  *   paint()  draws the lines the box shows as their columns, which a narrow box leaves out one by one, the time's
  *            first, the names then following the lengths, then the modes; a line naming the folder wraps after a
  *            part of its path, its rows after the first set in under its words; two blank lines in a row are half a
@@ -52,9 +52,8 @@
       ? { mode, written, length, name, rest: line.slice(NAME_AT + name.length) } : undefined;
   }
 
-  /* `lines` as a listing: { rows, all, written, lengths }, a row for each line (rowOf) and the widths of the columns in
-     characters, or null when no row has a time, or when a line that starts like a listed entry does not parse as a row.
-     */
+  /* `lines` as a listing: { rows, all, written, lengths } (rows by rowOf, widths in characters), or null when no row
+     has a time, or when a line that starts like a listed entry does not parse as a row. */
   function table(lines) {
     const rows = lines.map(rowOf);
     const listed = rows.filter(Boolean);

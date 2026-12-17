@@ -14,10 +14,10 @@ body:not([data-agent="Codex"]) .msg [data-command-name] {
   font: 600 calc(var(--vscode-chat-font-size, 13px) * .9) / 1 var(--vscode-editor-font-family, monospace);
 }
 
-/* What runs in the map, marked in the green of the tab marks, and the conversation's own row ringed in it while only
-   work it started runs (claude-map-states.js meDot), 12px across as the 7px dot is drawn at 12/7 of its size, the ring
-   3px wide as the Claude Code panel's new look draws its own row's. The ring is a shadow, not a border: a border's
-   width is cut to whole pixels before the dot is scaled, which would leave it 1px. */
+/* What runs in the map is marked in the tab marks' green, and the conversation's own row ringed in it while only work
+   it started runs (claude-map-states.js meDot), 12px across as the 7px dot is drawn at 12/7 of its size, the ring 3px
+   wide, as on the Claude Code panel's new look. The ring is a shadow, not a border: a border's width is cut to whole
+   pixels before the dot is scaled, which would leave it 1px. */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) .map-dialog,
 body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog,
 body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog {

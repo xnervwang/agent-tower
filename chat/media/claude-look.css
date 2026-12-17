@@ -8,9 +8,9 @@
    sign-in page's ground in a tab. The sheet comes after the page's others, so that these rules win over theirs for the
    same parts. A Codex page keeps its own (codex-*.css), but for a shell call's row and a request card's frame, title,
    fold button, command box, the text under its question, the line naming its file, the box of its change and the fills
-   of the change's lines, drawn as here: the tokens below are given to that row and that card on a Codex page, so that
-   the rest of a Codex page keeps its own. A request card's answers are drawn as here on every page too, Codex's words
-   on them, but for the side by side answers of a Codex card that opens a link (.cx-link, codex-timeline.css). */
+   of the change's lines, drawn as here: the tokens below are given to that row and that card on a Codex page. A request
+   card's answers are drawn as here on every page too, Codex's words on them, but for the side by side answers of a
+   Codex card that opens a link (.cx-link, codex-timeline.css). */
 
 /* ---------- tokens ---------- */
 
@@ -1254,10 +1254,10 @@ body:not([data-agent="Codex"]) .cl-cover .cl-section-title {
 body:not([data-agent="Codex"]) .cl-cover .cl-rows {
   line-height: 1.4;
 }
-/* Account and usage as the panel's new look draws it, in a box 426px wide: its headings Account and Usage for a
-   screen reader alone, the sign-in's value 6.5em from the start of its label (at most 40% of the box) and read from
-   its start, the session's names each on one line and their figures at the box's right edge, a long figure broken
-   into lines, and Usage by model a heading in the ink of Session. */
+/* Account and usage as the panel's new look draws it, in a box 426px wide: its headings Account and Usage for a screen
+   reader alone, the sign-in's value starting 6.5em after its label starts (at most 40% of the box) and read from its
+   start, the session's names each on one line and their figures at the box's right edge, a long figure broken into
+   lines, and Usage by model a heading in the ink of Session. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-usage-box {
   width: min(426px, calc(100vw - 32px));
 }

@@ -199,7 +199,7 @@ body.vscode-high-contrast #composer:has(> .cl-mode-line:focus-within) {
 body.vscode-high-contrast #composer:has(> .cl-mode-line):focus-within:not(:has(> .cl-mode-line:focus-within))::after {
   content: "";
   position: absolute;
-  /* The box draws no edge of its own here (above), so its padding edge is its outer edge. */
+  /* With no edge of the box's own here (above), its padding edge is its outer edge. */
   top: anchor(--cl-mode-line bottom, 0px);
   right: 0;
   bottom: 0;

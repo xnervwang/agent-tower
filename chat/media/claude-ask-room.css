@@ -23,8 +23,8 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[dat
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-view-under~="600"][data-view-under~="360"] {
   --around: 74px;
 }
-/* Under 360 the open card's padding above and below is 8px instead of 10px, with its room inside it, and its hint is
-   6px under the main button, as the panel narrows its card there. */
+/* Under 360 the open card's padding above and below is 8px instead of 10px, and its hint is 6px under the main button,
+   as the panel narrows its card there. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled):not(.q-folded)[data-view-under~="360"] {
   padding-top: 8px;
   padding-bottom: 8px;
@@ -65,16 +65,16 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled) .q-
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-question-text] .q-form {
   max-height: calc(max(4 * var(--q-em), var(--room) - 8.5 * var(--q-em)) - var(--count-row, 0px));
 }
-/* Under a view of 330px the box takes the room less 7.5 of its lines, 2px under the headers and with nothing under it,
-   and fades by 4px. */
+/* Under a view of 330px the box's height is the room less 7.5 of its lines, 2px under the headers and with nothing
+   under it, and fades by 4px. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-view-under~="330"] .q-form {
   --fade: 4px;
   max-height: max(4 * var(--q-em), var(--room) - 7.5 * var(--q-em));
   margin-top: 2px;
   margin-bottom: 0;
 }
-/* A box that still scrolls there takes the hint's place (claude-ask-room.js data-no-hint, while that gives it more room):
-   the hint is left out and the box takes the room less 5.8 of its lines. */
+/* A box that still scrolls there takes the hint's place (claude-ask-room.js data-no-hint, while that gives it more
+   room): the hint is left out and the box's height is the room less 5.8 of its lines. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-no-hint] .prompt-hint {
   display: none;
 }
@@ -85,10 +85,10 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[dat
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-holds-height] .q-form {
   height: var(--room);
 }
-/* A wide card under 330 (data-notes-beside) has each answer's words at the right of its name on the answer's one line,
-   the names in a column at most 30% of the card wide: 2px between answers and 3px over and under each (9.5px less half
-   the text, at least 3px), its lines 5px over the text, the names 8px clear of the words; an answer without words, and
-   the box for one's own answer, take both columns. The answers share the question's columns: the answer's 8px at either
+/* A wide card under 330 (data-notes-beside) puts each answer's description to the right of its name, on one line, the
+   names in a column at most 30% of the card wide: 2px between answers and 3px over and under each (9.5px less half the
+   text, at least 3px), its lines 5px over the text, the names 8px clear of the words; an answer without words, and the
+   box for one's own answer, take both columns. The answers share the question's columns: the answer's 8px at either
    side, its number, its button and the gaps of 6px between them are columns of their own, as a shared column takes no
    part of an answer's padding. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-notes-beside] .q-field {

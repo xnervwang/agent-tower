@@ -6,9 +6,9 @@
    panel's new look draws its own, after chat.css, whose rules for them it replaces. A Codex page keeps chat.css's. */
 
 /* The wordmark as high as the panel's: 1.6 times the chat's text size, at most 11% of the page's width, and 1.9 times
-   it on a page at least 52 times the text size wide and 480px high, where the panel draws its own larger. The
-   wordmark's row keeps the panel's 14px below it, so the content below moves down as the wordmark grows. Over Learn
-   Claude Code it is as high, with the room under it that chat.css gives it there. */
+   it on a page at least 52em of that size wide and 480px high, where the panel draws its own larger. The wordmark's row
+   keeps the panel's 14px below it, so the content below moves down as the wordmark grows. Over Learn Claude Code it is
+   as high, with chat.css's spacing under it. */
 body:not([data-agent="Codex"]) #welcome {
   --wordmark-h: min(var(--vscode-chat-font-size, 13px) * 1.6, 11vw);
 }

@@ -47,11 +47,10 @@ body:not([data-agent="Codex"]) .notice.prompt-blocked {
   padding-top: 5px;
 }
 
-/* The bar of a conversation in another working tree, as the panel's new look draws its banner: a card 16px in from each
-   side, 8px under the header and 4px over the log, 1px edge, 12px corners on the page's own ground, its words at 12/13
-   of the chat's size in a mix of three parts quiet ink to one part strong ink; the tree's name in code type on a faint
-   fill with 4px corners; Open a bordered button at weight 500 with 6px corners, 8px of room at its sides, on the
-   controls' faint fill in the reading ink, 5px in from the card's inner edge. */
+/* The bar of a conversation in another working tree, as the panel's new look draws its banner: a card on the page's own
+   ground, its words at 12/13 of the chat's size in a mix of three parts quiet ink to one part strong ink; the tree's
+   name in code type on a faint fill with 4px corners; Open a bordered button on the controls' faint fill in the reading
+   ink. */
 body:not([data-agent="Codex"]) #worktreeBar {
   box-sizing: border-box;
   min-height: 36px;
@@ -150,9 +149,9 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .declined-lead {
   }
 }
 
-/* Open artifact ↗ of an Artifact call, in the call's body over its output: the call's description and a colon, then the
-   link in code type at 0.85 of the size, in the link colour, underlined only under the pointer; the line at half
-   strength, 4px over and under it. */
+/* Open artifact ↗ in an Artifact call's body, over its output: the call's description and a colon, then the link in
+   code type at 0.85 of the size, in the link colour, underlined only under the pointer; the line at half strength, 4px
+   over and under it. */
 body:not([data-agent="Codex"]) .tool-artifact-line {
   margin: 4px 0;
   opacity: 0.5;

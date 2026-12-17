@@ -2,7 +2,7 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The mode button at the end of the row under the message box of a Claude Code or OpenCode page, and the send and stop
+/* On a Claude Code or OpenCode page, the mode button at the end of the row under the message box, and the send and stop
    buttons after it while permissions are bypassed, as the Claude Code panel's new look draws them. After chat.css,
    claude-composer-footer.css and claude-plan-states.css, whose rules for these parts it replaces; a Codex page keeps
    Codex's (codex-chrome.css). */

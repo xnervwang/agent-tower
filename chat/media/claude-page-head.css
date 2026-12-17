@@ -211,11 +211,10 @@ body.vscode-high-contrast[data-agent] #pageHead.cc-head .head-btn:hover:not(:foc
 
 /* Review changes, the first of the buttons (claude-extras.js), as the Claude Code panel's new look draws its own after
    the title: the session's change counts in the secondary size with tabular figures, 4px apart, +N in the added colour
-   and -M in the removed one, in a box at least 24px high, 5px either side of them, framed 1px in the hairline at rest
-   and 2px clear of the bookmark beyond the buttons' gap. On a page at most 360px wide the panel's Changes mark stands
-   in for the figures with no frame, and on one at most 249px wide the button is out of sight until the keyboard reaches
-   it. Only a Claude Code page has the button; its rules weigh what the header's do, on the body's data-agent as the
-   rest of this sheet. */
+   and -M in the removed one, in a box framed in the hairline at rest and 2px clear of the bookmark beyond the buttons'
+   gap. On a page at most 360px wide the panel's Changes mark stands in for the figures with no frame, and on one at
+   most 249px wide the button is out of sight until the keyboard reaches it. Only a Claude Code page has the button; its
+   rules have the header's specificity, keyed on the body's data-agent like the rest of this sheet. */
 body[data-agent] #pageHead.cc-head .page-acts > .cl-review {
   flex: none;
   display: flex;

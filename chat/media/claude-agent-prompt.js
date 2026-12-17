@@ -7,8 +7,8 @@
  * The row of an Agent call on a Claude Code page, drawn as the Claude Code panel's new look draws it: opened, it shows
  * one box, the prompt the subagent was given after the label Prompt, and not the call's fields or the result the
  * program handed back (its agent id and usage), which shows only when the call failed. A caret after the row's
- * description says the row opens, in place of the arrow at the row's end, while the pointer or the focus is on the row
- * or the row is open.
+ * description, which replaces the arrow at the row's end, says the row opens; it shows while the pointer or the focus
+ * is on the row or the row is open.
  *
  * The page paints a row with it at the end of fill (media/chat.js); claude-sub-rows.css draws it. The tests require
  * this file; the page loads it as window.ClaudeAgentPrompt before chat.js.
@@ -44,10 +44,10 @@
   }
 
   /*
-   * Paints row `entry` (chat.js: el, summary, inBox, inPre, outBox) for `prompt`, promptOf()'s answer, and whether the
-   * call failed (`failed`). With a prompt, its IN box holds the prompt alone, which `write(pre, text)` puts in its
-   * text, and its OUT box shows only for a failed call. Without one, it takes off its class and caret and leaves the
-   * rest of the row alone. Returns true when the row shows the prompt.
+   * Paints row `entry` for `prompt` (promptOf()'s answer) and whether the call failed (`failed`); `entry` holds
+   * chat.js's el, summary, inBox, inPre and outBox. With a prompt, its IN box holds the prompt alone, which
+   * `write(pre, text)` puts in its text, and its OUT box shows only for a failed call. Without one, it takes off its
+   * class and caret and leaves the rest of the row alone. Returns true when the row shows the prompt.
    */
   function paint(entry, prompt, { failed = false, write, doc } = {}) {
     if (!entry || !entry.el) return false;

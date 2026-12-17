@@ -8,9 +8,9 @@
 /* Selected words are on the page's accent, held to a lightness of at most .66, mixed 55% into the page and the result
    at 85% opacity, in the panel's fill ink, its text colour at a lightness of at least .9; in a light theme on the
    accent held to a lightness of at most .48, at 90%, in white; in a high contrast theme in the editor's own selection
-   colours. The rules are the body's, and the words of every part of the page take them from it. A selected image is
-   under 35% of the accent. The message box's words are on 38% of the accent over the raised surface, in the strong ink,
-   and in a light theme, a light high contrast one too, on the accent held to a lightness of at most .48, in white. */
+   colours. The rules are set on the body, and every part of the page inherits them. A selected image is under 35% of
+   the accent. The message box's words are on 38% of the accent over the raised surface, in the strong ink, and in a
+   light theme, a light high contrast one too, on the accent held to a lightness of at most .48, in white. */
 body:not([data-agent="Codex"]):not(.vscode-high-contrast)::selection {
   background-color: color-mix(in srgb, color-mix(in srgb, oklab(from var(--cc-theme-accent) min(l, .66) a b) 55%, var(--at-bg)) 85%, transparent);
   color: oklab(from var(--cc-primary) max(l, .9) a b / 1);

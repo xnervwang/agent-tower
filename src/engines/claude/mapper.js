@@ -1258,8 +1258,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   const onAssistant = (msg, out, at) => {
     const m = msg.message || {};
     const key = `${msg.parent_tool_use_id || ''}:${m.id || ''}`;
-    /* The output of a command the program ran itself comes as a reply of its own making: a line, not a reply. The words a
-       refused /compact gets are a reply. */
+    /* What a command run by the program itself prints comes as a reply of the program's own making but is drawn as a
+       line, not a reply. The words a refused /compact gets are a reply. */
     const refusal = !!refusedCompaction && !msg.parent_tool_use_id && typeof msg.local_command_source === 'string'
       && localText(msg.local_command_source) === refusedCompaction;
     if (refusal) refusedCompaction = '';
