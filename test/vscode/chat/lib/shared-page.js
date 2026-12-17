@@ -346,9 +346,14 @@ async function run(t) {
   await part('the page menu checks', async () => {
     const { f } = await openNew();
     if (!f) return;
-    await send(f, 'Demo: page-paths');
+    const went = await send(f, 'Demo: page-paths');
     await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.files.action.collapseExplorerFolders").then(() => {}, () => {}); return true;').catch(() => {});
     const link = f.locator('#log .msg.reply a.file-link[data-path$="README.md"]').last();
+    /* The menu checks need the reply and its link; without them they stop here, saying so, rather than at a click that
+       waits for a link that never comes. */
+    const linked = await link.waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false);
+    if (!check(went && linked, 'the message whose reply names files is sent and answered, its reply showing a link to README.md',
+      { went, linked, status: await f.evaluate(() => document.body.dataset.status).catch(() => null), users: await users(f).catch(() => null) })) return;
     await link.scrollIntoViewIfNeeded().catch(() => {});
     await link.click({ button: 'right' });
     const onLink = await menuWith('Reveal in Explorer View');
