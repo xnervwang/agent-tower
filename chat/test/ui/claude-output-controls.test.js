@@ -72,8 +72,8 @@ test('a whole output has Show less as the first thing in its box, once, and the 
   assert.equal(entry.outBox.classList.contains('out-whole'), false);
 });
 
-test('the page shows Show less only on a Claude Code page, for an output folded before, and folds it again on a press', () => {
-  assert.match(PAGE, /window\.ClaudeOutLines\.less\) window\.ClaudeOutLines\.less\(entry, AGENT === 'Claude Code' && !!CF && !tailed && !live && \(\(!!entry\.outAll && !!foldOf\(result\)\) \|\| \(fold && entry\.outPresses > 0 && !fold\.tail\)\)\);/,
+test('the page shows Show less on a Claude Code or OpenCode page, for an output folded before, and folds it again on a press', () => {
+  assert.match(PAGE, /window\.ClaudeOutLines\.less\) window\.ClaudeOutLines\.less\(entry, !!CF && !tailed && !live && \(\(!!entry\.outAll && !!foldOf\(result\)\) \|\| \(fold && entry\.outPresses > 0 && !fold\.tail\)\)\);/,
     'all of a listing shown or some more of it, not an output unfolded from its middle, which has its own');
   const at = PAGE.indexOf("target.closest('button.out-less[data-out-whole]')");
   assert.ok(at > 0 && at < PAGE.indexOf("target.closest('button.out-more')"), 'handled before the count');
