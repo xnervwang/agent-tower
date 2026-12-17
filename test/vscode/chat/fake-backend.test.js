@@ -17,7 +17,7 @@ const zlib = require('zlib');
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-backend-test-'));
 process.env.AGENT_TOWER_CHAT_HOME = HOME;
 process.env.AGENT_TOWER_CHAT_FAKE_DEMO = '1';
-const { createOpenCode, pngColour, received } = require('../../../chat/test/vscode/fake-backend');
+const { createOpenCode, pngColour, received, playedSteps } = require('../../../chat/test/vscode/fake-backend');
 test.after(() => fs.rmSync(HOME, { recursive: true, force: true }));
 
 /* A PNG of one colour whose rows use PNG filter `filter`; Sub and the others leave the first pixel as it is. */
@@ -234,6 +234,30 @@ test('a turn the model begins by itself calls supervise_manage and supervise_pee
     assert.equal(result.isError, true);
   }
   assert.equal(own('Use the supervise_manage tool to rename codex:th-1.'), false);
+  await oc.dispose();
+});
+
+test('"Play: <steps>" plays the JSON list of steps a window test made, its permission request waiting for the answer', async () => {
+  const oc = createOpenCode();
+  const c = await oc.createSession(folder());
+  const steps = [{ type: 'toolCall', id: 'pl-1', name: 'read', input: { filePath: '/w/a.txt', limit: 5 }, replyId: 'msg_pl_a' },
+    { type: 'toolResult', id: 'pl-1', content: '1\talpha', isError: false },
+    { type: 'usage', input: 10, output: 5, contextUsed: 15, costUsd: 0.01 },
+    { type: 'toolCall', id: 'pl-2', name: 'edit', input: { filePath: '/w/b.txt', oldString: 'x', newString: 'y' } },
+    { type: 'permission', requestId: 'pl-ask', toolId: 'pl-2', request: { kind: 'edit', tool: 'edit', summary: 'Edit b.txt', path: 'b.txt', diff: { path: 'b.txt', before: 'x\n', after: 'y\n' } } },
+    { type: 'toolResult', id: 'pl-2', content: 'Edit applied successfully.', isError: false },
+    { type: 'text', delta: 'Played.' }];
+  await c.send(`Play: ${JSON.stringify(steps)}`);
+  const asked = await until(() => c.events.find((e) => e.type === 'permission'));
+  assert.equal(asked.requestId, 'pl-ask');
+  assert.equal(c.events.some((e) => e.type === 'toolResult' && e.id === 'pl-2'), false, 'the turn waits for the answer');
+  c.respondPermission('pl-ask', 'allowOnce');
+  await c.idle();
+  const played = c.events.filter((e) => !['turnStart', 'userMessage', 'turnEnd', 'permissionSettled'].includes(e.type)).map(({ at, turnId, ...e }) => e);
+  assert.deepEqual(played, steps);
+  assert.equal(texts(c), 'Played.');
+  assert.deepEqual(playedSteps('Read the notes.\nPlay: [{"type": "text", "delta": "x"}]'), [{ type: 'text', delta: 'x' }], 'words on the lines before it');
+  for (const text of ['Play: [1, 2]', 'Play: []', 'Play: [{"type": "text", "delta": "x"}', 'Play: {"type": "text"}', 'Say: Play: []', 'Play: [{"type": "text"}]\nmore']) assert.equal(playedSteps(text), null, text);
   await oc.dispose();
 });
 
