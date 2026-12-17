@@ -102,7 +102,7 @@ Use **Clear** to untick every conversation on the list. With both switches off, 
 
 A list holds up to 100 conversations. When you tick a row on a full list, the panel makes room by unticking the least recently active conversation among those that aren't in use.
 
-A conversation is in use while it's open, at work, waiting for you, asking you a question in its plan or running background work of its own. It also counts as in use for an hour after you add it to the list.
+A conversation is in use while it's open, at work, waiting for you, asking you a question in its plan or running background work of its own. It also counts as in use for an hour after you add it to the list. A Codex or OpenCode conversation counts as in use even when it isn't open, so only Claude Code conversations can give up their place on a full list.
 
 When all 100 conversations are in use, the row stays unticked and you'll see `Not ticked: <reason>.` A line under the heading reads `This list is full at 100 conversations, all of them in use; untick one first.`
 
@@ -111,6 +111,8 @@ When all 100 conversations are in use, the row stays unticked and you'll see `No
 Each managed conversation has at most one lead, and only the lead acts on it. Any other supervisor that manages it is an observer.
 
 When a conversation has no lead, the supervisor that opened it becomes its lead; otherwise the supervisor that started managing it first does.
+
+A conversation that's been left without a lead stays that way until a supervisor that manages it is open and isn't archived. When you tick that conversation in an open supervisor, that supervisor becomes its lead at once, even if a supervisor that isn't open started managing it earlier. A supervisor that already manages the conversation becomes its lead when it opens again if the conversation still has no lead. If several open supervisors manage it and aren't archived, the rule in the previous paragraph picks the lead from among them.
 
 Hover over **Lead** to see `This supervisor leads it: only the lead acts on a conversation, and the other supervisors that manage it observe it`. Hover over **Observer** to see `Led by "<lead>"; this supervisor only observes it and does not act on it` or `No supervisor leads it now; this supervisor only observes it`.
 
@@ -122,7 +124,7 @@ Agent Tower asks `Have "<supervisor>" lead "<conversation>"? It is led by "<lead
 
 An open lead gets a request to hand the conversation over with a short note. You'll see `"<lead>" hands "<title>" over first; the lead changes once its note is sent, or in 10 minutes.` During the handover, **Lead it from here** is greyed out. If the current lead isn't open when you confirm, the supervisor you're viewing becomes the lead at once.
 
-A lead is open while a VS Code window shows it or its agent continues running in Agent Tower's background process. A lead that hasn't been open for 10 minutes gives up its conversations. Each passes to another supervisor that manages it, or is left without a lead. Archiving a lead makes it give up its conversations at once, even while it's open.
+A lead is open while a VS Code window shows it or its agent continues running in Agent Tower's background process. A lead that hasn't been open for 10 minutes gives up its conversations. Each passes to another supervisor that manages it, or is left without a lead. Archiving a lead makes it give up its conversations at once, even while it's open. This applies whether VS Code windows or the background process handle supervisor requests.
 
 The new lead gets a notice saying which conversation it now leads and why, and asking it to message the conversation before continuing. Its first message starts with a line that explains the change, such as `From your new lead supervisor "<new>": "<old>" was archived.` or `… "<old>" is no longer open.`
 
@@ -147,7 +149,11 @@ Without your request, a Claude Code supervisor can move exactly one conversation
 
 On a Claude Code row showing `N processes`, you can choose **Stop the old process**. When several processes have the same conversation open, anything sent to the conversation can reach any of them. Codex and OpenCode don't list their processes, so their rows never show this.
 
-Hover over **Stop the old process** to see `Stops pid <pid>, started <YYYY-MM-DD HH:MM>, in <where>`. It stops the process in an extension host whose window is gone; if there is none, it stops the process that started first. Only that process ends; the conversation stays.
+Hover over **Stop the old process** to see `Stops pid <pid>, started <YYYY-MM-DD HH:MM>, in <where>`.
+
+When the processes run the conversation from different folders, Claude Code keeps a separate copy of the transcript for each folder. Each process continues from its folder's copy. Agent Tower compares the newest entry in each copy at the time the later process started. If one entry is at least 10 minutes older than the other, the button stops the process using the older copy, regardless of which process started first. If neither copy is 10 minutes behind, the row still shows `N processes` but has no **Stop the old process** button.
+
+When all the processes run from the same folder, the button stops the process in an extension host whose window is gone; if there is none, it stops the process that started first. Only that process ends; the conversation stays.
 
 If the stop fails, you'll see `The old process of "<title>" was not stopped: <reason>.`
 
