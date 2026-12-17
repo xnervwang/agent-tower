@@ -22,10 +22,12 @@
  * page 346px wide, a reply's long Python line breaks where the Claude Code panel breaks it (chat.js codeGlue): on the
  * Claude Code page "return sum(item.amount" stays on the first line and "for item in items)" goes on under the hooked
  * arrow (helper/stand-in-turns/code-block-wrap.js), and on both pages no part of a code line that the page holds
- * together is broken. Last, on a Codex page 346px wide, a reply's long code line breaks with the block's Wrap button
- * pressed, and with it let go it is one row the block scrolls sideways, its words and what Copy takes as they were. In
- * a zoomed-out window the lengths may be off by one screen pixel (screen-px.js). The theme the window had is put back
- * at the end.
+ * together is broken; on the Claude Code page a deep line whose first name does not fit after its indent starts that
+ * name on its first row, after the whole indent, rather than leaving the indent alone on a row, and no character of
+ * the block is drawn past its edge. Last, on a Codex page 346px wide, a reply's long code line breaks with the block's
+ * Wrap button pressed, and with it let go it is one row the block scrolls sideways, its words and what Copy takes as
+ * they were. In a zoomed-out window the lengths may be off by one screen pixel (screen-px.js). The theme the window had
+ * is put back at the end.
  */
 const C = require('./t2-cards');
 const SP = require('./screen-px');
@@ -145,12 +147,15 @@ function readShapes() {
   };
 }
 /* How the page draws its replies' code lines: for each its text, the lines of the screen it takes (`rows`), whether it
-   is a long line (span.code-long), and how many of the parts the page holds together in it (span.code-glue,
-   span.code-unbroken) there are (`held`) and are drawn across two of its rows (`split`). */
+   is a long line (span.code-long), how many of the parts the page holds together in it (span.code-glue,
+   span.code-unbroken) there are (`held`) and are drawn across two of its rows (`split`), and how many of its
+   characters other than spaces are drawn past the left or right edge of its block (`cut`). */
 function readWrap() {
   return [...document.querySelectorAll('#log .msg.reply pre code .code-line')].map((line) => {
     const rows = [];
     const parts = new Map();
+    const edge = line.closest('pre').getBoundingClientRect();
+    let cut = 0;
     let top = null;
     const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -164,12 +169,39 @@ function readWrap() {
         const box = [...r.getClientRects()].pop() || r.getBoundingClientRect();
         if (top === null || box.top > top + 2) { rows.push(''); top = box.top; }
         rows[rows.length - 1] += ch;
+        if (ch.trim() && (box.left < edge.left - 0.5 || box.right > edge.right + 0.5)) cut++;
         if (held && line.contains(held)) { if (!parts.has(held)) parts.set(held, new Set()); parts.get(held).add(rows.length - 1); }
       }
     }
     return { text: line.textContent.replace(/\n$/, ''), rows, long: line.classList.contains('code-long'), held: parts.size,
-      split: [...parts.values()].filter((s) => s.size > 1).length };
+      split: [...parts.values()].filter((s) => s.size > 1).length, cut };
   });
+}
+/* The rows the page's code line whose text holds `marker` takes when its indent is free to break, as it was before the
+   page held a line's indent: a copy of the line put beside it with its span.code-indent let go, read as readWrap reads
+   a line, then taken away; null without such a line. */
+function unheldRows(marker) {
+  const line = [...document.querySelectorAll('#log .msg.reply pre code .code-line')].find((l) => l.textContent.includes(marker));
+  if (!line) return null;
+  const copy = line.cloneNode(true);
+  for (const s of copy.querySelectorAll('.code-indent')) s.replaceWith(...s.childNodes);
+  line.after(copy);
+  const rows = [];
+  let top = null;
+  const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    for (let i = 0; i < n.nodeValue.length; i++) {
+      if (n.nodeValue[i] === '\n') continue;
+      const r = document.createRange();
+      r.setStart(n, i);
+      r.setEnd(n, i + 1);
+      const box = [...r.getClientRects()].pop() || r.getBoundingClientRect();
+      if (top === null || box.top > top + 2) { rows.push(''); top = box.top; }
+      rows[rows.length - 1] += n.nodeValue[i];
+    }
+  }
+  copy.remove();
+  return rows;
 }
 /* The page `f` 346px wide, as the Claude Code panel's code was measured, until its code line whose text holds `marker`
    takes two rows or more; then what readWrap() reads. */
@@ -314,17 +346,24 @@ async function run(t) {
         await RIP.check(t, f, 'Claude Code', t.folder);
         // CB7. A long Python line in a 346px page breaks where the Claude Code panel breaks it.
         await C.send(f, WRAP_MESSAGE);
-        const wrapCode = C.turnOf('code-block-wrap').CODE;
+        const { CODE: wrapCode, DEEP_INDENT, DEEP_WORD } = C.turnOf('code-block-wrap');
         const got = await until(async () => { const x = await f.evaluate(readInk); return x.status === 'idle' && x.blocks.some((b) => b.lang === 'python') ? x : null; }, 30000, 300);
-        check(!!got && got.blocks.some((b) => b.lang === 'python' && b.text.trim() === wrapCode), 'the Claude Code reply holds the two-line Python block', got || await f.evaluate(readInk));
+        check(!!got && got.blocks.some((b) => b.lang === 'python' && b.text.trim() === wrapCode), 'the Claude Code reply holds the Python block', got || await f.evaluate(readInk));
         const y = await narrowWrap(t, f, 'return sum(');
         const ret = y.find((z) => z.text.includes('return sum('));
         check(!!ret && ret.long && ret.rows.map((r) => r.trim()).join(' | ') === 'return sum(item.amount | for item in items)',
           'Claude Code: in a 346px page the line "return sum(item.amount for item in items)" breaks after "return sum(item.amount" and goes on with "for item in items)", as the Claude Code panel breaks it', ret);
         check(y.length > 0 && y.every((z) => z.split === 0), 'Claude Code: and no part of a code line the page holds together is broken', y.filter((z) => z.split));
+        // CB9. A deep line whose first name does not fit after its indent keeps its indent with that name.
+        const deep = y.find((z) => z.text.includes(DEEP_WORD));
+        check(!!deep && deep.rows.length >= 2 && deep.rows[0].startsWith(DEEP_INDENT) && deep.rows[0].length > DEEP_INDENT.length && deep.rows.every((r) => r.trim() !== ''),
+          `Claude Code: in a 346px page the deep line "${DEEP_WORD}[row.key] = row.amount" starts that name on its first row, after its whole indent, and none of its rows is blank`, deep);
+        check(y.every((z) => z.cut === 0), 'Claude Code: no character of the block is drawn past its edge', y.filter((z) => z.cut));
+        const loose = await f.evaluate(unheldRows, DEEP_WORD);
+        console.log(`  note  code-block-ink: with its indent free to break, the deep line would take the rows ${JSON.stringify(loose)}`);
         await f.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply pre')].pop(); if (b) b.scrollIntoView({ block: 'center' }); });
         await shot('code-ink-08-claude-narrow-wrap', { features: ['code-block-ink'], part: C.EDITOR,
-          expect: 'The Dark 2026 theme, a Claude Code page squeezed to a narrow column: a Python code block whose first line is "def total(items):" and whose second line reads "return sum(item.amount" and goes on, on the next line under a small hooked arrow, with "for item in items)". Not: "for item" left on the first line with only "in items)" under the arrow, or the line running past the block\'s right edge.' });
+          expect: 'The Dark 2026 theme, a Claude Code page squeezed to a narrow column: a Python code block whose first line is "def total(items):" and whose second line reads "return sum(item.amount" and goes on, on the next line under a small hooked arrow, with "for item in items)". After two blank lines, "class Report:", "def build(self, rows):" and "for row in rows:" each indented further, and a last line indented further still whose name "totals_by_customer_and_region_after_tax" starts on the same row as its indent, runs to the block\'s right edge and goes on under the arrow on the next row with the rest of the line. Not: "for item" left on the first line with only "in items)" under the arrow, a row holding only the indent with the name starting on the row under it, or any line running past the block\'s right edge.' });
         await f.evaluate(() => { document.documentElement.style.width = ''; document.body.style.width = ''; });
       } finally {
         await conv.close();
@@ -421,4 +460,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readInk, readShapes, readWrap, footerLines, THEMES, channels, sameColour, boxShape, boxFill, footerBreak };
+module.exports = { run, readInk, readShapes, readWrap, unheldRows, footerLines, THEMES, channels, sameColour, boxShape, boxFill, footerBreak };

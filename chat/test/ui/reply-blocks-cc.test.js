@@ -25,7 +25,7 @@ test('each line of a code block is a span of its own that hangs its broken parts
   const out = P.codeLines(html);
   assert.equal((out.match(/class="code-line"/g) || []).length, 2, 'two lines, the closing line break making none');
   assert.match(out, /^<span class="code-line" style="--hang: 3ch">def f\(x\):\n<\/span>/);
-  assert.match(out, /<span class="code-line" style="--hang: 7ch">    return x\n<\/span>$/);
+  assert.match(out, /<span class="code-line" style="--hang: 7ch"><span class="code-indent">    <\/span>return x\n<\/span>$/);
   assert.equal(text(out), html, 'the text is unchanged, line breaks included');
 });
 
@@ -46,6 +46,22 @@ test('a tab counts to the next multiple of eight columns, an escaped character i
   assert.match(P.codeLines('&lt;b&gt;'), /--hang: 3ch">&lt;b&gt;<\/span>/);
   assert.match(P.codeLines('a<br>b'), /^<span class="code-line" style="--hang: 3ch">a<br>b<\/span>$/, 'a void tag opens nothing');
   assert.equal(P.codeLines(''), '<span class="code-line" style="--hang: 3ch"></span>', 'an empty block keeps one line');
+});
+
+test('a code line\'s indent is in a span that does not break, so that the code after it never leaves it alone on a row', () => {
+  const indent = (out) => [...out.matchAll(/<span class="code-indent">((?:<span[^>]*>)*)([^<]*)/g)].map((m) => m[2]);
+  assert.deepEqual(indent(P.codeLines('def f(x):\n    return x\n\tpass')), ['    ', '\t'], 'spaces or a tab; a line with none has no span');
+  const glued = P.codeLines(`        ${'t'.repeat(40)}[row.key] = row.amount`, { lang: 'language-python' });
+  assert.match(glued, /^<span class="code-line code-long" style="--hang: 11ch"><span class="code-indent"> {8}<\/span>t{40}/, 'a line laid out with the panel\'s breaks too');
+  assert.match(P.codeLines('x = <span class="hljs-string">"a\n    b"</span>'), /<span class="code-indent"><span class="hljs-string">    <\/span><\/span><span class="hljs-string">b/,
+    'inside a string open across the line end, its colour kept');
+  assert.deepEqual(indent(P.codeLines('+    added\n-\tgone\nsame', { lang: 'language-diff' })), ['+    ', '-\t'], 'in a change\'s block with its sign');
+  assert.deepEqual(indent(P.codeLines('+    added', { lang: 'language-python' })), [], 'in other blocks a + is code');
+  assert.deepEqual(indent(P.codeLines('    long_name = 1', { lang: 'language-python', plain: true })), ['    '], 'under a screen reader too');
+  assert.match(P.codeLines('  a<br>b'), /^<span class="code-line" style="--hang: 5ch">  a<br>b<\/span>$/, 'a line with a void tag is left as it is');
+  const block = 'def f():\n    x = "a"\n\n        y()\n    ';
+  assert.equal(text(P.codeLines(block).replace(/&quot;/g, '"')), block, 'the text is unchanged');
+  assert.match(CSS, /\n\.md pre code \.code-indent \{\n\s*white-space: pre;\n\}/);
 });
 
 test("every agent's page splits its code blocks into lines before the paths in them are linked; Codex's keeps its Wrap button, pressed to begin with, let go the lines scroll", () => {

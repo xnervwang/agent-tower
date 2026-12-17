@@ -53,7 +53,7 @@ test('a long Python line breaks where the Claude Code panel breaks it: return su
   assert.deepEqual(held(EXAMPLE, 'language-python', 1), ['return sum(item.amount', 'for item in items)']);
   const out = P.codeLines(EXAMPLE, { lang: 'language-python' });
   assert.match(out, /^<span class="code-line" style="--hang: 3ch">/, 'the short first line is no container');
-  assert.match(out, /<span class="code-line code-long" style="--hang: 7ch">    /, 'the long one is, and keeps its hang');
+  assert.match(out, /<span class="code-line code-long" style="--hang: 7ch"><span class="code-indent">    <\/span>/, 'the long one is, and keeps its hang and its indent whole');
   assert.equal(decode(out.replace(/<[^>]*>/g, '')), decode(EXAMPLE.replace(/<[^>]*>/g, '')), 'the text is unchanged');
 });
 

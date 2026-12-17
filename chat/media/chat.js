@@ -135,16 +135,20 @@
      plus HANG_EXTRA columns (--hang, chat.css), as in the Claude Code panel's new look. A tag open across a line end is
      closed at the end of that line and opened again on the next, so that each line is whole by itself; the line breaks
      stay in the text, so the block's text is unchanged. A tab counts as TAB_COLUMNS, and an indent counts for at most
-     HANG_MAX columns. `opts.lang` is the class of the block's <code>; in a language the panel lays out by lines, each
-     line also breaks where that panel lets it (codeGlue), unless `opts.plain` (a screen reader is in use). */
+     HANG_MAX columns. A line's indent (in a change's block with the sign before it) is in a span of class code-indent,
+     which does not break (chat.css), so that the code after it never leaves it alone on a row, as that panel holds a
+     line's indent; a line holding a void tag such as <br> keeps its HTML as it is. `opts.lang` is the class of the
+     block's <code>; in a language the panel lays out by lines, each line also breaks where that panel lets it
+     (codeGlue), unless `opts.plain` (a screen reader is in use). */
   const HANG_EXTRA = 3;
   const HANG_MAX = 16;
   const TAB_COLUMNS = 8;
   const VOID_TAG = /^<(?:br|img|wbr|hr|input)\b/i;
   function codeLines(html, opts = {}) {
     const parts = String(html || '').split(/(<[^>]*>)/);
+    const diff = DIFF_LANGUAGE.test(String(opts.lang || ''));
     const glue = !opts.plain && gluesLanguage(opts.lang) && codeUnescape(String(html || '').replace(/<[^>]*>/g, '')).length <= GLUE_BLOCK_MAX
-      ? { shell: SHELL_LANGUAGE.test(String(opts.lang || '')), diff: DIFF_LANGUAGE.test(String(opts.lang || '')) } : null;
+      ? { shell: SHELL_LANGUAGE.test(String(opts.lang || '')), diff } : null;
     const open = [];
     const lines = [];
     let line = '';
@@ -157,7 +161,8 @@
       const indent = /^[ \t]*/.exec(unescape(text))[0];
       const cols = [...indent].reduce((n, c) => (c === '\t' ? n + TAB_COLUMNS - (n % TAB_COLUMNS) : n + 1), 0);
       const glued = glue && !odd ? codeGlue(runs, open, { ...glue, index: lines.length }) : null;
-      lines.push(`<span class="code-line${glued && glued.long ? ' code-long' : ''}" style="--hang: ${Math.min(cols, HANG_MAX) + HANG_EXTRA}ch">${glued ? glued.html : line}${brk}${close()}</span>`);
+      const body = glued ? glued.html : (!odd && indentHtml(runs, open, diff)) || line;
+      lines.push(`<span class="code-line${glued && glued.long ? ' code-long' : ''}" style="--hang: ${Math.min(cols, HANG_MAX) + HANG_EXTRA}ch">${body}${brk}${close()}</span>`);
       line = open.join('');
       text = '';
       runs = [];
@@ -184,6 +189,20 @@
     return lines.join('');
   }
 
+  /* The indent of a code line whose text is `text`: the spaces and tabs it starts with, and in a change's block
+     (`diff`) the sign of a changed line before them. */
+  const codeIndent = (text, diff) => (diff ? /^[+-]?[ \t]*/ : /^[ \t]*/).exec(text)[0];
+
+  /* The line of pieces `runs` ({ raw, tags }), with the tags `endTags` open at its end, with its indent (codeIndent) in
+     a span.code-indent; null when it has none. */
+  function indentHtml(runs, endTags, diff) {
+    const toks = runs.map((r) => ({ text: codeUnescape(r.raw), tags: r.tags }));
+    const indent = codeIndent(tokensText(toks), diff);
+    if (!indent) return null;
+    const [lead, rest] = cutTokens(toks, indent.length);
+    return partsHtml([{ wrap: 'code-indent', kids: lead }, ...rest], endTags.slice());
+  }
+
   /* Where a long line of a code block may break, as the Claude Code panel's new look lets one break (its WrappedCode):
      - Only in a block of a language that panel lays out by lines (GLUE_LANGUAGES, not Markdown), of at most
        GLUE_BLOCK_MAX characters, and in a line of at most GLUE_LINE_MAX that is longer than GLUE_MAX or holds a "-".
@@ -200,9 +219,9 @@
      - A word with a "-" keeps its first GLUE_SHORT characters or so whole (span.code-unbroken), and in a glued line
        one of at most GLUE_MAX, or a "--flag=", is held whole up to its end.
      The kinds of code the rules read are those of the page's colours: span.cc-code-<kind> on a Claude Code or OpenCode
-     page, which names them as that panel does, and highlight.js's classes on a Codex page (codeKind). `runs` are the
-     pieces of text of a line, each with the tags open around it, `endTags` those open at its end; null to leave the
-     line as it is. */
+     page, which names them as that panel does, and highlight.js's classes on a Codex page (codeKind). The line's indent
+     is in a span.code-indent, as codeLines puts it. `runs` are the pieces of text of a line, each with the tags open
+     around it, `endTags` those open at its end; null to leave the line as it is. */
   const GLUE_MAX = 24;
   const GLUE_SHORT = 12;
   const GLUE_LINES = 120;
@@ -414,12 +433,12 @@
     const toks = runs.map((r) => { const text = codeUnescape(r.raw); return { text, tags: r.tags, kind: codeKind(r.tags, text) }; });
     const full = tokensText(toks);
     if (full.length > GLUE_LINE_MAX || !(full.length > GLUE_MAX || full.includes('-'))) return null;
-    const indent = (diff ? /^[+-]?[ \t]*/ : /^[ \t]*/).exec(full)[0];
+    const indent = codeIndent(full, diff);
     const [lead, rest] = cutTokens(toks, indent.length);
     const words = codeWords(rest);
     const glue = index < GLUE_LINES && full.length > GLUE_MAX ? gluedSpaces(words, shell) : [];
     const short = words.map((w) => { const s = tokensText(w); return !s.includes('-') && s.length <= (glue.length ? GLUE_SHORT : GLUE_MAX); });
-    const nodes = [...lead];
+    const nodes = lead.length ? [{ wrap: 'code-indent', kids: lead }] : [];
     words.forEach((w, i) => {
       if (glue[i]) nodes.push({ wrap: 'code-glue', kids: w });
       else if (short[i]) nodes.push(...w);
