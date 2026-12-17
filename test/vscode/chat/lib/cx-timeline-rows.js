@@ -860,8 +860,65 @@ async function cards(t) {
   await shot('cx-tl-fork-narrow', { features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
     expect: 'The line at the top of the log narrowed to 400 pixels at its left: "Continued from chat" in blue in the middle of that line, with no branch icon before it and no thin lines at its sides; the rest of the conversation as before.' });
   await chat.evaluate(() => { document.querySelector('#log .cx-forked').style.width = ''; });
+  await oneFileCard(t, chat, now);
   await closeTab(call, uri);
   await dropStandIn(call);
+}
+
+/* A turn that changed one file, with the diff of it: once the pointer has stayed on the card's head its diff is over
+   the page above the card, 64px narrower than it, as on Codex's page; under the pointer View changes has no tip and a
+   fill of 8% white in the edge it has at rest. */
+async function oneFileCard(t, chat, now) {
+  const { check, sleep, until } = t;
+  const at = (sec) => now - 30000 + sec * 1000;
+  const diff = 'diff --git a/budget.py b/budget.py\n--- a/budget.py\n+++ b/budget.py\n@@ -1 +1,3 @@\n LIMIT = 100\n+def over_budget(total):\n+    return total > LIMIT\n';
+  await post(chat, viewOf([
+    { type: 'userMessage', text: 'Add a budget check.', at: at(1) },
+    { type: 'turnStart', turnId: 'cd2', at: at(1) },
+    { type: 'text', delta: 'The check is in budget.py.', at: at(2) },
+    { type: 'other', kind: 'turn/diff/updated', title: 'Changed 1 file', id: 'diff:cd2', status: 'done', text: diff, at: at(3),
+      detail: { files: [{ path: 'budget.py', kind: 'update', added: 2, removed: 0 }] } },
+    { type: 'turnEnd', turnId: 'cd2', reason: 'endTurn', at: at(4) },
+  ], now));
+  const card = await until(() => chat.evaluate(() => {
+    const c = document.querySelector('#log .changes-card');
+    const view = c && c.querySelector('.changes-view');
+    if (!c || !c.querySelector('.cx-changes-hit') || !view || view.hidden) return null;
+    const files = c.querySelector('.changes-files');
+    return { title: (c.querySelector('.changes-title') || {}).textContent, rows: files && !files.hidden ? files.children.length : 0, view: !view.hidden };
+  }), 10000);
+  if (!check(!!card && card.rows === 0, 'a turn that changed one file has its card with View changes and no rows of files', card)) return;
+  await pointerAway(chat);
+  await sleep(300);
+  await chat.evaluate(() => { const c = document.querySelector('#log .changes-card'); window.cxEnter = 0; c.addEventListener('mouseenter', () => { window.cxEnter += 1; }); });
+  await hoverOn(chat, '#log .changes-card .cx-changes-hit');
+  await sleep(1300);
+  const shown = await chat.evaluate(() => {
+    const c = document.querySelector('#log .changes-card');
+    const box = document.querySelector('.cx-diff-preview');
+    const r = (n) => { const b = n.getBoundingClientRect(); return { left: Math.round(b.left), top: Math.round(b.top), bottom: Math.round(b.bottom), width: Math.round(b.width), height: Math.round(b.height) }; };
+    return { entered: window.cxEnter, hovered: c.matches(':hover'), box: !!box, hidden: box ? box.hidden : null, card: r(c), at: box && !box.hidden ? r(box) : null,
+      name: box ? [...box.querySelectorAll('.cx-diff-name')].map((n) => n.textContent.trim()) : null, label: box ? box.getAttribute('aria-label') : null,
+      text: box ? (box.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 120) : null };
+  });
+  check(!!shown.at && shown.name && shown.name.join() === 'budget.py' && Math.abs(shown.at.bottom - shown.card.top) <= 2 && Math.abs(shown.at.width - (shown.card.width - 64)) <= 2,
+    "after a second on the card's head its file's diff is over the page, right above the card and 64px narrower than it", shown);
+  await pointerAway(chat);
+  await sleep(300);
+  const gone = await chat.evaluate(() => { const box = document.querySelector('.cx-diff-preview'); return !box || box.hidden; });
+  check(gone, 'and gone once the pointer leaves the card', gone);
+  await hoverOn(chat, '#log .changes-card .changes-view');
+  await sleep(900);
+  const lit = await chat.evaluate(() => {
+    const v = document.querySelector('#log .changes-card .changes-view');
+    const s = getComputedStyle(v);
+    const tip = [...document.querySelectorAll('.cx-tip')].find((n) => !n.hidden && n.getBoundingClientRect().width > 0);
+    return { fill: s.backgroundColor, edge: s.borderTopColor, tip: tip ? tip.textContent : null, title: v.getAttribute('title'), name: v.textContent.trim() };
+  });
+  const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
+  check(lit.fill === 'rgba(255, 255, 255, 0.08)' && Math.abs(alpha(lit.edge) - 0.08) < 0.01 && !lit.tip && !lit.title && lit.name === 'View changes',
+    'under the pointer View changes is filled 8% white in its 8% edge, with no tip over it, named by its words', lit);
+  await pointerAway(chat);
 }
 
 /* ---------- cx-tl-commands ---------- */
