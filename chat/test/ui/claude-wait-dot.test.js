@@ -9,7 +9,7 @@
  * of a row that needs input (media/chat.css): the panel's waiting mark (media/claude-look.css), its pending blue #3b82f6
  * made lighter in a dark theme, at an OKLCH lightness of .7 and a chroma of .16, and darker in a light one, at an OKLab
  * lightness of .55, the high contrast themes following their kind, with a ring of the same blue 1px wide, 1.5px off the dot, the page between. A Codex page
- * keeps its own ringed dot in the theme's focus colour, an OpenCode page its grey one, and the dots of the other states
+ * keeps its own ringed dot in the theme's focus colour, an OpenCode page has a Claude Code page's, and the dots of the other states
  * stay as they were.
  */
 const test = require('node:test');
@@ -96,8 +96,8 @@ const PANEL_DARK = [96, 157, 255];
 const PANEL_LIGHT = [36, 107, 221];
 const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) <= 1);
 
-const CC_ROW = 'body[data-agent="Claude Code"] .tl.state-running.waiting::before';
-const CC_ASK = 'body[data-agent="Claude Code"] .tool.asking::before';
+const CC_ROW = 'body:not([data-agent="Codex"]) .tl.state-running.waiting::before';
+const CC_ASK = 'body:not([data-agent="Codex"]) .tool.asking::before';
 const CX_ROW = 'body[data-agent="Codex"] .tl.state-running.waiting::before';
 const CX_ASK = 'body[data-agent="Codex"] .tool.asking::before';
 
@@ -135,7 +135,7 @@ test('the dot is that blue with a ring of it 1px wide, 1.5px off the dot, the pa
   assert.match(view, /`focus-line tl state-\$\{w\.state\}\$\{w\.waiting \? ' waiting' : ''\}/, "the focus view's line takes the same rule");
 });
 
-test("a Codex page keeps its ringed dot in the theme's focus colour, an OpenCode page its grey one", () => {
+test("a Codex page keeps its ringed dot in the theme's focus colour, and an OpenCode page has a Claude Code page's", () => {
   for (const sel of [CX_ROW, CX_ASK]) {
     const d = decls(sel);
     assert.equal(d.background, 'var(--vscode-focusBorder)', `${sel}: unchanged`);
@@ -143,9 +143,9 @@ test("a Codex page keeps its ringed dot in the theme's focus colour, an OpenCode
   }
   assert.equal(decls('.tl.state-running.waiting::before').background, 'var(--muted)', "every other page's waiting call: the grey dot");
   assert.equal(decls('.tool.asking::before').background, 'var(--muted)', "every other page's question: the grey dot");
-  /* No other rule draws the dot of a waiting row: none for an OpenCode page, none shared with a Codex page (the status
-     line's #status.waiting is no row). */
-  const own = RULES.flatMap((r) => r.selectors).filter((s) => /\.(tl|tool)(\.[\w-]+)*\.(waiting|asking)::before$/.test(s) && !/:not\(/.test(s)).sort();
+  /* No other rule draws the dot of a waiting row: none of an OpenCode page's own, none shared with a Codex page (the
+     status line's #status.waiting is no row). */
+  const own = RULES.flatMap((r) => r.selectors).filter((s) => /\.(tl|tool)(\.[\w-]+)*\.(waiting|asking)::before$/.test(s) && !/\.(tl|tool)[^ ]*:not\(/.test(s)).sort();
   assert.deepEqual(own, ['.tl.state-running.waiting::before', '.tool.asking::before', CC_ASK, CC_ROW, CX_ASK, CX_ROW].sort());
   assert.ok(!/body:is\(\[data-agent="Claude Code"\], \[data-agent="Codex"\]\) \.tl\.state-running\.waiting::before/.test(CSS), 'no rule shared by the two pages');
 });
