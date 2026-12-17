@@ -5495,6 +5495,9 @@ async function main() {
     /* Rows of a Claude Code page's log placed as the Claude Code panel's new look places them, and the line /copy leaves,
        on the stand-in claude program (lib/claude-log-gaps.js). */
     if (!real && step('claude-log-gaps')) await require('./lib/claude-log-gaps').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The room under the row a Claude Code page's log ends with, and under boxed rows before a reply, on the stand-in
+       claude program (lib/log-end-room.js). */
+    if (!real && step('log-end-room')) await require('./lib/log-end-room').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     /* Codex's suggestion of settings in the message box's place, the information and sound buttons and the context ring
        under it, its words as Codex's page words them, and its line in the log while it waits and once answered
        (lib/cx-cx101settings.js). */

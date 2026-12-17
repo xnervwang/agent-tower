@@ -497,6 +497,7 @@ const NEEDS = {
   'claude-card-exact': [],
   'claude-plan-row-wrap': [],
   'claude-log-gaps': [],
+  'log-end-room': [],
   'cx-cx101settings': [],
   'cx-cx101shared7': [],
   'claude-time-line-prefix': [],

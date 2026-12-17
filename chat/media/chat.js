@@ -3685,6 +3685,28 @@
         const line = !!rooms[i] && !!n.nextElementSibling && n.nextElementSibling.classList.contains('switch-line');
         if (line !== n.hasAttribute('data-acts-line')) n.toggleAttribute('data-acts-line', line);
       });
+      /* And the row the log ends with while nothing shows after it, the working line and the queue included, by its
+         kind (data-log-end): 'reply', 'note' for a note of the panel's own with no time (/copy's), 'compaction' for a
+         finished compaction's line; no other row is marked. The page keeps room under it as the Claude Code panel's
+         new look keeps it under the end of its log (chat.css). The figures of a turn the page does not show and the
+         rows of a quiet turn are passed over, as nothing of them shows. renderStatus marks the rows again as the
+         working line shows or hides. */
+      const figuresOff = String(document.body.dataset.off || '').split(' ').includes('turnFigures');
+      let end = null;
+      for (let i = kids.length - 1; i >= 0 && !end; i--) {
+        const n = kids[i], c = n.classList;
+        if (n === earlierEl || (n === queuedEl && !n.children.length) || !shown(n)) continue;
+        if (c.contains('quiet') || (c.contains('figures-row') && figuresOff)) continue;
+        end = n;
+      }
+      const c = end && end !== statusEl && end !== queuedEl ? end.classList : null;
+      const kind = !c ? '' : c.contains('msg') && c.contains('reply') && !c.contains('remark') ? 'reply'
+        : c.contains('notice') && c.contains('panel-note') ? 'note'
+          : c.contains('compaction') && c.contains('status-completed') ? 'compaction' : '';
+      for (const n of kids) {
+        const v = n === end ? kind : '';
+        if (v) { if (n.dataset.logEnd !== v) n.dataset.logEnd = v; } else if (n.dataset.logEnd !== undefined) delete n.dataset.logEnd;
+      }
     }
   }
   function showStaged(until, through) {
@@ -12712,7 +12734,9 @@
       /* Questions the agent left in its reply wait for the next message once the turn is over; Codex's page says
          nothing of them under the conversation. */
       const asked = !!head && head.asking > 0 && AGENT !== 'Codex';
+      const was = statusEl.hidden;
       statusEl.hidden = !asked;
+      if (was !== statusEl.hidden && !resetting) markLines();
       statusEl.removeAttribute('data-compacting');
       if (RN) { RN.speech(retrySaid, null); RN.paint(statusEl, null, 0); }
       if (asked) {
@@ -12730,7 +12754,9 @@
     const r = AGENT === 'Codex' || !RN || !head.retry || RN.lapsed(head.retry, now) ? null : head.retry;
     const said = RN && RN.speech(retrySaid, r);
     if (said) sayToReader(said);
+    const was = statusEl.hidden;
     statusEl.hidden = head.status === 'waiting' && !r;
+    if (was !== statusEl.hidden && !resetting) markLines();
     if (!r && head.status === 'waiting') {
       if (RN) RN.paint(statusEl, null, now);
       statusEl.removeAttribute('data-compacting');
