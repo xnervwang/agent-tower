@@ -4522,6 +4522,10 @@ async function main() {
        diff", in the row's quiet ink and, pointed at, the text's colour, in a dark, a light and both high contrast themes,
        on the stand-in claude program (lib/claude-count-fold.js). */
     if (!real && step('claude-count-fold')) await require('./lib/claude-count-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The hover of the file a Claude Code Read's, Edit's and Write's row names: none on the name, the rest of the path
+       in the folder after it, and on a row of Claude's plan file, named "plan", the plan file's whole path, in a dark
+       and a light theme, on the stand-in claude program (lib/claude-file-name-tip.js). */
+    if (!real && step('claude-file-name-tip')) await require('./lib/claude-file-name-tip').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
