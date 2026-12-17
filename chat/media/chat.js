@@ -4542,10 +4542,10 @@
         CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest, ...(ps ? { ps: CF.linesOf(result) } : {}) } : undefined);
     }
     if (tailed) TF.footOf(entry, again);
-    /* On a Claude Code page a listing's output, folded under the box, is drawn as tall as the lines it shows once its
-       count is pressed, all of them or some more at each press, under Show less (ClaudeOutLines.less); an output folded
-       over its middle has ClaudeOutTail's. */
-    if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, AGENT === 'Claude Code' && !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result)) || (fold && entry.outPresses > 0 && !fold.tail)));
+    /* On a Claude Code or OpenCode page (CF) a listing's output, folded under the box, is drawn as tall as the lines
+       it shows once its count is pressed, all of them or some more at each press, under Show less
+       (ClaudeOutLines.less); an output folded over its middle has ClaudeOutTail's. */
+    if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result)) || (fold && entry.outPresses > 0 && !fold.tail)));
     if (FO) FO.paint(entry, { text: fold ? fold.head : result, all: result, folded: !!fold, whole: !!entry.outAll, opens: FO.opens(it.result) });
     /* Under the whole output of any other command on a Claude Code page, a short listing's or a failed one's, the count's
        button says Show less (ClaudeOutLess.foot). */
