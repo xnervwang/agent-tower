@@ -106,13 +106,13 @@ body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-requ
   padding: 0 calc(5px + clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)) 0 4px;
 }
 
-/* An MCP call's input under its Request and what the call got, in the one box they share (the line between them stays):
-   the IN and OUT labels hidden but still read out by a screen reader, each part with 6px of padding above and below and
-   10px at the sides, as the panel's new look draws them; the result as it is while Request is folded
-   (claude-call-box.css). An input that is an object (claude-call-heads.js fields) is a field to a line: the names in a
-   column as wide as the longest name of up to 16 characters plus 2ch, or up to 28 characters where the page is wide
-   enough (--names, --all-names, the panel's own reckoning), in the page's font and the quiet ink, then each value in
-   the box's font and the panel's primary ink, no colon between. */
+/* An MCP call's input under its Request and what the call got share one box, with the line between them kept: the IN
+   and OUT labels hidden but still read out by a screen reader, each part with 6px of padding above and below and 10px
+   at the sides, as the panel's new look draws them; the result stays as it is when Request is folded
+   (claude-call-box.css). An input that is an object (claude-call-heads.js fields) shows one field per line: the names
+   in a column as wide as the longest name of up to 16 characters plus 2ch, or up to 28 characters where the page is
+   wide enough (--names, --all-names, computed as the panel computes them), in the page's font and the quiet ink, then
+   each value in the box's font and the panel's primary ink, no colon between. */
 body:not([data-agent="Codex"]) .tool.mcp-call.req-open > .tool-body > :is(.tool-in, .tool-out) {
   padding: 6px 10px;
 }

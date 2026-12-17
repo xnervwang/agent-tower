@@ -4,10 +4,10 @@
 
 /* A reply's words, tables and the buttons under it on a Claude Code or OpenCode page, as the Claude Code panel's new
    look draws them: after chat.css, claude-reply-prose.css, claude-reply-room.css and claude-reply-tail.css, whose rules
-   for these parts it replaces there. A Codex page keeps chat.css's rules. */
+   for these parts it replaces on these pages. A Codex page keeps chat.css's rules. */
 
-/* A link to a web page ends in the panel's arrow out of a box (the drawing of the panel's [data-outward] mark), as wide
-   as its small icon, in the link's colour; the word joiner keeps it on the line of that word. */
+/* A link to a web page ends in the panel's arrow-out-of-box icon (its [data-outward] mark), as wide as its small icon,
+   in the link's colour; the word joiner keeps it on the line of that word. */
 body:not([data-agent="Codex"]) .md a:is([href^="http://" i], [href^="https://" i]):not(.image-link, .conv-link)::after {
   --outward: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.375 10L11.375 10.175C11.375 11.295 11.375 11.855 11.157 12.283C10.965 12.659 10.659 12.965 10.283 13.157C9.855 13.375 9.295 13.375 8.175 13.375L5.825 13.375C4.705 13.375 4.145 13.375 3.717 13.157C3.341 12.965 3.035 12.659 2.843 12.283C2.625 11.855 2.625 11.295 2.625 10.175L2.625 7.825C2.625 6.705 2.625 6.145 2.843 5.717C3.035 5.341 3.341 5.035 3.717 4.843C4.145 4.625 4.705 4.625 5.825 4.625L6 4.625'/%3E%3Cpath d='M7 9L13.375 2.625M13.375 6.625L13.375 2.625L9.375 2.625'/%3E%3C/svg%3E");
   --outward-size: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 16px);
@@ -23,7 +23,7 @@ body:not([data-agent="Codex"]) .md a:is([href^="http://" i], [href^="https://" i
   mask: var(--outward) center / var(--outward-size) no-repeat;
 }
 
-/* Code in a line keeps its spaces, so that where it breaks after a space its fill runs on under that space, as the
+/* Inline code keeps its spaces, so that where it wraps after a space its fill continues under that space, as the
    panel's paragraphs keep theirs. In a high contrast theme it has the theme's preformatted text colours, a grey of 15%
    under it where the theme has none; in a link it keeps the link's colour. */
 body:not([data-agent="Codex"]) .md :not(pre) > code {
@@ -81,9 +81,9 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .msg.reply > .reply-acts > .
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
-/* In a page no wider than 380px each is 20px wide, its 16px icon 2px in from each side, and the row starts 3px left of
-   the words, as the panel narrows them there. Naming the class twice gives these rules the specificity of
-   claude-reply-room.css's rules for a reply's row, which this sheet comes after, without matching their mark. */
+/* In a page no wider than 380px the buttons narrow and the row starts 3px left of the words, as on the panel at that
+   width. Naming the class twice gives these rules the specificity of claude-reply-room.css's rules for a reply's row,
+   which this sheet comes after, without matching their mark. */
 @media (max-width: 380px) {
   body:not([data-agent="Codex"]) .msg.reply > .reply-acts,
   body:not([data-agent="Codex"]) .msg.reply.tl.tl > .reply-acts {

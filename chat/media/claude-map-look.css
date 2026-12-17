@@ -4,7 +4,7 @@
 
 /* The agent map's pill on a Claude Code page once the footer has dropped its words: under the 'agents' squeeze
    (composer-fit.js wide, #tools data-fit="1" data-squeeze~="agents"), or on the narrow box's lines with the 'agents'
-   step (data-lowered~="agents"), as the Claude Code panel's new look draws it then: a 16px diagram mark, its dot and
+   step (data-lowered~="agents"), as on the Claude Code panel's new look at that width: a 16px diagram mark, its dot and
    its count, without the words after the count. Elsewhere the mark is not drawn. With the 'agents-up' step, or the
    'pills' step where the model's line has room for the pill though not for 8em, the pill goes up after the model's
    name, as the readings do, and the button that shows one subagent's messages follows it there, as on the panel's
@@ -56,8 +56,8 @@ body[data-agent="Claude Code"] :is(#tools[data-fit="1"][data-squeeze~="agents"],
   display: none;
 }
 
-/* This conversation's row says "Main agent", the model and the context in use on one line, cut short at the row's
-   edge, as the panel's new look writes it; its words start where its title's do, 15px in. */
+/* This conversation's row says "Main agent", the model and the context in use on one line, cut short at the row's edge,
+   as on the panel's new look; its words start where its title's do, 15px in. */
 body:not([data-agent="Codex"]) .map-tree > .map-card.map-main > .map-meta {
   display: block;
   align-self: stretch;
@@ -80,10 +80,10 @@ body:not([data-agent="Codex"]) .map-tree > .map-card.map-main > .map-meta .map-s
 
 /* A subagent's details (chat.js subDetail): how it is doing in the strong ink and a semibold weight; its report as the
    text of a reply in the read ink, its paragraphs 0.65em apart; and its tool calls, a dot of how each ended 7px before
-   its name, on lines 1.5 high 3px apart: the success green for Done, the error mark for Failed, a ring of the dialog's
-   quiet ink for another end, and, while it runs, the working mark in a ring of itself at 35%. A call's tool is in the
-   dialog's quiet ink and its description in the primary ink and a medium weight, and a call with no description has its
-   tool in that ink and weight; how it ended, where it is not Done, at the line's end in 12/13 of the words' size. */
+   its name: the success green for Done, the error mark for Failed, a ring of the dialog's quiet ink for another end,
+   and, while it runs, the working mark in a ring of itself at 35%. A call's tool is in the dialog's quiet ink and its
+   description in the primary ink and a medium weight, and a call with no description has its tool in that ink and
+   weight; and, when it did not end Done, how it ended at the line's end, a size smaller (12/13). */
 body:not([data-agent="Codex"]) .map-sub:not(.map-me-detail):not(.map-task-detail) > .map-meta .map-state {
   color: var(--cc-ink-strong);
   font-weight: 600;

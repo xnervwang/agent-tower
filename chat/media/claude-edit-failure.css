@@ -2,9 +2,9 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A failed edit's or write's row on a Claude Code or OpenCode page (claude-edit-failure.js), as the Claude Code panel's
-   new look draws it. A Codex page keeps chat.css's row; its shell call's row takes the error mark and label below for
-   its exit code (claude-call-marks.css). */
+/* The row of a failed edit or write on a Claude Code or OpenCode page (claude-edit-failure.js), as the Claude Code
+   panel's new look draws it. A Codex page keeps chat.css's row; its shell call's row takes the error mark and label
+   below for its exit code (claude-call-marks.css). */
 
 /* --ef-error-mark   the panel's error mark, from its error colour (claude-error-ink.css --cc-error): .7 to .78 light
                      with a chroma of at least .14; in a dark theme .65 to .68 light with a chroma of at least .19; at

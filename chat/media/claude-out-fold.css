@@ -123,8 +123,8 @@ body:not([data-agent="Codex"]) .tool-out.out-lined .out-foot > :is(.out-more, .o
 /* Under a shell call's box the foot is laid out like the foot of the panel's Bash row: 3px under the box's last line,
    its buttons on one baseline 10px apart, Open in editor at the right of its line and, when it does not fit there, at
    the right of the next one, straight under the line before it; once the output is unfolded its lines are 8px apart.
-   Each button that folds or unfolds reaches 4px over and under its words and its box starts 8px before them (padding
-   3px 5px 3px 7px inside a transparent 1px border; the foot starts at the box's 4px padding). */
+   Each button that folds or unfolds has padding 3px 5px 3px 7px inside a transparent 1px border, and the foot starts at
+   the box's 4px padding. */
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow) {
   align-items: baseline;
   column-gap: 10px;
@@ -146,8 +146,8 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(
   margin-top: 0;
 }
 /* The arrow after a count of more lines, Show more and Show less, in or under an output, is the new look's small caret
-   drawn in lines (claude-panel-icons.css) rather than the icon font's chevron (chat.css): 1px less than the chat's text
-   rounded down to an even size, so 12px at its 13px, a caret 1.67 units wide in a 16-unit square with round ends and
+   drawn in lines (claude-panel-icons.css) rather than the icon font's chevron (chat.css): 1px less than the chat's
+   text, rounded down to an even size (12px at 13px), a caret 1.67 units wide in a 16-unit square with round ends and
    joins, in the words' colour, 3px after them and 1px before the button's end, its foot .3em below their middle; it
    points up on Show less. The button sets its words and the caret on one line, as the panel's does. */
 body:not([data-agent="Codex"]) .tool-out :is(.out-more, .out-less) {

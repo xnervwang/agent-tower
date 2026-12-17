@@ -46,8 +46,8 @@
   /*
    * Paints row `entry` for `prompt` (promptOf()'s answer) and whether the call failed (`failed`); `entry` holds
    * chat.js's el, summary, inBox, inPre and outBox. With a prompt, its IN box holds the prompt alone, which
-   * `write(pre, text)` puts in its text, and its OUT box shows only for a failed call. Without one, it takes off its
-   * class and caret and leaves the rest of the row alone. Returns true when the row shows the prompt.
+   * `write(pre, text)` puts in its text. Without one, it takes off its class and caret and leaves the rest of the row
+   * alone. Returns true when the row shows the prompt.
    */
   function paint(entry, prompt, { failed = false, write, doc } = {}) {
     if (!entry || !entry.el) return false;

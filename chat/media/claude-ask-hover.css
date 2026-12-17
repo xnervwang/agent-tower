@@ -2,7 +2,7 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The pointer on parts of a Claude Code or OpenCode request card, as the Claude Code panel's new look draws them:
+/* Hover states on a Claude Code or OpenCode request card, as the Claude Code panel's new look draws them:
    - the second answer drops its hover fill while the pointer is on the place it saves the rule to or on the arrow at
      its end, unless it has the focus or is the highlighted one; while the pointer is on the place, the arrow gets the
      fill it has under the pointer itself (claude-look.css), so only the part a click would open looks lit;

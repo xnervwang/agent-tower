@@ -17,9 +17,9 @@
  * - A question with words besides its title (hasText) is marked `data-question-text`: its box is not held to the
  *   list's cap.
  * - The box is marked while there is more of it above (`q-more-above`) or below (`q-more-below`) what shows.
- * - Under a view of 330px a card at least 868px wide has its answers' words beside their names (`data-notes-beside`),
- *   gains the room the chat's lines leave unused (`data-takes-room`), and with more than one question keeps its
- *   questions' box at one height (`data-holds-height`); besideMarks sets the three.
+ * - Under a view of 330px a card at least 868px wide puts each answer's description beside its name
+ *   (`data-notes-beside`), gains the room the chat's lines leave unused (`data-takes-room`), and with more than one
+ *   question keeps its questions' box at one height (`data-holds-height`); besideMarks sets the three.
  * - In the same view, a box that scrolls takes the place of the card's hint (`data-no-hint`, quietHint), which the card
  *   leaves out while that makes the box taller.
  * - The page's body is marked while it holds a card (`cc-ask-held`, HOLDS), for the sheet to keep the page itself from
@@ -41,7 +41,7 @@
   const EDGE = 16;
   /* The least change of the view that lays the card out again. */
   const VIEW_STEP = 1.5;
-  /* The card's mark while its hint is left out for its questions' box. */
+  /* Marks a card whose hint is left out to give its questions' box more room. */
   const NO_HINT = 'data-no-hint';
   const BESIDE = 'data-notes-beside';
   const TAKES = 'data-takes-room';
@@ -216,8 +216,6 @@
     card.toggleAttribute(TAKES, beside);
     card.toggleAttribute(HOLDS_HEIGHT, beside && tabs > 1);
   }
-  /* Under 330 a box that scrolls takes the hint's place, as the panel's does: the card leaves its hint out (NO_HINT)
-     while that makes the box taller, and keeps it otherwise. */
   function quietHint(s, tiers) {
     const { card, form } = s;
     card.removeAttribute(NO_HINT);

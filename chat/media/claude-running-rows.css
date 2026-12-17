@@ -3,8 +3,8 @@
    All rights reserved. */
 
 /* A background command's row, a subagent's call row and the line that tells a background task ended, on a Claude Code
-   page, as the Claude Code panel's new look draws them (claude-running-rows.js), after chat.css, claude-row-look.css and
-   claude-look.css, whose rules for these rows it replaces and whose inks it uses.
+   page, as the Claude Code panel's new look draws them (claude-running-rows.js), after chat.css, claude-row-look.css
+   and claude-look.css, whose rules for these rows it replaces; it uses their inks.
 
    --cc-working-mark   the colour that marks running work: Claude's orange, mixed with the page's lift where it has one
                        (none in the themes the panel ships), its clay in a light theme; the orange in a dark high
@@ -27,11 +27,11 @@ body.vscode-high-contrast-light[data-agent="Claude Code"] {
 body.vscode-high-contrast[data-agent="Claude Code"] #log .tool.tl.bg-runs::before {
   --bg-ring: var(--cc-working-mark);
 }
-/* Running at the row's right while the command runs: the pill the panel marks an ended call's outcome with, the reading
-   ink on 17% of itself (the strong ink on 15% in a light theme); in a high contrast theme the theme's contrast border
-   instead of the fill. The row's name and words are then one block of lines, as the panel's, and the pill, at the head
-   of that block (claude-running-rows.js), floats at its right on its first line, 10px from the words and centred on the
-   line: only the first line makes room for it, the lines under it run under the name. */
+/* While the command runs, Running stands at the row's right in the pill the panel uses for an ended call's outcome: the
+   reading ink on 17% of itself (the strong ink on 15% in a light theme); in a high contrast theme the theme's contrast
+   border instead of the fill. The row's name and words are then one block of lines, as the panel's, and the pill, at
+   the head of that block (claude-running-rows.js), floats at its right on its first line, 10px from the words and
+   centred on the line: only the first line makes room for it, the lines under it run under the name. */
 body[data-agent="Claude Code"] .tool-head .bg-word {
   display: none;
 }
@@ -60,8 +60,8 @@ body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word {
   white-space: nowrap;
 }
 /* Copy command, which shows at the row's end while the pointer is on the row, comes before the pill:
-   claude-row-look.css places it before the anchor --row-end, which the pill is then, the head's arrow taking a name of
-   its own; the names are kept to the row, as that sheet keeps them. */
+   claude-row-look.css places it before the anchor --row-end, which the pill then carries, and the head's arrow takes an
+   anchor name of its own; the anchor names stay scoped to the row, as in that sheet. */
 @supports (anchor-scope: all) {
   body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head {
     anchor-scope: --row-end, --row-name, --row-folder, --row-arrow;
@@ -90,17 +90,17 @@ body.vscode-high-contrast[data-agent="Claude Code"] #log .tool.bg-runs > .tool-h
 
 /* ---------- a subagent's call ---------- */
 
-/* Agent and the title are words of one line that wraps, under Agent too, the line's right keeping seven of its small
-   letters and the icon's room, as the panel's does; what the subagent is at fills what they leave of the first line,
-   cut with an ellipsis. */
+/* Agent and the title run on as one line of words that wraps back under Agent, the line's right keeping seven of its
+   small letters and the icon's room, as the panel's does; the subagent's current activity fills the rest of the first
+   line, cut with an ellipsis. */
 body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .tool-lead {
   display: block;
   flex: 0 0 auto;
   min-width: 0;
   max-width: calc(100% - var(--cc-row-small) * 7 - 28px);
 }
-/* The title is the row's button, as the panel's (claude-running-rows.js), 7px after Agent: 3px of room at its sides and
-   4.2px above and below it for the keyboard's ring, which take no room in the line. */
+/* The title is the row's button, like the panel's (claude-running-rows.js), 7px after Agent: 3px of room at its sides
+   and 4.2px above and below it for the keyboard's ring, which take no room in the line. */
 body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary {
   display: inline;
   white-space: normal;
@@ -230,7 +230,7 @@ body[data-agent="Claude Code"] #log .tool.tl.agent-runs:not(.waiting, .asking)::
 
 /* ---------- a background task's end ---------- */
 
-/* Left in the column, 20px in, a short line in front where a row's dot is: what ended (Command, Agent) at weight 500 in
+/* Set 20px into the column, with a short line where a row's dot would be: what ended (Command, Agent) at weight 500 in
    the quiet ink, its name quoted in the primary ink, how it ended at the line's right, without the time, as the panel
    writes it. */
 body[data-agent="Claude Code"] #log .notice.sys-line:has(> .sys-fold > .sys-words > .task-line) {

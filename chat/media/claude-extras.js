@@ -169,9 +169,9 @@
       title: str(s.title), rows: s.rows.filter((r) => r && r.label).map((r) => ({ label: STATUS_LABELS[r.label] || str(r.label), value: str(r.value) })),
     }));
     const mcp = (Array.isArray(d.mcpServers) ? d.mcpServers : []).filter((m) => m && m.name);
-    /* The MCP servers are not listed again where the program's own sections already list them: a section of them, or a
-       row of them in another section (Environment's "MCP servers 1 connected · /mcp"), which is all Claude Code's panel
-       shows of them in Status; the actions for a server are on /mcp's pages. */
+    /* The MCP servers are not listed again where the program's own sections already list them, either as a section of
+       their own or as a row in another section (Environment's "MCP servers 1 connected · /mcp"), which is all Claude
+       Code's panel shows of them in Status; the actions for a server are on /mcp's pages. */
     if (mcp.length && !out.some((x) => /^MCP\b/i.test(x.title) || x.rows.some((r) => /^MCP\b/i.test(r.label)))) {
       out.push({ title: 'MCP servers', rows: mcp.map((m) => ({
         label: str(m.name),
@@ -1760,7 +1760,7 @@
     function paintTip() {
       const b = deps.modelBtn;
       if (!b) return;
-      /* The pill's own words are in data-tip-base: data-tip holds its title while the pointer is on it
+      /* The pill's own label is in data-tip-base: data-tip holds its title while the pointer is on it
          (claude-page-tip.js). */
       if (b.dataset.tipBase == null) b.dataset.tipBase = b.title;
       const base = b.dataset.tipBase;
@@ -2075,7 +2075,7 @@
         entry.actions.replaceChildren(open, done, no);
         return;
       }
-      /* A form's card, whose words and answers claude-mcp-form-card.css draws as the panel's new look does. */
+      /* A form's card; claude-mcp-form-card.css draws its words and answers as the panel's new look does. */
       entry.el.classList.add('cl-mcp-form-card');
       const fields = mcpFields(item.schema);
       const form = el('form', 'cl-mcp-form');
@@ -2800,7 +2800,7 @@
           };
           /* In the title bar, with servers or none, as the panel has it. */
           const b = button(dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
-          /* Its words in their own span, which a narrow page or view keeps for a screen reader alone
+          /* Its words in their own span, hidden on a narrow page or view and then read only by a screen reader
              (claude-popup-fit.css, claude-extras.css), so it has a title too. */
           b.append(icon('add'), el('span', 'cl-hook-add-words', 'Add server'));
           b.title = 'Add server';

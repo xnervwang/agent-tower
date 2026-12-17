@@ -5,7 +5,7 @@
 /* A note in the conversation on a Claude Code or OpenCode page, as the Claude Code panel's new look draws one: the
    answer of a command the program gives as a note (chat.js fillOther, `noteForm`, as /rename's "Session renamed to:
    ...") and the line under a /clear whose words were not sent (`cleared`). After chat.css, whose rules for a command's
-   line it replaces for these. A Codex page draws none of them so. */
+   line it replaces for these. A Codex page draws none of them this way. */
 
 /* Its words 20px in, 12px at the chat's 13px with a line height of 1.5, in the quiet ink; 11.5px under your message, as
    the panel pulls its note 3px up into the room under a message, and as far over the next one as the panel's, whose

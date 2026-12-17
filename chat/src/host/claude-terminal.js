@@ -78,7 +78,6 @@ function commandLine(kind, command, args = []) {
    claude run, that ended with exit code 0. */
 const closesOn = (ran, line, code) => code === 0 && (ran === line || ran.startsWith('claude '));
 
-/* The tab icon's path, under the chat pages' folder. */
 const ICON = ['images', 'logos', 'claude.svg'];
 
 function createClaudeTerminal({ vscode, engine, extensionPath = '', log = () => {}, isFolder = folderOf, platform = process.platform, sendAfterMs = SEND_AFTER_MS }) {

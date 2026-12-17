@@ -33,10 +33,10 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled):not
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-view-under~="360"] .prompt-hint {
   margin-top: 6px;
 }
-/* Under 300 the card that takes its room (claude-ask-room.js data-takes-room, a wide card under 330) leaves 64px around
-   it less --unused, three chat lines' height beyond 30px (up to 9px, none at 10px text), and its height stays within
-   the room less --unused, which goes to the questions' box. The card also sits nearer the message box by the room under
-   the box (--below-box, claude-view-under.css) less 6px. */
+/* Under 300 the card marked data-takes-room (claude-ask-room.js: a wide card under 330) leaves 64px around it less
+   --unused, three chat lines' height beyond 30px (up to 9px, none at 10px text), and its height stays within the room
+   less --unused, which goes to the questions' box. The card also sits nearer the message box by the room under the box
+   (--below-box, claude-view-under.css) less 6px. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled):not(.q-folded)[data-view-under~="300"][data-takes-room] {
   --unused: clamp(0px, 3 * var(--vscode-chat-font-size, 13px) - 30px, 9px);
   --around: calc(64px - var(--unused));
@@ -74,7 +74,7 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[dat
   margin-bottom: 0;
 }
 /* A box that still scrolls there takes the hint's place (claude-ask-room.js data-no-hint, while that gives it more
-   room): the hint is left out and the box's height is the room less 5.8 of its lines. */
+   room): the box's height is then the room less 5.8 of its lines. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-no-hint] .prompt-hint {
   display: none;
 }

@@ -141,7 +141,6 @@ function createSubagentData({ transcript = () => '' } = {}) {
         if (s === 'task_started' && msg.task_type === 'local_agent') {
           return change(id, (x) => { named(x, str(msg.task_id)); if (typeof msg.is_backgrounded === 'boolean') x.backgrounded = msg.is_backgrounded || x.backgrounded === true; });
         }
-        /* The program moved a foreground subagent to the background. */
         if (s === 'task_updated' && msg.patch && typeof msg.patch === 'object' && msg.patch.is_backgrounded === true) {
           const found = [...subs].find(([, x]) => x.agentId && x.agentId === str(msg.task_id));
           if (!found || found[1].backgrounded === true) return [];

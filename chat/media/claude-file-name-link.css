@@ -12,7 +12,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head .tool-summary.fil
   text-decoration: underline;
 }
 /* With keyboard focus, the link reaches 2px past its words at either side, as the panel's link does, so its focus ring
-   (chat.css) does too; the row is laid out as with its words alone. */
+   (chat.css) does too; the row's layout does not change. */
 body:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:focus-visible {
   padding-inline: 2px;
   margin-inline: -2px;

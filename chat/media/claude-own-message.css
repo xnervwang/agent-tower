@@ -94,9 +94,9 @@ body.vscode-high-contrast[data-agent] .msg.user .fold-less:hover:not(:focus-visi
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
-/* The caret after their words is the new look's small one (chat.js foldButton): 1px less than the chat's text rounded
-   down to an even size, 12px at its 13px, drawn in lines 1.67 units wide with round ends and joins in the words'
-   colour, 1px clear of either side, turned to point down on Show more and up on Show less. */
+/* The caret after their words is the new look's small one (chat.js foldButton): 1px less than the chat's text, rounded
+   down to an even size (12px at 13px), drawn in 1.67-unit lines with round ends and joins in the words' colour, 1px
+   clear of either side, turned to point down on Show more and up on Show less. */
 body[data-agent] .msg.user .fold-more > .fold-caret,
 body[data-agent] .msg.user .fold-less > .fold-caret {
   flex: none;
@@ -113,14 +113,14 @@ body[data-agent] .msg.user .fold-less > .fold-caret {
 body[data-agent] .msg.user .fold-less > .fold-caret {
   rotate: -90deg;
 }
-/* A high contrast theme shows a folded message's last lines whole, as the panel draws no fade there. */
+/* A high contrast theme shows a folded message's last lines whole, since the panel draws no fade there. */
 body.vscode-high-contrast[data-agent] .msg.user .fold-clip.folded {
   -webkit-mask-image: none;
   mask-image: none;
 }
-/* Opened, the words are at most two fifths of the window high (224px at the least), the box's padding and edge
-   outside that, as the panel's; the bar it scrolls by is 8px wide with a 4px thumb, rounded, clear of the box's
-   rounded corners by 30px at its top and 8px at its foot. */
+/* When the message is opened, its words are at most two fifths of the window high (224px at the least), with the box's
+   padding and edge outside that, as on the panel; its scroll bar is 8px wide with a 4px thumb, rounded, clear of the
+   box's rounded corners by 30px at its top and 8px at its foot. */
 body[data-agent] .msg.user .user-box:has(> .fold-less:not([hidden])) {
   box-sizing: border-box;
   max-height: calc(max(40vh, 224px) + 16px);

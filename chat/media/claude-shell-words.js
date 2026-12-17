@@ -13,10 +13,9 @@
  * - In a command of several parts, joined by "&&", "||", a pipe, ";" or "&", or of several lines that each start one,
  *   the name of the program each part runs is in a span of its own (data-part="program"), on the lines that have no odd
  *   characters and are LONG characters at most (programs()).
- * - A word with a hyphen in it is kept on one row (`cmd-word`), at most HYPHEN_SIDE characters on either side of its
- *   hyphen, so that a longer one wraps in pieces of that size; in a line with a long run of characters that are not
- *   blanks a row may break after a slash of a path (a <wbr>); both apply only within the line's first LONG characters
- *   (breaks()).
+ * - A hyphenated word with up to HYPHEN_SIDE characters on each side of the hyphen is kept on one row (`cmd-word`), so
+ *   that a longer one wraps in pieces of that size; in a line with a long run of characters that are not blanks a row
+ *   may break after a slash of a path (a <wbr>); both apply only within the line's first LONG characters (breaks()).
  *
  * programs() reads the command as a shell would far enough to know which word of a part names its program: the words
  * after the assignments before it, after a keyword such as "if", "do" or "!", after a program that runs another one
@@ -210,9 +209,9 @@
   const RUN = /\S{20}/;
   const SLASHES = 300;
 
-  /* The parts of `text`, a stretch of a line of the command outside its odd characters, as the panel writes it:
-     [{ text }, { text, word: true }, { wbr: true }]. `line` is the whole line, `seen` what the run of RUN is looked for
-     in: the line's first LONG characters, or on a line with odd characters the stretch itself. */
+  /* The parts of `text`, a stretch of a line of the command outside its odd characters, as the panel writes it: [{ text
+     }, { text, word: true }, { wbr: true }]. `line` is the whole line and `seen` the text searched for a run of RUN:
+     the line's first LONG characters, or on a line with odd characters the stretch itself. */
   function breaks(text, line = text, seen = line) {
     const sep = DRIVE.test(line) ? DRIVE_SLASH : SLASH;
     const may = RUN.test(seen);

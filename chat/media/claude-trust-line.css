@@ -108,9 +108,9 @@ body:not([data-agent="Codex"]) #dock:has(> .trust-line:not([hidden])) > #compose
   border-top-right-radius: 0;
 }
 
-/* Its icon the panel's warning (claude-panel-icons.css) rather than the icon font's, the size of a sign beside words
-   (--cc-icon, 16px at the chat's 13px), in the warning colour, centred on the first line to a whole pixel; in the text
-   colour with forced colours. */
+/* Its icon is the panel's warning sign (claude-panel-icons.css) rather than the icon font's, the size of a sign beside
+   words (--cc-icon, 16px at the chat's 13px), in the warning colour, centred on the first line to a whole pixel; in the
+   text colour with forced colours. */
 body:not([data-agent="Codex"]) #dock > .trust-line > .codicon {
   --above: round((var(--cc-trust-line-height) - var(--cc-icon)) / 2, 1px);
   flex: none;

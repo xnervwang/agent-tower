@@ -35,16 +35,15 @@ body[data-agent="Claude Code"] :is(.msg.reply, .tool).tl > .meta > .stamp {
 }
 /* A reply's time line is a part of the first line of its first block, as Claude Code Plus's stamp is a part of that
    line: the block's second line starts at the column's edge again, under it, however far the time line is let down to
-   its baseline. So the time line keeps the lines beside it no further down than a pixel short of the foot of that first
-   line (--meta-line, the line of a paragraph or of a heading of each level, claude-reply-prose.css), wrapping or not;
-   the pixel keeps a line's rounding from putting the next line beside it too. The box is as high as the stamp's lines,
-   no line of the box's own text standing out of them (line-height 0), so that its height is known, and as far under the
+   its baseline. So the time line keeps the lines beside it at least a pixel above the foot of that first line
+   (--meta-line, the line of a paragraph or of a heading of each level, claude-reply-prose.css), wrapping or not; the
+   pixel keeps a line's rounding from putting the next line beside it too. The box is as high as the stamp's lines, no
+   line of the box's own text standing out of them (line-height 0), so that its height is known, and as far under the
    last of them as a line of the words goes under its baseline: when a stamp wraps, the words it pushes under it start
    their own line under its last line, as after Claude Code Plus's stamp at the start of a paragraph. That foot is a
    point (::after, one line of the words' type and line height, raised by a full line), so it adds nothing above the
-   baseline. How much further a line of the words reaches under its baseline than a line of the stamp's smaller type
-   does is less than half the difference in line height, (19.5px - the stamp's line) / 2, the room the margin below
-   already takes off for it. */
+   baseline. The words' lines reach further below their baseline than the stamp's smaller lines by less than half the
+   difference in line height, (19.5px - the stamp's line) / 2, the room the margin below already takes off for it. */
 body[data-agent="Claude Code"] .msg.reply.tl > .meta:is(:not(.with-figures), .with-figures) {
   margin-bottom: min(0px, calc(var(--meta-line, 19.5px) - 1px - var(--meta-drop, 0px) - (19.5px - var(--at-stamp-size) * 1.5) / 2 - var(--at-stamp-size) * 1.5));
   line-height: 0;

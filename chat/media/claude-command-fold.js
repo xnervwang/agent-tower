@@ -110,8 +110,8 @@
      request's card folded to its title: one, as the panel's Bash row shows it then. */
   const LIFTED_ROWS = 1;
 
-  /* Whether the row of `entry` waits on its permission request with the card folded to its title, as the page leaves
-     such a row: marked as waiting, and open again on its command rather than held shut (`held` false; chat.js). */
+  /* Whether the row of `entry` waits on its permission request with the card folded to its title: the page then marks
+     the row waiting and leaves it open on its command (`held` false; chat.js). */
   const lifted = (entry) => !!entry && !!entry.el && !!entry.el.classList && entry.el.classList.contains('waiting') && entry.held === false;
 
   /*

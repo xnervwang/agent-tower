@@ -357,7 +357,7 @@ body:not([data-agent="Codex"]) #tools .mode-pick select:focus-visible {
 }
 /* The mode's button spaced as the panel's: 5px before its icon, 4px between the icon and its words and 6px after them.
    In Plan its words take the room Auto's would, a hidden "Auto" laid in the same place, so that the button keeps its
-   width when Shift+Tab switches between the two, like the panel's. */
+   width when Shift+Tab switches between the two. */
 body:not([data-agent="Codex"]) #tools .send-group > .mode-pick {
   padding: 0 6px 0 5px;
 }

@@ -15,7 +15,7 @@
  * folder's other conversations and a new one (media/claude-side-head.css draws it, and only once the conversation has a
  * title). A Codex conversation's header in a tab is also html(), and renaming it goes through Codex. heading(): the
  * same header with the conversation's title as a heading, which the page paints (media/chat.js), in place of the title
- * button: a Codex sub-agent's; codex-chrome.js puts Codex's own More and Settings before the buttons.
+ * button, for a Codex sub-agent's conversation; codex-chrome.js puts Codex's own More and Settings before the buttons.
  */
 
 /* Each svg carries its own size and each path its fill, as every svg the page draws before its style sheets apply. The
