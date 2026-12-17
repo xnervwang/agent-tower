@@ -23,10 +23,16 @@ const L = require(path.join(ROOT, 'media', 'claude-out-lines.js'));
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-fold.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
-/* A stand-in for an element: its class list, its words, and the calls made on it. */
+/* A stand-in for an element: its class list, its words and the parts they are in, and the calls made on it. Its words
+   set as one run replace its parts, as an element's do. */
 function fakeEl(tag) {
-  const o = { tagName: tag.toUpperCase(), className: '', textContent: '', hidden: false, attrs: {}, calls: [], props: {},
+  const o = { tagName: tag.toUpperCase(), className: '', hidden: false, attrs: {}, calls: [], props: {}, children: [],
     scrollWidth: 100, clientWidth: 100, scrollHeight: 20, clientHeight: 20, tops: [0] };
+  let words = '';
+  Object.defineProperty(o, 'textContent', { get: () => words, set: (v) => { words = String(v); o.children = []; } });
+  Object.defineProperty(o, 'firstElementChild', { get: () => o.children[0] || null });
+  o.replaceChildren = (...kids) => { o.textContent = kids.map((k) => k.textContent).join(''); o.children = kids; };
+  o.ownerDocument = { createElement: fakeEl };
   o.classList = {
     add: (c) => { const s = new Set(o.className.split(' ').filter(Boolean)); s.add(c); o.className = [...s].join(' '); },
     remove: (c) => { o.className = o.className.split(' ').filter((x) => x && x !== c).join(' '); },
@@ -60,6 +66,11 @@ test('under the whole output the button is Show less, with no tip, and Open in e
   F.foot(entry, true);
   assert.equal(entry.outMore.textContent, 'Show less');
   assert.equal(F.SHOW_LESS, 'Show less');
+  assert.deepEqual(entry.outMore.children.map((c) => [c.tagName, c.className, c.textContent]), [['SPAN', 'out-words', 'Show less']],
+    'its words in a part of their own, for a high contrast theme to underline without the arrow');
+  const words = entry.outMore.firstElementChild;
+  F.foot(entry, true);
+  assert.equal(entry.outMore.firstElementChild, words, 'written once, not again with each update');
   assert.ok(entry.outMore.classList.contains('out-less'));
   assert.ok(F.isLess(entry.outMore));
   assert.equal(entry.outMore.hidden, false);
@@ -150,10 +161,7 @@ test('Show less on a short output brings Show more back at once where a line is 
     observe(t) { this.on.add(t); }
     unobserve(t) { this.on.delete(t); }
   }
-  const doc = { defaultView: { ResizeObserver: RO }, createElement: fakeEl };
-  pre.ownerDocument = doc;
-  pre.children = [];
-  pre.replaceChildren = (...kids) => { pre.children = kids; pre.textContent = kids.map((k) => k.textContent).join(''); };
+  pre.ownerDocument = { defaultView: { ResizeObserver: RO }, createElement: fakeEl };
   const entry = { outPre: pre, outBox: fakeEl('div'), outMore: fakeEl('button'), outOpen: fakeEl('button') };
   const out = 'one\ntwo is long\nthree\nfour\nfive';
   /* What chat.js showOutput does for a short output on a Claude Code page: no count, the lines painted, then the foot. */
@@ -205,7 +213,9 @@ test('Show less\'s arrow points up and is not read out, its words underlined in 
   const rules = rulesOf(CSS);
   assert.deepEqual(of(rules, 'body[data-agent="Claude Code"] .out-more.out-less::after'), { content: "'\\eab7' / ''" },
     'the codicon arrow up, with no words for a screen reader');
-  assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent="Claude Code"] .out-more.out-less'), { 'text-decoration': 'underline', 'text-underline-offset': '2px' });
+  assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent="Claude Code"] .out-more.out-less > .out-words'), { 'text-decoration': 'underline', 'text-underline-offset': '2px' },
+    'its words underlined, not the arrow: a flex item would take the button's underline too');
+  assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent="Claude Code"] .out-more.out-less'), {}, 'not the button itself');
   for (const r of rules) {
     assert.match(r.selector, /\[data-agent="Claude Code"\]/, `${r.selector}: on a Claude Code page only`);
     assert.match(r.selector, /\.out-more\.out-less/, `${r.selector}: Show less alone`);

@@ -22,9 +22,10 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ClaudeOutFold = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* The words of the button under a box that shows the whole output, and the class that marks it. */
+  /* The words of the button under a box that shows the whole output, the class that marks it and that of its words. */
   const SHOW_LESS = 'Show less';
   const LESS = 'out-less';
+  const WORDS = 'out-words';
 
   /* Whether `button` is Show less. */
   const isLess = (button) => !!button && button.classList.contains(LESS);
@@ -41,7 +42,13 @@
       return;
     }
     b.classList.add(LESS);
-    if (b.textContent !== SHOW_LESS) b.textContent = SHOW_LESS;
+    /* Its words in a part of their own, which a high contrast theme underlines without the arrow after them. */
+    if (b.textContent !== SHOW_LESS || !b.firstElementChild) {
+      const words = b.ownerDocument.createElement('span');
+      words.className = WORDS;
+      words.textContent = SHOW_LESS;
+      b.replaceChildren(words);
+    }
     b.removeAttribute('title');
     b.hidden = false;
     entry.outOpen.hidden = false;
@@ -75,5 +82,5 @@
     });
   }
 
-  return { foot, press, holds, isLess, SHOW_LESS, LESS };
+  return { foot, press, holds, isLess, SHOW_LESS, LESS, WORDS };
 }));

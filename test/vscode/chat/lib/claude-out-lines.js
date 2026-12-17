@@ -13,7 +13,8 @@
  * on one row each and the last wraps onto two rows, set in by two characters, with Show more and Open in editor under
  * it. The three lines of a listing are on a row each, with Show more; the three of a script all wrap, no row left out
  * and no Show more. Show more shows the five lines whole, every line wrapping, set in by two characters, the one that
- * starts with four spaces by six. Sizes within half a pixel. The theme, the layout and the tab are put back as they were.
+ * starts with four spaces by six, Show less and Open in editor under them. Sizes within half a pixel. The theme, the
+ * layout and the tab are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-lines');
@@ -197,14 +198,14 @@ async function run(t) {
     check(!!whole && whole.lines.every((l, i) => near(hangOf(l), (i === 3 ? 6 : 2) * whole.ch)),
       `Show more: each line's rows after its first are set in by two characters, the one that starts with four spaces by six (${whole ? (6 * whole.ch).toFixed(2) : '?'}px)`,
       whole && whole.lines.map((l) => l.indent));
-    check(!!whole && !whole.more, 'Show more: the button is gone once the whole output shows', whole && whole.more);
+    check(!!whole && whole.more === 'Show less' && whole.open, 'Show more: under the whole output the button says Show less, Open in editor beside it', whole && { more: whole.more, open: whole.open });
     await c.f.evaluate((cmd) => {
       const row = [...document.querySelectorAll('#log .tool.cc-shell')].find((r) => (r.querySelector('.tool-in pre') || {}).textContent === cmd);
       row.scrollIntoView({ block: 'center' });
     }, call('five').command);
     await page.mouse.move(2, 450);
     await shot('claude-out-lines-03-shown', { features: ['claude-out-lines'], part: common.EDITOR,
-      expect: 'The Light Modern conversation after Show more under the script\'s box: its five lines whole, "two: the quick brown fox…", "    four: indented, …" and "five: the quick brown fox…" each wrapping onto more rows, the rows after the first set in by two characters, those of the "four" line by six; no line ends in "…" and there is no Show more under the box. Not: a line cut short, the wrapped rows starting at the box\'s left edge.' });
+      expect: 'The Light Modern conversation after Show more under the script\'s box: its five lines whole, "two: the quick brown fox…", "    four: indented, …" and "five: the quick brown fox…" each wrapping onto more rows, the rows after the first set in by two characters, those of the "four" line by six; no line ends in "…", and under the box "Show less" with a small arrow pointing up and "Open in editor" at the right. Not: a line cut short, the wrapped rows starting at the box\'s left edge, "Show more" under the box.' });
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await api('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});

@@ -4582,6 +4582,12 @@ async function main() {
        nothing; in a dark and a light theme and opened again from the transcript, on the stand-in claude program
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
+    /* The foot of a Claude Code command's whole output: Show less with the focus where its count of more lines or Show
+       more was, its arrow up and read out as its words, Open in editor at its right, in the quiet ink, its words
+       underlined in a high contrast theme; Show less folds the box again, the button kept where it was in the view,
+       and Show more is back at once under a short output; from the keyboard too, a held key's repeat doing nothing, in
+       a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-out-fold.js). */
+    if (!real && step('claude-out-fold')) await require('./lib/claude-out-fold').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
