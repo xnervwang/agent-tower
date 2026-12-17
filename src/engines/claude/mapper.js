@@ -18,6 +18,9 @@
  * A subagent's messages carry the id of the tool call that started it in parent_tool_use_id; they become `subagent`
  * events of that call, titled by the call's description. A subagent the program runs in the background answers its
  * call at once; it stays running until its task's notification, whose summary (its report) the `done` event carries.
+ * One the call waited for ends with its call's result, whose report (subagent-report.js callReport()) its `done` event
+ * carries. A report a subagent hands back as a message (subagent-report) is the summary of its end: of the end to come
+ * while it runs, and of an end sent again with it once it ended with no report or another one.
  * A subagent's events other than its steps carry its tokens so far, its own transcript and its model where they are
  * known, when its call was made and when the event happened (subagent-data.js), and a running one has an event of its
  * own each time its tokens change and once its transcript is known. A subagent's messages begin no turn: one in the background goes on after the turn that started it has ended, and as
@@ -115,6 +118,7 @@ const { patchOf } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
 const { createSubagentData, decorate } = require('./subagent-data');
+const { callReport, handedReport } = require('./subagent-report');
 const { resumeFailure } = require('./channel-pin');
 
 const PROVIDER = 'claude';
@@ -1025,12 +1029,33 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* The held messages from other sessions told as held (heldLineOf()). */
   const heldShown = new Set();
   const subagents = new Map();
-  /* The subagents that ended, by their call's id, oldest first: { title, status }, `status` that of their end event. */
+  /* The subagents that ended, by their call's id, oldest first: { title, status, summary, end }, `end` their end event
+     and `status` and `summary` its own. */
   const ended = new Map();
-  const forget = (id, status = 'done') => {
+  const forget = (id, status = 'done', end = null) => {
     const sub = subagents.get(id);
-    if (sub) { ended.delete(id); ended.set(id, { title: sub.title, status }); if (ended.size > ENDED_TITLES) ended.delete(ended.keys().next().value); }
+    if (sub) {
+      ended.delete(id);
+      ended.set(id, { title: sub.title, status, summary: (end && end.summary) || '', end });
+      if (ended.size > ENDED_TITLES) ended.delete(ended.keys().next().value);
+    }
     subagents.delete(id);
+  };
+  /* A subagent's report handed back as a message (subagent-report, the record `rec`), found by the task that sent it:
+     the end of one still running carries it (sub.report), and one that finished with no report or another one ends
+     again with it, at the time it ended, as Claude Code's panel shows the hand-back's report in its details. */
+  const handedBack = (rec, out) => {
+    const { report, taskId, named } = handedReport(rec);
+    if (!report) return;
+    const id = [taskCalls.get(taskId), named].find((x) => x && (subagents.has(x) || ended.has(x)));
+    if (!id) return;
+    const live = subagents.get(id);
+    if (live) { live.report = report; return; }
+    const gone = ended.get(id);
+    if (gone.status !== 'done' || gone.summary === report) return;
+    gone.summary = report;
+    const when = gone.end && typeof gone.end.at === 'number' ? { at: gone.end.at } : {};
+    out.push({ type: 'subagent', childId: id, title: gone.title, status: 'done', toolId: id, summary: report, ...when });
   };
   /* The reply the program made up for a model call of the turn that failed (failedCall()), held back as { ev, text }:
      a turn that ends in an error says its words as its error, so they show once; when the model goes on after it, or
@@ -1296,6 +1321,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (!turn && sent > 0 && (!opening || sent < opening)) opening = sent;
         begin(out, at, true, kind);
         out.push(ev);
+        if (kind === 'subagent-report') handedBack(msg, out);
         return;
       }
       /* Its pastes as a replay of the transcript gives them: a long one as a Pasted text document (history.js). */
@@ -1356,8 +1382,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
           const status = stopped ? 'stopped' : b.is_error === true ? 'failed' : 'done';
           const done = { type: 'subagent', childId: id, title: subagents.get(id).title, status, toolId: id };
           if (stopped) done.summary = how.summary || subagents.get(id).title;
+          /* One that finished ends with its report: the call's result, else a report it handed back as a message. */
+          const report = status === 'done' ? callReport(meta, ev.content) || subagents.get(id).report || '' : '';
+          if (report) done.summary = report;
           out.push(done);
-          forget(id, status);
+          forget(id, status, done);
         }
       } else out.push(wrap(msg, ev));
       take(work.result(id, { meta, text: ev.content, isError: ev.isError }), out);
@@ -1365,15 +1394,16 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
 
   /* The events of background.js, with a subagent's end as a `subagent` event of the call that started it; `report`,
-     when given, is the summary of the subagent that ended. */
+     when given, is the summary of the subagent that ended, else the report it handed back as a message. */
   const take = (evs, out, report = '') => {
     for (const ev of evs) {
       if (ev.type !== 'subagentEnd') { out.push(ev); continue; }
       const sub = subagents.get(ev.toolId);
       const done = { type: 'subagent', childId: ev.toolId, title: (sub && sub.title) || ev.title || 'Subagent', status: ev.status, toolId: ev.toolId };
-      if (report || ev.summary) done.summary = report || ev.summary;
+      const said = report || (sub && ev.status === 'done' && sub.report) || ev.summary;
+      if (said) done.summary = said;
       if (ev.status === 'failed' && ev.summary) done.error = ev.summary;
-      forget(ev.toolId, ev.status);
+      forget(ev.toolId, ev.status, done);
       out.push(done);
     }
   };
