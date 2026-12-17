@@ -10635,8 +10635,10 @@
   /* Set while Esc in the box gives the focus back to the ring, which would open the box again. */
   let ctxRefocus = false;
   const agentHas = (name) => commands.some((c) => c && c.name === name);
-  /* Whether the dialog offers to compact: the agent has a compact command, or a request of its own for it. */
-  const usageCompacts = () => agentHas('compact') || caps.compact === true;
+  /* Whether the dialog offers to compact: the agent has a compact command, or a request of its own for it. Claude Code
+     always has /compact, also before its program has listed its commands with the first reply, so a new conversation's
+     ring is named "see usage or compact" as the Claude Code panel names its own. */
+  const usageCompacts = () => AGENT === 'Claude Code' || agentHas('compact') || caps.compact === true;
   const CU = window.ChatUsage || null;
   function fillCtxBox() {
     if (CH && CH.fillCtxBox(ctxBox, meterPlan)) return;

@@ -36,6 +36,10 @@ test('a new conversation\'s ring is named 0% used and its box says all of the co
   assert.equal(U.remainingLine(used), '96% of context remaining.');
 });
 
+test('a Claude Code page offers to compact before its program has listed its commands', () => {
+  assert.match(PAGE, /const usageCompacts = \(\) => AGENT === 'Claude Code' \|\| agentHas\('compact'\) \|\| caps\.compact === true;/);
+});
+
 test('the box asks the agent what fills the window only once the conversation has something in it', () => {
   assert.equal(P.ctxAsksOnOpen({ contextUsed: 0 }, false), false, 'a new conversation');
   assert.equal(P.ctxAsksOnOpen(null, false), false);

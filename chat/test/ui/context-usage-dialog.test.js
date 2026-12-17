@@ -412,7 +412,7 @@ test('chat.js gives the ring one share and the panel\'s name, and opens the dial
   assert.match(PAGE, /el, icon, head: \(\) => head, ask: \(\) => ctxAsk,/);
   assert.doesNotMatch(PAGE, /keeper\(|accountHead|heldAccount/, 'the view keeps the account itself');
   assert.match(PAGE, /ring\.setAttribute\('aria-label', AGENT !== 'Codex' && CU \? CU\.ringName\(pct, usageCompacts\(\)\) :/);
-  assert.match(PAGE, /const usageCompacts = \(\) => agentHas\('compact'\) \|\| caps\.compact === true;/);
+  assert.match(PAGE, /const usageCompacts = \(\) => AGENT === 'Claude Code' \|\| agentHas\('compact'\) \|\| caps\.compact === true;/);
   assert.match(PAGE, /const usage = AGENT !== 'Codex' && CU \? CU\.create\(\{/, 'a Codex page keeps its own meter box');
   const click = /ring\.addEventListener\('click', \(e\) => \{([\s\S]*?)\n  \}\);/.exec(PAGE)[1];
   assert.match(click, /^\s*if \(CH && CH\.ringClick\(e\)\) return;/, 'a Codex ring compacts as Codex\'s meter does');
