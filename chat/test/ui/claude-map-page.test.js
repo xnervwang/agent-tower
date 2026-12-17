@@ -105,7 +105,7 @@ test('the page draws Claude Code\'s sections in Claude Code Plus\'s order, and C
 
 test('with agentTower.chat.detachedCommands or backgroundSessions off the page leaves those out, and draws the map again when a setting changes', () => {
   assert.match(PAGE, /off\.includes\('detachedCommands'\) \? \['detached'\] : \[\]\), \.\.\.\(off\.includes\('backgroundSessions'\) \? \['sessions', 'workers'\] : \[\]\)/);
-  assert.match(PAGE, /const m = C\.pillMap\(shownMap\(agentMap\), inTurn, head\);/);
+  assert.match(PAGE, /const shown = shownMap\(agentMap\);\n\s*const m = C\.pillMap\(shown, inTurn, head\);/);
   assert.match(PAGE, /document\.body\.dataset\.off = [^\n]+\n[^\n]*\n\s+if \(agentMap\) drawMap\(\);/);
 });
 

@@ -12298,7 +12298,11 @@
     if (!bgEl.hidden) bgEl.open = true;
   }
   function drawMap() {
-    const m = C.pillMap(shownMap(agentMap), inTurn, head);
+    const shown = shownMap(agentMap);
+    const m = C.pillMap(shown, inTurn, head);
+    /* A pill there only for the commands the running turn runs (C.pillMap, the host's map having nothing) is marked, so
+       that the row under a Codex page's box gives it no room the row does not have (composer-fit.js, codex-chrome.js). */
+    bgEl.toggleAttribute('data-turn-only', !!m && !(shown && shown.shown === true));
     paintMap(m || (soloOpen ? C.soloMap(head) : null), !m);
   }
   /* Draws map `m`, `solo` for the one /workflows and /tasks open while nothing runs in the background. */

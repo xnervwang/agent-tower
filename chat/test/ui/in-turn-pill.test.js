@@ -80,7 +80,9 @@ test('the pill shows for the turn\'s commands when the host\'s map has nothing, 
 test('the page counts the turn\'s commands from its head and draws the pill with them', () => {
   assert.match(PAGE, /if \(C\.inTurnOf\(h\) !== inTurn \|\| \(inTurn && !agentMap\)\) \{ inTurn = C\.inTurnOf\(h\); drawMap\(\); \}/,
     'each head that changes the count draws the pill again, and each head while the map is the page\'s own, whose row tells of the head');
-  assert.match(PAGE, /const m = C\.pillMap\(shownMap\(agentMap\), inTurn, head\);/);
+  assert.match(PAGE, /const shown = shownMap\(agentMap\);\n\s*const m = C\.pillMap\(shown, inTurn, head\);/);
+  assert.match(PAGE, /bgEl\.toggleAttribute\('data-turn-only', !!m && !\(shown && shown\.shown === true\)\);/,
+    'a pill there only for the turn\'s commands, the host\'s map having nothing, is marked so for the row under the box');
   assert.match(PAGE, /C\.mapDot\(m, inTurn, failures, AGENT\)/);
   assert.match(PAGE, /C\.mapSummary\(m, AGENT, inTurn, failures\)/);
 });

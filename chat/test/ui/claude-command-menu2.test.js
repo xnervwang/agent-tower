@@ -300,7 +300,7 @@ test('/workflows and /tasks open the agent map also while nothing runs in the ba
   assert.equal(C.mapDot(C.soloMap({ status: 'idle' })), 'idle', 'its dot is the quiet one');
   assert.equal(C.mapSummary(C.soloMap({ status: 'idle' }), 'Claude Code'), '');
   assert.match(PAGE_JS, /function openMap\(\) \{\n\s*if \(bgEl\.hidden\) \{ soloOpen = true; drawMap\(\); \}\n\s*if \(!bgEl\.hidden\) bgEl\.open = true;\n\s*\}/);
-  assert.match(PAGE_JS, /const m = C\.pillMap\(shownMap\(agentMap\), inTurn, head\);\n\s*paintMap\(m \|\| \(soloOpen \? C\.soloMap\(head\) : null\), !m\);\n\s*\}/);
+  assert.match(PAGE_JS, /const shown = shownMap\(agentMap\);\n\s*const m = C\.pillMap\(shown, inTurn, head\);\n(?:\s*\/\*[^]*?\*\/\n)?\s*bgEl\.toggleAttribute\('data-turn-only', [^\n]+\);\n\s*paintMap\(m \|\| \(soloOpen \? C\.soloMap\(head\) : null\), !m\);\n\s*\}/);
   assert.match(PAGE_JS, /function paintMap\(m, solo\) \{\n\s*bgEl\.hidden = !m;\n\s*bgEl\.classList\.toggle\('solo', solo && !!m\);/);
   assert.match(PAGE_JS, /if \(!bgEl\.open\) \{\n\s*if \(soloOpen\) \{ soloOpen = false; drawMap\(\); \}/, 'it goes once closed');
   assert.match(PAGE_JS, /else if \(waitsChanged\) drawMap\(\);\n\s*else if \(soloOpen\) drawMap\(\);/, 'its dot follows the conversation while open');
