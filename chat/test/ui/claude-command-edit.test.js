@@ -426,7 +426,7 @@ test('chat.js fills a Claude Code command\'s box with the command as the call ha
 
 test('an allow sends the changed command, the box for other words takes its new number, and the call\'s row opens once the card shows another command', () => {
   assert.match(PAGE, /const command = decision !== 'deny' && CE \? CE\.changedOf\(entry\.item\.requestId, entry\.item\.request \|\| \{\}\) : null;/);
-  assert.match(PAGE, /\.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\) \}\);/);
+  assert.match(PAGE, /\.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\),\n\s+\.\.\.\(esc \? \{ byEscape: true \} : \{\}\) \}\);/);
   assert.match(PAGE, /if \(entry && entry\.denyKey === '3' && \(e\.key === '3' \|\| e\.key === '4'\)\) \{ if \(e\.key === '3' && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); \} return; \}/,
     'the box for other words takes 3 once the second answer went, and 4 answers nothing');
   assert.match(PAGE, /if \(shut && waiting && !entry\.openedForEdit && CE && CE\.edited\(\(nodes\.get\(item\.permissionItem\) \|\| \{\}\)\.what\)\) \{ entry\.openedForEdit = true; setOpen\(entry, true\); \}/);

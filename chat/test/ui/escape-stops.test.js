@@ -68,7 +68,7 @@ test('Esc declines a waiting permission request and cancels a waiting question w
   assert.equal(C.escapeAction({ status: 'running', request: true }), 'abort', 'stopping the turn answers it the same way');
   assert.equal(C.escapeAction({ status: 'running', stops: false, request: true, menu: true }), 'closeMenu', 'an open list first');
   assert.match(PAGE, /request: !!waiting, ask: !!asked \}\);/);
-  assert.match(PAGE, /else if \(act === 'deny'\) \{ e\.preventDefault\(\); answer\(waiting, 'deny'\); \}/);
+  assert.match(PAGE, /else if \(act === 'deny'\) \{ e\.preventDefault\(\); answer\(waiting, 'deny', \{ byEscape: true \}\); \}/);
   assert.match(PAGE, /else if \(act === 'cancelAsk'\) \{ e\.preventDefault\(\); answerAsk\(asked, false\); \}/);
   assert.match(PAGE, /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = AGENT === 'Claude Code' \|\| AGENT === 'Codex' \|\| composerSet\.escapeStops === false \? 'Esc' : '';/,
     'No names Esc on a Claude Code page, where stopping the turn declines it too, on a Codex page, whose Esc declines it, and on the others only while Esc does not stop the turn');
