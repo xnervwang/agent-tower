@@ -362,6 +362,7 @@ const NEEDS = {
   'claude-page-head': [],
   'claude-card-long-lines': [],
   'claude-h3-composer': [],
+  'new-from-page-focus': [],
   'claude-long-folds': [],
   'claude-perch': [],
   'claude-call-box': [],

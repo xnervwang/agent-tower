@@ -475,13 +475,14 @@ You can open your workspace's Claude Code conversations from the Conversations s
 
 #### Settings and keys
 
-Agent Tower reads three settings from the Claude Code extension, but you can override each one with the matching Agent Tower setting:
+Agent Tower reads four settings from the Claude Code extension, but you can override each one with the matching Agent Tower setting:
 
 | Claude Code extension setting | In Agent Tower |
 | --- | --- |
 | `claudeCode.environmentVariables` | Added to every Claude Code channel's environment; a variable in the channel's `env` wins |
 | `claudeCode.claudeProcessWrapper` | Used while `agentTower.chat.claude.processWrapper` is empty |
 | `claudeCode.disableLoginPrompt` | Used while `agentTower.chat.claude.disableLoginPrompt` is not set |
+| `claudeCode.archiveInactiveSessions` | Used while `agentTower.sessions.archiveAfterDays` is not set; Never is 0 |
 
 These keyboard shortcuts from Claude Code's panel also work in Agent Tower.
 
