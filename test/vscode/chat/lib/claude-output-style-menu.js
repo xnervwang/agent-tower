@@ -15,8 +15,8 @@
  * row, Esc closes the menu with the turn untouched, Enter picks the lit style (the program then says it is in use, so
  * the menu opened again checks it), a press on the conversation closes it, and Enter on Build a custom style opens the
  * dialog of that name on its first step, the focus in its Name box, Esc there closing it and giving the box the
- * keyboard back. Each length within half a pixel (a screen pixel where the window is zoomed out). The channel setting
- * is put back as it was.
+ * keyboard back. Each length within half a pixel, and the 1px edge and ring one screen pixel, where the window is
+ * zoomed out (screen-px.js). The channel setting is put back as it was.
  */
 const path = require('path');
 const { kit, sentIn, litRow } = require('./t1-menu');
@@ -56,7 +56,7 @@ function readStyles() {
     const svg = mark && mark.querySelector('svg');
     const line = svg && svg.querySelector('path');
     return { ...R(row), id: row.id, name: (row.querySelector('.cl-style-name') || {}).textContent, lit: row.classList.contains('active'), selected: row.getAttribute('aria-selected'),
-      pad: rs.padding, radius: rs.borderTopLeftRadius, outline: `${rs.outlineStyle} ${rs.outlineWidth}`, fill: rs.backgroundColor,
+      pad: rs.padding, radius: rs.borderTopLeftRadius, outline: rs.outlineStyle, ring: rs.outlineWidth, fill: rs.backgroundColor,
       mark: svg ? { ...R(svg), d: line ? line.getAttribute('d') : '', stroke: line ? parseFloat(getComputedStyle(line).strokeWidth) : 0 } : null };
   });
   const sec = menu.querySelector('.cl-style-build-section');
@@ -115,7 +115,7 @@ async function run(t) {
     const em = x.em;
     const widest = Math.min(44 * em, x.dock.w);
     check(!!o.slash && near(x.menu.x, o.slash.x) && near(x.menu.b, o.slash.b), 'the menu stands where the / list stood: its left and bottom edges on the list\'s', { menu: x.menu, slash: o.slash });
-    check(near(x.menu.w, widest) && x.menu.radius === '8px' && x.menu.border === '1px', `the menu is ${widest}px wide (44em, or the box's width), with a 1px edge and corners of 8px, as the / list`, { menu: x.menu, dock: x.dock, em });
+    check(near(x.menu.w, widest) && x.menu.radius === '8px' && SP.isEdge(x.menu.border, 1, PX), `the menu is ${widest}px wide (44em, or the box's width), with a 1px edge and corners of 8px, as the / list`, { menu: x.menu, dock: x.dock, em });
     check(!!x.head && x.head.text === 'Output style' && near(x.head.font, em - 1) && x.head.weight === '500' && x.head.pad === '4px 12px 3px',
       'the heading Output style at the panel\'s secondary size, 500, padded 4px 12px 3px', x.head);
     const rows = x.rows;
@@ -123,8 +123,8 @@ async function run(t) {
     const inner = { x: x.menu.x + 1 + 5, w: x.menu.w - 2 - 10 };
     check(rows.every((r) => near(r.h, 26) && near(r.x, inner.x) && near(r.w, inner.w) && r.radius === '4px' && r.pad === '4px 7px'),
       'each row 26px high, 5px in from the menu\'s sides, with corners of 4px and padding of 4px 7px', rows.map((r) => ({ name: r.name, x: r.x, w: r.w, h: r.h, pad: r.pad, radius: r.radius })));
-    check(rows[0].selected === 'true' && rows[0].lit && rows[0].outline === 'solid 1px' && rows.slice(1).every((r) => !r.lit && r.selected === 'false'),
-      'Default is the selected option, lit inside a 1px ring', rows.map((r) => ({ name: r.name, lit: r.lit, selected: r.selected, outline: r.outline })));
+    check(rows[0].selected === 'true' && rows[0].lit && rows[0].outline === 'solid' && SP.isEdge(rows[0].ring, 1, PX) && rows.slice(1).every((r) => !r.lit && r.selected === 'false'),
+      'Default is the selected option, lit inside a 1px ring', rows.map((r) => ({ name: r.name, lit: r.lit, selected: r.selected, outline: r.outline, ring: r.ring })));
     check(!!rows[0].mark && rows[0].mark.d === CHECK && near(rows[0].mark.w, 16) && near(rows[0].mark.stroke, 1.25, 0.01) && !rows[1].mark && !rows[2].mark,
       'Default has the drawn check, 16px, stroked 1.25px; the others none', rows.map((r) => r.mark));
     check(!!rows[3].mark && rows[3].mark.d === CHEVRON && !!x.line && near(x.line.h, 1) && x.line.margin === '0px 12px 4px',
