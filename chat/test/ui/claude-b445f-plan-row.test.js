@@ -19,7 +19,7 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 const css = fs.readFileSync(path.join(MEDIA, 'claude-plan-states.css'), 'utf8');
 const ROW = 'body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head';
 
-/* The declarations of the rule whose selector is `sel` in `text`, as one string. */
+/* The declarations of `sel`'s rule in `text`, as one string. */
 function rule(text, sel) {
   const i = text.indexOf(`${sel} {`);
   assert.ok(i >= 0, `no rule for ${sel}`);

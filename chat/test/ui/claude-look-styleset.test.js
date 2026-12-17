@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The Claude Code panel's new look for the cards, menus and dialogs of a Claude Code or OpenCode page (media/
- * claude-look.css): the panel's colour formulas as tokens, worked out from the theme's colours alone; the request card,
- * its answers, its menu of places and its box for other words; the question card; the model menu (with its left edge
- * on the model button's, media/chat.js openModels); the dialogs and the Slash commands dialog's width
- * (media/claude-slash-dialog.js) and the Status dialog's facts (media/claude-extras.js); and the sign-in page's ground in a
- * tab. The sheet comes after the sheets whose rules it replaces, and none of its rules reaches a Codex page but those
- * of a shell call's row and of the parts of a request card it shares with the other pages.
+ * On Claude Code and OpenCode pages, media/claude-look.css follows the official Claude Code panel's design: theme
+ * colours alone supply the inputs to the panel's colour formulas, expressed as tokens; the styles cover the request
+ * card (answer buttons, save-location menu and free-text field), the question card, the model menu (media/chat.js
+ * openModels aligns its left edge with the model button's left edge), the dialogs (including the Slash commands dialog
+ * width in media/claude-slash-dialog.js and the Status dialog details in media/claude-extras.js), and the sign-in page
+ * background when opened in a tab. The stylesheet loads after the stylesheets it overrides; on Codex pages, only the
+ * shell call row and shared request card elements use its rules.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -66,16 +66,16 @@ function rulesOf(css) {
   read(text, '');
   return out;
 }
-/* A Codex page's shell call's row takes the page's tokens in itself (claude-shell-frame.test.js holds those). */
+/* On a Codex page the shell call row sets the page's tokens on itself (claude-shell-frame.test.js tests those). */
 const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* (\.tool\.cc-shell|\.permission)$/;
 const RULES = rulesOf(CSS).filter((r) => !SHELL_ROW.test(r.selector));
 /* What the rules for `selector` (in `media`) set, the later over the earlier. */
 const of = (selector, media = '') => Object.assign({}, ...RULES.filter((r) => r.selector === selector && r.media === media).map((r) => r.decl));
 const P = 'body:not([data-agent="Codex"])';
 const CARD = `${P} .permission:not(.settled)`;
-/* The open card's rules that every page has: its frame, title and fold button, and its room. */
+/* The open card's rules shared by every page: its frame, title, fold button and spacing. */
 const OPEN = 'body[data-agent] .permission:not(.settled)';
-/* The open card's answers, which every page has but a Codex card that opens a link (its own, side by side). */
+/* The open card's answers, on every page except a Codex card that opens a link, which has its own side by side. */
 const ANSWERS = 'body[data-agent] .permission:not(.settled, .cx-link)';
 const ASK = `${P} .question.cc-ask.cc-tabs.docked:not(.settled)`;
 

@@ -26,7 +26,7 @@ const { at } = require('./page-order');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const P = 'body[data-agent]';
 const CARD = `${P} .permission:not(.settled)`;
-/* The open card's rules that every page has: its frame, title and fold button, and its room. */
+/* The open card's rules shared by every page: its frame, title, fold button and spacing. */
 const OPEN = 'body[data-agent] .permission:not(.settled)';
 const LINE = 19.305;
 const near = (a, b, d = 0.5) => Math.abs(a - b) <= d;

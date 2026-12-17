@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The auto mode line of a Claude Code page docked on top of the message box, outside it, as the Claude Code panel docks
- * its notice (media/claude-mode-line-dock.css): the page hands the line a place in the dock right before the box
- * (chat.js), the line goes there (media/claude-permission-mode.js), and the sheet draws the two as one box, hiding the
- * line while a menu over the box is open.
+ * The Claude Code page follows the Claude Code panel's notice layout: chat.js provides a dock just above and outside
+ * the message box, media/claude-permission-mode.js places the auto mode line in that dock, and
+ * media/claude-mode-line-dock.css styles the line and message box as one box and hides the line while a menu is open
+ * over the message box.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

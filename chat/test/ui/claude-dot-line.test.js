@@ -38,13 +38,13 @@ const SCOPED = rulesOf((() => {
    first line. */
 const CC = 'body:not([data-agent="Codex"], [data-agent="Claude Code"])';
 const ROW = `${CC} :is(.tool:not(.subagent), .question.settled).tl`;
-/* A Claude Code page's call and answered question. */
+/* A call and an answered question on a Claude Code page. */
 const CLAUDE = 'body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl';
 /* The call's name and the answered question's label, in one rule. */
 const NAMES = [`${CC} :is(.tool.tl:not(.subagent) > .tool-head .tool-name, .question.settled.tl > .perm-title > .perm-label)`];
 const ANCHOR = '--cc-row-name';
-/* Where the rows name no anchors (anchor-scope not supported), the middle of the row's first line under its time line,
-   whose height the page gives the row (claude-dot-meta.js). */
+/* Where anchor-scope is not supported and the rows name no anchors: the middle of the row's first line under its time
+   line, whose height the page sets on the row (claude-dot-meta.js). */
 const META = 'var(--cc-meta-h, 0px)';
 const MID = `anchor(${ANCHOR} center, calc(${META} + 14.5px))`;
 

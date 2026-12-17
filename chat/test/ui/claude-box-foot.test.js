@@ -27,13 +27,13 @@ const CC = 'body:not([data-agent="Codex"])';
 const OPEN = '.tool.open:not(.has-prompt)';
 const ROW = `${CC} ${OPEN}[data-next="row"]`;
 const REPLY = `${CC} ${OPEN}[data-next="reply"]:not(:has(+ .msg.reply.remark))`;
-/* chat.css's room under an open call's box on every page, and its room before a thinking row on the other pages. */
+/* chat.css's space under an open call's box on every page, and before a thinking row on the other pages. */
 const ANY = ':is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))), body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)';
 const px = (v) => { const m = /^(-?[\d.]+)px$/.exec(String(v || '').trim()); return m ? Number(m[1]) : NaN; };
-/* Where the next row's name starts under the box: the room, then the row's top padding and the half of the room its
-   line leaves over its words (chat.css .tl, 5px; a name's line 19.5px high over 15.5px of words, 2px). */
+/* How far under the box the next row's name starts: the space, the row's top padding (chat.css .tl, 5px), and half
+   the gap between the name's 19.5px line and its 15.5px text (2px). */
 const NAME_IN_ROW = 7;
-/* Where a reply's words start in their row (chat.css .msg.reply.tl's 10px top padding and their line's 2px). */
+/* How far into its row a reply's text starts: chat.css .msg.reply.tl's 10px top padding plus 2px of its line height. */
 const WORDS_IN_REPLY = 12;
 
 test('the next row starts 9.5px under an open call\'s box, so its name is 16.5px under it, as on the panel', () => {
@@ -66,7 +66,7 @@ test('in a high contrast theme a declined or stopped command keeps the contrast 
   assert.ok(rule, 'claude-call-marks.css gives a failed command\'s box the error text\'s edge');
   assert.equal(rule.decl['--cc-well-border'], 'var(--cc-error-text)');
   assert.match(rule.selector, /:not\(:has\(> \.tool-head > \.tool-state\.declined\)\)/, 'not a command whose state says it was declined or stopped');
-  /* chat.js marks Declined, Interrupted and Stopped rows so (P.outcomeOf); a command that failed is not. */
+  /* chat.js labels Declined, Interrupted and Stopped rows (P.outcomeOf); a failed command gets no such label. */
   const P = require('../../media/chat.js');
   assert.equal(P.outcomeOf('Claude Code', { state: 'error', result: "The user doesn't want to proceed with this tool use. The tool use was rejected." }).label, 'Declined');
   assert.equal(P.outcomeOf('Claude Code', { state: 'error', result: '[Request interrupted by user for tool use]' }).label, 'Interrupted');

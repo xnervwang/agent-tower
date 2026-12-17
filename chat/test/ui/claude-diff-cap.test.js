@@ -28,10 +28,10 @@ const { at } = require('./page-order');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const P = 'body:not([data-agent="Codex"])';
 const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
-/* A request card's change and the row under it are held so on every page (claude-box-cap.css). */
+/* claude-box-cap.css applies to a request card's change and the row under it on every page. */
 const CARD = 'body[data-agent] .permission:not(.settled)';
 const CARD_HC = 'body.vscode-high-contrast[data-agent]';
-/* The open card's rules that every page has: its frame, title and fold button, and its room. */
+/* The open card's rules shared by every page: its frame, title, fold button and spacing. */
 const OPEN = 'body[data-agent] .permission:not(.settled)';
 const ROW = `${P} .tool-diff.cc-row`;
 

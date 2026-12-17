@@ -39,7 +39,8 @@ test('the plus, the slash in its box, the arrow, the info sign and the x are dra
   assert.match(plus, /stroke-width='1.25'/);
   assert.match(plus, /stroke-linecap='round'/);
   assert.match(plus, /M8 2.6v10.8M2.6 8h10.8/);
-  /* The slash and the arrow are the panel's own SlashShortcutCommand and ArrowUp (chat/test/ui/claude-official-glyphs.test.js). */
+  /* The slash and the arrow are the panel's own SlashShortcutCommand and ArrowUp icons;
+     chat/test/ui/claude-official-glyphs.test.js checks the drawings. */
   const slash = decoded(marks['--mark-slash']);
   assert.match(slash, /<path d='M10\.675 2\.125L5\.325 2\.125C4\.205 2\.125/);
   assert.match(slash, /<line x1='9\.875' y1='5\.375' x2='6\.125' y2='10\.625'\/>/);

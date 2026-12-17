@@ -40,15 +40,16 @@ test('the card and the button to the latest message take in what the bar has ove
 });
 
 test('with the rest, the card\'s foot is 6px over the box\'s top whatever fraction of a pixel the bar is high', () => {
-  /* Heights from the page's foot. The log's padding is the bar's offsetHeight, its height in whole pixels; the card's
-     foot is that padding and its sticky inset; the box's top is the bar's height less the strip at its top. */
+  /* Heights are measured up from the bottom of the page. The log's padding is the bar's offsetHeight, rounded to whole
+     pixels; the card's bottom is that padding plus its sticky inset; the box's top is the bar's height minus the strip
+     at the bar's top. */
   const fade = 24, gap = 6;
   for (const [bar, whole] of [[145.5, 146], [145.49, 145], [126, 126], [165.01, 165], [164.75, 165]]) {
     const rest = parseFloat(G.restOf(bar, whole) || '0');
     const foot = whole + (gap - fade + rest);
     const boxTop = bar - fade;
     assert.ok(Math.abs(foot - boxTop - gap) < 1e-9, `bar ${bar} laid out at ${whole}: ${foot - boxTop}`);
-    /* Without it the card was off by what the bar's height was rounded by. */
+    /* Without it the card would be off by the amount the bar's height was rounded by. */
     assert.equal(Math.round((whole + gap - fade - boxTop) * 100) / 100, Math.round((gap + whole - bar) * 100) / 100);
   }
   assert.equal(G.restOf(145.5, 146), '-0.5px');
@@ -119,7 +120,8 @@ test('follow gives the held card and the button the bar\'s rest as the bar is re
 
 /* ---------- "this tool" ---------- */
 
-/* A can_use_tool request for `tool` whose program suggests `rules` ({ toolName, ruleContent? }) for this project. */
+/* A can_use_tool request for `tool`, with the program suggesting `rules` (each { toolName, ruleContent? }) for this
+   project. */
 const asking = (tool, rules) => M.permissionOf({ subtype: 'can_use_tool', tool_name: tool, input: { account: 'Rent', amount: 3 }, tool_use_id: 'toolu_fake_7c41',
   permission_suggestions: [{ type: 'addRules', rules, behavior: 'allow', destination: 'localSettings' }] });
 const partsOf = (req) => P.allowLabel(req, 'Claude Code', 'localSettings').parts;
@@ -131,10 +133,10 @@ test('a grant of a whole MCP tool alone is "this tool", the rule its tooltip, as
     { t: 'this project (just you)', k: 'u', title: 'Saves to .claude/settings.local.json (gitignored)' }]);
   assert.equal(grant.parts.map((p) => p.t).join(''), 'Yes, allow this tool for this project (just you)');
   assert.ok(!grant.parts.some((p) => p.k === 'b'), 'no name in bold');
-  /* The old look, which words the answer from `text`, names the tool as before; so does a screen reader's read-out. */
+  /* The old look builds the answer from `text`, which names the tool; so does a screen reader's read-out. */
   assert.equal(grant.text, `Yes, allow ${tool} for this project (just you)`);
   assert.match(grant.readOut, /1 in all: \(1\) "mcp__ledger__add_entry"$/);
-  /* A server name with a hyphen is a word of the panel's too. */
+  /* The panel also accepts a server name with a hyphen. */
   const dashed = 'mcp__my-ledger__add-entry';
   assert.equal(partsOf(asking(dashed, [{ toolName: dashed }]))[1].t, 'this tool');
 });
@@ -149,12 +151,12 @@ test('any other grant names its rule as before', () => {
   const own = 'mcp__claude-vscode__getDiagnostics';
   assert.deepEqual(bold(partsOf(asking(own, [{ toolName: own }]))), [own]);
   assert.equal(said(partsOf(asking('mcp__claude-in-chrome__navigate', [{ toolName: 'mcp__claude-in-chrome__navigate' }]))), false);
-  /* A tool's own name of more than 40 characters, or a name the panel does not take as a word. */
+  /* A tool name longer than 40 characters, or a name that fails the panel's word check. */
   const long = `mcp__ledger__${'a'.repeat(41)}`;
   assert.equal(said(partsOf(asking(long, [{ toolName: long }]))), false);
   const dotted = 'mcp__ledger__add.entry';
   assert.equal(said(partsOf(asking(dotted, [{ toolName: dotted }]))), false);
-  /* A rule on another tool than the one asked for, two rules, or a tool that is not an MCP server's. */
+  /* A rule for a different tool than the one asked about, two rules, or a tool not from an MCP server. */
   assert.equal(said(partsOf(asking('mcp__ledger__add_entry', [{ toolName: 'mcp__ledger__list' }]))), false);
   assert.equal(said(partsOf(asking('mcp__ledger__add_entry', [{ toolName: 'mcp__ledger__add_entry' }, { toolName: 'mcp__ledger__list' }]))), false);
   assert.equal(said(partsOf(asking('WebSearch', [{ toolName: 'WebSearch' }]))), false);
@@ -164,7 +166,7 @@ test('the answer draws "this tool" as a span of its own with its tooltip, in the
   const page = read('chat.js');
   const start = page.indexOf('function putGrant(entry, grant)');
   const body = page.slice(start, page.indexOf('\n  }\n', start));
-  /* A piece that is neither bold, the place nor a count is a plain span, its title the piece's. */
+  /* A piece that is not bold, the place or a count is a plain span with the piece's title. */
   assert.match(body, /if \(!p\.k\) return document\.createTextNode\(p\.t\);/, 'a piece with no kind is bare words');
   assert.match(body, /const s = el\(p\.k === 'b' \? 'b' : 'span', p\.k === 'u' \? .* : p\.k === 'n' \? 'perm-count' : '', p\.t\);/);
   assert.match(body, /if \(p\.title\) s\.title = p\.title;/);

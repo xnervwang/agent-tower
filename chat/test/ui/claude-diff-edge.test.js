@@ -354,7 +354,7 @@ test('in a dark or a light theme a line added or removed has a clear 2px edge an
 test('a request card\'s lines start 10px in like a row\'s, where chat.css starts them 8px in', () => {
   const lines = linesOf(boxOn({ theme: 'dark', where: 'card' }), EDIT);
   assert.equal(line(lines, 'LIMIT = 100').left, 10);
-  /* What each line is drawn with, not which item of a rule drew it. */
+  /* The values each line ends up with, whichever rule item set them. */
   const drawnOf = (agent, theme) => linesOf(boxOn({ agent, theme, where: 'card' }), EDIT).map(({ by, ...l }) => l);
   const codex = drawnOf('Codex', 'dark');
   assert.deepEqual(codex, drawnOf('OpenCode', 'dark'), "a Codex page's card has an OpenCode page's lines");

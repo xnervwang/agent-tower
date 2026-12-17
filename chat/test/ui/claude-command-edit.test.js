@@ -381,7 +381,8 @@ test('the box\'s edge: the strong hairline under the pointer, a 1px ring of the 
   const ring = 'color-mix(in srgb, var(--at-accent) 99%, transparent)';
   assert.deepEqual(rule(`${P} > .perm-what.mono[role="textbox"]:focus + .cmd-row`),
     { 'border-right-color': ring, 'border-bottom-color': ring, 'border-left-color': ring });
-  /* The ring's inner line on a row neither over the box's end nor under a sliver of it, which keep their own shadow. */
+  /* The ring's inner line on a row that is neither at the box's end nor under a sliver of it; those two rows keep their
+     own shadow. */
   assert.deepEqual(rule(`${P} > .perm-what.mono[role="textbox"]:focus + .cmd-row:not([data-covers]):not([data-sliver])`),
     { 'box-shadow': 'inset 1px -1px var(--at-accent), inset -1px -1px var(--at-accent)' });
   assert.deepEqual(rule(`${P} > .perm-what.mono[role="textbox"]:focus + .cmd-row[data-sunk]::after`), { 'border-color': 'inherit' });

@@ -4,14 +4,15 @@
 
 'use strict';
 /*
- * A chat page's right-click menu as VS Code builds it from package.json's webview/context and its own Cut, Copy and
- * Paste (group 5_cutcopypaste, left out where the page's context sets preventDefaultContextMenuItems), in VS Code's
- * order: groups by name, navigation first and those with none last, each group by its order. A Claude Code page has
- * the conversation's items after Cut, Copy and Paste, Mark as Unread, Rename Conversation and Add to Group... in the
- * order of Claude Code's panel, then Fork Conversation, which the panel's menu has not; words selected in a reply add
- * Quote Reply Text and Ask Side Question About Reply Text between the two, as the panel does; a link's menu has only
- * the link's items, as the panel's has; a Codex page's menu is as it was. The tab of the terminal Open Claude Code in
- * Terminal opens has Claude Code's logo, as the panel's terminal has.
+ * VS Code builds the chat page's right-click menu from package.json's webview/context and adds Cut, Copy and Paste in
+ * group 5_cutcopypaste unless the page's context sets preventDefaultContextMenuItems. The navigation group comes first,
+ * followed by the other groups in name order, then items without a group. Within each group, VS Code sorts items by
+ * their specified order. On a Claude Code page, Mark as Unread, Rename Conversation and Add to Group... follow Cut,
+ * Copy and Paste in the same order as in the Claude Code panel. Fork Conversation comes last and is specific to the
+ * page. When text is selected in a reply, the page follows the panel by placing Quote Reply Text and Ask Side Question
+ * About Reply Text between Cut, Copy and Paste and the conversation's items. Right-clicking a link shows only link
+ * items, as in the panel. A Codex page keeps its own menu. On the Claude Code page, "Open Claude Code in Terminal"
+ * opens a terminal whose tab uses the same Claude Code logo as the panel's terminal tab.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,8 +29,8 @@ const TITLES = Object.fromEntries(PKG.contributes.commands.map((c) => [c.command
 const CLIPBOARD = [['Cut', 1], ['Copy', 2], ['Paste', 3]].map(([title, order]) => ({ title, group: '5_cutcopypaste', order, when: '!preventDefaultContextMenuItems' }));
 
 /*
- * A menu item's condition as VS Code reads it: ! before a key, == and != against a quoted value, =~ against a regular
- * expression, && before ||, and parentheses. `ctx` holds the context keys that are set.
+ * VS Code menu conditions test keys set in `ctx` with expressions such as `!key`, `key == 'value'`, `key != 'value'`
+ * and `key =~ /pattern/`; `&&` binds before `||` unless parentheses change the grouping.
  */
 function when(text, ctx) {
   const tokens = text.match(/\/(?:\\.|[^/])+\/[a-z]*|\(|\)|&&|\|\||!=|==|=~|!|'[^']*'|[\w.]+/g);
@@ -61,7 +62,7 @@ function when(text, ctx) {
   return v;
 }
 
-/* The menu shown for context `ctx`: its groups in VS Code's order, each the titles of its items in order. */
+/* The menu for context `ctx`: its groups in VS Code's order, each a list of its item titles. */
 function menuFor(ctx) {
   const all = [...MENU.map((m) => {
     const [group, order] = String(m.group || '').split('@');
@@ -71,7 +72,8 @@ function menuFor(ctx) {
   return [...new Set(all.map((m) => m.group))].sort(rank).map((g) => all.filter((m) => m.group === g).sort((a, b) => a.order - b.order).map((m) => m.title));
 }
 
-/* The context keys of a chat tab's page: the window's, and what the page gives as the menu opens (chat.js menuContext). */
+/* The context keys of a chat tab's page: the window's keys plus those the page sends as the menu opens
+   (chat.js menuContext). */
 const WINDOW = { webviewId: 'agentTower.chat.chat', 'agentTower.chat.canRename': true, 'agentTower.chat.canFork': true };
 const on = (page, extra = {}) => ({ ...WINDOW, ...extra, ...P.menuContext({ session: 'ses_menu', ...page }) });
 const SESSION = ['Mark as Unread', 'Rename Conversation', 'Add to Group...', 'Fork Conversation'];
@@ -86,14 +88,14 @@ test('the reader of conditions reads =~, && before || and the parentheses', () =
 test('a Claude Code page\'s menu has Cut, Copy and Paste, then Mark as Unread, Rename, Add to Group and Fork, as Claude Code\'s panel has its session items under them', () => {
   assert.deepEqual(menuFor(on({})), [['Cut', 'Copy', 'Paste'], SESSION]);
   assert.deepEqual(TITLES['agentTower.chat.markUnread'], 'Mark as Unread');
-  /* Words selected in a reply add their own group between Cut, Copy and Paste and the conversation's, as Claude Code's
-     panel has its 6_claude group. */
+  /* Selecting text in a reply adds a group between the Cut, Copy and Paste group and the conversation group, like the
+     6_claude group in Claude Code's panel. */
   assert.deepEqual(menuFor(on({ selected: 'simple habit' })), [['Cut', 'Copy', 'Paste'], ['Quote Reply Text'], SESSION]);
   assert.deepEqual(menuFor(on({ selected: 'simple habit', aside: true })),
     [['Cut', 'Copy', 'Paste'], ['Quote Reply Text', 'Ask Side Question About Reply Text'], SESSION]);
-  /* What the engine cannot do is left out, the others keep their order. */
+  /* Items the engine cannot run are left out; the rest keep their order. */
   assert.deepEqual(menuFor({ ...on({}), 'agentTower.chat.canFork': false, 'agentTower.chat.canRename': false }), [['Cut', 'Copy', 'Paste'], ['Mark as Unread', 'Add to Group...']]);
-  /* An OpenCode page has the same menu: it is not a Codex page. */
+  /* An OpenCode page gets the same menu; only a Codex page has its own. */
   assert.deepEqual(menuFor(on({})), menuFor({ ...on({}), 'agentTower.chat.codexInFront': false }));
 });
 
@@ -124,7 +126,7 @@ test('a link\'s menu has only its two items, on a web link and on a link to a fi
   assert.deepEqual(menuFor(on({ file: 'src/a.js', link: 'src/a.js#L3' })), [['Reveal in Explorer View', 'Copy Link']]);
   assert.equal(P.menuContext({ link: 'https://example.com/notes' }).preventDefaultContextMenuItems, true);
   for (const m of MENU.filter((x) => x.command === 'agentTower.chat.forkConversation')) assert.match(m.when, /&& !agentTowerChatLink( |$)/, 'no Fork on a link');
-  /* Words selected along with the link do not bring Cut, Copy and Paste back. */
+  /* Selecting text together with the link does not bring back Cut, Copy and Paste. */
   assert.deepEqual(menuFor(on({ link: 'https://example.com/notes', selected: 'notes' })).flat().filter((t) => /^(Cut|Copy|Paste)$/.test(t)), []);
 });
 

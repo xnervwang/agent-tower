@@ -23,7 +23,7 @@ const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const NOTES = fs.readFileSync(path.join(ROOT, 'media', 'plan-notes.js'), 'utf8');
 const TAB_CSS = fs.readFileSync(path.join(ROOT, 'media', 'plan-preview.css'), 'utf8');
 
-/* A range-like end: `text` as one text node, the range ending `at` characters into it. */
+/* A stand-in for a range end: one text node holding `text`, the range ending `at` characters into it. */
 const endIn = (text, at) => ({ endContainer: { nodeType: 3, nodeValue: text }, endOffset: at });
 
 test("when a comment ends inside a word, its number goes after the end of that word, up to 20 letters on in the same text", () => {
@@ -91,7 +91,7 @@ test('in the new look the page lists comments this way, and with comments the "T
     '2 takes the focus to the box, 3 and 4 answer nothing');
 });
 
-/* The declarations of the rule for `selector` in `css`, whole. */
+/* All the declarations of `selector`'s rule in `css`. */
 function rule(css, selector) {
   const at = css.indexOf(`\n${selector} {\n`);
   assert.ok(at >= 0, `a rule for ${selector}`);

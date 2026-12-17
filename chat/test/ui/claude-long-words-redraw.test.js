@@ -4,11 +4,10 @@
 
 'use strict';
 /*
- * The window step that compares a Claude Code page's long lines with the panel's rows (test/vscode/chat/lib/
- * claude-long-words.js) moves the page a few pixels until its lines hold the columns the panel's rows were measured at.
- * A change's box follows a change of its width only past FOLLOW_STEP pixels, as the panel's does, so after those few
- * pixels a long line is still cut where it was cut for the width it was first drawn at; the step then moves the page
- * past that and back, so that the lines it reads are drawn, and cut, for the width they are compared at.
+ * The window step in test/vscode/chat/lib/claude-long-words.js adjusts the Claude Code page width by a few pixels to
+ * match the number of columns used to measure the panel's rows for comparison with the page's long lines. Like the
+ * panel, the page keeps a long line's original cutoff until the width of its change box shifts by more than FOLLOW_STEP
+ * pixels, so the step resizes past that threshold and back to redraw the line at the comparison width.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -19,7 +19,8 @@ const { at } = require('./page-order');
 
 const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
 
-/* A window with `agent`'s page, CSS that has anchor-scope or not, and observers that record what they are given. */
+/* A window with `agent`'s page, CSS with or without anchor-scope support, and observers that record what they are
+   given. */
 function windowOf({ agent = 'Claude Code', scope = false, observers = true, log = null } = {}) {
   const made = { sizes: [], adds: [] };
   class RO { constructor(cb) { this.cb = cb; this.seen = []; made.sizes.push(this); } observe(e) { this.seen.push(e); } disconnect() { this.off = true; } }
@@ -32,7 +33,7 @@ function windowOf({ agent = 'Claude Code', scope = false, observers = true, log 
   return { win, made };
 }
 
-/* A row of the log with a time line, as the page has it: matches the rows the dot is placed for. */
+/* A log row with a time line, built as the page builds it, so it matches the rows the dot is placed for. */
 function rowOf(kind = 'tool') {
   const style = { values: {}, getPropertyValue(k) { return this.values[k] || ''; }, setProperty(k, v) { this.values[k] = v; this.sets = (this.sets || 0) + 1; }, removeProperty(k) { delete this.values[k]; this.removes = (this.removes || 0) + 1; } };
   const row = { nodeType: 1, kind, style, classList: { contains: () => false }, matches: (sel) => sel === DM.ROWS, closest: () => null, querySelectorAll: () => [] };

@@ -139,8 +139,8 @@ test("a Codex page's call rows keep the fills of the theme's inserted and remove
   assert.ok(at('body[data-agent="Codex"]') > at('body.vscode-light') && at('body[data-agent="Codex"]') > at('body.vscode-high-contrast'),
     "its fills come after the light and the high contrast themes' fills, which have the same specificity");
   assert.equal(specificity('body[data-agent="Codex"]').join(), specificity('body.vscode-light').join());
-  /* On its request card the fills are the other pages' (claude-look.css), in the same order of the same weights, so
-     that a light high contrast theme fills no line there either. */
+  /* On a Codex request card the fills are the other pages' (claude-look.css), with the same order and specificity, so a
+     light high contrast theme leaves its lines unfilled there too. */
   const look = rulesOf(LOOK_CSS);
   const card = [['body[data-agent="Codex"] .permission', OFFICIAL.add, OFFICIAL.del], ['body.vscode-light[data-agent="Codex"] .permission', OFFICIAL.lightAdd, OFFICIAL.lightDel],
     ['body.vscode-high-contrast[data-agent="Codex"] .permission', 'transparent', 'transparent']];
@@ -163,8 +163,8 @@ test("the marks of a change's lines and a row's counts are in the panel's green 
   assert.equal(setBy(RULES, `${P} .tool-state > .n-add`).color, 'var(--cc-added-text)', "a row's count of lines added");
   assert.equal(setBy(RULES, `${P} .tool-state > .n-del`).color, 'var(--cc-removed-text)', "a row's count of lines removed");
   assert.equal(setBy(RULES, NOT_APPLIED).color, 'var(--cc-quiet)', 'a change not applied marks its lines in the quiet ink');
-  /* A Codex page is reached only on a request card: by the card's own rules, and by items of its own beside the rules
-     of a row and a card. */
+  /* On a Codex page the rules apply only to a request card: through the card's own rules, and through Codex items added
+     beside the row and card rules. */
   const codex = RULES.filter((r) => !r.selector.includes(':not([data-agent="Codex"])'));
   assert.ok(RULES.length > 0 && RULES.every((r) => r.selector.startsWith('body')));
   assert.ok(codex.length > 0 && codex.every((r) => /^body(\.[\w-]+)*\[data-agent(="Codex")?\] (:where\()?\.(permission|perm-diff)\b/.test(r.selector)), codex.map((r) => r.selector).join('\n'));
@@ -188,7 +188,7 @@ test("in a dark theme a removed line's mark is drawn lighter and less vivid, and
   assert.ok(RULES.filter((r) => r.decl['-webkit-text-fill-color']).every((r) => r.at === FILL), 'only where forced colours are off and the colour can be worked out');
 });
 
-/* A request card's own rules reach every page, a Codex page's card too. */
+/* A request card's own rules apply on every page, Codex included. */
 const CARD = (theme, k) => `body.vscode-${theme}[data-agent] .permission .perm-diff:not(.not-applied) .d-${k} .diff-sign`;
 const CARD_NOT_APPLIED = 'body[data-agent] .permission .perm-diff.not-applied :is(.d-add, .d-del) .diff-sign';
 

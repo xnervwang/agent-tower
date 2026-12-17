@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The words of your own messages on every agent's page, in the log and pinned at its top, in the strong ink the
- * Claude Code panel's new look writes a message in (chat.css), where agentTower.chat.userMessageColor gives them no
- * colour. The strong ink is worked out from the foreground of Dark 2026 and Light 2026 and held against the panel's
- * words measured in those themes.
+ * When agentTower.chat.userMessageColor gives no colour, chat.css draws your own messages on every agent's page, in the
+ * log and pinned at its top, in the strong text colour the Claude Code panel's new look uses for a message. The page's
+ * strong text colour is calculated from each theme's foreground colour and compared with the panel's measured message
+ * text colour in the same theme, Dark 2026 or Light 2026.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,7 +39,7 @@ function strongInk(selector, g) {
 test('your message\'s words, in the log and pinned, are in the strong ink on every agent\'s page, the setting\'s colour first', () => {
   const words = [`${P} .msg.user:not(.peer) .bubble`, `${P} #pinned:not(.peer) .pinned-text`];
   for (const s of words) assert.equal(of(s).color, 'var(--own-text, var(--at-ink-strong))', s);
-  /* Over chat.css's plainer rule before it. */
+  /* More specific than the plainer chat.css rule before it. */
   assert.equal(of('.msg.user:not(.peer) .bubble').color, 'var(--own-text, var(--vscode-foreground))');
   for (const [mine, theirs] of [[words[0], '.msg.user:not(.peer) .bubble'], [words[1], '#pinned:not(.peer) .pinned-text']]) {
     assert.ok(css.compare(css.specificity(mine), css.specificity(theirs)) > 0, `${mine} over ${theirs}`);

@@ -30,7 +30,8 @@ const CHAT_CSS = read('chat.css');
 const LINES_CSS = read('command-lines.css');
 const ch = (cp) => String.fromCodePoint(cp);
 
-/* Just enough of a document for these parts: elements with attributes, data, children and a parent, text nodes. */
+/* A minimal document for the functions under test: elements with attributes, data, children and a parent, and text
+   nodes. */
 function fakeDoc() {
   const doc = {
     createTextNode(t) { return { nodeType: 3, data: String(t), get textContent() { return this.data; } }; },

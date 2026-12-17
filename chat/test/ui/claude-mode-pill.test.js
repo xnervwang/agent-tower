@@ -4,12 +4,14 @@
 
 'use strict';
 /*
- * The mode button under the message box of a Claude Code or OpenCode page and the send and stop buttons while
- * permissions are bypassed, as the Claude Code panel's new look draws them (media/claude-mode-pill.css,
- * media/claude-mode-hold.js, media/chat.js MODE_ICONS and DRAWN_ICONS), and the model button's effort 4px after the
- * model's name (media/claude-model-pill.css): the mode's icon 5px in and its words 4px after it, 6px from the end, in
- * the text colour; plan mode's words keeping the room "Auto" takes; Bypass permissions' words in the panel's error
- * label turned to red, a struck-through shield for its icon, and the send and stop buttons filled in the mode's colour.
+ * The Claude Code and OpenCode pages follow the Claude Code panel's design for the mode button under the message box
+ * and for the send and stop buttons when permissions are bypassed (media/claude-mode-pill.css,
+ * media/claude-mode-hold.js, media/chat.js MODE_ICONS and DRAWN_ICONS). The model button shows the effort 4px after the
+ * model's name (media/claude-model-pill.css). The mode icon uses the text colour and sits 5px from the button's leading
+ * edge. The text starts 4px after the icon and ends 6px from the trailing edge. In plan mode, the button reserves the
+ * width of "Auto" for the text. When permissions are bypassed, the words Bypass permissions are in the panel's error
+ * label colour shifted to red, the icon is a struck-through shield, and the send and stop buttons are filled in the
+ * mode's colour.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

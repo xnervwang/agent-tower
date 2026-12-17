@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * The agent map of a Claude Code or OpenCode conversation as the Claude Code panel's new look draws it
- * (media/claude-map-look.js and its sheet): the pill's hover text, its words in parts behind a diagram mark that a
- * squeezed footer shows with the count alone, this conversation's row on one line, the row word of a subagent that
- * waits on a command of its own, a subagent's details (how it is doing, its report, its prompt shut, its tool calls with
- * a dot and an end), and a Monitor that runs a script counted as a shell task with its command.
+ * On Claude Code and OpenCode chat pages, the agent map follows the current design of the Claude Code panel
+ * (media/claude-map-look.js and its style sheet). The pill has hover text. Its label is split into segments after the
+ * diagram icon so a narrow footer can show just the icon and count. The current conversation fits on one line. A
+ * subagent waiting on its own command has a status label in its row. The subagent details show its status and report,
+ * keep its prompt collapsed, and display its tool calls with a dot and an end marker. The map counts a Monitor that
+ * runs a script as a shell task and shows its command.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -50,7 +51,8 @@ test('a footer that does not fit squeezes the pill after the watch\'s mark and b
   assert.deepEqual(F.wide((stage, squeeze) => stage === 1 && squeeze.includes('agents'), (s) => s === 'agents'), { stage: 1, squeeze: ['agents'] });
   assert.deepEqual(F.wide((stage, squeeze) => stage === 1 && squeeze.length === 2, () => true), { stage: 1, squeeze: ['clock', 'agents'] });
   assert.match(FIT, /return lineFits\(stage\); \}, hasSqueeze\);/);
-  /* On the narrow box's lines: up where the model's line has 8em of room, its words given up first where it is wider. */
+  /* On the narrow box's lines the pill moves up where the model's line has 8em of room, and drops its words first where
+     the pill is wider than that. */
   const row = { off: false, modeCut: 0, modeShown: 80, font: 13, warm: false, readings: 0, room: 150, roomNoWord: 150, wordCut: false };
   assert.equal(F.next({ ...row, agents: 70, em8: 104, rest: true }, []), 'agents-up');
   assert.equal(F.next({ ...row, agents: 170, em8: 104, rest: true }, []), 'agents', 'wider than the room: the count alone');
@@ -143,7 +145,7 @@ test("a subagent's details say background or foreground as the engine says where
   const { mapOf } = require('../../src/host/agent-map');
   const { createSessionManager } = require('../../src/host/session-manager');
   const listeners = new Set();
-  /* A Claude Code conversation, which keeps every subagent that ended (session-manager.js keepsEveryEnd()). */
+  /* A Claude Code conversation, which keeps every finished subagent (session-manager.js keepsEveryEnd()). */
   const conv = { engine: 'claude', on(fn) { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; }, send: () => Promise.resolve(), abort() {}, dispose() {} };
   const fire = (ev) => { for (const fn of [...listeners]) fn(ev); };
   const manager = createSessionManager({ makeConversation: async () => conv, info: async (id) => ({ id, cwd: '/w', status: 'idle' }), isLooking: () => false, now: () => 5000 });

@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * A Claude Code page's request and question cards while they wait, as the Claude Code panel's new look lays them out:
- * a request card on a view under 360 risen over the log with its answers kept in view and the row under its command's
- * box stopping over them (media/claude-card-rise.js, media/claude-view-under.css), under 300 reaching nearer the message
- * box; a question's card under 360, 330 and 300 (media/claude-ask-room.js, media/claude-ask-room.css); the lit answer
- * under the pointer (claude-look.css), the question's row over its card (claude-row-look.css), the stop button beside a
- * card over the message box (claude-card-states.css), a folded question card's fold button (claude-folded-ask.css), and
- * the note of a review on a file's card (chat.css).
+ * The extension's Claude Code page follows the official panel's current layout for pending request and question cards.
+ * At widths under 360, the request card rises above the log. Its answer buttons stay visible, and the row below the
+ * command box ends above them. Under 300, the card extends closer to the message box (media/claude-card-rise.js,
+ * media/claude-view-under.css). The question card has layouts for widths under 360, 330 and 300
+ * (media/claude-ask-room.js, media/claude-ask-room.css). The primary answer's hover style comes from claude-look.css,
+ * and the question row sits above its card (claude-row-look.css). The stop button sits beside a card above the message
+ * box (claude-card-states.css). The page also follows the panel's styling for the fold button when a question card is
+ * collapsed (claude-folded-ask.css) and for the review note on a file card (chat.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -26,8 +27,8 @@ const ASK = 'body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(
 
 /* ---------- a card enough for claude-card-rise.js ---------- */
 
-/* A page with a log at `logTop` holding request card `opts` laid out `natural` high in a room `room` high, its foot at
-   `bottom`, its answers `answers` high with `gap` over them: { doc, log, card, row }. */
+/* A page whose log at `logTop` holds request card `opts`, laid out `natural` px tall in a space `room` px tall, with
+   its bottom at `bottom` and its answers `answers` px tall with `gap` above them. Returns { doc, log, card, row }. */
 function page({ view = 340, natural = 320, room = 300, bottom = 360, logTop = 35, state = 'over', folded = false, fontSize = 13, answers = 128, gap = 8 } = {}) {
   const listeners = {};
   const doc = { activeElement: null, defaultView: null, addEventListener: (k, f) => { (listeners[k] = listeners[k] || []).push(f); }, listeners };
@@ -55,7 +56,8 @@ function page({ view = 340, natural = 320, room = 300, bottom = 360, logTop = 35
   card.style = style({ '--view': `${view}px` });
   if (state) card.setAttribute('data-card-state', state);
   card.querySelector = (q) => (q === ':scope > .perm-actions' ? actions : null);
-  /* Risen it holds all of itself up to --risen; within its room it is over it by what does not fit. */
+  /* A risen card shows its full height up to --risen; inside its room it rises above the room by however much does not
+     fit. */
   Object.defineProperty(card, 'clientHeight', { get: () => (card.hasAttribute('data-rises') ? Math.min(natural, parseFloat(card.style.props['--risen'])) : Math.min(natural, room)) });
   card.scrollHeight = natural;
   card.getBoundingClientRect = () => ({ bottom });
@@ -152,7 +154,7 @@ test('claude-command-cap.js raises a card as it marks its last block, and takes 
 });
 
 test('a risen card is at most --risen high, its answers 4px under what is over them and kept at its foot, the row stopping over them', () => {
-  /* claude-view-under.css reaches every page (codex-101-all draws a Codex page's card so). */
+  /* claude-view-under.css applies on every page, so a Codex page's card is drawn this way too. */
   const EVERY = 'body[data-agent] .permission:not(.settled)';
   const rules = sheet('claude-view-under.css');
   const risen = of(rules, `${EVERY}:not(.folded)[data-rises]`);
@@ -170,7 +172,7 @@ test('a risen card is at most --risen high, its answers 4px under what is over t
 });
 
 test('under 300 a card with a command or a reason reaches 4px over the message box\'s top edge', () => {
-  /* claude-view-under.css reaches every page; the gap is used on a Claude Code page alone (claude-card-gap.css). */
+  /* claude-view-under.css applies on every page; only a Claude Code page uses the gap (claude-card-gap.css). */
   const rules = sheet('claude-view-under.css');
   const sel = 'body[data-agent] #log > .permission:not(.settled):not(.folded)[data-view-under~="300"]:has(> .perm-reason:not([hidden]):not(:empty), > .perm-what.mono:not([hidden]))';
   assert.equal(of(rules, sel)['--cc-card-gap'], 'calc(6px + 6px - var(--below-box, 16px))');
@@ -269,7 +271,7 @@ test('under 330 a box that scrolls takes the hint\'s place while that makes it t
 
 test('the lit answer keeps its fill and its ring under the pointer', () => {
   const rules = sheet('claude-look.css');
-  /* On every page but in a Codex page's link card (codex-101-all). */
+  /* On every page except in a Codex link card. */
   const lit = 'body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.primary[data-decision]';
   assert.deepEqual(of(rules, `${lit}:hover`), { background: 'var(--at-main-button-fill)', 'box-shadow': 'inset 0 0 0 1px var(--at-accent)' });
   const hc = of(rules, 'body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.primary[data-decision]');
@@ -333,8 +335,8 @@ test('a shell call\'s name and what it does are one run of words from the row\'s
 
 test('a row held at a low card\'s foot keeps all of itself, its button\'s part or none, as the panel\'s', () => {
   const C = require('../../media/claude-command-cap.js');
-  /* Measures from the panel's card on pages 379 and 339 high: the row 48.7px high, its button's part 22.7px, the box's
-     lines 18px, the box 54px over the floor at the first and 82.5px at the second. */
+  /* Measured on the panel's card on pages 379px and 339px tall: the row is 48.7px tall, its button's part 22.7px, the
+     box's lines 18px; the box is 54px above the floor on the first page and 82.5px on the second. */
   const row = 48.7, button = 22.7, line = 18;
   const tall = C.rowHold({ box: { top: 69, bottom: 136.6 }, floor: 151.5, top: 45, scroll: 0, row, button, line });
   assert.deepEqual([tall.kept, tall.sunk, tall.covers, tall.risen, tall.sliver], [row, 0, true, '', false]);
@@ -350,7 +352,7 @@ test('a row held at a low card\'s foot keeps all of itself, its button\'s part o
   const none = C.rowHold({ box: { top: 100, bottom: 200 }, floor: 120, top: 90, scroll: 0, row, button, line });
   assert.deepEqual([none.kept, none.sunk, none.covers], [0, row, true]);
   assert.equal(low.sliver || none.sliver, false, 'a line and a half of a shell box shows over a row that keeps any of itself');
-  /* A box under half a line high under a row that keeps itself is a sliver. */
+  /* A box less than half a line tall under a row that keeps its place is a sliver. */
   const sliver = C.rowHold({ box: { top: 100, bottom: 105 }, floor: 200, top: 90, scroll: 0, row, button, line });
   assert.deepEqual([sliver.kept, sliver.covers, sliver.sliver], [row, false, true]);
   assert.equal(tall.low, true, 'a box the row is over');

@@ -67,8 +67,9 @@ test("the wordmark is as high as the panel's, 1.6 times the text size, at most 1
 });
 
 test("over Learn Claude Code the wordmark is as high as on the empty page and 21px over the checklist, as the panel's over its own, whose rules come first by their weight", () => {
-  /* The panel's new look: [data-look=new] .logo>div>svg as high as .welcome>div>svg, with 20px under it, then its block's
-     1px end, the block's -12px taking back the column's 12px gap; its checklist has no margin of its own. */
+  /* In the panel's new look, [data-look=new] .logo>div>svg is as tall as .welcome>div>svg and has 20px below it, then
+     the block's 1px bottom edge; the block's -12px margin cancels the column's 12px gap. Its checklist has no margin of
+     its own. */
   assert.doesNotMatch(CHAT_CSS, /#welcome:has\(> #learn:not\(\[hidden\]\)\)[^{]*\{[^}]*--wordmark\s*:/, 'no wordmark of its own size over Learn Claude Code');
   /* chat.css's rules for the wordmark over Learn Claude Code name two ids, this sheet's one. */
   assert.match(CHAT_CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) \.welcome-words > \.wordmark \{\n\s*margin-bottom: 20px;\n\}/);

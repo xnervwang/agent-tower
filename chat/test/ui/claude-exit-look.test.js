@@ -64,11 +64,11 @@ function rulesOf(css) {
   return out;
 }
 const RULES = rulesOf(CSS);
-/* What the rules for `selector` in `rules` set, the later over the earlier, outside any at-rule. */
+/* The values the rules for `selector` in `rules` set outside any at-rule, a later rule winning over an earlier one. */
 const of = (selector, rules = RULES) => Object.assign({}, ...rules.filter((r) => r.selector === selector && !r.at).map((r) => r.decl));
 const P = 'body[data-agent="Claude Code"]';
 const LINKS = `${P} .exit-acts > :is(.exit-logs, .exit-help)`;
-/* The chat's text size, the page's 13px when VS Code gives none. */
+/* The chat font size, or the page's 13px default when VS Code sets none. */
 const CHAT = 'var(--vscode-chat-font-size, 13px)';
 
 test('the sheet is loaded after chat.css and claude-row-look.css, and every rule of it is for a Claude Code page only', () => {
@@ -84,7 +84,8 @@ test('the sheet is loaded after chat.css and claude-row-look.css, and every rule
 test('the error mark is 16px across, 11px in from the box\'s edge and level with the words\' first line, the words 8px after it', () => {
   assert.deepEqual(of(`${P} .exit-box`), { 'padding-right': '6px', 'padding-left': '11px' });
   assert.deepEqual(of(`${P} .exit-box > .codicon-error`), { 'margin-top': '0', 'font-size': '16px' });
-  /* chat.css keeps the box's 8px between its parts, its 8px top padding and the mark's line of one 16px glyph. */
+  /* chat.css keeps the box's 8px gap between its parts, its 8px top padding, and the mark's 16px line, the height of
+     its one glyph. */
   assert.match(CHAT_CSS, /\n\.exit-box \{[^}]*\n {2}gap: 8px;[^}]*\n {2}padding: 8px 4px 8px 12px;/);
   assert.match(CHAT_CSS, /\n\.codicon \{\n {2}font-size: 16px;\n {2}line-height: 1;\n\}/);
 });
@@ -93,11 +94,12 @@ test('× is 6px in from the box\'s right edge and 6px after the words, half a li
   const close = of(`${P} .exit-close`);
   assert.deepEqual(Object.keys(close), ['margin']);
   assert.equal(close.margin, `calc(0.7 * ${CHAT} * 12 / 13 - 12px) 0 0 -2px`);
-  /* At a 13px chat font: a line of 12px text at the box's 1.4 is 16.8px; half of it less 4px is 4.4px under the box's
-     padding edge, which is 8px over the button's place in the box's flow. */
+  /* At a 13px chat font, a line of 12px text at the box's 1.4 line height is 16.8px; half of that minus 4px is 4.4px
+     below the box's padding edge, which is 8px above where the button would sit in the box's flow. */
   const top = 0.7 * 13 * 12 / 13 - 12;
   assert.ok(Math.abs(top - (16.8 / 2 - 4 - 8)) < 1e-9, String(top));
-  /* chat.css's button is 24px square and the box's parts are 8px apart, so the words end 8px - 2px = 6px before it. */
+  /* chat.css's button is 24px square and the box's parts are 8px apart, so the text ends 8px - 2px = 6px before the
+     button. */
   assert.match(CHAT_CSS, /\n\.exit-close \{[^}]*\n {2}width: 24px;\n {2}height: 24px;/);
 });
 
@@ -108,7 +110,7 @@ test('Show logs and Troubleshooting at the panel\'s secondary size, in its quiet
   assert.equal(links['text-decoration-color'], 'color-mix(in srgb, currentColor 75%, transparent)');
   assert.equal(links['text-underline-offset'], '2px');
   assert.equal(of(`${P} .exit-acts > :is(.exit-logs, .exit-help):hover`).color, 'var(--cc-ink-strong, var(--at-ink-strong, var(--vscode-foreground)))');
-  /* chat.css's rule they override, which an OpenCode page keeps: the page's small size and its quiet ink. */
+  /* The chat.css rule they override, which an OpenCode page keeps: the page's small font size and quiet text colour. */
   assert.match(CHAT_CSS, /\n\.exit-logs,\n\.exit-help \{[^}]*\n {2}color: var\(--at-ink-quiet, var\(--muted\)\);[^}]*\n {2}font-size: var\(--small\);/);
 });
 
@@ -116,9 +118,9 @@ test('Details right under the words; the line of links 1.4 of its own size high,
   assert.deepEqual(of(`${P} .exit-fold`), { 'margin-top': '0', 'font-size': `calc(${CHAT} * 12 / 13)` });
   assert.deepEqual(of(`${P} .exit-acts`), { 'margin-top': '3px', 'font-size': `calc(${CHAT} * 12 / 13)` });
   assert.deepEqual(of(`${P} .exit-detail`), { 'margin-bottom': '7px' });
-  /* The output (a pre) and the line of links (a div) are blocks one after the other, so the larger of the two margins
-     between them is the gap: 7px under an open output; with the output hidden, the links' own 3px under Details. The
-     box's line height is 1.4, which the links' line takes at their size. */
+  /* The output pre and the div containing the links are consecutive blocks, so the larger margin sets the gap: 7px
+     below an open output, or the links' own 3px below Details when the output is hidden. The links inherit the box's
+     unitless line height of 1.4, so their line height is 1.4 times their font size. */
   assert.match(CHAT_CSS, /\n\.exit-box \{[^}]*\n {2}line-height: 1\.4;/);
   /* chat.css's spacing they replace on a Claude Code page, which an OpenCode page keeps. */
   assert.match(CHAT_CSS, /\n\.exit-fold \{[^}]*\n {2}margin: 2px 0 0 -4px;/);

@@ -22,8 +22,9 @@ const EX = read('claude-extras.css');
 const FOOT = read('claude-composer-footer.css');
 const SCOPE = 'body:not([data-agent="Codex"]) ';
 
-/* Every rule of `css` whose selector is exactly `sel`, outside or inside an at-rule whose head starts with `within`
-   (or outside any when `within` is empty), their declarations merged in order as a map of property to value. */
+/* Every rule of `css` whose selector is exactly `sel`, outside any at-rule or inside one whose head starts with
+   `within` (only outside when `within` is empty), with their declarations merged in order into a map from property to
+   value. */
 function rule(css, sel, within = '') {
   const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
   let body = flat;

@@ -20,8 +20,8 @@ const SCOPE = 'body:not([data-agent="Codex"]) ';
 const DARK = 'body.vscode-dark:not([data-agent="Codex"]) ';
 const HC = 'body.vscode-high-contrast:not([data-agent="Codex"]) ';
 
-/* Every rule of the sheet whose selector is exactly `sel`, outside any at-rule or inside the one whose head starts
-   with `within`, their declarations merged in order as a map of property to value. */
+/* Every rule of the sheet whose selector is exactly `sel`, outside any at-rule or inside the one whose head starts with
+   `within`, with their declarations merged in order into a map from property to value. */
 function rule(sel, within = '') {
   const flat = EX.replace(/\/\*[\s\S]*?\*\//g, '');
   let body = flat;
