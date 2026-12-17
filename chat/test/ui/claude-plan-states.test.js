@@ -56,10 +56,10 @@ test('plan mode\'s pill has its own drawn icon, a page with a bar down its left 
 });
 
 test('a plan row\'s title wraps whole, and is underlined in a high contrast theme', () => {
-  const wrap = rule('body[data-agent="Claude Code"] .tool > .tool-head .tool-summary.plan-link');
+  const wrap = rule('body[data-agent="Claude Code"] .tool > .tool-head .tool-summary.plan-link,\nbody[data-agent="Claude Code"] .ask-plan-line > [role="link"]');
   assert.match(wrap, /white-space: normal;/);
   assert.match(wrap, /overflow: visible;/);
-  assert.match(rule('body.vscode-high-contrast[data-agent="Claude Code"] .tool > .tool-head .tool-summary.plan-link'), /text-decoration: underline;/);
+  assert.match(rule('body.vscode-high-contrast[data-agent="Claude Code"] .tool > .tool-head .tool-summary.plan-link,\nbody.vscode-high-contrast[data-agent="Claude Code"] .ask-plan-line > [role="link"]'), /text-decoration: underline;/);
 });
 
 test('in a high contrast theme the auto mode notice has no bottom edge of its own', () => {
