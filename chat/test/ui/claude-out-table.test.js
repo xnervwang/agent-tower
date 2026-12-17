@@ -87,7 +87,7 @@ test('paint() draws each row in its columns with the widths set on the box\'s te
   assert.deepEqual([pre.className, pre.props, row.className, row.children.length, row.textContent], ['', {}, 'out-line', 0, `${LINES[4]}\n`]);
   const other = box(OUTPUTS.status.output.split('\n'));
   OT.paint(other, true);
-  assert.equal(other.className, '', 'no listing, no table');
+  assert.equal(other.className, '', 'an output that is not a listing gets no table');
 });
 
 test('the line naming the folder may wrap after a part of its path, and two blank lines in a row take half a row each', () => {
@@ -96,7 +96,7 @@ test('the line naming the folder may wrap after a part of its path, and two blan
   OT.paint(pre, true);
   const line = pre.children[2];
   assert.deepEqual(line.children.map((c) => (typeof c === 'string' ? c : '|')).join('').split('|'), ['    Directory: C:\\Users\\', 'someone\\', 'projects\\', 'src\n'],
-    'after a separator with three characters before it and three after, so not after the drive');
+    'after a separator with three characters before it and three after, which rules out the one after the drive');
   assert.deepEqual(pre.children.slice(0, 4).map((s) => s.className), ['out-line out-half', 'out-line out-half', 'out-line out-folder', 'out-line'], 'one blank line keeps its row');
 });
 

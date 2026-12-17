@@ -105,7 +105,7 @@ test("the end row of a request's fields box shows the last value when that value
   assert.equal(IB.endOf({ title: 'Q3', text: 'a\nb\nc' }), 'a\nb\nc');
   assert.equal(IB.endOf({ title: 'Q3' }), undefined, 'a field of one row');
   assert.equal(IB.endOf({ items: Array.from({ length: 40 }, (_, i) => `item number ${i}`) }), undefined, "a value that is not a string");
-  assert.equal(IB.endOf({ text: 'a\nb', command: 'ls' }), 'a\nb', 'command first, then the others');
+  assert.equal(IB.endOf({ text: 'a\nb', command: 'ls' }), 'a\nb', 'command comes first, then the other fields');
   assert.equal(IB.endOf({}), undefined);
   /* The fields' box is capped the way a change's box is: each field's row counts as a line, and so does each line of a
      field that has rows of its own. */

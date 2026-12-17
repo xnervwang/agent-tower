@@ -51,7 +51,7 @@ test('fold() keeps the first line and the hunk in sight and folds the four lines
   const long = [...LINES.slice(0, 5), ...Array.from({ length: 20 }, (_, i) => ` line ${i}`), '-a', '+b'];
   assert.equal(OD.fold('git diff', long.join('\n'), base), base, 'a hunk longer than the box can show is left to the page\'s fold');
   const two = ['diff --git a/x b/x', 'index 1..2 100644', '--- a/x', '+++ b/x', '@@ -1 +1 @@', '-a', '+b', 'diff --git a/y b/y', 'index 3..4 100644', '--- a/y', '+++ b/y', '@@ -1 +1 @@', '-c', '+d'];
-  assert.equal(OD.fold('git diff', two.join('\n'), base), base, 'a diff of two files leaves it to the page\'s fold');
+  assert.equal(OD.fold('git diff', two.join('\n'), base), base, 'a diff of two files is left to the page\'s fold');
 });
 
 test('marked() gives the characters of a removed or added line that differ from the line it is paired with', () => {
@@ -69,7 +69,7 @@ test('marked() gives the characters of a removed or added line that differ from 
 test('drawn() lists the lines a fold shows, all of them for no fold', () => {
   assert.deepEqual(OD.drawn(null, 3), [0, 1, 2]);
   assert.deepEqual(OD.drawn({ head: 'a\nb', hidden: 5 }, 7), [0, 1], 'a listing\'s fold shows its first lines');
-  assert.deepEqual(OD.drawn({ head: 'a', hidden: 3, tail: 'e\nf' }, 6), [0, 4, 5], 'a fold over the middle its first and last');
+  assert.deepEqual(OD.drawn({ head: 'a', hidden: 3, tail: 'e\nf' }, 6), [0, 4, 5], 'for a fold over the middle, its first and last lines');
 });
 
 /* Just enough of a document for paint(). */
