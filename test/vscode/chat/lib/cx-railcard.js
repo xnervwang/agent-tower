@@ -8,19 +8,24 @@
  * request that waits right above the message box, for test/vscode/chat/run.js on the stand-in app-server
  * (lib/cx-timeline-rows.js): a command's approval, a change to a file's, an MCP server's form, Codex's suggestion of
  * settings and a question of Codex's own (in the message box's place), each with the page in a tab 1084 and 541
- * pixels wide and in the secondary side bar 346 and 262 wide. The rail stays on the log's part of the page over the
- * request, as the rail beside Codex's own page stays over Codex's message box with the approval in its place: no
- * button of the card (its fold button, its counts, its ×) is under the rail, and the point in the middle of each is the
- * button's own (document.elementFromPoint). A card in the message box's place is as wide as the box, as Codex's
- * question in its box's place is, and no button of any card runs past the page's sides.
+ * pixels wide and in the secondary side bar 346 and 262 wide, in the window as it is and in one 600 pixels high. The
+ * rail stays on the log's part of the page over the request, as the rail beside Codex's own page stays over Codex's
+ * message box with the approval in its place: no button of the card (its fold button, its counts, its ×, its lists)
+ * is under the rail, the point in the middle of each is the button's own, and so is the point in the middle of each
+ * of the rail's buttons (document.elementFromPoint). A card in the message box's place is as wide as the box, as
+ * Codex's question in its box's place is, no button of any card runs past the page's sides, and where the rail
+ * reaches into the bottom bar past its fading strip the bar's ground ends short of the rail.
  */
 const cx = require('./cx-timeline-rows');
+const SP = require('./screen-px');
 const { sideLeftAsFound } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const AUX = '#workbench\\.parts\\.auxiliarybar';
 const TAB_WIDTHS = [1084, 541];
 const SIDE_WIDTHS = [346, 262];
+/* The window's height for the short page, where a tall request leaves the rail no room over it. */
+const SHORT = 600;
 
 const COMMAND_CHOICES = [
   { id: 'accept', label: 'Allow once' },
@@ -92,25 +97,55 @@ function readRailCard() {
   const named = (e) => `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? `.${e.className.trim().split(/\s+/).join('.')}` : ''}`;
   const controls = [...card.querySelectorAll('button, a[href], [role="button"], summary, input, select, textarea, .cc-file-effect')].filter(shownEl)
     .filter((e) => !(e.tagName === 'INPUT' && (e.type === 'radio' || e.type === 'checkbox') && getComputedStyle(e).opacity === '0'));
+  const cb = box(card);
   const parts = controls.map((e) => {
     const b = box(e);
     const at = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+    /* Whether its middle is in the card's box: one scrolled out of the card's own view is the card's to show. */
+    const inCard = (b.left + b.right) / 2 >= cb.left && (b.left + b.right) / 2 <= cb.right && (b.top + b.bottom) / 2 >= cb.top && (b.top + b.bottom) / 2 <= cb.bottom;
+    /* And in the log's view, for a card in the log: one the log has scrolled out of view, as a card taller than the log
+       in a short window has its title row, is the log's to show. */
+    const lv = card.parentElement && card.parentElement.id === 'log' ? box(card.parentElement) : { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
+    const inView = (b.left + b.right) / 2 >= lv.left && (b.left + b.right) / 2 <= lv.right && (b.top + b.bottom) / 2 >= lv.top && (b.top + b.bottom) / 2 <= lv.bottom;
     /* The middle of the part of it under the rail: whose a click there is. */
     const ov = meets(b, rb) ? document.elementFromPoint((Math.max(b.left, rb.left) + Math.min(b.right, rb.right)) / 2, (Math.max(b.top, rb.top) + Math.min(b.bottom, rb.bottom)) / 2) : null;
     return { what: named(e), text: (e.getAttribute('aria-label') || e.title || e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40), box: b,
-      underRail: meets(b, rb), own: !!at && (at === e || e.contains(at)), railTakes: !!at && !!rail && rail.contains(at), at: at ? named(at) : null,
+      underRail: meets(b, rb), inCard, inView, own: !!at && (at === e || e.contains(at)), railTakes: !!at && !!rail && rail.contains(at), at: at ? named(at) : null,
       coveredTo: ov ? (rail.contains(ov) ? `rail ${named(ov.closest('.rail-btn') || ov)}` : (ov === e || e.contains(ov) ? 'own' : named(ov))) : null };
   });
   const fold = card.querySelector('.perm-fold, .q-card-fold');
   const log = document.getElementById('log');
   const dock = document.getElementById('dock');
+  const bottom = document.getElementById('bottom');
+  /* Each of the rail's buttons, and whose the point in its middle is: the button's, or what covers it. */
+  const railButtons = railOn ? [...rail.querySelectorAll('.rail-btn')].filter(shownEl).map((b) => {
+    const x = box(b);
+    const at = document.elementFromPoint((x.left + x.right) / 2, (x.top + x.bottom) / 2);
+    return { id: b.id, ...x, own: !!at && (at === b || b.contains(at)), at: at ? named(at) : null };
+  }) : [];
+  /* The bottom bar's ground (chat.css #bottom's background, its size resolved on a probe as wide as the bar), and the
+     strip at its top where the ground fades in. */
+  let ground = null;
+  if (bottom) {
+    const cs = getComputedStyle(bottom);
+    const size = String(cs.backgroundSize || '');
+    let depth = 0;
+    let first = '';
+    for (const ch of size) { if (ch === ' ' && !depth) break; if (ch === '(') depth++; if (ch === ')') depth--; first += ch; }
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;left:0;top:0;height:0;visibility:hidden;pointer-events:none';
+    probe.style.width = first && first !== 'auto' ? first : '100%';
+    document.body.append(probe);
+    const bb = box(bottom);
+    ground = { left: bb.left, right: Math.round((bb.left + probe.getBoundingClientRect().width) * 10) / 10, size, fade: parseFloat(cs.paddingTop) || 0 };
+    probe.remove();
+  }
   return {
-    page: { width: innerWidth, height: innerHeight }, where: card.parentElement ? card.parentElement.id || named(card.parentElement) : '',
+    page: { width: innerWidth, height: innerHeight }, where: card.parentElement ? card.parentElement.id || named(card.parentElement) : '', ground,
     cls: card.className, by: card.classList.contains('cx-rail-by'), card: box(card), rail: rb, railOn, sb: log ? log.offsetWidth - log.clientWidth : null,
-    dock: dock ? box(dock) : null,
-    railButtons: railOn ? [...rail.querySelectorAll('.rail-btn')].filter(shownEl).map((b) => ({ id: b.id, ...box(b) })) : [],
+    dock: dock ? box(dock) : null, bottom: bottom ? box(bottom) : null, railButtons, railCovered: railButtons.filter((b) => !b.own),
     overlap: meets(box(card), rb), fold: fold && shownEl(fold) ? parts.find((p) => p.box.left === box(fold).left && p.box.top === box(fold).top) || null : null,
-    under: parts.filter((p) => p.underRail || !p.own), parts: parts.length,
+    under: parts.filter((p) => p.underRail || (p.inCard && p.inView && !p.own)), parts: parts.length,
     /* The card's buttons that run past the page's left or right side, cut off where the page ends. */
     past: parts.filter((p) => p.box.left < -0.5 || p.box.right > innerWidth + 0.5).map((p) => ({ what: p.what, text: p.text, box: p.box })),
   };
@@ -126,35 +161,57 @@ async function run(t) {
   const file = `${folder.replace(/[\\/]+$/, '')}/src/report/totals.js`;
   const cases = casesOf(file);
   const readings = [];
-  /* Each request posted to `frame` and read once its card and the rail show; `where` names the page's place. */
+  const PX = await SP.screenPx(page);
+  const dots = (v) => (PX > 1 ? Math.round(v / PX) : v);
+  /* The window's size before it was made SHORT high, while it is. */
+  let sized = null;
+  const heightTo = async (h) => {
+    await page.setViewportSize({ width: dots(sized[0]), height: dots(h) });
+    await until(async () => SP.near(await page.evaluate(() => window.innerHeight), h, PX, 1) || null, 5000, 100);
+    await sleep(500);
+  };
+  /* Each request posted to `frame` and read once its card and the rail show, in the window as it is and SHORT high;
+     `where` names the page's place. */
   const measure = async (frame, where, width) => {
-    for (const c of cases) {
-      await post(frame, viewOf(c, Date.now()));
-      await cx.pointerAway(frame);
-      const got = await until(async () => { const r = await frame.evaluate(readRailCard); return r && r.railOn && Math.abs(r.page.width - width) <= 4 ? r : null; }, 10000, 200)
-        || await frame.evaluate(readRailCard);
-      await sleep(300);
-      const r = (await frame.evaluate(readRailCard)) || got;
-      readings.push({ where, width, card: c.name, r });
-      const at = `${where} ${r ? Math.round(r.page.width) : '?'}x${r ? Math.round(r.page.height) : '?'}, ${c.name}`;
-      console.log(`    measured ${at}: ${JSON.stringify(r)}`);
-      if (!check(!!r && r.railOn, `${at}: the open request and the rail beside it show`, r)) continue;
-      check(!r.under.length, `${at}: no button of the card is under the rail, and the middle of each is the button's own`, { under: r.under, card: r.card, rail: r.rail });
-      if (r.fold) check(r.fold.own && !r.fold.underRail, `${at}: the point in the middle of the card's fold button is the fold button's`, r.fold);
-      check(!r.overlap, `${at}: the rail is clear of the card, on the log's part of the page over it`, { card: r.card, rail: r.rail, where: r.where });
-      if (r.where === 'dock') {
-        check(!!r.dock && Math.abs(r.card.left - r.dock.left) <= 0.5 && Math.abs(r.card.right - r.dock.right) <= 0.5,
-          `${at}: the card in the message box's place is as wide as the box, its right side at the box's`, { card: r.card, dock: r.dock, page: r.page });
+    for (const low of [false, true]) {
+      if (low) { sized = await page.evaluate(() => [window.innerWidth, window.innerHeight]); await heightTo(SHORT); }
+      try {
+        for (const c of cases) await measureOne(frame, low ? `${where} short` : where, width, c);
+      } finally {
+        if (low && sized) { await heightTo(sized[1]); sized = null; }
       }
-      check(!r.past.length, `${at}: no button of the card runs past the page's sides`, { past: r.past, card: r.card, page: r.page });
-      if (where === 'tab' && width === TAB_WIDTHS[0] && c.name === 'edit') {
-        await shot('cx-railcard-1-edit-tab', { features: ['codex rail clear of a request'], part: EDITOR,
-          expect: 'A Codex conversation in a wide tab: "Check the budget totals." with its reply, then "Split the monthly total out." and right above the message box the open request "Make this edit to totals.js?" with its change. On the right the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) stands over the log above the card, clear of it: the card\'s fold arrow at the right end of its title is whole and nothing covers it.' });
-      }
-      if (where === 'side' && width === SIDE_WIDTHS[1] && c.name === 'command') {
-        await shot('cx-railcard-2-command-side', { features: ['codex rail clear of a request'], part: AUX,
-          expect: 'The secondary side bar, narrow, with a Codex conversation: right above the message box the open request "Allow this command?" with "$ touch approval-test.txt" and its answers. The strip of five buttons on the right stands over the log above the card, clear of it; the card\'s fold arrow at the right end of its title is whole.' });
-      }
+    }
+  };
+  const measureOne = async (frame, where, width, c) => {
+    await post(frame, viewOf(c, Date.now()));
+    await cx.pointerAway(frame);
+    const got = await until(async () => { const r = await frame.evaluate(readRailCard); return r && r.railOn && Math.abs(r.page.width - width) <= 4 ? r : null; }, 10000, 200)
+      || await frame.evaluate(readRailCard);
+    await sleep(300);
+    const r = (await frame.evaluate(readRailCard)) || got;
+    readings.push({ where, width, card: c.name, r });
+    const at = `${where} ${r ? Math.round(r.page.width) : '?'}x${r ? Math.round(r.page.height) : '?'}, ${c.name}`;
+    console.log(`    measured ${at}: ${JSON.stringify(r)}`);
+    if (!check(!!r && r.railOn, `${at}: the open request and the rail beside it show`, r)) return;
+    check(!r.under.length, `${at}: no button of the card is under the rail, and the middle of each is the button's own`, { under: r.under, card: r.card, rail: r.rail, where: r.where });
+    /* A fold button the log has scrolled out of view (a card taller than the log in a short window) is the log's to show. */
+    if (r.fold && r.fold.inView) check(r.fold.own && !r.fold.underRail, `${at}: the point in the middle of the card's fold button is the fold button's`, r.fold);
+    check(!r.overlap, `${at}: the rail is clear of the card, on the log's part of the page over it`, { card: r.card, rail: r.rail, where: r.where });
+    check(!r.railCovered.length, `${at}: the point in the middle of each of the rail's buttons is the button's own, nothing of the page over it`, { covered: r.railCovered, card: r.card, rail: r.rail, where: r.where, bottom: r.bottom });
+    if (r.where === 'dock') {
+      check(!!r.dock && Math.abs(r.card.left - r.dock.left) <= 0.5 && Math.abs(r.card.right - r.dock.right) <= 0.5,
+        `${at}: the card in the message box's place is as wide as the box, its right side at the box's`, { card: r.card, dock: r.dock, page: r.page });
+    }
+    check(!r.past.length, `${at}: no button of the card runs past the page's sides`, { past: r.past, card: r.card, page: r.page });
+    const reaches = !!r.ground && !!r.bottom && r.rail.bottom > r.bottom.top + r.ground.fade + 0.5;
+    if (reaches) check(r.ground.right <= r.rail.left + 0.5, `${at}: where the rail reaches into the bottom bar past its fading strip, the bar's ground ends short of the rail`, { ground: r.ground, rail: r.rail, bottom: r.bottom });
+    if (where === 'tab' && width === TAB_WIDTHS[0] && c.name === 'edit') {
+      await shot('cx-railcard-1-edit-tab', { features: ['codex rail clear of a request'], part: EDITOR,
+        expect: 'A Codex conversation in a wide tab: "Check the budget totals." with its reply, then "Split the monthly total out." and right above the message box the open request "Make this edit to totals.js?" with its change. On the right the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) stands over the log above the card, clear of it: the card\'s fold arrow at the right end of its title is whole and nothing covers it.' });
+    }
+    if (where === 'side' && width === SIDE_WIDTHS[1] && c.name === 'command') {
+      await shot('cx-railcard-2-command-side', { features: ['codex rail clear of a request'], part: AUX,
+        expect: 'The secondary side bar, narrow, with a Codex conversation: right above the message box the open request "Allow this command?" with "$ touch approval-test.txt" and its answers. The strip of five buttons on the right stands over the log above the card, clear of it; the card\'s fold arrow at the right end of its title is whole.' });
     }
   };
 
@@ -245,8 +302,11 @@ async function run(t) {
       }
     }
     console.log(`  note  cx-railcard readings ${JSON.stringify(readings.map((x) => ({ where: x.where, width: x.width, card: x.card, page: x.r && x.r.page, inside: x.r && x.r.where,
-      card_: x.r && x.r.card, rail: x.r && x.r.rail, by: x.r && x.r.by, dock: x.r && x.r.dock, past: x.r && x.r.past, under: x.r && x.r.under.map((u) => ({ what: u.what, text: u.text, own: u.own, railTakes: u.railTakes, coveredTo: u.coveredTo, box: u.box })) })))}`);
+      card_: x.r && x.r.card, rail: x.r && x.r.rail, by: x.r && x.r.by, dock: x.r && x.r.dock, past: x.r && x.r.past, bottom: x.r && x.r.bottom, ground: x.r && x.r.ground,
+      railCovered: x.r && x.r.railCovered.map((b) => ({ id: b.id, at: b.at, top: b.top, bottom: b.bottom })),
+      under: x.r && x.r.under.map((u) => ({ what: u.what, text: u.text, own: u.own, railTakes: u.railTakes, coveredTo: u.coveredTo, box: u.box })) })))}`);
   } finally {
+    if (sized) await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) }).catch(() => {});
     await single();
     await cx.dropStandIn(call);
   }
