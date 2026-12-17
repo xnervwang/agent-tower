@@ -1139,4 +1139,6 @@
   "steps": ["cx-replyimg"], "looks": ["cx-replyimg-01-limit"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "codex-reopened-time", "what": "A Codex conversation opened again from the session list with no message sent keeps the time of its last message as its last activity, which its row shows as its time and its hover as Last active, not the moment it was opened (held by the unit check test/parts/96zp-reopentime-last-active.js)",
   "steps": ["cx-reopentime"], "looks": ["cxrt1-reopened"], "settings": ["agentTower.chat.codex.channels"], "commands": ["agentTower.chat.openConversation"], "views": [] }
+,{ "id": "codex-goal-pill", "what": "A Codex conversation's agent map pill for a goal alone (\"goal paused\", \"goal blocked\") on a line of its own under the row of buttons at its right end, as Codex Plus puts it beside the context meter on the line under Codex's composer footer, so that the row keeps its buttons, words and one line at every width (held by the unit check chat/test/ui/codex-panel-cxgoalpill.test.js)",
+  "steps": ["cx-goalpill"], "looks": ["cxgp1-goal-blocked-440"], "settings": ["agentTower.chat.codex.channels"], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ]
