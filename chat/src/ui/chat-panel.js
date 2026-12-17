@@ -725,6 +725,13 @@ function planInput(input) {
   return { plan: v && typeof v.plan === 'string' ? v.plan : '', file: v && typeof v.planFilePath === 'string' ? fileRef(v.planFilePath) : '' };
 }
 
+/* The command a shell call's input carries (`input`, the JSON the view keeps); '' when it has none. */
+function commandOfInput(input) {
+  let v = null;
+  try { v = typeof input === 'string' && input.trim().startsWith('{') ? JSON.parse(input) : null; } catch (_) { v = null; }
+  return v && typeof v.command === 'string' ? v.command : '';
+}
+
 /* A text or reasoning delta with nothing beside its text and time. */
 const bareDelta = (ev) => typeof ev.delta === 'string' && ev.delta !== '' && Object.keys(ev).every((k) => k === 'type' || k === 'delta' || k === 'at');
 /* Whether the view `state` shows another model than `model`, as after a replay whose last turn ran on an earlier one. */
@@ -2892,6 +2899,13 @@ ${files.scripts}
          titled as the Claude Code panel titles it, such as "Bash input" or "Bash output". */
       case 'openToolPart': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
+        /* `command`: a shell call's command alone, from its input, in a tab titled command, as the Claude Code panel opens
+           a folded command (media/claude-command-fold.js). */
+        if (msg.part === 'command') {
+          const command = item ? commandOfInput(item.input) : '';
+          if (command) openContent(this.vscode, { title: 'command', text: command, wraps: true }).catch((err) => this.showError(err));
+          break;
+        }
         const part = msg.part === 'output' ? 'output' : 'input';
         const text = item ? String((part === 'input' ? item.input : item.result) || '') : '';
         /* `whole`: the words of a started Monitor's line ask for the call's input and what the program said, wrapped,
@@ -3884,4 +3898,4 @@ function readOnlyOf(info) {
     ...(info.live === true ? { live: true } : {}) };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, PROPOSED_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText };
+module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, PROPOSED_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText, commandOfInput };

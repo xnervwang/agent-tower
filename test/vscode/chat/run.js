@@ -5057,6 +5057,11 @@ async function main() {
     /* A Grep's and a Glob's count that opens the whole result, a NotebookEdit's link to its notebook and a background
        command's Show output, on the stand-in claude program (lib/claude-call-entries.js). */
     if (!real && step('claude-call-entries')) await require('./lib/claude-call-entries').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A long shell command of one line folded to four rows of its box with Show more and Open in editor under it, the
+       command that ran and the same one declined, in a dark, a light and a high contrast theme; Show more and Show less,
+       Open in editor opening the command alone; and a subagent's report formatted under Show as written in its details,
+       on the stand-in claude program (lib/claude-command-fold.js). */
+    if (!real && step('claude-command-fold')) await require('./lib/claude-command-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

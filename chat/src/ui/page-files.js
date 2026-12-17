@@ -319,6 +319,13 @@ const STYLES = Object.freeze([
      and the agent map's running marks, after chat.css, agent-map-detail.css and claude-look.css, whose rules for them it
      replaces. */
   ['media', 'claude-map-states.css'],
+  /* A subagent's report in its details and the button over it that shows it as written, after chat.css and
+     claude-reply-prose.css, whose rules for a formatted report's blocks it keeps, and claude-look.css, whose inks it
+     uses. */
+  ['media', 'claude-report-view.css'],
+  /* A long shell command of one line folded in its box and the row under it, after chat.css, claude-row-look.css and
+     claude-call-marks.css, whose rules for the command's height, scroll bar and wrapped rows it replaces or keeps. */
+  ['media', 'claude-command-fold.css'],
   /* A quote in a reply on a Claude Code or OpenCode page, after chat.css, whose rules for a quote it replaces there,
      and claude-look.css, whose inks it uses. */
   ['media', 'claude-quote.css'],
@@ -388,6 +395,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'resume-failed.js'],
   ['media', 'early-send.js'],
   ['media', 'agent-map-detail.js'],
+  /* A subagent's report in its details, formatted or as written, which chat.js reads as window.ClaudeReportView. */
+  ['media', 'claude-report-view.js'],
   ['media', 'notice-queue.js'],
   /* The working line's words and note while the agent retries a model call (window.ChatRetryNote), before chat.js,
      which paints the line with it. */
@@ -462,6 +471,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-less.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],
+  /* A long shell command of one line folded in its box, which chat.js reads as window.ClaudeCommandFold. */
+  ['media', 'claude-command-fold.js'],
   /* What a Claude Code command running in the foreground has printed so far, under its card, which chat.js asks for
      as it draws the card. */
   ['media', 'claude-live-box.js'],
