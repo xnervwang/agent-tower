@@ -265,6 +265,8 @@ class ChatEditorProvider {
       let own = false;
       try { own = !!(this.deps.ownWindow && this.deps.ownWindow(id)); } catch (_) { own = false; }
       this.dropView(tab);
+      /* The page it would have taken over is gone. */
+      tab.adopt = null;
       panel.webview.html = page(own ? TAKING_BACK_PAGE : BUSY_PAGE);
       let taken = false;
       try { taken = (await this.deps.busy(id, r.pid)) === true; } catch (_) { /* told nothing */ }
@@ -377,6 +379,8 @@ class ChatEditorProvider {
 
   /* The tab keeps a page that says why `id` did not open, and is listed for reopen() and reopenFailed(). */
   fail(id, tab, r) {
+    /* The page says why from now on: no page is there to take over (handOver()). */
+    tab.adopt = null;
     let tabs = this.failed.get(id);
     if (!tabs) this.failed.set(id, (tabs = new Set()));
     tabs.add(tab);

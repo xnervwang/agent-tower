@@ -2168,10 +2168,7 @@ function start(context, log, gate, channel, core) {
     /* Started for the first message of a Codex conversation that waited in a tab (startFromStandby): it takes over that
        tab's page, as in the sidebar, rather than a tab of its own. */
     const heir = where === 'tab' && replaces ? tabHeirs.get(String(replaces)) : null;
-    if (heir) {
-      const took = await handTabOver(String(replaces), s.id, heir);
-      if (took !== null) return took || temp ? s.id : '';
-    }
+    if (heir && (await handTabOver(String(replaces), s.id, heir)) !== null) return s.id;
     /* `viewColumn`, the group its caller picked, as that of the tab of the one it is started in place of. */
     return (await openSession(s.id, where, viewColumn ? { viewColumn } : {})) || temp ? s.id : '';
   }
@@ -2524,9 +2521,11 @@ function start(context, log, gate, channel, core) {
      (newConversationId `waits`), or a goal set on its page: a conversation of its own is started in its place, in its
      folder and channel, with the model, effort, approval mode and plan mode picked on its page (the engine keeps an
      approval mode and memory switches picked there for the next new conversation too), and is sent the message with what
-     goes with it, or given the goal. In the sidebar it takes the view, and over the page the view has (the sidebar's
-     inPlaceOf), which lets the one that waited go; in a tab it opens in a tab of the same group, and the tabs of the
-     one that waited close. Resolves whether it started. */
+     goes with it, or given the goal. It takes over the page the message was typed on, as a Claude Code conversation's
+     first message leaves its page where it is, which lets the one that waited go: in the sidebar the view's (the
+     sidebar's inPlaceOf), in a tab the tab's (handTabOver), the tab naming it from then on; where a tab shows only the
+     name its resource carries (before VS Code 1.106) it opens in a tab of the same group, and the tabs of the one that
+     waited close. Resolves whether it started. */
   async function startFromStandby(id, { text = '', extra = {}, goal = false } = {}) {
     const e = manager.get(id);
     const conv = e && e.conversation;
