@@ -71,8 +71,13 @@ test('through extension.js: the session list\'s rows and actions for a conversat
   assert.strictEqual(empty.kind, 'empty', 'no message yet');
   assert.strictEqual((await source.listSessions({ folders: [path.join(folder, 'elsewhere-not-here')] })).sessions.length, 0, 'not for another folder');
 
-  await api.test.send(id, 'Reply with only the word alpha.');
-  await until(() => { const s = api.test.snapshot(id); return s && s.activity === 'stopped' && s.lastReplyAt; });
+  /* The reply lands while the window does not have the focus, where nobody sees it, so that only noteSeen below marks
+     it seen. */
+  vscode.window.state.focused = false;
+  try {
+    await api.test.send(id, 'Reply with only the word alpha.');
+    await until(() => { const s = api.test.snapshot(id); return s && s.activity === 'stopped' && s.lastReplyAt; });
+  } finally { vscode.window.state.focused = true; }
   const row = (await source.listSessions({ folders: [folder] })).sessions.find((s) => s.sessionId === id);
   assert.strictEqual(row.kind, 'user');
   assert.strictEqual(row.activity, 'stopped');

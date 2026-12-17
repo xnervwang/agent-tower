@@ -14,9 +14,13 @@
  *   and not the room around it, and less the button to the latest message inside its edge (jumpOf), which the panel
  *   lays out among those blocks even while it is hidden, but only in a conversation with something in it: while the log
  *   holds nothing but requests waiting for their answer (asksOnly), the panel has no such button. The view is worked out
- *   again as the log gains or loses a row (watchRows). The card is at most its room (`--room`); the
- *   command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a command taller than that is
- *   held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
+ *   again as the log gains or loses a row, or a request card in it is answered (watchRows). The card is at most its
+ *   room (`--room`); the command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a
+ *   command taller than that is held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
+ * - The card lists the steps of its view the panel narrows a card under (`data-view-under`, paintUnder): 600, 480, 400,
+ *   360, 330 and 300, those between 300 and 600 growing with the card's text up to 600, and 360 too for a card under
+ *   400 that is still over; the last block before its answers is marked (`data-last-block`). They are listed anew as the
+ *   view, the card's width or its text size changes, before the takes; media/claude-view-under.css narrows the card.
  * - A command at most half the view and 39px tall, each line that chains commands counted as one row (fullOf), is first
  *   given more room (takes): the card's room grows to the view less 118px and the command's share to half, then to the
  *   view less 90px, then the steps of its chains may wrap inside them (`rows`), then the box takes its whole height as
@@ -100,28 +104,94 @@
     }
     return waits;
   }
-  /* Calls `fn` as the log of page `doc`, or its queue, gains or loses a row; gives the watch, to disconnect, or null. */
+  /* The top on the page of the first request in log `log` that waits for its answer, while the log holds nothing else
+     (asksOnly); null otherwise. The empty page that stays over such requests ends there. */
+  function asksTop(log) {
+    if (!asksOnly(log)) return null;
+    for (const e of Array.from(log.children)) {
+      if (isAsk(e) && !e.classList.contains('settled') && !e.hidden && typeof e.getBoundingClientRect === 'function') return e.getBoundingClientRect().top;
+    }
+    return null;
+  }
+  /* What a request card's watch looks at: its class, which says it is answered (`settled`), and whether it is hidden. */
+  const CARD_CHANGES = Object.freeze({ attributes: true, attributeFilter: ['class', 'hidden'] });
+  /* Calls `fn` as the log of page `doc`, or its queue, gains or loses a row, and as a request card in the log is answered
+     or hidden or shown, which changes what asksOnly says without a row coming or going; gives the watch, to
+     disconnect, or null. Only the log's own request cards are watched: those it holds at the start, then each one the
+     log gains, so that a row coming does not go through the whole log. */
   function watchRows(doc, fn) {
     const M = doc && doc.defaultView && doc.defaultView.MutationObserver;
     if (typeof M !== 'function') return null;
-    const watch = new M(() => fn());
+    const log = doc.getElementById('log');
+    const card = (e) => { if (e && e.nodeType === 1 && e.parentNode === log && isAsk(e)) watch.observe(e, CARD_CHANGES); };
+    const watch = new M((records) => {
+      for (const r of records || []) if (r.type === 'childList' && r.target === log) for (const e of Array.from(r.addedNodes || [])) card(e);
+      fn();
+    });
     for (const id of ['log', 'queued']) { const e = doc.getElementById(id); if (e) watch.observe(e, { childList: true }); }
+    if (log && log.children) for (const e of Array.from(log.children)) card(e);
     return watch;
   }
-  /* The view of a request card on page `doc`, with a command or not, as the panel works it out for a card over its
+  /* The view of request card `card` on page `doc`, with a command or not, as the panel works it out for a card over its
      message box: the log's height and the strip over it, at most the page's (its body's when that is more, as the panel
      takes its root's), less the blocks of the bar under the log, and the button to the latest message unless the log
-     holds only requests (asksOnly). */
-  function viewFor(doc) {
+     holds only requests (asksOnly). A Claude Code card folded to its title or in the message box's place
+     (data-card-state, claude-card-states.js) has the whole of it, as the panel takes nothing off there. */
+  function viewFor(doc, card) {
     const win = doc.defaultView;
     const log = doc.getElementById('log');
     const page = Math.max(win.innerHeight, (doc.body && doc.body.offsetHeight) || 0);
+    const state = card && typeof card.getAttribute === 'function' ? card.getAttribute('data-card-state') : null;
+    if (state === 'folded' || state === 'opened') return viewOf(log ? log.clientHeight : win.innerHeight, page, 0);
     const jump = asksOnly(log) ? 0 : jumpOf(doc.getElementById('toBottom'), win);
     return viewOf(log ? log.clientHeight : win.innerHeight, page, underOf(doc.getElementById('bottom'), win) + jump);
   }
   /* Whether a command `full` pixels tall is given more room on a card of view `view` whose text is `scale` times 13px. */
   function wantsRoom(full, view, scale = 1) {
     return full <= view / 2 + ROOM_SLACK * scale;
+  }
+
+  /* The views under which the panel narrows a request card, each a step of media/claude-view-under.css. */
+  const UNDER = [600, 480, 400, 360, 330, 300];
+  /* The steps a card of view `view` whose text is `scale` times 13px is under: those over its view, and those between
+     300 and 600 that its view is under once they grow with its text, up to 600. */
+  function stepsOf(view, scale = 1) {
+    return UNDER.filter((v) => view < v || (v > 300 && v < 600 && view < Math.min(v * scale, 600)));
+  }
+  /* The blocks of a card whose last before its answers loses its margin under the steps (data-last-block). */
+  const BLOCKS = ['cmd-row', 'box-row', 'cc-file-line', 'perm-diff', 'perm-what', 'perm-boxes', 'perm-desc'];
+  /* Whether element `e` of card `card` takes room on the page. */
+  const laidOut = (e) => typeof e.getClientRects === 'function' && e.getClientRects().length > 0;
+  /* Marks the last block of card `card` before its answers that takes room (data-last-block), if it is one of BLOCKS,
+     and no other. */
+  function markLast(card) {
+    let last = null;
+    for (const e of Array.from(card.children)) {
+      if (e.classList.contains('perm-actions')) break;
+      if (!e.hidden && laidOut(e)) last = e;
+    }
+    for (const e of Array.from(card.children)) {
+      const on = e === last && BLOCKS.some((c) => e.classList.contains(c));
+      if (on) e.setAttribute('data-last-block', ''); else e.removeAttribute('data-last-block');
+    }
+  }
+  /* Whether card `card` or what holds its words is over: the card, its command's box, its change's box. */
+  const cardOver = (card) => [card, ...card.querySelectorAll(':scope > .perm-what.mono:not([hidden]), :scope > .perm-diff:not([hidden])')]
+    .some((e) => e.scrollHeight - e.clientHeight > 1);
+  /* Lists on request card `card` (page `doc`) the steps its view `view` is under (data-view-under), as the panel lists
+     them on a card each time its view, its width or its text size changes; a card under 400 and no lower that is still
+     over is under 360 too. */
+  function paintUnder(card, view, doc) {
+    const scale = parseFloat(doc.defaultView.getComputedStyle(card).fontSize) / 13 || 1;
+    const steps = stepsOf(view, scale);
+    card.dataset.viewUnder = steps.join(' ');
+    if (steps[steps.length - 1] === 400 && cardOver(card)) card.dataset.viewUnder = [...steps, 360].join(' ');
+    markLast(card);
+  }
+  /* Takes the steps and the mark of the last block off card `card`. */
+  function clearUnder(card) {
+    card.removeAttribute('data-view-under');
+    for (const e of card.querySelectorAll(':scope > [data-last-block]')) e.removeAttribute('data-last-block');
   }
 
   /* How many characters of the command's last line its end shows, in a box `boxWidth` wide with text `fontSize` high. */
@@ -303,7 +373,7 @@
   }
 
   /* The card's view, from the page around it. */
-  const viewNow = (s) => viewFor(s.doc);
+  const viewNow = (s) => viewFor(s.doc, s.card);
   const setTakes = (card, v) => { if (v) card.dataset.commandTakes = v; else delete card.dataset.commandTakes; };
   /* Whether the box shown whole still leaves a line under it on the card: the card's answers less what the card is
      over its room, a line of what follows the box under the box. */
@@ -401,11 +471,13 @@
     const moved = shape !== s.shape;
     s.shape = shape;
     if (anew || moved) {
+      paintUnder(s.card, view, s.doc);
       const still = s.box.scrollTop === 0 && s.card.scrollTop === 0;
       if (anew || (still && !s.card.contains(s.doc.activeElement))) unheld(s);
       if (anew || still) takes(s);
     }
     update(s);
+    markLast(s.card);
   }
   function soon(s, anew) {
     s.anew = s.anew || !!anew;
@@ -514,6 +586,7 @@
     s.rows = null;
     unheld(s);
     setTakes(s.card, '');
+    clearUnder(s.card);
     s.card.style.removeProperty('--view');
     s.view = null;
     s.shape = '';
@@ -543,6 +616,6 @@
     } else soon(s);
   }
 
-  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, viewOf, underOf, innerOf, jumpOf, asksOnly, watchRows, viewFor, wantsRoom, endWidth, endPiece, endLines, endWords,
+  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, UNDER, BLOCKS, stepsOf, markLast, paintUnder, clearUnder, viewOf, underOf, innerOf, jumpOf, asksOnly, asksTop, watchRows, viewFor, wantsRoom, endWidth, endPiece, endLines, endWords,
     firstAt, offsetAt, rowState, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
 }));

@@ -233,3 +233,24 @@ test('the figure is part of its card for a log of requests alone', () => {
   assert.equal(C.asksOnly(log), true, 'a waiting card with its figure is still a log of requests alone');
   P.paint(card, { on: false, doc });
 });
+
+test('a card that lists the steps of its view decides the short view, and the figure is held at the card\'s own inset', () => {
+  const { doc, win, log, make } = fakePage();
+  const card = make('div');
+  card.className = 'permission';
+  log.append(card);
+  card.rect = { left: 16, right: 1066, top: 455.5, bottom: 701.5, height: 246 };
+  win.view = 700;
+  card.attrs['data-view-under'] = '600';
+  const style = win.getComputedStyle;
+  win.getComputedStyle = (e) => (e === card ? { fontSize: '13px', marginTop: '0px', marginBottom: '0px', bottom: '-18px' } : style(e));
+  const perch = P.paint(card, { on: true, tool: 'Bash', doc });
+  assert.equal(perch.dataset.off, 'view', 'under 600 by the card\'s own steps');
+  assert.equal(perch.style.getPropertyValue('--cc-perch-under'), '228px', 'its height less the 18px the card reaches below the log\'s padding');
+  card.attrs['data-view-under'] = '';
+  win.view = 560;
+  P.paint(card, { on: true, tool: 'Bash', doc });
+  assert.equal(perch.dataset.off, undefined, 'a card that lists no step is drawn');
+  win.getComputedStyle = style;
+  P.paint(card, { on: false, doc });
+});

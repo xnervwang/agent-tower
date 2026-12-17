@@ -63,6 +63,7 @@ const times = require('./times');
 const { createUserTimes } = require('./user-times');
 const { notTyped } = require('../notices');
 const { stopSession } = require('../host/agent-stop');
+const turnPages = require('../host/turn-pages');
 
 const PROTOCOL_VERSION = 1;
 /* The checkpoint's format (adopt()), and how far past the last request id it saw a host that takes OpenCode on numbers
@@ -1560,8 +1561,9 @@ function createOpenCode(opts = {}) {
         const embedded = promptCaps.embeddedContext === true;
         return { images: promptCaps.image === true, files: true, selection: true, pdf: embedded, text: embedded };
       },
-      /* The saved conversation as AgentEvents, for the UI to redraw (empty for one created in this window). */
-      history() { return Promise.resolve(h.events.slice()); },
+      /* The saved conversation as AgentEvents, for the UI to redraw (empty for one created in this window): of a long one
+         its latest turns, and with `opts.before` the turns before them, a page at a time (host/turn-pages.js). */
+      history(opts) { return Promise.resolve(turnPages.historyPage(h.events.slice(), opts)); },
       checkBackground() { checkBackground(); },
       /* Whether one subagent can be stopped on its own (stopSubagent()): where OpenCode offers session/close (2.x), which
          interrupts a session it runs no turn of over ACP, as its terminal interface's Interrupt subagent does. Stopping

@@ -193,7 +193,7 @@ test('the details group draws nothing and stays on a folded card, after chat.css
 
 test('the page groups the card on a Claude Code or OpenCode page, not on a Codex one, and loads the file before chat.js', () => {
   assert.match(PAGE, /const CG = AGENT !== 'Codex' && window\.ClaudeCardGroups \? window\.ClaudeCardGroups : null;/);
-  const call = PAGE.indexOf("if (CG) CG.paintRequest(entry, { pending: !decided, plan: typeof req.plan === 'string', doc: document });");
+  const call = PAGE.indexOf("if (CG) CG.paintRequest(entry, { pending: !decided, plan: typeof req.plan === 'string', doc: document, inBoxPlace });");
   const cap = PAGE.indexOf('window.ClaudeCommandCap.paint(entry.el, entry.what, document);');
   assert.ok(call > cap && cap > PAGE.indexOf("case 'permission': {", PAGE.indexOf('function fill(')), 'the request card is grouped in its fill, after the command row is in place');
   assert.match(PAGE.slice(call, PAGE.indexOf("case 'question': {", call)), /^[^\n]*\n\s*break;\n\s*\}\n\s*$/, 'last in it');

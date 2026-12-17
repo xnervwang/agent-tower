@@ -333,9 +333,10 @@ function start(context, log, gate, channel, core) {
   const codexPlanOnChanged = new vscode.EventEmitter();
   subs.push(codexUsedChanged);
   /* Before a Codex conversation starts or opens here: Codex counts as used, and the work plan hooks waiting for trust
-     are offered (codexPlan, below, sets `wait`), which the conversation does not wait for. The messages the window
-     sends it wait instead (src/host/codex-turn-gate.js): for a dialog asking about them to be answered, then for the
-     trust to reach Codex (`turn`). While one waits for the dialog, its conversation's page says so (`codexTrustWait`). */
+     are offered (codexPlan, below, sets `wait`), which the conversation does not wait for. Its messages wait instead,
+     the window's and those sent from its page (src/host/codex-turn-gate.js): for the window's first pass to list the
+     work plan hooks, for a dialog asking about them to be answered, then for the trust to reach Codex (`turn`). While
+     one waits for the first pass or the dialog, its conversation's page says so (`codexTrustWait`). */
   const codexReady = { wait: async () => {}, turn: async () => {} };
   const codexTrustWait = createTrustWait();
   const beforeCodex = () => {
@@ -789,6 +790,10 @@ function start(context, log, gate, channel, core) {
   writeZone(timeZone);
 
   const chats = new Set();
+  /* Once the work plan lists other hooks waiting for trust, the open Codex pages read Review hooks again, but for those
+     with a message waiting for the first pass or the trust dialog (src/host/codex-hooks.js followPlan). */
+  subs.push(require('./src/host/codex-hooks').followPlan(codexPlan, () => chats,
+    (conv) => { const st = codexTrustWait.state(conv); return !!(st.question || st.checking); }));
   /* The conversation host gave a conversation's events anew (it restarted, or reloaded it for another window): its
      pages draw it again from them. */
   subs.push(backend.onDidReset(({ id, events }) => {
@@ -904,6 +909,14 @@ function start(context, log, gate, channel, core) {
     for (const m of items) {
       try { deliverHere(id, m.text, m.extra); } catch (e) { log(`sending a queued message to ${id} failed: ${(e && e.message) || e}`); }
     }
+  };
+  /* A message sent from the history page of a conversation the Agent Tower background process had, which that process
+     let go of before it took the message (src/host/held-page.js later): sent here at once where the conversation is
+     open here already, or else kept with the messages a closed window kept (src/host/unsent.js), which its tab sends
+     once it opens the conversation (reopened below). */
+  const sendLater = (id, text, extra) => {
+    if (manager.has(id)) { resendUnsent(id, [{ text, extra: extra || {} }]); return; }
+    unsent.save(id, [...unsent.take(id), { text, extra: extra || {} }]);
   };
 
   /* Shared by the chat tabs. A tab lists files only while @ is being typed, and follows the selection only while it is
@@ -1178,7 +1191,8 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code brings back gets its page after the tab came forward: the context keys of the tab in front now know
        its page. */
     noteRename();
-    /* A Codex page says so while a message the window sends it waits for the trust dialog (src/host/codex-turn-gate.js). */
+    /* A Codex page says so while a message to its conversation, the window's or one sent from its own box, waits for the
+       window's first pass to list the work plan hooks or for the trust dialog's answer (src/host/codex-turn-gate.js). */
     if (cxComposer) panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
@@ -1207,7 +1221,7 @@ function start(context, log, gate, channel, core) {
     const twin = [...chats].find((c) => c !== chat && !c.disposed && c.conversation === conv);
     /* The events that came between the conversation's history and this page, which keepLate() kept for the first one. */
     const late = typeof conv.takeLate === 'function' ? conv.takeLate() : [];
-    if (twin) chat.adopt(twin.state, twin.events);
+    if (twin) chat.adopt(twin.state, twin.events, twin.olderHeld);
     else chat.replay([...((conv.saved && conv.saved.events) || []), ...late], conv.model || infoOf(conv.modelName));
     /* Shows the model a turn runs on (turnStart.modelId) and, after the model's first call, the context window
        OpenCode has learned for it. */
@@ -2328,7 +2342,8 @@ function start(context, log, gate, channel, core) {
     /* The engine says when another program lets go of a conversation it refused to open for that reason. */
     onReleased: (id, fn) => backend.onDidChangeSessions((e) => { if (e && e.sessionId === id && e.released === true) fn(); }),
     ...(hostLetGo ? { watchBackground: (id, on) => hostLetGo.watch(id, on), backgroundHistory: (id) => hostLetGo.history(id),
-      backgroundAnswer: (id, method, params) => hostLetGo.answer(id, method, params) } : {}),
+      backgroundAnswer: (id, method, params) => hostLetGo.answer(id, method, params), backgroundAct: (id, method, params) => hostLetGo.act(id, method, params),
+      backgroundTakes: (id) => hostLetGo.takes(id), backgroundLater: (id, text, extra) => sendLater(id, text, extra) } : {}),
     engineOf: (id) => backend.engineOf(id),
     /* A tab that found no OpenCode, or one too old that the path setting does not name, offers to download it, where a
        download is published; the download then opens it (refound()), and the page leaves out the sentence that names
@@ -2811,7 +2826,7 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.revealLink`, async (ctx) => {
       const page = menuPage(ctx);
       if (!page || typeof ctx.path !== 'string' || !ctx.path) return false;
-      try { await page.revealFile(ctx.path); return true; } catch (e) { tell(e.message); return false; }
+      try { return await page.revealFile(ctx.path); } catch (e) { tell(e.message); return false; }
     }),
     vscode.commands.registerCommand(`${brand.prefix}.quoteSelection`, (ctx) => {
       const page = menuPage(ctx);

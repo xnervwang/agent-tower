@@ -1,0 +1,284 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Claude Code page's request card waiting in the log, 6px over the message box as the Claude Code panel's new look
+ * holds its card (media/claude-card-gap.css, media/claude-card-gap.js): the card reaches that far down into the strip
+ * at the top of the bar under the log, in its flow and in its sticky place alike; while the log holds it the bar's strip
+ * is clear where the card is and the page's ground in the 6px under it, and the button to the latest message stands
+ * 8px over the card. The script marks the bar while such a card waits and gives the button the card's height; it
+ * starts itself on a Claude Code page only, and no rule of the sheet reaches another page.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { rulesOf, of, specificity, compare } = require('./css-rules');
+const { at } = require('./page-order');
+const pageFiles = require('../../src/ui/page-files');
+const G = require('../../media/claude-card-gap.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
+const CSS = read('claude-card-gap.css');
+const RULES = rulesOf(CSS);
+const CHAT = rulesOf(read('chat.css'));
+const PAGE = read('chat.js');
+const SOURCE = read('claude-card-gap.js');
+
+const P = 'body[data-agent="Claude Code"]';
+const CARD = `${P} #log > .permission:not(.settled)`;
+const HOLDS = `${P} #bottom.cc-holds-card`;
+const JUMP = `${HOLDS} #toBottom`;
+
+test('the page loads the sheet after chat.css and the script among its scripts', () => {
+  assert.ok(at('claude-card-gap.css') > at('chat.css'), 'the sheet after chat.css');
+  assert.ok(pageFiles.STYLES.some((e) => e[1] === 'claude-card-gap.css'));
+  assert.ok(pageFiles.SCRIPTS.some((e) => e[0] === 'media' && e[1] === 'claude-card-gap.js'), 'the script');
+});
+
+test('the gap is the panel\'s 6px, and every rule of the sheet is for a Claude Code page alone', () => {
+  assert.equal(of(RULES, P)['--cc-card-gap'], '6px');
+  for (const r of RULES) assert.match(r.selector, /^body(?:\.[\w-]+)*\[data-agent="Claude Code"\](?:\s|$)/, `${r.selector}: a Claude Code page's`);
+  assert.ok(!/[+~]/.test(RULES.map((r) => r.selector).join('\n')), 'no sibling combinator');
+  assert.ok(!/:has\(/.test(CSS), 'no :has(): the script marks the bar');
+});
+
+test('the card reaches into the bar\'s strip by its sticky inset, its margin a pixel further, over chat.css\'s rule for it', () => {
+  const base = '.permission:not(.settled)';
+  const chat = of(CHAT, base);
+  assert.equal(chat.position, 'sticky');
+  assert.equal(chat.bottom, '0');
+  assert.match(chat.margin, /^auto \S.* 0 0$/, 'chat.css stands the card at the log\'s end: no bottom margin');
+  const card = of(RULES, CARD);
+  assert.equal(card.bottom, 'calc(var(--cc-card-gap) - var(--fade))');
+  /* A pixel further in the flow, so that the inset always holds it: sticky lifts a box, it never lowers one. */
+  assert.equal(card['margin-bottom'], 'calc(var(--cc-card-gap) - var(--fade) - 1px)');
+  assert.deepEqual(Object.keys(card).sort(), ['bottom', 'box-shadow', 'margin-bottom'], 'and nothing else of its place');
+  assert.ok(compare(specificity(CARD), specificity(base)) > 0, 'outweighs chat.css\'s rule');
+  /* The log's bottom padding, which the card stands on, is the bar's height; the bar's top padding is the strip. */
+  assert.match(PAGE, /const h = `\$\{bottom\.offsetHeight\}px`;/);
+  assert.match(PAGE, /log\.style\.paddingBottom = h;/);
+  assert.equal(of(CHAT, ':root')['--fade'], '24px');
+  assert.match(of(CHAT, '#bottom').padding, /^var\(--fade\) /, 'the strip is the bar\'s top padding');
+});
+
+test('the card stands its 6px over the box: the bar\'s height less the strip, and the gap', () => {
+  /* At a page's foot: the bar is the strip, the box and the room under the box; the card's bottom is the log's padding,
+     less what it reaches down into the strip. */
+  const fade = 24, gap = 6;
+  for (const [box, below] of [[75.5, 16], [106, 16], [75.5, 8]]) {
+    const bar = fade + box + below;
+    const cardFoot = bar - (fade - gap);
+    const boxTop = box + below;
+    assert.equal(cardFoot - boxTop, gap, `box ${box}, ${below} under it`);
+  }
+});
+
+test('while the log holds the card, the bar\'s strip is clear over it, and the ground in the gap is under the card\'s shadow', () => {
+  const base = of(CHAT, '#bottom');
+  assert.equal(base.background, 'linear-gradient(transparent, var(--page-bg) var(--fade)) left top / calc(100% - var(--sb, 0px)) 100% no-repeat');
+  assert.equal(of(RULES, HOLDS).background, 'linear-gradient(transparent var(--fade), var(--page-bg) 0) left top / calc(100% - var(--sb, 0px)) 100% no-repeat',
+    'the strip clear, the bar its ground from the box down as before');
+  assert.ok(compare(specificity(HOLDS), specificity('#bottom')) > 0);
+  /* The ground: the card's shape grown by the gap and moved down by it, last of its shadows so that they fall on it. */
+  const GROUND = '0 var(--cc-card-gap) 0 var(--cc-card-gap) var(--page-bg)';
+  assert.equal(of(RULES, CARD)['box-shadow'], `var(--cc-card-shadow), ${GROUND}`);
+  const HC = `body.vscode-high-contrast[data-agent="Claude Code"] #log > .permission:not(.settled)`;
+  assert.deepEqual(of(RULES, HC), { 'box-shadow': GROUND }, 'a high contrast theme\'s card has the ground alone');
+  assert.ok(compare(specificity(HC), specificity(CARD)) > 0);
+  const LOOK = rulesOf(read('claude-look.css'));
+  assert.equal(of(LOOK, 'body:not([data-agent="Codex"]) .permission:not(.settled)')['box-shadow'], 'var(--cc-card-shadow)', 'the card\'s own shadow');
+  assert.equal(of(LOOK, 'body.vscode-high-contrast:not([data-agent="Codex"])')['--cc-card-shadow'], 'none', 'none in a high contrast theme');
+  assert.ok(compare(specificity(CARD), specificity('body:not([data-agent="Codex"]) .permission:not(.settled)')) > 0, 'over claude-look.css\'s rule');
+  assert.ok(at('claude-card-gap.css') > at('claude-look.css'));
+  assert.equal(of(LOOK, 'body:not([data-agent="Codex"]) .permission:not(.settled)')['border-radius'], '12px');
+});
+
+test('the ground covers the gap under the card\'s rounded corners, out to the card\'s sides', () => {
+  /* Grown by the gap g and moved down by it, a corner of radius r is a circle of radius r + g centred g under the card's
+     corner centre; the far corner of the gap at the card's side, (r, r) from that centre, is inside it while
+     r * sqrt(2) <= r + g. Every other point of the gap within the card's sides is nearer. */
+  const inside = (r, g) => {
+    for (let x = 0; x <= r; x += 0.5) for (let y = 0; y <= g; y += 0.5) {
+      const dx = r - x, dy = r - g + y;
+      if (Math.hypot(dx, dy) > r + g + 1e-9) return false;
+    }
+    return true;
+  };
+  assert.equal(inside(12, 6), true, 'the 12px corners over a 6px gap');
+  assert.equal(inside(12, 4), false, 'not over a gap under 0.42 of the radius');
+});
+
+test('the button to the latest message stands 8px over the held card, as over the bar without one', () => {
+  const base = of(CHAT, 'body #toBottom');
+  assert.equal(base.bottom, 'calc(var(--float-h, var(--fade)) - var(--fade) + 8px)');
+  assert.equal(of(RULES, JUMP).bottom, 'calc(var(--float-h, var(--fade)) - var(--fade) + var(--cc-card-gap) + var(--cc-held-card, 0px) + 8px)');
+  assert.ok(compare(specificity(JUMP), specificity('body #toBottom')) > 0);
+  assert.equal(G.HEIGHT, '--cc-held-card');
+  assert.equal(G.HOLDS, 'cc-holds-card');
+});
+
+/* ---------- the script, on a page of fakes ---------- */
+
+function elementOf(id, classes = [], extra = {}) {
+  const set = new Set(classes);
+  const props = new Map();
+  const e = {
+    id, nodeType: 1, hidden: false, children: [],
+    classList: {
+      contains: (c) => set.has(c),
+      toggle: (c, on) => { const v = on === undefined ? !set.has(c) : !!on; if (v) set.add(c); else set.delete(c); e.toggles++; return v; },
+      add: (c) => set.add(c), remove: (c) => set.delete(c),
+    },
+    style: { getPropertyValue: (n) => props.get(n) || '', setProperty: (n, v) => props.set(n, v), removeProperty: (n) => props.delete(n) },
+    toggles: 0, set, props, ...extra,
+  };
+  return e;
+}
+
+function pageOf(agent = 'Claude Code') {
+  const log = elementOf('log');
+  const bar = elementOf('bottom');
+  const jump = elementOf('toBottom');
+  const byId = { log, bottom: bar, toBottom: jump };
+  const body = { dataset: { agent } };
+  const doc = { body, getElementById: (id) => byId[id] || null };
+  const watched = [];
+  const observers = [];
+  class Mutations {
+    constructor(fn) { this.fn = fn; observers.push(this); }
+    observe(target, opts) { watched.push({ target, opts, by: this }); }
+    disconnect() { for (let i = watched.length - 1; i >= 0; i--) if (watched[i].by === this) watched.splice(i, 1); }
+  }
+  const sized = [];
+  let sizes = null;
+  class Sizes {
+    constructor(fn) { this.fn = fn; sizes = this; }
+    observe(t) { sized.push(t); }
+    unobserve(t) { const i = sized.indexOf(t); if (i >= 0) sized.splice(i, 1); }
+    disconnect() { sized.length = 0; }
+  }
+  /* What the browser does: tells the observer about a change. */
+  const mutate = (records) => { for (const o of observers) o.fn(records); };
+  const resize = (target, height) => sizes.fn([{ target, borderBoxSize: [{ blockSize: height, inlineSize: 700 }] }]);
+  const add = (e) => { log.children.push(e); mutate([{ type: 'childList', target: log, addedNodes: [e], removedNodes: [] }]); };
+  const remove = (e) => { log.children.splice(log.children.indexOf(e), 1); mutate([{ type: 'childList', target: log, addedNodes: [], removedNodes: [e] }]); };
+  const change = (e) => mutate([{ type: 'attributes', target: e, attributeName: 'class', addedNodes: [], removedNodes: [] }]);
+  return { doc, body, log, bar, jump, watched, sized, Mutations, Sizes, add, remove, change, resize };
+}
+
+test('heldCard: the request card in the log that waits, not one answered, hidden, nested or a question', () => {
+  const p = pageOf();
+  assert.equal(G.heldCard(p.log), null);
+  const row = elementOf('', ['msg', 'user']);
+  const answered = elementOf('', ['permission', 'settled', 'tl']);
+  const hidden = elementOf('', ['permission'], { hidden: true });
+  const question = elementOf('', ['question']);
+  p.log.children.push(row, answered, hidden, question);
+  assert.equal(G.heldCard(p.log), null);
+  const card = elementOf('', ['permission', 'folded']);
+  p.log.children.push(card);
+  assert.equal(G.heldCard(p.log), card);
+  assert.equal(G.heldCard(null), null);
+});
+
+test('heightOf: the border box\'s block size a resize entry gives', () => {
+  assert.equal(G.heightOf({ borderBoxSize: [{ blockSize: 39, inlineSize: 739 }] }), 39);
+  assert.equal(G.heightOf({ borderBoxSize: { blockSize: 268.13 } }), 268.13);
+  assert.equal(G.heightOf({}), null);
+  assert.equal(G.heightOf(null), null);
+});
+
+test('follow marks the bar while a request card waits in the log and gives the button its height', () => {
+  const p = pageOf();
+  const g = G.follow(p.doc, p.Mutations, p.Sizes);
+  assert.ok(g);
+  assert.equal(p.bar.set.has(G.HOLDS), false, 'no card: no mark');
+  assert.deepEqual(p.watched.map((w) => [w.target.id, w.opts]), [['log', { childList: true }]], 'the log\'s rows');
+
+  const row = elementOf('', ['msg', 'user']);
+  p.add(row);
+  assert.equal(p.watched.length, 1, 'a row that is not a card is not watched');
+  assert.equal(p.bar.set.has(G.HOLDS), false);
+
+  const card = elementOf('', ['permission']);
+  p.add(card);
+  assert.equal(p.bar.set.has(G.HOLDS), true, 'the card waits: the bar is marked');
+  assert.equal(g.card(), card);
+  assert.deepEqual(p.watched[1], { target: card, opts: { attributes: true, attributeFilter: ['class', 'hidden'] }, by: p.watched[0].by }, 'the card watched for its classes and hidden');
+  assert.deepEqual(p.sized, [card], 'and for its size');
+  p.resize(card, 268.13);
+  assert.equal(p.jump.props.get(G.HEIGHT), '268.13px');
+  card.set.add('folded');
+  p.change(card);
+  p.resize(card, 39);
+  assert.equal(p.jump.props.get(G.HEIGHT), '39px', 'folded: its height follows');
+  assert.equal(p.watched.length, 2, 'watched once');
+  /* A row going in under the card leaves the mark as it is. */
+  const toggles = p.bar.toggles;
+  p.add(elementOf('', ['tool']));
+  assert.equal(p.bar.toggles, toggles, 'the mark is not set again');
+
+  card.set.add('settled');
+  p.change(card);
+  assert.equal(p.bar.set.has(G.HOLDS), false, 'answered: the mark goes');
+  assert.equal(p.jump.props.has(G.HEIGHT), false, 'and the button\'s height');
+  assert.deepEqual(p.sized, [], 'its size no longer followed');
+  p.resize(card, 50);
+  assert.equal(p.jump.props.has(G.HEIGHT), false, 'a late resize of a card no longer held changes nothing');
+});
+
+test('follow: a hidden card, one taken out of the log, and the next one', () => {
+  const p = pageOf();
+  const first = elementOf('', ['permission']);
+  p.log.children.push(first);
+  const g = G.follow(p.doc, p.Mutations, p.Sizes);
+  assert.equal(p.bar.set.has(G.HOLDS), true, 'a card already in the log when it starts');
+  assert.equal(p.watched.some((w) => w.target === first), true, 'and watched');
+  first.hidden = true;
+  p.change(first);
+  assert.equal(p.bar.set.has(G.HOLDS), false, 'hidden: no mark');
+  first.hidden = false;
+  p.change(first);
+  assert.equal(p.bar.set.has(G.HOLDS), true, 'shown again');
+  p.remove(first);
+  assert.equal(p.bar.set.has(G.HOLDS), false, 'taken out of the log');
+  const next = elementOf('', ['permission']);
+  p.add(next);
+  assert.equal(g.card(), next);
+  p.resize(first, 80);
+  assert.equal(p.jump.props.has(G.HEIGHT), false, 'the earlier card\'s size is not the held one\'s');
+  p.resize(next, 39);
+  assert.equal(p.jump.props.get(G.HEIGHT), '39px');
+  g.stop();
+  assert.equal(p.watched.length, 0, 'stop lets the log and the cards go');
+  assert.equal(p.bar.set.has(G.HOLDS), false);
+  assert.equal(p.jump.props.has(G.HEIGHT), false);
+});
+
+test('follow on a page without a log or a bar, or without observers', () => {
+  assert.equal(G.follow({ getElementById: () => null }), null);
+  const p = pageOf();
+  const card = elementOf('', ['permission']);
+  p.log.children.push(card);
+  const g = G.follow(p.doc);
+  assert.ok(g);
+  assert.equal(p.bar.set.has(G.HOLDS), true, 'marked once as it starts');
+});
+
+test('the page starts it as it loads the file, on a Claude Code page and not on OpenCode\'s or Codex\'s', () => {
+  for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
+    const p = pageOf(agent);
+    p.log.children.push(elementOf('', ['permission']));
+    const ctx = vm.createContext({ document: p.doc, MutationObserver: p.Mutations, ResizeObserver: p.Sizes });
+    ctx.self = ctx;
+    vm.runInContext(SOURCE, ctx);
+    assert.equal(typeof ctx.ClaudeCardGap.follow, 'function', `${agent}: window.ClaudeCardGap`);
+    assert.equal(p.bar.set.has(G.HOLDS), agent === 'Claude Code', `${agent}: the bar marked`);
+    assert.equal(p.watched.length, agent === 'Claude Code' ? 2 : 0, `${agent}: the log and its card watched`);
+  }
+});

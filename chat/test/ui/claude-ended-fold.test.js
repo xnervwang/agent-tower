@@ -168,7 +168,7 @@ test("the row's arrows before and after the words give way to the caret: drawn o
 
 test('the page paints the button on a Claude Code or OpenCode page, not on a Codex one, and loads the files in their order', () => {
   assert.match(PAGE, /const EFOLD = AGENT !== 'Codex' && window\.ClaudeEndedFold \? window\.ClaudeEndedFold : null;/);
-  const painted = PAGE.indexOf('        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, change })\n');
+  const painted = PAGE.indexOf('        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })\n');
   assert.ok(painted > 0, 'each time the row is filled');
   assert.ok(painted > PAGE.indexOf("        if (!entry.state.firstElementChild) countRole(entry.state, '');") && painted > PAGE.indexOf("        if (opensWords) { entry.state.dataset.opens = opensWords;"),
     "after its words are written and named, and after words that open something are made a link, whose tab stop it keeps");

@@ -14,12 +14,14 @@
  *   dark (claude-perch.css).
  * - It goes right before the card (`.cc-perch`, hidden from screen readers, taking no pointer), its stage 20px in from
  *   the card's right edge with its foot on the card's top (claude-perch.css). In the log it is held over the card as the
- *   card is held over the bar under the log (`--cc-perch-under`, the card's height); the card's left and right edges
+ *   card is held over the bar under the log (`--cc-perch-under`, the card's height and the inset the card is held at,
+ *   which may reach below the log's padding); the card's left and right edges
  *   are given to it as `--cc-perch-start` and `--cc-perch-end`, from its own edges.
  * - It climbs up into view, then waves its hand: for a question or a plan to review soon after the card shows, for any
  *   other request only after a few seconds (`data-late`, lateFor). With motion reduced (`still`, or the system's or
  *   VS Code's setting) it shows without moving.
- * - It is not drawn (`data-off`) while the card's view is under 600px (the page too short for it), or while the card
+ * - It is not drawn (`data-off`) while the card's view is under 600px (the page too short for it; a card that lists the
+ *   steps of its view, data-view-under, says so itself), or while the card
  *   takes the tall room: a command given the room at the top, or, with the chat's text larger than 13px, a card over its
  *   room in a view under 600px times that scale (offOf). Nor in a high contrast theme (claude-perch.css). It hides while
  *   less than 97% of it is in sight (`data-cut`).
@@ -116,18 +118,21 @@
   /* The pages watched, by the page. */
   const pages = new WeakMap();
 
-  /* The card's view: the page's, as a card over the log has it (ClaudeCommandCap.viewFor); a card over the message
-     box, inside the bar under the log, gives back its own height and its figure's, which the bar's blocks count. */
+  /* The card's view: the page's, as the card has it (ClaudeCommandCap.viewFor); a card over the message box, inside the
+     bar under the log, gives back its own height and its figure's, which the bar's blocks count. A card that lists the
+     steps of its view (data-view-under, ClaudeCommandCap.paintUnder) is under LEAST_VIEW exactly when it lists it. */
   function viewOf(card, s, doc) {
     const C = doc.defaultView && doc.defaultView.ClaudeCommandCap;
     if (!C) return Infinity;
-    let view = C.viewFor(doc);
+    let view = C.viewFor(doc, card);
     const bar = doc.getElementById('bottom');
     if (bar && bar.contains(card)) {
       const win = doc.defaultView;
       const flow = (e) => { const c = win.getComputedStyle(e); return e.offsetHeight + (parseFloat(c.marginTop) || 0) + (parseFloat(c.marginBottom) || 0); };
       view += flow(card) + Math.max(0, flow(s.el));
     }
+    const steps = card.getAttribute('data-view-under');
+    if (steps !== null) view = steps.split(/\s+/).includes(String(LEAST_VIEW)) ? Math.min(view, LEAST_VIEW - 1) : Math.max(view, LEAST_VIEW);
     return view;
   }
   /* Lays card `card`'s figure out: its edges and its height on the strip, and whether it is drawn. */
@@ -140,7 +145,8 @@
     const set = (k, v) => { if (s.el.style.getPropertyValue(k) !== v) s.el.style.setProperty(k, v); };
     set('--cc-perch-start', `${c.left - p.left}px`);
     set('--cc-perch-end', `${p.right - c.right}px`);
-    set('--cc-perch-under', `${c.height}px`);
+    /* Held as high over the log's foot as the card's top: its height and the inset it is held at. */
+    set('--cc-perch-under', `${c.height + (parseFloat(win.getComputedStyle(card).bottom) || 0)}px`);
     set('--cc-cell', `${cellOf(win.devicePixelRatio)}px`);
     const scale = (parseFloat(win.getComputedStyle(card).fontSize) || 13) / 13;
     const off = offOf({ view: viewOf(card, s, doc), scale, takesTop: card.matches('[data-command-takes~="top"]'), over: card.scrollHeight - card.clientHeight > 1 });
@@ -205,11 +211,12 @@
         s.sizes.observe(card);
         s.sizes.observe(s.el);
       }
-      /* The room a command takes (claude-command-cap.js) decides whether the figure is drawn. */
+      /* The room a command takes and the steps of the card's view (claude-command-cap.js) decide whether the figure is
+         drawn. */
       const M = win && win.MutationObserver;
       if (typeof M === 'function') {
         s.takes = new M(() => measure(card, s));
-        s.takes.observe(card, { attributes: true, attributeFilter: ['data-command-takes'] });
+        s.takes.observe(card, { attributes: true, attributeFilter: ['data-command-takes', 'data-view-under'] });
       }
       const I = win && win.IntersectionObserver;
       if (typeof I === 'function') {

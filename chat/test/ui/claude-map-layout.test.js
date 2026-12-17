@@ -11,8 +11,8 @@
  * chevron, its second line "Main agent", the model and the context in use, "0 tokens in context" before the first
  * reply; its subagents' rows under it; the background tasks under "N background tasks"; a click on this conversation's
  * row shows its details. The dialog stands near the top of the page, 520px wide. A Codex conversation keeps the map
- * Codex Plus draws, but for the name of its row without a title. The page's functions are taken as they are and run
- * here on a small stand-in for the document's elements.
+ * Codex Plus draws, its row "This conversation" without a title as there. The page's functions are taken as they are
+ * and run here on a small stand-in for the document's elements.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -50,6 +50,7 @@ const SOURCE = () => [
   line(/\n {2}const SUBS_LABEL = [^\n]+\n/, 'SUBS_LABEL'),
   line(/\n {2}const listOf = [^\n]+\n/, 'listOf'),
   line(/\n {2}const meTokens = [^\n]+\n/, 'meTokens'),
+  line(/\n {2}const meDot = [^\n]+\n/, 'meDot'),
   line(/\n {2}const subState = \(e\) => [\s\S]*?'working'\);\n/, 'subState'),
   block('  function metaParts(meta, parts) {'),
   block('  function mapCard(kind, dot, title, meta, note, tag) {'),
@@ -185,7 +186,7 @@ test("the background tasks of a Claude Code conversation go under the panel's li
 test('a Codex conversation keeps the map Codex Plus draws: its row under its heading, no Main agent, no tokens before any, no chevron', () => {
   const P = page({ agent: 'Codex', head: { contextUsed: 0, model: { short: 'gpt-5.5' } } });
   const c = P.meItem(map());
-  assert.equal(c.querySelector('.map-name').textContent, 'This session', 'the same name as the other two pages\' rows');
+  assert.equal(c.querySelector('.map-name').textContent, 'This conversation', 'Codex Plus\'s name for a conversation without a title');
   assert.deepEqual(partsOf(c.querySelector('.map-meta')), ['gpt-5.5']);
   assert.equal(c.querySelector('.map-go'), null);
   assert.equal(c.dataset.detail, undefined);
@@ -209,7 +210,8 @@ test("the dialog near the top of the page, 520px wide, its title in 15px, as the
   assert.deepEqual(rule(`${NOT_CODEX} #background > .bg-list`), { '--map-top': '8px', 'align-items': 'flex-start' });
   assert.ok(CSS.includes(`@media (min-height: 600px) {\n  ${NOT_CODEX} #background > .bg-list {\n    --map-top: 43px;\n  }\n}`), '43px under the top in a view at least 600px high');
   assert.deepEqual(rule(`${NOT_CODEX} .map-dialog`), { width: 'min(520px, calc(100vw - 32px))', 'min-width': '0',
-    'max-height': 'calc(100vh - var(--map-top) - 8px)', margin: 'var(--map-top) 16px 8px', 'line-height': '1.5' });
+    'max-height': 'calc(100vh - var(--map-top) - 8px)', margin: 'var(--map-top) 16px 8px', 'line-height': '1.5',
+    'border-color': 'var(--at-float-border)', 'background-color': 'var(--at-raised)', 'box-shadow': 'var(--at-float-shadow)' });
   assert.deepEqual(rule(`${HC} .map-dialog`), { width: 'min(528px, calc(100vw - 32px))' }, 'in a high contrast theme the rows stay in line with the words');
   assert.equal(rule(`${NOT_CODEX} .map-top > .map-title`)['font-size'], 'calc(var(--vscode-chat-font-size, 13px) + 2px)');
   assert.equal(rule(`${NOT_CODEX} .map-body`)['scrollbar-color'], 'auto', 'its own 8px scroll bar lane, which a scroll bar colour would turn off');
@@ -244,5 +246,7 @@ test('every rule of that part of the sheet leaves a Codex page alone', () => {
   const part = CSS.slice(CSS.indexOf('/* ---------- a Claude Code or OpenCode conversation\'s map'));
   const selectors = [...part.matchAll(/^([^\s@/}][^{]*)\{$/gm)].flatMap((m) => selectorsOf(m[1]));
   assert.ok(selectors.length > 30, 'the rules are found');
-  assert.deepEqual(selectors.filter((s) => !s.startsWith(NOT_CODEX) && !s.startsWith(HC) && !s.startsWith('body:not(.vscode-high-contrast):not([data-agent="Codex"])')), []);
+  const CLAUDE = /^body(\.vscode-high-contrast(-light)?)?\[data-agent="Claude Code"\](:not\(\.vscode-high-contrast\))? /;
+  assert.deepEqual(selectors.filter((s) => !s.startsWith(NOT_CODEX) && !s.startsWith(HC) && !s.startsWith('body:not(.vscode-high-contrast):not([data-agent="Codex"])')
+    && !CLAUDE.test(s)), []);
 });
