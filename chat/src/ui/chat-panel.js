@@ -1264,8 +1264,7 @@ ${files.scripts}
   showModel(id) {
     if (!id) return;
     const known = (this.models || []).find((m) => m && m.id === id);
-    this.dispatch({ type: 'ui.model', model: known ? { id: known.id, name: known.name, vendor: known.vendor, contextWindow: known.contextWindow,
-      ...(known.resolvedModel ? { resolvedModel: known.resolvedModel } : {}) } : { id, name: id } });
+    this.dispatch({ type: 'ui.model', model: known ? { id: known.id, name: known.name, vendor: known.vendor, contextWindow: known.contextWindow } : { id, name: id } });
     if (this.ready) this.postModels();
   }
 
@@ -1393,6 +1392,7 @@ ${files.scripts}
   rebuilt(events) {
     let state = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: this.state.engine });
     if (this.state.model) state = vm.reduce(state, { type: 'ui.model', model: this.state.model });
+    if (this.state.pickResolved) state = vm.reduce(state, { type: 'ui.pick', resolvedModel: this.state.pickResolved });
     /* The messages the agent still holds are none of the history's. */
     state = { ...state, held: this.state.held || [], heldActions: this.state.heldActions || null };
     return vm.reduceAll(events, state, this.now());
@@ -2540,6 +2540,22 @@ ${files.scripts}
     let selection = '';
     try { selection = typeof this.conversation.modelSelection === 'function' ? String(this.conversation.modelSelection() || '') : ''; } catch (_) { selection = ''; }
     this.post({ type: 'models', models: shown.map(modelForPage), current, ...(selection ? { selection } : {}), error: this.modelsError });
+    this.pickResolves(selection);
+  }
+
+  /* The view's `ui.pick` for a Claude Code conversation: the model its pick (`selection`, Default when none) resolves to
+     in the program's list, found as Claude Code's panel finds the pick's row, by its value as it is and without the
+     [1m] mark, else by the model a row resolves to; '' when the list has no row for it. */
+  pickResolves(selection) {
+    if ((this.conversation.engine || '') !== 'claude' || !Array.isArray(this.models)) return;
+    const value = String(selection || 'default').replace(/^claude\//, '');
+    const bare = value.replace(/\[1m\]$/i, '');
+    const rows = this.models.filter((m) => m && typeof m.id === 'string' && m.id.startsWith('claude/'));
+    const own = (m) => m.id.slice('claude/'.length);
+    const row = rows.find((m) => own(m) === value) || rows.find((m) => own(m) === bare)
+      || rows.find((m) => m.resolvedModel === value || m.resolvedModel === bare);
+    const to = row && typeof row.resolvedModel === 'string' ? row.resolvedModel : '';
+    if (to !== (this.state.pickResolved || '')) this.dispatch({ type: 'ui.pick', resolvedModel: to });
   }
 
   onMessage(msg) {

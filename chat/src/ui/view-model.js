@@ -572,26 +572,47 @@ const bareModel = (m) => {
   const name = String(m || '');
   return unmarked(name.slice(name.lastIndexOf('/') + 1)).replace(/^(?:[a-z]+\.)?anthropic\./i, '').toLowerCase();
 };
-/* Whether `id`, a model named with the [1m] mark, is the model the conversation's pick (`pick`, its model as the list
-   row has it) resolves to without the mark: one whose own window is the long one, as Claude Code's list resolves
+/* Whether `id`, a model named with the [1m] mark, is `to`, the model the conversation's pick resolves to, named
+   without the mark: one whose own window is the long one, as Claude Code's list resolves
    "global.anthropic.claude-opus-5-5[1m]" to "global.anthropic.claude-opus-5-5". */
-function resolvesUnmarked(id, pick) {
-  const to = pick && typeof pick.resolvedModel === 'string' ? pick.resolvedModel : '';
-  return LONG_MARK.test(String(id || '')) && !!to && !LONG_MARK.test(to) && bareModel(to) === bareModel(id);
-}
-/* { resolvedModel } of `was`, the model in use, for model `id` when it is the one `was` resolves to; {} otherwise. */
-function pickResolved(was, id) {
-  const to = was && typeof was.resolvedModel === 'string' ? was.resolvedModel : '';
-  return to && bareModel(to) === bareModel(id) ? { resolvedModel: to } : {};
+function resolvesUnmarked(id, to) {
+  return LONG_MARK.test(String(id || '')) && typeof to === 'string' && !!to && !LONG_MARK.test(to) && bareModel(to) === bareModel(id);
 }
 /* The model as a reply's figures name it: in a Codex conversation without the openai. in front, as Codex Plus writes
    it, and shortModel()'s name otherwise. In a Claude Code conversation the [1m] mark the engine gives the model of a
-   pick named with it stays only where the pick resolves to a model named with it, as Claude Code Plus names a reply's
-   model: a model whose long context is a model of its own, as "us.anthropic.claude-sonnet-4-6[1m]", and not one whose
-   own window is the long one (resolvesUnmarked). */
-function figureModel(id, engine, pick) {
+   pick named with it stays only where the pick resolves to a model named with it (`to`, head().pickResolved), as
+   Claude Code Plus names a reply's model: a model whose long context is a model of its own, as
+   "us.anthropic.claude-sonnet-4-6[1m]", and not one whose own window is the long one (resolvesUnmarked). */
+function figureModel(id, engine, to) {
   if (engine === 'codex') return String(id || '').replace(/^openai\./, '');
-  return shortModel(engine === 'claude' && resolvesUnmarked(id, pick) ? unmarked(id) : id);
+  return shortModel(engine === 'claude' && resolvesUnmarked(id, to) ? unmarked(id) : id);
+}
+/* The rows written before the pick's resolution was known (`to`, 'ui.pick'), with the model it resolves to named
+   without the [1m] mark the engine gave it: the figures under the replies, over the calls and after the thinking and
+   text rows, as Claude Code Plus names every reply's model by the pick as it stands. */
+function unmarkShown(s, to) {
+  const bare = bareModel(to);
+  if (!bare) return s;
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const named = (name) => new RegExp(`(^| · )(${esc(name)})\\[1m\\](?= |$)`, 'gi');
+  const inText = named(bare.replace(/^claude-/, ''));
+  const inModel = new RegExp(`^(${esc(bare)})\\[1m\\]`, 'i');
+  const fix = (t) => (typeof t === 'string' ? t.replace(inText, '$1$2') : t);
+  let out = s;
+  for (const it of s.items) {
+    if (!it) continue;
+    const patch = {};
+    if (it.kind === 'figures') {
+      if (typeof it.model === 'string' && inModel.test(it.model)) patch.model = it.model.replace(inModel, '$1');
+      if (fix(it.text) !== it.text) patch.text = fix(it.text);
+    } else if (it.kind === 'tool') {
+      if (fix(it.callFigures) !== it.callFigures) patch.callFigures = fix(it.callFigures);
+      if (it.callFacts && typeof it.callFacts.model === 'string' && inModel.test(it.callFacts.model)) patch.callFacts = { ...it.callFacts, model: it.callFacts.model.replace(inModel, '$1') };
+    }
+    if (typeof it.rowModel === 'string' && fix(it.rowModel) !== it.rowModel) patch.rowModel = fix(it.rowModel);
+    if (Object.keys(patch).length) out = replace(out, it.id, patch);
+  }
+  return out;
 }
 /* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
    replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
@@ -621,7 +642,7 @@ function callFigures(s) {
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const facts = {
     durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, shareWindow(s, turn)), costUsd: s.costKnown && own ? s.costUsd : null,
-    model: figureModel(turn.replyModel || turn.modelId, s.engine, s.model), effort: turn.effort || '', fast: turn.fast === true,
+    model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true,
   };
   const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
   return { callFigures: figuresText(waits ? { ...facts, contextUsed: 0 } : facts, s.engine), callFacts: waits ? facts : null };
@@ -644,7 +665,7 @@ function newestCalls(s) {
 function rowModel(s) {
   const turn = s.turn;
   if (!turn) return '';
-  return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine, s.model), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
+  return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
 }
 
 /* The calls of the turn in progress that waited for its window, with their shares of it once it is known. */
@@ -1153,7 +1174,7 @@ function endTurn(s, ev, at) {
     turnCostUsd: turn.costKnown ? turn.costUsd : null,
     costUsd: s.costKnown && own ? s.costUsd : null,
     /* The model the reply came from, as Claude Code Plus names it, where the agent says; else the one the turn started with. */
-    model: figureModel(turn.replyModel || turn.modelId, s.engine, s.model),
+    model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved),
     modelId: turn.replyModel || turn.modelId,
     /* The effort the reply ran at, where the engine says (Claude Code's turnEnd `effort`); else the one the turn started with. */
     effort: (typeof ev.effort === 'string' && ev.effort.trim() ? oneLine(ev.effort.trim(), 40) : '') || turn.effort || '',
@@ -2029,10 +2050,9 @@ function reduce(s, ev, now) {
   switch (ev.type) {
     case 'turnStart':
       if (s.turn) s = endTurn(s, { reason: 'endTurn' }, at);
-      /* turnStart names the model as <provider>/<model>; its context window comes later, with ui.model or usage. The
-         model the pick resolves to stays with a turn on that model (pickResolved). */
+      /* turnStart names the model as <provider>/<model>; its context window comes later, with ui.model or usage. */
       if (typeof ev.modelId === 'string' && ev.modelId && (!s.model || s.model.id !== ev.modelId)) {
-        s = { ...s, model: { id: ev.modelId, name: ev.modelId, vendor: '', contextWindow: 0, ...pickResolved(s.model, ev.modelId) } };
+        s = { ...s, model: { id: ev.modelId, name: ev.modelId, vendor: '', contextWindow: 0 } };
       }
       {
         const loose = s.loose;
@@ -2609,16 +2629,23 @@ function reduce(s, ev, now) {
     case 'ui.agent':
       return ENGINES.includes(ev.engine) && ev.engine !== s.engine ? { ...s, engine: ev.engine } : s;
 
+    /* The model a Claude Code conversation's pick resolves to in the program's model list ('' when the list has no row
+       for it), by which the figures name a reply's model (figureModel); rows written before it name the model as it
+       resolves (unmarkShown). */
+    case 'ui.pick': {
+      const to = typeof ev.resolvedModel === 'string' ? oneLine(ev.resolvedModel.trim(), 200) : '';
+      if ((s.pickResolved || '') === to) return s;
+      s = { ...s, pickResolved: to };
+      return s.engine === 'claude' && to && !LONG_MARK.test(to) ? unmarkShown(s, to) : s;
+    }
+
     case 'ui.model': {
       const m = ev.model;
       if (!m || !m.id) return s;
       /* Without a window of its own, the same model keeps the one the usage events gave it, and in a Claude Code
          conversation over the one the list has (reportedFirst). */
       const kept = s.model && s.model.id === m.id && s.model.windowFromUsage && (!m.contextWindow || reportedFirst(s)) ? s.model.contextWindow : 0;
-      /* `resolvedModel`: the model Claude Code's list resolves the pick to, by which a reply's figures name the model
-         with the [1m] mark or without it (figureModel); the one before stays with the model it names (pickResolved). */
-      const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: kept || m.contextWindow || 0, ...(kept ? { windowFromUsage: true } : {}),
-        ...(typeof m.resolvedModel === 'string' && m.resolvedModel ? { resolvedModel: m.resolvedModel } : pickResolved(s.model, m.id)) };
+      const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: kept || m.contextWindow || 0, ...(kept ? { windowFromUsage: true } : {}) };
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
         ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;
