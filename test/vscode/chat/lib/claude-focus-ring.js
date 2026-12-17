@@ -19,6 +19,9 @@
  *   the answers     a request card's answer with the keys on it ringed 1px inside it, where the lit answer's own ring
  *                   is (2px outside it in a high contrast theme)
  *   a link          a link in a reply ringed 1px inside it, its corners 4px, and underlined while it has the focus
+ *   the mode button the ring round the whole button, 2px inside it; Enter opens its menu with the keys and the ring
+ *                   left on it, and Up moves them to the row before the mode in use; opened with the pointer the
+ *                   button keeps the focus with no ring, and Down moves it to the row after the mode in use
  *   a menu's row    the mode menu's row the arrow keys moved to: the ring 2px inside it, on the menu's fill (the text
  *                   colour 8% over nothing, 6% in a light theme, the list's hover fill in a high contrast theme); a row
  *                   under the pointer on that fill too
@@ -64,6 +67,7 @@ function readPart({ what, focus, link }) {
     last: () => [...document.querySelectorAll('.permission:not(.settled) .perm-actions > button[data-decision]')].pop(),
     link: () => [...document.querySelectorAll('#log a')].find((a) => a.textContent.trim() === link),
     slash: () => document.getElementById('slashBtn'),
+    mode: () => document.getElementById('mode'),
     row: () => document.activeElement && document.activeElement.closest('.mode-menu .mode-row'),
     otherRow: () => [...document.querySelectorAll('.mode-menu:not([hidden]) .mode-row:not(.off)')].find((r) => r !== document.activeElement),
     option: () => [...document.querySelectorAll('.question.cc-ask:not(.settled) .q-field:not([hidden]) .q-option')][1],
@@ -75,8 +79,9 @@ function readPart({ what, focus, link }) {
   const e = find[what]();
   if (!shown(e)) return { theme, part: null };
   if (focus) e.focus({ preventScroll: true });
-  /* A question's answer draws its ring on the answer round the round button that has the focus. */
-  const drawn = what === 'optionInput' ? e.closest('.q-option') : e;
+  /* A question's answer draws its ring on the answer round the round button that has the focus, the mode button on
+     the whole button round its select. */
+  const drawn = what === 'optionInput' ? e.closest('.q-option') : what === 'mode' ? e.closest('.mode-pick') : e;
   const s = getComputedStyle(drawn);
   return { theme, part: { tag: e.tagName, focused: document.activeElement === e, visible: e.matches(':focus-visible'), hover: drawn.matches(':hover'),
     style: s.outlineStyle, width: parseFloat(s.outlineWidth), offset: parseFloat(s.outlineOffset), color: rgba(s.outlineColor),
@@ -141,12 +146,30 @@ async function run(t) {
       }
       if (name === 'Dark 2026') await shot('claude-focus-ring-04-link-dark-2026', { features: ['claude-focus-ring'], part: common.EDITOR,
         expect: 'A Claude Code chat tab in Dark 2026 (a dark grey ground): in the reply "See the notes before the command runs." the link "notes" has the keyboard\'s ring, a thin solid blue line just inside the edge of the word and its arrow with slightly rounded corners, the word underlined, as bright as the blue of the link itself, not a dim or see-through one; under it the request card "Allow this bash command?".' });
-      /* The keys moved to a row of the mode menu, then the pointer on another row. */
+      /* The keys on the mode button: the ring round the whole button, 2px inside it; Enter opens the mode menu with the
+         keys left there, and Up moves them to the row before the mode in use. */
+      const pick = await keyed(c.f, 'mode');
+      check(ringed(pick, want, tag, -2), `${name}: with the keys on it, the mode button has ${ring}, 2px inside the whole button`, { part: pick, want: want.ring });
+      await c.f.press('#mode', 'Enter');
+      await until(() => c.f.evaluate(() => !!document.querySelector('.mode-menu:not([hidden]) .mode-row')), 5000, 100);
+      const kept = (await c.f.evaluate(readPart, { what: 'mode', focus: false })).part;
+      check(ringed(kept, want, tag, -2), `${name}: Enter opens the mode menu with the keys left on the mode button, its ring kept`, { part: kept, want: want.ring });
+      await page.keyboard.press('ArrowUp');
+      const before = await until(() => c.f.evaluate(() => { const rows = [...document.querySelectorAll('.mode-menu:not([hidden]) .mode-row')]; const a = rows.indexOf(document.activeElement); const u = rows.findIndex((r) => r.classList.contains('current')); return a >= 0 ? { a, u, n: rows.length } : null; }), 5000, 100);
+      check(!!before && before.a === (before.u <= 0 ? before.n : before.u) - 1, `${name}: Up from the mode button moves the keys to the row before the mode in use`, before);
+      await page.keyboard.press('Escape');
+      await until(() => c.f.evaluate(() => !document.querySelector('.mode-menu:not([hidden])')), 5000, 100);
+      /* The menu opened with the pointer leaves the keys on the button; Down moves them to the row after the mode in use,
+         then the pointer on another row. */
       await c.f.locator('.send-group .mode-pick').first().click();
       await until(() => c.f.evaluate(() => !!document.querySelector('.mode-menu:not([hidden]) .mode-row')), 5000, 100);
+      const pressed = await c.f.evaluate(() => ({ on: document.activeElement && document.activeElement.id, keys: !!document.activeElement && document.activeElement.matches(':focus-visible') }));
+      check(pressed.on === 'mode' && !pressed.keys, `${name}: the mode menu opened with the pointer leaves the focus on the mode button, with no ring of the keys`, pressed);
       await page.keyboard.press('ArrowDown');
       await until(() => c.f.evaluate(() => !!(document.activeElement && document.activeElement.closest('.mode-row'))), 5000, 100);
       const row = (await c.f.evaluate(readPart, { what: 'row', focus: false })).part;
+      const after = await c.f.evaluate(() => { const rows = [...document.querySelectorAll('.mode-menu:not([hidden]) .mode-row')]; return { a: rows.indexOf(document.activeElement), u: rows.findIndex((r) => r.classList.contains('current')), n: rows.length }; });
+      check(after.a === (after.u + 1) % after.n, `${name}: Down from the mode button moves the keys to the row after the mode in use`, after);
       check(ringed(row, want, tag, -2) && same(row.bg, want.menu), `${name}: the mode menu's row the arrow keys moved to has ${ring}, 2px inside it, on the menu's fill`,
         { row, want: { ring: want.ring, menu: want.menu } });
       if (tag === 'dark' && name === 'Default Dark Modern') await shot('claude-focus-ring-01-menu-dark', { features: ['claude-focus-ring'], part: common.EDITOR,

@@ -13576,8 +13576,10 @@
     }
     modeMenu.replaceChildren(head, ...rows);
   }
-  /* Opened with the pointer (`byPointer`), the row it puts the focus on shows no ring of the keys, as no row of the
-     Claude Code panel's menu has one until a key moves among them. */
+  /* The mode button keeps the keys while its menu is open, as the Claude Code panel's does, and the keys move on from
+     it to a row (media/model-menu-focus.js modeTarget). Opened with the pointer (`byPointer`), the button takes them
+     with no ring of the keys, as the panel's has none until a key is pressed. A page without that file puts them on the
+     mode in use. */
   function openModeMenu(byPointer) {
     if (modeSelect.hidden || modeSelect.disabled || !modeList().length) return;
     closeModels(false);
@@ -13587,8 +13589,28 @@
     /* Over the message box, its right edge on the box's. */
     modeMenu.style.bottom = `${Math.round(dock.getBoundingClientRect().bottom - form.getBoundingClientRect().top + 6)}px`;
     modePick.setAttribute('aria-expanded', 'true');
-    const at = modeMenu.querySelector('.mode-row.current') || modeMenu.querySelector('.mode-row');
-    if (at) at.focus({ preventScroll: true, ...(byPointer ? { focusVisible: false } : {}) });
+    const at = MF ? modeSelect : modeMenu.querySelector('.mode-row.current') || modeMenu.querySelector('.mode-row');
+    if (at && (byPointer || document.activeElement !== at)) at.focus({ preventScroll: true, ...(byPointer ? { focusVisible: false } : {}) });
+  }
+  /* A key on the mode button while its menu is open: Down, Up, Home and End move the keys to a row; Enter and Space
+     shut the menu, the keys staying on the button, as a press of the panel's button does; Escape shuts it and gives the
+     keys back to the message box; Tab and Shift+Tab shut it and go on. */
+  function modeButtonKey(e) {
+    if (e.isComposing || e.keyCode === 229) return;
+    const to = MF.modeTarget(e, { rows: [...modeMenu.querySelectorAll('.mode-row')], holder: modeSelect });
+    if (to) {
+      e.preventDefault();
+      to.focus({ preventScroll: true });
+    } else if ((e.key === 'Enter' || e.key === ' ') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      closeModeMenu(false);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeModeMenu(true);
+    } else if (e.key === 'Tab') {
+      closeModeMenu(false);
+    }
   }
   function closeModeMenu(refocus) {
     if (modeMenu.hidden) return;
@@ -13605,7 +13627,9 @@
       if (modeMenu.hidden) openModeMenu(true); else closeModeMenu(true);
     });
     modeSelect.addEventListener('keydown', (e) => {
-      if (!ownModeMenu() || !['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+      if (!ownModeMenu()) return;
+      if (MF && !modeMenu.hidden) { modeButtonKey(e); return; }
+      if (!['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
       e.preventDefault();
       openModeMenu();
     });
@@ -13625,7 +13649,11 @@
   modeMenu.addEventListener('keydown', (e) => {
     const rows = [...modeMenu.querySelectorAll('.mode-row')];
     const i = rows.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const to = MF ? MF.modeTarget(e, { rows, holder: modeSelect }) : null;
+    if (to) {
+      e.preventDefault();
+      to.focus({ preventScroll: true });
+    } else if (!MF && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       e.preventDefault();
       const next = rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length];
       if (next) next.focus({ preventScroll: true });
