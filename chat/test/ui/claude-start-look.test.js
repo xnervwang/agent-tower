@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * Three parts of a Claude Code page before anything is sent, as the Claude Code panel's new look draws its own: the
- * line under the empty page's wordmark in the quiet ink (media/claude-empty-page.css), the two lines of the box over the
- * context ring wrapped as the panel's box wraps its words, the second .03 lighter in a dark theme
- * (media/claude-composer-footer.css), and the sign-in page's heading drawn as Claude Code's wordmark
- * (media/claude-signin.js, media/signin-page.js and .css). An OpenCode page shares the first two; a Codex page keeps its own.
+ * Tests for three parts of a Claude Code page before anything is sent, drawn as the Claude Code panel's new look draws
+ * its own: the line under the empty page's wordmark, in the quiet ink (media/claude-empty-page.css); the two lines of
+ * the box above the context ring, which wrap as the panel's box wraps its words, the second .03 lighter in a dark theme
+ * (media/claude-composer-footer.css); and the sign-in page's heading, drawn as Claude Code's wordmark
+ * (media/claude-signin.js, media/signin-page.js and .css). An OpenCode page shares the first two; a Codex page keeps
+ * its own.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -25,8 +26,8 @@ const FOOTER = read('media', 'claude-composer-footer.css');
 const SIGNIN_JS = read('media', 'claude-signin.js');
 
 const quote = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/* The declarations of the rules whose selector is exactly `sel` in `css`, outside any @media, comments taken out, as a
-   map of property to value. */
+/* The declarations of the rules in `css` whose selector is exactly `sel`, outside any @media and with comments removed,
+   as a map from property to value. */
 function decls(css, sel) {
   const bare = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '');
   const found = [...bare.matchAll(new RegExp(`(?:^|\\n|\\})\\s*${quote(sel)}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1]);
@@ -42,11 +43,11 @@ function decls(css, sel) {
 }
 const NOT_CODEX = 'body:not([data-agent="Codex"])';
 
-test("the line under the empty page's wordmark is in the empty page's quiet ink, on a Claude Code and an OpenCode page", () => {
+test("on Claude Code and OpenCode pages the line under the empty page's wordmark is in the empty page's quiet ink", () => {
   assert.equal(decls(EMPTY, `${NOT_CODEX} #welcome .welcome-words > p`).color, 'var(--welcome-quiet)');
-  /* The ink the panel works out for its tip: the primary ink a fifth of the way into the page, held to a lightness of
-     at most .72, a third of the way into the faint light over a middling dark page; near .5 in a light theme; the
-     description colour in a high contrast theme. */
+  /* The ink the panel works out for its tip. In a dark theme it is the primary ink a fifth of the way into the page,
+     held to a lightness of at most .72, which over a middling dark page is a third of the way into the faint light. In
+     a light theme it is near .5, and in a high contrast theme it is the description colour. */
   const dark = decls(CHAT, '#welcome');
   assert.equal(dark['--welcome-ink'], 'oklab(from var(--vscode-foreground) max(l, clamp(0, (l - .45) * 1000, .79)) a b)');
   assert.equal(dark['--welcome-faded'], 'color-mix(in oklab, var(--welcome-ink) 80%, var(--page-bg))');
@@ -56,7 +57,8 @@ test("the line under the empty page's wordmark is in the empty page's quiet ink,
   assert.equal(light['--welcome-ink'], 'oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b)');
   assert.equal(light['--welcome-quiet'], 'oklab(from var(--welcome-faded) clamp(.49, l, .51) a b / 1)');
   assert.equal(decls(CHAT, 'body.vscode-high-contrast #welcome, body.vscode-high-contrast-light #welcome')['--welcome-quiet'], 'var(--vscode-descriptionForeground)');
-  /* Before, the line took #welcome's muted colour, which a Codex page still gives its own line. */
+  /* #welcome keeps the muted colour, which is what a Codex page's line has; one rule gives the line its ink on the
+     other pages. */
   assert.equal(decls(CHAT, '#welcome').color, 'var(--muted)');
   const inked = [...EMPTY.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /color: var\(--welcome-quiet\)/.test(m[2])).map((m) => m[1].trim());
   assert.deepEqual(inked, [`${NOT_CODEX} #welcome .welcome-words > p`], 'the one rule that gives the line its ink leaves a Codex page out');
@@ -64,8 +66,8 @@ test("the line under the empty page's wordmark is in the empty page's quiet ink,
 
 test("the box over the context ring wraps its lines as the panel's box does, before \"auto-compact.\" rather than at its hyphen", () => {
   assert.equal(decls(FOOTER, `${NOT_CODEX} #ctxBox > .ctx-remaining`)['text-wrap-style'], 'pretty');
-  /* Both lines of the box are .ctx-remaining, the first and the one under it; the box is still the panel's 286px with
-     5px by 10px around the words, the first line at 12/13 of the chat's size with a line 1.4 times it. */
+  /* Both lines of the box, the first and the one under it, are .ctx-remaining. The box is the panel's 286px wide with
+     5px by 10px of padding, and its first line is 12/13 of the chat's size with a line height of 1.4. */
   assert.equal(decls(FOOTER, `${NOT_CODEX} #ctxBox.ctx-brief`).width, 'min(286px, 100%)');
   assert.equal(decls(FOOTER, `${NOT_CODEX} #ctxBox`).padding, '5px 10px');
   assert.equal(decls(FOOTER, `${NOT_CODEX} #ctxBox > .ctx-remaining:first-child`)['font-size'], 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)');
@@ -78,10 +80,10 @@ test('the line under it is the quiet ink .03 lighter in a dark theme, the quiet 
   assert.equal(decls(FOOTER, `body.vscode-dark:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click`).color, 'oklab(from var(--cc-quiet, var(--muted)) calc(l + 0.03) a b)');
   assert.equal(decls(FOOTER, `body.vscode-high-contrast:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click`).color, 'var(--vscode-foreground)');
   assert.doesNotMatch(FOOTER, /body\.vscode-light[^{]*\.ctx-click/, 'a light theme keeps the quiet ink');
-  /* The quiet ink is the panel's on a Claude Code and an OpenCode page alike. */
+  /* Claude Code and OpenCode pages both use the panel's quiet ink. */
   assert.equal(decls(LOOK, NOT_CODEX)['--cc-quiet'], 'rgb(from color-mix(in srgb, oklab(from var(--cc-faded) min(l, .72) a b / 1) 67%, var(--cc-lift)) r g b / 1)');
-  /* A high contrast body has no vscode-dark class, so the dark rule leaves it to its own; both weigh the same and the
-     dark one comes after the line's own colour. */
+  /* A high contrast body has no vscode-dark class, so the dark rule does not reach it and the line keeps its own
+     colour there. The two rules are equally specific, and the dark one comes after the line's own. */
   const at = (s) => FOOTER.indexOf(s);
   assert.ok(at('body.vscode-dark:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {') > at(`${click} {`));
 });
@@ -125,7 +127,8 @@ class El {
   all(t, out = []) { if (t(this)) out.push(this); for (const c of this.children) c.all(t, out); return out; }
   find(t) { return this.all(t)[0] || null; }
 }
-/* A page whose empty page holds the wordmark the host draws (chat-panel.js wordmarkOf), unless `bare`. */
+/* A stand-in page whose empty page shows the wordmark the host draws (wordmarkOf in chat-panel.js); with `bare` it has
+   none. */
 function page({ bare = false } = {}) {
   const doc = { activeElement: null };
   doc.createElement = (tag) => new El(doc, tag);
@@ -162,7 +165,7 @@ test("the sign-in page's heading is Claude Code's drawn wordmark, copied from th
   assert.equal(logo.ownText, '', 'no name in words beside the drawing');
   assert.equal(logo.children.length, 1);
   const hidden = logo.children[0];
-  assert.equal(hidden.getAttribute('aria-hidden'), 'true', 'hidden from a screen reader, which reads the heading\'s label, as the panel\'s is');
+  assert.equal(hidden.getAttribute('aria-hidden'), 'true', 'hidden from a screen reader, which reads the heading\'s label instead, as with the panel\'s');
   assert.equal(hidden.children.length, 1);
   const mark = hidden.children[0];
   assert.equal(mark.className, 'wordmark-graphic');
@@ -173,7 +176,7 @@ test("the sign-in page's heading is Claude Code's drawn wordmark, copied from th
   assert.equal(mark.getAttribute('viewBox'), '0 0 172 24');
   assert.equal(mark.children.length, 2, 'every path of the drawing');
   assert.equal(mark.children[0].getAttribute('fill'), '#D97757', 'the star in Claude orange');
-  /* Drawn again on each step, the heading keeps its one copy and the focus. */
+  /* The heading is drawn again at each step and keeps a single copy and the focus. */
   p.part.onMessage({ type: 'claudeSignInState', state: 'pending' });
   p.part.onMessage({ type: 'claudeSignInState', state: 'idle' });
   assert.equal(p.logo(), logo);
@@ -189,7 +192,7 @@ test('a page with no wordmark to copy keeps the name in words for a heading', ()
   assert.match(SIGNIN_JS, /doc\.querySelector\('#welcome \.wordmark-graphic'\)/, 'the heading copies the empty page\'s wordmark');
 });
 
-test("the heading's wordmark is as the panel's: at the page's text size, 1.5 times it high, at most 11vw, 14px over the step, its letters in the strong ink", () => {
+test("the heading's wordmark matches the panel's: at the page's text size and 1.5 times as high, at most 11vw, 14px above the step, its letters in the strong ink", () => {
   const SHARED = read('media', 'signin-page.css');
   assert.deepEqual(decls(SHARED, '.signin-logo.signin-wordmark'), { margin: '0', 'font-size': 'inherit' });
   assert.deepEqual(decls(SHARED, '.signin-wordmark svg'), { display: 'block', width: 'auto', height: 'min(1.5em, 11vw)', 'margin-bottom': '14px' });

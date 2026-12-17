@@ -54,7 +54,7 @@ test("a row's words at its end are at the panel's secondary size, with figures o
   assert.equal(of(DIFF, `${PG} .tool-state > .n-add`).color, 'var(--cc-added-text)', 'while the counts keep their green and red');
 });
 
-test('the words that open something are in the text colour under the pointer, and always in a high contrast theme; in the focus they keep their ink, ringed', () => {
+test('words that open something take the text colour under the pointer, and always in a high contrast theme; focused, they keep their ink and get a ring', () => {
   for (const s of [LINK_POINTED, LINK_HC]) {
     assert.equal(of(SHEET, s).color, 'var(--cc-primary, var(--vscode-foreground))', s);
     assert.ok(beats(s, STATE), `${s} over the quiet ink`);
@@ -62,8 +62,8 @@ test('the words that open something are in the text colour under the pointer, an
   for (const theirs of ['.tool-head .tool-state.fetched-open:hover', '.tool-head .tool-state[data-opens]:hover'])
     assert.ok(beats(LINK_POINTED, theirs), `${LINK_POINTED} over ${theirs}`);
   const kept = `${PG}:not(.vscode-high-contrast) .tool-head > .tool-state${OPENS}:not(.ended-fold):focus-visible:not(:hover)`;
-  assert.equal(of(SHEET, kept).color, 'var(--cc-quiet, var(--at-ink-quiet))', 'in the focus, not pointed at, they keep the quiet ink');
-  assert.ok(beats(kept, '.tool-head .tool-state[data-opens]:focus-visible'), "over chat.css's light of them in the focus");
+  assert.equal(of(SHEET, kept).color, 'var(--cc-quiet, var(--at-ink-quiet))', 'focused but not under the pointer, they keep the quiet ink');
+  assert.ok(beats(kept, '.tool-head .tool-state[data-opens]:focus-visible'), "this wins over chat.css's rule that lights them when focused");
   assert.ok(kept.includes(':not(.vscode-high-contrast)'), 'a high contrast theme keeps them in the text colour');
   assert.equal(of(SHEET, LINK_FOCUS).outline, 'none', "the browser's own ring is gone");
   const ring = of(SHEET, `${LINK_FOCUS}::after`);

@@ -3,9 +3,9 @@
 // All rights reserved.
 
 'use strict';
-/* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-menu-words.js: the
-   program lists COMMANDS, its /clear with its other names, and a command with shorter words for the menu; its models
-   take the five efforts, Medium applied. */
+/* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-menu-words.js. The
+   program lists COMMANDS, among them /clear with its other names and a command whose words in the menu are shorter.
+   Its models take the five effort levels, and Medium is the one applied. */
 const LEVELS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 const COMMANDS = Object.freeze([
   { name: 'clear', description: 'Start a new session with empty context; loops carry over, and the old one stays in /resume', aliases: ['reset', 'new'] },

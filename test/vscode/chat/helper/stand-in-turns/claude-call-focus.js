@@ -3,10 +3,11 @@
 // All rights reserved.
 
 'use strict';
-/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-call-focus]`, for the window test of
-   the keyboard's focus on a Claude Code page's call rows (lib/claude-call-focus.js): the model reads FOCUS.read, calls
-   a made-up MCP tool (FOCUS.mcp), asks the editor's getDiagnostics tool about FOCUS.clean, which has no problems, and
-   about FOCUS.bad, which has one (FOCUS.problem), edits FOCUS.edit, its result right after it, and ends the turn with FOCUS.done. Nothing is written to the disk. */
+/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-call-focus]`, used by the window test
+   of the keyboard's focus on a Claude Code page's call rows (lib/claude-call-focus.js). The model reads FOCUS.read,
+   calls a made-up MCP tool (FOCUS.mcp), and asks the editor's getDiagnostics tool about FOCUS.clean, which has no
+   problems, and about FOCUS.bad, which has one (FOCUS.problem). It then edits FOCUS.edit, whose result comes right
+   after the call, and ends the turn with FOCUS.done. Nothing is written to the disk. */
 const path = require('path');
 const { pathToFileURL } = require('url');
 

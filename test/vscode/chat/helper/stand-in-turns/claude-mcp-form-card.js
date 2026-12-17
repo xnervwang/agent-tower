@@ -3,11 +3,11 @@
 // All rights reserved.
 
 'use strict';
-/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-mcp-form-card]`, for the window test
-   of an MCP server's form on a Claude Code page (lib/claude-mcp-form-card.js). The model calls the MCP tool FORM.tool,
-   whose server asks for the statement's currency (the program's elicitation request) and waits for the answer. A form
-   sent with a currency gives the call's result in it and the turn ends with FORM.done and that currency; a declined or
-   cancelled form ends it with FORM.declined. */
+/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-mcp-form-card]`, used by the window
+   test of an MCP server's form on a Claude Code page (lib/claude-mcp-form-card.js). The model calls the MCP tool
+   FORM.tool, whose server asks for the statement's currency through the program's elicitation request, and waits for
+   the answer. When the form is sent with a currency, the call's result includes it and the turn ends with FORM.done
+   and that currency; a declined or cancelled form ends the turn with FORM.declined. */
 const FORM = Object.freeze({
   server: 'ledger',
   tool: 'mcp__ledger__import_statement',

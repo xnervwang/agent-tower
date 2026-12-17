@@ -3,12 +3,12 @@
 // All rights reserved.
 
 'use strict';
-/* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-popup-fit.js:
-   get_context_usage gives a category of each kind Claude Code names by its id (CATEGORIES), and one it gives no id the
-   panel knows ("Plugins"), with the space kept for compacting and free space; get_status gives two sections, the
-   second with "Organization policy", whose first word is wider than 40% of a narrow Status dialog; mcp_status gives no
-   server; initialize lists the model as one that runs auto mode, as t2-cards-auto.js does, so that a new conversation
-   shows the auto mode line. */
+/* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-popup-fit.js.
+   get_context_usage gives one category of each kind that Claude Code names by an id (CATEGORIES), one whose id the
+   panel does not know ("Plugins"), the space kept for compacting, and free space. get_status gives two sections; the
+   second has "Organization policy", whose first word is wider than 40% of a narrow Status dialog. mcp_status gives no
+   server. initialize lists the model as one that runs auto mode, as t2-cards-auto.js does, so a new conversation shows
+   the auto mode line. */
 const auto = require('./t2-cards-auto');
 const WINDOW = 400000;
 const CATEGORIES = Object.freeze([
@@ -28,7 +28,7 @@ const STATUS = Object.freeze({ sections: [
 function control(request, defaults) {
   if (request.subtype === 'initialize') return auto.control(request, defaults);
   if (request.subtype === 'get_status') return STATUS;
-  /* No MCP server: the dialog says so, with Add server in its title bar. */
+  /* No MCP servers, so the dialog says there are none and shows Add server in its title bar. */
   if (request.subtype === 'mcp_status') return { mcpServers: [] };
   if (request.subtype !== 'get_context_usage') return undefined;
   return {

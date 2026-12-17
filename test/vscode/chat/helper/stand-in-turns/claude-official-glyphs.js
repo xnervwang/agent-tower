@@ -3,8 +3,8 @@
 // All rights reserved.
 
 'use strict';
-/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-official-glyphs]`, for the window test
-   of the Claude Code panel's own icons on a Claude Code page (lib/claude-official-glyphs.js). The model writes
+/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-official-glyphs]`, used by the window
+   test of the Claude Code panel's own icons on a Claude Code page (lib/claude-official-glyphs.js). The model writes
    GLYPHS.file, a file that is not there yet, so that its row shows the whole text with Open in editor, and the turn
    then fails with GLYPHS.error, so that the log ends in an error with Copy under it. */
 const fs = require('fs');

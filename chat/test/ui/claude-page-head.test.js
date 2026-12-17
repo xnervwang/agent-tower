@@ -49,9 +49,9 @@ test('a Claude Code page in a tab has the panel\'s header: the title button, the
   assert.doesNotMatch(header, /codicon/, 'its marks drawn in lines, not the icon font\'s');
   assert.match(head.MARKS.bookmark, /class="mark-line"[^>]*\/><path class="mark-fill"/, 'a bookmark with a filled one for the open panel');
   const codex = pageOf('codex');
-  assert.match(codex, /<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session">/, "a Codex page's has the title button too, and the same buttons");
+  assert.match(codex, /<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session">/, "a Codex page's header has the title button and the same buttons too");
   assert.doesNotMatch(codex, /title="Open another conversation of this folder"/);
-  assert.match(CSS, /\nbody\[data-agent\] #pageHead\.cc-head > \.page-title \{\n {2}padding-left: 6px;\n\}/, "its title's words where the title button's start");
+  assert.match(CSS, /\nbody\[data-agent\] #pageHead\.cc-head > \.page-title \{\n {2}padding-left: 6px;\n\}/, "its title's words start where the title button's words do");
 });
 
 test('an OpenCode page in a tab has the Claude Code page\'s header: the title button that renames the conversation, the same buttons and marks', () => {
@@ -191,8 +191,9 @@ test('the page wires the title button to /rename with the title, and the host re
   assert.ok(order.indexOf('claude-page-head.js') >= 0 && order.indexOf('claude-page-head.js') < order.indexOf('chat.js'), 'before the page script that reads it');
 });
 
-test('the header\'s marks are the Claude Code panel\'s new look\'s own drawings', () => {
-  /* Its bookmark on the 20px grid seen through the 16px square at 2,2; the clock and the plus on the 16px grid. */
+test('the header\'s marks are the drawings of the Claude Code panel\'s new look', () => {
+  /* The bookmark is drawn on the 20px grid and shown through a 16px square at 2,2; the clock and the plus are drawn on
+     the 16px grid. */
   assert.match(head.MARKS.bookmark, /class="mark-line" d="M12\.175 3\.625L7\.825 3\.625C6\.705 3\.625 /);
   assert.match(head.MARKS.bookmark, /class="mark-fill" d="M4\.625 6\.825L4\.625 14\.27C/);
   assert.equal(head.VIEWS.bookmark, '2 2 16 16');
@@ -201,6 +202,6 @@ test('the header\'s marks are the Claude Code panel\'s new look\'s own drawings'
   assert.match(head.MARKS.add, /d="M8 2\.625L8 13\.375M2\.625 8L13\.375 8"/);
   const html = pageOf('claude');
   assert.match(html, /<svg class="title-edit" viewBox="0 0 16 16"[^>]*><path fill="none" d="M5\.915 12\.52L3\.825 13\.18C/, 'the rename pencil');
-  /* The auto mode's mark in the mode pill: a ring of 6.375 and the panel's A. */
+  /* The auto mode's mark in the mode pill: a ring of radius 6.375 around the panel's A. */
   assert.match(PAGE, /auto: \['M8 1\.625a6\.375 6\.375 0 1 1 0 12\.75A6\.375 6\.375 0 0 1 8 1\.625z', 'M5\.5 10\.625L8 4\.875L10\.5 10\.625M6\.375 8\.875L9\.625 8\.875'\],/);
 });

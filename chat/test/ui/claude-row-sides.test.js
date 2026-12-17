@@ -242,7 +242,7 @@ test("a page without the widths draws a change in one column, whatever it adds o
   assert.equal(r.flips.length, 0);
 });
 
-test('the page follows the widths on every agent\'s page, and loads the file before chat.js', () => {
+test('every agent\'s page follows the widths and loads the file before chat.js', () => {
   assert.match(PAGE, /const SIDES = window\.ClaudeRowSides \? window\.ClaudeRowSides\.sides\(window\) : null;/);
   assert.match(PAGE, /if \(SIDES && change\) SIDES\.follow\(entry\.diffBox, \(\) => \{ if \(entry\.change === change\) draw\(\); \}\);/);
   assert.ok(at('claude-row-sides.js') > at('claude-card-diff.js') && at('claude-row-sides.js') < at('chat.js'), 'loaded after claude-card-diff.js, before chat.js');

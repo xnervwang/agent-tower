@@ -57,16 +57,17 @@ test('an MCP call\'s row, the editor\'s problems among them, has nothing under i
   assert.match(PAGE, /entry\.el\.classList\.toggle\('mcp-blank', blank\);\s*if \(blank\) \{ entry\.head\.title = ''; entry\.head\.removeAttribute\('aria-expanded'\); \}/);
 });
 
-test('an MCP call\'s row wraps its words whole to the next line where the row runs out, as one run of text', () => {
+test('an MCP call\'s row wraps its words as one run of text, without splitting a word, to the next line where the row runs out', () => {
   const ROW = rulesOf(read('tool-file-row.css'));
   const HEADS = rulesOf(read('claude-call-heads.css'));
   const LEAD = 'body:not([data-agent="Codex"]) :where(.tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])), .tool.mcp-call > .tool-head) > .tool-lead';
   assert.equal(of(HEADS, LEAD).display, 'flow-root');
-  /* Every other row's lead is no box of its own; this comes later and as specific, so it wins. */
+  /* On every other row the lead draws no box of its own (display: contents); this rule comes later and is at least as
+     specific, so it wins. */
   assert.equal(of(ROW, 'body:not([data-agent="Codex"]) .tool-lead').display, 'contents');
   assert.ok(compare(specificity(LEAD), specificity('body:not([data-agent="Codex"]) .tool-lead')) >= 0);
   assert.equal(of(HEADS, 'body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-summary[data-together]').display, 'inline-block');
-  assert.deepEqual(of(ROW, 'body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead'), {}, 'tool-file-row.css no longer lays it out');
+  assert.deepEqual(of(ROW, 'body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead'), {}, 'tool-file-row.css does not lay it out');
   /* The lead holds the name and the words on any page but Codex's. */
   assert.match(PAGE, /if \(FR\) entry\.lead = FR\.lead\(entry\.name, entry\.summary, document\);/);
 });

@@ -61,8 +61,8 @@ test('the sheet is loaded after chat.css and tool-file-row.css, whose rules for 
   assert.ok(at('claude-row-look.css') > at('tool-file-row.css') && at('tool-file-row.css') > at('chat.css') && at('chat.css') >= 0);
 });
 
-test('every rule is for a Claude Code or OpenCode page only, so a Codex page keeps its own, but a shell call\'s box, every page\'s', () => {
-  /* A shell call's box is drawn the same on every agent's page (body[data-agent]), a Codex page having its colours in the
+test('every rule is for Claude Code and OpenCode pages only, so a Codex page keeps its own look, except for a shell call\'s box, which every page shares', () => {
+  /* A shell call's box is drawn the same on every agent's page (body[data-agent]); a Codex page sets its colours on the
      shell call's row. */
   const shell = (s) => /\.tool\.cc-shell/.test(s) && !/cc-live/.test(s) && (s.startsWith('body[data-agent] ') || s.startsWith('body[data-agent]:not(.vscode-high-contrast) ')
     || /^body[.\w-]*\[data-agent="Codex"\] \.tool\.cc-shell$/.test(s));
@@ -178,7 +178,7 @@ test('Open diff and Copy command take no room: placed over the row, 2px before t
   assert.ok(!SHEET_RULES.some((r) => r.decls.display && r.selectors.some((x) => /tool-(open-diff|copy)/.test(x) && !x.includes(':not([hidden])'))));
 });
 
-test('they show only while their row is pointed at or the focus is on the head or on them, and then no other arrow is drawn there', () => {
+test('they show only while the pointer is on their row or the focus is on the head or on them, and then no other arrow is drawn there', () => {
   assert.deepEqual(decls(`${PAGE} .tool-head:not(:hover, :focus-visible):where(:not(:has(> .tool-act:is(.tool-open-diff, .tool-copy):focus-visible))) > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden])`), { opacity: '0', 'pointer-events': 'none' });
   const none = decls(`${PAGE} .tool:not(.shut-row:not(.open)) > .tool-head:has(> .tool-act:is(.tool-open-diff, .tool-copy):not([hidden])):not(:has(> .tool-state > :is(.n-add, .n-del))) > .chev::before`);
   assert.equal(none.content, 'none');

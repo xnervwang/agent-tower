@@ -3,10 +3,10 @@
 // All rights reserved.
 
 'use strict';
-/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-log-gaps-compact]`, for the window
-   test of a /compact the program refuses (lib/claude-log-gaps.js): as the program answers a /compact with too few
-   messages, a status that it compacts, a status that the compaction failed with REFUSED, then a reply of its own
-   making that says REFUSED as a command's output, and the turn's end with no cost. */
+/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-log-gaps-compact]`, used by the
+   window test of a /compact the program refuses (lib/claude-log-gaps.js). It answers as the program answers a /compact
+   with too few messages: a status saying it is compacting, a status saying the compaction failed with REFUSED, a reply
+   of its own that gives REFUSED as a command's output, and the turn's end with no cost. */
 const REFUSED = 'Not enough messages to compact.';
 
 async function play(ctx) {

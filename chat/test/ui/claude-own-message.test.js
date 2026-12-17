@@ -36,7 +36,7 @@ test('the box has 7px above and below, 11px after, its words 12px in, and a 1px 
   assert.ok(/^border-width: 1px 1px 1px 3px;/.test(rule('body:not(.vscode-high-contrast)[data-agent] .msg.user .user-box')));
 });
 
-test('Show more and Show less are on a row of their own, 24px high, in the text colour on the box\'s own fill, with the panel\'s caret', () => {
+test('Show more and Show less sit on a 24px row of their own, in the text colour on the box\'s own fill, with the panel\'s caret', () => {
   const b = rule(`${P} .msg.user .fold-less`);
   assert.ok(b.startsWith('position: static;'), b);
   assert.ok(/min-height: max\(24px, /.test(b), b);
@@ -48,7 +48,7 @@ test('Show more and Show less are on a row of their own, 24px high, in the text 
   assert.ok(!/\.fold-(?:more|less) \.codicon/.test(css), 'no codicon arrow of their own');
   const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   assert.match(page, /b\.append\(document\.createTextNode\(text\), thoughtCaret\('fold-caret'\)\);/,
-    'the page draws the caret in lines on every page, a Codex one\'s too');
+    'every page draws the caret in lines, a Codex page too');
   assert.match(page, /function thoughtCaret\(cls = 'thought-caret'\) \{\n\s*const svg = document\.createElementNS\(SVG_NS, 'svg'\);\n\s*svg\.setAttribute\('class', cls\);/);
 });
 
@@ -57,13 +57,13 @@ test('in a high contrast theme Show more and Show less are underlined words, the
   assert.strictEqual(rule('body.vscode-high-contrast[data-agent] .msg.user .fold-less:hover:not(:focus-visible)'), 'outline: 1px dashed var(--at-accent); outline-offset: -1px;');
 });
 
-test('an opened message\'s words scroll inside at most two fifths of the window, the box\'s padding and edge outside that, Show less held at its foot', () => {
+test('an opened message\'s words scroll within at most two fifths of the window, with the box\'s padding and edge outside that and Show less kept at its foot', () => {
   assert.strictEqual(rule(`${P} .msg.user .user-box:has(> .fold-less:not([hidden]))`), 'box-sizing: border-box; max-height: calc(max(40vh, 224px) + 16px); overflow-y: auto; padding-right: 3px; scrollbar-gutter: stable; scrollbar-color: auto;');
   assert.strictEqual(rule(`${P} .msg.user .user-box > .fold-less`), 'position: sticky; bottom: -3px;');
 });
 
 test('code in your message is in the strong ink at nine tenths of the size, a high contrast theme giving the theme\'s code colours', () => {
-  /* A Codex page keeps Codex's colour for it (codex-panel-inkcx.test.js). */
+  /* A Codex page keeps Codex's colour for it; codex-panel-inkcx.test.js checks that one. */
   assert.strictEqual(rule('body:not([data-agent="Codex"]) .msg.user .bubble code'), 'font-size: 0.9em; padding: 1px 3px; color: var(--at-ink-strong);');
   assert.ok(/var\(--vscode-textPreformat-background/.test(rule('body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .bubble code')));
   assert.strictEqual(rule('body.vscode-light:not([data-agent="Codex"]) .msg.user .bubble code'), 'background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);');
@@ -77,8 +77,8 @@ test('Fork or rewind is a 24px square inside the box, 6px from its right, with a
 
 test('the pinned copy leaves 35px at its right for a 24px arrow in the text colour, placed from the bottom, 10px under the log\'s top', () => {
   assert.strictEqual(rule(`${P} #pinned`, true), 'padding: 7px 35px 7px 9px;');
-  /* claude-pin-place.css stands it 10px under the log's top on a Claude Code or OpenCode page, the page's background
-     over those 10px. */
+  /* On Claude Code and OpenCode pages claude-pin-place.css places it 10px under the log's top and fills those 10px
+     with the page's background. */
   assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-pin-place.css'), 'utf8'), /\nbody:not\(\[data-agent="Codex"\]\) #pinned \{\n  top: 10px;/);
   const place = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-pin-place.css'), 'utf8');
   assert.match(place, /\nbody:not\(\[data-agent="Codex"\]\) #pinned::before \{\n  top: -10px;\n  height: 10px;\n\}/);
@@ -88,19 +88,20 @@ test('the pinned copy leaves 35px at its right for a 24px arrow in the text colo
 
 test('the pinned copy closed runs its words on as one paragraph, cut with the ellipsis after the last letter; opened it keeps their lines', () => {
   assert.strictEqual(rule(`${P} #pinned:not(.open) .pinned-text`), 'white-space: normal;');
-  assert.ok(!css.includes(`${P} #pinned.open .pinned-text`), 'opened, the lines chat.css keeps');
+  assert.ok(!css.includes(`${P} #pinned.open .pinned-text`), 'opened, its lines are the ones chat.css gives');
 });
 
 test('the sheet comes after chat.css and claude-row-look.css, whose rules for your message it replaces', () => {
   for (const f of ['chat.css', 'claude-row-look.css']) assert.ok(at(f) >= 0 && at(f) < at('claude-own-message.css'), f);
 });
 
-test('every rule but the code\'s and the first message\'s room is for every agent\'s page, on body[data-agent], which weighs what the Codex page\'s exclusion did', () => {
+test('every rule but the code\'s and the first message\'s room is for every agent\'s page, on body[data-agent], which is as specific as body:not([data-agent="Codex"])', () => {
   const heads = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g).flatMap((h) => h.split(',')).map((h) => h.trim());
   assert.ok(heads.length >= 40);
   for (const h of heads) {
     if (/ \.msg\.user \.bubble code$/.test(h)) assert.match(h, /^body(\.[\w-]+)?:not\(\[data-agent="Codex"\]\) /, h);
-    /* The first message's 30px under the log's top is the Claude Code panel's first turn, on Claude Code and OpenCode pages. */
+    /* On Claude Code and OpenCode pages the first message sits 30px under the log's top, where the Claude Code panel
+       puts its first turn. */
     else if (/ #log > \.msg\.user:first-child$/.test(h)) assert.equal(h, 'body:not([data-agent="Codex"]) #log > .msg.user:first-child');
     else assert.match(h, /^body(\.[\w-]+|:not\(\.vscode-high-contrast\)|\[data-off~="userMessageEdge"\])*\[data-agent\] /, h);
   }

@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * Review changes in the header of a Claude Code conversation (media/claude-extras.js, media/claude-page-head.css), as
- * the Claude Code panel's new look puts its own after the title: on a page with a header the button is the first of the
- * header's buttons and the prompt cache's clock alone follows the spacer of the message box's buttons; it holds the
- * Changes mark and the figures, which the header's sheet draws as the panel does at each width.
+ * Tests for Review changes in the header of a Claude Code conversation (media/claude-extras.js,
+ * media/claude-page-head.css), placed after the title as the Claude Code panel's new look places its own. On a page
+ * with a header the button comes first among the header's buttons, and only the prompt cache's clock is left after the
+ * spacer of the message box's buttons. The button holds the Changes mark and the figures, which the header's sheet
+ * draws as the panel does at each width.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -64,8 +65,8 @@ function makeDocument() {
     matcher(sel) { return sel.startsWith('.') ? (n) => n.classList && n.classList.contains(sel.slice(1)) : (n) => n.tagName === sel.toUpperCase(); }
     querySelectorAll(sel) { return this.all(this.matcher(sel)); }
     querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
-    /* Fires an event at this node: the document's capture listeners, then this node and its parents, then the
-       document's bubbling ones, as a browser does. */
+    /* Fires an event at this node in the order a browser uses: the document's capture listeners, then this node and
+       its parents, then the document's bubble listeners. */
     fire(type, extra = {}) {
       const ev = Object.assign({ type, target: this, stopped: false, defaultPrevented: false, stopPropagation() { this.stopped = true; }, preventDefault() { this.defaultPrevented = true; } }, extra);
       for (const fn of docListeners.capture[type] || []) fn(ev);
@@ -86,7 +87,8 @@ function makeDocument() {
   return doc;
 }
 
-/* The part on a page with a header: the header's buttons, the message box's row with its spacer, the dock and form. */
+/* A stand-in page with a header and what the part uses on it: the header's buttons, the message box's row with its
+   spacer, the dock and the form. */
 function page() {
   const doc = makeDocument();
   global.document = doc;
@@ -109,7 +111,7 @@ function page() {
 }
 const byClass = (root, cls) => root.querySelector(`.${cls}`);
 
-test('the button is the first of the header\'s buttons, before Bookmarks; the clock alone follows the spacer', () => {
+test('the button is the first of the header\'s buttons, before Bookmarks, and only the clock follows the spacer', () => {
   const p = page();
   const btn = byClass(p.headActs, 'cl-review');
   assert.ok(btn, 'in the header');
@@ -120,7 +122,7 @@ test('the button is the first of the header\'s buttons, before Bookmarks; the cl
   assert.equal(btn.hidden, true, 'hidden until the session has changes');
 });
 
-test('with changes it holds the Changes mark and the figures +N and \u2212M, and opens the changes', () => {
+test('with changes it shows the Changes mark and the figures +N and \u2212M, and a press opens the changes', () => {
   const p = page();
   const btn = byClass(p.headActs, 'cl-review');
   p.cl.onMessage({ type: 'claudeChanges', count: 3, added: 3, removed: 2 });
@@ -137,7 +139,7 @@ test('with changes it holds the Changes mark and the figures +N and \u2212M, and
   assert.equal(btn.hidden, true);
 });
 
-test('the header draws it as the panel\'s: 24px at least, 5px either side inside a 1px hairline, 2px before Bookmarks', () => {
+test('the header draws it as the panel does: at least 24px, 5px on each side inside a 1px hairline, 2px before Bookmarks', () => {
   const r = css.of(RULES, BTN);
   assert.equal(r.display, 'flex');
   assert.equal(r.height, 'max(24px, 1em + 8px)');
@@ -157,7 +159,7 @@ test('the header draws it as the panel\'s: 24px at least, 5px either side inside
   assert.equal(css.of(RULES, '#pageHead.cc-head .cl-review .n-del').color, 'var(--cc-removed-text)');
 });
 
-test('the Changes mark is the panel\'s drawing, shown in place of the figures only at most 360px wide; at most 249px the button is out of sight until focused', () => {
+test('the Changes mark is the panel\'s drawing, shown in place of the figures only at widths up to 360px; at 249px or less the button stays out of sight until focused', () => {
   const m = css.of(RULES, '#pageHead.cc-head .cl-review > .cl-review-mark');
   assert.equal(m.display, 'none');
   const svg = decodeURIComponent(String(m.mask).replace(/^url\("data:image\/svg\+xml,/, '').replace(/"\).*$/, ''));

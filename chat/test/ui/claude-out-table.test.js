@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Tests for a folder's listing as PowerShell prints it, in a command's box on a Claude Code or OpenCode page as the
- * Claude Code panel's new look draws it (media/claude-out-table.js, claude-out-table.css, their wiring in
- * media/chat.js): its lines parted into their columns, which a narrow box leaves out, the line naming the folder
- * wrapping after a part of its path, two blank lines in a row half a row each.
+ * Tests for media/claude-out-table.js, claude-out-table.css and their wiring in media/chat.js, which draw a folder
+ * listing that PowerShell printed in a command's box on Claude Code and OpenCode pages, as the Claude Code panel's new
+ * look does. The listing's lines are split into columns, and a narrow box leaves a column out. The line naming the
+ * folder may wrap after a part of its path, and two blank lines in a row take half a row each.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -30,7 +30,7 @@ test('table() parts a listing\'s lines into their columns and measures them', ()
   assert.deepEqual(t.rows[4], { mode: '-a---  ', written: '        12/1/2026  10:00 AM', length: '            120', name: ' sum.js', rest: '' });
   assert.equal(OT.table(OUTPUTS.status.output.split('\n')), null, 'an output with no listing has none');
   assert.equal(OT.table(LINES.slice(0, 4)), null, 'nor one whose rows have no time');
-  assert.equal(OT.table([...LINES, '-a---  oops']), null, 'nor one with a line that starts as a listed one and is no row');
+  assert.equal(OT.table([...LINES, '-a---  oops']), null, 'nor one with a line that starts like a listed line but is not a row');
   const wide = OT.table([...LINES.slice(0, 5), `${LINES[4].slice(0, 49)} \u8868.txt`]);
   assert.equal(wide.all, 49 + 7, 'a wide character counts as two');
   const long = OT.table([...LINES.slice(0, 5), `${LINES[4].slice(0, 49)} ${'n'.repeat(80)}`]);
@@ -71,7 +71,7 @@ function box(lines) {
   return pre;
 }
 
-test('paint() draws each row in its columns, the widths on the box\'s text, and puts the lines back when off', () => {
+test('paint() draws each row in its columns with the widths set on the box\'s text, and puts the lines back when turned off', () => {
   const pre = box(LINES);
   OT.paint(pre, true);
   assert.deepEqual([pre.className, pre.props], ['out-table', { '--all': '59ch', '--written': '36ch', '--lengths': '6ch' }]);
@@ -82,7 +82,7 @@ test('paint() draws each row in its columns, the widths on the box\'s text, and 
   assert.equal(pre.textContent, `${LINES.join('\n')}`, 'its words as they were');
   assert.equal(pre.children[0].className, 'out-line out-folder', 'the line naming the folder');
   OT.paint(pre, true);
-  assert.equal(row.children.length, 5, 'drawn again, it is parted once');
+  assert.equal(row.children.length, 5, 'painted again, the row is split into columns only once');
   OT.paint(pre, false);
   assert.deepEqual([pre.className, pre.props, row.className, row.children.length, row.textContent], ['', {}, 'out-line', 0, `${LINES[4]}\n`]);
   const other = box(OUTPUTS.status.output.split('\n'));
@@ -100,7 +100,7 @@ test('the line naming the folder may wrap after a part of its path, and two blan
   assert.deepEqual(pre.children.slice(0, 4).map((s) => s.className), ['out-line out-half', 'out-line out-half', 'out-line out-folder', 'out-line'], 'one blank line keeps its row');
 });
 
-test('chat.js draws a listing in its columns until its count is pressed, not a diff; the sheet leaves a column out of a narrow box', () => {
+test('chat.js draws a listing, but not a diff, in its columns until its count is pressed; the sheet leaves a column out of a narrow box', () => {
   assert.match(PAGE, /if \(window\.ClaudeOutTable\) window\.ClaudeOutTable\.paint\(entry\.outPre, !diffKinds && !entry\.outAll && !entry\.outPresses\);/);
   assert.ok(PAGE.indexOf('window.ClaudeOutTable.paint(') > PAGE.indexOf('window.ClaudeOutDiff.paint('), 'after the page has drawn the lines');
   assert.match(SHEET, /pre\.out-table \.out-line > :is\(\.out-written, \.out-length\) \{\n\s*--out: 999px - round\(down, 100% - var\(--needs\), 1px\) \* 999;\n\s*margin-right: clamp\(0px, var\(--out\), 7ch\);\n\s*margin-left: calc\(-1 \* clamp\(0px, var\(--out\), var\(--width\) \+ 7ch\)\);/);

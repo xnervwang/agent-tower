@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * The look of a long message of yours folded and opened on a Claude Code or OpenCode page, as the Claude Code panel's
- * new look draws it (media/claude-own-message.css), and the plus of the message box (media/claude-footer-marks.css):
- * Show more's and Show less's arrow is the panel's 12px caret drawn in lines, no character; a high contrast theme does
- * not fade the folded lines; opened, the words get two fifths of the window and the box its padding and edge on top,
- * scrolling by an 8px bar with a 4px rounded thumb; the log's first row, when it is a message of yours, has its box
- * 30px under the log's top; on a one-to-one screen the plus is moved half a pixel.
+ * Tests for how a long message you sent looks folded and opened on Claude Code and OpenCode pages, as the Claude Code
+ * panel's new look draws it (media/claude-own-message.css), and for the plus of the message box
+ * (media/claude-footer-marks.css). The arrow on Show more and Show less is the panel's 12px caret drawn in lines, not a
+ * character. A high contrast theme does not fade the folded lines. Opened, the words get two fifths of the window, the
+ * box adds its padding and edge to that, and it scrolls with an 8px bar and a 4px rounded thumb. When the log's first
+ * row is a message you sent, its box sits 30px under the log's top. On a one-to-one screen the plus is moved half a
+ * pixel.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,12 +23,13 @@ const OWN = fs.readFileSync(path.join(ROOT, 'media', 'claude-own-message.css'), 
 const MARKS = fs.readFileSync(path.join(ROOT, 'media', 'claude-footer-marks.css'), 'utf8');
 const RULES = css.rulesOf(OWN);
 const P = 'body:not([data-agent="Codex"])';
-/* The look of your message is every agent's page's (claude-own-message.css), the first message's room and the plus aside. */
+/* Your message looks the same on every agent's page (claude-own-message.css), apart from the room above the first
+   message and the plus. */
 const A = 'body[data-agent]';
 const HC = 'body.vscode-high-contrast[data-agent]';
 const OPEN = `${A} .msg.user .user-box:has(> .fold-less:not([hidden]))`;
 
-test('the arrow is the panel\'s small caret in lines, 12px at 13px, 1.67 wide, with no character', () => {
+test('the arrow is the panel\'s small caret drawn in lines 1.67 wide, 12px at a 13px font, with no character', () => {
   const a = css.of(RULES, `${A} .msg.user .fold-more > .fold-caret`);
   assert.equal(a.width, 'clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)');
   assert.equal(a['stroke-width'], '1.67');
@@ -45,18 +47,18 @@ test('a high contrast theme shows the folded lines whole and underlines the word
   assert.equal(css.of(RULES, `${HC} .msg.user .fold-more`)['text-decoration'], 'underline');
 });
 
-test('opened, the words get two fifths of the window, the box\'s 16px of padding and edge on top', () => {
+test('opened, the words get two fifths of the window and the box adds its 16px of padding and edge', () => {
   const r = css.of(RULES, OPEN);
   assert.equal(r['box-sizing'], 'border-box');
   assert.equal(r['max-height'], 'calc(max(40vh, 224px) + 16px)');
   assert.equal(r['overflow-y'], 'auto');
   assert.equal(r['scrollbar-color'], 'auto', 'so that the page\'s own bar rules apply');
-  /* 7px above and below the words and a 1px edge at the top and the foot. */
+  /* 7px of room above and below the words, and a 1px edge at the top and bottom. */
   assert.equal(css.of(RULES, `${A} .msg.user .user-box`).padding, '7px 11px 7px 9px');
   assert.match(css.of(RULES, `body:not(.vscode-high-contrast)[data-agent] .msg.user .user-box`)['border-width'], /^1px 1px 1px /);
 });
 
-test('opened, it scrolls by a bar 8px wide, the thumb 4px between clear edges, rounded, clear of the corners', () => {
+test('opened, it scrolls with an 8px bar whose rounded 4px thumb sits between clear edges, away from the corners', () => {
   assert.equal(css.of(RULES, `${OPEN}::-webkit-scrollbar`).width, '8px');
   assert.equal(css.of(RULES, `${OPEN}::-webkit-scrollbar-track`)['margin-block'], '30px 8px');
   const t = css.of(RULES, `${OPEN}::-webkit-scrollbar-thumb`);
@@ -66,7 +68,7 @@ test('opened, it scrolls by a bar 8px wide, the thumb 4px between clear edges, r
   assert.equal(t['min-height'], '24px');
 });
 
-test('on a one-to-one screen the plus of the message box is moved half a pixel right and down, on a denser one not', () => {
+test('the plus of the message box moves half a pixel right and down on a one-to-one screen, but not on a denser one', () => {
   const at = MARKS.indexOf('@media (max-resolution: 1.1dppx) {');
   assert.ok(at > 0, 'a block for one-to-one screens');
   const block = MARKS.slice(at, MARKS.indexOf('\n}\n', at));
@@ -77,5 +79,5 @@ test('on a one-to-one screen the plus of the message box is moved half a pixel r
 test('the log\'s first row, when it is a message of yours, has 18px of its own over the log\'s 12px, its box 30px down', () => {
   assert.equal(css.of(RULES, `${P} #log > .msg.user:first-child`)['margin-top'], '18px');
   const chat = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-  assert.match(chat, /\n#log \{[^}]*padding: 12px /, 'the log\'s room over its rows is 12px');
+  assert.match(chat, /\n#log \{[^}]*padding: 12px /, 'the log has 12px of padding above its rows');
 });

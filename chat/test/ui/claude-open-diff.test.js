@@ -7,8 +7,9 @@
  * Open diff on an edit's or a write's row of a Claude Code or OpenCode page as the Claude Code panel's new look draws it
  * (chat.js P.opensDiff, media/claude-open-diff.css): none while the call's permission request waits, and then no arrow
  * on the row either; once answered, the panel's own ChangesPlusMinus icon, a rounded square with a plus over a minus in
- * it, drawn in lines the panel's icon size, stroked 1.25 of its 16 units with round ends, in the quiet ink, its right edge 6px before the counts (2px before
- * the box the panel gives them, which reaches 4px before them); none while the row's change is folded away.
+ * it, drawn in lines the panel's icon size, stroked 1.25 of its 16 units with round ends, in the quiet ink, its right
+ * edge 6px before the counts (2px before the box the panel gives them, which reaches 4px before them); none while the
+ * row's change is folded away.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -130,8 +131,8 @@ test('the mark is drawn in lines on 16 units, stroked 1.25 with round ends and j
   assert.ok(m, 'an SVG data URL');
   const svg = decodeURIComponent(m[1]);
   assert.match(svg, /^<svg xmlns='http:\/\/www\.w3\.org\/2000\/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1\.25' stroke-linecap='round' stroke-linejoin='round'>/);
-  /* The panel's own ChangesPlusMinus icon at 16 units, its paths unchanged: a rounded square, and a plus over a minus,
-     each 2.75 units wide about the middle (6.625, 5.25 to 8, 10.375). */
+  /* The panel's ChangesPlusMinus icon in its 16-unit box, with the panel's own paths: a rounded square, a plus whose
+     bar is at y 6.625 and whose stem runs from 5.25 to 8, and a minus at y 10.375, both 2.75 units wide and centred. */
   const paths = [...svg.matchAll(/<path d='([^']+)'\/>/g)].map((x) => x[1]);
   assert.deepEqual(paths, [
     'M11.475 2.125L4.525 2.125C3.685 2.125 3.265 2.125 2.944 2.288C2.662 2.432 2.432 2.662 2.288 2.944C2.125 3.265 2.125 3.685 2.125 4.525L2.125 11.475C2.125 12.315 2.125 12.735 2.288 13.056C2.432 13.338 2.662 13.568 2.944 13.712C3.265 13.875 3.685 13.875 4.525 13.875L11.475 13.875C12.315 13.875 12.735 13.875 13.056 13.712C13.338 13.568 13.568 13.338 13.712 13.056C13.875 12.735 13.875 12.315 13.875 11.475L13.875 4.525C13.875 3.685 13.875 3.265 13.712 2.944C13.568 2.662 13.338 2.432 13.056 2.288C12.735 2.125 12.315 2.125 11.475 2.125Z',

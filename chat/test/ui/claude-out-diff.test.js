@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Tests for a unified diff a command printed, in its box on a Claude Code or OpenCode page as the Claude Code panel's
- * new look draws it (media/claude-out-diff.js, claude-out-diff.css, their wiring in media/chat.js): each line marked by
- * kind, the sign of a line of a hunk set apart, the lines about the file folded under their count between the diff's
- * first line and its hunk.
+ * Tests for media/claude-out-diff.js, claude-out-diff.css and their wiring in media/chat.js, which draw a unified diff
+ * that a command printed in its output box on Claude Code and OpenCode pages, as the Claude Code panel's new look does.
+ * Each line is marked by its kind, the + or - at the start of a hunk's line is set apart, and the lines about the file
+ * between the diff's first line and its hunk fold under a count.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -32,7 +32,7 @@ test('kinds() names the lines about the file and the hunk, and each line of the 
   const two = ['commit 1a2b3c4', '', '    Add', '', 'diff --git a/x b/x', 'index 1..2 100644', '--- a/x', '+++ b/x', '@@ -1 +1,2 @@', ' a', '+b', 'more words'];
   const k2 = OD.kinds('git show', two);
   assert.deepEqual(two.map((_, i) => k2[i] || '-'),
-    ['-', '-', '-', '-', 'about', 'about', 'about', 'about', 'about', 'same', 'added', '-'], 'a line past the hunk\'s counts is no line of it');
+    ['-', '-', '-', '-', 'about', 'about', 'about', 'about', 'about', 'same', 'added', '-'], 'a line after the hunk\'s counted lines is not part of it');
   const off = ['@@ -1,2 +1,2 @@', '-a', '\\ No newline at end of file', '+b', ' c'];
   assert.deepEqual(OD.kinds('git diff', off), ['about', 'removed', 'same', 'added', 'same'], 'git\'s note on a missing newline takes no place in the counts');
 });
@@ -45,8 +45,8 @@ test('fold() keeps the first line and the hunk in sight and folds the four lines
   assert.equal(f.rest, LINES.slice(1, 5).join('\n'));
   assert.equal(f.tail, LINES.slice(5).join('\n'), 'the hunk from the line before its first change');
   assert.deepEqual(OD.drawn(f, LINES.length), [0, 5, 6, 7, 8, 9, 10, 11]);
-  assert.equal(OD.fold('git status', OUTPUTS.status.output, base), base, 'an output with no hunk folds as before');
-  assert.equal(OD.fold('git diff --word-diff', text, base), base, 'a diff of words folds as before');
+  assert.equal(OD.fold('git status', OUTPUTS.status.output, base), base, 'an output with no hunk keeps the ordinary fold');
+  assert.equal(OD.fold('git diff --word-diff', text, base), base, 'a diff of words keeps the ordinary fold too');
   assert.equal(OD.fold('git diff', LINES.slice(0, 8).join('\n'), null), null, 'eight lines or fewer show whole');
   const long = [...LINES.slice(0, 5), ...Array.from({ length: 20 }, (_, i) => ` line ${i}`), '-a', '+b'];
   assert.equal(OD.fold('git diff', long.join('\n'), base), base, 'a hunk longer than the box shows leaves it to the page\'s fold');
@@ -54,7 +54,7 @@ test('fold() keeps the first line and the hunk in sight and folds the four lines
   assert.equal(OD.fold('git diff', two.join('\n'), base), base, 'a diff of two files leaves it to the page\'s fold');
 });
 
-test('marked() gives the characters a line removed or added changed against the one it is paired with', () => {
+test('marked() gives the characters of a removed or added line that differ from the line it is paired with', () => {
   const k = OD.kinds(OUTPUTS.diff.command, LINES);
   assert.deepEqual([...OD.marked(LINES, k, CD.marksOf)], [[7, [[15, 17]]]], '".0" in "+  let total = 0.0;", nothing in the line it was');
   const noted = ['@@ -1,2 +1,2 @@', '-let a = 1;', '\\ No newline at end of file', '+let a = 2;', ' b'];
@@ -125,7 +125,7 @@ test('paint() marks the lines drawn by kind and sets apart a hunk line\'s sign, 
   assert.equal(deep.props['--hang'], '13ch', 'a tab two characters, eight at most');
 });
 
-test('chat.js marks a diff a listing command printed on a Claude Code or OpenCode page only, and a press of its count shows it whole', () => {
+test('chat.js marks a diff a listing command printed on a Claude Code or OpenCode page only, and pressing its count shows the whole diff', () => {
   assert.match(PAGE, /const OD = CF && window\.ClaudeOutDiff && OL\.listsOnly\(command, true\) \? window\.ClaudeOutDiff : null;\n\s*const diffKinds = OD \? OD\.kinds\(command, result\.split\('\\n'\)\) : null;/);
   assert.match(PAGE, /return diffKinds \? OD\.fold\(command, text, base\) : base;/);
   assert.match(PAGE, /if \(fold && CF && entry\.outPresses && \(!fold\.tail \|\| fold\.diff\)\) \{ fold = fold\.hints \|\| fold\.diff \? null : CF\.unfold/);

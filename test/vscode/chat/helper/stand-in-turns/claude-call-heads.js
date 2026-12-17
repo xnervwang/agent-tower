@@ -6,7 +6,7 @@
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-call-heads]`: the model runs a Bash
    command with a long description that fails with exit code 1, calls a made-up MCP tool (HEADS.mcp) with three plain
    fields, calls the editor's getDiagnostics tool on HEADS.diagFile, reads a file in a folder whose name has a zero width
-   space in it, runs a PowerShell command, and ends the turn. Every step is kept in the transcript too, so that a
+   space in it, runs a PowerShell command, and ends the turn. Every step is also written to the transcript, so that a
    transcript written with CLAUDE_STAND_IN_TRANSCRIPT=1 can be opened in another panel. */
 const path = require('path');
 const { pathToFileURL } = require('url');

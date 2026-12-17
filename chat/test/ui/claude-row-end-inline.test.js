@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * A call row's Open diff and Copy buttons where anchor-scope is not supported (media/claude-row-look.css): placed among
- * the row's parts just before the state's words, or before the arrow where those are empty, taking no room in the row,
- * and moved back so that they end 2px before them, as they do by the anchor where anchor-scope is supported, rather
- * than at the row's end over those words.
+ * Tests for where a call row's Open diff and Copy buttons go where anchor-scope is not supported
+ * (media/claude-row-look.css). They are placed among the row's parts just before the state's words, or before the
+ * arrow where those words are empty; they take no room in the row and are moved back so that they end 2px before
+ * those words. That is where the anchor puts them where anchor-scope is supported, rather than at the row's end over
+ * the words.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,7 +24,7 @@ const BUTTON = `${CC} .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not
 const WITH = `${CC} .tool-head:has(> .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]))`;
 const px = (v) => { const m = /^(-?[\d.]+)px$/.exec(String(v || '').trim()); return m ? Number(m[1]) : NaN; };
 
-/* The body of each block `prelude` opens in `css`. */
+/* The body of each block in `css` that starts with `prelude`. */
 function blocks(css, prelude) {
   const out = [];
   for (let at = css.indexOf(prelude); at >= 0; at = css.indexOf(prelude, at + 1)) {
@@ -37,7 +38,7 @@ function blocks(css, prelude) {
   return out;
 }
 
-test('without anchor-scope the button is among the row\'s parts, just before the state\'s words, taking no room of theirs', () => {
+test('without anchor-scope the button sits among the row\'s parts just before the state\'s words, taking no room from them', () => {
   const [fallback] = blocks(LOOK, '@supports not (anchor-scope: all)');
   assert.ok(fallback, 'claude-row-look.css has a block for pages without anchor-scope');
   const rules = rulesOf(fallback);
@@ -50,15 +51,15 @@ test('without anchor-scope the button is among the row\'s parts, just before the
   assert.equal(b.inset, 'auto', 'none of the anchored places left over');
   assert.ok(Number(b.order) < Number(state.order) && Number(b.order) < Number(of(CHAT, 'body .tool-head .chev').order), 'before the state\'s words and the arrow');
   assert.equal(b['margin-left'], 'auto', 'pushed to the end of the row with them');
-  assert.ok(!('margin' in b) && !('margin-right' in b), 'the room after it is the one the other rules give it (2px, 6px before counts), as by the anchor');
-  assert.equal(base.margin, '0 2px 0 0', 'which is 2px');
+  assert.ok(!('margin' in b) && !('margin-right' in b), 'the space after it comes from the other rules (2px, or 6px before counts), as with the anchor');
+  assert.equal(base.margin, '0 2px 0 0', 'the base rule gives 2px');
   assert.equal(b.translate, '-100% 0', 'moved back by its own width, so that it ends that room before them');
-  assert.equal(px(of(rules, `${WITH} > .tool-state`)['margin-left']), -(width + gap), 'the state\'s words drawn back over it by its width and the gap after it');
+  assert.equal(px(of(rules, `${WITH} > .tool-state`)['margin-left']), -(width + gap), 'the state\'s words are pulled back over it by its width plus the gap after it');
   assert.equal(px(of(rules, `${WITH} > .tool-state:empty + .chev`)['margin-left']), -(width + gap), 'and so is the arrow where they are empty');
-  assert.equal(of(rules, `${WITH} > .tool-state:empty`).display, 'none', 'which then take no part');
+  assert.equal(of(rules, `${WITH} > .tool-state:empty`).display, 'none', 'empty state words are not displayed');
   assert.ok(px(b['margin-top']) < 0 && px(b['margin-bottom']) < 0 && px(base.height) + px(b['margin-top']) + px(b['margin-bottom']) <= 19.5, 'its middle on the first line, without making the line taller');
-  assert.equal(b['z-index'], '1', 'drawn over the words it lies over');
-  assert.equal(state['margin-left'], 'auto', 'chat.css pushes the state\'s words to the end, which the button now does');
+  assert.equal(b['z-index'], '1', 'drawn above the words it covers');
+  assert.equal(state['margin-left'], 'auto', 'chat.css pushes the state\'s words to the end too');
 });
 
 test('the fallback comes after the anchored rules for the button, which it is as specific as', () => {

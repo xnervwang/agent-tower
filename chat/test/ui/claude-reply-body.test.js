@@ -4,18 +4,18 @@
 
 'use strict';
 /*
- * A reply's words, tables and the buttons under it on a Claude Code or OpenCode page (media/claude-reply-body.css), as
- * the Claude Code panel's new look draws them:
- *   link mark     the panel's arrow out of a box, a mask the size of its small icon, 2px after the word, 1px before
- *                 what follows, kept on the word's line
- *   inline code   its spaces kept, so its fill runs under a space where it breaks; in a high contrast theme the
- *                 theme's preformatted colours, a 15% grey where it has none
+ * Tests for how media/claude-reply-body.css draws a reply's words, tables and the buttons under it on Claude Code and
+ * OpenCode pages, as the Claude Code panel's new look does:
+ *   link mark     the panel's arrow out of a box, as a mask the size of its small icon, 2px after the word and 1px
+ *                 before what follows, kept on the word's line
+ *   inline code   keeps its spaces, so its fill runs under a space where it breaks; in a high contrast theme it takes
+ *                 the theme's preformatted colours, or a 15% grey where the theme has none
  *   code block    its words in the panel's text colour
- *   table         a scroll bar 8px with a 2px clear border and round ends, 6px in from each side; a 36px fade
+ *   table         an 8px scroll bar with a 2px clear border and round ends, 6px in from each side, and a 36px fade
  *   first paragraph  20px narrower than the reply on a Claude Code page
- *   Copy, Bookmark  the panel's hover fill, a dashed frame 1px in in a high contrast theme, 20px wide and the row
- *                 3px left of the words in a page no wider than 380px
- * and Copy's icon the code block's (media/claude-reply-tail.css). A Codex page keeps chat.css's.
+ *   Copy, Bookmark  the panel's hover fill, and a dashed frame 1px in in a high contrast theme; on a page no wider
+ *                 than 380px they are 20px wide and their row starts 3px left of the words
+ * Copy's icon is the code block's (media/claude-reply-tail.css). A Codex page keeps the look chat.css gives it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +29,7 @@ const TAIL = fs.readFileSync(path.join(MEDIA, 'claude-reply-tail.css'), 'utf8');
 const CHAT_JS = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
-/* Every rule of `css` as [selector list, declarations, inside a media query], comments left out. */
+/* Every rule of `css` as [selector list, declarations, the media query it is in], with comments removed first. */
 function rules(css) {
   const out = [];
   const text = strip(css);
@@ -46,7 +46,8 @@ function rules(css) {
   return out;
 }
 const ALL = rules(BODY);
-/* The value of `prop` in the rule whose selector list is exactly `sel` (inside the media query `query`, or none). */
+/* The value of `prop` in the rule whose selector list is exactly `sel`, inside the media query `query`, or outside any
+   media query when `query` is null. */
 function value(sel, prop, query = null) {
   const r = ALL.find(([s, , q]) => s === sel && q === query);
   const m = r && new RegExp(`(?:^|;|\\n)\\s*${prop}: ([^;]+);`).exec(r[1]);
@@ -70,26 +71,26 @@ test('every rule is for a Claude Code page, or for any page but a Codex one', ()
   }
 });
 
-test("a web link ends in the panel's arrow out of a box, the size of its small icon, kept on the word's line", () => {
+test("a web link ends in the panel's arrow out of a box, at its small icon's size and on the same line as the word", () => {
   const mark = value(LINK, '--outward');
   assert.ok(mark && /^url\("data:image\/svg\+xml,/.test(mark), 'an SVG drawing');
-  /* The panel's drawing: an open box, round at its corners, and an arrow out of its top right, in lines 1.67 wide. */
+  /* The panel draws it as an open box with round corners and an arrow out of its top right, in lines 1.67 wide. */
   assert.ok(mark.includes("stroke-width='1.67'") && mark.includes("d='M7 9L13.375 2.625M13.375 6.625L13.375 2.625L9.375 2.625'"), mark);
   assert.equal(value(LINK, '--outward-size'), 'clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 16px)');
   assert.equal(value(LINK, 'content'), '"\\2060" / ""');
   assert.equal(value(LINK, 'margin'), '0 1px 0 2px');
   assert.equal(value(LINK, 'padding-left'), 'var(--outward-size)');
-  assert.equal(value(LINK, 'font-family'), 'inherit', 'not the codicon font any more');
+  assert.equal(value(LINK, 'font-family'), 'inherit', 'not the codicon font');
   assert.equal(value(LINK, 'background'), 'linear-gradient(currentColor 0 0) center / var(--outward-size) var(--outward-size) no-repeat');
   assert.equal(value(LINK, 'mask'), 'var(--outward) center / var(--outward-size) no-repeat');
   assert.equal(value(LINK, '-webkit-mask'), 'var(--outward) center / var(--outward-size) no-repeat');
 });
 
-test("code in a line keeps its spaces; in a high contrast theme it has the theme's preformatted colours", () => {
+test("inline code keeps its spaces; in a high contrast theme it has the theme's preformatted colours", () => {
   assert.equal(value(`${NOT_CX} .md :not(pre) > code`, 'white-space'), 'pre-wrap');
   const sel = `${HC} .md :not(pre, a) > code`;
   assert.equal(value(sel, 'color'), 'var(--vscode-textPreformat-foreground, var(--cc-primary, currentColor))');
-  /* #7f7f7f26 is the panel's grey of 15% where the theme gives no preformatted background. */
+  /* #7f7f7f26 is the 15% grey the panel uses when the theme has no preformatted background. */
   assert.equal(value(sel, 'background'), 'var(--vscode-textPreformat-background, #7f7f7f26)');
 });
 
@@ -114,7 +115,7 @@ test("a Claude Code reply's first paragraph is 20px narrower than the reply", ()
   assert.equal(value('body[data-agent="Claude Code"] .msg.reply.tl > .md > p:first-child', 'max-width'), 'calc(100% - 20px)');
 });
 
-test('Copy and Bookmark take the hover fill, a dashed frame in high contrast, and narrow to 20px under 381px', () => {
+test('Copy and Bookmark take the hover fill, get a dashed frame in high contrast, and narrow to 20px on a page under 381px wide', () => {
   const act = `${NOT_CX} .msg.reply > .reply-acts > .reply-act`;
   assert.equal(value(`${act}:hover`, 'background'), 'var(--at-fill-hover)');
   const hc = `${HC} .msg.reply > .reply-acts > .reply-act:hover:not(:focus-visible)`;
@@ -125,7 +126,7 @@ test('Copy and Bookmark take the hover fill, a dashed frame in high contrast, an
   assert.equal(value(row, 'margin-left', q), '-3px');
   const btn = `${NOT_CX} .msg.reply > .reply-acts > .reply-act, ${NOT_CX} .msg.reply.tl.tl > .reply-acts > .reply-act`;
   assert.equal(value(btn, 'width', q), '20px');
-  /* Wider, the 24px buttons stay. */
+  /* On a wider page the buttons stay 24px. */
   assert.equal(value(btn, 'width'), null);
 });
 

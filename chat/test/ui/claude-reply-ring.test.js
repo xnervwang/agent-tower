@@ -49,7 +49,7 @@ test('the pinned message casts no shadow and keeps the page background above and
   assert.deepStrictEqual(r, { 'box-shadow': '0 -5px 0 5px var(--page-bg)' });
 });
 
-test('under the pinned message the page\'s background 4px and then a fade over 14px, and in high contrast none', () => {
+test('under the pinned message: 4px of the page\'s background, then a 14px fade, and none in high contrast', () => {
   assert.deepStrictEqual(rule('body:not([data-agent="Codex"]) #pinned::after'), {
     height: '18px', background: 'linear-gradient(var(--page-bg) 4px, transparent)',
   });

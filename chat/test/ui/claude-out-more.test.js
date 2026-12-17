@@ -188,7 +188,7 @@ test('a Claude Code page counts the presses of a fold\'s count, and a Show more 
   const i = PAGE.indexOf('function showOutput(');
   const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
   assert.match(body, /entry\.outSteps = !!CF;\n\s*if \(fold && CF && entry\.outPresses && \(!fold\.tail \|\| fold\.diff\)\) \{ fold = fold\.hints \|\| fold\.diff \? null : CF\.unfold\(fold, entry\.outPresses\); if \(!fold\) entry\.outAll = true; \}/,
-    'a listing\'s fold, a git status\'s with its advice left out and a diff\'s head shown whole once pressed; any other fold over the middle is ClaudeOutTail\'s once pressed');
+    'a listing\'s fold, a git status\'s fold with its advice hidden and a diff\'s head fold are shown whole once pressed; ClaudeOutTail handles any other fold over the middle');
   assert.match(body, /const tailed = !!TF && !OL\.listsOnly\(command, true, ps \? CF\.linesOf\(result\) : undefined\);/, 'a PowerShell listing is not a fold over the middle');
   assert.match(PAGE, /const whole = 'whole' in more\.dataset;\n\s*delete more\.dataset\.whole;\n\s*if \(whole\) entry\.outPresses = 0;\n\s*if \(whole \|\| !\(window\.ClaudeOutTail && window\.ClaudeOutTail\.press\(entry\)\)\) \{\n\s*if \(entry\.outSteps && !whole && more\.textContent !== window\.ClaudeOutLines\.SHOW_MORE\) entry\.outPresses = \(entry\.outPresses \|\| 0\) \+ 1;\n\s*else entry\.outAll = true;/);
   assert.match(FIND, /if \(m\.from\.more\) \{ if \(has\(m\.from\.box, 'out-more'\)\) m\.from\.box\.dataset\.whole = ''; m\.from\.box\.click\(\); return true; \}/,

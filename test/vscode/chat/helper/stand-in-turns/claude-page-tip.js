@@ -3,11 +3,11 @@
 // All rights reserved.
 
 'use strict';
-/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-page-tip]`, for the window test of the
-   tips a Claude Code page draws (lib/claude-page-tip.js): the model answers with a block of code, runs a Monitor, and
-   asks to run TIP.command with Bash, offering a rule for it in the project's local settings, so that its card has the
-   fold button, a second answer naming a place the user can change and the arrow that opens the menu of places; once it
-   is answered the turn ends. The words and ids are made up. */
+/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-page-tip]`, used by the window test
+   of the tips a Claude Code page draws (lib/claude-page-tip.js). The model answers with a block of code, runs a
+   Monitor, and asks to run TIP.command with Bash, offering a rule for it in the project's local settings, so that its
+   card has the fold button, a second answer naming a place the user can change, and the arrow that opens the menu of
+   places. Once the request is answered the turn ends. The words and ids are made up. */
 const TIP = Object.freeze({
   code: 'print("tips")',
   monitor: Object.freeze({ command: 'sleep 1; echo tips-done', description: 'Watch the tips check', timeout_ms: 60000 }),

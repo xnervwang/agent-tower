@@ -4,12 +4,15 @@
 
 'use strict';
 /*
- * The request cards Claude Code's panel draws in words of their own, and what is left of a card once answered, as its
- * new look draws them: a Grep's, a Glob's, a Search's and a Skill's card (media/claude-search-card.js, chat.js), the
- * row under the box of a request's fields once its lines are over (claude-box-cap.js, claude-input-box.js IB.endOf and
- * .css), an answered request leaving no row on a Claude Code page (chat.js), an MCP server's form and link
- * with their answers side by side and no row once answered (claude-extras.js and .css), and a plan's second answer 4px
- * in at its right (claude-look.css).
+ * Tests for the request cards that Claude Code's panel words in its own way, and for what is left of a card once it is
+ * answered, in the panel's new look:
+ * - the cards for Grep, Glob, Search and Skill (media/claude-search-card.js, chat.js);
+ * - the row that marks the end of the box of a request's fields (claude-box-cap.js, claude-input-box.js IB.endOf and
+ *   .css);
+ * - an answered request, which leaves no row on a Claude Code page (chat.js);
+ * - an MCP server's form and link cards, whose answers sit side by side and which leave no row once answered
+ *   (claude-extras.js and .css);
+ * - a plan's second answer, 4px in from its right end (claude-look.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -33,13 +36,13 @@ const LOOK = read('claude-look.css');
 
 const ask = (tool, input, o, kind = 'other') => SC.ask({ kind, tool, input }, o);
 
-test('a grep and a search are headed by the folder they search, their box lists what they search with', () => {
+test('the cards of a grep and a search are headed by the folder they search, and their box lists what they search with', () => {
   assert.deepEqual(ask('Grep', { pattern: '^root', path: '/etc', glob: 'passwd', type: 'txt', output_mode: 'content' }, {}, 'read-outside'),
     { label: 'Allow grep in', place: '/etc', inputs: { Pattern: '^root', Glob: 'passwd', Type: 'txt' }, note: '', about: '' });
   assert.deepEqual(ask('Grep', { pattern: 'x' }), { label: 'Allow this grep command', place: '', inputs: { Pattern: 'x', Glob: undefined, Type: undefined }, note: '', about: '' });
   assert.equal(ask('Search', { pattern: 'x', path: '/w/src' }).label, 'Allow searching in');
   assert.equal(ask('Search', { pattern: 'x' }).label, 'Allow this search');
-  /* A character that does not show is written by its code. */
+  /* An invisible character is shown as its code point. */
   assert.equal(ask('Grep', { pattern: 'x', path: '/w/a\u2066b' }).place, '/w/a<U+2066>b');
 });
 
@@ -52,7 +55,8 @@ test("a glob is headed by its absolute pattern's folder, else its path; its box 
   assert.equal(glob({ pattern: '/*.txt' }).place, '/');
   assert.deepEqual([glob({ pattern: 'src/**/*.js', path: '/w/app' }).label, glob({ pattern: 'src/**/*.js', path: '/w/app' }).place], ['Allow glob search in', '/w/app']);
   assert.deepEqual(glob({ pattern: 'src/*.js' }), { label: 'Allow this glob command', place: '', inputs: { Pattern: 'src/*.js', Path: undefined }, note: '', about: '' });
-  /* A Windows pattern on another system, or one beside a path of its own: no folder in the title, the path in the box. */
+  /* A Windows pattern on another system, or a pattern given with its own path, puts no folder in the title; the path
+     goes in the box. */
   assert.deepEqual(glob({ pattern: 'C:\\x\\*.txt', path: '/w' }), { label: 'Allow this glob command', place: '', inputs: { Pattern: 'C:\\x\\*.txt', Path: '/w' }, note: '', about: '' });
   assert.equal(glob({ pattern: 'C:\\x\\*.txt' }, true).place, 'C:\\x');
   assert.equal(glob({ pattern: '\\\\srv\\share\\a\\*.txt' }, true).place, '\\\\srv\\share\\a');
@@ -60,7 +64,7 @@ test("a glob is headed by its absolute pattern's folder, else its path; its box 
   assert.equal(SC.globFolder({ pattern: 'a/*.txt' }, false), undefined);
 });
 
-test("a skill is headed by its name, says what it may use and the skill's own description, and boxes its arguments", () => {
+test("a skill's card is headed by its name, says what the skill may use, gives its own description and puts its arguments in a box", () => {
   const commands = [{ name: 'tidy', description: 'Tidies the notes folder by sorting its files. (project)' }];
   assert.deepEqual(ask('Skill', { skill: '/tidy', args: 'notes first' }, { commands }),
     { label: 'Use skill', place: '/tidy', inputs: { Arguments: 'notes first' }, note: SC.SKILL_NOTE, about: commands[0].description });
@@ -97,13 +101,14 @@ test('the engine gives a search outside the folder its input, and the page draws
   assert.match(SEARCH_CSS, /> \.cc-skill-about \{\s*min-height: 1\.5em;\s*margin-bottom: 4px;/);
 });
 
-test("the box of a request's fields: its last value, when on rows of its own, is the end its row shows", () => {
+test("the end row of a request's fields box shows the last value when that value has rows of its own", () => {
   assert.equal(IB.endOf({ title: 'Q3', text: 'a\nb\nc' }), 'a\nb\nc');
   assert.equal(IB.endOf({ title: 'Q3' }), undefined, 'a field of one row');
   assert.equal(IB.endOf({ items: Array.from({ length: 40 }, (_, i) => `item number ${i}`) }), undefined, "a value that is not a string");
   assert.equal(IB.endOf({ text: 'a\nb', command: 'ls' }), 'a\nb', 'command first, then the others');
   assert.equal(IB.endOf({}), undefined);
-  /* The box is held as a change's box is, its lines its rows and the lines of its fields of rows of their own. */
+  /* The fields' box is capped the way a change's box is: each field's row counts as a line, and so does each line of a
+     field that has rows of its own. */
   assert.match(BOX_CAP, /const INPUT_LINES = ':scope > \.cc-inputs-list > \.cc-input-row, :scope > \.cc-inputs-list > \.cc-input-rows \.cc-input-line';/);
   assert.match(BOX_CAP, /const END_WORDS = 'End of text';/);
   assert.match(BOX_CAP, /const fields = list \? null : card\.querySelector\(':scope > \.perm-detail\.cc-inputs:not\(\[hidden\]\)'\);/);
@@ -135,7 +140,7 @@ test("an MCP server's form and link: their answers side by side, and the card go
   for (const d of ['border-color: var(--cc-main-button-border);', 'background: var(--at-main-button-fill);', 'color: var(--at-main-button-text);']) assert.ok(first.includes(d), d);
   assert.ok(rule('body.vscode-light:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child)').includes('background: var(--at-raised);'),
     "in a light theme the others on the card's raised ground");
-  /* The class is the card's own: ".cl-mcp" names another part of the page. */
+  /* The card has a class of its own because ".cl-mcp" is the group of MCP servers in the list of what loaded. */
   assert.doesNotMatch(EXTRAS, /classList\.add\('cl-mcp'\)/);
 });
 
@@ -143,7 +148,7 @@ test("a plan's second answer keeps 4px at its right end, as a request's second a
   assert.match(LOOK, /body\[data-agent="Claude Code"\]:not\(\[data-agent="Codex"\]\) \.permission:not\(\.settled\) \.perm-actions > button\[data-decision="acceptManual"\] \{\s*padding-right: 4px;/);
 });
 
-test('the new files hold no character that turns text around', () => {
+test('claude-search-card.js and .css hold no invisible or direction-changing characters', () => {
   for (const f of ['claude-search-card.js', 'claude-search-card.css']) {
     assert.doesNotMatch(read(f), /[\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069\u2028\u2029\uFEFF]/, f);
   }
