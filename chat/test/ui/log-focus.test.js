@@ -79,7 +79,7 @@ test("OpenCode's card lights the answer the focus is on and keeps it lit when th
   fire(entry.actions, 'focusin', { target: entry.decide[2] });
   assert.deepEqual(lit(entry), ['deny'], 'Deny, with the focus on it');
   fire(entry.actions, 'focusin', { target: entry.decide[1] });
-  assert.deepEqual(lit(entry), ['allowSession'], 'Allow in this project, with the focus on it');
+  assert.deepEqual(lit(entry), ['allowSession'], 'the second answer, with the focus on it');
   fire(entry.actions, 'focusin', { target: el() });
   assert.deepEqual(lit(entry), ['allowSession'], 'and it stays lit when the focus goes on');
   entry.choiceKey = '[{"id":"keep"}]';

@@ -2609,7 +2609,7 @@
     }
   }
   paintWelcome();
-  /* Claude Code's panel's second answer when the request names nothing it grants. */
+  /* Claude Code's panel's second answer when the request names nothing it grants; an OpenCode request's always. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
   /* Tool and permission rows show paths under the conversation's folder relative to it; the hover shows them in full.
@@ -6828,8 +6828,9 @@
           b.dataset.key = KEYS[decision];
           return b;
         };
-        /* Claude Code's panel's words for the three: Yes, Yes and don't ask again (or what it grants), No. */
-        const ccWords = AGENT === 'Claude Code';
+        /* Claude Code's panel's words for the three: Yes, Yes and don't ask again (or what it grants), No; on an
+           OpenCode page too, for OpenCode's once, always and reject. */
+        const ccWords = AGENT === 'Claude Code' || AGENT === 'OpenCode';
         entry.decide = [
           button('allowOnce', ccWords ? 'Yes' : 'Allow once', 'primary'),
           button('allowSession', ccWords ? CLAUDE_ALWAYS : 'Allow in this project', ''),
@@ -8461,7 +8462,7 @@
             entry.place = P.firstPlace(entry.places, keptPlace(), req.allowSession && req.allowSession.destination);
           }
           const grant = decided ? null : P.allowLabel(req, AGENT, entry.places.length ? entry.place : '');
-          const words = grant ? grant.text : AGENT === 'Claude Code' ? CLAUDE_ALWAYS : 'Allow in this project';
+          const words = grant ? grant.text : AGENT === 'Claude Code' || AGENT === 'OpenCode' ? CLAUDE_ALWAYS : 'Allow in this project';
           /* All edits and deletes for this session alone is plain words on the panel, with no place to choose. */
           if (NEW_LOOK && grant && grant.parts && !(RC && RC.plainGrant(req))) putGrant(entry, grant);
           else { entry.decide[1].partsKey = ''; entry.decide[1].removeAttribute('data-names-rules'); put(entry.decide[1], words); }

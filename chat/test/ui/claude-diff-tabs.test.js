@@ -298,7 +298,7 @@ test('package.json: Accept and Reject Proposed Changes on a Claude Code request\
     assert.deepEqual(whenOf(pkg.contributes.menus.commandPalette, id), [`${scheme} && resourcePath in ${PROPOSED_DIFFS_KEY} && isWorkspaceTrusted`]);
   }
   for (const id of ['agentTower.chat.diffAllowOnce', 'agentTower.chat.diffDeny']) {
-    assert.deepEqual(whenOf(title, id), [`${scheme} && resourcePath in ${OPEN_DIFFS_KEY} && resourcePath not in ${PROPOSED_DIFFS_KEY}`]);
+    assert.deepEqual(whenOf(title, id), [`${scheme} && resourcePath in ${OPEN_DIFFS_KEY} && resourcePath not in ${PROPOSED_DIFFS_KEY} && resourcePath not in agentTower.chat.openCodeDiffs`]);
   }
   assert.deepEqual(title.filter((m) => /^agentTower\.chat\.(accept|reject)ProposedDiff$/.test(m.command)).map((m) => m.group), ['navigation@1', 'navigation@2']);
   /* The two answer the request as Yes and No do. */

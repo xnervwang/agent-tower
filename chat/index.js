@@ -3258,6 +3258,10 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowOnce`, (arg) => answerDiff(arg, 'allowOnce')),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowInProject`, (arg) => answerDiff(arg, 'allowSession')),
     vscode.commands.registerCommand(`${brand.prefix}.diffDeny`, (arg) => answerDiff(arg, 'deny')),
+    /* An OpenCode request's diff has its card's words in its title bar: Yes, Yes, and Don't Ask Again and No. */
+    vscode.commands.registerCommand(`${brand.prefix}.diffYes`, (arg) => answerDiff(arg, 'allowOnce')),
+    vscode.commands.registerCommand(`${brand.prefix}.diffYesAlways`, (arg) => answerDiff(arg, 'allowSession')),
+    vscode.commands.registerCommand(`${brand.prefix}.diffNo`, (arg) => answerDiff(arg, 'deny')),
     /* A Claude Code request's diff has Claude Code's own two answers in its title bar instead. */
     vscode.commands.registerCommand(`${brand.prefix}.acceptProposedDiff`, (arg) => answerDiff(arg, 'allowOnce')),
     vscode.commands.registerCommand(`${brand.prefix}.rejectProposedDiff`, (arg) => answerDiff(arg, 'deny')),

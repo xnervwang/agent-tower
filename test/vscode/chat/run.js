@@ -65,8 +65,8 @@
  * on the tab's title (lib/claude-find.js), and so does it in an OpenCode conversation's tab, the words typed lit
  * (lib/opencode-find.js). Agent Tower's setModel() moves a conversation to another model and effort: its picker
  * shows them, a notice names the supervisor, and its model file records the change (lib/supervisor-model.js). Last, the
- * Command Palette's commands no other step runs (lib/palette.js), Deny and Allow in This Project in a diff's title
- * bar (lib/diff-answers.js), a conversation in the chat page in the side bar (lib/sidebar.js), and Agent Tower's Next
+ * Command Palette's commands no other step runs (lib/palette.js), No and Yes, and Don't Ask Again in a diff's
+ * title bar (lib/diff-answers.js), a conversation in the chat page in the side bar (lib/sidebar.js), and Agent Tower's Next
  * and Previous Conversation stepping past the sidebar's conversation (lib/next-conversation.js). A Claude Code
  * conversation on a stand-in claude program (helper/claude-stand-in.js) draws a row for each of its turn's Bash, Read
  * and Agent calls (lib/claude-bash.js). Agent Tower: Open Walkthrough opens the walkthrough on its step that introduces
@@ -924,7 +924,7 @@ async function main() {
         firstSentAt = Date.now();
         await chat.press('#input', 'Enter');
         let asked = await until(() => chat.$('button[data-decision="allowOnce"]'), 30000);
-        check(!!asked, 'the reply streams in and stops at a permission request with Allow once');
+        check(!!asked, 'the reply streams in and stops at a permission request with Yes');
         const waiting = await until(() => ext('return api.test.conversations().find((c) => c.activity === "waiting");'), 10000);
         check(!!waiting, 'the conversation is waiting for the user while the request is open', waiting);
         const box = await chat.evaluate(() => {
@@ -1014,7 +1014,7 @@ async function main() {
           && /^ctx 14% · cost \$0\.01 · \S/.test(callLine.figures || '') && callLine.aboveHead && callLine.turnFigures === 0,
           "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), as Claude Code Plus writes them over each tool call, not counted as a turn's figures", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
-          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with a grey dot of its own, its words starting where the calls\' names do, its time, delay and the model in small grey type before them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the four dots joined by a thin line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with a small grey "Esc" at its right end, a fourth row of 4 and a box whose grey placeholder reads "Tell OpenCode what to do instead", and under them a small grey "View diff" with no fill.',
+          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with a grey dot of its own, its words starting where the calls\' names do, its time, delay and the model in small grey type before them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the four dots joined by a thin line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Yes (filled), 2 Yes, and don\'t ask again, 3 No with a small grey "Esc" at its right end, a fourth row of 4 and a box whose grey placeholder reads "Tell OpenCode what to do instead", and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
         // 3a. Folding a permission request with its arrow, across a reload of the page.
         if (asked) {
@@ -1061,23 +1061,23 @@ async function main() {
           await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
           await chat.click('#log .permission:not(.settled) button.diff');
           await focusDiff();
-          const allow = await page.waitForSelector('.editor-actions [aria-label="Allow Once"]', { timeout: 15000 }).catch(() => null);
+          const allow = await page.waitForSelector('.editor-actions [aria-label="Yes"]', { timeout: 15000 }).catch(() => null);
           if (allow) {
             await shot('03b-diff-title-bar', { features: ['diff title bar answers'],
-              expect: 'A diff editor "sum.js (proposed change)" is open in a group to the right of the conversation, the old line and the new one; its title bar, at the right end of its tab row, has a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny) before the usual editor actions.' });
+              expect: 'A diff editor "sum.js (proposed change)" is open in a group to the right of the conversation, the old line and the new one; its title bar, at the right end of its tab row, has a check, a double check and a cross icon (Yes, Yes, and Don\'t Ask Again, No) before the usual editor actions.' });
             /* VS Code redraws the title bar as context keys change, so the button is looked up at the moment it is clicked. */
-            await viaUi('agentTower.chat.diffAllowOnce', () => page.locator('.editor-actions [aria-label=\"Allow Once\"]').first().click());
+            await viaUi('agentTower.chat.diffYes', () => page.locator('.editor-actions [aria-label=\"Yes\"]').first().click());
             /* The chat page was hidden behind the diff, so VS Code drew it again when the diff closed. */
             await until(() => call('return !vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => /proposed change/.test(t.label));'), 10000);
             chat = await frameWith(page, '#input', 30000);
             fromTitle = await until(() => chat.evaluate(() => /Allowed once/.test((document.querySelector('#log .permission .perm-result') || {}).textContent || '')), 15000);
           }
           const diffTab = await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => /proposed change/.test(t.label));');
-          check(!!allow && !!fromTitle && !diffTab, "Allow Once in the diff's title bar answers the request, and the diff closes", { allow: !!allow, fromTitle, diffTab });
+          check(!!allow && !!fromTitle && !diffTab, "Yes in the diff's title bar answers the request, and the diff closes", { allow: !!allow, fromTitle, diffTab });
           if (!fromTitle) await asked.click().catch(() => {});
         }
         const done = await until(() => chat.evaluate(() => document.body.dataset.status === 'idle' && /subtracted instead of adding/.test(document.getElementById('log').textContent)), 30000);
-        check(done, 'after Allow once the turn finishes with its last reply');
+        check(done, 'after Yes the turn finishes with its last reply');
         const stopIcon = await until(async () => { const t = await tabOf(sessionId); const i = t ? await iconOf(t.label) : ''; return /tab-stopped-dark-/.test(i) ? i : null; }, 10000);
         check(!!stopIcon, "once the turn is over, the chat tab's icon is the plain logo", stopIcon);
         /* The rows of the first reply, from the row after your message to the last row before anything else. */
@@ -1297,7 +1297,7 @@ async function main() {
           { quiet, subShown, menuRows, subHidden });
         await chat.evaluate(() => { const t = document.querySelector('#log [data-id="zz1"]'), l = document.getElementById('log'); if (t) l.scrollTop += t.getBoundingClientRect().top - l.getBoundingClientRect().top - 8; });
         await shot('04t-subagents-hidden', { features: ['subagent filter'],
-          expect: 'In the row of buttons under the message box a lit pill "Main". In the log, a task row "Look around the repository" with no Subagent box under it, then, right above the message box, the open permission box for "rm -rf build" tagged "#from subagent Look around" with its numbered Allow once, Allow in this project and Deny rows; no bash row and no "Second helper" box. The conversation\'s own edit_file row stays.',
+          expect: 'In the row of buttons under the message box a lit pill "Main". In the log, a task row "Look around the repository" with no Subagent box under it, then, right above the message box, the open permission box for "rm -rf build" tagged "#from subagent Look around" with its numbered Yes, Yes, and don\'t ask again and No rows; no bash row and no "Second helper" box. The conversation\'s own edit_file row stays.',
           part: '#workbench\\.parts\\.editor' });
         /* One subagent's entry: only that subagent's card, and the other one's request that still waits. */
         await pickSubView(chat, 'ses_childfake11111111111111');
@@ -1357,7 +1357,7 @@ async function main() {
       // answer.
       const figures = () => chat.evaluate(() => document.querySelectorAll('#log .figures').length);
       const status = () => chat.evaluate(() => document.body.dataset.status);
-      /* Sends `text` and waits for its turn to end, answering Allow once to every permission request on the way. */
+      /* Sends `text` and waits for its turn to end, answering Yes to every permission request on the way. */
       const turn = async (text, name, tick, byKey) => {
         const before = await figures();
         await chat.fill('#input', text);
@@ -1385,7 +1385,7 @@ async function main() {
         const waiting = [...document.querySelectorAll('#log .permission:not(.settled) button[data-decision]')].some((b) => !b.disabled && b.getClientRects().length > 0);
         return at === 'input' || waiting ? { at, waiting } : null;
       }), 3000, 100)) || { at: await chat.evaluate(() => (document.activeElement ? document.activeElement.id || document.activeElement.tagName : '')).catch(() => '?'), waiting: false };
-      /* Waits until the turn that started after the page had `before` figures lines has ended, answering Allow once on
+      /* Waits until the turn that started after the page had `before` figures lines has ended, answering Yes on
          the way; `tick` runs on each check. */
       const waitIcons = [];
       const waitTurn = async (before, name, tick, byKey) => {
@@ -1403,7 +1403,7 @@ async function main() {
               const icon = await until(async () => { const t = await tabOf(sessionId); const i = t ? await iconOf(t.label) : 'no such tab'; return i === 'no such tab' ? null : i; }, 3000, 200);
               waitIcons.push(icon || 'no such tab');
               await shot(`${name}-permission`, { features: ['tool call', 'permission request'],
-                expect: 'The user message, a tool row, and the permission box right above the message box (the plan bar may sit between them): "Allow <tool>?", the call it asks about on a line of its own (a command in a monospaced font; an edit\'s summary, such as "Edit notes.txt", in the page\'s font), then the numbered rows 1 Allow once (highlighted), 2 Allow in this project and 3 Deny. An edit also has a View diff link under them.',
+                expect: 'The user message, a tool row, and the permission box right above the message box (the plan bar may sit between them): "Allow <tool>?", the call it asks about on a line of its own (a command in a monospaced font; an edit\'s summary, such as "Edit notes.txt", in the page\'s font), then the numbered rows 1 Yes (highlighted), 2 Yes, and don\'t ask again and 3 No. An edit also has a View diff link under them.',
                 part: '#workbench\\.parts\\.editor' });
             }
             const byOne = byKey && !approved && !keyAnswer;
@@ -1447,7 +1447,7 @@ async function main() {
           console.log('  note  the first request asked for no approval (the model used a tool that needs none); asking for bash');
           approved = await turn('Now run `ls -la` with the bash tool and tell me what it shows.', '03b', null, true);
         }
-        check(approved > 0, 'a permission request was shown and approved with Allow once');
+        check(approved > 0, 'a permission request was shown and approved with Yes');
         check(!!keyAnswer && keyAnswer.folded && /Allowed once/.test(keyAnswer.answered || ''), 'the 1 key still answers a request folded to its title row', keyAnswer);
         check(focusAfter.length > 0 && focusAfter.every((f) => f.at === 'input' || f.waiting),
           'as in Claude Code, the message box has the focus again once the last waiting request is answered on the page, by a click or the 1 key', focusAfter);
@@ -2696,12 +2696,12 @@ async function main() {
               titled = 'opened';
               await card.click();
               await focusDiff();
-              const allow = await page.waitForSelector('.editor-actions [aria-label="Allow Once"]', { timeout: 15000 }).catch(() => null);
+              const allow = await page.waitForSelector('.editor-actions [aria-label="Yes"]', { timeout: 15000 }).catch(() => null);
               if (!allow) return;
               await shot('16-diff-title-bar', { features: ['diff title bar answers'],
-                expect: 'A diff editor "… (proposed change)" for rewind-me.txt or notes.txt is open in a group to the right of the conversation; at the right end of its tab row, before the usual editor actions, a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny).' });
+                expect: 'A diff editor "… (proposed change)" for rewind-me.txt or notes.txt is open in a group to the right of the conversation; at the right end of its tab row, before the usual editor actions, a check, a double check and a cross icon (Yes, Yes, and Don\'t Ask Again, No).' });
               /* VS Code redraws the title bar as context keys change, so the button is looked up at the moment it is clicked. */
-              await viaUi('agentTower.chat.diffAllowOnce', () => page.locator('.editor-actions [aria-label=\"Allow Once\"]').first().click());
+              await viaUi('agentTower.chat.diffYes', () => page.locator('.editor-actions [aria-label=\"Yes\"]').first().click());
               viaTitle = await until(() => call('return !vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => /proposed change/.test(t.label));'), 10000);
               /* The chat page was hidden behind the diff, so VS Code drew it again when the diff closed. */
               chat = await frameWith(page, '#input', 30000);
@@ -2709,7 +2709,7 @@ async function main() {
             });
             const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (_) { return null; } };
             const settledWords = await chat.evaluate(() => [...document.querySelectorAll('#log .permission .perm-result')].map((e) => e.textContent).filter(Boolean));
-            check(titled === 'answered' && viaTitle && settledWords.includes('Allowed once'), "Allow Once in a diff's title bar answers the request it shows, and the diff closes", { titled, viaTitle, settledWords });
+            check(titled === 'answered' && viaTitle && settledWords.includes('Allowed once'), "Yes in a diff's title bar answers the request it shows, and the diff closes", { titled, viaTitle, settledWords });
             check(!!busyMenu && (busyMenu.shown ? JSON.stringify(busyMenu.acts) === '["fork"]' && busyMenu.closed : !busyMenu.acts.length),
               'while the turn waits an earlier message offers no rewind of the conversation: its Fork or rewind menu has Fork session from here alone, or there is no menu', busyMenu);
             const endGap = () => chat.evaluate(() => { const l = document.getElementById('log'); return l.scrollHeight - l.scrollTop - l.clientHeight; }).catch(() => null);

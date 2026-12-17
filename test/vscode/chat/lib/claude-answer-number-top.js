@@ -269,7 +269,7 @@ async function run(t) {
     check(seen['Claude Code'].has(1) && seen['Claude Code'].has(2) && seen['Claude Code'].has(3),
       'answers of one line, of two lines and of three or more lines were all measured on the Claude Code page', [...seen['Claude Code']].sort());
 
-    /* The OpenCode page's card is the same card, its answers Allow once, Allow in this project and Deny. */
+    /* The OpenCode page's card is the same card, its answers Yes, Yes, and don't ask again and No. */
     const known = ((await k.tabs()) || []).map((x) => x.id);
     await call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");');
     ocId = await until(async () => { const x = ((await k.tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
@@ -279,7 +279,7 @@ async function run(t) {
     await oc.press('#input', 'Enter');
     const asked = await until(async () => { const x = await oc.evaluate(readAnswers); return x && x.answers.length >= 3 ? x : null; }, 30000, 300);
     if (!check(!!asked, 'the OpenCode turn stops at its request to edit a file, with its three answers', asked || await oc.evaluate(() => document.body.innerText.slice(-400)))) return;
-    /* "Allow in this project" fits on one line of a card as narrow as an editor group goes at 13px; chat.fontSize at
+    /* "Yes, and don't ask again" fits on one line of a card as narrow as an editor group goes at 13px; chat.fontSize at
        OPENCODE_FONT wraps it, the page taking the size at once (src/ui/chat-fonts.js). */
     fontWas = await call('return vscode.workspace.getConfiguration().inspect("chat.fontSize").globalValue;');
     fontSet = true;
@@ -295,7 +295,7 @@ async function run(t) {
         await measure(oc, at);
         if (w === 188) {
           await shot('claude-answer-number-top-03-opencode-188-dark', { features: ['claude-answer-number-top'], part: EDITOR,
-            expect: 'An OpenCode chat tab in Dark Modern, its text larger than usual, its request card about 188 pixels wide asking to edit sum.js. Under it the answers 1 Allow once (highlighted), 2 Allow in this project and 3 Deny; "Allow in this project" wraps onto two lines and its number 2 sits beside its first line, level with "Allow in", not between the two lines.' });
+            expect: 'An OpenCode chat tab in Dark Modern, its text larger than usual, its request card about 188 pixels wide asking to edit sum.js. Under it the answers 1 Yes (highlighted), 2 Yes, and don\'t ask again and 3 No; "Yes, and don\'t ask again" wraps onto two lines and its number 2 sits beside its first line, level with its first words, not between the two lines.' });
         }
       }
     }
