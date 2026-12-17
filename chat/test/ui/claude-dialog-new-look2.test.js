@@ -102,11 +102,11 @@ test('the back button reaches 10px past the title bar\'s edge and 2px over and u
 });
 
 test('Add server in the title bar: its plus 16px and 2px from its words, 3px 6px 3px 3px round them, 2px before the close', () => {
-  const b = rule(`${SCOPE}.cl-mcp-box .cl-dialog-head-slot > .cl-hook-add`);
+  const b = rule(`${SCOPE}:is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add`);
   assert.deepEqual([b.display, b.gap, b.padding, b['border-radius'], b['line-height'], b.color],
     ['inline-flex', '2px', '3px 6px 3px 3px', '6px', '1.4', 'var(--cc-primary)']);
-  assert.equal(rule(`${SCOPE}.cl-mcp-box .cl-dialog-head-slot`)['margin-right'], '2px');
-  const plus = rule(`${SCOPE}.cl-mcp-box .cl-dialog-head-slot > .cl-hook-add > .codicon`);
+  assert.equal(rule(`${SCOPE}:is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot`)['margin-right'], '2px');
+  const plus = rule(`${SCOPE}:is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot > .cl-hook-add > .codicon`);
   assert.deepEqual([plus.width, plus.height, plus.mask], ['16px', '16px', 'var(--cl-sign-add) center / contain no-repeat']);
   assert.match(rule(`${SCOPE}.cl-dialog-box`)['--cl-sign-add'], /M8 2\.625L8 13\.375M2\.625 8L13\.375 8/);
 });

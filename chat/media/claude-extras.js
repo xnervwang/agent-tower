@@ -3313,7 +3313,7 @@
             sec.append(src);
             continue;
           }
-          const item = el('div', `cl-rule-item${line.notInEffect || line.offIn ? ' off' : ''}`);
+          const item = el('div', `cl-rule-item rule${line.notInEffect || line.offIn ? ' off' : ''}`);
           item.append(ruleWords(line, line.offIn ? [el('span', 'cl-rule-desc', `Off in ${line.offIn} mode`)] : []));
           if (line.notInEffect) item.append(el('span', 'cl-rule-source', 'Not in effect'));
           if (line.removable) {
