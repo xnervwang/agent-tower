@@ -1072,9 +1072,9 @@ class ChatPanel {
        header (codex-chrome.js). A Codex conversation's header takes Codex's own buttons beside the others
        (codex-chrome.js). */
     const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
-    /* A Claude Code conversation's header is the panel's new look's (claude-page-head.js); an OpenCode one's has the
-       same buttons, its title a heading. */
-    const pageHead = engine === 'claude' ? claudePageHead.html() : engine === 'opencode' ? claudePageHead.heading()
+    /* A Claude Code or OpenCode conversation's header is the panel's new look's (claude-page-head.js), its title a
+       button that renames the conversation. */
+    const pageHead = engine === 'claude' || engine === 'opencode' ? claudePageHead.html()
       : `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to

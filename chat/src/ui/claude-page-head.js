@@ -4,14 +4,13 @@
 
 'use strict';
 /*
- * The header over a Claude Code conversation in a tab, as the Claude Code panel's new look draws its own: the
- * conversation's title as a button that renames it (media/claude-page-head.js), "Untitled" before it has one, with a
- * pencil after it under the pointer and with the keyboard's focus; then Bookmarks, Session history and New session.
+ * The header over a Claude Code or OpenCode conversation in a tab, as the Claude Code panel's new look draws its own:
+ * the conversation's title as a button that renames it (media/claude-page-head.js), "Untitled" before it has one, with
+ * a pencil after it under the pointer and with the keyboard's focus; then Bookmarks, Session history and New session.
  * The marks are drawn here in lines on a 16px square, as the panel's new look draws its own
  * (media/claude-page-head.css sizes and strokes them). The buttons keep the ids the page wires (media/chat.js).
  *
- * html(): the header's markup. heading(): the same header with the conversation's title as a heading, which the page
- * paints (media/chat.js), in place of the title button: an OpenCode conversation's, whose buttons are the panel's too.
+ * html(): the header's markup.
  */
 
 /* Each svg carries its own size and each path its fill, as every svg the page draws before its style sheets apply. */
@@ -36,8 +35,4 @@ function html() {
   return `<header id="pageHead" class="cc-head">${title}<div class="page-acts">${acts()}</div></header>\n`;
 }
 
-function heading() {
-  return `<header id="pageHead" class="cc-head"><h1 class="page-title"></h1><div class="page-acts">${acts()}</div></header>\n`;
-}
-
-module.exports = { html, heading, MARKS };
+module.exports = { html, MARKS };

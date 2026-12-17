@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The title in the header of a Claude Code conversation in a tab (src/ui/claude-page-head.js), as the Claude Code
- * panel's new look has it: a button with the conversation's title, "Untitled" before it has one (drawn only under the
- * pointer and with the keyboard's focus, claude-page-head.css). A click puts a box with the title in its place, the
- * whole title selected and the box as wide as the button was: Enter or leaving the box renames the conversation with
- * what it holds, unless that is empty or the title it had; Escape leaves it as it was.
+ * The title in the header of a Claude Code or OpenCode conversation in a tab (src/ui/claude-page-head.js), as the
+ * Claude Code panel's new look has it: a button with the conversation's title, "Untitled" before it has one (drawn only
+ * under the pointer and with the keyboard's focus, claude-page-head.css). A click puts a box with the title in its
+ * place, the whole title selected and the box as wide as the button was: Enter or leaving the box renames the
+ * conversation with what it holds, unless that is empty or the title it had; Escape leaves it as it was.
  *
  * window.ClaudePageHead.create({ head, rename }): null unless `head` is that header. rename(title) asks for the rename
  * (chat.js sends it to the host as the page's /rename with the title). Returns { paint(title), editing() }: paint shows

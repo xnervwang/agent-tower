@@ -9183,7 +9183,8 @@
   }
   /* The conversation's title in the header, cut short with an ellipsis where it does not fit, whole in its hover; none
      before the conversation has one. */
-  /* A Claude Code conversation's title is a button that renames it (claude-page-head.js), through the page's /rename. */
+  /* A Claude Code or OpenCode conversation's title is a button that renames it (claude-page-head.js), through the
+     page's /rename, which the host runs with the agent's own rename. */
   const PH = pageHead && window.ClaudePageHead ? window.ClaudePageHead.create({ head: pageHead, rename: (title) => api.postMessage({ type: 'pageCommand', name: 'rename', text: title }) }) : null;
   function paintPageHead() {
     if (PH) { PH.paint((head && head.title) || ''); return; }

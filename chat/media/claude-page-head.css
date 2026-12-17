@@ -2,15 +2,15 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The header of a Claude Code conversation in a tab (src/ui/claude-page-head.js), as the Claude Code panel's new look
-   draws its own. 35px high over its hairline, 3px over and under its buttons (1px on a page at most 350px high, where it
-   is 31px high); the title's words start at the column's left edge (its button reaches 6px past them) and the last
-   button ends 7px past the column's right edge, the buttons 2px apart. Each button is a square of the words' size
-   times 1.1 and 6px, rounded to an even number, at least 28px, with corners of 6px; its mark is drawn in lines 1.25px
-   wide on a square of the words' size and 3px, rounded down to an even number, from 16 to 20px. Under the pointer, with
-   the keyboard's focus and while what it opens is open, a button takes a ghost button's fill and the strong ink; the
-   keyboard's ring is drawn 2px inside it. In a high contrast theme a dashed ring goes round a button under the pointer,
-   and an open one's fill has the hairline inside its edge.
+/* The header of a Claude Code or OpenCode conversation in a tab (src/ui/claude-page-head.js), as the Claude Code
+   panel's new look draws its own. 35px high over its hairline, 3px over and under its buttons (1px on a page at most
+   350px high, where it is 31px high); the title's words start at the column's left edge (its button reaches 6px past
+   them) and the last button ends 7px past the column's right edge, the buttons 2px apart. Each button is a square of
+   the words' size times 1.1 and 6px, rounded to an even number, at least 28px, with corners of 6px; its mark is drawn
+   in lines 1.25px wide on a square of the words' size and 3px, rounded down to an even number, from 16 to 20px. Under
+   the pointer, with the keyboard's focus and while what it opens is open, a button takes a ghost button's fill and the
+   strong ink; the keyboard's ring is drawn 2px inside it. In a high contrast theme a dashed ring goes round a button
+   under the pointer, and an open one's fill has the hairline inside its edge.
 
    The title is a button that renames the conversation (claude-page-head.js): its words in the strong ink and bold once
    the conversation has a title; "Untitled" before that, drawn only under the pointer and with the keyboard's focus.
@@ -133,12 +133,6 @@ body.vscode-high-contrast #pageHead.cc-head .title-group:has(> .title-text:enabl
   line-height: 1.225em;
   font-weight: 600;
   color: var(--cc-ink-strong);
-}
-
-/* An OpenCode conversation's title is a heading (src/ui/claude-page-head.js heading()), its words where the title
-   button's start, 6px in from the header's padding. */
-body:not([data-agent="Codex"]) #pageHead.cc-head > .page-title {
-  padding-left: 6px;
 }
 
 /* ---------- the buttons ---------- */
