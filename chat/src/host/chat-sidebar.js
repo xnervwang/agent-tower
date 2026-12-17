@@ -747,9 +747,10 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
       .map((p) => ({ path: p, name: path.basename(p) || p }));
     if (items.length && view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homePicked', items })).catch(() => {});
   }
-  /* The agent of new conversations changed: the home page is Codex's, or no longer. */
+  /* The agent, model or Claude Code starting mode of new conversations changed (standby.key()): the empty view is drawn
+     again, and the home page is Codex's, or no longer. */
   const confSub = vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function'
-    ? vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && ['engine', 'model'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) { restand(); tellHome(); } })
+    ? vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && ['engine', 'model', 'claude.initialPermissionMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) { restand(); tellHome(); } })
     : null;
   /* Shows the view, which builds it when it has not been: VS Code then calls resolveWebviewView. */
   function showView(preserveFocus = false) {

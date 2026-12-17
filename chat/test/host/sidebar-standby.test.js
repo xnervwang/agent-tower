@@ -167,6 +167,18 @@ test('New Conversation starting another agent, model or folder draws the empty v
   delete control.state.config['agentTower.chat.engine'];
 });
 
+test('the setting for the mode new Claude Code conversations start in changed: the empty view is drawn again for it', async () => {
+  const { opened, starts, build, choice } = make();
+  build();
+  await until(() => opened.length);
+  choice.key = 'claude plan';
+  control.setConfig('agentTower.chat.claude.initialPermissionMode', 'plan');
+  await until(() => opened.length === 2);
+  assert.deepStrictEqual([opened[0].panel.disposed, opened[1] && opened[1].uri.path, starts.length], [true, '/ses_n2', 2],
+    'the one made for the earlier setting gives way to one made for this one');
+  delete control.state.config['agentTower.chat.claude.initialPermissionMode'];
+});
+
 test('no conversation comes: the home page; and a sidebar without `standby` draws the home page at once', async () => {
   /* start() finds another agent once it has looked for the programs. */
   const { s, view, build, choice } = make();
@@ -213,12 +225,19 @@ test('through extension.js: New Conversation set to start Claude Code fills the 
     assert.strictEqual(await control.state.handlers['agentTower.chat.closeSidebarConversation'](), false, 'nothing for Close to take out');
     assert.ok(await until(() => api.test.snapshot(id)), 'the conversation is open in the view');
 
+    /* Another mode for new Claude Code conversations to start in: the one made before it is not shown again. */
+    control.setConfig('agentTower.chat.claude.initialPermissionMode', 'plan');
+    const again = await until(() => { const now = api.test.sidebar().standby; return now && now !== id ? now : null; });
+    assert.ok(again, 'with the setting for the mode new conversations start in changed, another new conversation in the empty sidebar');
+    assert.strictEqual(api.test.sidebar().current, again);
+
     /* Another agent for new conversations: the home page. */
     control.setConfig('agentTower.chat.engine', 'opencode');
     await until(() => view.webview.html.includes(sidebarMod.EMPTY));
     assert.deepStrictEqual([api.test.sidebar().current, api.test.sidebar().standby], ['', '']);
   } finally {
     delete control.state.config['agentTower.chat.engine'];
+    delete control.state.config['agentTower.chat.claude.initialPermissionMode'];
     await extension.deactivate();
   }
 });
