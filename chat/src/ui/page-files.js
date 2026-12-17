@@ -182,6 +182,9 @@ const STYLES = Object.freeze([
   /* The line across the log where the model switched between turns, in chat.css's inks; the date line keeps chat.css's
      rules. */
   ['media', 'switch-line.css'],
+  /* The title of a request card whose folder line names the file too, held to four lines, after claude-look.css, whose
+     display of the title it replaces. */
+  ['media', 'claude-file-named.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([

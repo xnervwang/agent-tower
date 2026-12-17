@@ -4522,6 +4522,10 @@ async function main() {
        diff", in the row's quiet ink and, pointed at, the text's colour, in a dark, a light and both high contrast themes,
        on the stand-in claude program (lib/claude-count-fold.js). */
     if (!real && step('claude-count-fold')) await require('./lib/claude-count-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The folder line of a Claude Code Write's card for a file whose name is not plain: the whole path with the name at
+       its end, data-has-name on it and the card's title held to four lines; a plain name's folder alone, the title not
+       held; in a dark and a light theme, on the stand-in claude program (lib/claude-card-folder-names.js). */
+    if (!real && step('claude-card-folder-names')) await require('./lib/claude-card-folder-names').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
