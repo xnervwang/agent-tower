@@ -4214,6 +4214,10 @@ async function main() {
     /* Ultracode's row in the model menu and the command menu under the pointer, after a press and with the keys on it,
        in a dark, a light and the two high contrast themes, on the stand-in claude program (lib/claude-menu-switch-ring.js). */
     if (!real && step('claude-menu-switch-ring')) await require('./lib/claude-menu-switch-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The channel button of a Codex conversation left open while agentTower.chat.codex.channels changes: it comes up
+       with a second channel, reading the one the conversation runs on, whose app-server goes on, and goes with one
+       channel left, on the stand-in app-server (lib/cx-channel-options.js). */
+    if (!real && step('cx-channel-options')) await require('./lib/cx-channel-options').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
     /* How wide a Claude Code page's column is at five widths of the page, as the Claude Code panel's new look lays out its
        own: the same margin at both sides, at least the rail's room at the right while it shows, the message box and an
        open request over the same column, in a dark, a light and a high contrast theme and with conversation navigation
@@ -4318,6 +4322,10 @@ async function main() {
        new look has them: the row under the pointer lit, the keys moving on from it, Enter and Space picking it, in a
        dark, a light and a high contrast theme (lib/claude-place-menu-rove.js). */
     if (!real && step('claude-place-menu-rove')) await require('./lib/claude-place-menu-rove').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The Codex page's own message while it waits for the trust dialog of the work plan hooks: the page says what it
+       waits for over the message box until the dialog is answered, and the message then goes or comes back to the box,
+       on the stand-in app-server (lib/cx-hookwait.js). */
+    if (!real && step('cx-hookwait')) await require('./lib/cx-hookwait').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

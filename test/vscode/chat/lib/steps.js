@@ -241,6 +241,7 @@ const NEEDS = {
   'claude-log-height': [],
   'claude-focus-ring': [],
   'claude-menu-switch-ring': [],
+  'cx-channel-options': [],
   'claude-column': [],
   'claude-row-dot': [],
   'claude-row-waits': [],
@@ -264,6 +265,7 @@ const NEEDS = {
   'claude-file-row-long-path': [],
   'claude-answer-number-top': [],
   'claude-place-menu-rove': [],
+  'cx-hookwait': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

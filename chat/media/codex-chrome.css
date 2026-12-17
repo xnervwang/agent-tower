@@ -442,7 +442,8 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 }
 
 /* The approval mode's button, where the Claude Code panel has its mode and drawn as its mode is (chat.css .mode-pick):
-   the mode's icon, then its name, at any width, no fill but under the pointer. The select it stands for is not shown. */
+   the mode's icon, then its name where the row is wider than 460px (below), no fill but under the pointer. The select
+   it stands for is not shown. */
 .cx-mode {
   flex: 0 1 auto;
   min-width: 0;
@@ -483,6 +484,18 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
     min-width: 54px;
   }
 }
+/* Where the row is no wider than 460px, the approval mode shows only its icon, as Codex's composer footer shows only the
+   icon of its permissions on a narrow page, in a button as wide as the row's others; its hover and the name a screen
+   reader gives it are the same at every width. In a wider row its words show, cut short where it has no room for them
+   (above). */
+@container tools (max-width: 460px) {
+  body.cx-chrome #tools .cx-mode {
+    padding: 0 5px;
+  }
+  body.cx-chrome #tools .cx-mode .cx-mode-words {
+    display: none;
+  }
+}
 /* Plan and IDE context, Codex's own switches, give their words up before anything else in the row gives way, as
    Codex's composer footer gives up the words of its lesser controls: each keeps its icon and takes for its words only
    the room the row has left, up to its own width, so that the model keeps its name as on the other pages; where the row
@@ -515,6 +528,15 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
     box-sizing: border-box;
     flex-shrink: 1;
     min-width: 32px;
+  }
+}
+/* In a narrow side bar, where the buttons' line has no room for the information, Focus view and sound buttons beside
+   the others even once the context ring has gone up after the model's name (composer-fit.js), those three give way, so
+   that the buttons stay on one line under the model's name rather than some taking a line of their own over it: +, /,
+   IDE context and the approval mode as their icons, those three and the send button take 230px. */
+@container tools (width < 230px) {
+  body.cx-chrome #tools :is(#infoBtn, #focusBtn, #sound) {
+    display: none;
   }
 }
 .cx-mode.warn {

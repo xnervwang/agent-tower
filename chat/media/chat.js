@@ -2412,6 +2412,9 @@
   const earlierNote = el('div', 'earlier-note');
   earlierEl.append(earlierBtn, earlierNote);
   let earlierAsk = { busy: false, error: '' };
+  /* A Codex page loads them as Codex's own page does, with nothing at the top (codex-timeline.js olderDue, olderView). */
+  const OLDER = AGENT === 'Codex' && window.CodexTimeline && window.CodexTimeline.olderDue
+    ? { view: window.CodexTimeline.olderView, due: window.CodexTimeline.olderDue } : { view: P.earlierView, due: P.earlierDue };
   /* After a reset with `shift`, the row the reader was on ({ el }): the rows staged above it go in a slice at a time,
      and the log scrolls by what each adds, so that it stays where it is on the screen. */
   let held = null;
@@ -3322,7 +3325,7 @@
   function paintEarlier() {
     if (!(head && head.earlier === true && caps.earlier === true)) { earlierEl.remove(); earlierShown = ''; return; }
     if (log.firstChild !== earlierEl) log.prepend(earlierEl);
-    const v = P.earlierView(earlierAsk);
+    const v = OLDER.view(earlierAsk);
     const key = JSON.stringify(v);
     if (key !== earlierShown) {
       earlierShown = key;
@@ -3343,13 +3346,18 @@
     paintEarlier();
     api.postMessage({ type: 'loadEarlier' });
   }
-  /* The older messages asked for as the reader comes near the top, or scrolls up at it. */
+  /* The older messages asked for as the reader comes near the top, or scrolls up at it: `wheelUp` says the ask comes
+     from the wheel turned up, set by the listener before the one that asks. */
+  let wheelUp = false;
   function askEarlier() {
-    if (!P.earlierDue({ offered: !!(head && head.earlier === true && caps.earlier === true), busy: earlierAsk.busy, none: earlierAsk.none,
-      error: earlierAsk.error, staged: !!staged.lastChild, held: !!held, top: log.scrollTop, height: log.scrollHeight, view: log.clientHeight })) return;
+    const wheel = wheelUp;
+    wheelUp = false;
+    if (!OLDER.due({ offered: !!(head && head.earlier === true && caps.earlier === true), busy: earlierAsk.busy, none: earlierAsk.none,
+      error: earlierAsk.error, staged: !!staged.lastChild, held: !!held, top: log.scrollTop, height: log.scrollHeight, view: log.clientHeight, wheel })) return;
     loadEarlier();
   }
   earlierBtn.addEventListener('click', loadEarlier);
+  log.addEventListener('wheel', (e) => { if (e.deltaY < 0) wheelUp = true; }, { passive: true });
   log.addEventListener('scroll', askEarlier, { passive: true });
   log.addEventListener('wheel', (e) => { if (e.deltaY < 0) askEarlier(); }, { passive: true });
   /* The row at the top of the log, the one being read, and how far below the log's top it starts. */
@@ -12224,7 +12232,7 @@
     }
     return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
-  const slashCommands = (query, box = '') => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null, box });
+  const slashCommands = (query, box = '') => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null, idOf: CH ? CH.slashId : null, box });
   /* Every command of the command menu's Slash Commands section, by name, as the Slash commands dialog lists them: with
      words typed in the dialog (`typed`) those the menu shows only for words too, but /help, which opens the dialog. */
   const slashSection = (typed) => C.slashItems(commands, pageCommands().map((c) => (typed && c.filterOnly ? { ...c, filterOnly: false } : c)), '', { agentName: AGENT })

@@ -16,10 +16,15 @@
  *   forkOf(s, thread)        Promise of { sourceId, title, sourcePath, turnIds } for a Thread with forkedFromId, read on
  *                            app-server handle `s`: the source's title and rollout, and the ids of its turns (null
  *                            when the source could not be read); null for a thread that is not a fork
- *   markFork(events, thread, fork)   the replay `events` of `thread` with the row added:
+ *   markFork(events, thread, fork, part)   the replay `events` of `thread` with the row added:
  *                            { type: 'other', kind: 'forkedFrom', id: 'forkedFrom:<source id>', title: 'Continued from
  *                            chat', text: the source's title, detail: { sourceId, sourceTitle }, status: 'done', at: 0 }
- *                            (a row with no time of its own)
+ *                            (a row with no time of its own). With `part` { own, latest } the events replay some of
+ *                            the fork's turns (a page read from its end, history-read.js): `own` is the fork's first
+ *                            own turn of all, from firstOwnOf(), and the row goes before it when the page has it, or
+ *                            at the end of the newest page (`latest`) when the fork has none; any other page has none.
+ *   firstOwnOf(s, thread, fork)   Promise of the id of the fork's first own turn among all its turns ('' when every
+ *                            turn is taken over), read without their items
  */
 
 const TITLE = 'Continued from chat';
@@ -67,10 +72,26 @@ function firstOwnTurn(thread, fork) {
   return '';
 }
 
-function markFork(events, thread, fork) {
+/* The id of the first own turn of the fork `thread` among all its turns, listed oldest first without their items. */
+async function firstOwnOf(s, thread, fork) {
+  const id = String((thread && thread.id) || '');
+  if (!fork || !id || !s || typeof s.request !== 'function') return '';
+  let cursor = null;
+  for (let i = 0; i < PAGES; i++) {
+    const r = await s.request('thread/turns/list', { threadId: id, itemsView: 'notLoaded', sortDirection: 'asc', limit: PAGE, ...(cursor ? { cursor } : {}) });
+    const own = firstOwnTurn({ ...thread, turns: r && Array.isArray(r.data) ? r.data : [] }, fork);
+    if (own) return own;
+    cursor = r && r.nextCursor;
+    if (!cursor) break;
+  }
+  return '';
+}
+
+function markFork(events, thread, fork, part = null) {
   if (!fork) return events;
-  const own = firstOwnTurn(thread, fork);
+  const own = part ? String(part.own || '') : firstOwnTurn(thread, fork);
   const at = own ? events.findIndex((e) => e.type === 'turnStart' && e.turnId === own) : -1;
+  if (part && (own ? at < 0 : !part.latest)) return events;
   const row = { type: 'other', kind: 'forkedFrom', id: `forkedFrom:${fork.sourceId}`, title: TITLE, ...(fork.title ? { text: fork.title } : {}),
     detail: { sourceId: fork.sourceId, sourceTitle: fork.title }, status: 'done', at: 0 };
   const out = events.slice();
@@ -79,4 +100,4 @@ function markFork(events, thread, fork) {
   return out;
 }
 
-module.exports = { forkOf, markFork, TITLE };
+module.exports = { forkOf, firstOwnOf, markFork, TITLE };
