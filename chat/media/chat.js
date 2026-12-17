@@ -2370,19 +2370,53 @@
   keepQueuedLast();
   /* The empty page's mark and hint go once the log has a row (chat.css #welcome.log-has-rows): the working line does not
      count, nor the queue while it is empty, as :empty has it (no element and no text). Only the log's and the queue's
-     own children are watched. */
+     own children are watched. On a Claude Code page requests that wait for their answer do not count either while the
+     log holds nothing else, as the Claude Code panel keeps its requests out of its messages (claude-command-cap.js
+     asksOnly): the empty page stays over them, down to the first one's top (paintAsksRoom), and goes once one is
+     answered and stays as a row, which the page watches too (watchRows). */
   const welcomeEl = $('welcome');
   const blank = (e) => ![...e.childNodes].some((c) => c.nodeType === 1 || (c.nodeType === 3 && c.data.length > 0));
+  const ASKS_CAP = AGENT === 'Claude Code' ? window.ClaudeCommandCap || null : null;
   function paintWelcome() {
     if (!welcomeEl) return;
     let rows = false;
     for (let n = log.firstElementChild; n && !rows; n = n.nextElementSibling) rows = n !== statusEl && !(n === queuedEl && blank(n));
+    asksNow = rows && !!ASKS_CAP && ASKS_CAP.asksOnly(log);
+    if (asksNow) rows = false;
     if (welcomeEl.classList.contains('log-has-rows') !== rows) welcomeEl.classList.toggle('log-has-rows', rows);
+    paintAsksRoom();
+    watchAsks();
+  }
+  /* The empty page over requests alone ends at the first one's top (`--asks-h`, its distance from the foot of the log's
+     part of the page, which the empty page is placed in), as the Claude Code panel's empty page ends where its message
+     box's stack, with the request at its top, begins. Drawn again as a card's height or the log's changes. */
+  let asksNow = false;
+  function paintAsksRoom() {
+    const top = asksNow ? ASKS_CAP.asksTop(log) : null;
+    const mid = $('middle');
+    const room = top === null || !mid ? null : `${Math.max(0, Math.round(mid.getBoundingClientRect().bottom - top))}px`;
+    if (welcomeEl.classList.contains('asks-room') !== (room !== null)) welcomeEl.classList.toggle('asks-room', room !== null);
+    if (room !== null && welcomeEl.style.getPropertyValue('--asks-h') !== room) welcomeEl.style.setProperty('--asks-h', room);
+  }
+  let asksSized = null;
+  const sizedAsks = new Set();
+  function watchAsks() {
+    if (!asksNow || typeof ResizeObserver !== 'function') {
+      if (asksSized) { asksSized.disconnect(); asksSized = null; sizedAsks.clear(); }
+      return;
+    }
+    if (!asksSized) { asksSized = new ResizeObserver(paintAsksRoom); asksSized.observe(log); }
+    for (const e of Array.from(log.children)) {
+      if (!sizedAsks.has(e) && (e.classList.contains('permission') || e.classList.contains('question'))) { sizedAsks.add(e); asksSized.observe(e); }
+    }
   }
   if (welcomeEl && typeof MutationObserver === 'function') {
-    const rowsWatch = new MutationObserver(paintWelcome);
-    rowsWatch.observe(log, { childList: true });
-    if (queuedEl) rowsWatch.observe(queuedEl, { childList: true });
+    if (ASKS_CAP) ASKS_CAP.watchRows(document, paintWelcome);
+    else {
+      const rowsWatch = new MutationObserver(paintWelcome);
+      rowsWatch.observe(log, { childList: true });
+      if (queuedEl) rowsWatch.observe(queuedEl, { childList: true });
+    }
   }
   paintWelcome();
   /* Claude Code's panel's second answer when the request names nothing it grants. */
