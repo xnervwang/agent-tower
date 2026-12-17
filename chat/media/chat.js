@@ -3299,10 +3299,11 @@
   }
   /* The arrow after a thinking row's words on a Claude Code or OpenCode page, shaped as the Claude Code panel's new look's
      caret: a chevron pointing right through (6,4), (10,8) and (6,12) of its 16-unit box, written in the relative form of
-     the page's other chevrons (claude-ended-fold.js), which chat.css turns down while the row is open. */
-  function thoughtCaret() {
+     the page's other chevrons (claude-ended-fold.js), which chat.css turns down while the row is open. With `cls`
+     'fold-caret' the same caret after a folded message's Show more and Show less (foldButton). */
+  function thoughtCaret(cls = 'thought-caret') {
     const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', 'thought-caret');
+    svg.setAttribute('class', cls);
     svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('aria-hidden', 'true');
     const line = document.createElementNS(SVG_NS, 'path');
@@ -4913,10 +4914,11 @@
   /* A message is folded once it is laid out; a page drawn again from scratch folds all of its messages here, after
      one layout. */
   const foldWatch = new ResizeObserver((list) => paintFolds(list.map((r) => foldOf.get(r.target)).filter(Boolean)));
-  /* Show more or Show less, its words and a down arrow, which only a Codex page shows, for Codex Plus's fold (chat.css). */
+  /* Show more or Show less, its words and a down arrow, which a Codex page shows for Codex Plus's fold (chat.css); on
+     another page the Claude Code panel's caret in lines (thoughtCaret, claude-own-message.css). */
   function foldButton(entry, cls, text) {
     const b = el('button', cls);
-    b.append(document.createTextNode(text), icon('chevron-down'));
+    b.append(document.createTextNode(text), AGENT === 'Codex' ? icon('chevron-down') : thoughtCaret('fold-caret'));
     b.type = 'button';
     b.hidden = true;
     b.addEventListener('click', (e) => {
@@ -5110,8 +5112,16 @@
       /* The line once a rewind put the code back, as the Claude Code panel's new look draws it, with no time: "– Code
          rewind successful", or, where it left files alone, a warning sign and "Code rewind completed" standing out. */
       const rewound = NEW_LOOK && item.otherKind === 'codeRewind';
-      entry.lineTime.hidden = rewound;
-      if (!rewound) stampIn(entry.lineTime, item);
+      /* A command's answer the program gives as a note (`noteForm`, as /rename's), as the panel's new look draws it:
+         a short dash, then its words small in the quiet ink, with no time or delay (claude-command-note.css). */
+      const noted = NEW_LOOK && AGENT !== 'Codex' && !!item.noteForm;
+      entry.el.classList.toggle('note-form', noted);
+      /* The line under a /clear whose words were not sent (view-model ui.cleared), the panel's meta message. */
+      entry.el.classList.toggle('cleared-note', noted && item.cleared === true);
+      if (noted) entry.el.dataset.noteForm = item.noteForm; else delete entry.el.dataset.noteForm;
+      entry.lineTime.hidden = rewound || noted;
+      if (noted) { const after = entry.lineTime.nextElementSibling; if (after && after.classList.contains('elapsed')) after.remove(); }
+      else if (!rewound) stampIn(entry.lineTime, item);
       const warned = NEW_LOOK && !rewound && item.level === 'warning';
       if (entry.lineWords !== said) {
         entry.lineWords = said;
@@ -6731,7 +6741,7 @@
     for (const e of nodes.values()) {
       const it = e.item;
       if (!it || it.turn !== turn || it.kind === 'user' || it.kind === 'figures') continue;
-      if (it.kind !== 'compaction' && !(it.kind === 'other' && it.otherKind === 'promptBlocked')) return false;
+      if (it.kind !== 'compaction' && !(it.kind === 'other' && (it.otherKind === 'promptBlocked' || (it.otherKind === 'localCommand' && !!it.noteForm)))) return false;
       said = true;
     }
     return said;
@@ -6757,7 +6767,8 @@
       entry.row.dataset.id = `${item.id}-row`;
     }
     /* A turn that answered with quiet replies only shows nothing of its reply, its figures included; nor, in the new
-       look, one that only compacted the conversation or whose message a hook blocked. */
+       look, one that only compacted the conversation, whose message a hook blocked or whose command the program
+       answered with a note (/rename's). */
     entry.row.classList.toggle('quiet', item.quiet === true || notesOnly(item.turn));
     if (unfigured(item)) entry.row.classList.add('quiet');
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
@@ -7439,7 +7450,7 @@
           if (entry.sup) { entry.sup.box.remove(); entry.sup = null; }
           /* Its words as the user's are drawn, with a long one folded as theirs is (paintFold); a slash command's name
              in the command font (userWords). */
-          entry.body.replaceChildren(...userWords(item.text));
+          entry.body.replaceChildren(...userWords(item.text, true, item.command === true));
         }
         if (item.sender) paintSender(entry);
         else if (entry.peer) {
@@ -8235,6 +8246,12 @@
      latest message then. A Claude Code or OpenCode page has only the Claude Code panel's Fork or rewind, whose
      menu holds them both; it shows while a turn runs too, with what its menu offers then (msgMenuRows). */
   function showRewind(entry) {
+    /* The /clear a new session shows after one (view-model ui.cleared) went to no program: nothing to fork, rewind or
+       edit there. */
+    if (entry.item && entry.item.cleared === true) {
+      for (const b of [entry.rewindBtn, entry.forkBtn, entry.menuBtn, entry.editBtn]) if (b) b.hidden = true;
+      return;
+    }
     const idle = !!head && head.status === 'idle';
     if (NEW_LOOK) {
       if (entry.rewindBtn) entry.rewindBtn.hidden = true;
@@ -8688,11 +8705,12 @@
      typed (`shaped`, not a command's words) has its list items' marks drawn as dots and its fenced code as a block,
      every character kept, as the panel's new look draws it (ClaudeUserMarks, claude-user-marks.css); not while a
      screen reader is in use, as the panel reads it out as typed then. */
-  function userWords(text, shaped = true) {
+  function userWords(text, shaped = true, recorded = false) {
     const s = String(text || '');
-    /* A slash command you sent starts with its name in the command font, as Claude Code's panel draws it
-       (page-extras.js sentCommandName, claude-sent-command.css). */
-    const cmd = AGENT !== 'Codex' ? X.sentCommandName(s, [commands, hostCommands]) : '';
+    /* A slash command you sent starts with its name in the command font, as Claude Code's panel draws it, one the
+       program recorded as a command (`recorded`) before the page knows its commands too (page-extras.js
+       sentCommandName, claude-sent-command.css). */
+    const cmd = AGENT !== 'Codex' ? X.sentCommandName(s, [commands, hostCommands], recorded) : '';
     const shapes = UM && shaped && !cmd && AGENT !== 'Codex' && !document.body.classList.contains('vscode-using-screen-reader')
       ? UM.shapes(s, X.panelKnows) : [];
     const inBlock = (m) => shapes.some((b) => b.shape === 'block' && m.start < b.end && b.start < m.end);

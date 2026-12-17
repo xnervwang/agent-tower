@@ -1,0 +1,46 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A note in the conversation on a Claude Code or OpenCode page, as the Claude Code panel's new look draws one: the
+   answer of a command the program gives as a note (chat.js fillOther, `noteForm`, as /rename's "Session renamed to:
+   ...") and the line under a /clear whose words were not sent (`cleared`). After chat.css, whose rules for a command's
+   line it replaces for these. A Codex page draws none of them so. */
+
+/* Its words 20px in, at twelve thirteenths of the chat's size on lines half as tall again, in the quiet ink; 11.5px under
+   your message, as the panel pulls its note 3px up into the room under a message, and as far over the next one as the
+   panel's, whose note keeps a 24px row for its Copy button under its words. */
+body:not([data-agent="Codex"]) .notice.level-local.note-form {
+  position: relative;
+  margin: 3.5px 0 21px;
+  padding-left: 20px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.5;
+  color: var(--at-ink-quiet);
+}
+/* A short dash 3px in, 7px long and 1.5px thick in the same ink, level with the middle of the first line. */
+body:not([data-agent="Codex"]) .notice.level-local.note-form::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: calc(var(--vscode-chat-font-size, 13px) * 12 / 13 * 0.75 - 0.75px);
+  width: 7px;
+  height: 0;
+  border-top: 1.5px solid currentColor;
+}
+/* A note in columns has its first line in the quiet ink and the rest in the text's colour. */
+body:not([data-agent="Codex"]) .notice.level-local.note-form[data-note-form="columns"] {
+  color: var(--at-fg);
+}
+body:not([data-agent="Codex"]) .notice.level-local.note-form[data-note-form="columns"]::first-line {
+  color: var(--at-ink-quiet);
+}
+/* The line under a /clear, as the panel's meta message, with 5px over and under its words, not pulled up. */
+body:not([data-agent="Codex"]) .notice.level-local.note-form.cleared-note {
+  margin-top: 6.5px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+body:not([data-agent="Codex"]) .notice.level-local.note-form.cleared-note::before {
+  top: calc(5px + var(--vscode-chat-font-size, 13px) * 12 / 13 * 0.75 - 0.75px);
+}

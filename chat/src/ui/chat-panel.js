@@ -1567,6 +1567,13 @@ ${files.scripts}
     if (t) this.dispatch({ type: 'other', kind: 'localCommand', title: t, at: this.now() });
   }
 
+  /* The page of the new session a /clear with `words` after it opened (src/host/claude-clear.js), as Claude Code's
+     panel shows it there: the /clear as your message, sent nowhere, and under it the note `note` in the conversation. */
+  clearedLines(words, note) {
+    const t = String(note || '').trim();
+    if (t) this.dispatch({ type: 'ui.cleared', words: String(words || ''), note: t, at: this.now() });
+  }
+
   /* The agent map of the conversation, which the page's background pill counts (src/host/agent-map.js). */
   buildMap() {
     let snap;

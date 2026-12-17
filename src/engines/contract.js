@@ -740,6 +740,8 @@
  *                    reply Codex keeps.
  *                    `clientId` (Codex) on a message this conversation sent is the id it went to Codex under; the
  *                    message's own `messageId` comes after it in a userMessageRecorded, not in a second userMessage.
+ *                    `command: true` (Claude Code, replayed) marks a message the program recorded as a slash command it
+ *                    ran (`text` '/name args'), which the page draws as a command whether or not it knows the name yet.
  *                    A Codex subagent's report, its last answer when a wait call finds it completed, is a synthetic
  *                    userMessage of `origin` 'subagent-report', `from` the subagent's name as its subagent events name
  *                    it and `fromTool` the call that spawned it, once per completion, live and replayed.
@@ -1009,7 +1011,8 @@
  *                    Claude Code's `kind` 'plan' is the plan an ExitPlanMode call puts to the user, `text` its
  *                    Markdown, for a card of its own; 'localCommand' is what a command the program ran itself said
  *                    (/model, /cost), `title` its first line, `text` all of it, `detail` { command, args } when the
- *                    program names them, `status` 'failed' for what it wrote to stderr, and also a line the program gave
+ *                    program names them, with `form` ('note', 'note_and_more' or 'columns') when the program says the
+ *                    answer is a note of that form, `status` 'failed' for what it wrote to stderr, and also a line the program gave
  *                    the user (an informational message, such as a model its organization's settings refuse), with its
  *                    `level`, its id starting with 'informational:', the same live and replayed; 'promptBlocked' is a message a
  *                    UserPromptSubmit hook stopped before the model saw it, `text` what the program told the user,
@@ -1019,7 +1022,7 @@
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event' } |
  *   { type: 'userMessage', text: string, at: number, synthetic?: boolean, hook?: true, attachments?: Attachment[], messageId?: string,
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event', from?: string, fromSession?: string, agentId?: string,
- *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, held?: true, goal?: true } |
+ *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, held?: true, goal?: true, command?: true } |
  *   { type: 'userMessageTaken', messageId: string } |
  *   { type: 'userMessageTaken', clientId: string } |
  *   { type: 'userMessageTime', messageId: string, at: number } |

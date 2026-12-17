@@ -2046,6 +2046,7 @@ function unhold(s, messageId) {
 }
 
 const OTHER_LEVELS = ['notice', 'warning', 'error'];
+const NOTE_FORMS = new Set(['note', 'note_and_more', 'columns']);
 function onOther(s, ev, at) {
   const otherKind = String(ev.kind || '');
   /* Codex's own page leaves hook runs out of the conversation: they are the turn's (turnEnd.hookRuns), shown as a
@@ -2089,6 +2090,9 @@ function onOther(s, ev, at) {
   if (otherKind === 'localCommand' && !s.turn && run && run.command === 'model' && typeof run.args === 'string' && oneLine(run.args.trim(), 200)) {
     patch.switchedTo = oneLine(run.args.trim(), 200);
   }
+  /* The form a command's answer takes when the program gives one, by which Claude Code's panel draws it as a note
+     (`noteForm`: a short dash, then its words small in the quiet ink); not for what it wrote to stderr. */
+  if (otherKind === 'localCommand' && run && NOTE_FORMS.has(run.form) && state !== 'error') patch.noteForm = run.form;
   const id = typeof ev.id === 'string' ? ev.id : '';
   const known = id ? s.others[id] : '';
   if (known && s.items[indexOf(known)]) return { ...replace(s, known, patch), lastAt: at };
@@ -2252,6 +2256,8 @@ function reduce(s, ev, now) {
       if (ev.review === true) item.review = true;
       /* The objective of a Codex goal the user set, which Codex's page marks "Sent as goal". */
       if (ev.goal === true) item.goal = true;
+      /* A slash command the program recorded as one it ran, whose name the page draws as a command's (userWords). */
+      if (ev.command === true && /^\/\S/.test(item.text)) item.command = true;
       /* Codex's answers to its model's questions, whose question lines Codex's page draws in a quieter colour. */
       const reply = questionReplyOf(ev);
       if (reply) item.questionReply = reply;
@@ -2886,6 +2892,18 @@ function reduce(s, ev, now) {
       const sending = [...(s.sending || []), { id: r.id, text }];
       if (s.turn) return { ...r.s, sending, turnBy: 'user' };
       return { ...r.s, sending, loose: { ids: [...(s.loose ? s.loose.ids : []), r.id], by: 'user' } };
+    }
+
+    case 'ui.cleared': {
+      /* The new session a /clear with words after it opened (src/host/claude-clear.js), as the Claude Code panel shows
+         it: the /clear you typed as your message, which went to no program and belongs to no turn, then its note,
+         which says the words were not sent (`note`). Both carry `cleared`. */
+      const note = oneLine(String(ev.note || '').trim(), 300);
+      if (!note) return s;
+      const words = String(ev.words || '').trim();
+      if (words) s = append({ ...s, lastAt: at }, { kind: 'user', turn: null, at, text: clip(`/clear ${words}`), command: true, cleared: true }).s;
+      return append({ ...s, lastAt: at }, { kind: 'other', turn: null, at, otherKind: 'localCommand', title: note, text: note, detail: '', state: 'done', doneAt: at,
+        noteForm: 'note', cleared: true }).s;
     }
 
     case 'ui.unsent': {

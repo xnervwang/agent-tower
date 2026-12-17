@@ -79,10 +79,10 @@ test('with words after /clear they are not sent: the old conversation is named a
   const calls = [];
   const vscode = { window: { showWarningMessage: async () => ANSWER } };
   const c = createClaudeClear({ vscode, snapshot: () => ({ activity: 'stopped' }), create: async (o) => { calls.push(['create', o.where]); return 'conv-42'; },
-    rename: async (id, t) => { calls.push(['rename', id, t]); }, noteOn: (id, t) => { calls.push(['note', id, t]); } });
+    rename: async (id, t) => { calls.push(['rename', id, t]); }, noteOn: (id, t, words) => { calls.push(['note', id, t, words]); } });
   assert.equal(await c.clear(conversation(), tab(), '  hello there '), true);
   assert.deepEqual(calls, [['rename', 'conv-41', 'hello there'], ['create', 'tab'],
-    ['note', 'conv-42', 'The text after /clear wasn’t sent. It’s now the name of the earlier session in Session history.']]);
+    ['note', 'conv-42', 'The text after /clear wasn’t sent. It’s now the name of the earlier session in Session history.', 'hello there']]);
   calls.length = 0;
   assert.equal(await c.clear(conversation(), tab()), true);
   assert.deepEqual(calls, [['create', 'tab']], 'without words nothing is renamed and nothing said');
@@ -95,5 +95,6 @@ test('a Claude Code page takes /clear with words after it as Clear session with 
   assert.match(page, /api\.postMessage\(\{ type: 'pageCommand', name: 'clear', text: clearWords\[1\] \}\);/);
   assert.match(index, /if \(name === 'clear' && conv\.engine === 'claude'\) return claudeClear\.clear\(conv, panel, text\);/);
   assert.match(index, /rename: \(id, t\) => renameConversation\(id, t\),/);
-  assert.match(index, /if \(chat\) chat\.post\(\{ type: 'note', text \}\);/);
+  assert.match(index, /noteOn: async \(id, text, words\) => \{/);
+  assert.match(index, /if \(chat\) chat\.clearedLines\(words, text\);/);
 });

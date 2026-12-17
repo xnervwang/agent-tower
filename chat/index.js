@@ -1742,12 +1742,13 @@ function start(context, log, gate, channel, core) {
   const NOTHING_TO_FORK = 'There is nothing to fork yet.';
   const STILL_WORKING = 'Claude is still working. Fork the session once it has finished.';
   /* Whether the pages here that show conversation `id` have nothing of it to copy: no message and no reply, and no
-     earlier turns to load, while the conversation has had no message or reply. false when no page here shows it. */
+     earlier turns to load, while the conversation has had no message or reply; the /clear a new session shows after
+     one went to no program (`cleared`), so it is none. false when no page here shows it. */
   const nothingToFork = (id) => {
     const pages = pagesOf(id);
     const s = manager.snapshot(id);
     return pages.length > 0 && !(s && (s.lastUserAt > 0 || s.lastReplyAt > 0))
-      && pages.every((c) => !c.state.earlier && !c.state.items.some((it) => it.kind === 'user' || it.kind === 'text'));
+      && pages.every((c) => !c.state.earlier && !c.state.items.some((it) => (it.kind === 'user' && it.cleared !== true) || it.kind === 'text'));
   };
   /* `text` as a grey line in conversation `id`, on each page here that shows it; told as a notice when none does. */
   const lineIn = (id, text) => {
@@ -1781,13 +1782,13 @@ function start(context, log, gate, channel, core) {
   const { createClaudeClear, repliedOn } = require('./src/host/claude-clear');
   const claudeClear = createClaudeClear({ vscode, snapshot: (id) => manager.snapshot(id), asking: (st) => asking(st),
     goesOn: () => backend.usesHost, create: (o) => newConversationId(o), log, rename: (id, t) => renameConversation(id, t),
-    /* The line for the new conversation's page, once its page is open (at most CLEAR_NOTE_MS later). */
-    noteOn: async (id, text) => {
+    /* The /clear and its line in the new conversation's page, once its page is open (at most CLEAR_NOTE_MS later). */
+    noteOn: async (id, text, words) => {
       const chatOf = () => [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === id) || null;
       const until = Date.now() + CLEAR_NOTE_MS;
       let chat = chatOf();
       while (!chat && Date.now() < until) { await new Promise((r) => setTimeout(r, 100)); chat = chatOf(); }
-      if (chat) chat.post({ type: 'note', text });
+      if (chat) chat.clearedLines(words, text);
     },
     /* Whether the conversation has had a reply, as its pages here show it (repliedOn). */
     replied: (id) => repliedOn(pagesOf(id).map((c) => c.state)) });

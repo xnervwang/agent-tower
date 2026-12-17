@@ -6,10 +6,12 @@
 /*
  * /clear with words in a Claude Code conversation that has had no reply, for test/vscode/chat/run.js, on the stand-in
  * claude program (helper/claude-stand-in.js) of a channel of agentTower.chat.claude.channels, in Dark Modern and in
- * Light Modern: a new conversation takes the tab's place, none of the words is sent, and its page says only "The text
- * after /clear wasn’t sent.", as the Claude Code panel does when there is no earlier session to tell of
- * (src/host/claude-clear.js). The line's size, weight and ink are logged beside the theme's. The channel setting, the
- * theme and the tabs are put back.
+ * Light Modern: a new conversation takes the tab's place, none of the words is sent, and its page shows the /clear as
+ * your message and under it, in the conversation, only "The text after /clear wasn’t sent.", as the Claude Code panel
+ * does when there is no earlier session to tell of (src/host/claude-clear.js, view-model ui.cleared): a note, a short
+ * dash and its words at twelve thirteenths of the chat's size on lines half as tall again in the quiet ink, 20px in,
+ * with no time; nothing over the message box. The /clear message offers no Fork or rewind. The channel setting, the theme and the
+ * tabs are put back.
  */
 const path = require('path');
 const { kit, readMenu, sentIn, EDITOR } = require('./t1-menu');
@@ -17,13 +19,27 @@ const { kit, readMenu, sentIn, EDITOR } = require('./t1-menu');
 const NOTE_EMPTY = 'The text after /clear wasn’t sent.';
 const THEMES = [['Dark Modern', 'dark', 'hello there'], ['Light Modern', 'light', 'good morning']];
 
-/* In the page: the line over the message box, its computed style, and the theme's warning and description inks. */
+/* In the page: the note under the /clear in the log and its computed style, the /clear message, the line over the
+   message box, and the inks the note is compared with. */
 function noteLook() {
-  const n = document.getElementById('note');
-  const probe = (v) => { const s = document.createElement('span'); s.style.color = `var(${v})`; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
+  const n = document.querySelector('#log .notice.cleared-note');
+  const users = [...document.querySelectorAll('#log .msg.user')];
+  const probe = (css) => { const s = document.createElement('span'); s.style.cssText = css; (document.getElementById('log') || document.body).append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
   const cs = n ? getComputedStyle(n) : null;
-  return { text: n && !n.hidden ? n.textContent : '', font: cs ? parseFloat(cs.fontSize) : 0, weight: cs ? cs.fontWeight : '', color: cs ? cs.color : '',
-    warning: probe('--vscode-editorWarning-foreground'), description: probe('--vscode-descriptionForeground'),
+  const dash = n ? getComputedStyle(n, '::before') : null;
+  const over = document.getElementById('note');
+  const user = users[users.length - 1] || null;
+  const ub = user ? user.querySelector('.user-box').getBoundingClientRect() : null, nb = n ? n.getBoundingClientRect() : null;
+  return { text: n ? (n.querySelector('.notice-text') || n).textContent : '', font: cs ? parseFloat(cs.fontSize) : 0, weight: cs ? cs.fontWeight : '', color: cs ? cs.color : '',
+    line: cs ? parseFloat(cs.lineHeight) : 0, padLeft: cs ? parseFloat(cs.paddingLeft) : 0, padTop: cs ? parseFloat(cs.paddingTop) : 0,
+    dash: dash ? { content: dash.content, width: parseFloat(dash.width), left: parseFloat(dash.left), line: parseFloat(dash.borderTopWidth) } : null,
+    timeShown: !!n && [...n.querySelectorAll('.time, .elapsed')].some((e) => !e.hidden && e.getClientRects().length > 0),
+    users: users.map((u) => (u.querySelector('.bubble') || u).textContent), after: !!(ub && nb && nb.top >= ub.bottom - 0.5), gap: ub && nb ? nb.top - ub.bottom : null,
+    cmd: user && user.querySelector('.sent-cmd[data-command-name]') ? user.querySelector('.sent-cmd[data-command-name]').textContent : '',
+    menu: !!user && [...user.querySelectorAll('.user-actions button')].some((b) => !b.hidden),
+    over: over && !over.hidden && over.getClientRects().length ? over.textContent : '',
+    chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
+    quiet: probe('color:var(--at-ink-quiet)'), warning: probe('color:var(--vscode-editorWarning-foreground)'),
     theme: document.body.classList.contains('vscode-light') ? 'light' : document.body.classList.contains('vscode-dark') ? 'dark' : '' };
 }
 
@@ -55,17 +71,24 @@ async function run(t) {
       const nf = next ? await until(() => k.pageOf(next), 30000) : null;
       if (next) ids.push(next);
       if (!check(!!nf, `${theme}: /clear ${words}, with no reply in the conversation, opens a new conversation in the tab's place`, next)) continue;
-      /* The line hides itself a few seconds after it shows: it is read as soon as it is there. */
-      const look = await until(async () => { const x = await nf.evaluate(noteLook); return x.text ? x : null; }, 15000, 50);
-      check(!!look && look.text === NOTE_EMPTY, `${theme}: the new page says "${NOTE_EMPTY}", and not that the earlier session is named after the words, as the Claude Code panel does with no reply`, look);
-      if (look) console.log(`  note  ${theme}: the line is ${look.font}px, weight ${look.weight}, ink ${look.color} (warning ink ${look.warning}, description ink ${look.description})`);
+      const look = await until(async () => { const x = await nf.evaluate(noteLook); return x.text ? x : null; }, 15000, 100);
+      check(!!look && look.text === NOTE_EMPTY, `${theme}: the new page says "${NOTE_EMPTY}" in the conversation, and not that the earlier session is named after the words, as the Claude Code panel does with no reply`, look);
+      if (look) console.log(`  note  ${theme}: the note is ${look.font}px, weight ${look.weight}, ink ${look.color} (quiet ink ${look.quiet}, warning ink ${look.warning})`);
+      const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
+      check(!!look && look.users.length === 1 && look.users[0] === `/clear ${words}` && look.cmd === '/clear' && look.after,
+        `${theme}: over the note the page shows the /clear you typed as your message, its name in the command font`, look);
+      check(!!look && near(look.font, look.chat * 12 / 13) && near(look.line, look.font * 1.5) && look.weight === '400' && look.color === look.quiet && look.color !== look.warning && near(look.padLeft, 20) && near(look.padTop, 5),
+        `${theme}: the note's words are ${look ? (look.chat * 12 / 13).toFixed(1) : 12}px on lines half as tall again, weight 400, in the quiet ink, 20px in with 5px over them`, look);
+      check(!!look && !!look.dash && near(look.dash.width, 7) && near(look.dash.left, 3) && look.dash.line > 0 && !look.timeShown, `${theme}: a short dash 7px long 3px in is before them, and no time`, look);
+      check(!!look && near(look.gap, 14.5), `${theme}: the note starts 14.5px under the box of the /clear message, as the panel's line there`, look && look.gap);
+      check(!!look && look.over === '' && !look.menu, `${theme}: nothing over the message box, and the /clear message offers no Fork or rewind`, look);
       check(!sentIn(log).some((m) => JSON.stringify(m).includes(words)), `${theme}: the words after /clear are not sent to the program`, sentIn(log));
       const menu = await nf.evaluate(readMenu);
-      check(!menu.log.includes('/clear') && !menu.log.includes(words) && menu.input === '', `${theme}: the new page holds no message and its box is empty`, { log: menu.log.slice(0, 200), input: menu.input });
+      check(menu.input === '' && menu.status !== 'working', `${theme}: the new page's box is empty and no turn runs in it`, { log: menu.log.slice(0, 200), input: menu.input, status: menu.status });
       if (look) {
         const o = { features: ['claude-clear-empty'], part: EDITOR,
-          expect: `A new, empty Claude Code chat tab in ${theme} with the line "${NOTE_EMPTY}" over its message box.`,
-          avoid: 'No "It’s now the name of the earlier session in Session history." after that line, no "/clear" message in the page, and no reply.' };
+          expect: `A new Claude Code chat tab in ${theme}: at the top of the conversation your message "/clear ${words}" in its filled box, "/clear" in bold fixed-width letters, and under it a small grey line with a short dash before it: "${NOTE_EMPTY}".`,
+          avoid: 'No "It’s now the name of the earlier session in Session history." after that line, no yellow line over the message box, no time before the grey line, and no reply.' };
         if (kind === 'dark') await shot('claude-clear-empty-01-dark', o);
         else await shot('claude-clear-empty-02-light', o);
       }

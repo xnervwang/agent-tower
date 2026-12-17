@@ -11,12 +11,13 @@
  *       9px after it, filled with the bar's blue over the text colour a tenth (a light theme: 7%) of the way into the
  *       page's colour;
  *   OM2 folded, the long one's Show more is on a row of its own under the faded lines at the box's right, 24px high,
- *       in the text colour on the message's fill, with its arrow; opened, the box is at most two fifths of the window
- *       high, its words scrolling in it, Show less at its foot; folded again it is as it was;
+ *       in the text colour on the box's own fill (the bar's blue in it), with the panel's 12px caret in lines turned
+ *       down; opened, the box is at most two fifths of the window high, its words scrolling in it, Show less at its
+ *       foot with the caret turned up; folded again it is as it was;
  *   OM3 the code in it is in the strong ink at nine tenths of the words' size;
  *   OM4 pointed at, the one-line message shows Fork or rewind as a 24px square inside the box at its right, on the
  *       message's fill;
- *   OM5 the pinned copy keeps 35px at its right for its 24px arrow.
+ *   OM5 the pinned copy keeps 35px at its right for its 24px arrow, and closed runs its words on as one paragraph.
  * Colours are compared as the page resolves the theme's variables, sizes to 0.5px. The theme is put back.
  */
 const common = require('./t3-replies-common');
@@ -46,8 +47,10 @@ function readOwn() {
     const more = m.querySelector('.fold-more'), less = m.querySelector('.fold-less'), clip = m.querySelector('.fold-clip');
     const code = m.querySelector('.bubble code');
     const fork = m.querySelector('button.fork.msg-actions');
+    const caret = (b) => { const c = b.querySelector(':scope > svg.fold-caret'); if (!c) return null; const s = getComputedStyle(c);
+      return { shown: s.display !== 'none', width: c.getBoundingClientRect().width, rotate: s.rotate, line: parseFloat(s.strokeWidth), stroke: s.stroke, fill: s.fill }; };
     const btn = (b) => (b && !b.hidden ? { rect: rect(b), position: getComputedStyle(b).position, color: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor,
-      arrow: !!b.querySelector('.codicon') && getComputedStyle(b.querySelector('.codicon')).display !== 'none' } : null);
+      arrow: !!caret(b) && caret(b).shown, caret: caret(b), codicon: !!b.querySelector('.codicon') } : null);
     return {
       words: (m.querySelector('.bubble') || {}).textContent || '',
       box: rect(box), pad: [bs.paddingTop, bs.paddingRight, bs.paddingBottom, bs.paddingLeft].map(parseFloat),
@@ -67,8 +70,10 @@ function readOwn() {
   const pin = document.getElementById('pinned');
   const ps = pin && getComputedStyle(pin);
   const pm = pin && pin.querySelector('.pin-more');
+  const pt = pin && pin.querySelector('.pinned-text');
   return { theme, height: window.innerHeight, short: one(msgs[0]), long: one(msgs[1]),
-    pinned: pin ? { pad: [ps.paddingTop, ps.paddingRight, ps.paddingBottom, ps.paddingLeft].map(parseFloat),
+    pinned: pin ? { pad: [ps.paddingTop, ps.paddingRight, ps.paddingBottom, ps.paddingLeft].map(parseFloat), open: pin.classList.contains('open'),
+      words: pt ? getComputedStyle(pt).whiteSpace : '',
       more: pm ? { position: getComputedStyle(pm).position, width: parseFloat(getComputedStyle(pm).width), height: parseFloat(getComputedStyle(pm).height) } : null } : null };
 }
 
@@ -107,7 +112,10 @@ async function run(t) {
       check(!!l.more.arrow && l.more.position === 'static', `${tag}: Show more has its arrow, on a row of its own`, l.more);
       check(l.more.rect.top >= l.clip.bottom - 0.5 && near(l.more.rect.height, 24), `${tag}: Show more is under the faded lines, 24px high`, { more: l.more.rect, clip: l.clip });
       check(near(l.more.rect.right, l.box.right - 1 - 11 + 3), `${tag}: Show more is at the box's right`, { more: l.more.rect, box: l.box });
-      check(l.more.color === l.want.read && l.more.bg === l.want.fill, `${tag}: Show more is in the text colour ${l.want.read} on the message's fill ${l.want.fill}`, { more: l.more, want: l.want });
+      check(l.more.color === l.want.read && l.more.bg === l.want.bg && l.more.bg === l.bg, `${tag}: Show more is in the text colour ${l.want.read} on the box's own fill ${l.want.bg}, the bar's blue in it`, { more: l.more, want: l.want, box: l.bg });
+      const lc = l.more.caret;
+      check(!!lc && !l.more.codicon && near(lc.width, 12) && lc.rotate === '90deg' && near(lc.line, 1.67) && lc.fill === 'none' && !!lc.stroke && lc.stroke !== 'none',
+        `${tag}: Show more's arrow is the panel's caret in lines, 12px, 1.67 wide in its words' colour, turned to point down`, l.more);
       // OM3. Code.
       check(!!l.code && l.code.color === l.want.color && near(l.code.size, l.code.words * 0.9), `${tag}: the code in it is in the strong ink ${l.want.color} at nine tenths of the words' size`, l.code);
       const look = { features: ['claude-own-message'], part: common.EDITOR,
@@ -121,6 +129,7 @@ async function run(t) {
         const ol = o.long;
         check(ol.box.height <= Math.max(o.height * 0.4, 224) + 0.5 && ol.scrolls && ol.overflowY === 'auto', `${tag}: opened, the box is at most two fifths of the window high (${ol.box.height.toFixed(1)}px of ${o.height}px), its words scrolling in it`, ol);
         check(!!ol.less.arrow && ol.less.rect.bottom <= ol.box.bottom + 0.5 && ol.less.rect.top >= ol.box.top, `${tag}: Show less has its arrow and is in the box, at its foot`, { less: ol.less, box: ol.box });
+        check(!!ol.less.caret && ol.less.caret.rotate === '-90deg' && near(ol.less.caret.width, 12), `${tag}: Show less's caret points up`, ol.less.caret);
         if (tag === 'dark') {
           await shot('claude-own-message-03-opened-dark', { features: ['claude-own-message'], part: common.EDITOR,
             expect: 'The same tab with the long message opened: its box is about two fifths of the window high with a scrollbar at its right, its lines scrolling inside it, and a "Show less" button with an up arrow held at the foot of the box. The box does not run the whole message down the page.' });
@@ -146,6 +155,8 @@ async function run(t) {
       // OM5. The pinned copy.
       check(!!r.pinned && r.pinned.pad[1] === 35 && near(r.pinned.pad[0], 7) && !!r.pinned.more && r.pinned.more.position === 'absolute' && near(r.pinned.more.width, 24),
         `${tag}: the pinned copy keeps 35px at its right for its 24px arrow`, r.pinned);
+      check(!!r.pinned && !r.pinned.open && r.pinned.words === 'normal',
+        `${tag}: closed, the pinned copy runs its words on as one paragraph (white-space normal), so its cut ends in the ellipsis after the last letter`, r.pinned);
     }
   } finally {
     await page.mouse.move(2, 2).catch(() => {});

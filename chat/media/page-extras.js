@@ -107,10 +107,12 @@
 
   /* The "/name" a message of yours starts with when `name` is one of the commands in `lists` (the agent's and the
      page's, each [{ name }]) and a space or the end follows it, as Claude Code's panel draws that name of a sent slash
-     command in its command font; '' for any other message. */
-  function sentCommandName(text, lists) {
+     command in its command font; '' for any other message. With `recorded` true, for a message the program recorded
+     as a command it ran, the name whether or not the lists have it yet, as the panel goes by the record first. */
+  function sentCommandName(text, lists, recorded = false) {
     const m = /^\/([A-Za-z][\w:.-]*)(?=\s|$)/.exec(String(text == null ? '' : text));
     if (!m) return '';
+    if (recorded === true) return m[0];
     const name = m[1].toLowerCase();
     const known = (Array.isArray(lists) ? lists : []).some((list) => (Array.isArray(list) ? list : [])
       .some((c) => c && typeof c.name === 'string' && c.name.toLowerCase() === name));

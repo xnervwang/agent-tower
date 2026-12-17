@@ -42,7 +42,7 @@ test('any other message gives nothing', () => {
 });
 
 test('the page draws the name in a span of its own before the words, on every page but Codex\'s', () => {
-  assert.match(PAGE, /const cmd = AGENT !== 'Codex' \? X\.sentCommandName\(s, \[commands, hostCommands\]\) : '';/);
+  assert.match(PAGE, /const cmd = AGENT !== 'Codex' \? X\.sentCommandName\(s, \[commands, hostCommands\], recorded\) : '';/);
   assert.match(PAGE, /const name = el\('span', 'sent-cmd', cmd\);\n {6}name\.dataset\.commandName = cmd\.slice\(1\);\n {6}out\.push\(name\);\n {6}at = cmd\.length;/);
   assert.match(PAGE, /for \(const m of marks\) \{\n {6}if \(m\.start < at\) continue;/, 'a mark inside the name is left out');
 });
