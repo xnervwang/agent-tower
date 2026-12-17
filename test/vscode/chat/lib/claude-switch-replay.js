@@ -19,6 +19,7 @@
  */
 const path = require('path');
 const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
 
 const PROFILE = 'claude-switch-replay';
 const DARK = 'Default Dark Modern';
@@ -104,7 +105,7 @@ async function run(t) {
 
     // SP1. Sonnet 5.5 picked, then Default, then a second message.
     const pick = async (id, n) => {
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       await c.f.click('#model');
       await when((r) => r.open && r.menuRows.includes(DEFAULT) && r.menuRows.includes(SONNET));
       const before = moved().length;

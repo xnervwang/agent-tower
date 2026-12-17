@@ -22,6 +22,7 @@
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
+const { pointerAway } = require('./pointer-away');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -167,7 +168,7 @@ async function run(t) {
             `with the focus in the box the line and the box take the mode's colour together, ${{ default: "Claude's orange", acceptEdits: 'the text colour', plan: "the theme's accent", bypassPermissions: "the panel's error red" }[mode]}, the box's top under the line the hairline (${name}, ${label})`,
             lit.line && { edge: lit.line, box: lit.box, want, focused: lit.focused });
         }
-        await page.mouse.move(2, 450);
+        await pointerAway(page, f, until);
         if (name === 'dark' && mode === 'plan') {
           await f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
           await until(async () => { const y = await f.evaluate(readEdges); return restOk(y) ? y : null; }, 3000, 100);
