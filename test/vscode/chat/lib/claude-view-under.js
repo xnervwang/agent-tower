@@ -15,8 +15,10 @@
  * description under it, the last block before the answers, with no margin under it there, and the fold button 2px
  * higher under 360. The same in Dark Modern and Light Modern. Then a write's card (the turn of
  * helper/stand-in-turns/claude-card-diffbox.js) over 400 and under it: its folder over the change at most four lines
- * and then two, its change keeping 3.4 em of the panel's box under 400, and no margin under the change, its last block,
- * there. Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they
+ * and then two, its change keeping 5.25 em of the panel's box over 400 and 3.4 under it, and no margin under the change, its last block,
+ * there. Then a WebFetch's card (the turn of helper/stand-in-turns/claude-request-view.js) on the whole group and under
+ * 400: its address box 2px under what is over it and 5px over and under its words, the boxes with nothing over them and
+ * 6px under them, none as the last block under 400. Every length within half a pixel. The channel setting, the theme, the layout and the tab are put back as they
  * were.
  */
 const path = require('path');
@@ -27,6 +29,8 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
 /* The turn that asks to write a file and then to edit it (helper/stand-in-turns/claude-card-diffbox.js). */
 const DIFF_TURN = '[turn:claude-card-diffbox]';
+/* The turn that asks to run a command and then to fetch a page (helper/stand-in-turns/claude-request-view.js). */
+const FETCH_TURN = '[turn:claude-request-view]';
 const WIDTH = 346;
 /* The views aimed at, one in each step and one over them all. */
 const AIMS = [640, 540, 440, 380, 345, 315, 285];
@@ -72,6 +76,19 @@ function readWrite() {
     /* The last block is the change, or the row under it once it scrolls, the change then joined to the row. */
     diffLast: diff.hasAttribute('data-last-block') || !!card.querySelector(':scope > .box-row[data-last-block]'),
     diffBottom: px(getComputedStyle(card.querySelector(':scope > .box-row[data-last-block]') || diff).marginBottom) };
+}
+
+/* In the page: the open WebFetch's card, its address box and the boxes around it. */
+function readFetch() {
+  const text = document.querySelector('.permission:not(.settled) .perm-boxes .perm-box-text');
+  if (!text || !text.getClientRects().length) return null;
+  const card = text.closest('.permission');
+  const boxes = text.closest('.perm-boxes');
+  const px = (v) => parseFloat(v) || 0;
+  const t = getComputedStyle(text), b = getComputedStyle(boxes);
+  return { page: innerHeight, width: innerWidth, view: px(card.style.getPropertyValue('--view')), under: card.getAttribute('data-view-under') || '',
+    textTop: px(t.marginTop), padTop: px(t.paddingTop), padBottom: px(t.paddingBottom), boxesTop: px(b.marginTop), boxesBottom: px(b.marginBottom),
+    last: boxes.hasAttribute('data-last-block') };
 }
 
 /* The least height kept for the editor group under the chat's: VS Code's least height of a group, 70px, and a margin. */
@@ -256,10 +273,11 @@ async function run(t) {
         }
         if (!check(isWrite(y), `the write's card at the view ${y && round(y.view)}px lists the steps of its view`, y)) continue;
         const under400 = y.under.split(' ').includes('400');
-        const least = under400 ? chatSize * 0.99 * 3.4 : null;
+        const lines = under400 ? 3.4 : 5.25;
+        const least = chatSize * 0.99 * lines;
         check(y.whole === (under400 ? '3em' : '6em'), `at the view ${round(y.view)}px the folder over the change shows at most ${under400 ? 'its last two lines' : 'its last four lines'} (--whole ${under400 ? '3em' : '6em'})`, y.whole);
-        if (under400) check(near(y.least, least), `at the view ${round(y.view)}px the change keeps at least 3.4 em of the panel's box, ${round(least)}px, as the card squeezes it`, y.least);
-        check(y.diffLast && near(y.diffBottom, under400 ? 0 : 6), `at the view ${round(y.view)}px the change, the last block before the answers, keeps ${under400 ? 0 : 6}px under it`, { last: y.diffLast, bottom: y.diffBottom });
+        check(near(y.least, least), `at the view ${round(y.view)}px the change keeps at least ${lines} em of the panel's box, ${round(least)}px, as the card squeezes it`, y.least);
+        check(y.diffLast && near(y.diffBottom, under400 ? 0 : 6), `at the view ${round(y.view)}px the change, or the row under it, the last block before the answers, keeps ${under400 ? 0 : 6}px under it`, { last: y.diffLast, bottom: y.diffBottom });
       }
     }
     /* The write and then the edit, each denied once its card is open. */
@@ -274,6 +292,55 @@ async function run(t) {
     }
     const ended = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!ended, 'the write\'s turn ends once its requests are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
+
+    /* A WebFetch's card (the second request of helper/stand-in-turns/claude-request-view.js), its command's card denied
+       first: on the whole group and under 400, its address box 2px under what is over it and 5px over and under its
+       words (-2px and 1px under 360), the boxes with nothing over them and 6px under them, none as the last block under
+       400. */
+    const deny = '.permission:not(.settled) .perm-actions > button[data-decision="deny"]';
+    await layout(share, 1);
+    const sentFetch = await k.send(f, log, FETCH_TURN);
+    check(sentFetch && !!(await k.readIn(log, (w) => w.startsWith(FETCH_TURN))), 'the third message goes to the stand-in program', sentIn(log));
+    const bash = await until(async () => (await f.evaluate(() => !!document.querySelector('.permission:not(.settled) .perm-what.mono'))) || null, 30000, 300);
+    if (bash) {
+      const before = await settledNow();
+      await f.locator(deny).first().click();
+      await until(async () => ((await settledNow()) > before) || null, 15000, 200);
+    }
+    const fetched = await until(async () => (await f.evaluate(readFetch)) || null, 30000, 300);
+    if (check(!!fetched, 'the turn asks to fetch a page, and its card shows the address in a box', await f.evaluate(() => document.body.innerText.slice(-300)))) {
+      for (const aim of [0, 380]) {
+        const low = aim > 0;
+        const under = (x, v) => !!x && x.under.split(' ').includes(String(v));
+        let high = low ? clampHigh((aim + less) / groupPage) : 1;
+        let y = null;
+        for (let i = 0; i < 6; i++) {
+          const at = high;
+          await layout(share, at);
+          y = (await until(async () => { const x = await f.evaluate(readFetch); return x && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - groupPage * at) < groupPage * 0.1 ? x : null; }, 8000, 200))
+            || await f.evaluate(readFetch);
+          if (!y || !(y.view > 0) || under(y, 400) === low) break;
+          high = clampHigh(high + (aim - y.view) / groupPage);
+          if (high === at) break;
+        }
+        if (!check(!!y && under(y, 400) === low, `the WebFetch's card is laid out ${low ? 'under' : 'over'} 400`, y)) continue;
+        const v360 = under(y, 360);
+        check(near(y.textTop, v360 ? -2 : 2) && near(y.padTop, v360 ? 1 : 5) && near(y.padBottom, v360 ? 1 : 5),
+          `at the view ${round(y.view)}px the address box is ${v360 ? '1px over and under its words, 2px higher' : '2px under what is over it and 5px over and under its words'}`, y);
+        check(near(y.boxesTop, 0) && near(y.boxesBottom, low && y.last ? 0 : 6),
+          `at the view ${round(y.view)}px the boxes keep nothing over them and ${low && y.last ? '0px under them, the last block before the answers' : '6px under them'}`, y);
+      }
+    }
+    await shot('claude-view-under-03-fetch', { features: ['claude-asked-box-edges'], part: EDITOR,
+      expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern, low, with the card asking to fetch a page over the message box: its title, the small name "Address" and under it a box holding the long address https://example.com/klmnopqrst..., close to its top and foot, then the answers 1 to 4. The address box is not cut by the message box.` });
+    for (let i = 0; i < 2; i++) {
+      if (!(await f.evaluate((s) => !!document.querySelector(s), deny))) break;
+      const before = await settledNow();
+      await f.locator(deny).first().click();
+      await until(async () => ((await settledNow()) > before) || null, 15000, 200);
+    }
+    const fetchEnded = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
+    check(!!fetchEnded, 'the fetch\'s turn ends once its requests are denied', await f.evaluate(() => document.body.innerText.slice(-300)));
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
@@ -285,4 +352,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readCard, readWrite, stepsFor, aroundFor, shareOf, LEAST_GROUP };
+module.exports = { run, readCard, readWrite, readFetch, stepsFor, aroundFor, shareOf, LEAST_GROUP };

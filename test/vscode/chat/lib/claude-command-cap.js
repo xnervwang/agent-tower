@@ -58,10 +58,14 @@ function readCap() {
   const ch = probe.getBoundingClientRect().width / 100;
   probe.remove();
   const pad = [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map(parseFloat);
+  /* The page at most its body's height when that is more, as the panel takes its root's; the panel's button to the
+     latest message 28px high inside a 1px edge, which a zoomed-out window draws on one screen pixel (screen-px.js). */
+  const onePx = 1 / window.devicePixelRatio;
+  const edge = onePx > 1 ? onePx : 1;
   const out = {
     innerHeight, chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
-    view: Math.max(0, Math.min(log.clientHeight + 35, innerHeight) - [...bar.children].filter((e) => { const s = getComputedStyle(e); return s.display !== 'none' && s.position !== 'absolute' && s.position !== 'fixed'; })
-      .reduce((n, e) => n + e.clientHeight, 0) - (28 - 2)), viewSet: parseFloat(card.style.getPropertyValue('--view')),
+    view: Math.max(0, Math.min(log.clientHeight + 35, Math.max(innerHeight, document.body.offsetHeight)) - [...bar.children].filter((e) => { const s = getComputedStyle(e); return s.display !== 'none' && s.position !== 'absolute' && s.position !== 'fixed'; })
+      .reduce((n, e) => n + e.clientHeight, 0) - (28 - 2 * edge)), viewSet: parseFloat(card.style.getPropertyValue('--view')),
     bar: { offset: bar.offsetHeight, pad: [parseFloat(getComputedStyle(bar).paddingTop), parseFloat(getComputedStyle(bar).paddingBottom)] },
     takes: card.dataset.commandTakes || '', cardMax: parseFloat(k.maxHeight), card: rect(card),
     text: box.textContent, box: rect(box), full: box.hasAttribute('data-full'), max: parseFloat(c.maxHeight),

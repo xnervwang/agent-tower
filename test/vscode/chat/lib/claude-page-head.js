@@ -20,6 +20,7 @@
  */
 const C = require('./t2-cards');
 const { rgba } = require('./claude-diff-sides');
+const { pointerAway } = require('./pointer-away');
 
 const NEAR = 0.5;
 const SAME_INK = 0.004;
@@ -65,7 +66,7 @@ async function run(t) {
   const { f } = conv;
   const read = () => f.evaluate(readHead);
   const inTheme = (theme) => until(async () => { const r = await read(); return r && r.theme === theme ? r : null; }, 20000, 300);
-  const away = () => page.mouse.move(5, 5);
+  const away = () => pointerAway(page, f, until);
   const tabLabels = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => x.label);');
   let changed = false;
   try {

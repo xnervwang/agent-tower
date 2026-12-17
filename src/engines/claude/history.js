@@ -8,7 +8,8 @@
  *
  * The transcript is read from its end, CHUNK bytes at a time and without blocking, and only the records the replay uses
  * are parsed; a record longer than LINE_MAX is read for its first HEAD_KEEP bytes only. historyOf() opens a
- * conversation as Claude Code's panel does: a transcript of up to WHOLE_MAX bytes whole, and of a longer one what
+ * conversation as Claude Code's panel does: a transcript of up to WHOLE_MAX bytes whole (none but an empty one: the
+ * panel opens a short transcript from its compaction too), and of a longer one what
  * follows its last compaction, from that compact_boundary record on; one with no compaction in its last READ_MAX bytes
  * whole up to that size, and beyond it as its last TURNS turns (or `turns`, when asked for). When the transcript holds
  * more, the replay begins with { type: 'earlierHistory', before }, and historyOf(file, { before }) gives the turns
@@ -127,10 +128,11 @@ const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
 const LINE_MAX = 16 << 20;
 const HEAD_KEEP = 64 << 10;
-/* Opening: a transcript up to WHOLE_MAX bytes is given whole; a longer one from its last compaction, looked for back to
+/* Opening: a transcript up to WHOLE_MAX bytes is given whole, and as Claude Code's panel opens a transcript of any
+   size from its last compaction, that is none but an empty one; a longer one from its last compaction, looked for back to
    READ_MAX bytes; one with none there, whole up to READ_MAX bytes, else its last TURNS turns, read back to READ_MAX
    bytes at most once there is one. */
-const WHOLE_MAX = 5 << 20;
+const WHOLE_MAX = 0;
 const TURNS = 60;
 const READ_MAX = 128 << 20;
 /* The page of turns before an earlierHistory event's place: to the start of the turn in which EARLIER_MESSAGES user or
@@ -1228,7 +1230,9 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
     if (to === null && newestHere) to = total !== null ? total : own !== null ? round6(sum + own) : null;
     if (!used && to === null) continue;
     const { contextWindow, ...tokens } = t.computed || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-    const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}), ...(t.model ? { model: t.model } : {}), ...(t.fast ? { fast: true } : {}) };
+    /* `replayed`: the rows of a reopened turn show no figures of it, as Claude Code Plus writes only the delay and the
+       model over them there; its reply keeps them. */
+    const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}), ...(t.model ? { model: t.model } : {}), ...(t.fast ? { fast: true } : {}), replayed: true };
     if (to !== null) {
       const ahead = round6(to - sum - (own || 0));
       if (own === null) {

@@ -5,8 +5,7 @@
 'use strict';
 /*
  * How the Claude engine cuts a transcript into what a conversation opens with and the pages of older turns, as Claude
- * Code's panel does (history.js historyOf). Opening: a transcript up to WHOLE_MAX bytes whole, its compactions too; a
- * longer one from its last compaction, the rest of a turn compacted as it ran not taken for a turn the agent began on
+ * Code's panel does (history.js historyOf). Opening: a transcript of any size from its last compaction, the rest of a turn compacted as it ran not taken for a turn the agent began on
  * its own, unless the conversation was rewound to before that compaction; one with no compaction whole, and one longer
  * than READ_MAX with none as its last TURNS turns. A page of
  * older turns: to the start of the turn in which EARLIER_MESSAGES user or assistant records, or EARLIER_BYTES bytes,
@@ -21,6 +20,8 @@ const path = require('path');
 const SID = '7e57ab1e-0000-4000-8000-00000000b273';
 const BASE = Date.parse('2026-11-03T09:00:00.000Z');
 const MB = 1 << 20;
+/* The made-up transcripts are padded to about 5 MiB, more than one piece read (CHUNK). */
+const FIVE = 5 * MB;
 const MODEL = 'claude-fake-1';
 
 /* A transcript at `file`, written as its records are made: each maker returns { offset, uuid } of its line. */
@@ -95,10 +96,10 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   const fresh = () => path.join(dir, `t${++n}.jsonl`);
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
 
-  eq([H.WHOLE_MAX, H.READ_MAX, H.EARLIER_MESSAGES, H.EARLIER_BYTES, H.EARLIER_MAX], [5 * MB, 128 * MB, 200, 4 * MB, 64 * MB],
-    'whole up to 5 MiB, a compaction looked for back to 128 MiB, and pages of 200 records or 4 MiB, 64 MiB back at most, as Claude Code\'s panel reads');
+  eq([H.WHOLE_MAX, H.READ_MAX, H.EARLIER_MESSAGES, H.EARLIER_BYTES, H.EARLIER_MAX], [0, 128 * MB, 200, 4 * MB, 64 * MB],
+    'none whole but an empty one, a compaction looked for back to 128 MiB, and pages of 200 records or 4 MiB, 64 MiB back at most, as Claude Code\'s panel reads');
 
-  /* Three turns, a compaction, two more: padded to just under and just over WHOLE_MAX. */
+  /* Three turns, a compaction, two more: padded to just under and just over 5 MiB. */
   const compacted = (size) => {
     const file = fresh();
     const t = transcript(file);
@@ -110,14 +111,15 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     t.close();
     return { file, b };
   };
-  await section('up to WHOLE_MAX bytes', async () => {
-    const { file } = compacted(H.WHOLE_MAX - 1024);
-    eq(fs.statSync(file).size, H.WHOLE_MAX - 1024, 'a transcript 1 KiB under 5 MiB');
+  await section('under 5 MiB, with a compaction', async () => {
+    const { file, b } = compacted(FIVE - 1024);
+    eq(fs.statSync(file).size, FIVE - 1024, 'a transcript 1 KiB under 5 MiB');
     const evs = await H.historyOf(file);
-    eq([head(evs), users(evs), compactions(evs)], [null, questions(1, 5), ['Summary of turns 1 to 3']], 'is given whole, the turns before its compaction too, with no earlierHistory event');
+    eq([head(evs), users(evs), compactions(evs)], [b.offset, questions(4, 5), ['Summary of turns 1 to 3']],
+      'is given from its last compaction on as a longer one is, its earlierHistory event at the compact_boundary record');
   });
-  await section('over WHOLE_MAX bytes, with a compaction', async () => {
-    const { file, b } = compacted(H.WHOLE_MAX + 1024);
+  await section('over 5 MiB, with a compaction', async () => {
+    const { file, b } = compacted(FIVE + 1024);
     const evs = await H.historyOf(file);
     eq([head(evs), users(evs), compactions(evs)], [b.offset, questions(4, 5), ['Summary of turns 1 to 3']],
       'one 1 KiB over 5 MiB is given from its last compaction on, its earlierHistory event at the compact_boundary record');
@@ -139,7 +141,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     t.call(['toolu_2_b'], 'msg_2_b');
     t.result('toolu_2_b');
     t.reply('Answer 2', 'msg_2_end');
-    t.padTo(H.WHOLE_MAX + 4096);
+    t.padTo(FIVE + 4096);
     t.close();
     const evs = await H.historyOf(file);
     const turn = firstTurn(evs);
@@ -148,13 +150,13 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const older = await H.historyOf(file, { before: b.offset });
     eq([head(older), users(older), texts(older)], [null, questions(1, 2), ['Answer 1']], 'the turn\'s start is in the page before it');
   });
-  await section('over WHOLE_MAX bytes, with no compaction', async () => {
+  await section('over 5 MiB, with no compaction', async () => {
     const file = fresh();
     const t = transcript(file);
     for (let i = 1; i <= 6; i++) t.turn(i, { bytes: MB });
     t.close();
     const evs = await H.historyOf(file);
-    eq([fs.statSync(file).size > H.WHOLE_MAX, head(evs), users(evs)], [true, null, questions(1, 6)], 'a transcript of 6 MiB with no compaction is given whole, as Claude Code\'s panel reads it');
+    eq([fs.statSync(file).size > FIVE, head(evs), users(evs)], [true, null, questions(1, 6)], 'a transcript of 6 MiB with no compaction is given whole, as Claude Code\'s panel reads it');
   });
 
   await section('a rewind to before the last compaction', async () => {
@@ -172,7 +174,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       t.attachment();
       t.turn(4);
       if (rewind) { t.askAfter(second.uuid, 'Question 5'); t.reply('Answer 5', 'msg_5_end'); }
-      t.padTo(H.WHOLE_MAX + 4096);
+      t.padTo(FIVE + 4096);
       t.close();
       return { file, b, third };
     };
@@ -196,7 +198,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const b = t.boundary();
     t.summary('Summary of turns 1 to 61');
     t.turn(62);
-    t.padTo(H.WHOLE_MAX + 4096);
+    t.padTo(FIVE + 4096);
     t.close();
     /* Back from the compaction: 6 records of turn 61, then 4 of each turn before it; the 200th is turn 12's tool result,
        and the page goes on to that turn's start. */
@@ -246,7 +248,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const b1 = t.boundary();
     const s1 = t.summary('Summary of turns 1 to 6');
     t.turn(7);
-    t.padTo(H.WHOLE_MAX + 4096);
+    t.padTo(FIVE + 4096);
     t.close();
     const evs = await H.historyOf(file);
     eq([head(evs), users(evs)], [b1.offset, ['Question 7']], 'the conversation opens after its last compaction');

@@ -15,6 +15,9 @@
  *   name, and only when the result is all the lines the limit asked for, or the program cut the file short (endWords).
  *   A read of a whole file, or of fewer lines than its limit, says nothing there. A read of an empty file says
  *   "Empty file" there instead, where the call asked for no range of its own after the file's name.
+ * - The lines its file's name selects in the editor when clicked (linkLines), as the panel opens a read's file: those
+ *   from the offset, or the first, to the last its limit asks for; none for a read with no limit, whose file's name
+ *   puts the cursor on the line of its offset, or the first.
  */
 (function (root, factory) {
   const api = factory();
@@ -70,5 +73,13 @@
     return count === 1 ? `line ${from}` : `lines ${from}-${from + count - 1}`;
   }
 
-  return { rangeOf, headWords, endWords };
+  /* The lines Read call `item`'s file's name selects, { line, end } from 1, both read; null for none and for any other
+     call. */
+  function linkLines(item) {
+    if (!isRead(item)) return null;
+    const range = rangeOf(item.input);
+    return range.end === undefined ? null : { line: range.start, end: range.end };
+  }
+
+  return { rangeOf, headWords, endWords, linkLines };
 }));

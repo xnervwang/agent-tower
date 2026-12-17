@@ -144,7 +144,8 @@ test('the page loads claude-shell-box.js before chat.js, and chat.js marks a she
   assert.equal(lines.length, 1, 'one line of chat.js reads it');
   const line = lines[0].trim();
   assert.match(line, /^if \(AGENT !== 'Codex' && window\.ClaudeShellBox\) entry\.inBox\.classList\.toggle\('one-row', /, 'on a page but a Codex one, the input row\'s `one-row`');
-  assert.match(line, /ccShell && !blocked && window\.ClaudeShellBox\.oneRow\(shownInput\(entry, item\.input\)\)\);$/, 'for a shell call\'s row, not one auto mode refused, from the command it shows');
+  assert.match(line, /ccShell && !blocked && !\(AGENT === 'Claude Code' && window\.ClaudeShellBox\.refused\(item\)\) && window\.ClaudeShellBox\.oneRow\(shownInput\(entry, item\.input\)\)\);$/,
+    'for a shell call\'s row, not one auto mode refused, nor on a Claude Code page one a hook, a rule or Don\'t ask mode refused, from the command it shows');
   const at = CHAT_JS.indexOf(lines[0]);
   assert.ok(at > CHAT_JS.indexOf('const blocked = CL ? CL.blockOf(item) : null;') && at > CHAT_JS.indexOf('const ccShell = P.isShell(item.name) && prompt == null;'), 'after the row knows whether it is a shell call\'s and whether auto mode refused it');
 });

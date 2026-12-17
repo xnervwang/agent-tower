@@ -186,7 +186,9 @@ test('under 600 a write\'s folder at most 9em wide beside its words; a reason ca
   assert.strictEqual(rule(css, `${P}[data-view-under~="480"] > .perm-reason`), 'margin-bottom: -1px;');
 });
 
-test('the sheet is the page\'s last, after the sheets whose rules for the card and its blocks it replaces', () => {
-  assert.strictEqual(STYLES[STYLES.length - 1][1], 'claude-view-under.css');
+test('the sheet comes after every sheet with rules for a request card, whose rules for the card and its blocks it replaces', () => {
   for (const f of ['chat.css', 'claude-look.css', 'claude-command-cap.css', 'claude-box-cap.css', 'claude-file-named.css']) assert.ok(at(f) >= 0 && at(f) < at('claude-view-under.css'), f);
+  /* A sheet the page loads later may not touch the card: one that does would set again what this sheet narrows. */
+  const later = STYLES.slice(at('claude-view-under.css') + 1).filter(([dir, f]) => dir === 'media' && f.endsWith('.css') && /\.permission\b/.test(read(f)));
+  assert.deepStrictEqual(later.map(([, f]) => f), []);
 });

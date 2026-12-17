@@ -2142,7 +2142,7 @@
           "type": "boolean",
           "default": false,
           "scope": "application",
-          "markdownDescription": "Open a conversation you pick in the **Conversations** list or the history list in the editor group you are in, instead of where `#agentTower.chat.lockEditorGroups#` puts a chat tab."
+          "markdownDescription": "Open a conversation you pick in the **Conversations** list or the history list in the editor group you are in, instead of where `#agentTower.chat.lockEditorGroups#` puts a chat tab. If a group already has chat tabs, the conversation opens there."
         },
         "agentTower.chat.spinnerVerbs": {
           "type": "object",

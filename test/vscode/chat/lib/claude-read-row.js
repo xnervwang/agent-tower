@@ -13,7 +13,9 @@
  *     pointer over its words is the page's own, not the hand;
  *   - pointed at, it shows no arrow, before its state words or anywhere else; a click on the call's name changes nothing;
  *   - neither what the call read nor its input is under it; a failed read shows only why: the panel's sentence with the
- *     program's words folded under it, which a click on the sentence shows, or those words in their box;
+ *     program's words folded under it, which a click on the sentence shows, or those words in their box, with no OUT
+ *     label but for a screen reader and, in high contrast, edged in the error colour; it says Failed at its right in a
+ *     pill;
  *   - its file's name is a link in the tab order: Tab from one Read's name goes on to the next one's, its focus ring the
  *     page's (--at-focus-outline) on its own edge with a link's corners, the name underlined; Enter opens the file.
  * Each colour is compared with what the theme's variable gives on the page. The theme and the tab are put back as they
@@ -39,12 +41,14 @@ function readRows(sel) {
   const ps = getComputedStyle(probe);
   const ring = { color: ps.outlineColor, width: ps.outlineWidth, style: ps.outlineStyle };
   const link = ps.color;
+  probe.style.color = 'var(--cc-error-text)';
+  const errorInk = getComputedStyle(probe).color;
   probe.remove();
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
   const before = (e) => (e ? getComputedStyle(e, '::before').content : null);
   const cls = document.body.classList;
   const active = document.activeElement;
-  return { theme: cls.contains('vscode-high-contrast') ? 'high-contrast' : cls.contains('vscode-light') ? 'light' : 'dark', ring, link,
+  return { theme: cls.contains('vscode-high-contrast') ? 'high-contrast' : cls.contains('vscode-light') ? 'light' : 'dark', ring, link, errorInk,
     rows: [...document.querySelectorAll(sel)].map((row) => {
       const head = row.querySelector(':scope > .tool-head');
       const name = head.querySelector(':scope .tool-summary');
@@ -64,6 +68,8 @@ function readRows(sel) {
           visible: name.matches(':focus-visible'), outline: { color: ns.outlineColor, width: ns.outlineWidth, style: ns.outlineStyle, offset: ns.outlineOffset },
           radius: ns.borderTopLeftRadius, deco: ns.textDecorationLine, color: ns.color },
         body: shown(body), input: shown(inBox), output: shown(outBox) ? outBox.textContent.replace(/\s+/g, ' ').trim() : null,
+        label: (() => { const l = outBox && outBox.querySelector(':scope > .tool-row-label'); if (!l) return null; const r = l.getBoundingClientRect(); return { text: l.textContent, w: r.width, h: r.height }; })(),
+        edge: body ? getComputedStyle(body).borderTopColor : null, pill: state ? getComputedStyle(state).borderTopLeftRadius !== '0px' && state.classList.contains('ef-word') : false,
         why: shown(why) ? why.textContent.trim() : null, whyOpen: why ? (why.querySelector('button') || { getAttribute: () => null }).getAttribute('aria-expanded') : null,
       };
     }) };
@@ -119,7 +125,12 @@ async function run(t) {
         } else {
           check(!before.body && before.why === null, `${what}: nothing under it, neither what it read nor its input`, before);
         }
-        check(before.state === w.end, `${what}: ${w.end ? `"${w.end}" at its right` : 'no words at its right'}`, before.state);
+        const end = w.error ? 'Failed' : w.end;
+        check(before.state === end && before.pill === !!w.error, `${what}: ${end ? `"${end}" at its right${w.error ? ', in a pill' : ''}` : 'no words at its right'}`, { state: before.state, pill: before.pill });
+        if (w.error && before.output !== null) {
+          check(!!before.label && before.label.w <= 1 && before.label.h <= 1, `${what}: the box of its words shows no OUT label, which is for a screen reader only`, before.label);
+          if (tag === 'high-contrast') check(before.edge === got.errorInk, `${what}: in high contrast the box's edge is the error colour`, { edge: before.edge, error: got.errorInk });
+        }
         check(before.link.role === 'link' && before.link.tabindex === '0', `${what}: its file's name is a link in the tab order`, before.link);
 
         /* Pointed at, then clicked on the call's name. */
@@ -160,7 +171,7 @@ async function run(t) {
       /* Pointed at the second row while the first name has the focus, for the picture. */
       await rows().nth(1).locator(':scope > .tool-head .tool-name').hover();
       const opts = { features: ['claude-read-row'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name}. In the log seven rows: "Read sample.txt ${FOLDER}" with "lines 1-5" at its right end, its file name "sample.txt" in a thin ${tag === 'high-contrast' ? 'orange' : 'blue'} focus ring with small round corners and underlined; "Read sample.txt ${FOLDER}" with nothing at its right; "Read empty.txt ${FOLDER}" with "Empty file" at its right; "Read missing.txt ${FOLDER}" with "The file doesn’t exist." and a small arrow pointing right under it; "Read sample.txt (lines 10-13) ${FOLDER}"; "Read locked.txt ${FOLDER}" with a box under it of the words "EACCES: permission denied, open '…/${FOLDER}/locked.txt'"; "Read ${FOLDER}" with "This is a folder, not a file." and its arrow under it; then the reply "${DONE}". The pointer is over the second row. Not: an arrow at the right of any row or before "lines 1-5" or "Empty file"; a box with "IN" or the input of a call; the lines of sample.txt under a row.` };
+        expect: `A Claude Code conversation in ${name}. In the log seven rows: "Read sample.txt ${FOLDER}" with "lines 1-5" at its right end, its file name "sample.txt" in a thin ${tag === 'high-contrast' ? 'orange' : 'blue'} focus ring with small round corners and underlined; "Read sample.txt ${FOLDER}" with nothing at its right; "Read empty.txt ${FOLDER}" with "Empty file" at its right; "Read missing.txt ${FOLDER}" with "Failed" in a small red pill at its right end and "The file doesn’t exist." and a small arrow pointing right under it; "Read sample.txt (lines 10-13) ${FOLDER}"; "Read locked.txt ${FOLDER}" with "Failed" in a red pill at its right end and a box under it of the words "EACCES: permission denied, open '…/${FOLDER}/locked.txt'" with no "OUT" in it${tag === 'high-contrast' ? ', the box edged in the error colour' : ''}; "Read ${FOLDER}" with "Failed" at its right and "This is a folder, not a file." and its arrow under it; then the reply "${DONE}". The pointer is over the second row. Not: an arrow at the right of any row or before "lines 1-5" or "Empty file"; a box with "IN" or the input of a call; the lines of sample.txt under a row.` };
       if (tag === 'dark') await shot('claude-read-row-01-dark', opts);
       else if (tag === 'light') await shot('claude-read-row-02-light', opts);
       else await shot('claude-read-row-03-high-contrast', opts);

@@ -34,6 +34,10 @@
     return ask && ask.item ? { decided: !!ask.item.decision, folded: (foldedAsks || []).includes(ask.item.requestId) } : null;
   }
 
+  /* Whether the request card `ask` (cardOf) waits folded to its title: a command's row then shows what it runs, as the
+     panel's Bash row does under a folded card, though it has no change of its own. */
+  const waitsFolded = (ask) => !!ask && !ask.decided && !!ask.folded;
+
   /* Whether call `item` runs with a change of its own and waits on a permission request (view-model `permissionItem`). */
   const waitsWithChange = (item) => !!item && item.kind === 'tool' && item.state === 'running' && !!item.permissionItem && !!item.change;
 
@@ -97,5 +101,5 @@
   /* Whether the head of row `entry` opens and shuts it on a click. */
   const opens = (entry) => !!entry && !!entry.el && !entry.el.classList.contains(HELD);
 
-  return { cardOf, holds, freed, opensDiff, answered, paint, opens, HELD, FREED };
+  return { cardOf, waitsFolded, holds, freed, opensDiff, answered, paint, opens, HELD, FREED };
 }));

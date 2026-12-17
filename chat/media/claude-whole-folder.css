@@ -51,14 +51,19 @@
     translate: 0 calc(.75em - 50%);
   }
   /* An arrow the row draws in its flow after those words (a change's counts that fold no lines, Failed over a change's
-     lines) keeps its place 3px after them and its right edge 2px past the folder's, and takes no room in the row; the
-     words stand in by its room: 3px, its 12px, less 2px. */
+     lines) keeps its place 3px after them, its right edge at the folder's, as the panel ends the words and their arrow
+     where the folder ends, and takes no room in the row; the words stand in by its room: 3px and its 12px. */
   body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .tool-state > :is(.n-add, .n-del)) > .chev:not([hidden]),
   body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .tool-state.ef-word) > .chev:not([hidden]) {
-    margin: 0 -2px 0 -16px;
+    margin: 0 0 0 -18px;
   }
   body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .chev:not([hidden])) > .tool-state:not(.ended-fold):has(> :is(.n-add, .n-del)),
   body:not([data-agent="Codex"]) .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .chev:not([hidden])) > .tool-state.ef-word {
-    margin-right: 13px;
+    margin-right: 15px;
+  }
+  /* A change's count that folds its lines, the arrow in its button (claude-ended-fold.css): its arrow tucked no further
+     than the folder's right edge, so the count stands 3px and the arrow's width in from it. */
+  body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir[data-whole]:not([hidden])) > .tool-state.ended-fold {
+    --cc-fold-tuck: 0px;
   }
 }

@@ -98,6 +98,26 @@ async function run(t) {
     if (!check(!!second, 'the second Edit of total.js asks with its card', await f.evaluate(C.readCards))) return;
     const stopShown = await f.evaluate(() => { const b = document.getElementById('stop'); return !!b && !b.hidden && b.getClientRects().length > 0; });
     check(stopShown, 'the Stop button shows while the card waits');
+    /* In either high contrast theme the Stop button stays in Claude's clay with an ivory mark and a clay edge, as the
+       Claude Code panel's new look draws it there. */
+    const stopLook = () => f.evaluate(() => {
+      const b = document.getElementById('stop');
+      const s = getComputedStyle(b);
+      return { hc: document.body.classList.contains('vscode-high-contrast'), light: document.body.classList.contains('vscode-high-contrast-light'),
+        background: s.backgroundColor, edge: s.borderTopColor, mark: getComputedStyle(b.querySelector('.stop-mark')).backgroundColor };
+    });
+    for (const [name, light, tag] of [['Default High Contrast', false, 'hc'], ['Default High Contrast Light', true, 'hcl']]) {
+      await theme(name);
+      const v = await until(async () => { const x = await stopLook(); return x.hc && x.light === light ? x : null; }, 15000, 200) || await stopLook();
+      check(v.background === 'rgb(198, 97, 63)' && v.edge === 'rgb(198, 97, 63)' && v.mark === 'rgb(250, 249, 245)',
+        `${name}: the Stop button is clay, rgb(198, 97, 63), edge included, with an ivory mark, rgb(250, 249, 245)`, v);
+      await pointerAway(page, f, until);
+      const expect = `${name}: the Edit of total.js asks with its card, and the square Stop button at the message box's lower right is filled in an orange clay with a pale square mark and no white or blue edge. Not: a black or dark blue Stop button, or a white edge round it.`;
+      if (tag === 'hc') await shot('stopped-request-00-stop-hc', { features: ['claude-stop-high-contrast'], part: C.EDITOR, expect });
+      else await shot('stopped-request-00-stop-hcl', { features: ['claude-stop-high-contrast'], part: C.EDITOR, expect });
+    }
+    await theme(DARK);
+    await until(async () => { const x = await stopLook(); return x.hc ? null : x; }, 15000, 200);
     await C.tap(f, '#stop');
 
     /* The two rows' words, names and end words' look, in a theme. */
@@ -111,13 +131,13 @@ async function run(t) {
       return v;
     };
     const live = await judge('dark', 'dark');
-    check(live.ended === 2, 'each turn ends with its Interrupted row', live.ended);
+    check(live.ended === 1, 'the turn whose Edit was declined ends with an Interrupted row; the one whose Edit was stopped, its row ending in Interrupted, has none, as on the panel', live.ended);
     check(C.fileText(folder, EDIT.file) === EDIT.before, 'total.js is as it was', C.fileText(folder, EDIT.file));
     const cards = await f.evaluate(C.readCards);
     check(!cards.broken.length && !C.BROKEN.test(cards.log) && !cards.errors.length && cards.log.includes(OPENING), 'the page draws both turns and logs no error', { broken: cards.broken, errors: cards.errors });
     await pointerAway(page, f, until);
     await shot('stopped-request-01-dark', { features: ['claude-stopped-request'], part: C.EDITOR,
-      expect: 'Two turns, each the message "[turn:claude-stopped-request] Count each item in the total.", the line "I will count each item in the total." and a row "Edit total.js" with its two lines (one removed, one added) drawn without colour, then a turn-end row "Interrupted". The first Edit row ends in the word "Declined", the second in "Interrupted", both words drawn alike. The names a screen reader reads are not drawn. Not: a card still open, "Declined" on the second row, "Stopped" at a row\'s end, or a row without its lines.' });
+      expect: 'Two turns, each the message "[turn:claude-stopped-request] Count each item in the total.", the line "I will count each item in the total." and a row "Edit total.js" with its two lines (one removed, one added) drawn without colour. The first Edit row ends in the word "Declined" and is followed by a turn-end row "Interrupted"; the second ends in "Interrupted" with no row under it, both words drawn alike. The names a screen reader reads are not drawn. Not: a card still open, "Declined" on the second row, "Stopped" at a row\'s end, a turn-end row "Interrupted" under the second Edit row, or a row without its lines.' });
     await theme(LIGHT);
     await judge('light', 'light');
     await pointerAway(page, f, until);

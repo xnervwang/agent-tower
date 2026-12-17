@@ -127,11 +127,18 @@
   /* Whether the slash menu lights its first row (`items` as slashItems gives them) for the words typed after the "/"
      before the user moves the highlight: always as Codex's menu does; as Claude Code's panel does elsewhere, only when
      that row is a good match for the words (slash-match.js claudeGood), none for no words, and none while the box
-     holds other words (`around`, slashAround). */
+     holds other words (`around`, slashAround). A row of one of the panel's actions is also a good match by the name it
+     shows and the action's other names, as the panel matches it (/general lights Extension settings). */
   function slashLit(items, query, { agentName, around = false } = {}) {
     const first = Array.isArray(items) ? items[0] : null;
     if (!first || typeof first.name !== 'string') return false;
-    return agentName === CODEX || (!around && matchOf().claudeGood(String(query || ''), asClaude(first)));
+    if (agentName === CODEX) return true;
+    if (around) return false;
+    const q = String(query || '');
+    const good = matchOf().claudeGood;
+    if (good(q, asClaude(first))) return true;
+    const action = first.panel && first.action ? Object.values(CLAUDE_ACTIONS).find((a) => a.id === first.action) : null;
+    return !!action && good(q, { label: String(first.label || action.label), aliases: action.aliases || [] });
   }
 
   /* The commands that answer a query, as matchGroups orders the agent's commands; the menu scrolls through all of them,

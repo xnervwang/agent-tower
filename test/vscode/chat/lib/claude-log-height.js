@@ -45,7 +45,7 @@ function readLog() {
   const rects = (nodes) => nodes.flatMap((n) => [...n.getClientRects()]).filter((x) => x.width > 0);
   const lines = (rs) => new Set(rs.map((x) => Math.round(x.top + x.height / 2))).size;
   const calls = [...log.querySelectorAll('.tool > .meta')].filter(shown).map((m) => {
-    const parts = [...m.querySelectorAll(':scope > .time, :scope > .elapsed, :scope > .call-figures > :is(.fig, .dur)')].filter(shown);
+    const parts = [...m.querySelectorAll(':scope > .time, :scope > .elapsed, :scope > .call-figures > :is(.fig, .dur), :scope > .stamp > .time, :scope > .stamp > .elapsed, :scope > .stamp > .call-figures > :is(.fig, .dur)')].filter(shown);
     const rs = rects(parts);
     return { right: rs.length ? Math.max(...rs.map((x) => x.right)) : 0, lines: lines(rs), whole: parts.every((x) => lines(rects([x])) === 1),
       figures: (m.querySelector('.call-figures') || {}).textContent || '' };

@@ -25,6 +25,7 @@ const path = require('path');
 const C = require('./t2-cards');
 const B = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-box-cap.js'));
 const L = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-line-cut.js'));
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-card-long-lines] Change the month in show.js.';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
@@ -168,7 +169,7 @@ async function run(t) {
     let v = await cardIn((x) => x.lines.length === 4 && !!x.note && kindOf(x) === 'dark');
     if (!check(!!v && v.lines.length === 4, 'the Edit of show.js asks with its card, its four lines in the box', v)) return;
     judgeCut('393px, dark', v);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('claude-card-long-lines-01-cut-393', { features: ['claude-card-long-lines'], part: C.EDITOR,
       expect: 'The chat about 393 pixels wide in a dark theme, the change\'s diff open beside it. The card "Make this edit to show.js?" with its folder, then the line "Long lines are cut here." with a small "Open diff" button on a slightly lighter fill with a thin edge, then the box: "function show() {", the removed line in a red band starting "… CHARLIE DELTA ECHO" over three rows and ending "… 78 more characters" in the text\'s own light colour, then the added line "const message = "alpha bravo…" in a green band, its rows after the first starting about six characters to the right of its first character; "2 more lines" or a similar row under the box. Not: the removed line drawn whole, no note over the box, or the added line\'s wrapped rows starting under its first character.' });
 
@@ -197,7 +198,7 @@ async function run(t) {
       v && { max: v.box.max, height: v.box.rect.height, view: v.view, full: v.box.full });
     check(!!del && del.hang === '4' && add.hang === '4' && del.rows.length >= 2 && near(del.rows[1].left - del.left, del.padding) && near(del.padding, add.padding),
       'both lines drawn whole hang their rows 6 columns in', del && { del: { hang: del.hang, padding: del.padding, rows: del.rows.slice(0, 2), left: del.left }, add: add.hang });
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('claude-card-long-lines-02-fit-600', { features: ['claude-card-long-lines'], part: C.EDITOR,
       expect: 'The chat about 600 pixels wide in a dark theme. The card "Make this edit to show.js?" with no "Long lines are cut here." line; its box shows "function show() {", the whole removed line "const message = "alpha bravo charlie…" over about six rows in a red band, the whole added line the same way in green with "april" marked, and "}", all in the box with no row under it; each line\'s rows after its first start about six characters in. Not: "… N more characters", a note over the box, or the box cut short with a row of more lines under it.' });
     got = await sizeTo(NARROW);
@@ -216,7 +217,7 @@ async function run(t) {
         && n.open.shadow.startsWith(x.inks.hairline), `${kind}: the words of the cut in the main ink, the note and Open diff in the read ink, its fill and hairline the theme's`,
       x && { end: d && d.end, note: n, inks: x.inks });
       if (kind === 'hc') {
-        await page.mouse.move(5, 5);
+        await pointerAway(page, f, until);
         await shot('claude-card-long-lines-03-cut-393-hc', { features: ['claude-card-long-lines'], part: C.EDITOR,
           expect: 'The same card in the high contrast theme, black with light edges: "Long lines are cut here." in white with "Open diff" in white inside a thin edge of the theme\'s contrast colour and no fill, and in the box the cut removed line ending "… 78 more characters" in white. Not: the words of the cut in grey, or "Open diff" on a grey fill.' });
       }

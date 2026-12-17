@@ -58,13 +58,15 @@ function readCard() {
   const log = document.getElementById('log');
   const bar = document.getElementById('bottom');
   const inFlow = (e) => { const c = getComputedStyle(e); return c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed'; };
-  const under = bar ? [...bar.children].filter(inFlow).reduce((a, e) => a + e.clientHeight, 0) + 26 : 0;
+  /* The blocks of the bar and the panel's button to the latest message, 28px high inside a 1px edge, which a zoomed-out
+     window draws on one screen pixel; the page at most its body's height when that is more, as the panel takes its root's. */
+  const under = bar ? [...bar.children].filter(inFlow).reduce((a, e) => a + e.clientHeight, 0) + 28 - 2 * (onePx > 1 ? onePx : 1) : 0;
   const k = getComputedStyle(card);
   const out = {
     label: text(card.querySelector('.perm-title .perm-label')),
     request: (card.querySelector('button[data-decision="allowOnce"]') || {}).dataset ? card.querySelector('button[data-decision="allowOnce"]').dataset.request : '',
     chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
-    view: Math.max(0, Math.min(log.clientHeight + 35, innerHeight) - under),
+    view: Math.max(0, Math.min(log.clientHeight + 35, Math.max(innerHeight, document.body.offsetHeight)) - under),
     viewSet: parseFloat(card.style.getPropertyValue('--view')),
     cardMax: parseFloat(k.maxHeight), cardOverflow: k.overflowY, card: rect(card),
     hc: document.body.classList.contains('vscode-high-contrast'), light: document.body.classList.contains('vscode-light'),
@@ -286,7 +288,8 @@ async function run(t) {
     if (grow) await C.tap(f, `${CARD} button[data-decision="allowOnce"][data-request="${grow.request}"]`);
 
     // DC3. The address's card: the card's room and view, the box held to 40% of the view.
-    const isFetch = (x) => !!x.address;
+    /* Read once the page has given the card its view: the address shows before the view is worked out, on a frame after. */
+    const isFetch = (x) => !!x.address && Number.isFinite(x.viewSet) && near(x.viewSet, x.view);
     const fetch = await cardIn('dark', isFetch);
     if (check(!!fetch, 'the WebFetch asks with its card, the address in a box', fetch || await f.evaluate(readCard))) {
       const room = Math.max(fetch.view * 0.7, Math.min(36 * fetch.chat, fetch.view - 118));

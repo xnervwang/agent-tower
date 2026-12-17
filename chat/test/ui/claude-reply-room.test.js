@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The room Copy and Bookmark keep under a reply of a Claude Code page that is not the last one, as the Claude Code
- * panel's new look keeps their row there (media/chat.js replyRooms and markLines, media/claude-reply-room.css):
- *   turn-end   your next message right after the reply: the row 3px under the words, the reply's room ending with
- *              the row, your message 12px under it, so its box 37px under the words
- *   in-turn    another row of the reply's turn after it (the line saying the model switched): the row right under the
- *              words, the reply's room ending with it, 22px under the words
- * The last reply keeps chat.css's room. The row keeps its place at rest, so that the pointer, the focus or a bookmark
+ * The row of Copy and Bookmark under a reply of a Claude Code page and the room it keeps, as the Claude Code panel's new
+ * look keeps their row (media/chat.js replyRooms and markLines, media/claude-reply-room.css): a row 24px high 3px under
+ * the words under the last reply (last; last-later with 5px under it when a row follows) and before your next message
+ * (turn-end, its box 37px under the words, its date line 8px under the row on a new day); a row 20px high 3px into the
+ * words' line when another row of its turn follows (in-turn, the switch line 22px under the words); its buttons 24px
+ * wide, as high as the row up to 24px, their icons 16px.
+ * The row keeps its place at rest, so that the pointer, the focus or a bookmark
  * shows Copy and Bookmark without moving anything; Codex and OpenCode pages keep chat.css's room.
  */
 const test = require('node:test');
@@ -51,19 +51,21 @@ function value(css, sel, prop) {
 const px = (v) => { assert.match(String(v), /^-?\d+(\.\d+)?px$|^0$/, `a length in px: ${v}`); return parseFloat(v); };
 const CC = 'body:not([data-agent="Codex"]) .msg.reply.tl';
 
-test('replyRooms gives each reply with Copy and Bookmark but the last ones the room of what follows it', () => {
-  const user = { reply: false, ends: true, acts: false, user: true };
-  const R = { reply: true, ends: true, acts: true, user: false };
-  const bare = { reply: true, ends: true, acts: false, user: false };
-  const tool = { reply: false, ends: true, acts: false, user: false };
-  const line = { reply: false, ends: false, acts: false, user: false };
-  const queued = { reply: false, ends: false, acts: false, user: false };
+test('replyRooms gives each reply with Copy and Bookmark the room of what follows it', () => {
+  const user = { reply: false, ends: true, acts: false, user: true, row: true };
+  const R = { reply: true, ends: true, acts: true, user: false, row: true };
+  const bare = { reply: true, ends: true, acts: false, user: false, row: true };
+  const tool = { reply: false, ends: true, acts: false, user: false, row: true };
+  const line = { reply: false, ends: false, acts: false, user: false, row: true };
+  const gone = { reply: false, ends: false, acts: false, user: false, row: false };
+  const queued = { reply: false, ends: false, acts: false, user: false, row: false };
   assert.equal(typeof P.replyRooms, 'function', 'the page exports it');
-  assert.deepEqual(P.replyRooms([user, R, user, R]), ['', 'turn-end', '', ''], 'your next message after it ends its turn; the last reply keeps chat.css\'s room');
-  assert.deepEqual(P.replyRooms([user, R, line, user, R]), ['', 'in-turn', '', '', ''], 'the model line of its turn comes first');
-  assert.deepEqual(P.replyRooms([user, R, line]), ['', '', ''], 'the last reply with a line after it keeps chat.css\'s room');
-  assert.deepEqual(P.replyRooms([user, R, queued]), ['', '', ''], 'a message still queued does not end it');
-  assert.deepEqual(P.replyRooms([user, bare, tool, R, user, R]), ['', '', '', 'turn-end', '', ''], 'a reply without Copy and Bookmark has no room for them');
+  assert.deepEqual(P.replyRooms([user, R, user, R]), ['', 'turn-end', '', 'last'], 'your next message after it ends its turn; the last reply with nothing after it');
+  assert.deepEqual(P.replyRooms([user, R, line, user, R]), ['', 'in-turn', '', '', 'last'], 'the model line of its turn comes first');
+  assert.deepEqual(P.replyRooms([user, R, line]), ['', 'last-later', ''], 'the last reply with a line after it');
+  assert.deepEqual(P.replyRooms([user, R, gone]), ['', 'last', ''], 'a row the log does not show is not one after it');
+  assert.deepEqual(P.replyRooms([user, R, queued]), ['', 'last', ''], 'a message still queued does not end it, nor is it a row after it');
+  assert.deepEqual(P.replyRooms([user, bare, tool, R, user, R]), ['', '', '', 'turn-end', '', 'last'], 'a reply without Copy and Bookmark has no room for them');
   assert.deepEqual(P.replyRooms([user, R, line, line, user]), ['', 'in-turn', '', '', ''], 'what counts is the row right after it');
   assert.deepEqual(P.replyRooms([]), []);
 });
@@ -77,31 +79,45 @@ test('a Claude Code or OpenCode page marks that room as it marks the last replie
   assert.match(branch, /const rooms = P\.replyRooms\(kids\.map\(/);
   assert.match(branch, /acts: reply && !!n\.querySelector\(':scope > \.reply-acts'\)/);
   assert.match(branch, /user: c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)/);
+  assert.match(branch, /row: n !== earlierEl && n !== statusEl && n !== queuedEl && !c\.contains\('queued-msg'\) && shown\(n\)/, 'a row after it is one the log shows, not the working line nor the queue');
   assert.match(branch, /n\.dataset\.actsRoom = rooms\[i\]/);
   assert.match(branch, /delete n\.dataset\.actsRoom/, 'the mark goes when the reply becomes the last again or loses its row');
   assert.equal((PAGE.match(/actsRoom/g) || []).length, 4, 'nothing else in the page writes it');
 });
 
-test('claude-reply-room.css gives the two rooms, on a Claude Code or OpenCode page only, after chat.css', () => {
+test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page only, after chat.css, with the panel\'s numbers', () => {
   assert.ok(at('claude-reply-room.css') > at('chat.css'), 'loaded after chat.css');
-  const pad = value(CSS, 'body .msg.reply.tl', 'padding');
-  assert.equal(pad, '10px 0 8px', 'chat.css\'s room under a reply');
-  assert.equal(value(CSS, 'body .msg.reply.tl > .reply-acts', 'margin-top'), '4px', 'chat.css\'s place of the row under the last reply');
-  const rowHeight = px(value(CSS, '.reply-act', 'height'));
-  assert.equal(rowHeight, 22, 'the row is its buttons\' height');
-  const userTop = /margin: (\d+)px 0 8px;/.exec(rule(CSS, 'body .msg.user,\nbody .msg.user[data-next="reply"],\nbody .msg.user[data-next="row"]'));
-  assert.ok(userTop, 'chat.css\'s room over your message');
-  assert.equal(Number(userTop[1]), 16);
-
-  assert.equal(value(ROOM, `${CC}[data-acts-room]`, 'padding-bottom'), '0', 'the room ends with the row');
-  const endTop = px(value(ROOM, `${CC}[data-acts-room="turn-end"] > .reply-acts`, 'margin-top'));
-  const endUser = px(value(ROOM, `${CC}[data-acts-room="turn-end"] + .msg.user`, 'margin-top'));
-  const inTop = px(value(ROOM, `${CC}[data-acts-room="in-turn"] > .reply-acts`, 'margin-top'));
-  assert.equal(endTop + rowHeight + endUser, 37, 'turn-end: your message\'s box 37px under the words, as on the panel');
-  assert.equal(endTop, 3, 'turn-end: the row 3px under the words');
-  assert.equal(inTop + rowHeight, 22, 'in-turn: the next row 22px under the words, as on the panel');
-  assert.equal(inTop, 0, 'in-turn: the row right under the words');
-  assert.ok(4 + rowHeight + 8 > endTop + rowHeight && 4 + rowHeight + 8 > inTop + rowHeight, 'the last reply keeps the larger room, 34px');
+  const ROOMED = `${CC}[data-acts-room]`;
+  const v = (sel, prop) => value(ROOM, sel, prop);
+  assert.equal(v(ROOMED, 'padding-bottom'), '0', 'the room ends with the row and what is under it');
+  assert.equal(v(ROOMED, '--acts-height'), 'max(24px, 1.2em)', 'a row 24px high, as the panel\'s --actions-height');
+  assert.equal(v(ROOMED, '--acts-gap'), '3px');
+  assert.equal(v(ROOMED, '--acts-below'), '0px');
+  assert.equal(v(`${CC}[data-acts-room="last-later"]`, '--acts-below'), '5px', 'the last reply with a row after it: 5px under the row');
+  assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-height'), 'max(20px, 1.2em)', 'in-turn: 20px high');
+  assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-gap'), '-3px', 'in-turn: 3px into the words\' line');
+  assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-below'), '3px');
+  assert.equal(v(`${ROOMED} > .reply-acts`, 'height'), 'var(--acts-height)');
+  assert.equal(v(`${ROOMED} > .reply-acts`, 'margin'), 'var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px)) -5px', 'the row in its place, 5px out of the words\' left edge');
+  assert.equal(v(`${ROOMED} > .reply-acts`, 'gap'), '0', 'the buttons next to each other');
+  const IN = `${CC}[data-acts-room="in-turn"] > .reply-acts`;
+  assert.equal(v(IN, 'position'), 'relative', 'in-turn: drawn up into the words\' line, which a floating time line\'s foot would stop a margin at');
+  assert.equal(v(IN, 'top'), 'var(--acts-gap)');
+  assert.equal(v(IN, 'margin-top'), '0');
+  assert.equal(v(IN, 'margin-bottom'), 'calc(var(--acts-below) + var(--acts-gap) + var(--line-room, 0px))', 'the same room under it: 20px under the words');
+  assert.equal(v(`${ROOMED} > .reply-acts > .reply-act`, 'width'), '24px');
+  assert.equal(v(`${ROOMED} > .reply-acts > .reply-act`, 'height'), 'min(var(--acts-height), 24px)', '24 by 24, or 24 by 20 in-turn');
+  assert.equal(v(`${ROOMED} > .reply-acts > .reply-act .codicon`, 'font-size'), '16px');
+  const user = px(v(`${CC}[data-acts-room="turn-end"] + .msg.user`, 'margin-top'));
+  assert.equal(3 + 24 + user, 37, 'turn-end: your message\'s box 37px under the words, as on the panel');
+  const dayUser = px(v(`${CC}[data-acts-room="turn-end"] + .msg.user:has(> .day-line:first-child)`, 'margin-top'));
+  const dayTop = /margin: (\d+)px 0 \d+px;/.exec(rule(CSS, '.day-line'));
+  assert.ok(dayTop, 'chat.css\'s room over the date line');
+  assert.equal(dayUser + Number(dayTop[1]), 8, 'a new day: its date line 8px under the row, as the panel puts the date between the turns');
+  const switchTop = px(v(`${ROOMED}[data-acts-line]`, '--line-room'));
+  assert.match(PAGE, /const line = !!rooms\[i\] && !!n\.nextElementSibling && n\.nextElementSibling\.classList\.contains\('switch-line'\);/, 'marked where the switch line comes right after it');
+  assert.equal(-3 + 20 + 3 + switchTop, 22, 'in-turn: the switch line 22px under the words, as on the panel');
+  assert.equal(3 + 24 + 5 + switchTop, 34, 'last-later: the switch line 34px under the words, as on the panel');
 
   for (const [sel] of rules(ROOM)) {
     for (const one of sel.split(',')) {

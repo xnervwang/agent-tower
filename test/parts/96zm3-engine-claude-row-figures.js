@@ -89,8 +89,8 @@ module.exports = async ({ eq, root }) => {
     { type: 'toolCall', id: 'e1', name: 'Edit', input: { file_path: '/w/c.txt', old_string: 'x', new_string: 'y' }, replyId: 'm1', at: 1200 },
     { type: 'toolCall', id: 'e2', name: 'Edit', input: { file_path: '/w/d.txt', old_string: 'x', new_string: 'y' }, replyId: 'm1', at: 1210 }, use(20000),
     { type: 'usage', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextUsed: 20000, contextWindow: 1000000, costUsd: 0.12 }]);
-  eq(lines(asked), [['text:Editing.', 'ctx 2% · opus-5-5 medium'], ['Edit', 'ctx 2% · cost $0.120 · opus-5-5 medium'], ['Edit', 'ctx 2% · cost $0.120 · opus-5-5 medium']],
-    'a cost read after the reply\'s usage goes on its calls and not on its words');
+  eq(lines(asked), [['text:Editing.', 'ctx 2% · opus-5-5 medium'], ['Edit', 'ctx 2% · opus-5-5 medium'], ['Edit', 'ctx 2% · cost $0.120 · opus-5-5 medium']],
+    'a cost read after the reply\'s usage goes on its newest call alone, not on its words or the call before');
   const later = reduce('claude', [start('T1', 1000),
     { type: 'toolCall', id: 'e1', name: 'Edit', input: { file_path: '/w/c.txt', old_string: 'x', new_string: 'y' }, replyId: 'm1', at: 1200 }, use(20000),
     { type: 'toolResult', id: 'e1', content: 'ok', isError: false, at: 1300 }, { type: 'text', delta: 'Next', replyId: 'm2', at: 1400 },

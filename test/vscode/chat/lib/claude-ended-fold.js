@@ -26,6 +26,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { DECLINED, CUT, DONE, BASH, LEFT, END } = require('../helper/stand-in-turns/claude-ended-fold');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
@@ -82,6 +83,7 @@ function readRing(name) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  const PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   for (const e of [DECLINED, DONE, LEFT]) {
     const file = path.join(folder, e.file);
@@ -98,7 +100,7 @@ async function run(t) {
     const ended = await c.ended(END);
     check(!!ended, 'the turn of a declined edit, an interrupted write, an edit that went through, a declined command and an edit left running ends', ended && ended.log.slice(-400));
     common.drewCleanly(check, ended, 'the rows and their words');
-    const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+    const near = (a, b) => SP.near(a, b, PX, NEAR);
     const away = async () => {
       await c.f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
       await until(() => c.f.evaluate(() => !document.querySelector('#log .tool-head:hover')), 5000, 100);
@@ -177,7 +179,7 @@ async function run(t) {
         const back = await until(async () => { const v = await c.f.evaluate(readRows); const r = v.rows.find((x) => x.summary === name(DECLINED)); return r && r.open ? r : null; }, 5000, 100);
         check(!!back && back.expanded === 'true' && back.body && back.turn === '90deg', 'Enter on it shows the change again, the caret pointing down', back);
         const ring = await c.f.evaluate(readRing, name(DECLINED));
-        check(!!ring && ring.focused && ring.visible && ring.content === '""' && ring.outline === got.ring && /^solid 1px /.test(ring.outline) && ring.offset === '-1px' && ring.radius === '6px',
+        check(!!ring && ring.focused && ring.visible && ring.content === '""' && ring.outline === got.ring && ring.outline.startsWith('solid ') && SP.isEdge(ring.outline.split(' ')[1], 1, PX) && SP.isEdge(-parseFloat(ring.offset), 1, PX) && ring.radius === '6px',
           `Dark 2026: held by the keyboard, it has the page's focus ring, 1px of the panel's accent (${got.ring}), inside a box with 6px corners`, { ring, page: got.ring });
         check(!!ring && near(ring.left, ring.pill.left - 4) && near(ring.right, ring.caretRight + 2) && near(ring.height, 24) && near(ring.top, ring.pill.top + ring.pill.height / 2 - 12),
           'that edge round the pill and the caret, 4px past their ends, 24px high on their middle', ring);
@@ -201,7 +203,7 @@ async function run(t) {
         await openIs(true);
         const ring = await c.f.evaluate(readRing, name(DECLINED));
         const width = tag.startsWith('high-contrast') ? '2px' : '1px';
-        check(!!ring && ring.visible && ring.outline === got.ring && ring.outline.startsWith(`solid ${width} `) && ring.offset === '-1px' && ring.radius === '6px'
+        check(!!ring && ring.visible && ring.outline === got.ring && ring.outline.startsWith('solid ') && SP.isEdge(ring.outline.split(' ')[1], parseFloat(width), PX) && SP.isEdge(-parseFloat(ring.offset), 1, PX) && ring.radius === '6px'
           && near(ring.left, ring.pill.left - 4) && near(ring.right, ring.caretRight + 2) && near(ring.height, 24),
           `${themeName}: held by the keyboard, the page's focus ring, ${width} of the panel's accent (${got.ring}), round the pill and the caret`, { ring, page: got.ring });
         await blur();

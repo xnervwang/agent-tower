@@ -875,6 +875,8 @@ const END_NOTICES = {
 /* The outcomes a toolResult may carry (src/engines/contract.js): the user declined the call, stopped it, approved a plan
    or kept the agent planning. */
 const TOOL_OUTCOMES = Object.freeze(['declined', 'interrupted', 'approved', 'kept']);
+/* What can refuse a call without asking the user, as Claude Code's engine names it (toolResult `refusedBy`). */
+const REFUSERS = Object.freeze(['rule', 'hook', 'auto_mode', 'dont_ask']);
 
 /* ---------- state helpers ---------- */
 
@@ -2408,6 +2410,9 @@ function reduce(s, ev, now) {
         if (typeof refusal.suggestion === 'string') patch.fileRefusal.suggestion = clip(refusal.suggestion, 1000);
       }
       if (ev.inputChanged === true) patch.inputChanged = true;
+      /* What refused the call without asking the user, when the engine says (Claude Code's `refusedBy`: a hook, a rule,
+         Don't ask mode or auto mode), whose row keeps the line over the reason (media/claude-shell-box.js). */
+      if (REFUSERS.includes(ev.refusedBy)) patch.refusedBy = ev.refusedBy;
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
         const found = lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
@@ -2575,7 +2580,12 @@ function reduce(s, ev, now) {
         const r = append(s, { kind: 'compaction', turn: s.turn ? s.turn.id : null, ...patch });
         s = { ...r.s, compaction: r.id };
       }
-      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}) };
+      /* `ringReset`: a Claude Code conversation's ring stands at 0% from a finished compaction until a call counts the
+         context again, as the Claude Code panel zeroes its ring's count at a compact boundary; the counts it held then
+         (`stale`: the head's and the last call's, `callContext`), which the turn's own end may report again, do not
+         count. */
+      const reset = status === 'completed' && s.engine === 'claude' ? { ringReset: { stale: [s.contextUsed, s.callContext] } } : {};
+      return { ...s, compaction: status === 'running' ? s.compaction : null, lastAt: at, ...(status === 'completed' ? { contextDetail: keptDetail(s.contextDetail) } : {}), ...reset };
     }
 
     /* The account counts the context as it is when it answers, as a call's usage does when it comes: the head takes
@@ -2651,7 +2661,8 @@ function reduce(s, ev, now) {
          Claude Code conversation the reported window replaces the list's too: Claude Code's list says 200,000 for a model
          it knows no window of, which may have a million (reportedFirst). */
       const win = typeof ev.contextWindow === 'number' && isFinite(ev.contextWindow) && ev.contextWindow > 0 ? ev.contextWindow : 0;
-      s = { ...s, contextUsed: used, retry: null };
+      s = { ...s, contextUsed: used, retry: null, ...(typeof ev.contextUsed === 'number' ? { callContext: ev.contextUsed } : {}) };
+      if (s.ringReset && used > 0 && !s.ringReset.stale.includes(used)) s = { ...s, ringReset: null };
       const parts = usageParts(ev);
       if (parts) s = { ...s, usage: parts };
       const meter = meterOf(s.meter, ev);
@@ -2691,9 +2702,14 @@ function reduce(s, ev, now) {
         /* The calls made since the last usage came from the reply this usage is of, and take its figures, as on a
            Claude Code page do its rows of words and thinking (awaitsUsage). A cost that comes after that reply's own
            usage, the program's count read as a request was answered or the turn's result, goes on the calls of the
-           newest reply (newestCalls()). */
+           newest reply (newestCalls()); on a Claude Code page only on the newest of them, as Claude Code Plus writes
+           it on the newest row alone. */
+        const replayed = ev.replayed === true && s.engine === 'claude';
+        /* A reopened Claude Code turn's usage (`replayed`) leaves its rows with the model alone, as Claude Code Plus
+           writes only the delay and the model over the rows of a reopened conversation. */
+        if (replayed) s = { ...s, turn: { ...s.turn, sinceUsage: [] } };
         const since = s.turn.sinceUsage || [];
-        const calls = since.length ? since : cost != null ? newestCalls(s) : [];
+        const calls = since.length ? since : cost != null && !replayed ? newestCalls(s).slice(s.engine === 'claude' ? -1 : 0) : [];
         if (calls.length) {
           const figures = callFigures(s);
           for (const id of calls) s = replace(s, id, figuresPatch(s, id, figures));
@@ -3016,6 +3032,7 @@ function head(s) {
     contextText: s.contextUsed ? `${fmtTokens(s.contextUsed)}${window ? ` of ${fmtTokens(window)}` : ''} tokens` : '',
     contextBreakdown: breakdownText(s.usage, s.contextUsed),
     contextDetail: s.contextDetail || null,
+    ...(s.ringReset ? { contextReset: true } : {}),
     compactAt: s.meter ? s.meter.compactAt : null,
     compactSource: s.meter ? s.meter.compactSource : '',
     windowFrom: s.meter ? s.meter.windowFrom || null : null,

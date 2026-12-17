@@ -147,7 +147,7 @@ test("Codex's other requests and the other pages are left as they are", () => {
 test("the page draws the waiting call as Question, hides it once its question is settled, and gives the question's row its figures", () => {
   assert.match(PAGE, /entry\.name\.textContent = asking \? 'Question' : /);
   assert.match(PAGE, /entry\.el\.hidden = !!item\.questionItem && !asking;/);
-  assert.match(PAGE, /if \(asked && asked\.qBox && asked\.time && !asking\) callFiguresInto\(asked, item\);/);
+  assert.match(PAGE, /if \(asked && asked\.qBox && asked\.time && !asking\) \{ asked\.figuresFrom = item; callFiguresInto\(asked, item\); \}/);
   assert.match(PAGE, /if \(item\.decision && item\.doneAt\) entry\.time\.textContent = `\$\{stamp\(item\.at\)\}→\$\{clock\(item\.doneAt\)\}`;/);
   assert.match(PAGE, /if \(AGENT === 'Claude Code' \|\| \(AGENT === 'Codex' && !cxOwn\)\) ccAskCard\(entry\);/, "the card is Claude Code's card, as before");
 });

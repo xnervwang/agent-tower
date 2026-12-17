@@ -187,12 +187,12 @@ async function run(t) {
     check(Math.abs(got - narrow) <= 2, `the chat's page is about ${narrow} pixels wide, the Edit's box ${CUT_BOX}px rather than ${e ? e.width : '?'}px`, got);
     await c.f.evaluate(bringIn, 'SUMMARY');
     const cutOf = (l) => { const m = l && l.end && /^… ([\d,]+) more characters$/.exec(l.end.words); return m ? Number(m[1].replace(/,/g, '')) : 0; };
-    e = await rowIn('SUMMARY', 'edit', (x) => x.lines.length >= 2 && !!x.lines[0].end && x.buttons.length === 1);
+    e = await rowIn('SUMMARY', 'edit', (x) => x.lines.length >= 2 && !!x.lines[0].end && !!x.lines[1].end && x.buttons.length === 1);
     for (const [l, whole, what] of [[e && e.lines[0], LONG.old, 'removed'], [e && e.lines[1], LONG.new, 'added']]) {
       const n = cutOf(l);
       check(n > 0 && whole.startsWith(l.text) && l.text.length + n === whole.length && !l.front,
         `at ${narrow}px the ${what} line is cut, "… ${n} more characters" after what is left of it, N what was cut`, l && { text: l.text, end: l.end, whole: whole.length });
-      check(!!l && l.rows.length >= 2 && l.rows.length <= 4 && l.end.display === 'inline-block' && l.end.color === e.quiet && l.end.cursor === 'pointer',
+      check(!!l && !!l.end && l.rows.length >= 2 && l.rows.length <= 4 && l.end.display === 'inline-block' && l.end.color === e.quiet && l.end.cursor === 'pointer',
         `the ${what} line takes at most 3 rows and its words, in the quiet ink`, l && { rows: l.rows.length, end: l.end, quiet: e.quiet });
     }
     check(!!e && !e.lines[2].end, 'the unchanged line is not cut', e && e.lines[2]);
