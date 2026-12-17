@@ -4565,6 +4565,10 @@ async function main() {
        its tabs are closed, found by a path whose drive letter can differ in case from the tab's, on the stand-in claude
        program (lib/claude-step-leftovers.js). */
     if (!real && step('claude-step-leftovers')) await require('./lib/claude-step-leftovers').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The editor in front that is not a text editor of a file on disk: an image in the image preview, a notebook and an
+       untitled document, each the open file as in the Claude Code panel, its pill lit under the box and the message
+       going with the engine's <ide_opened_file> naming it, on the stand-in claude program (lib/claude-open-file-kinds.js). */
+    if (!real && step('claude-open-file-kinds')) await require('./lib/claude-open-file-kinds').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The cost on a Claude Code page's Edit and Write rows: the count the program gives once each call is allowed, as
        Claude Code Plus writes it on the line over the call, none on a Read's, the turn's on the reply's; the line wrapped
        between its figures 346 and 393 pixels wide, in a dark, a light and a high contrast theme, on the stand-in claude
@@ -5171,6 +5175,26 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* The box over a Codex conversation's context ring once the work plan is in its context: the work plan's line under
+       Total; the information box keeps its six rows (lib/cx-planhover.js). */
+    if (!real && step('cx-planhover')) await require('./lib/cx-planhover').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A temporary Codex conversation renamed from its tab's menu and its header's Chat actions once its first message is
+       sent, and not before; its name kept without the hourglass, on the stand-in app-server (lib/cx-cxtemprename.js). */
+    if (!real && step('cx-cxtemprename')) await require('./lib/cx-cxtemprename').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* A Codex page hides a quiet reply ("-", [[quiet]], [[quiet]] after a command) with its figures and the command's
+       row, as the other pages do; a sub-agent's card on the agent map has a hover text that says the time its second
+       line says as that line ticks, on a Codex, a Claude Code and an OpenCode page (lib/cx-mapquiet.js). */
+    if (!real && step('cx-mapquiet')) await require('./lib/cx-mapquiet').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Open config.toml in the Codex Settings tab of a conversation whose group is locked: config.toml opens as one more
+       tab of that group, as Codex's settings page opens it in its own group, with no new group beside it
+       (lib/cx-configopen.js). */
+    if (!real && step('cx-configopen')) await require('./lib/cx-configopen').run({ page, call, check, shot, until, sleep, frameWith });
+    /* An OpenCode conversation's own row in its Agent map takes its tab's dot: ringed while only a command it left in
+       the background runs, red while its subagent's request waits on you (lib/opencode-map-me-dot.js). */
+    if (!real && step('opencode-map-me-dot')) await require('./lib/opencode-map-me-dot').run({ page, call, ext, check, shot, until });
+    /* A Codex conversation signed in with ChatGPT on the free plan has Upgrade for higher limits in its Settings menu,
+       which asks VS Code to open ChatGPT's pricing page; on the Plus plan it has none (lib/cx-upgrade.js). */
+    if (!real && step('cx-upgrade')) await require('./lib/cx-upgrade').run({ page, call, check, shot, until, sleep, frameWith });
     /* A Codex conversation Codex took in from a transcript and has not opened since: its time under a new Codex page's
        Recent sessions, on its session list row and in that row's hover is when its last turn ended (lib/cx-rowtime.js). */
     if (!real && step('cx-rowtime')) await require('./lib/cx-rowtime').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });

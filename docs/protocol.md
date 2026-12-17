@@ -257,7 +257,7 @@ Only `protocol` and `id` are required. A missing member, or one that throws when
 | `shown: true` | The source changes the choice in the window that shows the conversation, as the user would in its model picker: the next message uses it, and a turn running now is not interrupted |
 | `shown: false` | No window shows the conversation. When the conversation host has it open, the source makes the change on the conversation its agent runs, which uses it from its next message; otherwise the source keeps the choice as the conversation's own and uses it the next time the conversation opens |
 | After a change | The source writes the conversation's model file with `change` (see Model files), shows a notice in the window that shows the conversation, or in the first window that shows it later: `Supervisor "<supervisor title>" changed the model of "<conversation title>" to <label>, effort <effort>, as you asked.` (without `, effort <effort>` when there is no effort), translated when the source's interface is, and writes one line to its output channel |
-| The result | `model`, `effort` and `label` are what the conversation uses after the call as its source reports it (`label` as in Model files), `''` when it reports none, and `from` is `{ model, effort }`, what it used before; every field but `from` is a string. Strings are cut to 200 characters, the `reason` to 300 |
+| The result | `model`, `effort` and `label` are what the conversation uses after the call as its source reports it (`label` as in Model files), `''` when it reports none, and `from` is `{ model, effort }`, what it used before; every field but `from` is a string. Strings are cut to 200 characters, the `reason` to 4,000 |
 
 | `outcome` | Meaning |
 | --- | --- |

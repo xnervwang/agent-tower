@@ -284,6 +284,7 @@ const NEEDS = {
   'claude-ended-fold': [],
   'claude-long-lines': [],
   'claude-step-leftovers': [],
+  'claude-open-file-kinds': [],
   'claude-call-cost': [],
   'claude-deny-box-lit': [],
   'claude-suggestion-key': [],
@@ -425,6 +426,12 @@ const NEEDS = {
   'opencode-edit-search': [],
   'opencode-row-figures': [],
   'opencode-folded-open-diff': [],
+  'cx-planhover': [],
+  'cx-cxtemprename': [],
+  'cx-mapquiet': [],
+  'cx-configopen': [],
+  'opencode-map-me-dot': [],
+  'cx-upgrade': [],
   'cx-rowtime': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

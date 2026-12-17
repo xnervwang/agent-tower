@@ -129,4 +129,4 @@ const initOffered = (cwd, home = '', platform = process.platform) => {
 /* Whether `cwd` already has an AGENTS.md, which /init then leaves alone. */
 const hasAgentsFile = (cwd) => { try { return fs.existsSync(path.join(String(cwd), 'AGENTS.md')); } catch (_) { return false; } };
 
-module.exports = { reviewOf, reviewShown, previewTitle, markReviews, inRepository, initOffered, hasAgentsFile, INIT_PROMPT, INIT_EXISTS, REVIEW_HEAD, REQUEST_HEAD, UNCOMMITTED_ASK };
+module.exports = { reviewOf, reviewShown, previewTitle, markReviews, inRepository, REPO_KEPT_MS, initOffered, hasAgentsFile, INIT_PROMPT, INIT_EXISTS, REVIEW_HEAD, REQUEST_HEAD, UNCOMMITTED_ASK };

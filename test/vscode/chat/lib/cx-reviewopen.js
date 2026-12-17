@@ -19,6 +19,9 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+/* How long the Codex engine keeps its answer to whether a folder is in a git repository (review-init.js), which it gives
+   a new page's / list /review by. */
+const { REPO_KEPT_MS } = require(path.join(ROOT, 'src', 'engines', 'codex', 'review-init.js'));
 const EDITOR = '#workbench\\.parts\\.editor';
 const QUIET = 'agentTower.notifications.waiting';
 const STARTED = 'Code review started in a new chat';
@@ -49,6 +52,10 @@ const TABS = 'return vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t, i
 /* Closes the webview tabs after the first `keep` of them. */
 const CLOSE_AFTER = 'const web = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input && t.input.viewType); await vscode.window.tabGroups.close(web.slice(arg[0])); return true;';
 
+/* Whether the / menu's rows `rows` list Code review, its /review: the page's list comes with the page's first messages,
+   and the menu opened before it is drawn again once it is there. */
+const listsReview = (rows) => Array.isArray(rows) && rows.some((r) => r.item && r.name === 'Code review');
+
 /* The rows of the / menu, or null while it is closed. */
 function readMenu() {
   const m = document.getElementById('menu');
@@ -75,7 +82,12 @@ async function run(t) {
   const shot = async (name, opts) => { await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {}); return t.shot(name, opts); };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-reviewopen-'));
   const log = path.join(dir, 'fake-codex.jsonl');
+  const made = !!t.folder && !fs.existsSync(path.join(t.folder, '.git'));
   const undo = t.folder ? makeRepo(t.folder) : () => {};
+  /* The step before may have opened a Codex page in this folder while it was none, and a page made while the engine
+     still keeps that answer is given a / list without /review, which it keeps until a turn ends: the page is opened
+     only once that answer has run out. */
+  const madeAt = Date.now();
   await setting(QUIET, false).catch(() => {});
   let kept = null;
   try {
@@ -83,6 +95,7 @@ async function run(t) {
     await setting('agentTower.chat.codex.channels', [{ name: 'Review stand-in', program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: log } }]);
     await sleep(500);
     kept = (await call(TABS).catch(() => [])).filter((x) => x.web).length;
+    if (made) await sleep(Math.max(0, madeAt + REPO_KEPT_MS + 250 - Date.now()));
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     await sleep(1500);
     const first = await until(async () => {
@@ -98,7 +111,7 @@ async function run(t) {
     await first.fill('#input', '');
     await first.click('#input');
     await first.type('#input', '/rev');
-    const rows = await until(() => first.evaluate(readMenu).then((r) => (r && r.length ? r : null)), 8000);
+    const rows = (await until(() => first.evaluate(readMenu).then((r) => (listsReview(r) ? r : null)), 8000)) || await first.evaluate(readMenu).catch(() => null);
     const review = (rows || []).find((r) => r.item && r.name === 'Code review');
     if (!check(!!review, 'the / menu lists Code review, its /review', rows)) return;
     await first.click(`#menu .menu-item[data-index="${review.index}"]`);
@@ -148,4 +161,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run };
+module.exports = { run, listsReview };
