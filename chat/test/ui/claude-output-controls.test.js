@@ -88,10 +88,10 @@ test('a listing\'s whole box is as tall as its lines; Show less only changes its
   assert.equal(box['max-height'], 'none');
   assert.equal(box.overflow, 'visible');
   const TAILCSS = rulesOf(read('claude-out-tail.css'));
-  const top = of(TAILCSS, 'body[data-agent="Claude Code"] .tool-out .out-less-top');
+  const top = of(TAILCSS, 'body:not([data-agent="Codex"]) .tool-out .out-less-top');
   assert.equal(top.float, 'right');
   assert.equal(top.margin, '-3px -6px -8px 6px', 'floating at the right of the first line, as the panel\'s');
-  assert.equal(of(TAILCSS, 'body[data-agent="Claude Code"] .tool-out .out-less:hover').color, 'var(--vscode-foreground)');
+  assert.equal(of(TAILCSS, 'body:not([data-agent="Codex"]) .tool-out .out-less:hover').color, 'var(--vscode-foreground)');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out button.out-less[data-out-whole]::before').content, '"Show less" / ""');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out button.out-less:hover').background, 'transparent', 'nothing drawn behind it');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out button.out-less:focus-visible')['outline-offset'], '-2px');
