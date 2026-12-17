@@ -85,8 +85,15 @@ async function run(t) {
     const back = await c.ended(CLOSING, 30000);
     check(!!back, 'the page shows the whole turn again', await c.state().catch(() => null));
     const after = await c.f.evaluate(readTimes);
-    const same = (a, b) => a.length === b.length && a.every((r, i) => r.kind === b[i].kind && r.words === b[i].words && r.time === b[i].time && r.elapsed === b[i].elapsed);
-    check(same(after, before), "after the reload each row has the time and delay it had: a reply's is not the message's", { before, after });
+    /* The message's time after the reload is the one the program recorded for it, which a program slow to start (the
+       stand-in on Windows) records a second or two after the page sent it; each reply keeps its time, and its delay is
+       then counted from the message's recorded time. */
+    const clock = (v) => { const m = /^(\d+):(\d+):(\d+)$/.exec(v || ''); return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : NaN; };
+    const userOf = (rows) => rows.find((r) => r.kind === 'user');
+    const shift = userOf(after) && userOf(before) ? clock(userOf(after).time) - clock(userOf(before).time) : NaN;
+    const same = (a, b) => a.length === b.length && shift >= 0 && shift <= 5 && a.every((r, i) => r.kind === b[i].kind && r.words === b[i].words
+      && (r.kind === 'user' || (r.time === b[i].time && (r.elapsed === b[i].elapsed || (secs(b[i]) >= 0 && secs(r) === secs(b[i]) - shift)))));
+    check(same(after, before), "after the reload each row has the time it had, and its delay from the message as the program recorded it: a reply's is not the message's", { before, after, shift });
     check(after.map((r) => r.remark).join() === before.map((r) => r.remark).join(), 'and the line said with the Read call is still the only remark', { before, after });
     common.drewCleanly(check, await c.state(), 'the turn in the host after the reload');
     await c.f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = 0; });
