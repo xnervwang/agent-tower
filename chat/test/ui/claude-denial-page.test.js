@@ -10,8 +10,9 @@
  *  - a shell call a hook, a rule of the settings or Don't ask mode refused (the engine's `refusedBy`) keeps the line
  *    between its command and the row that says why, as the panel keeps it over a refusal's reason
  *    (media/claude-shell-box.js refused());
- *  - the row that ends a stopped turn says Interrupted at 12/13 of the chat's size, its line that high and its dot on
- *    its middle (media/claude-interrupted.css).
+ *  - the row that ends a stopped turn says Interrupted at 12/13 of the chat's size, its line that high, its dot on its
+ *    middle in the panel's quiet ink and the line from the step above ending half a line down the row
+ *    (media/claude-interrupted.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -65,14 +66,17 @@ const rules = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]
 test('the row that ends a stopped turn says Interrupted at 12/13 of the chat\'s size on a Claude Code page', () => {
   assert.deepEqual(rules(SHEET), [
     ['body[data-agent="Claude Code"] .interrupted-row', { 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' }],
-    ['body[data-agent="Claude Code"] .interrupted-row::before', { top: 'calc(5px + 0.5lh - 3.5px)' }],
-  ], 'only the type and the dot, only on a Claude Code page');
+    ['body[data-agent="Claude Code"] .interrupted-row::before', { top: 'calc(5px + 0.5lh - 3.5px)', 'border-color': 'var(--cc-quiet, var(--muted))' }],
+    ['body[data-agent="Claude Code"] .interrupted-row[data-steps="last"]::after', { height: '0.5lh' }],
+  ], 'only the type, the dot and the line down to it, only on a Claude Code page');
+  assert.match(read('claude-look.css'), /--cc-quiet:/, 'the quiet ink is claude-look.css\'s, as the panel draws the dot in its quiet foreground');
   assert.ok(pageAt('claude-interrupted.css') > pageAt('chat.css'), 'after chat.css, whose rules for the row it replaces');
   /* At the chat's 13px, the panel's 12px, and its line 1.5 of it, as chat.css sets the row's (18px); the dot 7px
      high at 5px of the row's padding plus half the line, less half of itself: 10.5px. */
   const size = 13 * 12 / 13;
   assert.equal(size, 12);
   assert.equal(5 + (size * 1.5) / 2 - 3.5, 10.5);
+  assert.equal((size * 1.5) / 2, 9, 'the line from above ends 9px down, 1.5px over the dot');
   const chat = rules(read('chat.css'));
   assert.ok(chat.some(([sel, d]) => sel === 'body .tl' && d.padding === '5px 0 5px 20px'), 'the row keeps chat.css\'s 5px above its line');
   assert.ok(chat.some(([sel, d]) => sel === 'body .interrupted-row::before' && d.border === '1.5px solid var(--muted)'), 'and its hollow dot');
