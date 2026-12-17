@@ -199,7 +199,7 @@ async function run(t) {
       'the two counts are on one line, apart and not over each other', counts);
     await cx.pointerAway(chat);
     await shot('cxs4-patch-files', { features: ['codex patch file rows'], part: EDITOR,
-      expect: 'A Codex conversation: "Tidy the notes." and a row for a change to three files, open to show its lines. Inside it a row "Update NOTES.md" ending with a green "+2" and a red "-1", later "Add tests/test_notes.py" ending with "+2" and "-0", and "Delete old.md" with no numbers after it. No row shows a whole path from the root of the disk.' });
+      expect: `A Codex conversation: "Tidy the notes." and a row for a change to three files, open to show its lines. Inside it a row "Update NOTES.md" ending with a green "+2" and a red "-1", later "Add ${added}" ending with "+2" and "-0", and "Delete old.md" with no numbers after it. No row shows a whole path from the root of the disk.` });
 
     /* The / menu's Goal row as Codex's composer titles it. */
     const rowsFor = async (text) => {
