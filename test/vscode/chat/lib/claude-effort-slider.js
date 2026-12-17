@@ -75,7 +75,7 @@ function readSlider() {
   return { open: true, menu: box(menu), label: (menu.querySelector('.model-effort-label') || {}).textContent || '', pill: (document.querySelector('#model') || {}).textContent || '',
     slider: { ...sb, radius: cs.borderRadius, bg: rgba(cs.backgroundColor), edge: shadow(cs.boxShadow), overflow: cs.overflow, cursor: cs.cursor,
       role: s.getAttribute('role'), label: s.getAttribute('aria-label'), min: s.getAttribute('aria-valuemin'), max: s.getAttribute('aria-valuemax'),
-      now: s.getAttribute('aria-valuenow'), text: s.getAttribute('aria-valuetext'), title: s.title, tab: s.tabIndex,
+      now: s.getAttribute('aria-valuenow'), text: s.getAttribute('aria-valuetext'), title: s.getAttribute('data-tip') ?? s.title, tab: s.tabIndex,
       focused: document.activeElement === s, ring: s.matches(':focus-visible') ? { style: cs.outlineStyle, width: cs.outlineWidth, ink: rgba(cs.outlineColor), offset: cs.outlineOffset } : null },
     kids };
 }

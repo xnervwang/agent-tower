@@ -324,6 +324,42 @@ test('a slider\'s tip under it ends 44px before the slider\'s end where that lea
   assert.ok(near(parseFloat(p.tip().style.left), 571 - 44 - 204.84), `600px wide: ending 44px before the slider's end, ${p.tip().style.left}`);
 });
 
+test('Tab onto a button with no words of its own shows its tip without how to click or drag, for ten seconds', () => {
+  const p = page();
+  const add = button(p, p.body, 'Add', rect(22, 100, 48, 126));
+  const pill = button(p, p.body, 'Switch model or effort', rect(78, 100, 188, 126), { text: 'Opus 5.5 Medium' });
+  const agents = button(p, p.body, 'No agents are working \u00b7 Click to open the agent map', rect(200, 100, 238, 126));
+  const effort = p.node('div');
+  effort.setAttribute('role', 'slider');
+  effort.setAttribute('title', 'Click or drag to set effort level');
+  effort.rect = rect(268, 300, 344, 318);
+  p.body.append(effort);
+  p.fire('keydown', { key: 'Tab' });
+  p.fire('focusin', { target: add.b });
+  sized(p, 45, 28.8);
+  assert.equal(p.run(), PT.SLOW);
+  assert.equal(p.tip().hidden, false);
+  assert.equal(p.tip().textContent, 'Add');
+  assert.equal(add.b.getAttribute('title'), 'Add', 'the keys take no title: no pointer is on it');
+  assert.equal(p.run(), PT.LINGER, 'it goes ten seconds after it showed');
+  assert.equal(p.tip().hidden, true);
+  p.fire('keydown', { key: 'Tab' });
+  p.fire('focusin', { target: agents.b });
+  p.run();
+  assert.equal(p.tip().textContent, 'No agents are working', 'the part that tells how to click left out');
+  p.fire('keydown', { key: 'Tab' });
+  assert.equal(p.tip().hidden, true, 'the next key puts it away');
+  p.fire('focusin', { target: pill.b });
+  assert.equal(p.run(), undefined, 'a button whose words show whole: no tip');
+  p.fire('keydown', { key: 'Tab' });
+  p.fire('focusin', { target: effort });
+  assert.equal(p.run(), undefined, 'a tip that only tells how to click or drag: none');
+  p.fire('pointerdown', {});
+  p.fire('focusin', { target: add.b });
+  assert.equal(p.run(), undefined, 'the focus a press moves: no tip');
+  assert.equal(PT.keyWords('Runs what it judges lower-risk (Shift+Tab)'), 'Runs what it judges lower-risk (Shift+Tab)');
+});
+
 test('a Codex page and a page a screen reader reads keep the browser\'s tooltip', () => {
   for (const p of [page('Codex'), page('Claude Code', { classes: ['vscode-using-screen-reader'] })]) {
     const { b, glyph } = button(p, p.body, 'Open diff', rect(300, 100, 322, 122));
@@ -355,7 +391,7 @@ test('the model pill keeps its own words apart from data-tip, which holds its ti
 });
 
 test('a Monitor\'s name has its own name as its hover, as the panel\'s has', () => {
-  assert.ok(CHAT.includes("if (mcp) entry.name.title = item.name; else if (own && own.monitor && !asking) entry.name.title = 'Monitor'; else entry.name.removeAttribute('title');"));
+  assert.match(CHAT, /if \(mcp\) entry\.name\.title = item\.name; else entry\.name\.removeAttribute\('title'\);\n(?:[^\n]*\n){2}\s*if \(own && own\.monitor && !asking\) entry\.name\.title = 'Monitor';/);
 });
 
 test('a request card\'s second answer gives up its hover fill to where it is kept and to its arrow; in a high contrast theme the fold button is ringed', () => {

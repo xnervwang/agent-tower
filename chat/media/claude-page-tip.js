@@ -17,6 +17,8 @@
  *             leaving, the window losing the focus, and ten seconds after it showed while the page had no focus.
  *   none      where the element's own words already say it and show whole; where it has no place, the element gets its
  *             title back for the browser.
+ *   keys      Tab onto a button with no words of its own, or none that show whole, shows its tip the same way, without
+ *             the parts of it (between " · ") that tell how to click or drag, for ten seconds or until a key.
  *   where     (spot) 6px under the element, centred on it, at least 8px inside the page, or over it where the page has
  *             no room under it; an element wider than 120px has it start 8px left of the pointer; a part of a button
  *             has it under the button, from where the part starts; an element in a narrow row as a last resort left of
@@ -66,6 +68,9 @@
   const OWN_PLACE = '#composer, .permission, .question, [role="dialog"]';
   /* What else the pointer could click, which a tip had best not cover. */
   const CLICKABLE = 'button, summary, a[href], input, textarea, select, [contenteditable], [role="option"], [role="button"], [role="switch"], [role="radio"], [role="checkbox"], [role="tab"]';
+  /* What the keys reach that shows its tip when its words do not say it: a button, or what acts as one. */
+  const KEYED = 'button:not([role="tab"]), [role="button"]';
+  const CLICKY = /\b(click|drag)\b/i;
   /* Controls whose words are not their name. */
   const WORDLESS = 'select, [role="combobox"], [role="slider"], [role="textbox"], [role="listbox"], [role="img"]';
 
@@ -95,6 +100,11 @@
   function besideMenu(m, width, view) {
     return [{ side: 'right', room: view.width - EDGE - GAP - m.right }, { side: 'left', room: m.left - GAP - EDGE }]
       .find(({ room }) => room >= Math.min(width, SIDE_ROOM));
+  }
+
+  /* `words` without the parts, between " · ", that tell how to click or drag, for a tip the keys show. */
+  function keyWords(words) {
+    return String(words || '').split(' \u00b7 ').filter((part) => !CLICKY.test(part)).join(' \u00b7 ');
   }
 
   /* Moves `el`'s title to data-tip and names it by those words where it has no name, or describes it by them where its
@@ -197,6 +207,9 @@
     let pressed = false;
     /* The element left its title for the browser, until the pointer leaves it. */
     let kept = null;
+    /* The words the tip shows, and the key last pressed, for the focus it moves. */
+    let said = '';
+    let key = '';
     const page = () => !(doc.body && doc.body.dataset && doc.body.dataset.agent === 'Codex');
     const reader = () => !!(doc.body && doc.body.classList && doc.body.classList.contains('vscode-using-screen-reader'));
     const allowed = (el) => page() && !reader() && !(typeof el.closest === 'function' && el.closest('.monaco-editor'));
@@ -270,33 +283,37 @@
     };
     /* While a tip stays up with the page out of focus: it goes once its element moves or its words change. */
     const recheck = () => {
-      if (shown && (!shown.isConnected || shown.getBoundingClientRect().top !== top || wordsOf(shown) !== tip.textContent)) hide();
+      if (shown && (!shown.isConnected || shown.getBoundingClientRect().top !== top || (keyed ? keyWords(wordsOf(shown)) : wordsOf(shown)) !== said)) hide();
     };
-    const show = (el) => {
+    let keyed = false;
+    const show = (el, byKeys = false) => {
       timer = 0;
-      const words = wordsOf(el);
-      if (!words || !el.isConnected || repeats(el, words, doc, win)) { hide(); return; }
-      if (!draw(el, words, el === owner)) {
+      const words = byKeys ? keyWords(wordsOf(el)) : wordsOf(el);
+      if (!words || !el.isConnected || (!byKeys && repeats(el, words, doc, win))) { hide(); return; }
+      if (!draw(el, words, !byKeys && el === owner)) {
         hide();
         if (el === owner) { release(); kept = el; }
         return;
       }
       shown = el;
       pending = null;
+      said = words;
+      keyed = byKeys;
       top = el.getBoundingClientRect().top;
       if ((typeof doc.hasFocus === 'function' && !doc.hasFocus()) || el !== owner) {
         linger = win.setTimeout(hide, LINGER);
         check = win.setInterval(recheck, CHECK);
       }
     };
-    const schedule = (el) => {
+    const schedule = (el, byKeys = false) => {
       if (shown && shown !== el) hide();
       win.clearTimeout(timer);
       win.clearTimeout(linger);
       pending = el;
+      tipEl();
       top = el.getBoundingClientRect().top;
       const quick = Date.now() < warmUntil && !String(el.textContent || '').trim();
-      timer = win.setTimeout(() => show(el), quick ? QUICK : SLOW);
+      timer = win.setTimeout(() => show(el, byKeys), quick ? QUICK : SLOW);
     };
     const Observer = win.MutationObserver || Unwatched;
     /* A title the page puts on the element meanwhile: taken in place of the one it had, its tip showing or waiting
@@ -308,7 +325,7 @@
       const now = el.getAttribute('title');
       if (now !== null && now !== '' && now === el.getAttribute('data-tip')) { el.setAttribute('title', ''); watch.takeRecords(); return; }
       if (!records.some((r) => r.type === 'attributes')) return;
-      const again = shown === el ? show : pending === el ? schedule : null;
+      const again = shown === el && !keyed ? show : pending === el ? schedule : null;
       release(false);
       if (now) { grab(el); if (again) again(el); }
     });
@@ -342,8 +359,20 @@
       point(e);
       if (owner && shown !== owner && !pressed) schedule(owner);
     });
-    doc.addEventListener('pointerdown', () => { pressed = true; hide(); }, true);
-    doc.addEventListener('keydown', hide, true);
+    doc.addEventListener('pointerdown', () => { pressed = true; key = ''; hide(); }, true);
+    doc.addEventListener('keydown', (e) => { key = (e && e.key) || ''; hide(); }, true);
+    /* Tab onto a button whose words do not say its tip: the tip, as the panel shows it for the keys. */
+    doc.addEventListener('focusin', (e) => {
+      const el = e && e.target;
+      const by = key;
+      key = '';
+      if (by !== 'Tab' || !el || typeof el.getAttribute !== 'function' || !allowed(el) || el.getAttribute('role') === 'switch') return;
+      const words = wordsOf(el);
+      if (!words || !keyWords(words)) return;
+      const text = String(el.innerText == null ? el.textContent || '' : el.innerText);
+      const wordless = !String(el.textContent || '').trim();
+      if (wordless || (el.matches(KEYED) && (!/\p{L}/u.test(text) || (keyWords(words) === words && !whole(el, el, doc, win))))) schedule(el, true);
+    });
     doc.addEventListener('scroll', () => {
       const el = pending || shown;
       if (el && el.getBoundingClientRect().top !== top) {
@@ -358,5 +387,5 @@
   }
 
   return { TIP_CLASS, GAP, EDGE, SLOW, QUICK, WARM, LINGER, WIDE, SLIDER_END, SLIDER_ROOM, SIDE_ROOM, BOX_REACH, STACKED,
-    spot, besideMenu, take, whole, repeats, freeAt, stackTop, install };
+    spot, besideMenu, keyWords, take, whole, repeats, freeAt, stackTop, install };
 }));

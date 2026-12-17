@@ -13,6 +13,7 @@
  *                       Contrast, and Send on an OpenCode page: the title empty and its words in data-tip at once, the
  *                       tip half a second after the pointer's last move or later, over the message box 6px from its
  *                       top, centred on the button and kept within the box's sides
+ *                       Tab onto such a button with no words of its own shows its tip too, and the next key puts it away
  *   the look            the panel's rules over the theme's variables: the raised surface, the control's edge, corners
  *                       of 8px, a menu's shadow, the read ink at 12/13 of the chat's text with lines 1.4 high, 5px by 10px
  *                       round its words, taking no pointer
@@ -24,7 +25,8 @@
  *   where it is kept    the second answer's place: the tip under the answer, 6px from it, from where the place starts;
  *                       the answer then on no fill, the arrow at its end lit with the text colour at 12%
  *   the effort slider   in the model menu, the tip 6px under the slider, centred on it and kept 8px inside the page;
- *                       described by its tip, named Effort
+ *                       described by its tip, named Effort; in Default High Contrast the Effort row under the pointer
+ *                       framed by a dashed 1px line of the accent
  *
  * Lengths within half a pixel; colours as the page resolves them. The layout, the theme, the channel setting and the
  * tabs are put back as they were.
@@ -47,19 +49,41 @@ const COPY = '#log .msg.reply .code > .copy';
 const MONITOR = '#log .tool[data-tool="Monitor"] .tool-head .tool-name';
 const SLIDER = '#modelMenu .model-effort-steps[role="slider"]';
 
-/* In the page: from now on the time of the pointer's last move and of the moment the page's tip shows. */
+/* In the page: from now on the time of the pointer's last move and of the moment the page's tip shows; and, kept from
+   one call to the next, when the tip last went. */
 function recordTip() {
-  const rec = window.__pageTip || { move: 0, shown: 0 };
+  const rec = window.__pageTip || { move: 0, shown: 0, gone: 0 };
   window.__pageTip = rec;
   rec.move = 0;
   rec.shown = 0;
   if (!rec.on) {
     rec.on = true;
     document.addEventListener('pointermove', () => { rec.move = performance.now(); rec.shown = 0; }, true);
-    new MutationObserver(() => { const t = document.querySelector('body > .cc-page-tip'); if (t && !t.hidden && !rec.shown) rec.shown = performance.now(); })
-      .observe(document.body, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
+    new MutationObserver(() => {
+      const t = document.querySelector('body > .cc-page-tip');
+      if (t && !t.hidden && !rec.shown) rec.shown = performance.now();
+      if (t && t.hidden) rec.gone = performance.now();
+    }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
   }
   return true;
+}
+
+/* In the page: whether the box of the page's tip covers anything to click but the element `sel` and what is in or
+   around it, at its corners, the middles of its sides and its middle. */
+function tipCovers(sel) {
+  const all = [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0);
+  const el = all[all.length - 1];
+  const tip = document.querySelector('body > .cc-page-tip');
+  if (!el || !tip || tip.hidden) return null;
+  const b = tip.getBoundingClientRect();
+  const clickable = 'button, summary, a[href], input, textarea, select, [contenteditable], [role="option"], [role="button"], [role="switch"], [role="radio"], [role="checkbox"], [role="tab"]';
+  const out = [];
+  for (const fx of [0.02, 0.5, 0.98]) for (const fy of [0.05, 0.5, 0.95]) {
+    const hit = document.elementFromPoint(b.left + fx * b.width, b.top + fy * b.height);
+    const c = hit && hit.closest(clickable);
+    if (c && !c.contains(el) && !el.contains(c) && c.checkVisibility({ opacityProperty: true })) out.push(c.className || c.tagName);
+  }
+  return out;
 }
 
 /* In the page: the element `sel` (the last one), its tip and what the panel's variables resolve to. */
@@ -146,6 +170,9 @@ async function run(t) {
   const tipOf = async (f, sel, pos, wantShown = true) => {
     await pointerAway(page, f, until);
     await f.evaluate(recordTip);
+    /* More than 300ms after the last tip went, so that the tip waits its half second rather than the 60ms of a tip
+       right after another. */
+    await until(() => f.evaluate(() => { const r = window.__pageTip; return r && (!r.gone || performance.now() - r.gone > 320) ? true : null; }), 3000, 50);
     await f.locator(sel).last().hover(pos ? { position: pos } : {});
     const read = () => f.evaluate(readTip, sel);
     if (wantShown) return (await until(async () => { const x = await read(); return x && x.el && x.tip && x.tip.shown && x.waited !== null ? x : null; }, 5000, 50)) || read();
@@ -168,14 +195,19 @@ async function run(t) {
     check(!!p && near(p.bottom, x.stack - 6) && near(p.left, left),
       `${what}: over the message box, ${p && r1(x.stack - p.bottom)}px from the top of it and what stands on it, at (${p && r1(p.left)}, ${p && r1(p.top)}) ${p && r1(p.width)}x${p && r1(p.height)}`, { tip: p, button: b, box, stack: x && x.stack, left });
   };
-  /* 6px under `around` (or over it), centred on the element, kept 8px inside the page. */
-  const besides = (x, what, { under, from } = {}) => {
+  /* 6px under `around` (or over it), centred on the element and kept 8px inside the page (from where the part starts,
+     from: 'button'; a slider's tip ending 44px before its end where that leaves 100px from the box's side), or, with
+     `side`, left of it level with its middle. */
+  const besides = (x, what, { under, from, side = false } = {}) => {
     const b = x && x.el && x.el.box, p = x && x.tip && x.tip.box, a = (x && x.button && from === 'button') ? x.button.box : b;
-    const left = b && p ? (from === 'button' ? Math.max(8, Math.min(b.left, x.view.width - 8 - p.width)) : Math.max(8, Math.min((b.left + b.right - p.width) / 2, x.view.width - 8 - p.width))) : null;
+    let left = b && p ? (from === 'button' ? Math.max(8, Math.min(b.left, x.view.width - 8 - p.width)) : Math.max(8, Math.min((b.left + b.right - p.width) / 2, x.view.width - 8 - p.width))) : null;
+    const end = b && p ? b.right - 44 - p.width : null;
+    if (from === 'slider' && x.composer && end > x.composer.left + 100) left = end;
     const isUnder = !!p && near(p.top, a.bottom + 6);
     const isOver = !!p && near(p.bottom, a.top - 6);
-    check(!!p && (under === true ? isUnder : under === false ? isOver : isUnder || isOver) && near(p.left, left),
-      `${what}: ${isUnder ? 'under' : isOver ? 'over' : 'neither under nor over'} it 6px from it, at (${p && r1(p.left)}, ${p && r1(p.top)}) ${p && r1(p.width)}x${p && r1(p.height)}`, { tip: p, el: b, around: a, left });
+    const isSide = side && !!p && near(p.right, b.left - 6) && near((p.top + p.bottom) / 2, (b.top + b.bottom) / 2);
+    check(!!p && (isSide || ((under === true ? isUnder : under === false ? isOver : isUnder || isOver) && near(p.left, left))),
+      `${what}: ${isUnder ? 'under' : isOver ? 'over' : isSide ? 'left of' : 'neither under nor over'} it 6px from it, at (${p && r1(p.left)}, ${p && r1(p.top)}) ${p && r1(p.width)}x${p && r1(p.height)}`, { tip: p, el: b, around: a, left, composer: x && x.composer });
   };
   try {
     const w = await sizeTo(WIDTH);
@@ -207,6 +239,28 @@ async function run(t) {
     await theme('Default Dark Modern');
     await c.again(5000);
 
+    // PT1b. Tab from the message box onto a button under it with no words of its own: its tip, for the keys.
+    await pointerAway(page, c.f, until);
+    await c.f.focus('#input');
+    const focusOf = () => c.f.evaluate(() => { const a = document.activeElement; const t = document.querySelector('body > .cc-page-tip');
+      return { tag: a ? a.tagName : '', id: a ? a.id || a.className : '', inTools: !!a && !!a.closest('#tools'), words: a ? a.getAttribute('title') || '' : '', wordless: !!a && !a.textContent.trim(),
+        shown: !!t && !t.hidden, said: t ? t.textContent : '' }; });
+    let reached = null;
+    for (let i = 0; i < 8 && !reached; i++) {
+      await page.keyboard.press('Tab');
+      const x = await focusOf();
+      if (x.inTools && x.tag === 'BUTTON' && x.wordless && x.words) reached = x;
+    }
+    if (check(!!reached, 'Tab from the message box reaches a button under it with no words of its own', reached || await focusOf())) {
+      const keyed = await until(async () => { const x = await focusOf(); return x.shown ? x : null; }, 5000, 50) || await focusOf();
+      check(keyed.shown && keyed.said === reached.words.split(' \u00b7 ').filter((w) => !/\b(click|drag)\b/i.test(w)).join(' \u00b7 '),
+        `the keys on ${reached.id} show its tip "${keyed.said}" half a second later, as the panel's`, keyed);
+      await page.keyboard.press('Shift+Tab');
+      const gone = await focusOf();
+      check(!gone.shown || gone.said !== keyed.said, 'the next key puts it away', gone);
+    }
+    await c.f.evaluate(() => document.activeElement && document.activeElement.blur());
+
     // PT2. The turn: a block of code, a Monitor and a card asking to run a command, with a place to change.
     await c.send(MESSAGE);
     const asked = await until(() => c.f.evaluate((s) => !!document.querySelector(s) || null, ARROW), 30000, 300);
@@ -226,7 +280,9 @@ async function run(t) {
 
     const fold = await tipOf(c.f, FOLD);
     taken(fold, 'Collapse', 'the card\'s fold button');
-    besides(fold, 'the fold button\'s tip');
+    besides(fold, 'the fold button\'s tip', { side: true });
+    const covers = await c.f.evaluate(tipCovers, FOLD);
+    check(Array.isArray(covers) && covers.length === 0, 'the fold button\'s tip covers nothing else to click, as the panel picks the place of a tip', covers);
     await shot('claude-page-tip-05-fold-dark', { features: ['claude-page-tip'], part: common.EDITOR,
       expect: 'The request card "Allow this bash command?" over the message box, the pointer on the small arrow button in its top right corner, and 6px over or under that button the small rounded tip "Collapse" in light text on a raised dark surface. Not: the system tooltip.' });
 
@@ -261,10 +317,28 @@ async function run(t) {
     if (check(!!menu, 'the model menu opens with the effort slider', await c.f.evaluate(() => !!document.querySelector('#modelMenu:not([hidden])')))) {
       const sl = await tipOf(c.f, SLIDER);
       taken(sl, 'Click or drag to set effort level', 'the effort slider');
-      besides(sl, 'the slider\'s tip', { under: true });
+      besides(sl, 'the slider\'s tip', { under: true, from: 'slider' });
       check(!!sl && !!sl.el && sl.el.label === 'Effort' && sl.el.described === 'Click or drag to set effort level', 'the slider stays named Effort and is described by its tip, as the panel\'s', sl && sl.el);
       await shot('claude-page-tip-08-effort-dark', { features: ['claude-page-tip'], part: common.EDITOR,
         expect: 'The model menu open over the message box in Dark Modern, the pointer on the dotted effort slider, and 6px under the slider a rounded tip "Click or drag to set effort level", kept inside the page at its right, over the row under the slider. Not: the system tooltip.' });
+      /* In Default High Contrast the Effort row under the pointer is framed by a dashed 1px line of the accent. */
+      await theme('Default High Contrast');
+      await c.again(5000);
+      const ring = () => c.f.evaluate(() => {
+        const box = document.querySelector('#modelMenu > .model-effort-box');
+        const a = box ? getComputedStyle(box, '::after') : null;
+        const p = document.createElement('div'); p.style.color = 'var(--at-accent)'; document.body.append(p); const accent = getComputedStyle(p).color; p.remove();
+        return { open: !!document.querySelector('#modelMenu:not([hidden])'), over: !!box && box.matches(':hover'), leads: !!document.querySelector('#modelMenu[data-pointer-leads]'),
+          outline: a ? `${a.outlineWidth} ${a.outlineStyle}` : '', color: a ? a.outlineColor : '', accent };
+      });
+      await c.f.locator('#modelMenu > .model-effort-box').hover({ position: { x: 12, y: 8 } }).catch(() => {});
+      const row = await until(async () => { const x = await ring(); return x.over && x.leads && x.outline === '1px dashed' ? x : null; }, 5000, 50) || await ring();
+      check(row.open && row.over && row.outline === '1px dashed' && row.color === row.accent,
+        `Default High Contrast: the Effort row under the pointer framed by a dashed 1px line of the accent (${row.outline} ${row.color})`, row);
+      await shot('claude-page-tip-10-effort-row-hc', { features: ['claude-page-tip'], part: common.EDITOR,
+        expect: 'The model menu open in Default High Contrast, the pointer on the left of the Effort row: the whole Effort row framed by a thin dashed orange line. Not: a filled row, or a solid ring.' });
+      await theme('Default Dark Modern');
+      await c.again(5000);
       await pointerAway(page, c.f, until);
       await c.f.click('#model').catch(() => {});
     }
@@ -295,4 +369,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readTip, readParts };
+module.exports = { run, readTip, readParts, tipCovers };

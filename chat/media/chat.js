@@ -7514,9 +7514,10 @@
            the hover of its name. */
         const mcp = !!own && own.mcp === true && !asking;
         entry.el.classList.toggle('mcp-row', mcp);
+        if (mcp) entry.name.title = item.name; else entry.name.removeAttribute('title');
         /* A Monitor's name has its own name as its hover, as the panel's has; the page draws it only where the name is
            cut (claude-page-tip.js). */
-        if (mcp) entry.name.title = item.name; else if (own && own.monitor && !asking) entry.name.title = 'Monitor'; else entry.name.removeAttribute('title');
+        if (own && own.monitor && !asking) entry.name.title = 'Monitor';
         /* On a Claude Code or OpenCode page a row names its tool, as the Claude Code panel's rows do; a search's words
            are its pattern and the folder searched, not a file's (claude-search-row.js, claude-row-look.css). */
         if (SR) entry.el.dataset.tool = String(item.name || '');
