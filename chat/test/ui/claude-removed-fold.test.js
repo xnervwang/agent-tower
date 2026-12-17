@@ -318,10 +318,10 @@ test('the row is drawn as the panel draws it, between two hairlines, its words t
   assert.deepEqual([b.flex, b['max-width'], b.margin, b['padding-block'], b['line-height'], b['text-align'], b['white-space'], b['text-wrap']],
     ['none', '100%', '-1px -7px', '0', 'inherit', 'start', 'normal', 'balance']);
   assert.equal(declOf(`${FOLDED} > .diff-fold-more::before`).inset, 'min(-4px, 50% - 12px) 0', 'found 4px over and under its words');
-  const light = declOf(`body.vscode-light:not([data-agent="Codex"]) .tool-diff.cc-row .diff-row.d-removed > .diff-fold-more`,
-    ['@media (forced-colors: none)', '@supports (writing-mode: sideways-lr)']);
-  assert.equal(light['-webkit-text-fill-color'], 'oklab(from currentColor min(l, .48) a b / alpha)', 'a light theme\'s words at a lightness of at most .48');
-  for (const r of RULES) assert.ok(r.selector.startsWith(P) || r.selector.startsWith('body.vscode-light:not([data-agent="Codex"])'), r.selector);
+  /* A light theme draws the row's words darker by the rule of the change's lines (claude-card-diff.css), which the row
+     is in and the words inherit, as the panel's one rule for those lines: the sheet has none of its own. */
+  assert.ok(!RULES.some((r) => r.decl['-webkit-text-fill-color']), 'no fill colour of the words\' own');
+  for (const r of RULES) assert.ok(r.selector.startsWith(P), r.selector);
 });
 
 test('the style sheet comes after the fold\'s, once', () => {
