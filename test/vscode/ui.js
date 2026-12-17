@@ -3791,8 +3791,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     needs('sessions-rows');
     await showSessions('agentTower.sessions');
     const dir = path.join(profile.shared, 'session-list');
+    /* The project's record, the one the list's first pass swept (as listSwept reads it). */
     const file = fs.readdirSync(dir).filter((n) => /^[0-9a-f]{16}\.json$/.test(n)).map((n) => path.join(dir, n))
-      .find((f) => { try { return Object.keys(JSON.parse(fs.readFileSync(f, 'utf8')).s || {}).some((k) => k.includes('"oc-1"')); } catch (_) { return false; } });
+      .find((f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')).sweepAt > 0; } catch (_) { return false; } });
     check(!!file, "the project's record of the session list is found", dir);
     if (!file) return;
     const ocId = (() => { try { const d = JSON.parse(fs.readFileSync(path.join(profile.shared, 'source-ids.json'), 'utf8')); return ['opencode', 'opencode-plus'].includes(d.opencode) ? d.opencode : 'opencode-plus'; } catch (_) { return 'opencode-plus'; } })();

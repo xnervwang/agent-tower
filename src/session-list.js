@@ -369,8 +369,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
    * list, or the extension it replaces, kept. It is copied once, from there into this list, and never back. Agent Tower
    * keeps its own mark of it (importMark), since the record is shared with Agent Plus, whose list marked its sources
    * imported in its time; what Agent Plus's list kept is in the same record already. Every value is stamped as older
-   * than any change (IMPORT_AT), so it fills only a field never set here: a group, pin, colour or archive the user set
-   * or cleared in this list, or in Agent Plus's, stays as it is.
+   * than any change (IMPORT_AT), so it fills only a field never set here: a group, pin or colour the user set or cleared
+   * in this list, or in Agent Plus's, stays as it is. An archive is stamped now, as the list compares when it was set
+   * with the conversation's last message, and is left out where the record was ever archived or unarchived.
    */
   async function importOnce(e) {
     const mark = importMark(e.id);
@@ -386,7 +387,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const mine = (id) => sources.usableId(id);
       for (const a of Array.isArray(sources.get(got, 'archived')) ? sources.get(got, 'archived') : []) {
         const id = sources.get(a, 'sessionId');
-        if (mine(id)) store.archive([[e.id, id]], true, { since: moment(sources.get(a, 'at')), keepPin: true, at });
+        /* Stamped now, not as older: the list reads an archive set before the conversation's last message as undone.
+           So it is left out for a conversation archived or unarchived here before. */
+        if (mine(id) && !store.record(e.id, id).archiveSetAt) store.archive([[e.id, id]], true, { since: moment(sources.get(a, 'at')), keepPin: true });
       }
       const byName = new Map(store.groups().map((g) => [g.name.toLowerCase(), g.id]));
       for (const g of Array.isArray(sources.get(got, 'groups')) ? sources.get(got, 'groups') : []) {

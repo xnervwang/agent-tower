@@ -120,7 +120,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     clock = now0;
     const ids = ['k-grouped', 'k-colored', 'k-ungrouped', 'k-unarchived', 'k-new', 'k-new2', 'k-gone'];
     let asked = 0;
-    const claude = source('claude-code', ids.slice(0, 6).map((i) => conv(i)), { imported: () => {
+    /* k-new2 was last written in before the earlier list archived it. */
+    const claude = source('claude-code', ids.slice(0, 6).map((i) => conv(i, i === 'k-new2' ? { lastUserAt: now0 - 70 * DAY } : {})), { imported: () => {
       asked++;
       return { archived: [{ sessionId: 'k-unarchived', at: now0 - 60 * DAY }, { sessionId: 'k-new2', at: now0 - 60 * DAY }],
         groups: [{ name: 'Old', sessionIds: ['k-grouped', 'k-ungrouped', 'k-new'] }, { name: 'Nobody', sessionIds: ['k-grouped', 'k-ungrouped'] }],
@@ -137,6 +138,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([asked, groups.map((g) => g.name), rec('k-new').group === byName('Old'), rec('k-new').pinned, rec('k-new').color, rec('k-new2').archived, rec('k-gone').color],
       [1, ['Kept', 'Old'], true, true, 'purple', true, 'green'],
       "Agent Tower imports once though Agent Plus's list marked the source imported, and fills what the record never had");
+    const archivedRows = list.model().sections.find((x) => x.key === 'archived').rows.map((r) => r.title);
+    eq([archivedRows.includes('k-new2'), archivedRows.includes('k-unarchived')], [true, false],
+      'the conversation the earlier list archived is in Archived though its last message is newer than the import, and the one unarchived here is not');
     eq([rec('k-grouped').group === kept, rec('k-colored').color, rec('k-colored').pinned, rec('k-ungrouped').group, rec('k-unarchived').archived],
       [true, 'blue', true, null, false],
       'what the record already had, or had cleared, stays: a group, a colour, a group taken away, an archive undone; a pin is added');
