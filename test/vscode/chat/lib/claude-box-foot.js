@@ -79,7 +79,8 @@ async function run(t) {
   let id = '';
   let f = null;
   try {
-    for (const key of SETTINGS) await setting(key, false);
+    await setting('agentTower.chat.timestamps', false);
+    await setting('agentTower.chat.turnFigures', false);
     await theme(THEMES[0][0]);
     await k.standIn('Stand-in box foot', 'claude-box-foot', log);
     await k.trust(folder);
@@ -125,7 +126,8 @@ async function run(t) {
   } finally {
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});
-    for (let i = 0; i < SETTINGS.length; i++) await setting(SETTINGS[i], settingsWas ? settingsWas[i] : undefined).catch(() => {});
+    await setting('agentTower.chat.timestamps', settingsWas ? settingsWas[0] : undefined).catch(() => {});
+    await setting('agentTower.chat.turnFigures', settingsWas ? settingsWas[1] : undefined).catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
   }
 }

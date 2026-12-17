@@ -69,7 +69,7 @@ test("a failed command's exit code is the panel's failure pill", () => {
 });
 
 test("a failed command's box has the error text's edge in a high contrast theme", () => {
-  assert.equal(decl('body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell.state-error')['--cc-well-border'],
+  assert.equal(decl('body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell.state-error:not(:has(> .tool-head > .tool-state.declined))')['--cc-well-border'],
     'var(--cc-error-text)');
   assert.match(read('claude-row-look.css'), /\.tool\.cc-shell > \.tool-body \{\s*border: 1px solid var\(--cc-well-border\);/);
 });
