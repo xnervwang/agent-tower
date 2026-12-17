@@ -7,7 +7,7 @@
  * An MCP server's form on a Claude Code page (media/claude-extras.js fillMcp, media/claude-mcp-form-card.css), as the
  * Claude Code panel's new look draws it: the server's words in the read ink rather than a request note's grey, and Send
  * and Decline side by side at the left, 8px apart, at least 91px wide and 28px high, Send in the main button's colours
- * and Decline in the secondary button's. Only a form's card is marked for it: a request to open a link keeps its card
+ * and Decline in the quiet button's words on a control's fill inside the quiet button's edge. Only a form's card is marked for it: a request to open a link keeps its card
  * as it is, and a Codex page's form is codex-timeline.css's. The window test is lib/claude-mcp-form-card.js.
  */
 const test = require('node:test');
@@ -44,7 +44,7 @@ test('Send and Decline stand side by side at the left, 8px apart, each at least 
   assert.doesNotMatch(row, /justify-content/, 'at the left, as the panel\'s row');
   const b = rule(`${CARD} > .perm-actions > button`);
   for (const d of ['width: auto;', 'min-width: 91px;', 'height: 28px;', 'justify-content: center;', 'border-radius: 4px;', 'font-weight: 400;',
-    'color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));', 'background: var(--vscode-button-secondaryBackground, var(--at-fill));']) {
+    'border: 1px solid var(--at-quiet-button-border);', 'color: var(--at-quiet-button-text);', 'background: var(--at-fill-control);']) {
     assert.ok(b.includes(d), d);
   }
   const p = rule(`${CARD} > .perm-actions > button.primary`);

@@ -5,7 +5,8 @@
 /* An MCP server's form on a Claude Code page (claude-extras.js fillMcp), as the Claude Code panel's new look draws it:
    the server's words in the read ink, not the grey of a request's note, and Send and Decline side by side at the left,
    8px apart, each at least 91px wide and 28px high with its words in the middle at the regular weight and corners of
-   4px; Send in the main button's colours, Decline in the secondary button's inside a 1px edge. After claude-look.css and
+   4px; Send in the main button's colours, Decline in the quiet button's words on a control's fill inside the quiet
+   button's 1px edge (the strong hairline; the contrast border in a high contrast theme). After claude-look.css and
    claude-extras.css, whose rules for a request card's note and answers it replaces on this card. */
 body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) .cl-dialog-body > .cl-mcp-message {
   color: var(--cc-ink-read);
@@ -22,13 +23,13 @@ body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-act
   min-width: 91px;
   height: 28px;
   padding: 0 14px;
-  border: 1px solid var(--vscode-button-border, transparent);
+  border: 1px solid var(--at-quiet-button-border);
   border-radius: 4px;
   font-weight: 400;
   line-height: 26px;
   text-align: center;
-  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
-  background: var(--vscode-button-secondaryBackground, var(--at-fill));
+  color: var(--at-quiet-button-text);
+  background: var(--at-fill-control);
 }
 body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button.primary {
   color: var(--vscode-button-foreground);
@@ -36,7 +37,7 @@ body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-act
   border-color: var(--vscode-button-background);
 }
 body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:hover:not(:disabled) {
-  background: var(--vscode-button-secondaryHoverBackground, var(--vscode-button-secondaryBackground, var(--at-fill)));
+  background: var(--at-fill-hover);
 }
 body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button.primary:hover:not(:disabled) {
   background: var(--vscode-button-hoverBackground, var(--vscode-button-background));

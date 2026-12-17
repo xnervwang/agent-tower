@@ -5171,7 +5171,7 @@ async function main() {
     /* An MCP server's form on a Claude Code page, as the Claude Code panel's new look draws it: the server's words in the
        card's read ink, Send and Decline side by side at the card's left, in a dark, a light and a high contrast theme, on
        the stand-in claude program (lib/claude-mcp-form-card.js). */
-    if (!real && step('claude-mcp-form-card')) await require('./lib/claude-mcp-form-card').run({ page, call, check, shot, until, folder: p.folder, root });
+    if (!real && step('claude-mcp-form-card')) await require('./lib/claude-mcp-form-card').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -11,7 +11,7 @@
  * contrast theme the card says "MCP server "ledger" asks for your input", the server's words under it in the card's read
  * ink rather than a request note's grey, and Send and Decline side by side on one line at the card's left, 8px apart,
  * each at least 91px wide and 28px high with its words in the middle at the regular weight; Send in the main button's
- * colours, Decline in the secondary button's. A currency picked and Send pressed, the card goes and the turn ends with
+ * colours, Decline in the quiet button's words on a control's fill inside the quiet button's 1px edge. A currency picked and Send pressed, the card goes and the turn ends with
  * the currency the server was given. Colours are compared with what the page's own names for them resolve to on the
  * card, lengths within half a pixel. The theme is put back as it was.
  */
@@ -45,13 +45,13 @@ function readForm(sel) {
     words: words ? { text: words.textContent, color: getComputedStyle(words).color, ...box(words) } : null,
     read: probe('color', 'var(--cc-ink-read)'), quiet: probe('color', 'var(--cc-quiet)'),
     main: { color: probe('color', 'var(--vscode-button-foreground)'), bg: probe('background-color', 'var(--vscode-button-background)') },
-    second: { color: probe('color', 'var(--vscode-button-secondaryForeground, var(--vscode-foreground))'), bg: probe('background-color', 'var(--vscode-button-secondaryBackground, var(--at-fill))') },
+    second: { color: probe('color', 'var(--at-quiet-button-text)'), bg: probe('background-color', 'var(--at-fill-control)'), edge: probe('color', 'var(--at-quiet-button-border)') },
     buttons,
   };
   return out;
 }
 
-/* t: { page, call, check, shot, until, folder, root } */
+/* t: { page, call, check, shot, until, frameWith, folder, root } */
 async function run(t) {
   const { call, check, shot, until } = t;
   const { FORM } = C.turnOf('claude-mcp-form-card');
@@ -71,7 +71,7 @@ async function run(t) {
     const middle = (b) => !!b.words && near(b.words.left - b.left, b.right - b.words.right);
     return send.text === 'Send' && send.primary && no.text === 'Decline' && near(send.top, no.top) && near(send.left, c.words.left) && near(no.left - send.right, 8)
       && c.buttons.every((b) => b.width >= 91 - NEAR && near(b.height, 28) && b.weight === 400 && middle(b))
-      && send.color === c.main.color && send.bg === c.main.bg && no.color === c.second.color && no.bg === c.second.bg;
+      && send.color === c.main.color && send.bg === c.main.bg && no.color === c.second.color && no.bg === c.second.bg && no.border === c.second.edge;
   };
   const readInk = (x) => !!x.card && !!x.card.words && x.card.words.color === x.card.read && (x.theme.startsWith('high-contrast') || x.card.read !== x.card.quiet);
   let changedTheme = false;
@@ -89,11 +89,11 @@ async function run(t) {
       console.log(`  info  claude-mcp-form-card ${themeName}: ${JSON.stringify(x.card && { words: x.card.words && x.card.words.color, read: x.card.read, quiet: x.card.quiet, buttons: x.card.buttons.map((b) => ({ text: b.text, left: b.left, top: b.top, width: b.width, height: b.height, weight: b.weight, color: b.color, bg: b.bg, border: b.border })) })}`);
       check(readInk(x), `${themeName}: the server's words are in the card's read ink, not a request note's grey`,
         x.card && { words: x.card.words && x.card.words.color, read: x.card.read, quiet: x.card.quiet });
-      check(laidOut(x), `${themeName}: Send and Decline side by side at the card's left, 8px apart, each at least 91px wide and 28px high, its words in the middle at the regular weight, in the main and secondary button's colours`,
+      check(laidOut(x), `${themeName}: Send and Decline side by side at the card's left, 8px apart, each at least 91px wide and 28px high, its words in the middle at the regular weight, Send in the main button's colours, Decline in the quiet button's words on a control's fill inside the quiet button's edge`,
         x.card && { words: x.card.words, buttons: x.card.buttons, main: x.card.main, second: x.card.second });
       if (tag === 'dark') {
         await shot('claude-mcp-form-card-01-dark', { features: ['claude-mcp-form-card'], part: C.EDITOR,
-          expect: 'A Claude Code chat tab in Dark 2026 with a card over the message box: the bold title "MCP server “ledger” asks for your input", under it "Which currency is the statement in?" in light text as bright as the reply\'s words, a "Currency" list showing "Choose…", and under it two small buttons side by side at the left: a blue "Send" and a grey "Decline" with a thin edge. Not: Send and Decline as two bars across the whole card one above the other, the question in dim grey.' });
+          expect: 'A Claude Code chat tab in Dark 2026 with a card over the message box: the bold title "MCP server “ledger” asks for your input", under it "Which currency is the statement in?" in light text as bright as the reply\'s words, a "Currency" list showing "Choose…", and under it two small buttons side by side at the left: a blue "Send" and a dark grey "Decline" a little lighter than the card, with a thin grey edge. Not: a blue edge round Decline, Send and Decline as two bars across the whole card one above the other, the question in dim grey.' });
       } else if (tag === 'light') {
         await shot('claude-mcp-form-card-02-light', { features: ['claude-mcp-form-card'], part: C.EDITOR,
           expect: 'The same card in Light 2026: the question in dark text, the blue "Send" with white words and a light grey "Decline" side by side at the card\'s left under the "Currency" list. Not: two full-width bars, the question in light grey.' });
