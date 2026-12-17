@@ -322,6 +322,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'codex-chrome.js'],
   ['media', 'page-extras.js'],
   ['media', 'goal-bar.js'],
+  /* Where a message you typed has a list and fenced code (claude-user-marks.css), before chat.js, which draws them. */
+  ['media', 'claude-user-marks.js'],
   ['media', 'codex-timeline.js'],
   /* The marks drawn in lines, before the files that take them as they start: claude-extras.js, claude-slash-dialog.js,
      claude-chrome.js, claude-export.js and context-usage.js. */
@@ -441,8 +443,6 @@ const SCRIPTS = Object.freeze([
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
-  /* Where a message you typed has a list and fenced code (claude-user-marks.css), before chat.js, which draws them. */
-  ['media', 'claude-user-marks.js'],
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],
