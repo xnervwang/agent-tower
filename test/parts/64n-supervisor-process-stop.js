@@ -36,6 +36,21 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'the button stops the process whose extension host has no window, else the one that started first; none with one process');
     eq([ps.windowless(procs[0], windows), ps.windowless(procs[1], windows), ps.windowless({ pid: 9, kind: 'other', host: 0 }, windows)], [true, false, false],
       'a process runs where its window is gone when its extension host has no window entry');
+    /* Processes on copies of the transcript in different folders: only the one on the old copy is old, as Claude Code
+       Plus has it; while no copy is old, no process is offered or stopped by itself. */
+    {
+      const onCopies = (a, b) => [{ ...procs[0], copy: a }, { ...procs[1], copy: b }];
+      const row = (list) => [{ key: 'codex:A1', procs: list }];
+      eq([ps.oldOne(onCopies('current', 'stale'), windows).pid, ps.oldOne(onCopies('stale', 'current'), windows).pid, ps.oldOne(onCopies('current', 'current'), windows)],
+        [NEW, OLD, null], 'the button stops the process on the old copy, though another has no window or started first, and is not offered while no copy is old');
+      eq([ps.idleWindowless(row(onCopies('stale', 'current')), windows).map(({ p }) => p.pid), ps.idleWindowless(row(onCopies('current', 'stale')), windows).length,
+        ps.idleWindowless(row(onCopies('current', 'current')), windows).length, ps.idleWindowless(row(procs), windows).map(({ p }) => p.pid)],
+      [[OLD], 0, 0, [OLD]], 'an idle process whose window is gone is stopped by itself only when it runs the old copy, and as before when there are no copies');
+      const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+      eq([S.processRow({ pid: 5, startedAt: 1 }, S.HERE, { copy: 'stale' }).copy, S.processRow({ pid: 5, startedAt: 1 }, S.HERE, { copy: 'current' }).copy,
+        'copy' in S.processRow({ pid: 5, startedAt: 1 }, S.HERE), 'copy' in S.processRow({ pid: 5, startedAt: 1 }, S.HERE, { copy: 'other' })],
+      ['stale', 'current', false, false], 'a process row says which copy it runs only when it is told one');
+    }
     const r = await ps.stop('A1', procs[0]);
     eq([r.stopped, r.work.length, calls], [true, 1, [['A1', OLD]]], 'a stop goes to the offered way with the conversation and the process');
     eq(ps.describe(procs[0], windows), `pid ${OLD}, started 2026-12-01 11:00 UTC, in an extension host whose window is gone`, 'a process as Claude Code Plus describes it');
