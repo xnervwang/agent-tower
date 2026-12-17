@@ -404,9 +404,10 @@
      of your messages heads its turn and sticks `top` below the top of the log. The pin comes once the message's box
      has scrolled up past where the pin stands; a box taller than the pin, once no more of it is left in sight than the
      pin covers. It stays while the turn goes on in sight, and the next message pushes it up: its bottom keeps `below`
-     above where the next message's turn begins, `top` above that message's box, or for the last message, `below` above
-     the end of its turn. Returns { index, up }, `up` how far it is pushed up, or null for none. `rects` and `height`
-     are as for pinIndex(), `height` the pin's own height; end(i) is called only for the last message. */
+     above where the next message's turn begins, `top` above that message's row (its `head`, the top of a message from
+     another conversation, whose sender's name is over its box, or else its box's `top`), or for the last message,
+     `below` above the end of its turn. Returns { index, up }, `up` how far it is pushed up, or null for none. `rects`
+     and `height` are as for pinIndex(), `height` the pin's own height; end(i) is called only for the last message. */
   function pinPlace(rects, height, top, below) {
     const list = pinList(rects);
     const n = list && list.length > 0 ? list.length : 0;
@@ -421,7 +422,7 @@
     const next = pinShown(list, at + 1, 1, n - 1);
     const end = next ? undefined : list.end(at);
     if (!next && typeof end !== 'number') return { index: at, up: 0 };
-    const floor = next ? next[1].top - top - below : end - below;
+    const floor = next ? Math.min(next[1].top, typeof next[1].head === 'number' ? next[1].head : Infinity) - top - below : end - below;
     const up = Math.max(0, top + room - floor);
     return up < top + room ? { index: at, up } : null;
   }
@@ -9589,7 +9590,7 @@
       at: (k) => {
         if (!shownAt(k)) return null;
         const r = (users[k].box || users[k].el).getBoundingClientRect();
-        return { top: r.top - top, bottom: r.bottom - top };
+        return { top: r.top - top, bottom: r.bottom - top, head: users[k].el.getBoundingClientRect().top - top };
       },
       end: endOf,
     };

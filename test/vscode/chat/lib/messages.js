@@ -327,7 +327,7 @@ async function run(t) {
 
   // M11. A message answered in one line is pinned too once it has scrolled up past where the pin stands, as in the
   //      Claude Code panel's new look: the next message, coming up 60 px from the top, pushes the pin up rather than
-  //      taking it away, its bottom 24px over that message's box.
+  //      taking it away, its bottom 24px over that message's row, whose sender's name is over its box.
   const short = await yf.evaluate(() => new Promise((done) => {
     const log = document.getElementById('log');
     const lt = log.getBoundingClientRect().top;
@@ -340,7 +340,8 @@ async function run(t) {
       if (next - box.bottom >= 120 || want < 0 || want > log.scrollHeight - log.clientHeight) continue;
       const text = ms[i].querySelector('.bubble').textContent;
       /* The page places the pin in the frame its scroll event asks for, before a frame asked for from this listener. */
-      const read = () => ({ text, next: ms[i + 1].querySelector('.user-box').getBoundingClientRect().top - lt, bottom: ms[i].querySelector('.user-box').getBoundingClientRect().bottom - lt });
+      const read = () => ({ text, next: ms[i + 1].querySelector('.user-box').getBoundingClientRect().top - lt, row: ms[i + 1].getBoundingClientRect().top - lt,
+        bottom: ms[i].querySelector('.user-box').getBoundingClientRect().bottom - lt });
       const before = log.scrollTop;
       const on = () => requestAnimationFrame(() => done(read()));
       log.addEventListener('scroll', on, { once: true });
@@ -356,10 +357,10 @@ async function run(t) {
     const r = p.getBoundingClientRect();
     return !p.hidden && p.getClientRects().length ? { text: p.querySelector('.pinned-text').textContent, top: r.top - lt, bottom: r.bottom - lt, height: r.height } : null;
   });
-  check(!!short && !!shortPin && shortPin.text === short.text && Math.abs(shortPin.bottom - Math.min(10 + shortPin.height, short.next - 24)) <= 0.5,
-    "a message with a one-line reply stays pinned once scrolled past, pushed up by the next message coming up, its bottom 24px over that message's box", { short, shortPin });
+  check(!!short && !!shortPin && shortPin.text === short.text && Math.abs(shortPin.bottom - Math.min(10 + shortPin.height, Math.min(short.row, short.next) - 24)) <= 0.5,
+    "a message with a one-line reply stays pinned once scrolled past, pushed up by the next message coming up, its bottom 24px over that message's row", { short, shortPin });
   await picture('mc7-message-pinned-short-reply', { features: ['pinned prompt after a short reply'],
-    expect: 'Fix CI scrolled so that a message from another conversation, answered with a one-line reply, has gone above the top of the log while the next message comes up close under it. Pinned at the top is the copy of that earlier message, with its sender\'s bar, pushed partly up and cut off cleanly at the top edge of the log; a short gap below it the next message\'s box shows whole. Nothing of the rows shows between the top edge and the copy.' });
+    expect: 'Fix CI scrolled so that a message from another conversation, answered with a one-line reply, has gone above the top of the log while the next message comes up close under it. Pinned at the top is the copy of that earlier message, with its sender\'s bar, pushed partly up and cut off cleanly at the top edge of the log; a gap a little more than a line high below it, the next message\'s sender name and box show whole. Nothing of the rows shows between the top edge and the copy.' });
 
   await call(DISPOSE);
   fs.rmSync(colours, { force: true });

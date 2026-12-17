@@ -482,6 +482,9 @@ test('on a Claude Code or OpenCode page your message is pinned as soon as its bo
   assert.deepEqual(at([{ top: -100, bottom: -64, end: 20 }, { top: 70, bottom: 106 }]), { index: 0, up: 0 }, 'the next message 24px below the pin does not move it yet');
   assert.deepEqual(at([{ top: -100, bottom: -64, end: 20 }, { top: 60, bottom: 96 }]), { index: 0, up: 10 }, 'closer, it pushes the pin up as far');
   assert.deepEqual(at([{ top: -100, bottom: -64 }, { top: 40, bottom: 76 }]), { index: 0, up: 30 });
+  assert.deepEqual(at([{ top: -100, bottom: -64 }, { top: 80, bottom: 116, head: 60 }]), { index: 0, up: 10 },
+    "a message from another conversation pushes it from the top of its row, its sender's name over its box");
+  assert.deepEqual(at([{ top: -100, bottom: -64 }, { top: 60, bottom: 96, head: 60 }]), { index: 0, up: 10 }, 'a row that starts with its box pushes from the box');
   assert.equal(at([{ top: -100, bottom: -64 }, { top: 10, bottom: 46 }]), null, 'the next message where the pin stands has pushed it out of sight');
   assert.deepEqual(at([{ top: -100, bottom: -64 }, { top: 9, bottom: 45 }]), { index: 1, up: 0 }, 'and past it, the next message is pinned');
   /* The last message: the end of its turn pushes the pin up; a turn with nothing shown yet keeps it in place. */

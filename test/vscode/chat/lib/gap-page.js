@@ -234,10 +234,13 @@ async function run(t) {
   //     the log, and the next message pushes the pin up rather than taking it away.
   if (!real) await turn('Demo: page-long');
   /* Scrolls the log to `y` and waits until the page has placed the pin for it: the page places it in the frame its
-     scroll event asks for, and a frame asked for from a listener added after the page's own comes after that one. */
+     scroll event asks for, and a frame asked for from a listener added after the page's own comes after that one. A
+     wheel event first, as the user's own scroll, ends the hold a jump keeps on its row (chat.js holdAt()), which would
+     otherwise scroll the log back to that row. */
   await chat.evaluate(() => {
     window.pinScroll = (y) => new Promise((done) => {
       const l = document.getElementById('log');
+      l.dispatchEvent(new WheelEvent('wheel'));
       const before = l.scrollTop;
       const on = () => requestAnimationFrame(() => done(l.scrollTop));
       l.addEventListener('scroll', on, { once: true });
