@@ -841,9 +841,9 @@ async function run(t) {
             && at(v.composer.left, side) && at(vw - v.composer.right, side),
           `page sides, ${which === 'hc' ? 'high contrast' : which} theme, ${agent === 'opencode' ? 'an' : 'a'} ${NAMES[agent]} page ${v ? v.vw : '?'} pixels wide: the log's rows and the header's title start ${side}px from the page's left side and the message box keeps ${side}px from both sides, as the Claude Code panel's new look keeps its chat`, v);
           /* The rows end at the panel's margin from the right, but no nearer the rail than its 35px beside the
-             scrollbar, on a Claude Code or OpenCode page; a Codex page's log keeps its 35px and the scrollbar at its
-             right. */
-          const right = agent === 'codex' ? 35 + (v ? v.sb : 0) : Math.max(side, 35 + (v ? v.sb : 0));
+             scrollbar, on a Claude Code or OpenCode page; a Codex page's log keeps the 44px its rail takes beside the
+             scrollbar (codex-chrome.css --cx-rail-room) and the scrollbar at its right. */
+          const right = agent === 'codex' ? 44 + (v ? v.sb : 0) : Math.max(side, 35 + (v ? v.sb : 0));
           if (agent !== 'codex') {
             /* Your message's words in the strong ink, as its time is, as the Claude Code panel's new look writes a
                message; in a dark or a light theme that is not the theme's foreground. */
