@@ -333,9 +333,10 @@ function start(context, log, gate, channel, core) {
   const codexPlanOnChanged = new vscode.EventEmitter();
   subs.push(codexUsedChanged);
   /* Before a Codex conversation starts or opens here: Codex counts as used, and the work plan hooks waiting for trust
-     are offered (codexPlan, below, sets `wait`), which the conversation does not wait for. The messages the window
-     sends it wait instead (src/host/codex-turn-gate.js): for a dialog asking about them to be answered, then for the
-     trust to reach Codex (`turn`). While one waits for the dialog, its conversation's page says so (`codexTrustWait`). */
+     are offered (codexPlan, below, sets `wait`), which the conversation does not wait for. Its messages wait instead,
+     the window's and those sent from its page (src/host/codex-turn-gate.js): for the window's first pass to list the
+     work plan hooks, for a dialog asking about them to be answered, then for the trust to reach Codex (`turn`). While
+     one waits for the first pass or the dialog, its conversation's page says so (`codexTrustWait`). */
   const codexReady = { wait: async () => {}, turn: async () => {} };
   const codexTrustWait = createTrustWait();
   const beforeCodex = () => {
