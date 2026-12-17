@@ -43,7 +43,9 @@ function readImages() {
   const probe = document.createElement('span');
   probe.style.cssText = 'position: absolute; visibility: hidden; border: 1px solid var(--at-hairline-strong)';
   md.append(probe);
+  probe.style.color = 'var(--cc-quiet)';
   const hair = getComputedStyle(probe).borderTopColor;
+  const quiet = getComputedStyle(probe).color;
   probe.remove();
   const box = (b) => {
     if (!b) return null;
@@ -51,7 +53,7 @@ function readImages() {
     const mark = b.querySelector(':scope > svg');
     const brackets = [...b.querySelectorAll(':scope > span')].map((s) => s.getBoundingClientRect().width);
     const ms = mark ? mark.getBoundingClientRect() : null;
-    return { text: b.textContent, kind: b.getAttribute('data-blocked-image'), role: b.getAttribute('role'), label: b.getAttribute('aria-label'), title: b.title,
+    return { ink: cs.color, linkInk: b.closest('a') ? getComputedStyle(b.closest('a')).color : null, text: b.textContent, kind: b.getAttribute('data-blocked-image'), role: b.getAttribute('role'), label: b.getAttribute('aria-label'), title: b.title,
       style: cs.borderTopStyle, color: cs.borderTopColor, width: parseFloat(cs.borderTopWidth), radius: cs.borderTopLeftRadius,
       pad: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat), size: parseFloat(cs.fontSize), display: cs.display,
       mark: ms ? { w: ms.width, h: ms.height, parts: mark.children.length } : null, brackets };
@@ -60,7 +62,7 @@ function readImages() {
   const blocked = md.querySelector(':scope span.image-blocked:not(a *)');
   const web = md.querySelector('a.image-link');
   return {
-    replySize: parseFloat(getComputedStyle(md).fontSize), chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13, hair,
+    replySize: parseFloat(getComputedStyle(md).fontSize), chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13, hair, quiet,
     file: file ? { href: file.getAttribute('href'), title: file.title, text: file.textContent, box: box(file.querySelector('.image-blocked')) } : null,
     blocked: box(blocked),
     web: web ? { href: web.getAttribute('href'), title: web.title, text: web.textContent } : null,
@@ -116,6 +118,7 @@ async function run(t) {
             const bb = r.blocked;
             check(bb.text === '[Image]' && bb.kind === '' && bb.label === 'Image blocked' && bb.title === `Image blocked: ${TURN.NOT_IMAGE}` && bb.style === 'dashed',
               `${name}: the image whose path is not an image file's is "[Image]" in a dashed box that says on hover what was blocked`, bb);
+            check(bb.ink === r.quiet && fb.ink === fb.linkInk, `${name}: the blocked box's words in the quiet ink, the file's in its link's colour`, { blocked: bb.ink, quiet: r.quiet, file: fb.ink, link: fb.linkInk });
             check(r.web.href === TURN.WEB && r.web.title === WEB_TIP && r.web.text === 'web', `${name}: the web image stays the link that says it is not loaded`, r.web);
             for (const [who, b] of [['file', fb], ['blocked', bb]]) {
               check(b.display === 'inline-block' && near(b.size, 0.9 * r.replySize) && b.pad.every((v, i) => near(v, [0, 5, 0, 4][i])) && b.radius === '6px' && near(b.width, 1)

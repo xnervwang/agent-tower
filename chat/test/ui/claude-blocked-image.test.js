@@ -124,6 +124,7 @@ test('the box is sized and edged as the panel\'s, only on a Claude Code page', (
     'border-radius: 6px;', 'font-size: .9em;', 'line-height: 1.5;', 'cursor: default;']) assert.ok(box.includes(d), d);
   assert.match(box, /--image-mark: clamp\(10px, round\(down, var\(--vscode-chat-font-size, 13px\) - 1px, 2px\), 24px\);/);
   assert.match(rule('body[data-agent="Claude Code"] .md .image-blocked > span'), /font-size: 0;/, 'the brackets take no room');
+  assert.match(rule('body[data-agent="Claude Code"] .md .image-blocked[title]'), /color: var\(--cc-quiet\);/, 'one that is no link in the quiet ink');
   const mark = rule('body[data-agent="Claude Code"] .md .image-blocked > .image-blocked-mark');
   for (const d of ['width: var(--image-mark);', 'height: var(--image-mark);', 'margin-inline: 1px 4px;', 'stroke-width: 1.67;', 'fill: none;', 'stroke: currentColor;']) assert.ok(mark.includes(d), d);
   assert.match(rule('body[data-agent="Claude Code"] .md a.image-file > .image-blocked'), /border-style: solid;/);

@@ -19,6 +19,10 @@ body[data-agent="Claude Code"] .md .image-blocked {
   line-height: 1.5;
   cursor: default;
 }
+/* One that is no link, which says on hover what was blocked, is in the quiet ink. */
+body[data-agent="Claude Code"] .md .image-blocked[title] {
+  color: var(--cc-quiet);
+}
 body[data-agent="Claude Code"] .md .image-blocked > span {
   font-size: 0;
 }
