@@ -82,6 +82,11 @@ const ACTIONS = new Set(['open', 'createSession', 'restart', 'call:renameSession
 const PAGE_CALLS = new Set(['rewindStage', 'rewindCheck', 'rewindCommit', 'forkBefore']);
 /* The answers of the other requests kept for the time the user has the host stopped, at most this many. */
 const ANSWERS_KEPT = 100;
+/* What a host engine still tells of its rows from the window while the user has the host stopped, when neither a host
+   nor the engine runs: where else each Codex conversation is open now, from the machine's lock list
+   (src/engines/codex/elsewhere.js stoppedPlaces). Each makes, with the engine's context in this window, a part with
+   rows(rows, opts) and dispose(). */
+const STOPPED_PLACES = Object.freeze({ codex: () => require('../engines/codex/elsewhere').stoppedPlaces });
 
 function modelValue(m) {
   if (!m) return '';
@@ -128,6 +133,10 @@ function connectHost(options = {}) {
   /* The operation ids of the messages a host said it took, each until its send() is over. */
   const taken = new Set();
   let stoppedByUser = false;
+  /* The parts that mark the rows given again while the user has the host stopped (STOPPED_PLACES, whileStopped()), by
+     engine: made at the first such listing, null for one that could not be made, and dropped once a host runs again. */
+  const stoppedParts = new Map();
+  const stoppedMakers = options.stoppedPlaces || STOPPED_PLACES;
   /* What the user does that needs a host: it may start one again, in this window and, with the mark gone, in others. */
   const userActs = () => { stoppedByUser = false; stoppedMark.clear(d); };
   /* How many hosts this window started. */
@@ -174,8 +183,9 @@ function connectHost(options = {}) {
     connectMs: options.connectMs, reconnectMs: options.reconnectMs,
     shouldReconnect: () => !disposed && !stoppedByUser && !stoppedMark.marked(d) && [...proxies.values()].some((p) => !p.disposed),
     init: async (hello, direct) => {
-      /* A host runs again, started for what the user did in some window. */
+      /* A host runs again, started for what the user did in some window: its engines mark the rows from now on. */
       stoppedByUser = false;
+      dropStoppedPlaces();
       if (hello && hello.meta) meta = hello.meta;
       if (hello && hello.hostVersion && hello.hostVersion !== version) log(`the conversation host runs version ${hello.hostVersion}; this window is ${version}`);
       await direct('configure', configuration());
@@ -268,7 +278,11 @@ function connectHost(options = {}) {
     }
     if (method === 'stopping') {
       leaving = true;
-      if (params && params.byUser && !handingOver) { stoppedByUser = true; keepLists(); }
+      if (params && params.byUser && !handingOver) {
+        stoppedByUser = true;
+        keepLists();
+        gone(20000).then(watchWhileStopped);
+      }
       /* The host this window asked to hand over leaves: the window starts the next one at once, whether or not it shows
          a conversation, so that a window of an older build does not start its own. */
       if (askedOver && !(params && params.byUser)) gone(20000).then(() => { if (!disposed) client.ensure().catch((e) => log(`starting the next conversation host: ${e.message}`)); });
@@ -705,16 +719,55 @@ function connectHost(options = {}) {
       if (!(e && e.code === 'notRunning')) throw e;
       const was = lastAnswers.has(k) ? lastAnswers.get(k) : method === 'listSessions' ? keptList(k) : undefined;
       if (was === undefined) throw e;
-      const stopped = (r) => {
-        if (!r || typeof r !== 'object' || (!(r.status && r.status !== 'idle') && !('live' in r))) return r;
-        const out = { ...r };
-        delete out.live;
-        if (out.status && out.status !== 'idle') out.status = 'idle';
-        return out;
-      };
-      return method === 'listSessions' && Array.isArray(was) ? was.map(stopped) : was;
+      return method === 'listSessions' && Array.isArray(was) ? whileStopped(was.map(stoppedRow), params && params.opts) : was;
     });
   };
+  /* A row of a listing this window heard, as it is with no host running: stopped if it was running, and not live. */
+  const stoppedRow = (r) => {
+    if (!r || typeof r !== 'object' || (!(r.status && r.status !== 'idle') && !('live' in r))) return r;
+    const out = { ...r };
+    delete out.live;
+    if (out.status && out.status !== 'idle') out.status = 'idle';
+    return out;
+  };
+  /* Once the host the user stopped has gone: the parts are made now with the rows of every listing this window heard,
+     so that what changes from then on is told, and the lists read again, which the parts mark. */
+  function watchWhileStopped() {
+    if (disposed || !stoppedByUser) return;
+    for (const [k, was] of lastAnswers) {
+      if (!k.startsWith('listSessions\0') || !Array.isArray(was)) continue;
+      let params = null;
+      try { params = JSON.parse(k.slice('listSessions\0'.length)); } catch (_) { params = null; }
+      whileStopped(was.map(stoppedRow), params && params.opts);
+    }
+    if (stoppedParts.size) fireSessions({});
+  }
+  function whileStopped(rows, opts) {
+    let out = rows;
+    for (const eid of Object.keys(contexts)) {
+      if (typeof stoppedMakers[eid] !== 'function') continue;
+      let part = stoppedParts.get(eid);
+      if (part === undefined) {
+        try { part = stoppedMakers[eid]()({ ctx: contexts[eid], log: (line) => log(`${LABELS[eid] || eid}: ${line}`), fire: fireSessions }); } catch (e) { log(`marking the rows of ${eid} while the host is stopped: ${(e && e.message) || e}`); part = null; }
+        stoppedParts.set(eid, part);
+      }
+      if (!part) continue;
+      const at = [];
+      out.forEach((r, i) => { if (r && (r.engine || meta.fallback) === eid) at.push(i); });
+      if (!at.length) continue;
+      try {
+        const got = part.rows(at.map((i) => out[i]), opts || {});
+        if (!Array.isArray(got) || got.length !== at.length) continue;
+        out = out.slice();
+        at.forEach((i, k) => { out[i] = got[k]; });
+      } catch (e) { log(`marking the rows of ${eid} while the host is stopped: ${(e && e.message) || e}`); }
+    }
+    return out;
+  }
+  function dropStoppedPlaces() {
+    for (const part of stoppedParts.values()) { try { if (part) part.dispose(); } catch (_) { /* gone */ } }
+    stoppedParts.clear();
+  }
 
   async function session(id, opts = {}) {
     const sid = String(id || '');
@@ -787,6 +840,7 @@ function connectHost(options = {}) {
     dispose: async () => {
       disposed = true;
       if (oldTimer) { clearTimeout(oldTimer); oldTimer = null; }
+      dropStoppedPlaces();
       for (const s of subs) { try { s.dispose(); } catch (_) { /* gone */ } }
       for (const p of [...proxies.values()]) p.conv.dispose();
       await new Promise((r) => setTimeout(r, 20));

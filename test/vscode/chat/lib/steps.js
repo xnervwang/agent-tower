@@ -436,6 +436,7 @@ const NEEDS = {
   'cx-hostreopen-off': [],
   'cx-rowtime': [],
   'cx-judge': [],
+  'cx-elsewhere-idle': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
