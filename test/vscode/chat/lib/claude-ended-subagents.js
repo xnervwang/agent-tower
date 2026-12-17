@@ -76,7 +76,7 @@ async function run(t) {
     // While only the command runs: the map lists the subagent that ended.
     const m1 = left ? await openMap() : null;
     const s1 = m1 && sub(m1);
-    check(!!s1 && /^Finished\b/.test(s1.meta) && /\b\d+s\b/.test(s1.all) && /\b13\.7k tokens\b/.test(s1.all),
+    check(!!s1 && /^Finished\b/.test(s1.meta) && /\d+s · 13\.7k tokens$/.test(s1.all),
       'with only the background command running, the map lists the subagent that ended: Finished, how long it ran, 13.7k tokens', m1 || await now());
     check(!!s1 && !!s1.dot && /\bdot-done\b/.test(s1.dot.cls) && s1.dot.fill === m1.success && s1.dot.opacity === '1',
       `its dot in the success green, ${m1 ? m1.success : '?'}`, s1);
