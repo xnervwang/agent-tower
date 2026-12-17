@@ -95,7 +95,7 @@ async function run(t) {
       const cf = await until(() => k.pageOf(copy), 30000);
       if (cf) await until(async () => (await cf.evaluate(() => !!document.querySelector('#log .msg.user')) || null), 20000, 300);
       await shot('claude-sent-fork-03-copy', { features: ['claude-sent-fork'], part: EDITOR,
-        expect: 'A Claude Code chat tab in Light Modern, the copy that /fork made: its title ends in "(fork)", it shows the message "/init" with its name bold in the fixed-width font and the reply under it, and its message box is empty. The box does not hold "/fork". No red error card.' });
+        expect: 'A Claude Code chat tab in Light Modern, the copy that /fork made: its title ends in "(fork)", it shows the message "/init" and the replies under it ending in "All three calls ran.", and its message box is empty. The box does not hold "/fork". No red error card.' });
     }
   } finally {
     for (const id of opened.reverse()) await k.close(id);
