@@ -60,8 +60,8 @@ body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word {
   white-space: nowrap;
 }
 /* Copy command, which shows at the row's end while the pointer is on the row, comes before the pill:
-   claude-row-look.css places it before the anchor --row-end, which the pill is then, the head's arrow taking a name of
-   its own; the anchor names stay scoped to the row, as in that sheet. */
+   claude-row-look.css places it before the anchor --row-end, which the pill then carries, and the head's arrow takes an
+   anchor name of its own; the anchor names stay scoped to the row, as in that sheet. */
 @supports (anchor-scope: all) {
   body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head {
     anchor-scope: --row-end, --row-name, --row-folder, --row-arrow;

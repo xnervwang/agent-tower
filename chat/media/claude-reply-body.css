@@ -23,7 +23,7 @@ body:not([data-agent="Codex"]) .md a:is([href^="http://" i], [href^="https://" i
   mask: var(--outward) center / var(--outward-size) no-repeat;
 }
 
-/* Code in a line keeps its spaces, so that where it breaks after a space its fill runs on under that space, as the
+/* Inline code keeps its spaces, so that where it wraps after a space its fill continues under that space, as the
    panel's paragraphs keep theirs. In a high contrast theme it has the theme's preformatted text colours, a grey of 15%
    under it where the theme has none; in a link it keeps the link's colour. */
 body:not([data-agent="Codex"]) .md :not(pre) > code {

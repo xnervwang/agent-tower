@@ -41,7 +41,7 @@
   const EDGE = 16;
   /* The least change of the view that lays the card out again. */
   const VIEW_STEP = 1.5;
-  /* The card's mark while its hint is left out for its questions' box. */
+  /* Marks a card whose hint is left out to give its questions' box more room. */
   const NO_HINT = 'data-no-hint';
   const BESIDE = 'data-notes-beside';
   const TAKES = 'data-takes-room';
@@ -216,7 +216,6 @@
     card.toggleAttribute(TAKES, beside);
     card.toggleAttribute(HOLDS_HEIGHT, beside && tabs > 1);
   }
-  /* Under 330 a box that scrolls takes the hint's place, as the panel's does (NO_HINT; see the file's head). */
   function quietHint(s, tiers) {
     const { card, form } = s;
     card.removeAttribute(NO_HINT);

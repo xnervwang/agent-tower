@@ -2160,8 +2160,9 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot > .cl-link {
 body.vscode-dark:not([data-agent="Codex"]) .cl-dialog-box .cl-link {
   color: oklab(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift, transparent)) max(l, .76) a b / 1);
 }
-/* What a change did, as the panel's new look says it: in a box of the success mark, 80% at its edge and 10% under its
-   words, the ticked circle before the words in the reading ink; the edge whole and no fill in a high contrast theme. */
+/* The result of a change, worded and drawn as on the panel's new look: in a box of the success mark, 80% at its edge
+   and 10% under its words, the ticked circle before the words in the reading ink; the edge whole and no fill in a high
+   contrast theme. */
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet) {
   position: relative;
   margin: 0 0 12px;

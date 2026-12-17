@@ -113,7 +113,7 @@ body[data-agent] .msg.user .fold-less > .fold-caret {
 body[data-agent] .msg.user .fold-less > .fold-caret {
   rotate: -90deg;
 }
-/* A high contrast theme shows a folded message's last lines whole, as the panel draws no fade there. */
+/* A high contrast theme shows a folded message's last lines whole, since the panel draws no fade there. */
 body.vscode-high-contrast[data-agent] .msg.user .fold-clip.folded {
   -webkit-mask-image: none;
   mask-image: none;
