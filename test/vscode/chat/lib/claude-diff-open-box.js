@@ -251,7 +251,9 @@ async function run(t) {
       expect: 'A Claude Code conversation in a dark theme, its page about 393 pixels wide. The row "Edit long_line.py" open, its two long lines wrapped whole in their red and green bands; a thin blue ring drawn just inside the box of those lines, and at the row\'s right, before "+1 −1", the small Open diff icon. Not: no ring round the lines, the ring outside the box\'s edge, or the Open diff icon missing.' });
     n = await diffTabs();
     await page.keyboard.press('Enter');
-    opened = await until(async () => ((await diffTabs()) > n ? true : null), 15000, 100);
+    /* A diff of the same change left from the clicks above, closed but still in its group, is shown again rather than
+       opened beside itself: then the box's one run with a diff of it open is the change opened. */
+    opened = await until(async () => ((await diffTabs()) > n || ((await runs('edit')) === 1 && (await diffTabs()) > 0) ? true : null), 15000, 100);
     check(!!opened && await runs('edit') === 1, 'Enter on the box opens the change in a diff, once', { tabs: await diffTabs(), runs: await runs('edit') });
     await back();
     on = await tabTo('edit');
