@@ -239,7 +239,7 @@ test('the folded command and the row under it take the Claude Code panel\'s look
   for (const d of ['display: flex;', 'flex: 0 0 100%;', 'align-items: baseline;', 'column-gap: 10px;', 'row-gap: 8px;',
     'padding: 0 4px 0 calc(4px + 2ch);', 'color: var(--cc-quiet, var(--at-ink-quiet));', 'font-family: var(--mono);', 'font-size: var(--small);',
     'line-height: 1.5;', 'white-space: nowrap;', 'user-select: none;']) assert.ok(foot.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]) .cmd-foot > :is(.cmd-more, .cmd-open)'), /font-family: var\(--vscode-chat-font-family, var\(--vscode-font-family\)\);/);
+  assert.match(rule('body:not([data-agent="Codex"]) .cmd-foot > :is(.cmd-more, .cmd-open)'), /font-family: var\(--at-page-font\);/);
   const more = rule('body:not([data-agent="Codex"]) .cmd-foot > .cmd-more');
   for (const d of ['margin: -4px 0 -4px -8px;', 'padding: 3px 5px 3px 7px;', 'border: 1px solid transparent;', 'border-radius: 6px;', 'background: transparent;']) assert.ok(more.includes(d), d);
   assert.match(rule('body:not([data-agent="Codex"]) .cmd-foot > .cmd-more::after'), /content: '\\eab4';[\s\S]*font-size: 12px;/);

@@ -80,7 +80,8 @@ test('the page opens a box that shows part of its text, and the panel opens the 
   assert.equal(P.partCut([pre(100, 100, 50, 50)], true), true, 'or a long output folded');
   assert.match(PAGE, /partOpens\(entry, entry\.inBox, 'input'\);\n\s*partOpens\(entry, entry\.outBox, 'output'\);/);
   assert.match(PAGE, /if \(!pre \|\| !box\.contains\(pre\) \|\| e\.offsetX > pre\.clientWidth \|\| e\.offsetY > pre\.clientHeight \|\| !cut\(\)\) return;/, 'not a click on its scroll bar');
-  assert.match(PAGE, /if \(sel && !sel\.isCollapsed && box\.contains\(sel\.anchorNode\)\) return;\n\s*if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part \}\);/, 'nor one that ends a selection');
+  assert.match(PAGE, /if \(sel && !sel\.isCollapsed && box\.contains\(sel\.anchorNode\)\) return;\n(?:\s*\/\*[^*]*\*\/\n)?\s*if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: part === 'input' && CFD && CFD\.folds\(entry\) \? 'command' : part \}\);/,
+    'nor one that ends a selection; a folded command\'s box opens the command (claude-command-fold.js)');
   assert.match(CSS, /\.tool-row\.opens pre \{\n\s*cursor: pointer;/);
   assert.match(PANEL, /case 'openToolPart': \{\n\s*const item = this\.state\.items\.find\(\(it\) => it\.id === String\(msg\.itemId \|\| ''\) && it\.kind === 'tool'\);/);
   assert.match(PANEL, /if \(text\) openContent\(this\.vscode, \{ title: `\$\{item\.name \|\| 'Tool'\} \$\{part\}`, text,/);
