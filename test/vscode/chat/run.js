@@ -216,6 +216,7 @@ const gapCi = require('./lib/gap-ci');
 const sessionList = require('./lib/session-list');
 const stepFilter = require('./lib/steps');
 const stepGuard = require('./lib/step-guard');
+const shotPlace = require('./lib/shot-place');
 const { stepLog } = require('./lib/step-log');
 const { KNOWN } = require('./lib/known');
 
@@ -552,18 +553,31 @@ async function main() {
     const pg = on || page;
     await sleep(settle);
     if (!on) await clearAgentHostNotice().catch(() => {});
+    /* The webview's frame put back where VS Code draws it, and the part cut out even where the element's own screenshot
+       misses it (lib/shot-place.js); either one is said in the step's note. */
+    const notes = note ? [note] : [];
+    const scrolled = await shotPlace.overlayScroll(pg);
+    if (scrolled.length) {
+      const said = `the webview's frame was scrolled by ${scrolled.map((s) => `${s.top}px down, ${s.left}px right`).join(' and ')} and is put back at 0 for this picture`;
+      console.log(`  note  ${name}: ${said}`);
+      notes.push(said);
+    }
     const full = path.join(shots, `${name}-full.png`);
     await pg.screenshot({ path: full });
     let image = full;
     if (part) {
       const el = await pg.$(part);
-      if (el) { image = path.join(shots, `${name}.png`); await el.screenshot({ path: image }); }
+      if (el) {
+        const cut = await shotPlace.cutPart(pg, el, path.join(shots, `${name}.png`));
+        if (cut.image) image = cut.image;
+        if (cut.note) { console.log(`  note  ${name}: ${cut.note}`); notes.push(cut.note); }
+      }
     }
     /* The size of `image`, from its PNG header. */
     const head = fs.readFileSync(image);
     const size = { width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
     steps.push({ name, features: features || [name], expect, unchanged, image: path.basename(image), full: path.basename(full),
-      previous: previous ? path.basename(previous) : null, width: size.width, height: size.height, log: await logSince(), ...(note ? { note } : {}) });
+      previous: previous ? path.basename(previous) : null, width: size.width, height: size.height, log: await logSince(), ...(notes.length ? { note: notes.join('; ') } : {}) });
     previous = full;
     fs.writeFileSync(path.join(shots, 'look.json'), JSON.stringify(steps, null, 2));
     void frame;
@@ -4300,6 +4314,9 @@ async function main() {
     /* A Claude Code conversation whose transcript is over 5 MiB opened from it: from its last compaction, the turns
        before it coming in above the compaction's line once the log is scrolled to its top (lib/claude-older-pages.js). */
     if (!real && step('claude-older-pages')) await require('./lib/claude-older-pages').run({ page, call, check, shot, until, frameWith, folder: p.folder, root, home: p.home });
+    /* The same conversation with its compaction inside a turn: the page opens with the rest of that turn's reply alone
+       under the compaction's line (lib/claude-older-half.js). */
+    if (!real && step('claude-older-half')) await require('./lib/claude-older-half').run({ page, call, check, shot, until, frameWith, folder: p.folder, root, home: p.home });
     /* The line across a Claude Code page's log once Default is picked again from the model menu, which names the model
        the program set, and the menu's foot on the inside of the message box's edge, in a dark and a light theme, on the
        stand-in claude program (lib/claude-switch-default.js). */
