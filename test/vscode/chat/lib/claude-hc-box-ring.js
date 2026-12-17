@@ -63,12 +63,15 @@ function readBox(sel) {
 }
 
 const same = (a, b, d = 1) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= d) && (a.length < 4 || b.length < 4 || Math.abs(a[3] - b[3]) <= 0.01);
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const SP = require('./screen-px');
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const sameRect = (a, b) => !!a && !!b && near(a.x, b.x) && near(a.y, b.y) && near(a.w, b.w) && near(a.h, b.h);
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
   const c = await common.open(t, 'hc-box-ring');
@@ -90,14 +93,16 @@ async function run(t) {
       await page.mouse.move(bb.x + 6, bb.y + bb.height * 0.3);
       await until(async () => (await fr.evaluate(() => !document.querySelector('.permission:hover, .question:hover'))) || null, 3000, 50);
     };
-    /* The window's pixels about the box `sel`: just outside, on and just inside its left edge at its middle height and
-       its top edge at its middle width. */
-    const edgePixels = async (sel) => {
+    /* The window's pixels about the box `sel`: one screen pixel just outside its left edge at its middle height and its
+       top edge at its middle width, the first one on that edge, and the first one inside all that is drawn inward from it
+       (`deep` page pixels: its edge, or its ring where that reaches further in). The screenshot has a pixel a screen
+       pixel, 1 / PX of them a page pixel. */
+    const edgePixels = async (sel, deep = 1) => {
       const bb = await fr.locator(sel).first().boundingBox();
       const img = pixels.decode(await page.screenshot());
-      const at = (px, py) => { const i = (Math.floor(py) * img.width + Math.floor(px)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
-      const midX = bb.x + bb.width / 2, midY = bb.y + bb.height / 2;
-      return { outside: [at(bb.x - 0.5, midY), at(midX, bb.y - 0.5)], on: [at(bb.x + 0.5, midY), at(midX, bb.y + 0.5)], inside: [at(bb.x + 1.5, midY), at(midX, bb.y + 1.5)] };
+      const at = (x, y) => { const i = (Math.floor(y / PX) * img.width + Math.floor(x / PX)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
+      const midX = bb.x + bb.width / 2, midY = bb.y + bb.height / 2, half = PX / 2, in2 = deep + half;
+      return { outside: [at(bb.x - half, midY), at(midX, bb.y - half)], on: [at(bb.x + half, midY), at(midX, bb.y + half)], inside: [at(bb.x + in2, midY), at(midX, bb.y + in2)] };
     };
     /* Checks the box `sel` at rest and with the focus in it, `what` naming it, `focus()` putting the focus in it,
        `fill(words)` writing in it; `look` a screenshot to take with words in it. */
@@ -108,7 +113,7 @@ async function run(t) {
       const rest = await read(sel, (r) => !r.focused && !r.lit);
       if (!check(!!rest, `${name}: ${what} with the focus elsewhere`, rest)) return;
       if (hc) {
-        check(rest.edge.every((e) => same(e, rest.want.contrast)) && rest.edgeW === 1 && (rest.ring.style === 'none' || rest.ring.w === 0),
+        check(rest.edge.every((e) => same(e, rest.want.contrast)) && SP.isEdge(rest.edgeW, 1, PX) && (rest.ring.style === 'none' || rest.ring.w === 0),
           `${name}: with the focus elsewhere, ${what} is framed by the contrast border, no ring`, { edge: rest.edge, ring: rest.ring, want: rest.want.contrast });
       }
       await focus();
@@ -116,15 +121,19 @@ async function run(t) {
       const lit = await read(sel, (r) => r.focused);
       if (!check(!!lit, `${name}: a click puts the focus in ${what}`, lit)) return;
       const colour = hc ? lit.want.focus : lit.want.accent;
-      const ringed = (x) => x.edge.every((e) => same(e, colour)) && x.edgeW === 1 && x.edgeStyle === 'solid'
-        && x.ring.style === 'solid' && near(x.ring.w, hc ? 2 : 1) && same(x.ring.color, colour) && near(x.ring.offset, -1);
+      const ringed = (x) => x.edge.every((e) => same(e, colour)) && SP.isEdge(x.edgeW, 1, PX) && x.edgeStyle === 'solid'
+        && x.ring.style === 'solid' && SP.isEdge(x.ring.w, hc ? 2 : 1, PX) && same(x.ring.color, colour) && near(x.ring.offset, -SP.edge(1, PX));
       check(ringed(lit), `${name}: with the focus in ${what}, its edge in the ${hc ? 'focus colour' : "page's accent"} inside a ${hc ? 2 : 1}px ring of it 1px over the edge`,
         { edge: lit.edge, edgeW: lit.edgeW, ring: lit.ring, want: colour });
       check(sameRect(lit.rect, rest.rect), `${name}: ${what} keeps its place and size with the focus`, { focus: lit.rect, rest: rest.rect });
-      const px = await edgePixels(sel);
+      const px = await edgePixels(sel, Math.max(lit.edgeW, -lit.ring.offset));
       const ink = colour.slice(0, 3);
       const drawn = (p) => same(p, ink, 24);
-      check(px.on.every(drawn) && px.inside.every((p) => !drawn(p)) && (hc ? px.outside.every(drawn) : px.outside.every((p) => !drawn(p))),
+      /* The ring reaches out past the box where it is wider than it is pulled in: a 2px ring 1px in, in high contrast.
+         A zoomed-out window draws both in whole screen pixels, and there the 2px ring of one screen pixel pulled in by one
+         stays on the edge. */
+      const out = lit.ring.w + lit.ring.offset > 0.01;
+      check(px.on.every(drawn) && px.inside.every((p) => !drawn(p)) && (out ? px.outside.every(drawn) : px.outside.every((p) => !drawn(p))),
         `${name}: the window draws the ${hc ? 'focus colour from 1px outside' : "accent on the edge of"} ${what}${hc ? ' to 1px inside it' : ', not outside it'}, and not further in`, { px, ink });
       await fill(WORDS);
       await away();
