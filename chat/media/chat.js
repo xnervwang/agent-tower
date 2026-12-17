@@ -2615,6 +2615,8 @@
   let attSeq = 0;
   /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
   let menu = null;
+  /* Whether the / menu open now has asked the host for the commands again (renderMenu), once each time one opens. */
+  let slashAsked = false;
   /* The Filter commands… field of the command menu the / button opens on a Claude Code or OpenCode page
      (media/claude-command-filter.js); such a menu has `filter`. Set where the button is wired. */
   let CF = null;
@@ -13590,6 +13592,7 @@
   function closeMenu() {
     const was = menu;
     menu = null;
+    slashAsked = false;
     clearTimeout(fileTimer);
     /* The / button's menu gives the keyboard back to the box while its field has it (media/claude-command-filter.js). */
     if (was && was.filter) was.filter.closed();
@@ -13800,6 +13803,11 @@
   }
   function renderMenu() {
     if (!menu) { closeMenu(); return; }
+    /* A Codex page asks the host for the commands again as a / menu opens (src/ui/chat-panel.js refreshCommands), not
+       on each key: a folder that git init made a repository since gets /review, as on Codex's page. */
+    const slashNow = menu.kind === 'slash';
+    if (slashNow && !slashAsked && AGENT === 'Codex') api.postMessage({ type: 'refreshCommands' });
+    slashAsked = slashNow;
     const rows = [];
     /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name; Codex's own list
        has no such headings. */
@@ -15559,7 +15567,14 @@
       historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       showReplyForks();
       placeholder();
-      if (document.activeElement === input || (menu && menu.filter)) updateMenu();
+      /* The menu the / button opened over the box's words (its own token at the start) takes the new rows, which
+         updateMenu would close, since no slash is typed. */
+      if (menu && menu.kind === 'slash' && !menu.filter && !input.value.startsWith('/') && !menu.token.end) {
+        const keep = menu.items[menu.index];
+        menu = { ...menu, items: slashCommands(''), index: 0 };
+        if (keep) menu.index = Math.max(0, menu.items.findIndex((x) => x.name === keep.name && x.page === keep.page));
+        if (!menu.items.length) closeMenu(); else renderMenu();
+      } else if (document.activeElement === input || (menu && menu.filter)) updateMenu();
     } else if (m.type === 'caps') {
       const imagesWere = caps.replyImages;
       const osWas = caps.hostOs;

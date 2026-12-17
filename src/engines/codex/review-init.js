@@ -112,6 +112,9 @@ function inRepository(cwd, now = Date.now()) {
   while (repos.size > REPOS_KEPT) repos.delete(repos.keys().next().value);
   return found;
 }
+/* Drops the answer kept for folder `cwd`, so that the next inRepository looks at the folder again: the page's / menu
+   asks as it opens, and Codex's panel offers /review as soon as git init makes the folder a repository. */
+function forgetRepository(cwd) { repos.delete(String(cwd || '')); }
 
 /* Whether /init is offered in folder `cwd`: a folder of a project, not the root or the home folder. On Windows a root is
    a drive's or a share's, and folders are compared without case: VS Code writes a drive letter in lower case, the
@@ -129,4 +132,4 @@ const initOffered = (cwd, home = '', platform = process.platform) => {
 /* Whether `cwd` already has an AGENTS.md, which /init then leaves alone. */
 const hasAgentsFile = (cwd) => { try { return fs.existsSync(path.join(String(cwd), 'AGENTS.md')); } catch (_) { return false; } };
 
-module.exports = { reviewOf, reviewShown, previewTitle, markReviews, inRepository, REPO_KEPT_MS, initOffered, hasAgentsFile, INIT_PROMPT, INIT_EXISTS, REVIEW_HEAD, REQUEST_HEAD, UNCOMMITTED_ASK };
+module.exports = { reviewOf, reviewShown, previewTitle, markReviews, inRepository, forgetRepository, REPO_KEPT_MS, initOffered, hasAgentsFile, INIT_PROMPT, INIT_EXISTS, REVIEW_HEAD, REQUEST_HEAD, UNCOMMITTED_ASK };
