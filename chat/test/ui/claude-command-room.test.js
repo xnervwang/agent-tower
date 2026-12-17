@@ -17,7 +17,7 @@ const path = require('path');
 const pageFiles = require('../../src/ui/page-files');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-agent]';
 const BOX = `${P} .permission:not(.settled) .perm-what.mono`;
 /* The lane the panel keeps at the right of a command's words: its scrollbar's 8px gutter with no padding. */
 const PANEL_LANE = 8;
@@ -100,8 +100,8 @@ test('the command box scrolls with a stable gutter for its 8px scrollbar, so the
   assert.deepEqual(unscrolled.map((r) => `${r.file}: ${r.selector}`), []);
 });
 
-test('the rule reaches every page but a Codex one, and a Codex page keeps its own command box', () => {
-  assert.ok(BOX.startsWith('body:not([data-agent="Codex"]) '), 'an OpenCode page has the same box as a Claude Code page');
+test('the rule reaches every page, a Codex one too, over the command box chat.css draws', () => {
+  assert.ok(BOX.startsWith('body[data-agent] '), 'an OpenCode and a Codex page have the same box as a Claude Code page');
   const styles = pageFiles.STYLES.map((s) => s[1]);
   assert.ok(styles.indexOf('chat.css') < styles.indexOf('claude-look.css'), 'claude-look.css comes after chat.css');
   const codex = SHEETS.find((s) => s.file === 'chat.css').rules.filter((r) => r.selector === 'body .permission:not(.settled) .perm-what.mono' && !r.at.length);

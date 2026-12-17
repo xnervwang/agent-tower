@@ -24,7 +24,7 @@ const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-agent]';
 const CARD = `${P} .permission:not(.settled)`;
 /* The open card's rules that every page has: its frame, title and fold button, and its room. */
 const OPEN = 'body[data-agent] .permission:not(.settled)';
@@ -294,19 +294,19 @@ test('its button, its label and the end take the panel\'s sizes, weights and ink
 });
 
 test('a high contrast theme draws the row\'s top edge, no fades, and underlines the button', () => {
-  const HC = 'body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled)';
+  const HC = 'body.vscode-high-contrast[data-agent] .permission:not(.settled)';
   assert.equal(declOf(CAP, `${HC} > .cmd-row`)['border-top-color'], 'var(--vscode-contrastBorder)');
   assert.equal(declOf(CAP, `${HC} > .cmd-row:not([data-sliver])::before`).display, 'none', 'but the card\'s ground over a sliver of the box');
   assert.equal(declOf(CAP, `${HC} > .cmd-row > .cmd-top-fade`).display, 'none');
   assert.equal(declOf(CAP, `${HC} .cmd-more:not([aria-disabled])`)['text-decoration'], 'underline');
 });
 
-test('the page loads the row\'s sheet after claude-look.css and its script before chat.js, and chat.js holds each request\'s command but on a Codex page', () => {
+test('the page loads the row\'s sheet after claude-look.css and its script before chat.js, and chat.js holds each request\'s command on every page', () => {
   assert.equal(at('claude-command-cap.css'), at('claude-look.css') + 1);
   assert.ok(at('claude-command-cap.js') > 0 && at('claude-command-cap.js') < at('chat.js'));
   assert.equal(pageFiles.STYLES.filter((s) => s[1] === 'claude-command-cap.css').length, 1);
   const page = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
-  assert.match(page, /if \(AGENT !== 'Codex' && window\.ClaudeCommandCap\) window\.ClaudeCommandCap\.paint\(entry\.el, entry\.what, document\);/);
+  assert.match(page, /if \(window\.ClaudeCommandCap\) window\.ClaudeCommandCap\.paint\(entry\.el, entry\.what, document\);/);
   const fill = page.indexOf('const lines = P.requestLines(req, decided);');
   const cls = page.indexOf('entry.el.className = `permission${decided', fill);
   const call = page.indexOf('window.ClaudeCommandCap.paint(', fill);

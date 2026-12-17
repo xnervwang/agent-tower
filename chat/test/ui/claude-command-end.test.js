@@ -23,7 +23,7 @@ const C = require('../../media/claude-command-cap.js');
 const L = require('../../media/command-lines.js');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body[data-agent]';
 const CARD = `${P} .permission:not(.settled)`;
 const LINE = 19.305;
 const read = (file) => fs.readFileSync(path.join(MEDIA, file), 'utf8');

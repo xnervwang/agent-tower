@@ -4714,9 +4714,9 @@
     /* A started Monitor's line has its links (MST). */
     if (began && MST) MST.paint(entry.outPre, began, monitorLinks(entry));
     else if (MR && MST && entry.outPre) MST.clear(entry.outPre);
-    /* A failed command's output on a Claude Code or OpenCode page, a line at a time (window.ClaudeShellFailure), where
-       ClaudeFailedOut does not draw it. */
-    if (!OL && !FO && AGENT !== 'Codex' && shell && it.state === 'error' && !fold && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
+    /* A failed command's output, a line at a time (window.ClaudeShellFailure), on every page, where ClaudeFailedOut
+       does not draw it. */
+    if (!OL && !FO && shell && it.state === 'error' && !fold && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
     entry.outMore.hidden = !fold;
     entry.outOpen.hidden = !(shell && (fold || (entry.outAll && foldOf(result))));
     if (fold) {
@@ -8303,13 +8303,13 @@
           const call = nodes.get(item.toolItem);
           if (call && call.item) fill(call, call.item);
         }
-        /* A command on a Claude Code or OpenCode page in its lines, words and steps (window.CommandLines). */
+        /* A command in its lines, words and steps (window.CommandLines), on every page. */
         /* On a Claude Code page it is the call's own command, which the user can change before allowing it, and a box the
            user is typing in is not filled again (window.ClaudeCommandEdit). */
         const typed = CE && lines.mono && window.CommandLines ? CE.command(item.requestId, req, decided) : null;
         entry.what.classList.toggle('mono', lines.mono);
         if (typed !== null) { if (!CE.typing(entry.what, item.requestId)) window.CommandLines.fill(entry.what, typed); }
-        else if (lines.mono && AGENT !== 'Codex' && window.CommandLines) window.CommandLines.fill(entry.what, inFolder(lines.what));
+        else if (lines.mono && window.CommandLines) window.CommandLines.fill(entry.what, inFolder(lines.what));
         else entry.what.textContent = inFolder(lines.what);
         /* A PowerShell command's box is marked as PowerShell's, whose prompt is ">" (command-lines.css). */
         if (lines.mono && req.tool === 'PowerShell') entry.what.dataset.shell = 'PowerShell';
@@ -8431,8 +8431,9 @@
         if (decided && AGENT === 'Claude Code') entry.el.hidden = true;
         /* Its state on it, before the view is worked out from it (CS, claude-command-cap.js viewFor). */
         const inBoxPlace = !!CS && CS.paint(entry) === 'opened';
-        /* A long command scrolls in its box with a row under it, as on the Claude Code panel (claude-command-cap.js). */
-        if (AGENT !== 'Codex' && window.ClaudeCommandCap) window.ClaudeCommandCap.paint(entry.el, entry.what, document);
+        /* A long command scrolls in its box with a row under it, as on the Claude Code panel (claude-command-cap.js), on
+           every page. */
+        if (window.ClaudeCommandCap) window.ClaudeCommandCap.paint(entry.el, entry.what, document);
         /* A file's change is held in its box the same way, and a card without a command is given its view
            (claude-box-cap.js). */
         /* A box of fields is held so too, the end of its last value under its row (IB.endOf). */

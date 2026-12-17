@@ -40,7 +40,7 @@ test("a Codex call's row is drawn as the other agents' calls are: the new look's
   assert.match(PAGE, /const silentWords = P\.isShell\(item\.name\) \? SILENT_SHELL\[AGENT\] : null;/);
   assert.match(PAGE, /const shut = P\.isShell\(item\.name\) && !named && prompt == null && !asking;/, 'closed while its permission request waits');
   assert.match(PAGE, /const foldOf = \(text\) => \{\n\s*if \(!CF\) return P\.headFold\(text\);\n\s*const base = OH \? OH\.fold\(command, text, CF\.foldOf\(command, text, ps\)\) : CF\.foldOf\(command, text, ps\);\n\s*return diffKinds \? OD\.fold\(command, text, base\) : base;\n\s*\};[\s\S]{0,1200}let fold = shell && !entry\.outAll && !live \? foldOf\(result\) : null;/, 'a long output folded to its first lines, with Open in editor');
-  assert.match(PAGE, /const split = SIDES \? \(\) => SIDES\.of\(entry\.diffBox, change\) : \(\) => !!change && change\.rows\.some\(\(r\) => r\.k === '-'\);/, "an edit's lines side by side");
+  assert.match(PAGE, /const split = SIDES \? \(\) => SIDES\.of\(entry\.diffBox, change\) : \(\) => false;/, "an edit's lines side by side where its box is wide enough");
   assert.match(PAGE, /const draw = \(\) => drawChange\(entry\.diffBox, change, split\(\)[,)]/);
   assert.match(PAGE, /\(!!change && item\.state === 'done'\)/, 'a change that went through shows only its lines');
   assert.ok(!/NEW_LOOK && (?:row|P\.isShell|!!change)/.test(PAGE), 'none of it kept from a Codex page');

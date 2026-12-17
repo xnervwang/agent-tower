@@ -198,6 +198,7 @@ const COMMAND = 'cd notes && grep --line-number alpha-beta file-one.txt | sort\n
 
 test("the sheet draws a card's command lines and boxes in a dark theme at the lightness and chroma the panel's new look holds them to", () => {
   assert.deepEqual(FILLS.map((r) => r.selector), [
+    'body.vscode-dark[data-agent="Codex"] .permission .perm-what.mono > .cmd-line',
     'body.vscode-dark:not([data-agent="Codex"]) .permission .perm-what.mono > .cmd-line',
     'body.vscode-dark:not([data-agent="Codex"]) .permission .perm-box-text',
   ]);
@@ -243,8 +244,8 @@ test("in a dark theme the text of each box of what a request is about is lifted,
   assert.deepEqual(reached(boxesCard('Claude Code', 'high-contrast', { tool: 'WebFetch', url: 'https://example.org/' }).doc), [], 'nor in a high contrast one');
 });
 
-test('an OpenCode page lifts its command lines so too, and a Codex page keeps its own', () => {
+test('an OpenCode and a Codex page lift their command lines so too, and a Codex page keeps its own for the rest', () => {
   assert.equal(reached(commandCard('OpenCode', 'dark', COMMAND).doc).length, 2);
-  assert.deepEqual(reached(commandCard('Codex', 'dark', COMMAND).doc), []);
+  assert.equal(reached(commandCard('Codex', 'dark', COMMAND).doc).length, 2);
   assert.deepEqual(reached(boxesCard('Codex', 'dark', { tool: 'WebFetch', url: 'https://example.org/' }).doc), []);
 });

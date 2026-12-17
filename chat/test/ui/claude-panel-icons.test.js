@@ -76,13 +76,14 @@ test('the notices name where the icons come from', () => {
 
 /* ---------- the rows under a box: "More", "N more lines", "N more options" ---------- */
 
-const ARROW = (more, arrow) => [`${P} .permission:not(.settled) .${more} > .${arrow}:is(.cc-arrow-down, .cc-arrow-up)`, `${P} .permission:not(.settled) .${more} > .${arrow}.cc-arrow-up`];
+/* A request card's command box is every page's (codex-101-all draws a Codex page's card so); the box of a call is not. */
+const ARROW = (more, arrow, page) => [`${page} .permission:not(.settled) .${more} > .${arrow}:is(.cc-arrow-down, .cc-arrow-up)`, `${page} .permission:not(.settled) .${more} > .${arrow}.cc-arrow-up`];
 const SMALL = 'clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)';
 
-for (const [sheet, script, more, arrow] of [['claude-command-cap.css', 'claude-command-cap.js', 'cmd-more', 'cmd-more-arrow'], ['claude-box-cap.css', 'claude-box-cap.js', 'box-more', 'box-more-arrow']]) {
+for (const [sheet, script, more, arrow, page] of [['claude-command-cap.css', 'claude-command-cap.js', 'cmd-more', 'cmd-more-arrow', 'body[data-agent]'], ['claude-box-cap.css', 'claude-box-cap.js', 'box-more', 'box-more-arrow', P]]) {
   test(`${more}: the arrow after its words is the panel's small arrow, down or up, in the quiet ink`, () => {
     const rules = css.rulesOf(read(sheet));
-    const [both, up] = ARROW(more, arrow);
+    const [both, up] = ARROW(more, arrow, page);
     const a = css.of(rules, both);
     assert.equal(a['--cc-arrow'], SMALL, '12px at the chat\'s 13px, as the panel\'s small icons');
     assert.deepEqual([a.display, a.width, a.height, a.color, a.background], ['inline-block', 'var(--cc-arrow)', 'var(--cc-arrow)', 'var(--cc-quiet)', 'currentColor']);
