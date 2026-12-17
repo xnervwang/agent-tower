@@ -349,10 +349,18 @@ function createHost(deps) {
 
   /* When the user last wrote in the conversation. An engine's lastUserAt may count the messages that were not the
      user's as well (Codex's does): once the host has seen one (another conversation's, a notice, a wake-up:
-     turn-owner.js), it is the engine's lastUserAt when the host took the conversation up, or the latest message of the
-     user's since. */
+     turn-owner.js), in its history or since, it is the latest of the user's own messages the host has seen, or the
+     engine's lastUserAt as the host took the conversation up where that is later than every message that was not. */
   function userAtOf(rec) {
     return rec.otherAt > 0 ? rec.userAt : Math.max(Number(rec.conv.lastUserAt) || 0, rec.userAt);
+  }
+  /* Takes a userMessage of the conversation into userAtOf's times, by whose it is (turn-owner.js); `at` for one that
+     gives no time. */
+  function noteMessage(rec, ev, owner, at) {
+    if (!ev || ev.type !== 'userMessage') return;
+    const t = Number(ev.at) || at;
+    if (owner === 'other') rec.otherAt = Math.max(rec.otherAt, t);
+    else if (owner === 'user') rec.userAt = Math.max(rec.userAt, t);
   }
 
   function snapOf(rec) {
@@ -594,9 +602,7 @@ function createHost(deps) {
     rec.journal.append(seq, ev, json);
     if (ev.type === 'turnEnd') for (const fn of rec.endWaiters.splice(0)) fn(ev);
     if (handedAt.size && HANDED_OVER.has(ev.type) && ev.synthetic !== true) handedOver(rec);
-    const owner = rec.owner.event(ev);
-    if (ev.type === 'userMessage' && owner === 'other') rec.otherAt = Math.max(rec.otherAt, Number(ev.at) || now());
-    else if (ev.type === 'userMessage' && owner === 'user') rec.userAt = Math.max(rec.userAt, Number(ev.at) || now());
+    noteMessage(rec, ev, rec.owner.event(ev), now());
     if (ev.type === 'turnEnd') rec.lastTurnByUser = rec.owner.byUser();
     rec.quiet.event(ev);
     /* A turn after one that said something: the engine's lastReplyAt is now that reply as the engine gives it, which
@@ -654,10 +660,12 @@ function createHost(deps) {
          that said something, for noteState. */
       quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0,
       /* When the user last wrote in it (userAtOf), and the latest message in it that was not the user's. */
-      userAt: Number(conv.lastUserAt) || 0, otherAt: 0 };
+      userAt: 0, otherAt: 0 };
     /* Whose its latest turn is, from its history and the events an earlier host took, as a chat page tells it. */
-    for (const ev of base) rec.owner.event(ev);
-    if (saved) for (const x of saved.events) rec.owner.event(x.ev);
+    for (const ev of base) noteMessage(rec, ev, rec.owner.event(ev), 0);
+    if (saved) for (const x of saved.events) noteMessage(rec, x.ev, rec.owner.event(x.ev), 0);
+    const userAt = Number(conv.lastUserAt) || 0;
+    if (userAt > rec.otherAt) rec.userAt = Math.max(rec.userAt, userAt);
     rec.lastTurnByUser = rec.owner.byUser();
     /* What the history says still runs counts as background work until an event says otherwise. */
     for (const ev of base) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) track(rec, ev);

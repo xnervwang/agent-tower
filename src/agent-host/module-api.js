@@ -120,8 +120,9 @@ function waitingWhy(conv) {
 /*
  * inner (host.js): records (Map of host key to record), open(id, cwd), create(cwd, opts), close(rec, opts), backend(),
  * listSessions(opts) (optional: the backend's listing, in turn with the host's other listings, listings.js),
- * stateOf(rec), userAtOf(rec) (optional: when the user last wrote in it), recordOut(rec), send(key, text, extra) (the host's send request), hand(key, text, extra) (the message
- * handed to the conversation with its receipt, src/delivery-receipt.js; null when the host does not have it open),
+ * stateOf(rec), userAtOf(rec) (optional: when the user last wrote in it), recordOut(rec), send(key, text, extra) (the
+ * host's send request), hand(key, text, extra) (the message handed to the conversation with its receipt,
+ * src/delivery-receipt.js; null when the host does not have it open),
  * actions (window-actions.js), runsUnasked(engine) (null when that cannot be told), now(), log(line), inbound({ config,
  * cwd }) (optional, for the checks: Claude Code's crossSessionInbound in place of chat/src/host/peer-inbound.js's
  * reading). A record's `handed` lists the latest messages handed to it with their receipts.
