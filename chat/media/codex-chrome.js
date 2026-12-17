@@ -1257,6 +1257,8 @@
    * on the home page), and `words` a class the bar and the words take too, as the page's own words have it.
    */
   const MODEL_STATE_WORDS = Object.freeze({ loading: 'Loading model…', unavailable: 'Could not load models', retry: 'Retry loading models' });
+  /* The model button's name for a screen reader once the models are listed, the Claude Code panel's. */
+  const MODEL_BUTTON_NAME = 'Switch model or effort';
   /* Codex's arrows going round, the icon of Retry loading models where the button shows its icon alone. */
   const RETRY_MARK = '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M17.53125 10.26563c0.35938 0.04687 0.625 0.39062 0.57813 0.75-0.5 4.03125-3.95313 7.14062-8.125 7.14062-2.32813 0-4.46875-0.96875-5.98438-2.53125v1.875c0 0.35938-0.29687 0.65625-0.67187 0.65625-0.35938 0-0.65625-0.29687-0.65625-0.65625v-3.25c0-0.64062 0.51562-1.17187 1.15625-1.17187h3.25c0.375 0 0.67187 0.29687 0.67187 0.67187 0 0.35938-0.29687 0.65625-0.67187 0.65625h-2.39063c1.28125 1.48438 3.20313 2.42188 5.29688 2.42188 3.5 0 6.375-2.60938 6.79687-5.98438 0.04688-0.35937 0.375-0.625 0.75-0.57812z" fill="currentColor"/><path d="M16.67188 1.82813c0.35937 0 0.65625 0.3125 0.65625 0.67187v3.25c0 0.64063-0.51563 1.17188-1.15625 1.17188h-3.25c-0.375 0-0.67188-0.29688-0.67188-0.67188 0-0.375 0.29688-0.67187 0.67188-0.67187h2.375c-1.26563-1.46875-3.1875-2.40625-5.28125-2.40625-3.5 0-6.375 2.60937-6.79688 5.96875-0.04687 0.375-0.375 0.625-0.75 0.57812-0.35937-0.04687-0.60937-0.375-0.57812-0.73437 0.51562-4.03125 3.95312-7.14063 8.125-7.14063 2.32812 0 4.48437 0.96875 5.98437 2.53125v-1.875c0-0.375 0.29688-0.67187 0.67188-0.67187z" fill="currentColor"/></svg>';
   /*
@@ -2332,6 +2334,8 @@
     /* The model pill: "5.5 Medium" after Codex's composer. `known` is the model of the list the pill names. */
     function paintModel(btn, { current = '', known = null, effort = null, loading = false } = {}) {
       if (modelPillState(btn, modelsState)) return;
+      /* Read out as the Claude Code panel's model button is, whatever model and effort it shows. */
+      btn.setAttribute('aria-label', MODEL_BUTTON_NAME);
       if (loading || !current) return;
       if (pendingReset && current === `codex/${pendingReset.model}`) followReset(effort);
       const w = modelWords(current, pillKnown(current, known, hidden), effort && effort.value);
