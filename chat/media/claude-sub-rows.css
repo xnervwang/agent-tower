@@ -73,6 +73,11 @@ body:not([data-agent="Codex"]) #tools #subBtn.runs {
 body:not([data-agent="Codex"]) #tools #subBtn:focus-visible {
   outline-offset: 1px;
 }
+/* On a Claude Code page it has no margin of its own, as Claude Code Plus's button beside the mode has none: the row's
+   gap alone parts it from its neighbours. */
+body[data-agent="Claude Code"] #tools #subBtn {
+  margin: 0;
+}
 
 /* The second line of a subagent's or a task's row in the agent map on a Claude Code or OpenCode page, one line cut
    short with an ellipsis, as the Claude Code panel's rows have it, not broken inside a word. */
@@ -82,4 +87,40 @@ body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .m
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow-wrap: normal;
+}
+
+/* A subagent's or a task's row in a Claude Code conversation's agent map laid out in two lines, as the Claude Code
+   panel's new look lays out a child row: the title taking the room its time leaves on the first line, then a break,
+   and the second line, which gives way first, with the tokens at the right after it. On a narrow page the title keeps
+   the room the tokens took in a column of their own. */
+body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 0;
+}
+body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row::after {
+  content: "";
+  order: 1;
+  width: 100%;
+}
+body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-line {
+  flex: 1 1 0;
+  min-width: 0;
+}
+body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta.map-nums {
+  display: contents;
+}
+body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta:not(.map-nums) {
+  order: 2;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+body[data-agent="Claude Code"] :is(.map-tree, .map-tasks) .map-card.map-row > .map-nums > .map-part:not(:first-child) {
+  order: 2;
+  flex: 1 0 auto;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
 }

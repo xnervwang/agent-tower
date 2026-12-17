@@ -41,11 +41,16 @@ function read() {
   const ms = main ? getComputedStyle(main) : null;
   const subRow = dlg ? [...dlg.querySelectorAll('.map-tree .map-card.map-row')].find((c) => text(c.querySelector('.map-name')) === 'List expense files') : null;
   const meta = subRow ? subRow.querySelector(':scope > .map-meta:not(.map-nums)') : null;
+  /* The row's two lines: the title and its time, then the second line and the tokens. */
+  const rect = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width }; };
+  const parts = subRow ? [...subRow.querySelectorAll(':scope > .map-nums > .map-part')] : [];
+  const lines = subRow ? { display: getComputedStyle(subRow).display, title: rect(subRow.querySelector(':scope > .map-line')), meta: rect(meta),
+    time: rect(parts[0]), tokens: rect(parts[1]), timeText: text(parts[0]), tokensText: text(parts[1]) } : null;
   const t = (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '';
   return {
     theme: t, status: document.body.dataset.status || '', log: text(document.getElementById('log')).slice(-300), pill: bg && !bg.hidden ? text(bg.querySelector('summary')) : null,
     button: btn && !btn.hidden ? { label: text(btn), runs: btn.classList.contains('runs'), fill: bs.backgroundColor, ...box(btn), focused: btn.matches(':focus-visible'),
-      offset: bs.outlineOffset, outline: bs.outlineStyle } : null,
+      offset: bs.outlineOffset, outline: bs.outlineStyle, margin: bs.margin } : null,
     row: row ? { open: row.classList.contains('open'), caret: !!caret, caretStroke: caret ? getComputedStyle(caret).stroke : '', chev: box(chev),
       inShown: !!box(inBox) && box(inBox).shown, prompt: pre ? pre.textContent : '', label: box(inBox && inBox.querySelector('.tool-row-label')),
       before: pre ? getComputedStyle(pre, '::before').content : '', font: pre ? getComputedStyle(pre).fontFamily : '', outShown: !!box(outBox) && box(outBox).shown,
@@ -53,7 +58,7 @@ function read() {
       words: (row.querySelector(':scope > .tool-body') || { innerText: '' }).innerText.replace(/\s+/g, ' ').trim() } : null,
     map: dlg && bg.open ? { mainCls: main ? main.className : '', ring: ms ? ms.boxShadow : '', scale: ms ? ms.scale : '',
       meta: meta ? { text: text(meta), h: meta.getBoundingClientRect().height, line: parseFloat(getComputedStyle(meta).lineHeight) || parseFloat(getComputedStyle(meta).fontSize) * 1.4,
-        wrap: getComputedStyle(meta).whiteSpace, cut: getComputedStyle(meta).textOverflow } : null } : null,
+        wrap: getComputedStyle(meta).whiteSpace, cut: getComputedStyle(meta).textOverflow } : null, lines } : null,
   };
 }
 
@@ -82,6 +87,7 @@ async function run(t) {
       const b = r && r.button;
       check(!!b && b.label === 'All · 1' && !b.runs && b.fill === 'rgba(0, 0, 0, 0)' && Math.abs(b.h - 26) <= 0.5,
         `${tag}: with no subagent running the filter's button "All · 1" has no fill and is 26px tall, its row's height`, b);
+      check(!!b && b.margin === '0px', `${tag}: it has no margin of its own, as Claude Code Plus's button beside the mode`, b);
       await c.f.evaluate(() => document.getElementById('subBtn').focus({ focusVisible: true }));
       const f = await when((x) => !!x.button && x.button.focused, 5000);
       check(!!f && f.button.offset === '1px' && f.button.outline !== 'none', `${tag}: its focus ring is 1px outside it`, f ? f.button : await now());
@@ -112,7 +118,12 @@ async function run(t) {
       'in the agent map this conversation\'s row is ringed while only its background command runs, the ring 3px wide', map);
     check(!!map && map.meta.wrap === 'nowrap' && map.meta.cut === 'ellipsis' && map.meta.h <= map.meta.line * 1.5 && /^Finished\b/.test(map.meta.text),
       'the subagent\'s second line, "Finished", on one line cut with an ellipsis rather than broken inside a word', map && map.meta);
-    await shot('claude-sub-rows-02-map', { features: ['claude-agent-prompt-box'], part: kit.EDITOR,
+    const L = map && map.lines;
+    check(!!L && L.display === 'flex' && !!L.title && !!L.time && !!L.meta && Math.abs(L.title.right + 10 - L.time.left) <= 0.5 && L.time.bottom <= L.meta.top + 1,
+      'the subagent\'s row is two lines, as the panel\'s child row: its title takes the room its time leaves on the first line, 10px before the time', L);
+    check(!!L && !!L.tokens && /tokens/.test(L.tokensText) && Math.abs(L.tokens.top - L.meta.top) <= 3 && Math.abs(L.tokens.right - L.time.right) <= 0.5 && L.tokens.left >= L.meta.right + 10 - 0.5,
+      'and the tokens on the second line after it, at the right under the time', L);
+    await shot('claude-sub-rows-02-map', { features: ['claude-agent-prompt-box', 'claude-map-child-rows'], part: kit.EDITOR,
       expect: 'The Agent map open near the top of the chat tab in a dark theme: this conversation\'s row with a thick green ring as its dot, about a quarter of the ring\'s width, and a row "List expense files" whose second line reads "Finished" and a time on one line. Not: a thin hairline ring, the word "Finished" split over two lines.' });
     await c.f.click('#background .map-close').catch(() => {});
     c.open(RUN.end, 'completed');
