@@ -198,6 +198,10 @@ body:not([data-agent="Codex"]) #pinned > .pin-more .codicon {
   font-size: 16px;
 }
 
+/* Their arrow has a pixel at either side, as the panel's caret has, so that each button is as wide as the panel's. */
+body:not([data-agent="Codex"]) .msg.user :is(.fold-more, .fold-less) > .codicon {
+  margin-inline: 1px;
+}
 /* Show more and Show less take the keyboard's focus ring 2px inside their edge, as the panel's own fold button. */
 body:not([data-agent="Codex"]) .msg.user :is(.fold-more, .fold-less):focus-visible {
   outline-offset: -2px;

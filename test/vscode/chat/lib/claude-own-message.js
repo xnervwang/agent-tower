@@ -49,6 +49,7 @@ function readOwn() {
     const btn = (b) => (b && !b.hidden ? { rect: rect(b), position: getComputedStyle(b).position, color: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor,
       arrow: !!b.querySelector('.codicon') && getComputedStyle(b.querySelector('.codicon')).display !== 'none',
       focused: document.activeElement === b, ring: getComputedStyle(b).outlineStyle, ringOffset: getComputedStyle(b).outlineOffset,
+      arrowSides: b.querySelector('.codicon') ? [getComputedStyle(b.querySelector('.codicon')).marginLeft, getComputedStyle(b.querySelector('.codicon')).marginRight] : [],
       shadow: getComputedStyle(b).boxShadow, clipPath: getComputedStyle(b).clipPath } : null);
     return {
       words: (m.querySelector('.bubble') || {}).textContent || '',
@@ -108,6 +109,7 @@ async function run(t) {
       // OM2. Folded.
       check(!!l.more.arrow && l.more.position === 'static', `${tag}: Show more has its arrow, on a row of its own`, l.more);
       check(near(l.more.rect.top, l.clip.bottom - 1) && near(l.more.rect.height, 24), `${tag}: Show more is under the faded lines, a pixel over them as the panel's is, 24px high`, { more: l.more.rect, clip: l.clip });
+      check(l.more.arrowSides.join() === '1px,1px', `${tag}: Show more's arrow has a pixel at either side, as the panel's caret`, l.more.arrowSides);
       check(near(l.more.rect.right, l.box.right - 1 - 11 + 3), `${tag}: Show more is at the box's right`, { more: l.more.rect, box: l.box });
       check(l.more.color === l.want.read && l.more.bg === l.want.fill, `${tag}: Show more is in the text colour ${l.want.read} on the message's fill ${l.want.fill}`, { more: l.more, want: l.want });
       // OM3. Code.
