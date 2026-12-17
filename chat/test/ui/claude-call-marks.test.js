@@ -69,8 +69,9 @@ test("a failed command's exit code is the panel's failure pill", () => {
 });
 
 test("a failed command's box has the error text's edge in a high contrast theme", () => {
-  assert.equal(decl('body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell.state-error > .tool-body')['border-color'],
+  assert.equal(decl('body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell.state-error')['--cc-well-border'],
     'var(--cc-error-text)');
+  assert.match(read('claude-row-look.css'), /\.tool\.cc-shell > \.tool-body \{\s*border: 1px solid var\(--cc-well-border\);/);
 });
 
 test("a failed command's lines wrap under themselves and its last one is in the error ink", () => {
@@ -103,7 +104,7 @@ test("the painter draws a span a line, the text unchanged, and once for the same
 
 test("chat.js draws only a failed command's unfolded output a line at a time, on a page that is not Codex", () => {
   const js = read('chat.js');
-  assert.match(js, /if \(AGENT !== 'Codex' && shell && it\.state === 'error' && !fold && window\.ClaudeShellFailure\) window\.ClaudeShellFailure\.paint\(entry, result\);/);
+  assert.match(js, /if \(!OL && AGENT !== 'Codex' && shell && it\.state === 'error' && !fold && window\.ClaudeShellFailure\) window\.ClaudeShellFailure\.paint\(entry, result\);/);
 });
 
 test('the words that open something are underlined at 75% of their colour, in their colour in a high contrast theme', () => {
@@ -134,7 +135,7 @@ test("a shell command of one line marks the rows it wraps onto with an arrow und
 });
 
 test("a shell call's name is followed by 3px and a space in the chat's font", () => {
-  assert.equal(decl('body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-name')['margin-right'], '-3px');
+  assert.equal(decl('body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-summary:not(:empty)')['margin-left'], '-3px');
   const sp = decl('body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-summary:not(:empty)::before');
   assert.equal(sp['content'], '" "');
   assert.equal(sp['white-space'], 'pre');

@@ -33,9 +33,10 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code {
   color: var(--cc-error-text);
 }
 
-/* In a high contrast theme a failed command's box has an edge of the error text's colour, as the panel's has. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell.state-error > .tool-body {
-  border-color: var(--cc-error-text);
+/* In a high contrast theme a failed command's box has an edge of the error text's colour, as the panel's has: the
+   edge claude-row-look.css draws for a shell call's box, in that colour. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell.state-error {
+  --cc-well-border: var(--cc-error-text);
 }
 
 /* What a failed command printed, a line at a time (claude-shell-failure.js): each line wraps anywhere, its rows after
@@ -94,9 +95,9 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.one-line pre::after {
 }
 
 /* A shell call's name is followed by 3px and a space in the chat's font before what it does, as the panel's "Bash"
-   is, rather than the row's 6px gap. */
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-name {
-  margin-right: -3px;
+   is, rather than the row's 6px gap: what it does starts 3px into that gap, after the space. */
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-summary:not(:empty) {
+  margin-left: -3px;
 }
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-summary:not(:empty)::before {
   content: " ";
