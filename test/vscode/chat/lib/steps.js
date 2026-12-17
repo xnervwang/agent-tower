@@ -326,6 +326,7 @@ const NEEDS = {
   'claude-folded-ask': [],
   'claude-trust-line-mode': [],
   'claude-answer-arrow-places': [],
+  'claude-edit-search': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
