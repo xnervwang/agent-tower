@@ -47,14 +47,10 @@ body.vscode-high-contrast .switch-wave {
   }
 }
 
-/* On a Claude Code or OpenCode page, as the Claude Code panel's new look draws its switch line: 2px more over and under
-   it, 3px under it to your next message (19px to its box); its words a button, 16px clear at their end for a 12px
-   chevron ("›", turned down while they are open), which opens them whole and wrapped; on a page 330px wide or less the
-   short words "Switched model" in their place while they are closed. */
-body:not([data-agent="Codex"]) .switch-line {
-  margin-bottom: 3px;
-  padding: 10px 0;
-}
+/* On a Claude Code or OpenCode page, as the Claude Code panel's new look draws its switch line, once its words are cut
+   short (chat.js openWhenCut): its words a button, 16px clear at their end for a 12px chevron ("›", turned down while
+   they are open), which opens them whole and wrapped; on a page 330px wide or less the short words "Switched model" in
+   their place while they are closed. Words that fit stay plain text. */
 body:not([data-agent="Codex"]) .switch-label.openable {
   position: relative;
   padding-right: 16px;
