@@ -1305,9 +1305,9 @@
   const MCP_DOCS = 'https://code.claude.com/docs/en/mcp';
   /* The form's choices, in the words of Claude Code's panel. */
   const MCP_TRANSPORTS = Object.freeze([
-    { value: 'stdio', label: 'Local command (stdio)', description: 'Runs a command on your machine' },
-    { value: 'http', label: 'HTTP (remote)', description: 'Connects to a server by URL' },
-    { value: 'sse', label: 'SSE (remote, legacy)', description: 'Older remote protocol; prefer HTTP' },
+    { value: 'stdio', label: 'stdio', description: 'Runs a command on your machine' },
+    { value: 'http', label: 'HTTP', description: 'Connects to a server by URL' },
+    { value: 'sse', label: 'SSE', description: 'Older remote protocol; prefer HTTP' },
   ]);
   const MCP_SCOPES = Object.freeze([
     { value: 'local', label: 'Local', description: 'Private to you in this project' },
@@ -2744,7 +2744,7 @@
           filter.dataset.filter = '';
           filter.value = v.filter;
           filter.addEventListener('input', () => { v.filter = filter.value; paintDialog(); });
-          out.push(filter);
+          out.push(searchBox(filter));
           const groups = mcpGroups(servers, v.filter);
           if (!groups.length) { const none = el('p', 'cl-dialog-message', 'No matching servers'); none.setAttribute('role', 'status'); out.push(none); }
           else {
@@ -2786,10 +2786,20 @@
           if (dialog.slot) dialog.slot.append(b); else out.push(b);
         }
       }
+      out.push(mcpFoot());
+      return out;
+    }
+    /* Learn more about MCP under a hairline, at the end of every page of the dialog, as the panel's has it. */
+    function mcpFoot() {
       const foot = el('div', 'cl-hook-foot');
       foot.append(webLink(el('a', 'cl-link', 'Learn more about MCP'), MCP_DOCS));
-      out.push(foot);
-      return out;
+      return foot;
+    }
+    /* A search box in a box of its own, which draws the panel's magnifier at its start (claude-extras.css). */
+    function searchBox(input) {
+      const box = el('div', 'cl-search-box');
+      box.append(input);
+      return box;
     }
     /* Couldn't load servers: with the program's words, and Try again. */
     function mcpLoadFailed(why) {
@@ -3030,7 +3040,7 @@
       const go = button('cl-action primary', f.busy ? 'Adding…' : 'Add server', () => mcpSubmit(f));
       go.disabled = f.busy;
       acts.append(go);
-      out.push(acts);
+      out.push(acts, mcpFoot());
       return out;
     }
     /* Adds the form's server ('claudeOp' mcpAdd): then back on the list with the panel's line that says so. */
@@ -4312,7 +4322,7 @@
         form.append(input, add);
         out.push(bar, form);
         if (p.focusMarket) { p.focusMarket = false; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { const i = dialog && dialog.content.querySelector('.cl-market-input'); if (i) i.focus(); }); }
-      } else out.push(bar, search);
+      } else out.push(bar, searchBox(search));
       const busyAny = p.busy.size > 0 || !!p.restarting;
       const pluginRow = (r) => {
         const li = el('li', 'cl-plugin');
