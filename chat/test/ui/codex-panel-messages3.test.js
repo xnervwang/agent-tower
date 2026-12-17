@@ -7,7 +7,7 @@
  * Tests for parts of a Codex conversation's page as Codex's own page draws them (media/chat.js,
  * media/codex-messages.js): the Code review menu with no heading over no branches and no icons on its rows, Review
  * mode as a line under the message, the hover card of a review comment's row, a plugin named in a message you sent,
- * and a long paste sent with a message as its card on the message.
+ * and a long paste sent with a message as a file's chip on the message, named by its first words.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -270,15 +270,16 @@ test('a plugin you named in a message is its icon and its name in the link colou
   assert.match(CM_CSS.slice(at, CM_CSS.indexOf('}', at)), /color: var\(--vscode-textLink-foreground\);/);
 });
 
-test('a paste sent with a message shows as its card on the message; the editor\'s whole files go with the message', () => {
+test('a paste sent with a message shows as a file\'s chip on the message; the editor\'s whole files go with the message', () => {
   const cm = M.create({ el, icon, api: { postMessage() {} } });
   assert.equal(M.PASTE_NAME, 'Pasted text.txt');
   const att = el('div', 'att');
-  cm.userAttachments({ att }, [{ kind: 'paste', name: 'a long paste', path: '/h/Pasted text.txt' }], () => el('span', 'att-card'));
+  const chip = (a) => { const c = el('span', `att-card att-${a.kind}`, a.name); c.dataset.path = a.path; return c; };
+  cm.userAttachments({ att }, [{ kind: 'paste', name: 'a long paste', path: '/h/Pasted text.txt' }], chip);
   const card = att.children[0];
-  assert.ok(card.classList.contains('cx-sent-paste'), 'the card on the message');
+  assert.ok(card.classList.contains('att-file') && card.classList.contains('cx-sent-paste'), 'a file\'s chip on the message');
   assert.equal(card.dataset.path, '/h/Pasted text.txt');
-  assert.deepEqual(card.querySelectorAll('span').map((s) => s.textContent).slice(-2), ['a long paste', 'Pasted text']);
+  assert.equal(card.textContent, 'a long paste', 'named by its first words, with no "Pasted text" under them');
   assert.deepEqual(cm.takeRanges([{ path: '/w/a.py', name: 'a.py' }, { path: '/w/b.py', name: 'b.py', startLine: 2, endLine: 3 }]), []);
   assert.deepEqual(cm.pasteFiles(), [{ path: '/w/a.py', name: 'a.py' }], 'the whole files the editor added');
   assert.equal(cm.hasCards(), true);

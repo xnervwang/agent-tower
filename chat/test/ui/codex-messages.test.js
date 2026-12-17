@@ -673,18 +673,19 @@ test('a picture in a Codex message box is the page\'s chip, named as the Claude 
   assert.match(PAGE, /if \(img\.name !== 'image\.png'\) return img\.name;/, 'a pasted one is Image');
 });
 
-test('a paste that went with a Codex message is its card on the message, "Pasted text" under its first words', () => {
+test('a paste that went with a Codex message is the page\'s chip of a file, named by its first words', () => {
   const cm = M.create({ el, icon });
   const entry = { el: el('div', 'msg user') };
   entry.box = el('div', 'user-box');
   entry.att = el('div', 'user-att');
   entry.box.append(entry.att);
   entry.el.append(entry.box);
-  cm.userAttachments(entry, [{ kind: 'paste', name: 'row 1: totals row 2', path: '/c/a/Pasted text.txt' }], (a) => el('span', 'x', a.name));
+  const chip = (a) => { const c = el('span', `att-card att-${a.kind}`, a.name); c.dataset.path = a.path; return c; };
+  cm.userAttachments(entry, [{ kind: 'paste', name: 'row 1: totals row 2', path: '/c/a/Pasted text.txt' }], chip);
   const card = entry.att.children[0];
-  assert.equal(card.className, 'att-card att-paste cx-sent-paste opens');
+  assert.equal(card.className, 'att-card att-file cx-sent-paste');
   assert.equal(card.dataset.path, '/c/a/Pasted text.txt', 'a click opens the pasted file');
-  assert.deepEqual(card.all().filter((e) => /att-name|cx-paste-sub/.test(e.className)).map((e) => e.textContent), ['row 1: totals row 2', 'Pasted text']);
+  assert.equal(card.textContent, 'row 1: totals row 2', 'its first words, with no "Pasted text" under them');
 });
 
 test('a Codex link to another conversation is underlined only on hover, with the page\'s own hover label', () => {
