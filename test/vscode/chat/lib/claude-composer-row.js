@@ -52,6 +52,13 @@ function sendIn(mode) {
   if (was === undefined) delete document.body.dataset.clMode; else document.body.dataset.clMode = was;
   return out;
 }
+/* Whether `width`, a computed outline width, is a 1px line as the page drew it at device pixel ratio `dpr`: the
+   browser draws it whole device pixels wide, at least one, so 1px reads back as that many device pixels in CSS pixels
+   (1.44px at a ratio of about 0.69). */
+function oneDevicePixel(width, dpr) {
+  const w = parseFloat(width), r = Number(dpr) || 1;
+  return w === 1 || Math.abs(w - Math.max(1, Math.floor(r)) / r) < 0.01;
+}
 /* In the page: the mode button's ring and its list's with the keyboard on the list, or null where the page lists no
    modes. */
 function modeRing() {
@@ -60,7 +67,7 @@ function modeRing() {
   if (!pick || select.hidden || !pick.getClientRects().length) return null;
   select.focus({ focusVisible: true });
   const p = getComputedStyle(pick), s = getComputedStyle(select);
-  const out = { focused: document.activeElement === select && select.matches(':focus-visible'), pick: [p.outlineStyle, p.outlineWidth], select: s.outlineStyle };
+  const out = { focused: document.activeElement === select && select.matches(':focus-visible'), pick: [p.outlineStyle, p.outlineWidth], select: s.outlineStyle, dpr: devicePixelRatio };
   select.blur();
   return out;
 }
@@ -140,7 +147,7 @@ async function run(t) {
           `(${name}) with nothing to send in ${mode === 'plan' ? 'Plan' : 'Accept edits'} the send button takes the mode's tint and its drawn arrow the mode's colour, as the panel's, not Manual's orange`, s);
       }
       const ring = await f.evaluate(modeRing);
-      if (ring) check(ring.focused && ring.pick[0] === 'solid' && ring.pick[1] === '1px' && ring.select === 'none',
+      if (ring) check(ring.focused && ring.pick[0] === 'solid' && oneDevicePixel(ring.pick[1], ring.dpr) && ring.select === 'none',
         `(${name}) with the keyboard on the mode's list the whole mode button is ringed, not the list in it`, ring);
       if (name === 'dark') {
         await f.evaluate(() => { document.body.dataset.clModeWas = document.body.dataset.clMode || ''; document.body.dataset.clMode = 'plan'; });
