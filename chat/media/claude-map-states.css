@@ -7,12 +7,6 @@ body:not([data-agent="Codex"]) .compaction.has-summary > .compaction-line:hover 
   color: var(--cc-primary);
 }
 
-/* The plan bar keeps its own border under the pointer, as it does on the Claude Code panel; a high contrast theme
-   still outlines it in its focus colour there. */
-body:not([data-agent="Codex"]):not(.vscode-high-contrast):not(.vscode-high-contrast-light) #dock > [data-agent-tower-plan-bar]:hover {
-  border-color: var(--vscode-input-border, var(--vscode-widget-border, rgba(128, 128, 128, .35)));
-}
-
 /* The name of a slash command you sent, in the panel's command style: semibold, in the editor's font at nine tenths of
    the words' size (chat.js userWords). */
 body:not([data-agent="Codex"]) .msg [data-command-name] {

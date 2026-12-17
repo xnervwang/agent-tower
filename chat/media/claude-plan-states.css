@@ -35,6 +35,47 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool > .tool-head .tool-sum
 body.vscode-high-contrast:not([data-agent="Codex"]) .ask-plan-line > [role="link"] {
   text-decoration: underline;
 }
+/* A plan call's row runs its title on in the line of "Claude's plan", as the panel's row does: the title goes on after
+   those words and the lines it wraps onto start at the row's start, not under the title. How the call ended (Stayed in
+   plan mode) then stands at the right of the last line it fits beside, or on a line of its own under the title. The
+   row is laid out so while nothing ends it, and on a log narrower than 33 of its letters whatever it ended with; on a
+   wider log a row that ended keeps its title in a column of its own between "Claude's plan" and the ending, as the
+   panel's does there. The name and the title are in the row's lead (tool-file-row.js), which takes no box of its own
+   (tool-file-row.css), so they are words of the row's line. */
+body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) {
+  display: flow-root;
+}
+body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) > .tool-lead > .tool-name {
+  display: inline;
+  margin-inline-end: 6px;
+}
+body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) > .tool-lead > .tool-summary {
+  display: inline;
+}
+/* The height of the row's lines, worked out on the row's head, for the ending that is centred on the line it stands on. */
+@property --cc-plan-row-line {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@container (width < 33em) {
+  body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head {
+    display: flow-root;
+    --cc-plan-row-line: 1lh;
+  }
+  body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-lead > .tool-name {
+    display: inline;
+    margin-inline-end: 6px;
+  }
+  body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-lead > .tool-summary {
+    display: inline;
+  }
+  body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-state:not(:empty) {
+    float: right;
+    margin-inline-start: 6px;
+    margin-block-start: calc((var(--cc-plan-row-line) - 1lh) / 2);
+  }
+}
 
 /* On a Claude Code or OpenCode page "API Error" and the other words that name a failed turn's error are in the panel's
    error ink, at weight 500. */
