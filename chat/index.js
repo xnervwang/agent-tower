@@ -1084,7 +1084,8 @@ function start(context, log, gate, channel, core) {
            session list's rows, the Command Palette's Open Conversation. */
         if (name === 'history') return history.available() ? history.show(panel.webview, { at: 'bottom', toggle: true }) : pickConversation();
         if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id);
-        if (name === 'fork') return forkThenSend(entry.id, typeof text === 'string' ? text : '');
+        /* As Claude Code's panel forks in its sidebar: the copy takes the sidebar's place there, not a tab of its own. */
+        if (name === 'fork') return forkThenSend(entry.id, typeof text === 'string' ? text : '', panel.inSidebar === true && conv.engine !== 'codex' ? 'sidebar' : 'tab');
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
         if (name === 'mcp') return showMcp(entry.id);
@@ -1705,9 +1706,9 @@ function start(context, log, gate, channel, core) {
     return true;
   }
 
-  /* A copy of the whole conversation `id`, opened in a tab of its own: { id, opened }, or null when its engine cannot
-     make one or making it failed, which the user is told. */
-  async function forkWhole(id) {
+  /* A copy of the whole conversation `id`, opened in a tab of its own, or in the sidebar with `where` 'sidebar':
+     { id, opened }, or null when its engine cannot make one or making it failed, which the user is told. */
+  async function forkWhole(id, where = 'tab') {
     if (!backend.canFork(id)) { tell(`${engineLabel(id)} cannot fork this conversation from here.`); return null; }
     /* As Claude Code's panel's /fork, a conversation with nothing in it yet, and one whose engine says a turn of it is
        still running (code 'busy'), are told so by a line in the conversation; other failures are errors. */
@@ -1731,7 +1732,7 @@ function start(context, log, gate, channel, core) {
     titleRecords.noteCreated(f.id);
     folders.set(f.id, f.cwd);
     log(`forked ${id} as ${f.id}`);
-    return { id: f.id, opened: (await openSession(f.id)) === true };
+    return { id: f.id, opened: (await openSession(f.id, where)) === true };
   }
   const NOTHING_TO_FORK = 'There is nothing to fork yet.';
   const STILL_WORKING = 'Claude is still working. Fork the session once it has finished.';
@@ -1752,8 +1753,8 @@ function start(context, log, gate, channel, core) {
   /* /fork [prompt]: the copy opens and, with words typed after the command, they go to it as its first message once
      its chat page is there; a page that does not come in time gets them in its box instead. */
   const FORK_SEND_MS = 15000;
-  async function forkThenSend(id, words) {
-    const f = await forkWhole(id);
+  async function forkThenSend(id, words, where = 'tab') {
+    const f = await forkWhole(id, where);
     const text = String(words || '').trim();
     if (!f || !f.opened || !text) return !!f && f.opened;
     const chatOf = () => [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === f.id) || null;
