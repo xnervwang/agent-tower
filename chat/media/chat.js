@@ -2247,30 +2247,46 @@
     try { const u = new URL(s); return u.protocol === 'http:' || u.protocol === 'https:' ? s : ''; } catch (_) { return ''; }
   }
 
-  /* The words a code block's copy button puts on the clipboard, as the Claude Code panel copies a block: its text without
-     the line breaks and spaces at its end, so that a line pasted into a terminal is not run there and then; a diff or a
-     patch, known by its language or by its first lines, whole. `className` is the class of the block's <code>. */
-  function codeCopyText(text, className) {
+  /* The words a code block's copy button puts on the clipboard, so that a line pasted into a terminal is not run there
+     and then. On Codex's page without the line break that ends its last line, as Codex's own page takes a block's code;
+     on the others as the Claude Code panel copies a block, without the line breaks and spaces at its end, but a diff or a
+     patch, known by its language or by its first lines, whole. `className` is the class of the block's <code>, `agent`
+     the page's. */
+  function codeCopyText(text, className, agent) {
     const t = text == null ? '' : String(text);
+    if (agent === 'Codex') return t.replace(/\n$/, '');
     if (/\blanguage-(?:diff|patch)\b/i.test(String(className || ''))) return t;
     if (/^(?:diff --git |(?:(?:Index:|diff) [^<\n]*\n|=+\n)*--- .*\n\+\+\+ )/.test(t)) return t;
     return t.trimEnd();
   }
 
+  /* The image file a Claude Code page takes the address `raw` of a reply's image for, as the Claude Code panel reads one:
+     it ends in an image's extension and, decoded, is itself, with no colon, backslash or control character and not
+     starting with two slashes; else ''. */
+  function claudeImageFile(raw) {
+    const s = String(raw || '');
+    if (!/\.(?:png|jpe?g|gif|webp|bmp|ico|avif|svg)$/i.test(s) || /[?#%]/.test(s)) return '';
+    if (/[:\\\x00-\x1f\x7f-\x9f\s]/.test(s) || s.startsWith('//')) return '';
+    return s;
+  }
+
   /* How a reply shows an image it names by an address the page does not read, a web address or a relative path, on the
-     page of `agent`: { text, title, file }. One at a web address is a link that opens it in the browser, its hover saying
-     why, in OpenCode Agent Plus's words. One at a path is a link that opens the file in the editor (`file`), as the
-     Claude Code panel opens it: on a Claude Code page named "[Image: <its words or its file's name>]" with no hover, as
-     the panel's new look draws it; on another page by its words, its path the hover, as OpenCode Agent Plus has it. One
-     at another scheme is its words, its address the hover. */
+     page of `agent`: { text, title, file, link }. One at a web address is a link that opens it in the browser, its hover
+     saying why, in OpenCode Agent Plus's words. On a Claude Code page, as the panel's new look draws one: an image file
+     (claudeImageFile) is a link that opens it in the editor (`file`), named "[Image: <its words or its file's name>]"
+     with no hover; any other is no link, "[Image: <its words>]" or "[Image]", its hover what was blocked. On another
+     page one at a path is a link that opens the file, by its words, its path the hover, as OpenCode Agent Plus has it,
+     and one at another scheme the same but opening nothing. */
   function imageLink(raw, alt, agent) {
     const src = String(raw || '');
     const words = String(alt || '');
-    if (webAddress(src)) return { text: words || src, title: WEB_IMAGE_TIP, file: false };
-    const to = linkFile(src);
-    if (!to) return { text: words || src, title: src, file: false };
-    if (agent === 'Claude Code') return { text: `[Image: ${words || to.path.split(/[\\/]/).pop()}]`, title: '', file: true };
-    return { text: words || src, title: src, file: true };
+    if (webAddress(src)) return { text: words || src, title: WEB_IMAGE_TIP, file: false, link: true };
+    if (agent === 'Claude Code') {
+      const file = claudeImageFile(src);
+      if (file) return { text: `[Image: ${words || file.split('/').pop()}]`, title: '', file: true, link: true };
+      return { text: words ? `[Image: ${words}]` : '[Image]', title: `Image blocked: ${src || 'unknown'}`, file: false, link: false };
+    }
+    return { text: words || src, title: src, file: !!linkFile(src), link: true };
   }
 
   /* A turn's error as the Claude Code panel's new look draws a failed reply: { head, rest }, `head` the words it colours
@@ -2314,7 +2330,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, claudeImageFile, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
 }));
 
 (function () {
@@ -3125,7 +3141,7 @@
     /* Codex's page makes no link of a path in the reply's words. */
     if (CM) return;
     const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT,
-      { acceptNode: (n) => (n.parentElement && n.parentElement.closest('a, pre, code, .image-missing') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+      { acceptNode: (n) => (n.parentElement && n.parentElement.closest('a, pre, code, .image-missing, .image-blocked') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
     const texts = [];
     for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n);
     for (const node of texts) {
@@ -8734,9 +8750,17 @@
       if (!caps.replyImages && C.imageKind(src, true) !== 'link') { img.replaceWith(imageOff(src, img.alt)); continue; }
       const kind = C.imageKind(src, caps.replyImages);
       if (kind === 'data') continue;
-      /* One the page does not read, at a web address or a relative path, is a link (P.imageLink). */
+      /* One the page does not read, at a web address or a relative path, is a link, or on a Claude Code page words that
+         say it was blocked (P.imageLink). */
       if (kind === 'link') {
         const shown = P.imageLink(raw, img.alt, AGENT);
+        if (!shown.link) {
+          const box = el('span', 'image-blocked', shown.text);
+          box.setAttribute('role', 'img');
+          box.title = shown.title;
+          img.replaceWith(box);
+          continue;
+        }
         const a = el('a', shown.file ? 'image-link image-file' : 'image-link', shown.text);
         a.setAttribute('href', raw);
         if (shown.title) a.title = shown.title;
@@ -14735,7 +14759,7 @@
     if (copy) {
       const pre = copy.parentElement.querySelector('pre');
       const code = pre && pre.querySelector('code');
-      api.postMessage({ type: 'copy', text: pre ? P.codeCopyText(pre.textContent, code ? code.className : '') : '' });
+      api.postMessage({ type: 'copy', text: pre ? P.codeCopyText(pre.textContent, code ? code.className : '', AGENT) : '' });
       copy.classList.add('copied');
       copy.replaceChildren(icon('check'));
       copy.title = 'Copied';
