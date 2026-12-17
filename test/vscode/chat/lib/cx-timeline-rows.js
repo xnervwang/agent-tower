@@ -861,6 +861,7 @@ async function cards(t) {
     expect: 'The line at the top of the log narrowed to 400 pixels at its left: "Continued from chat" in blue in the middle of that line, with no branch icon before it and no thin lines at its sides; the rest of the conversation as before.' });
   await chat.evaluate(() => { document.querySelector('#log .cx-forked').style.width = ''; });
   await oneFileCard(t, chat, now);
+  await deletedFilesCard(t, chat, now);
   await closeTab(call, uri);
   await dropStandIn(call);
 }
@@ -927,6 +928,60 @@ async function oneFileCard(t, chat, now) {
   const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
   check(lit.fill === 'rgba(255, 255, 255, 0.08)' && Math.abs(alpha(lit.edge) - 0.08) < 0.01 && !lit.tip && !lit.title && lit.name === 'View changes',
     'under the pointer View changes is filled 8% white in its 8% edge, with no tip over it, named by its words', lit);
+  await pointerAway(chat);
+}
+
+/* A turn that changed a file and deleted two, its diff as Codex gives it: git's deleted file mode lines, the empty file
+   with no --- and +++ lines, the other's +++ /dev/null. Once the pointer has stayed on a file's row of the card, the
+   diff over the page is that file's own: the file changed with its +1 -1 and none of the deleted file's lines, the
+   empty file's Contents deleted, the deleted file's two lines with its -2. */
+const DELETED_DIFF = [
+  'diff --git a/budget.py b/budget.py', 'index 1111111..2222222 100644', '--- a/budget.py', '+++ b/budget.py', '@@ -1 +1 @@', '-LIMIT = 100', '+LIMIT = 120',
+  'diff --git a/notes/empty.txt b/notes/empty.txt', 'deleted file mode 100644', 'index e69de29..0000000',
+  'diff --git a/legacy.py b/legacy.py', 'deleted file mode 100644', 'index 3333333..0000000', '--- a/legacy.py', '+++ /dev/null', '@@ -1,2 +0,0 @@',
+  '-def old_total(rows):', '-    return sum(rows)', ''].join('\n');
+const DELETED_FILES = [{ path: 'budget.py', kind: 'update', added: 1, removed: 1 }, { path: 'notes/empty.txt', kind: 'delete', added: 0, removed: 0 },
+  { path: 'legacy.py', kind: 'delete', added: 0, removed: 2 }];
+async function deletedFilesCard(t, chat, now) {
+  const { check, sleep, until } = t;
+  const at = (sec) => now - 20000 + sec * 1000;
+  await post(chat, viewOf([
+    { type: 'userMessage', text: 'Drop the old totals.', at: at(1) },
+    { type: 'turnStart', turnId: 'cd3', at: at(1) },
+    { type: 'text', delta: 'The limit is 120 and the old totals are gone.', at: at(2) },
+    { type: 'other', kind: 'turn/diff/updated', title: 'Changed 3 files', id: 'diff:cd3', status: 'done', text: DELETED_DIFF, at: at(3), detail: { files: DELETED_FILES } },
+    { type: 'turnEnd', turnId: 'cd3', reason: 'endTurn', at: at(4) },
+  ], now));
+  const rows = await until(() => chat.evaluate(() => {
+    const c = document.querySelector('#log .changes-card');
+    if (!c || !c.querySelector('.cx-changes-hit')) return null;
+    const files = [...c.querySelectorAll('.changes-files .changes-file')].map((f) => f.dataset.path);
+    return files.length === 3 ? files : null;
+  }), 10000);
+  if (!check(!!rows && rows.join() === DELETED_FILES.map((f) => f.path).join(), 'a turn that deleted two files lists the three files it changed', rows)) return;
+  const shown = {};
+  for (const f of DELETED_FILES) {
+    await pointerAway(chat);
+    await sleep(300);
+    await hoverOn(chat, `#log .changes-card .changes-file[data-path="${f.path}"]`);
+    await sleep(1300);
+    shown[f.path] = await chat.evaluate(() => {
+      const box = document.querySelector('.cx-diff-preview');
+      if (!box || box.hidden) return null;
+      return { names: [...box.querySelectorAll('.cx-diff-name')].map((n) => n.textContent.trim()), counts: [...box.querySelectorAll('.cx-diff-counts')].map((n) => n.textContent.replace(/\s+/g, ' ').trim()),
+        lines: [...box.querySelectorAll('.cx-diff-t')].map((n) => n.textContent), empty: [...box.querySelectorAll('.cx-diff-empty')].map((n) => n.textContent.trim()),
+        text: (box.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200) };
+    });
+  }
+  const b = shown['budget.py'];
+  check(!!b && b.names.join() === 'budget.py' && b.counts.join() === '+1 -1' && b.lines.join('|') === 'LIMIT = 100|LIMIT = 120',
+    "on the changed file's row, the diff over the page is that file's alone, +1 -1, none of the deleted file's lines in it", b);
+  const e = shown['notes/empty.txt'];
+  check(!!e && e.names.join() === 'empty.txt' && e.counts.join() === '+0 -0' && e.empty.join() === 'Contents deleted' && !e.lines.length,
+    "on the empty file's row, its own diff: +0 -0 and Contents deleted", e);
+  const l = shown['legacy.py'];
+  check(!!l && l.names.join() === 'legacy.py' && l.counts.join() === '+0 -2' && l.lines.join('|') === 'def old_total(rows):|    return sum(rows)' && !/deleted file mode/.test(l.text),
+    "on the deleted file's row, its own two lines, -2, and no line of git's", l);
   await pointerAway(chat);
 }
 

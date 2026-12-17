@@ -1544,25 +1544,73 @@ function foldUnchanged(rows) {
   return out;
 }
 
-/* The rows of a patch: OpenCode's apply_patch text (*** Update File: …) or a unified diff. */
+/* What git writes between a file's "diff --git" line and its "---" line: what was done to the file, none of its lines. */
+const GIT_FILE_HEAD = /^(?:(?:new|deleted) file mode \d+|(?:old|new) mode \d+|index \S+(?: \d+)?|(?:dis)?similarity index \d+%|(?:rename|copy) (?:from|to) .+)$/;
+
+/* The paths of a "diff --git a/<from> b/<to>" line: the same path twice in the usual case, which a space in it
+   leaves no doubt about, else split at the first " b/". */
+function gitDiffPaths(rest) {
+  const s = rest.trim();
+  const half = (s.length - 1) / 2;
+  if (Number.isInteger(half) && s[half] === ' ' && s.startsWith('a/') && s.startsWith('b/', half + 1) && s.slice(2, half) === s.slice(half + 3)) {
+    return { from: s.slice(2, half), to: s.slice(2, half) };
+  }
+  const m = /^a\/(.+?) b\/(.+)$/.exec(s);
+  return m ? { from: m[1], to: m[2] } : { from: s, to: s };
+}
+
+/* The path a "---" or "+++" line names, without git's "a/" or "b/" and without the time diff(1) writes after a tab
+   (git quotes a path with a tab in it); null for /dev/null, the side a file added or deleted does not have. */
+function diffSide(rest, prefix) {
+  const p = rest.split('\t')[0].trim();
+  return p === '/dev/null' ? null : p.startsWith(prefix) ? p.slice(prefix.length) : p;
+}
+
+/*
+ * The rows of a patch: OpenCode's apply_patch text (*** Update File: …) or a unified diff. Each file of a diff has a
+ * row naming it, "Add <path>" for one the diff adds and "Delete <path>" for one it deletes, by the side of its "---"
+ * and "+++" lines that is /dev/null or by what git says of it: a git diff's files start at their "diff --git" lines, so
+ * that one with no "---" and "+++" lines (an empty file added or deleted, a file only moved or made executable) is
+ * named too, and git's lines before its name are not taken for lines of the file.
+ */
 function patchOps(text) {
   const rows = [];
   const files = [];
   const lines = textLines(text);
+  /* A git diff's file whose row is still to come: its paths before and after, and 'Add' or 'Delete' when git says so. */
+  let git = null;
+  const name = (path, verb) => { files.push(path); rows.push({ k: 'f', t: verb ? `${verb} ${path}` : path }); git = null; };
+  const named = () => { if (git) name(git.verb === 'Delete' ? git.from : git.to, git.verb); };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     let m;
-    if (/^\*\*\* (Begin|End) Patch/.test(line) || /^(diff --git |index )/.test(line) || line.startsWith('\\')) continue;
+    if ((m = /^diff --git (.+)$/.exec(line))) { named(); git = { ...gitDiffPaths(m[1]), verb: '' }; continue; }
+    if (git && GIT_FILE_HEAD.test(line)) {
+      if (/^new file mode /.test(line)) git.verb = 'Add';
+      else if (/^deleted file mode /.test(line)) git.verb = 'Delete';
+      else if ((m = /^(?:rename|copy) (from|to) (.+)$/.exec(line))) git[m[1] === 'from' ? 'from' : 'to'] = m[2].trim();
+      continue;
+    }
+    if (/^\*\*\* (Begin|End) Patch/.test(line) || /^index /.test(line) || line.startsWith('\\')) continue;
     /* A file's two header lines; a removed line that starts with "--" is not one. */
-    if (line.startsWith('--- ') && (lines[i + 1] || '').startsWith('+++ ')) continue;
+    if (line.startsWith('--- ') && (lines[i + 1] || '').startsWith('+++ ')) {
+      const from = diffSide(line.slice(4), 'a/');
+      const to = diffSide(lines[i + 1].slice(4), 'b/');
+      const verb = to === null ? 'Delete' : from === null ? 'Add' : git ? git.verb : '';
+      if (to !== null || from !== null) name(to === null ? from : to, verb);
+      git = null;
+      i++;
+      continue;
+    }
+    named();
     if ((m = /^\*\*\* (Add|Update|Delete) File: (.+)$/.exec(line))) { files.push(m[2].trim()); rows.push({ k: 'f', t: `${m[1]} ${m[2].trim()}` }); continue; }
     if ((m = /^\*\*\* Move to: (.+)$/.exec(line))) { rows.push({ k: 'f', t: `Move to ${m[1].trim()}` }); continue; }
-    if ((m = /^\+\+\+ (?:b\/)?(.+)$/.exec(line)) && (lines[i - 1] || '').startsWith('--- ')) { const f = m[1].trim(); if (f !== '/dev/null') { files.push(f); rows.push({ k: 'f', t: f }); } continue; }
     if (line.startsWith('@@')) { rows.push({ k: '@', t: line }); continue; }
     if (line.startsWith('+')) rows.push({ k: '+', t: line.slice(1) });
     else if (line.startsWith('-')) rows.push({ k: '-', t: line.slice(1) });
     else rows.push({ k: ' ', t: line.startsWith(' ') ? line.slice(1) : line });
   }
+  named();
   return { rows, path: files[0] || '' };
 }
 
