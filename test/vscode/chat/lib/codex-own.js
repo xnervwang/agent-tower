@@ -273,9 +273,19 @@ async function run(t) {
   const layer = settingsTab ? await until(() => hookFolds().then((f) => (f && f.title === 'Hooks' && f.folds.length ? f : null)), 15000) : null;
   check(!!layer && layer.folds.some(([n, x]) => n === 'User config' && x === 'true') && layer.folds.filter(([n]) => n !== 'User config').every(([, x]) => x === 'false'),
     "the Codex settings open at Hooks with the user's hooks open, the layer of the Stop hook that gave the feedback, and the others folded", layer || (settingsTab && await hookFolds()));
-  if (settingsOpen) {
-    await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /codexSettings/i.test(x.input.viewType));
+  const closeSettings = () => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /codexSettings/i.test(x.input.viewType));
       if (t.length) await vscode.window.tabGroups.close(t); return t.length;`).catch(() => {});
+  if (settingsOpen) {
+    await closeSettings();
+    /* Opened again from a Settings entry, which names no section, the tab shows General, as each Settings entry of
+       Codex's page goes to its General section: not Hooks, where Hook feedback had it. */
+    await call('return vscode.commands.executeCommand("agentTower.chat.openCodexSettings");').catch(() => {});
+    const again = await t.frameWith(t.page, '.nav-fold', 15000);
+    const head = () => again.evaluate(() => { const h = document.querySelector('#main header.head h1'); const on = document.querySelector('.nav-item[aria-current="page"]');
+      return { title: h ? h.textContent.trim() : '', on: on ? on.getAttribute('aria-label') : '' }; });
+    const opened = again ? await until(async () => { const h = await head(); return h.title ? h : null; }, 10000) || await head() : null;
+    check(!!opened && opened.title === 'General' && opened.on === 'General', 'Codex Settings opened again with no section asked for shows General, not Hooks where Hook feedback had it', opened);
+    await closeSettings();
   }
   await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.toString() === arg);
     if (t) await vscode.window.tabGroups.close(t); return true;`, uri).catch(() => {});

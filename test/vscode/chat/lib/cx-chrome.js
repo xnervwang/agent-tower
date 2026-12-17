@@ -174,18 +174,24 @@ async function run(t) {
   };
   try {
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+    /* The chat pages open before, so that the new conversation's page is the one taken and not another Codex page still
+       on screen. */
+    const pagesNow = () => ext('return api.test.chatPages();').then((x) => x || [], () => []);
+    const had = new Set(await pagesNow());
     void call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
     /* The window may ask in a dialog to trust the work plan's hooks before the conversation starts; it is left
        unanswered with Cancel, so that Review hooks is there to trust them later. */
     let askedFirst = '';
+    let made = '';
     chat = await until(async () => {
       const d = await dialogText(page);
       if (d && d.includes(TRUST_ASK)) { askedFirst = d; await dialogButton(page, 'Cancel'); return null; }
-      const f = await frameWith(page, 'body[data-agent="Codex"] #input', 1000);
+      made = made || (await pagesNow()).find((x) => !had.has(x)) || '';
+      const f = made ? await frameWith(page, 'body[data-agent="Codex"] #input', 1000, made) : null;
       return f || null;
     }, 45000);
-    if (!check(!!chat, 'a Codex conversation opens in a tab, on the stand-in app-server', { asked: asked(log).slice(-20), notices: await notices(page) })) return;
-    id = await frontChat(call);
+    if (!check(!!chat, 'a Codex conversation opens in a tab, on the stand-in app-server', { asked: asked(log).slice(-20), notices: await notices(page), had: [...had] })) return;
+    id = made || await frontChat(call);
     if (askedFirst) console.log(`  note  the window asked to trust the hooks as the conversation started: ${askedFirst.replace(/\s+/g, ' ').slice(0, 160)}`);
 
     /* 946: the page of a new chat has no "Latest response" heading. */
@@ -546,7 +552,16 @@ async function runSignIn(t) {
         check(!!opened, 'Sign in opens Codex\'s sign-in, as Codex\'s Account & usage does: a terminal "Codex: Sign In (...)"', { opened, before, now: await call('return vscode.window.terminals.map((x) => x.name);').catch(() => []) });
         await call('for (const x of vscode.window.terminals) if (/^Codex: Sign In\\b/.test(x.name)) x.dispose(); return true;').catch(() => {});
       }
+      /* The tab shows the conversation of the thread its first message started, by an id other than the one the tab
+         opened with: both are closed, so that the steps after this one find no page of it. */
+      const shownId = await tab.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
+      if (shownId && shownId !== tabId) await closeTabs(call, { id: shownId });
       await closeTabs(call, { id: tabId });
+      const mine = [tabId, shownId].filter(Boolean);
+      const left = await until(async () => { const open = ((await ext('return api.test.chatPages();').catch(() => null)) || []).filter((x) => mine.includes(x)); return open.length ? null : []; }, 5000)
+        || ((await ext('return api.test.chatPages();').catch(() => null)) || []).filter((x) => mine.includes(x));
+      check(!left.length, 'the step closes its conversation\'s tab, by the id the tab opened with and the one its page then shows, so that no page of it is left for the next step',
+        { tabId, shownId, left });
     }
   } finally {
     await restore();

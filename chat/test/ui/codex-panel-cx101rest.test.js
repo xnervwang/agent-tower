@@ -336,7 +336,7 @@ test("the Hooks section, shown at a layer, opens that layer's lists and folds th
   assert.deepEqual(p.folds().map((f) => f[1]), ['true', 'false', 'false', 'false'], 'shown with no layer: as the user left it');
 });
 
-test('a new Codex Settings tab opens at General unless it is asked for a section, as after Hook feedback opened one at Hooks', () => {
+test('Codex Settings opens at General unless it is asked for a section, as after Hook feedback opened it at Hooks', () => {
   const { vscode } = fake.create();
   const posts = [];
   const panels = [];
@@ -352,7 +352,7 @@ test('a new Codex Settings tab opens at General unless it is asked for a section
   s.open({ section: 'hooks', source: 'user' });
   assert.equal(shown(), 'hooks');
   s.open({});
-  assert.equal(shown(), 'hooks', 'the tab in front keeps the section it shows');
+  assert.equal(shown(), 'general', 'the tab in front goes to General, as each Settings entry of Codex goes there');
   panels[0].dispose();
   s.open({});
   assert.equal(panels.length, 2);
