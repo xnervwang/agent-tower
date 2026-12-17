@@ -1202,8 +1202,11 @@ function endTurn(s, ev, at) {
     /* `cause`: the error's kind on a Claude Code or OpenCode conversation, by which its page offers Switch model or Try
        again under the error, as the Claude Code panel's new look does (chat.js P.errorWays). */
     const cause = s.engine !== 'codex' && ev.error && typeof ev.error.kind === 'string' ? { cause: ev.error.kind } : {};
+    /* A Codex turn refused for want of a sign-in (Codex's `unauthorized`) is of kind auth, under which Codex's page
+       says so and offers Sign in. */
+    const auth = !limit && !busy && s.engine === 'codex' && !!ev.error && ev.error.kind === 'auth';
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
-      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : {}), ...cause }) }).s;
+      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : auth ? { errorKind: 'auth' } : {}), ...cause }) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && STOP_ROW_ENGINES.has(s.engine))) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
