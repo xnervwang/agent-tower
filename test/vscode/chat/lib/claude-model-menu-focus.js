@@ -22,7 +22,9 @@
  *   opened with a click no ring round the lit row until a key moves it; Tab to the slider and Shift+Tab back to the
  *                       button, the menu open; Shift+Tab again to the stop before the button, the menu closed
  *   an OpenCode page    its filter box keeps the keys, a combobox naming the lit row; Shift+Tab back to the model
- *                       button with the menu open, Tab to the filter box, to the slider, then out, the menu closed
+ *                       button with the menu open, Tab to the filter box, to the slider, then out, the menu closed;
+ *                       after keys typed in the message box, a click no key made (a script's) opens the menu with no
+ *                       ring round the lit row until a key moves it
  * The theme and the channel setting are put back as they were, and the tabs opened closed.
  */
 const path = require('path');
@@ -263,6 +265,20 @@ async function run(t) {
       const oo = await when((x) => x.keys !== 'slider', o);
       check(!!oo && !oo.open && !!oout && oo.keys === oout, `and Tab from the slider out of the menu (${oout}), which closes`, oo || await read(o));
       await shut(o);
+      /* MF5. Keys typed in the message box, then a click no key made: the lit row with no ring until a key moves it. */
+      await o.focus('#input');
+      await page.keyboard.type('x');
+      await page.keyboard.press('Backspace');
+      await pointerAway(page, o, until);
+      await o.evaluate(() => document.getElementById('model').click());
+      const sc = await when((x) => x.open && !!x.lit, o);
+      check(!!sc && sc.keys === 'filter' && sc.lit.ring.style === 'none',
+        'a click no key made opens the menu with no ring round the lit row, whatever keys were typed in the message box before, as the panel\'s menu after a click', sc || await read(o));
+      await page.keyboard.press('ArrowDown');
+      const sk = await when((x) => !!x.lit && x.lit.ring.style === 'solid', o);
+      check(!!sk && sk.keys === 'filter', 'and Down, moving the lit row, rings it', sk || await read(o));
+      await page.keyboard.press('Escape');
+      await when((x) => !x.open, o, 5000);
     }
   } finally {
     await page.keyboard.press('Escape').catch(() => {});

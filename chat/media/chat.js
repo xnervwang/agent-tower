@@ -12286,7 +12286,13 @@
     }
   }
 
-  modelSel.addEventListener('click', () => (modelMenu.hidden ? openModels() : closeModels(true)));
+  /* Opened by a click no key made, the pointer's or a script's, the lit row has no ring until a key moves it
+     (media/model-menu-focus.js openedBy). */
+  modelSel.addEventListener('click', (e) => {
+    if (!modelMenu.hidden) { closeModels(true); return; }
+    openModels();
+    if (MF) MF.openedBy(modelMenu, e);
+  });
   modelFilter.addEventListener('input', () => {
     renderModelMenu();
     const i = modelFilter.value.trim() ? modelRows().findIndex((r) => r.dataset.modelId) : 0;
