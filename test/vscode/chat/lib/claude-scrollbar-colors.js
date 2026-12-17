@@ -27,6 +27,7 @@
 const path = require('path');
 const pixels = require('../../lib/pixels');
 const { kit } = require('./t1-menu');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
@@ -138,6 +139,8 @@ const at = (c, share) => [c[0], c[1], c[2], Math.round(share * 255)];
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, folder, root } = t;
+  /* One screen pixel in the page's pixels (screen-px.js). */
+  const PX = await SP.screenPx(page);
   const k = kit(t);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -154,11 +157,21 @@ async function run(t) {
     id = c.id;
     f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
-    /* The window's pixels in `clip` (page pixels), decoded; or, when the window has no such area, what was asked and the
-       window's size, for the report, so that a thumb not found fails its check and the steps after it still run. */
+    /* The window's pixels in `clip` (page pixels), decoded, one picture pixel to a screen pixel; or, when the window has
+       no such area, what was asked and the window's size, for the report, so that a thumb not found fails its check and
+       the steps after it still run. In a zoomed-out window a clip is taken from its place in page pixels read as screen
+       pixels, which is somewhere else: there the area is cut from a picture of the whole window, which has the window's
+       screen pixels from its top left (as claude-mode-line-hc-focus.js reads it). */
     const grab = async (clip) => {
       try {
-        return pixels.decode(await page.screenshot({ clip }));
+        if (PX <= 1) return pixels.decode(await page.screenshot({ clip }));
+        const all = pixels.decode(await page.screenshot());
+        const X = Math.floor(clip.x / PX), Y = Math.floor(clip.y / PX);
+        const width = Math.max(1, Math.round(clip.width / PX)), height = Math.max(1, Math.round(clip.height / PX));
+        if (X < 0 || Y < 0 || X + width > all.width || Y + height > all.height) throw new Error(`the window's picture, ${all.width} by ${all.height}, has no screen pixels for the clip`);
+        const data = new Uint8Array(width * height * 4);
+        for (let y = 0; y < height; y++) data.set(all.data.subarray(((Y + y) * all.width + X) * 4, ((Y + y) * all.width + X + width) * 4), y * width * 4);
+        return { width, height, data };
       } catch (e) {
         const view = await page.evaluate(() => ({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio })).catch(() => null);
         const inPage = f ? await f.evaluate(() => ({ w: innerWidth, h: innerHeight })).catch(() => null) : null;
