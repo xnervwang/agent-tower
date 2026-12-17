@@ -18,6 +18,7 @@
  * nothing more. Sizes within half a pixel. The theme, the layout and the tab are put back as they were.
  */
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { OUT } = require('../helper/stand-in-turns/claude-out-less');
 const { pointerAway } = require('./pointer-away');
 
@@ -27,6 +28,9 @@ const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark', 'dark'], ['
   ['Default High Contrast', 'vscode-high-contrast', 'high-contrast']]);
 /* How far a measured size may be from the expected one. */
 const SLACK = 0.5;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out, as a scroll position is
+   held to whole screen pixels there (screen-px.js). */
+let PX = 1;
 const call = (key) => OUT.calls.find((c) => c.key === key);
 /* The arrow after Show less, as the page's style computes its content: the codicon arrow up, with no words. */
 const UP = '"" / ""';
@@ -57,11 +61,12 @@ function readFoot(cmd) {
   };
 }
 
-const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const near = (a, b, d = SLACK) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call: api, check, shot, until } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await api('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => api('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const c = await common.open(t, 'out-less');
@@ -182,7 +187,7 @@ async function run(t) {
       const back = await footWhen('failed', (x) => countNow(x) && !/step 12 failed/.test(x.text));
       check(countNow(back) && !!back.open && back.focus && back.text === folded.text,
         `${tag}: Show less folds the output to its first lines and its count, Open in editor beside it, the focus on the count`, back);
-      check(!!before && !!back && near(back.more.r.top, before.more.r.top), `${tag}: the button stays where it was in the view, within half a pixel`,
+      check(!!before && !!back && near(back.more.r.top, before.more.r.top), `${tag}: the button stays where it was in the view, within half a pixel (a screen pixel in a zoomed-out window)`,
         { before: before && before.more.r.top, after: back && back.more.r.top, scroll: [before && before.log.top, back && back.log.top] });
       check(!!back && back.more.title === 'Show the whole output' && back.more.after !== UP, `${tag}: the count is as it was, its tip and its arrow down`, back && back.more);
 

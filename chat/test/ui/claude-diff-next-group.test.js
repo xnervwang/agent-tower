@@ -18,6 +18,7 @@ const path = require('path');
 const { ChatPanel, DIFF_SCHEME, answerFromDiff } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const { asDiff } = require('./workbench-diff');
 
 const ROOT = path.join(__dirname, '..', '..');
 const turnOver = () => new Promise((r) => setImmediate(r));
@@ -26,7 +27,8 @@ const until = async (done) => { for (let i = 0; i < 200 && !done(); i++) await t
 /*
  * VS Code's editor groups as far as the diffs use them: vscode.diff opens its tab once the call has returned to the
  * event loop, in the group of `viewColumn`, Beside being the one right of the active group (a new one at the end), and
- * makes that group the active one unless it preserves the focus, as the focusNthEditorGroup commands do. A preview tab
+ * makes that group the active one unless it preserves the focus and is not asked to (_workbench.diff, read as
+ * vscode.diff by workbench-diff.js), as the focusNthEditorGroup commands do. A preview tab
  * takes the place of the group's preview tab, if it has one. A tab closed leaves the group's last tab in front; a group
  * left with no tab closes. The first group holds the conversation's tab, in front while that group is the active one
  * (`chatInFront()`); the window's layout has every group.
@@ -71,7 +73,7 @@ function withGroups(vscode) {
   const diffCalls = [];
   const run = vscode.commands.executeCommand;
   vscode.commands.executeCommand = async (...args) => {
-    const [id, left, right, title, opts = {}] = args;
+    const [id, left, right, title, opts = {}] = asDiff(args);
     if (id === 'vscode.getEditorLayout') return { orientation: 0, groups: groups.map(() => ({ size: 1 })) };
     const focus = /^workbench\.action\.focus(\w+)EditorGroup$/.exec(id);
     if (focus && groups[NAMES.indexOf(focus[1])]) active = groups[NAMES.indexOf(focus[1])];
@@ -88,7 +90,7 @@ function withGroups(vscode) {
         g.tabs.push(tab);
       }
       g.activeTab = tab;
-      if (!opts.preserveFocus) active = g;
+      if (!opts.preserveFocus || opts.activates) active = g;
     }
     return run(...args);
   };

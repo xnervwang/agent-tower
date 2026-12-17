@@ -5265,6 +5265,49 @@ async function main() {
        Support, and the Slash commands dialog /skills opens with the skills first, in a dark and a light theme, on the
        stand-in claude program (lib/claude-menu-rows.js). */
     if (!real && step('claude-menu-rows')) await require('./lib/claude-menu-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The list of the files a Claude Code Glob or Grep found, which its count at the row's right folds under the row, as
+       the Claude Code panel's new look draws it, in Dark 2026 and Light 2026, on the stand-in claude program
+       (lib/claude-search-list.js). */
+    if (!real && step('claude-search-list')) await require('./lib/claude-search-list').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('claude-other-process')) {
+      /* A window of its own for lib/claude-other-process.js: a home, a chat home and a Codex home of its own, its Claude
+         Code channel the stand-in claude program, which writes the transcripts, its conversations run in the window; there a claude -p run's time in
+         the session list's hover, and Stop the old process with a terminal's claude that has an inbox socket. */
+      const q = { exts: path.join(root, 'exts-other-process'), user: path.join(root, 'user-other-process'), folder: p.folder, control: path.join(root, 'ctl-other-process') };
+      const homeO = path.join(root, 'home-other-process');
+      const homes = cleanEnv(homeO, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-other-process'), CODEX_HOME: path.join(root, 'codex-home-other-process'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const standInLog = path.join(root, 'other-process-stand-in.jsonl');
+      let installed = false;
+      const ownWindow = async () => {
+        if (!installed) {
+          for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+          const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${vsix} for the claude-other-process window failed: ${r.out}`);
+          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
+            'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog, CLAUDE_STAND_IN_TRANSCRIPT: '1' } }] });
+          installed = true;
+        }
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-other-process-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await require('./lib/claude-other-process').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeO, folder: p.folder, env: qEnv, log: standInLog });
+    }
+    /* A Claude Code page's model and mode buttons while the folder's trust is asked and no program has started, and the
+       mode button once the program is switched to auto mode (lib/claude-start-pills.js). */
+    if (!real && step('claude-start-pills')) await require('./lib/claude-start-pills').run({ page, call, ext, check, shot, until, reload: w.reload, frameWith, root });
+    /* The number of the box for other words on a Claude Code plan request's card, one more than its answers shown, with
+       and without a comment on the plan, and the key that goes into it, on the stand-in claude program
+       (lib/claude-plan-deny-key.js). */
+    if (!real && step('claude-plan-deny-key')) await require('./lib/claude-plan-deny-key').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
+    /* Details in the box over a Claude Code page's log once the program stops unexpectedly having written words to its
+       error output: open from the start to that output and the exit's sentence, as the Claude Code panel has it
+       (lib/claude-exit-details.js). */
+    if (!real && step('claude-exit-details')) await require('./lib/claude-exit-details').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

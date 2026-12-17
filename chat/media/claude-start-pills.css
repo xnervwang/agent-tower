@@ -1,0 +1,29 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The model and mode buttons of a Claude Code page before its program has said what it runs (claude-start-pills.js),
+   as the Claude Code panel's new look draws its own then. A model the page cannot name yet reads "Model" in the quiet
+   ink. The mode button reads "Mode": in the quiet ink while it is at rest (not under the pointer, without the
+   keyboard's focus and with its menu shut), except in a high contrast theme; with Manual's icon hidden in its room and
+   the word moved back by half the icon's width; and not shown at all for its first 3 seconds, in which a program that
+   starts says its mode. After chat.css, claude-look.css and claude-model-pill.css, whose rules for the buttons it
+   replaces. */
+body[data-agent="Claude Code"] #tools .model-pill #model .model-name[data-model-unknown] {
+  color: var(--cc-quiet);
+}
+body[data-agent="Claude Code"] .mode-pick[data-pending] > .mode-icon {
+  visibility: hidden;
+}
+body[data-agent="Claude Code"] .mode-pick[data-pending] > select {
+  translate: -8px;
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) .mode-pick[data-pending][aria-expanded="false"]:not(:hover):not(:focus-within) {
+  color: var(--cc-quiet);
+}
+@keyframes cl-wait-for-mode {
+  0% { visibility: hidden; }
+}
+body[data-agent="Claude Code"] .mode-pick[data-pending] {
+  animation: cl-wait-for-mode 0s step-end 3s backwards;
+}

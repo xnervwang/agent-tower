@@ -795,6 +795,9 @@ function createEngine(ctx = {}) {
       };
     }
     if (launched) return;
+    /* Until then the conversation shows no mode: the manual mode its program starts in may not be the one it runs in. */
+    const hold = (on) => { if (typeof c.holdMode === 'function') c.holdMode(on); };
+    hold(true);
     const decide = async () => {
       if (c.permissionMode() !== 'default' || choices.get(c.id).mode || autoListed(c.channel()) !== true) return;
       const a = typeof own === 'function' ? own() : null;
@@ -805,7 +808,7 @@ function createEngine(ctx = {}) {
     let decided = null;
     c.start = async () => {
       await start();
-      if (!decided) decided = decide().finally(() => { c.start = start; });
+      if (!decided) decided = decide().finally(() => { c.start = start; hold(false); });
       await decided;
     };
   };

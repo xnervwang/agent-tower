@@ -350,44 +350,81 @@
     return wasShare !== share || (prev.hidden === true) !== (item.hidden === true);
   }
 
-  /* The index of the user message to pin at the top of the log: the last one scrolled out of sight above, unless the
-     last line of its turn is within `height` of the top; -1 for none. `rects` are the { top, bottom, end } of the
-     message boxes, in order, from the top of the log; `end`, the bottom of the last line of the message's turn, is
-     left out for a turn with nothing shown yet. `height` may be a function of that index, for a pin whose height
+  /* The message boxes pinIndex() and pinPlace() are given, as { length, at(i), end(i) }. */
+  const pinList = (rects) => (Array.isArray(rects) ? { length: rects.length, at: (i) => rects[i], end: (i) => rects[i].end } : rects);
+  /* The first box shown from i towards `stop` (`dir` 1 down the log, -1 up it), as [index, rect], or null. */
+  function pinShown(list, i, dir, stop) {
+    for (; dir > 0 ? i <= stop : i >= stop; i += dir) { const r = list.at(i); if (r) return [i, r]; }
+    return null;
+  }
+  /* The last of the `n` boxes shown for which `past(rect)` holds, as [index, rect], or null. `past` holds for the
+     boxes from the first one down to some box and for none after it, so a binary search finds it. */
+  function pinPast(list, n, past) {
+    let at = null;
+    let lo = 0, hi = n - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const ahead = pinShown(list, mid, 1, hi);
+      if (ahead) {
+        if (past(ahead[1])) { at = ahead; lo = ahead[0] + 1; } else hi = mid - 1;
+        continue;
+      }
+      const back = pinShown(list, mid - 1, -1, lo);
+      if (!back) break;
+      if (past(back[1])) { at = back; break; }
+      hi = back[0] - 1;
+    }
+    return at;
+  }
+
+  /* The index of the user message to pin at the top of a Codex page's log: the last one scrolled out of sight above,
+     unless the last line of its turn is within `height` of the top; -1 for none. `rects` are the { top, bottom, end }
+     of the message boxes, in order, from the top of the log; `end`, the bottom of the last line of the message's turn,
+     is left out for a turn with nothing shown yet. `height` may be a function of that index, for a pin whose height
      depends on the message it would show.
      `rects` may instead be { length, at(i), end(i) }, read only where needed: at(i) gives message i's { top, bottom },
      or null while it is not shown, and end(i) its turn's `end`. Since the boxes go down the log in order, the last
      one scrolled out is found by binary search, and end(i) is called only for it. */
   function pinIndex(rects, height) {
-    const list = Array.isArray(rects) ? { length: rects.length, at: (i) => rects[i], end: (i) => rects[i].end } : rects;
+    const list = pinList(rects);
     const n = list && list.length > 0 ? list.length : 0;
-    /* The first box shown from i towards `stop`, as [index, rect], or null. */
-    const shown = (i, dir, stop) => {
-      for (; dir > 0 ? i <= stop : i >= stop; i += dir) { const r = list.at(i); if (r) return [i, r]; }
-      return null;
-    };
     /* A box with less than a pixel showing counts as scrolled out. With half-pixel line heights, the last box can
        stop a fraction of a pixel below the top of the log. */
-    let at = -1;
-    let lo = 0, hi = n - 1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      const ahead = shown(mid, 1, hi);
-      if (ahead) {
-        if (ahead[1].bottom < 1) { at = ahead[0]; lo = ahead[0] + 1; } else hi = mid - 1;
-        continue;
-      }
-      const back = shown(mid - 1, -1, lo);
-      if (!back) break;
-      if (back[1].bottom < 1) { at = back[0]; break; }
-      hi = back[0] - 1;
-    }
-    if (at < 0) return -1;
+    const out = pinPast(list, n, (r) => r.bottom < 1);
+    if (!out) return -1;
+    const at = out[0];
     const end = list.end(at);
-    const next = shown(at + 1, 1, n - 1);
+    const next = pinShown(list, at + 1, 1, n - 1);
     if (typeof end !== 'number' && !next) return at;
     const room = typeof height === 'function' ? height(at) : height;
     return (typeof end === 'number' ? end : next[1].top) < room ? -1 : at;
+  }
+
+  /* Where your message is pinned on a Claude Code or OpenCode page, as the Claude Code panel's new look pins it: each
+     of your messages heads its turn and sticks `top` below the top of the log. The pin comes once the message's box
+     has scrolled up past where the pin stands; a box taller than the pin, once no more of it is left in sight than the
+     pin covers. It stays while the turn goes on in sight, and the next message pushes it up: its bottom keeps `below`
+     above where the next message's turn begins, `top` above that message's row (its `head`, the top of a message from
+     another conversation, whose sender's name is over its box, or else its box's `top`), or for the last message,
+     `below` above the end of its turn. Returns { index, up }, `up` how far it is pushed up, or null for none. `rects`
+     and `height` are as for pinIndex(), `height` the pin's own height; end(i) is called only for the last message. */
+  function pinPlace(rects, height, top, below) {
+    const list = pinList(rects);
+    const n = list && list.length > 0 ? list.length : 0;
+    /* A box less than half a pixel past the pin is not past it: with half-pixel line heights, a scroll to put a box
+       where the pin stands, as a jump to it does, can leave it half a pixel over. */
+    const past = top - 0.5;
+    const out = pinPast(list, n, (r) => r.top < past);
+    if (!out) return null;
+    const [at, box] = out;
+    const room = typeof height === 'function' ? height(at) : height;
+    if (box.bottom >= past + room) return null;
+    const next = pinShown(list, at + 1, 1, n - 1);
+    const end = next ? undefined : list.end(at);
+    if (!next && typeof end !== 'number') return { index: at, up: 0 };
+    const floor = next ? Math.min(next[1].top, typeof next[1].head === 'number' ? next[1].head : Infinity) - top - below : end - below;
+    const up = Math.max(0, top + room - floor);
+    return up < top + room ? { index: at, up } : null;
   }
 
   /* The note a supervisor puts after each sentence it adds itself, such as "(the supervisor's arrangement)", in
@@ -2358,7 +2395,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile };
 }));
 
 (function () {
@@ -2920,7 +2957,8 @@
   /* The same line, with its Show output, for a Bash or PowerShell call that runs on in the background
      (claude-bg-started.js). */
   const BGS = MST && window.ClaudeBgStarted ? window.ClaudeBgStarted : null;
-  /* What a Grep or a Glob found, at its row's right, a button that opens its whole result (claude-search-count.js). */
+  /* What a Grep or a Glob found, at its row's right, a button that opens its whole result or folds the list of files it
+     found under the row (claude-search-count.js). */
   const SCT = AGENT === 'Claude Code' && window.ClaudeSearchCount ? window.ClaudeSearchCount : null;
   /* A NotebookEdit's row named as the panel names it, its notebook and cell a link (claude-notebook-row.js). */
   const NBR = AGENT === 'Claude Code' && window.ClaudeNotebookRow ? window.ClaudeNotebookRow : null;
@@ -6192,6 +6230,14 @@
     entry.actions.replaceChildren(...entry.decide, ...(list.some((c) => c.id === 'deny') ? [entry.denyRow || entry.denyBox] : []), entry.diffBtn);
     put(entry.hint, `Press 1 to ${list.length} to answer${escHint()}`);
   }
+  /* The number of the box for other words on a card whose answers the agent lists, as Claude Code's panel numbers it:
+     one more than the answers shown, 4 under a plan's three and 2 under Send feedback and keep planning alone. */
+  function paintDenyKey(entry) {
+    if (AGENT === 'Codex' || !entry.choiceKey || !entry.denyRow) return;
+    entry.denyKey = String(entry.decide.filter((b) => !b.hidden).length + 1);
+    const key = entry.denyRow.querySelector('.perm-key');
+    if (key && key.textContent !== entry.denyKey) key.textContent = entry.denyKey;
+  }
 
   /* ---------- questions that ask to approve a tool's call, or that the agent answers itself (media/asks.js) ---------- */
 
@@ -6648,7 +6694,7 @@
         /* The Claude Code panel's new look numbers the box too, as its fourth answer. */
         if (NEW_LOOK || AGENT === 'Codex') {
           entry.denyRow = el('label', 'perm-deny-row');
-          entry.denyRow.append(el('span', 'perm-key', '4'), entry.denyBox);
+          entry.denyRow.append(el('span', 'perm-key', String(entry.decide.length + 1)), entry.denyBox);
         }
         entry.actions.append(...entry.decide, entry.denyRow || entry.denyBox, entry.diffBtn);
         /* On Claude Code's card the answer lit follows the focus and stays when it leaves (paintLit), as the place
@@ -7744,6 +7790,10 @@
         entry.state.classList.toggle('read-lines', !!entry.readLines);
         /* What a Grep or a Glob found, at its row's right (SCT). */
         entry.countEnd = SCT && !declined ? SCT.endOf(item) : null;
+        /* Its count of the files it found folds their list under the row, in place of its input and output (SCT.folds,
+           which is undeclared where a check runs this on its own). */
+        const listed = typeof SCT !== 'undefined' && !!SCT && SCT.folds(entry.countEnd);
+        entry.el.classList.toggle('search-listed', listed);
         if (declined) entry.state.textContent = declined.label;
         /* On a Claude Code or OpenCode page Command stays while its request waits with the row open on the command, as
            the panel's button that shows the command does; not on the row the card folded to its title opened (heldShut),
@@ -7865,6 +7915,8 @@
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed;
         /* An MCP call's input shows only under Request, as on the Claude Code panel's new look (paintRequest). */
         if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;
+        /* Nor under a search's count that folds its list of files (SCT). */
+        if (listed) entry.inBox.hidden = true;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         /* A change whose request waits with its card folded to its title opens too, in a dialog over the page, as the
            Claude Code panel's row does then: it has not been made, so no editor could show it (claude-diff-preview.js).
@@ -7935,6 +7987,13 @@
           if (problems && problems.rows.length) showProblems(entry, problems);
           else if (feedback) showPlanFeedback(entry, feedback);
           else showOutput(entry, result);
+          /* A search's count that folds its list of files has the list in the OUT box in place of that output
+             (SCT.paintList), and the output back once it has none (SCT.clearList); SCT is undeclared where a check runs
+             this on its own. */
+          if (listed) {
+            SCT.paintList(entry, entry.countEnd, { openFile: (path) => api.postMessage({ type: 'openFile', path, line: 0, col: 0 }),
+              openResult: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'output' }); } });
+          } else if (typeof SCT !== 'undefined' && SCT) SCT.clearList(entry);
           /* A Claude Code page writes a shell call's command as the panel does (SW), a PowerShell's without its programs,
              and a Monitor's box has its fields under its command (MR). */
           if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');
@@ -7968,7 +8027,8 @@
            arrow back, as this hides the row's arrow for the caret's. */
         if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })
           || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, waiting, change })
-          || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting }), entry.open);
+          || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting })
+          || (listed && SCT.foldOf(entry.countEnd)), entry.open);
         /* The head is then no button of its own, as the panel's: Tab reaches that button, not the head before it. */
         if (EFOLD) EFOLD.headOf(entry.head, entry.state);
         /* A Read's row is a line whose head opens nothing, without the call's input; after HR, which gives a row its
@@ -8171,6 +8231,7 @@
         paintDeny(entry);
         paintAskPlan(entry, req, decided);
         paintPlanNotes(entry, req, decided);
+        paintDenyKey(entry);
         /* View diff, under the answers of a request that brings its change; not on a Claude Code page's open card in the
            new look, which the Claude Code panel draws with no such line: there the change opens by itself, in the order
            the requests came (chat-panel.js followQueue()). */
@@ -9663,7 +9724,7 @@
       at: (k) => {
         if (!shownAt(k)) return null;
         const r = (users[k].box || users[k].el).getBoundingClientRect();
-        return { top: r.top - top, bottom: r.bottom - top };
+        return { top: r.top - top, bottom: r.bottom - top, head: users[k].el.getBoundingClientRect().top - top };
       },
       end: endOf,
     };
@@ -9681,22 +9742,41 @@
       if (e.item.sender) markSender(pinEl, e.item.sender);
       else { pinEl.classList.remove('peer-sup'); delete pinEl.dataset.peerColor; }
     };
-    /* The room the pin needs: its height with the message it would show (one line or two, so measured with that
-       text in it), its 8px from the top, and a line of that message's turn below it; with less, only the line down
-       the reply would show under the pin, as if the message had no reply. */
+    /* On a Codex page, the room the pin needs: its height with the message it would show (one line or two, so measured
+       with that text in it), its 8px from the top, and a line of that message's turn below it; with less, only the
+       line down the reply would show under the pin, as if the message had no reply. On a Claude Code or OpenCode page,
+       the pin's own height, to the fraction of a pixel, which pinPlace() keeps clear of the next message
+       (claude-pin-place.css gives the room). */
+    const codex = AGENT === 'Codex';
     const height = (k) => {
       fill(users[k]);
       pinEl.hidden = false;
-      return pinEl.offsetHeight + 8 + PIN_TURN_ROOM;
+      return codex ? pinEl.offsetHeight + 8 + PIN_TURN_ROOM : pinEl.getBoundingClientRect().height;
     };
-    const i = P.pinIndex(rects, height);
-    if (i < 0) { pinEl.hidden = true; pinnedId = ''; pinOpen = false; return; }
-    const e = users[i];
+    let place = null;
+    let pinTop = 0;
+    if (codex) {
+      const i = P.pinIndex(rects, height);
+      if (i >= 0) place = { index: i, up: 0 };
+    } else {
+      const css = getComputedStyle(pinEl);
+      pinTop = parseFloat(css.top) || 0;
+      place = P.pinPlace(rects, height, pinTop, parseFloat(css.getPropertyValue('--pin-below')) || 0);
+    }
+    if (!place) { pinEl.hidden = true; pinnedId = ''; pinOpen = false; return; }
+    const e = users[place.index];
     if (pinnedId !== e.item.id) pinOpen = false;
     pinnedId = e.item.id;
     fill(e);
     if (pinEl.dataset.item !== e.item.id) pinEl.dataset.item = e.item.id;
     pinEl.hidden = false;
+    /* Pushed up by the next message, the pin is cut off at the top of the log, as the log cuts off its rows. */
+    const up = Math.round(place.up * 100) / 100;
+    const shift = up > 0 ? `translateY(${-up}px)` : '';
+    if (pinEl.style.transform !== shift) {
+      pinEl.style.transform = shift;
+      pinEl.style.clipPath = shift ? `inset(${Math.round((up - pinTop) * 100) / 100}px -40px -40px)` : '';
+    }
     /* The arrow shows only for a message longer than its two lines. */
     pinMore.hidden = !pinOpen && pinText.scrollHeight <= pinText.clientHeight + 1;
     pinMore.title = pinOpen ? 'Show two lines' : 'Show more of the message';
@@ -9705,12 +9785,12 @@
   log.addEventListener('scroll', schedulePin, { passive: true });
   pinEl.addEventListener('click', () => jumpTo(nodes.get(pinnedId)));
   pinEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpTo(nodes.get(pinnedId)); } });
-  /* Scrolls the log, and only the log, so that `el` is at its top (8px below it) or, with `center`, in the middle of
-     the part above the bottom bar: scrollIntoView would also scroll the page by the few pixels it is taller than its
-     frame. */
-  function scrollLogTo(el, center) {
+  /* Scrolls the log, and only the log, so that `el` is at its top (`at` px below it, 8 by default) or, with `center`,
+     in the middle of the part above the bottom bar: scrollIntoView would also scroll the page by the few pixels it is
+     taller than its frame. */
+  function scrollLogTo(el, center, at = 8) {
     const l = log.getBoundingClientRect(), r = el.getBoundingClientRect();
-    log.scrollTop += center ? (r.top + r.height / 2) - (l.top + (l.height - bottom.offsetHeight) / 2) : r.top - l.top - 8;
+    log.scrollTop += center ? (r.top + r.height / 2) - (l.top + (l.height - bottom.offsetHeight) / 2) : r.top - l.top - at;
   }
   /* A row still staged is moved into the log with the staged rows after it: in a long conversation that is
      still being drawn, a jump to a late row does not wait for all of it. The row then starts the log, below its top
@@ -9723,8 +9803,11 @@
       while (row.parentNode !== staged) row = row.parentNode;
       showStaged(undefined, row);
     }
-    scrollLogTo(entry.el, false);
-    holdAt(entry.el);
+    /* On a Claude Code or OpenCode page your message lands where the pin would show it, as the Claude Code panel's
+       Previous Prompt leaves a message at the top of its turn, so that it is not pinned over itself. */
+    const at = AGENT !== 'Codex' && entry.item && entry.item.kind === 'user' ? parseFloat(getComputedStyle(pinEl).top) || 8 : 8;
+    scrollLogTo(entry.el, false, at);
+    holdAt(entry.el, at);
     entry.el.classList.add('flash');
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
   }
@@ -9735,7 +9818,7 @@
      the keys from the next tick on, since a jump made with a key starts while that key's event is still going. */
   const LAND_MS = 80, LAND_TRIES = 14, LAND_SLACK = 6;
   let landing = null;
-  function holdAt(el) {
+  function holdAt(el, at) {
     if (landing) landing();
     const placeOf = () => el.getBoundingClientRect().top - log.getBoundingClientRect().top;
     const want = placeOf();
@@ -9749,7 +9832,7 @@
     const tick = () => {
       if (landing !== stop) return;
       if (!el.isConnected || ++tries > LAND_TRIES) { stop(); return; }
-      if (Math.abs(placeOf() - want) <= LAND_SLACK) { if (++still >= 2) { stop(); return; } } else { still = 0; scrollLogTo(el, false); }
+      if (Math.abs(placeOf() - want) <= LAND_SLACK) { if (++still >= 2) { stop(); return; } } else { still = 0; scrollLogTo(el, false, at); }
       timer = setTimeout(tick, LAND_MS);
     };
     landing = stop;
@@ -12152,8 +12235,9 @@
       /* Once the second answer went, on a request that offers none or for a changed command (CE.answerKeys), the box
          for what to do instead is 3, and 4 answers nothing. */
       if (entry && entry.denyKey === '3' && (e.key === '3' || e.key === '4')) { if (e.key === '3' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); } return; }
-      /* Claude Code's fourth answer: the box for what to do instead, after the three, on an OpenCode card too. */
-      if (entry && AGENT !== 'Codex' && !entry.choiceKey && e.key === '4' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); return; }
+      /* Claude Code's fourth answer: the box for what to do instead, after the three, on an OpenCode card too; on a card
+         whose answers the agent lists, the number after the answers shown (paintDenyKey). */
+      if (entry && AGENT !== 'Codex' && e.key === (entry.choiceKey ? entry.denyKey : '4') && !entry.denyBox.hidden && !entry.denyBox.disabled && entry.el.contains(entry.denyBox)) { e.preventDefault(); entry.denyBox.focus(); return; }
       /* The answer a key names on Claude Code's question card of one question. */
       const ask = entry ? null : dockedAsk();
       const scope = !ask ? null : ask.el.classList.contains('q-one') ? ask.form : ask.el.classList.contains('q-paged') ? ask.form.querySelector('.q-field:not([hidden])') : null;
@@ -12382,6 +12466,7 @@
   /* A Claude Code page's pill names its Default, picked or run with no model picked, and a model named by its family
      alone by the model the program resolves it to, as the Claude Code panel's pill does (media/claude-model-name.js). */
   const MN = AGENT === 'Claude Code' && window.ClaudeModelName ? window.ClaudeModelName : null;
+  const SP = AGENT === 'Claude Code' && window.ClaudeStartPills ? window.ClaudeStartPills : null;
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current) || models.list.find((x) => x.id === C.listedCurrent(models.list, current));
@@ -12391,11 +12476,15 @@
     if (MN) modelSel.dataset.served = MN.servedKey(head && head.served);
     const served = MN && head && head.served && modelSel.dataset.served !== (modelSel.dataset.servedOff || '') ? head.served : null;
     const named = MN ? MN.servedName(row, models.list, served, current) || MN.pillName(row) : '';
-    const name = loading ? 'Loading models…' : current ? named || (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
-    const effort = loading ? null : effortNow();
+    /* Before a Claude Code conversation runs a model, the one its pick names (media/claude-start-pills.js). */
+    const unset = !loading && !current && !models.error && MN && SP
+      ? SP.unsetName(models.list, models.selection || 'claude/default', { pill: MN.pillName, listed: listedName, unlisted: P.modelLabel }) : null;
+    const name = loading ? 'Loading models…' : current ? named || (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : unset ? unset.name : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
+    const effort = loading || (unset && unset.unknown) ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
     modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` ${effort.name}`)] : []),
       ...(ultra ? [el('span', 'model-ultracode', ' · Ultracode')] : []));
+    if (unset && unset.unknown) modelSel.firstChild.dataset.modelUnknown = '';
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
     /* A Claude Code page's pill says what it does, and how long the prompt cache stays warm, as the Claude Code panel's
@@ -12889,6 +12978,8 @@
       const value = values.some((v) => v.value === o.value) ? o.value : values[0].value;
       sel.value = value;
       sel.dataset.current = value;
+      /* A Claude Code conversation's mode no one has named yet shows none (media/claude-start-pills.js). */
+      if (id === 'mode' && SP && o.pending === true) { SP.placeholder(sel, document); sel.dataset.current = ''; sel.title = SP.PENDING_TIP; continue; }
       const shown = values.find((v) => v.value === value);
       sel.title = `${o.name || id}: ${shown ? shown.name || shown.value : value}${shown && shown.description && AGENT === 'Claude Code' ? `. ${shown.description}` : ''}`;
       if (id === 'mode' && modePolicy) sel.title = X.modeTitle(sel.title, modePolicy);
@@ -12961,19 +13052,25 @@
     const value = modeSelect.value || '';
     /* The mode in use, for the sheets that colour the stop button by it (claude-plan-states.css). */
     document.body.dataset.clMode = value;
-    if (at && at !== modeSelect && at.dataset.mode !== value) {
-      const next = modeIcon(value);
-      next.dataset.mode = value;
+    /* A pending mode keeps Manual's icon, hidden, for its room (claude-start-pills.css). */
+    const pending = !!SP && !value;
+    modePick.toggleAttribute('data-pending', pending);
+    const drawn = pending ? 'default' : value;
+    if (at && at !== modeSelect && at.dataset.mode !== drawn) {
+      const next = modeIcon(drawn);
+      next.dataset.mode = drawn;
       at.replaceWith(next);
     }
     const now = modeList().find((m) => m.value === value);
-    if (now && now.description) modeSelect.title = `${now.description} (Shift+Tab)`;
+    if (pending) modeSelect.title = SP.PENDING_TIP;
+    else if (now && now.description) modeSelect.title = `${now.description} (Shift+Tab)`;
   }
   function renderModeMenu() {
     const head = el('div', 'mode-menu-head');
     const keys = el('span', 'mode-menu-keys');
     keys.append(el('kbd', null, 'Shift'), el('kbd', null, 'Tab'), document.createTextNode(' to switch'));
-    head.append(el('span', 'mode-menu-title', 'Mode'), keys);
+    /* No keys to move on with while the mode is pending: there is no mode to move on from. */
+    head.append(el('span', 'mode-menu-title', 'Mode'), ...(SP && !modeSelect.value ? [] : [keys]));
     const rows = modeList().map((m) => {
       const row = el('button', `menu-item mode-row${m.value === modeSelect.value ? ' current' : ''}`);
       row.type = 'button';
@@ -15294,10 +15391,10 @@
     loadBar.querySelector('.load-retry').disabled = m.busy === true;
   }
 
-  /* The head's `exited` ({ at, by, details }) on a Claude Code or OpenCode page: the agent's program quit while a turn
+  /* The head's `exited` ({ at, by, details, open?, end? }) on a Claude Code or OpenCode page: the agent's program quit while a turn
      ran, and a red box over the log says so, as the Claude Code panel's new look does: its error mark, "<agent> stopped
      unexpectedly.", "Send a message to continue this session.", Details with the signal or exit code, which opens to
-     what the engine said, Show logs (and on a Claude Code page Troubleshooting 10px after it, to its troubleshooting page), and ×
+     `details` and is open from the start when `open`, Show logs (and on a Claude Code page Troubleshooting 10px after it, to its troubleshooting page), and ×
      at the right, which closes it for that exit while the page lives. The next message takes it away (view-model
      reduce). A program that ended with exit code 1 having written words to its error output (`failed`) is an ordinary
      error in the same box, as the panel tells of it: its words for the exit, then that output open, then the links. */
@@ -15323,6 +15420,7 @@
       fold.addEventListener('click', () => {
         detail.hidden = !detail.hidden;
         fold.setAttribute('aria-expanded', detail.hidden ? 'false' : 'true');
+        if (!detail.hidden && exitBox && exitBox.end) detail.scrollTop = detail.scrollHeight;
       });
       const logs = el('button', 'exit-logs', 'Show logs');
       logs.type = 'button';
@@ -15355,11 +15453,15 @@
     put(exitBox.title, said.title);
     put(exitBox.next, said.next);
     put(exitBox.foldWords, said.fold);
-    if (exitBox.at !== x.at) {
-      exitBox.detail.hidden = true;
-      exitBox.fold.setAttribute('aria-expanded', 'false');
+    /* Details is open from the start when the program's error output may say why it stopped (`open`), as the panel's
+       is; it opens at its end for an output that lost its start (`end`). */
+    const fresh = exitBox.at !== x.at;
+    if (fresh) {
+      exitBox.detail.hidden = x.open !== true;
+      exitBox.fold.setAttribute('aria-expanded', x.open === true ? 'true' : 'false');
     }
     exitBox.at = x.at;
+    exitBox.end = x.end === true;
     /* An ordinary error's output is open under its words, a line to a row so that a line too long for the box goes on
        under its own start, as the panel's does. */
     const failed = typeof said.output === 'string';
@@ -15368,10 +15470,15 @@
     if (failed) {
       if (exitBox.output !== said.output) exitBox.detail.replaceChildren(...said.output.split('\n').map((line) => el('span', 'exit-line', line)));
       exitBox.detail.hidden = false;
-    } else put(exitBox.detail, String(x.details || ''));
+    } else if (exitBox.output !== null || exitBox.details !== x.details) {
+      /* What Details opens to, a line to a row as the panel draws it. */
+      exitBox.detail.replaceChildren(...String(x.details || '').split('\n').map((line) => el('span', 'exit-line', line)));
+    }
     exitBox.output = failed ? said.output : null;
+    exitBox.details = failed ? null : x.details;
     exitBox.fold.hidden = failed || !x.details;
     exitBox.box.hidden = false;
+    if (fresh && !failed && !exitBox.detail.hidden && exitBox.end) exitBox.detail.scrollTop = exitBox.detail.scrollHeight;
   }
 
   /* 'parent' { parent: { id, title, agentName? }, open }: a sub-agent's tab has a line above the log with a back arrow to the
