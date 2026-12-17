@@ -8,7 +8,7 @@
  * own, for test/vscode/chat/run.js, in Dark Modern at the chat's font size F (13px unless the run sets another):
  *   rows   each mode F/2 - 1.5px over and under its words (43px in all at 13px: its name on an F + 5px line, its line
  *          on an F + 2px line at 0.85 F), each of Claude Code's four lines on one line at the menu's width, the line of
- *          the mode in use reaching under its check, as far as the row's words go
+ *          the mode in use reaching under its check, as far as the row's words go, as wide as another mode's line
  *   head   "Mode" at 12/13 F and weight 500 on an F + 5px line, 4px over and under, and the keys at 0.85 F and weight
  *          400, each key 1.35 of its text high in its 1px edge (16.9px at 13px), at weight 500 with 4px corners
  *   pill   the mode pill as wide as its words and 32px more: 5px, its 16px icon and 5px before them, 6px after them
@@ -78,6 +78,9 @@ function checkMenu(check, x, name) {
   const cur = rows.find((r) => r.current);
   check(!!cur && near(cur.desc.box.right, cur.box.right - cur.pad[1]), `${name}: the line of the mode in use reaches under its check, as far as the row's words go`,
     cur && { desc: cur.desc.box.right, edge: cur.box.right - cur.pad[1] });
+  /* So a line that fits on one line beside no check (Auto's, the longest of Claude Code's) fits on one once checked. */
+  check(!!cur && rows.filter((r) => r !== cur).every((r) => near(r.desc.box.width, cur.desc.box.width)), `${name}: the line of the mode in use as wide as another mode's`,
+    rows.map((r) => [r.mode, r.current, r.desc.box.width]));
   check(!!m.title && near(m.title.size, (F * 12) / 13) && m.title.weight === '500' && near(m.title.line, F + 5) && !!m.head && m.head.pad[0] === 4 && m.head.pad[1] === 4,
     `${name}: "Mode" at ${((F * 12) / 13).toFixed(2)}px and weight 500 on a ${F + 5}px line, 4px over and under`, { title: m.title, head: m.head });
   check(!!m.keys && near(m.keys.size, F * 0.85) && m.keys.weight === '400' && /Shift Tab to switch/.test(m.keys.text.replace(/\s+/g, ' ')),
