@@ -104,6 +104,12 @@ body[data-agent] .tool.cc-shell .tool-in.one-line pre::after {
   mask: var(--wrap-mark) 0 0 / 100% 1lh repeat-y;
   pointer-events: none;
 }
+/* A word with a hyphen in it that the page wrote as one piece (claude-shell-words.js breaks) stays on one row, as the
+   panel keeps it, so that the command wraps before it or after a slash rather than at its hyphen, on a Codex page's
+   shell call too, whose command's box is drawn as here. */
+body[data-agent] .tool.cc-shell .tool-in pre .cmd-word {
+  white-space: pre;
+}
 
 /* A shell call's name is followed by 3px and a space in the page's font (on a Claude Code or OpenCode page the chat's)
    before what it does, as the panel's "Bash" is, rather than the row's 6px gap: what it does starts 3px into that

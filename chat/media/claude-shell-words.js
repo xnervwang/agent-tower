@@ -13,6 +13,9 @@
  * - In a command of several parts, joined by "&&", "||", a pipe, ";" or "&", or of several lines that each start one,
  *   the name of the program each part runs is in a span of its own (data-part="program"), on the lines that have no odd
  *   characters and are LONG characters at most (programs()).
+ * - A word with a hyphen in it is kept on one row (`cmd-word`), at most HYPHEN_SIDE characters on either side of its
+ *   hyphen, so that a longer one wraps in pieces of that size; in a line with a long run of characters that are not
+ *   blanks a row may break after a slash of a path (a <wbr>); both in the line's first LONG characters (breaks()).
  *
  * programs() reads the command as a shell would far enough to know which word of a part names its program: the words
  * after the assignments before it, after a keyword such as "if", "do" or "!", after a program that runs another one
@@ -21,8 +24,8 @@
  * closed; a function, a case or a coproc; more than BUDGET characters) has no program marked, nor has a command of one
  * part.
  *
- * programs() and pieces() have no DOM, so the tests can require this file; the page loads it as window.ClaudeShellWords
- * after command-odd.js, whose oddRanges() it uses.
+ * programs(), pieces() and breaks() have no DOM, so the tests can require this file; the page loads it as
+ * window.ClaudeShellWords after command-odd.js, whose oddRanges() it uses.
  */
 (function (root, factory) {
   const odd = typeof module === 'object' && module.exports ? require('./command-odd.js') : root.CommandOdd;
@@ -191,8 +194,53 @@
     });
   }
 
-  /* Writes `command` in `pre` as pieces() gives it, unless `pre` still holds what it wrote there last
-     (`pre.dataset.words`, and its first node unchanged since). */
+  /* A word with a hyphen in it, at most HYPHEN_SIDE characters on either side of the hyphen that are not blanks or
+     slashes: the panel keeps it on one row (`cmd-word`, claude-call-marks.css), so that a command wraps between words
+     and not at a hyphen, and a longer one in pieces of that size. */
+  const HYPHEN_SIDE = 12;
+  const HYPHENED = new RegExp(`([^\\s\\\\/]{0,${HYPHEN_SIDE}}-[^\\s\\\\/]{0,${HYPHEN_SIDE}})`, 'u');
+  /* A slash after three characters that are not blanks, or at the start, and before three that are neither blanks nor
+     slashes; a backslash too in a line that names a Windows drive: in a line with a run of at least RUN characters that
+     are not blanks, the panel lets a row break after it (a <wbr>), within the first SLASHES characters of each stretch
+     of text between the hyphenated words. */
+  const SLASH = /((?:^|\S{3})\/)(?=[^\s\\/]{3})/;
+  const DRIVE_SLASH = /((?:^|\S{3})[\\/])(?=[^\s\\/]{3})/;
+  const DRIVE = /\b[A-Za-z]:\\/;
+  const RUN = /\S{20}/;
+  const SLASHES = 300;
+
+  /* The parts of `text`, a stretch of a line of the command outside its odd characters, as the panel writes it:
+     [{ text }, { text, word: true }, { wbr: true }]. `line` is the whole line, `seen` what the run of RUN is looked for
+     in: the line's first LONG characters, or on a line with odd characters the stretch itself. */
+  function breaks(text, line = text, seen = line) {
+    const sep = DRIVE.test(line) ? DRIVE_SLASH : SLASH;
+    const may = RUN.test(seen);
+    const out = [];
+    const put = (t) => { if (!t) return; const last = out[out.length - 1]; if (last && !last.word && !last.wbr) last.text += t; else out.push({ text: t }); };
+    String(text).split(HYPHENED).forEach((p, i) => {
+      if (i % 2) { out.push({ text: p, word: true }); return; }
+      if (!may) { put(p); return; }
+      p.slice(0, SLASHES).split(sep).forEach((q, k) => { put(q); if (k % 2) out.push({ wbr: true }); });
+      put(p.slice(SLASHES));
+    });
+    return out;
+  }
+
+  /* The nodes of breaks()'s parts in document `doc`: text, a span of class cmd-word, a <wbr> not read out. */
+  function nodesOf(doc, parts) {
+    return parts.map((q) => {
+      if (q.wbr) { const w = doc.createElement('wbr'); w.setAttribute('aria-hidden', 'true'); return w; }
+      if (!q.word) return q.text;
+      const w = doc.createElement('span');
+      w.className = 'cmd-word';
+      w.textContent = q.text;
+      return w;
+    });
+  }
+
+  /* Writes `command` in `pre` as pieces() gives it, each stretch outside the odd characters, in the first LONG
+     characters of its line, and each program broken as breaks() gives it, unless `pre` still holds what it wrote there
+     last (`pre.dataset.words`, and its first node unchanged since). */
   function paint(pre, command, marks = true) {
     const key = `${marks ? 1 : 0}${command == null ? '' : command}`;
     if (pre.dataset.words === key && pre.firstChild === pre.wordsFirst) return;
@@ -201,12 +249,28 @@
     const nodes = [];
     pieces(command, marks).forEach((line, at) => {
       if (at) nodes.push('\n');
+      const whole = line.map((p) => p.text).join('');
+      const oddLine = line.some((p) => p.odd);
+      let from = 0;
       for (const p of line) {
-        if (!p.odd && !p.program) { if (p.text) nodes.push(p.text); continue; }
+        const start = from;
+        from += p.text.length;
+        if (p.odd) {
+          const span = doc.createElement('span');
+          span.setAttribute('data-odd', '');
+          span.textContent = p.text;
+          nodes.push(span);
+          continue;
+        }
+        const head = p.program ? p.text : p.text.slice(0, Math.max(0, LONG - start));
+        const parts = breaks(head, whole, oddLine ? head : whole.slice(0, LONG));
+        if (head.length < p.text.length) parts.push({ text: p.text.slice(head.length) });
+        const made = nodesOf(doc, parts);
+        if (!p.program) { nodes.push(...made); continue; }
         const span = doc.createElement('span');
-        if (p.odd) span.setAttribute('data-odd', '');
-        else span.dataset.part = 'program';
-        span.textContent = p.text;
+        span.dataset.part = 'program';
+        if (made.length === 1 && typeof made[0] === 'string') span.textContent = made[0];
+        else span.replaceChildren(...made);
         nodes.push(span);
       }
     });
@@ -219,5 +283,5 @@
     if (pre && pre.dataset) delete pre.dataset.words;
   }
 
-  return { escaped, programs, pieces, paint, forget, BUDGET, LONG };
+  return { escaped, programs, pieces, breaks, paint, forget, BUDGET, LONG, HYPHEN_SIDE, SLASHES };
 }));
