@@ -517,6 +517,7 @@ async function tabWords(t) {
       check(!!got && officialLayout(got), { narrow: 'there the model\'s name has a line of its own over the buttons, as on the other pages in a narrow box',
         line: 'there the information, Focus view and sound buttons are at the left of a line under the row and the context ring at its right end, as the official footer puts them',
         row: 'there every part of the row is on one line, as the official footer has it' }[layoutAt(want)], got);
+      if (got) console.log(`  note  editor tab ${got.page}px (row ${got.tools}px): ${got.layout}, lines ${JSON.stringify(got.lines)}, model "${got.model ? got.model.words : ''}", approval "${got.mode ? got.mode.words : ''}", IDE context "${got.ide ? got.ide.words : ''}"`);
       if (want !== 541 && want !== 500) continue;
       await quiet(call);
       const look = { features: ['codex-row-words-whole'], part: '#workbench\\.parts\\.editor',
@@ -656,6 +657,7 @@ async function sideFoot(t) {
         || await f.evaluate(readSideRow);
       check(oneButtonLine(r, readTops, three),
         `${want} pixels wide, the new Codex conversation's row has the model's name on its line and every button on one line under it, + first and the approval mode then the send button last, their tops the same; the approval mode is its icon alone with no words, and the send button is in the box${three ? '; the information, Focus view and sound buttons are on that line, as the Claude Code panel keeps them there' : ''}`, r);
+      if (r) console.log(`  note  side bar ${r.page}px (row ${r.tools}px): lines ${JSON.stringify(r.lines)}, lowered "${r.lowered}"`);
       if (want === SIDE_MID) continue;
       /* Its hover, the same at every width. */
       await f.hover('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
@@ -685,9 +687,13 @@ async function sideFoot(t) {
       check(!!r && wordsWhole(r) && officialWords(r),
         `the side bar's new Codex conversation ${want} pixels wide: the model's name whole, the approval mode ${want <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${want <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as the official footer`, r);
       check(!!r && officialLayout(r), `and its row laid out as the official footer's there (${layoutAt(r ? r.page : want)})`, r);
+      if (r) console.log(`  note  side bar ${r.page}px (row ${r.tools}px): ${r.layout}, lines ${JSON.stringify(r.lines)}, model "${r.model ? r.model.words : ''}", approval "${r.mode ? r.mode.words : ''}", IDE context "${r.ide ? r.ide.words : ''}"`);
     }
   } finally {
+    /* The side bar as wide as it was, or closed again where it was not open: a wide one left open would squeeze the
+       editor area of the steps after this one. */
     if (widthWas) await widthTo(widthWas);
+    else await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
     await setEngine(engineWas);
     await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
   }

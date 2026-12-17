@@ -400,6 +400,7 @@ async function pageStep(t) {
   }, 262).catch(() => null), 5000);
   check(!!narrowRow, 'on a page 262 pixels wide the information, Focus view and sound buttons stay on the buttons\' line under the model\'s name, IDE context and the context ring on the model\'s line, nothing past the box, as the Claude Code panel keeps them',
     narrowRow || await chat.evaluate(() => [...document.getElementById('tools').children].filter((e) => e.getClientRects().length).map((e) => `${e.id || e.className} ${Math.round(e.getBoundingClientRect().top)}`)));
+  if (narrowRow) console.log(`  note  page ${narrowRow.w}px (row ${narrowRow.tools}px): lines ${JSON.stringify(narrowRow.lines)}, lowered "${narrowRow.lowered}"`);
   await chat.evaluate(() => { document.documentElement.style.width = ''; document.documentElement.style.overflowX = ''; });
 
   /* A long paste, through the clipboard and the key that pastes. */

@@ -126,6 +126,15 @@ async function run(t) {
     }, 30000);
     let chat = await frame();
     if (!check(!!chat, 'a Codex page opens through the stand-in channel for the goal pill')) return;
+    /* The page at least as wide as the widest width read, so that its rules by the window's width (IDE context's icon
+       alone in a window no wider than 302px) do not hide what each width shows: a side bar left wide is closed. */
+    const widest = Math.max(...WIDTHS);
+    if ((await chat.evaluate(() => innerWidth).catch(() => 0)) < widest) {
+      await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
+      chat = (await frame()) || chat;
+    }
+    const room = await until(() => chat.evaluate((n) => (innerWidth >= n ? innerWidth : null), widest).catch(() => null), 5000);
+    if (!check(!!room, `the Codex page is at least ${widest} pixels wide, for the widths read`, await chat.evaluate(() => innerWidth).catch(() => 0))) return;
     await chat.fill('#input', '/goal Keep the monthly totals right');
     await chat.press('#input', 'Enter');
     await sleep(1500);
@@ -156,6 +165,7 @@ async function run(t) {
         check(!m.pillCut && m.pillText === word, `${w}px, ${word}: the pill's words are whole`, m);
         check(wordsAsOfficial(m), `${w}px, ${word}: the model's name whole, the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as the official footer`, m);
         check(m.dot === 'idle' && !!m.grey && m.dotColour === m.grey, `${w}px, ${word}: the pill's dot is the map's idle grey, a goal alone (${m.dotColour})`, m);
+        console.log(`  note  ${w}px, ${word}: ${m.layout}, lines ${JSON.stringify(m.lines)}, model "${m.model.words}", approval "${m.mode.words}", IDE context "${m.ide.words}", dot ${m.dotColour}`);
       }
     }
     await chat.evaluate(widen, 440);
