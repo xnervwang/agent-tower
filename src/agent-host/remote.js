@@ -165,7 +165,8 @@ function connectHost(options = {}) {
   const make = options.makeClient || createClient;
   const client = make({
     d, version, log,
-    client: { build, loadedAt, installed },
+    /* The extension folder this window runs from, by which the host sees the extension uninstalled (uninstalled.js). */
+    client: { build, loadedAt, installed, extensionDir: typeof options.extensionDir === 'string' ? options.extensionDir : path.join(__dirname, '..', '..') },
     start: () => { starts += 1; return start(); },
     /* After the user stopped the host another starts only for what the user does next (request() and live()), in this
        window or in any other of the machine, which removes the mark (stopped.js). */
@@ -267,7 +268,7 @@ function connectHost(options = {}) {
     }
     if (method === 'stopping') {
       leaving = true;
-      if (params && params.byUser && !handingOver) stoppedByUser = true;
+      if (params && params.byUser && !handingOver) { stoppedByUser = true; keepLists(); }
       /* The host this window asked to hand over leaves: the window starts the next one at once, whether or not it shows
          a conversation, so that a window of an older build does not start its own. */
       if (askedOver && !(params && params.byUser)) gone(20000).then(() => { if (!disposed) client.ensure().catch((e) => log(`starting the next conversation host: ${e.message}`)); });
@@ -678,6 +679,15 @@ function connectHost(options = {}) {
   /* The last answer of each request that is not one of ACTIONS, by the request; used while the user has the host
      stopped. */
   const lastAnswers = new Map();
+  /* The session lists among them go with the mark that the user stopped the host (stopped.js keep()), for the windows
+     opened or reloaded before the user needs a host again. */
+  function keepLists() {
+    const lists = {};
+    for (const [k, v] of lastAnswers) if (k.startsWith('listSessions\0')) lists[k] = v;
+    if (!Object.keys(lists).length) return;
+    try { stoppedMark.keep(d, lists); } catch (e) { log(`keeping the session lists with the stop: ${(e && e.message) || e}`); }
+  }
+  const keptList = (k) => { const a = stoppedMark.answers(d); return Object.prototype.hasOwnProperty.call(a, k) ? a[k] : undefined; };
   const request = (method, params) => {
     if (disposed) return Promise.reject(new Error('the agent backend was disposed'));
     const kind = method === 'call' ? `call:${(params && params.name) || ''}` : method;
@@ -690,9 +700,11 @@ function connectHost(options = {}) {
       return r;
     }, (e) => {
       /* No host runs since the user stopped it: what this window last heard stays the answer, with the conversations
-         the session list had as running stopped, as they are, and none live, as no program of the host runs. */
-      if (!(e && e.code === 'notRunning' && lastAnswers.has(k))) throw e;
-      const was = lastAnswers.get(k);
+         the session list had as running stopped, as they are, and none live, as no program of the host runs. A window
+         opened or reloaded since lists what the windows that saw the stop last listed (keepLists()). */
+      if (!(e && e.code === 'notRunning')) throw e;
+      const was = lastAnswers.has(k) ? lastAnswers.get(k) : method === 'listSessions' ? keptList(k) : undefined;
+      if (was === undefined) throw e;
       const stopped = (r) => {
         if (!r || typeof r !== 'object' || (!(r.status && r.status !== 'idle') && !('live' in r))) return r;
         const out = { ...r };
@@ -923,6 +935,7 @@ function connectWindow(options = {}) {
   const connects = new Set();
   const client = (options.makeClient || createClient)({
     d, version, log,
+    client: { extensionDir: typeof options.extensionDir === 'string' ? options.extensionDir : path.join(__dirname, '..', '..') },
     connectMs: options.connectMs > 0 ? options.connectMs : 1,
     reconnectMs: options.reconnectMs,
     shouldReconnect: () => { if (disposed) return false; try { return typeof options.shouldReconnect !== 'function' || options.shouldReconnect() !== false; } catch (_) { return false; } },

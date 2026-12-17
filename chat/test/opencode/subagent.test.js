@@ -103,7 +103,10 @@ test('2.x: when a subagent finishes, the turn OpenCode then starts in the parent
   assert.equal(own.filter((e) => e.type === 'permission').length, 2, "the subagent's request and the parent's own");
   assert.deepEqual(statusAtAsk, ['waiting', 'waiting']);
   assert.equal(own.filter((e) => e.type === 'turnStart').length, 1, 'one turn, not one per step');
-  const end = own[own.length - 1];
+  /* After the turn, what the conversation still waits for (src/engines/contract.js reportsPending). */
+  const endAt = own.map((e) => e.type).lastIndexOf('turnEnd');
+  const end = own[endAt];
+  assert.deepEqual(own.slice(endAt + 1).map((e) => e.type), ['pending'], 'the turn ends with its pending list after it');
   assert.equal(end.type, 'turnEnd');
   assert.equal(end.reason, 'endTurn');
   assert.equal(end.turnId, start.turnId);
