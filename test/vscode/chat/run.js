@@ -5183,6 +5183,10 @@ async function main() {
        actions at rest, a review's folded line, a patch's file rows, the / menu's Goal row and a conversation open in
        another app (lib/cx-cx101shared.js). */
     if (!real && step('cx-cx101shared')) await require('./lib/cx-cx101shared').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* A new Claude Code conversation's empty-page line in the quiet ink, the ring's box wrapped as the panel's with its
+       second line's ink, and the sign-in page's heading drawn as Claude Code's wordmark, in Dark Modern, Light Modern
+       and Default High Contrast, on the stand-in claude program (lib/claude-start-look.js). */
+    if (!real && step('claude-start-look')) await require('./lib/claude-start-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

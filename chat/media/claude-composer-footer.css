@@ -278,6 +278,16 @@ body[data-agent="OpenCode"] #ctxBox .ctx-model {
   overflow-wrap: anywhere;
 }
 
+/* Both lines wrap as the words of the panel's box do, its lines made pretty, so that a line too long for the box breaks
+   before "auto-compact." rather than at its hyphen. In a dark theme the line under the first is the quiet ink .03
+   lighter, as the panel's box has its secondary ink. */
+body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining {
+  text-wrap-style: pretty;
+}
+body.vscode-dark:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {
+  color: oklab(from var(--cc-quiet, var(--muted)) calc(l + 0.03) a b);
+}
+
 /* The buttons of the row under the message box, the ring among them, take the panel's hover fill for its ghost buttons
    (the text colour at 14%, 11% in a light theme); in a high contrast theme, which has no fills, a dashed outline of the
    accent, as the panel's new look outlines a hovered button there. */
