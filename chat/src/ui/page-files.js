@@ -107,6 +107,10 @@ const STYLES = Object.freeze([
   /* A row's long lines cut and the rows a line wraps onto indented, after chat.css, claude-whole-file.css and
      claude-diff-fold.css, whose rules for its lines it adds to. */
   ['media', 'claude-line-cut.css'],
+  /* What a selection of a change's lines takes and copies, and those lines laid out for a screen reader, after
+     claude-line-cut.css, whose rules for the lines they add to. */
+  ['media', 'claude-diff-copy.css'],
+  ['media', 'claude-diff-spoken.css'],
   /* A row's removed lines folded to a row of their own, after claude-diff-fold.css, whose rules for its button it adds
      to. */
   ['media', 'claude-removed-fold.css'],
@@ -260,6 +264,10 @@ const SCRIPTS = Object.freeze([
   /* After claude-card-diff.js, whose partners it uses; before claude-diff-fold.js, which cuts with it. */
   ['media', 'claude-line-cut.js'],
   ['media', 'claude-diff-fold.js'],
+  /* What a selection of a change's lines takes and copies, which chat.js follows the page with. */
+  ['media', 'claude-diff-copy.js'],
+  /* A change's lines laid out for a screen reader, which chat.js lays them out with. */
+  ['media', 'claude-diff-spoken.js'],
   ['media', 'claude-command-cap.js'],
   ['media', 'command-odd.js'],
   ['media', 'command-lines.js'],

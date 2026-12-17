@@ -2768,6 +2768,12 @@
   const SIDES = AGENT !== 'Codex' && window.ClaudeRowSides ? window.ClaudeRowSides.sides(window) : null;
   /* How much of its change such a row shows, as the new look folds it (claude-diff-fold.js). */
   const DF = AGENT !== 'Codex' && CD && window.ClaudeDiffFold ? window.ClaudeDiffFold.folds(window, SIDES ? SIDES.widthOf : null) : null;
+  /* What a selection of a change's lines takes, and the text a Write's row copies as when all of it is selected, as the
+     new look has them (claude-diff-copy.js). */
+  const DCP = AGENT !== 'Codex' && window.ClaudeDiffCopy ? window.ClaudeDiffCopy.follow(window) : null;
+  /* A change's lines laid out for a screen reader on a Claude Code page, as the new look lays them out
+     (claude-diff-spoken.js). */
+  const DSP = AGENT === 'Claude Code' && window.ClaudeDiffSpoken ? window.ClaudeDiffSpoken.follow(window) : null;
   let codeColors = null;
   function themeColors() {
     if (!codeColors) {
@@ -4374,6 +4380,9 @@
     if (digits) list.style.setProperty('--digits', String(digits));
     list.replaceChildren(...rows);
     box.replaceChildren(list);
+    /* On a Claude Code page laid out for a screen reader, each line a paragraph (claude-diff-spoken.js); DSP is as
+       undeclared. */
+    if (typeof DSP !== 'undefined' && DSP) DSP.lay(list);
     if (change.more) box.appendChild(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
     if (kept) DF.foot(box, kept, () => drawChange(...args));
   }
@@ -7020,6 +7029,7 @@
         entry.diffBox.hidden = !change;
         /* A group named for its file, as the Claude Code panel's new look names a call's change (claude-diff-name.js). */
         if (DN) DN.nameRow(entry.diffBox, change, item, { wf: WF, claude: AGENT === 'Claude Code' });
+        if (DCP) DCP.keep(entry.diffBox, window.ClaudeDiffCopy.copyOf(item, change, WF));
         if (entry.todos !== todos || entry.todoNote !== (item.explanation || '')) { entry.todos = todos; entry.todoNote = item.explanation || ''; drawTodos(entry.todoBox, todos, entry.todoNote); }
         entry.todoBox.hidden = !todos;
         /* A list is read at once, so its row starts open. */
