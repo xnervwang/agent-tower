@@ -19,7 +19,7 @@
  *   the pointer over where the second answer is kept   the answer itself unlit and the arrow's strip at its end lit, at
  *       12% of the answer's ink; over the answer's number instead the answer is lit (in Dark Modern) and the strip not
  * Colours are compared as the page resolves the theme's variables, within one step of a byte and of alpha; lengths
- * within half a pixel. The theme, the channel setting and the tab are put back as they were.
+ * within half a device pixel of what the page draws for them at its zoom. The theme, the channel setting and the tab are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
@@ -65,6 +65,7 @@ function readControls() {
   const hcDark = body.contains('vscode-high-contrast') && !body.contains('vscode-high-contrast-light');
   const strip = second.querySelector(':scope > .perm-more');
   return {
+    dpr: devicePixelRatio,
     text: second.textContent,
     fold: { ...look(fold), focusVisible: fold.matches(':focus-visible'), hover: fold.matches(':hover') },
     first: { ...look(first), focus: first.matches(':focus') },
@@ -78,6 +79,10 @@ function readControls() {
 }
 
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* Whether line length `a` the page reports is `css` pixels as drawn at `dpr` device pixels to one: the page draws an
+   outline's width and offset in whole device pixels, at least one, so at a zoom under 1 both a 1px and a 2px ring
+   are one device pixel. */
+const drawn = (a, css, dpr) => typeof a === 'number' && near(a * dpr, Math.sign(css) * Math.max(1, Math.round(Math.abs(css) * dpr)));
 /* Two colours as sRGB bytes and alpha, the same within one step of a byte and of alpha's hundredths. */
 const same = (a, b) => Array.isArray(a) && Array.isArray(b) && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.02;
 
@@ -132,8 +137,8 @@ async function run(t) {
       await keyFocus(`${CARD} button.perm-fold`);
       let x = await read();
       if (check(!!x && x.fold.focusVisible, `${name}: the keys' focus is on the card's fold button, showing its ring`, x && x.fold)) {
-        check(x.fold.outlineStyle === 'solid' && near(x.fold.outlineWidth, hc ? 2 : 1) && near(x.fold.outlineOffset, -2) && same(x.fold.outlineColor, x.v.accent),
-          `${name}: the focused fold button is ringed ${hc ? 2 : 1}px of the focus colour 2px inside its edge, not outside it`, { fold: x.fold, accent: x.v.accent });
+        check(x.fold.outlineStyle === 'solid' && drawn(x.fold.outlineWidth, hc ? 2 : 1, x.dpr) && drawn(x.fold.outlineOffset, -2, x.dpr) && same(x.fold.outlineColor, x.v.accent),
+          `${name}: the focused fold button is ringed ${hc ? 2 : 1}px of the focus colour 2px inside its edge, not outside it`, { fold: x.fold, accent: x.v.accent, dpr: x.dpr });
         check(same(x.fold.color, x.v.primary), `${name}: the focused fold button is in the primary ink`, { color: x.fold.color, primary: x.v.primary });
         check(hc ? x.fold.image === 'none' && same(x.fold.bg, x.v.raised) : /gradient/.test(x.fold.image) && same(x.fold.bg, x.v.raised),
           `${name}: the focused fold button is on ${hc ? 'the raised surface alone' : 'the faint fill over the raised surface'}`, { image: x.fold.image, bg: x.fold.bg, raised: x.v.raised });
@@ -150,7 +155,7 @@ async function run(t) {
       x = await read();
       if (check(!!x && x.fold.hover && !x.fold.focusVisible, `${name}: the pointer is over the fold button, the keys' focus elsewhere`, x && x.fold)) {
         if (hc) {
-          check(x.fold.outlineStyle === 'dashed' && near(x.fold.outlineWidth, 1) && near(x.fold.outlineOffset, -1) && same(x.fold.outlineColor, x.v.accent),
+          check(x.fold.outlineStyle === 'dashed' && drawn(x.fold.outlineWidth, 1, x.dpr) && drawn(x.fold.outlineOffset, -1, x.dpr) && same(x.fold.outlineColor, x.v.accent),
             `${name}: the fold button under the pointer is framed by a 1px dashed line of the focus colour 1px inside its edge`, { fold: x.fold, accent: x.v.accent });
           check(x.fold.image === 'none' && same(x.fold.bg, x.v.raised), `${name}: under the pointer the fold button has no fill of its own, only the raised surface`, { image: x.fold.image, bg: x.fold.bg, raised: x.v.raised });
         } else {
