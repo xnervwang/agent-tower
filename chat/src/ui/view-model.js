@@ -669,20 +669,22 @@ function rowModel(s) {
   return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
 }
 
-/* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a Claude Code page
-   they are those of a call (callFigures), kept in `rowModel` with `callFacts` while the window is not known, as Claude
-   Code Plus writes the context share, the cost and the model over each row of its panel, a row of words between two
-   calls of the turn included: the official panel draws each block of a reply as a message of its own. Elsewhere the
-   model with its effort (rowModel). */
+/* The engines whose pages write a call's figures over each row of words and thinking (rowFigures). */
+const ROW_FIGURES = new Set(['claude', 'opencode']);
+/* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a Claude Code or
+   OpenCode page they are those of a call (callFigures), kept in `rowModel` with `callFacts` while a Claude Code turn's
+   window is not known, as Claude Code Plus writes the context share, the cost and the model over each row of its panel,
+   a row of words between two calls of the turn included: the official panel draws each block of a reply as a message
+   of its own. Elsewhere the model with its effort (rowModel). */
 function rowFigures(s) {
-  if (s.engine !== 'claude') return { rowModel: rowModel(s) };
+  if (!ROW_FIGURES.has(s.engine)) return { rowModel: rowModel(s) };
   const f = callFigures(s);
   return { rowModel: f.callFigures, ...(f.callFacts ? { callFacts: f.callFacts } : {}) };
 }
 /* Row `id`, given `fields` by rowFigures(), taking the figures of the reply it came from with the calls made since the
-   last usage (case 'usage'), on a Claude Code page. */
+   last usage (case 'usage'), on a Claude Code or OpenCode page. */
 function awaitsUsage(s, id, fields) {
-  if (s.engine !== 'claude' || !s.turn) return s;
+  if (!ROW_FIGURES.has(s.engine) || !s.turn) return s;
   return { ...s, turn: { ...s.turn, sinceUsage: [...(s.turn.sinceUsage || []), id], ...(fields.callFacts ? { unwindowed: true } : {}) } };
 }
 /* The patch that gives row `id` the figures `figures` of callFigures(): a call's in its callFigures, a row of words or
