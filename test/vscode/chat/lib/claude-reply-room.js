@@ -66,8 +66,10 @@ async function run(t) {
   /* Where the rows under READY's words stand, from the top of those words, so that a scroll of the log does not count. */
   const places = (r) => { const base = r.replies[0].p.top; return r.replies.flatMap((x) => [x.acts.top - base, x.reply.bottom - base, x.after ? x.after.top - base : 0]); };
   const same = (a, b) => { const x = places(a), y = places(b); return x.length === y.length && x.every((v, i) => near(v, y[i])); };
+  /* The pointer onto the message box, in the page itself: moved to the window's corner it leaves the page's last hover
+     where it was. The focus out of the log. */
   const away = async () => {
-    await page.mouse.move(2, 2);
+    await c.f.hover('#input');
     await c.f.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
   };
   try {
