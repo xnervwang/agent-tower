@@ -193,7 +193,8 @@ async function run(t) {
         check(!!s.exit && sl.length >= 2 && s.exit.bottom <= sl[1].top + 1 && s.exit.left > sl[0].right && sl[1].right > s.exit.left,
           `${kind}: its exit code is at the end of the first line only, the lines under it reaching past it`, { exit: s.exit, lines: sl });
         for (const [what, r] of [['the MCP call\'s', n.mcp], ['the problems\'', n.diag]]) {
-          check(r.nameBoxes.length === 1 && r.summary.top > r.name.top + 5 && near(r.summary.left, r.name.left) && r.summaryLines.length === 1,
+          /* The name's boxes on one line: its words and the dot after them may be boxes of their own there. */
+          check(r.nameBoxes.length >= 1 && r.nameBoxes.every((b) => near(b.top, r.nameBoxes[0].top)) && r.summary.top > r.name.top + 5 && near(r.summary.left, r.name.left) && r.summaryLines.length === 1,
             `${kind}: ${what} tool's words go whole to the next line, from the row's left, the dot left at the end of the name's line`, { name: r.nameBoxes, words: r.summary, lines: r.summaryLines });
           check(!!r.about && near(r.about.rect.top, r.summary.top, 4) && r.about.rect.left > r.summary.right, `${kind}: what ${what === 'the MCP call\'s' ? 'it works on' : 'they are asked for'} follows the tool's words on their line`, { about: r.about, words: r.summary });
         }
