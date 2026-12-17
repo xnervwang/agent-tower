@@ -81,3 +81,12 @@ test('in a high contrast theme the header shown among several is underlined 3px 
   assert.match(body, /border-bottom: 3px solid currentColor;/);
   assert.doesNotMatch(body, /box-shadow/);
 });
+
+test('the question card\'s headers are at 0.9 of the chat\'s text where their row is under 283px wide', () => {
+  const at = LOOK.indexOf('@container (width < 283px) {');
+  assert.ok(at >= 0);
+  const body = LOOK.slice(at, LOOK.indexOf('}\n}', at));
+  assert.match(body, /body:not\(\[data-agent="Codex"\]\) \.question\.cc-ask\.cc-tabs \.q-card-head \.q-tab \{\n    font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* \.9\);/);
+  const CHAT = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+  assert.match(CHAT, /\.question\.cc-ask\.cc-tabs \.q-card-head \{\n  container-type: inline-size;/, 'the row of the headers is the container the query measures');
+});

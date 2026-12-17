@@ -729,6 +729,13 @@ body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tab:not(.answered)::b
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tab.answered::before {
   margin-right: .2em;
 }
+/* Where the row of the headers is under 283px wide, the headers are at 0.9 of the chat's text, as the panel's new look
+   sets them in a narrow view; the row is the container (chat.css .q-card-head). */
+@container (width < 283px) {
+  body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-card-head .q-tab {
+    font-size: calc(var(--vscode-chat-font-size, 13px) * .9);
+  }
+}
 /* The questions 8px under the headers and the main button 8px under them, between hairlines that are not drawn; the
    question 7px over its answers. */
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs.docked:not(.settled) .q-form {
