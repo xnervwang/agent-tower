@@ -103,7 +103,10 @@ function readCard() {
     const kept = room >= l ? l : room + 1 >= c ? c : 0;
     const shows = Math.min(x.bottom, floor - kept);
     const top = card.getBoundingClientRect().top + card.clientTop;
-    return { line, l, c, floor, kept, sunk: l - kept, covers: x.bottom - shows > 2, inView: Math.round(shows - Math.max(x.top, top)),
+    /* The box ending over where the row's top would be held: the row under it rather than held, all of it up or part. */
+    const gap = floor - kept - x.bottom;
+    const risen = kept === l || gap <= 2 ? '' : gap > l - kept - 2 ? 'all' : 'part';
+    return { line, l, c, floor, kept, sunk: l - kept, risen, covers: x.bottom - shows > 2, inView: Math.round(shows - Math.max(x.top, top)),
       rowTop: w.top, rowBottom: w.bottom, answersTop: a.top, cssInView: px(row.style.getPropertyValue('--in-view')), cssSunk: px(row.style.getPropertyValue('--sunk')),
       marks: { sunk: row.hasAttribute('data-sunk'), covers: row.hasAttribute('data-covers'), noFoot: row.hasAttribute('data-no-foot'), risen: row.dataset.risen || '' },
       shadow: getComputedStyle(row).boxShadow, foot: getComputedStyle(row, '::after').content, tab: more.tabIndex };
@@ -274,10 +277,11 @@ async function run(t) {
         return out;
       });
       const down = steps.slice(1, 11), up = steps.slice(11);
-      check(down[0].card > 0 && down[0].box === 0 && down[0].prevented, `${name} the wheel down over the box scrolls the card first, the box's end being under the row`, steps.slice(0, 3));
+      /* A step that uncovers the box's end gives what is left of it to the box. */
+      check(down[0].card > 0 && down[0].prevented && (down[0].box === 0 || down[0].covered <= 2), `${name} the wheel down over the box scrolls the card first, the box's end being under the row`, steps.slice(0, 3));
       const firstBox = down.findIndex((x) => x.box > 0);
-      check(firstBox > 0 && steps[firstBox].covered <= 2 && down[down.length - 1].box > down[firstBox].box,
-        `${name} then, the box's end showing under the row, the box itself`, down);
+      check(firstBox >= 0 && down[firstBox].covered <= 2 && down.slice(firstBox).every((x) => x.card === down[firstBox].card) && down[down.length - 1].box > down[firstBox].box,
+        `${name} then, the box's end showing under the row, the box itself, the card staying`, down);
       const backFirst = up.every((x, i) => { const was = i ? up[i - 1] : down[down.length - 1]; return x.card >= was.card - 0.5 || x.box === 0; });
       check(backFirst && up[up.length - 1].card === 0 && up[up.length - 1].box === 0,
         `${name} and the wheel up scrolls the box back to its top before the card`, up);
@@ -311,11 +315,11 @@ async function run(t) {
         if (h) {
           if (h.covers) heldSeen.push(round(y.view));
           const kept = h.kept === h.l ? 'all of itself' : h.kept > 0 ? 'its button\'s line' : 'none of itself';
-          check(near(h.rowBottom, h.floor - 1 + h.sunk, 1) && h.marks.sunk === h.sunk > 0.5 && near(h.cssSunk, h.sunk > 0.5 ? h.sunk : 0, 0.5) && h.marks.noFoot === (h.kept === 0) && h.tab === (h.kept === 0 ? -1 : 0),
-            `${name} the row keeps ${kept} over the answers, a line and a half of the box over it, the rest sunk under them${h.sunk > 0.5 && h.kept > 0 ? ' with a foot drawn where it stops showing' : ''}`, h);
-          check(h.marks.covers === h.covers && (!h.covers || /\b8px\b/.test(h.shadow)) && near(h.cssInView, h.inView, 1) && !h.marks.risen,
+          check((h.risen || near(h.rowBottom, h.floor - 1 + h.sunk, 1)) && h.marks.sunk === h.sunk > 0.5 && near(h.cssSunk, h.sunk > 0.5 ? h.sunk : 0, 0.5) && h.marks.noFoot === (h.kept === 0) && h.tab === (h.kept === 0 ? -1 : 0),
+            `${name} ${h.risen ? `the box ends over where the row would stop, the row under it (${h.risen})` : `the row keeps ${kept} over the answers, a line and a half of the box over it, the rest sunk under them`}`, h);
+          check(h.marks.covers === h.covers && (!h.covers || /\b8px\b/.test(h.shadow)) && near(h.cssInView, h.inView, 1) && h.marks.risen === h.risen,
             `${name} ${h.covers ? 'the row is over the box\'s end, the card\'s ground 8px under it so that none of the box shows between it and the answers' : 'the box ends over the row'}, ${h.inView}px of the box in view`, h);
-          if (h.sunk > 0.5 && h.kept > 0) check(h.foot === '""', `${name} the row's sunk part has a foot drawn where it stops showing`, h.foot);
+          if (h.sunk > 0.5) check(h.foot === (h.kept > 0 && !h.risen ? '""' : 'none'), `${name} ${h.kept > 0 && !h.risen ? 'the row\'s sunk part has a foot drawn where it stops showing' : 'no foot is drawn over the row'}`, h.foot);
           if (h.covers && !wheeled) {
             wheeled = true;
             await wheelChecks(name);

@@ -346,6 +346,9 @@ test('a row held at a low card\'s foot keeps all of itself, its button\'s part o
   const sliver = C.rowHold({ box: { top: 100, bottom: 105 }, floor: 200, top: 90, scroll: 0, row, button, line });
   assert.deepEqual([sliver.kept, sliver.covers, sliver.sliver], [row, false, true]);
   assert.equal(tall.low, true, 'a box the row is over');
+  /* A short box ending over where the row's top would be held, with the card at its top: the row under it, no foot. */
+  const short = C.rowHold({ box: { top: 68.6, bottom: 136.6 }, floor: 165, top: 50, scroll: 0, row: 68, button: 23, line: 19.3 });
+  assert.deepEqual([short.kept, short.covers, short.risen], [23, false, 'part']);
   assert.equal(C.rowHold({ box: { top: 0, bottom: 110 }, floor: 200, top: -10, scroll: 0, row, button, line }).low, false, 'a box six lines high ending over the row, the card at its top');
 });
 

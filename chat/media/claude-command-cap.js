@@ -287,8 +287,10 @@
    * button takes with as much room over it as under it, `line` the box's line height. The row keeps all of itself
    * (`kept`) when that leaves a line and a half of the box over it from the box's top unscrolled, else its button's
    * part, else none, the rest sinking under the floor (`sunk`). `bottom` is where what shows of the box ends; `covers`
-   * that the row is over the box's end; `risen` that the box ends over the floor with the row under it, 'all' once all
-   * of the row is up, else 'part', and '' while it is not; `sliver` that under half a line of the box shows over it;
+   * that the row is over the box's end; `risen` that the box ends over where the row's top would be held, the row
+   * under it, 'all' once all of the row is up, else 'part', and '' while it is not, which unlike the panel's holds with
+   * the card at its top too, a box being able to end there unscrolled on a risen card; `sliver` that under half a line
+   * of the box shows over it;
    * `low` that the card is scrolled past the box's end or the box is under six lines high, when the wheel steps
    * between the box and the card (wheelStep).
    */
@@ -299,7 +301,7 @@
     const bottom = Math.min(box.bottom, floor - kept);
     const gap = floor - kept - box.bottom;
     return { kept, sunk: row - kept, bottom, covers: box.bottom - bottom > 2,
-      risen: kept === row || Math.min(gap, scroll) <= 2 ? '' : gap > row - kept - 2 ? 'all' : 'part',
+      risen: kept === row || gap <= 2 ? '' : gap > row - kept - 2 ? 'all' : 'part',
       sliver: kept > 0 && shows === box.top && bottom - shows < line / 2,
       low: scroll - gap > 2 || box.bottom - box.top < 6 * line };
   }
