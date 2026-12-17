@@ -199,7 +199,7 @@ test('the page draws a command\'s output line by line on a Claude Code or OpenCo
     'painted, with whether it is the whole output, after the page has set its foot');
   assert.match(PAGE, /P\.partCut\(\[\.\.\.box\.querySelectorAll\('pre, \.out-line'\)\]/, 'a line cut short makes the box open in an editor on a click');
   /* Show more is the page's out-more button, whose click shows the whole output. */
-  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,400}entry\.outAll = true;/);
+  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,600}entry\.outAll = true;/);
 });
 
 test('the page loads the lines\' style after chat.css and their script before chat.js', () => {

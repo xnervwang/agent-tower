@@ -492,7 +492,8 @@
         if (!(sum && sum.contains(el))) { d.open = true; did = true; }
       }
       if (!m.drawn) {
-        if (m.from.more) { m.from.box.click(); return true; }
+        /* An output's count, pressed for a match, shows the whole output, not the next lines of it (chat.js). */
+        if (m.from.more) { if (has(m.from.box, 'out-more')) m.from.box.dataset.whole = ''; m.from.box.click(); return true; }
         const tool = m.from.box.parentElement;
         const head = tool && !has(tool, 'open') ? kid(tool, (c) => has(c, 'tool-head')) : null;
         if (head) { head.click(); return true; }

@@ -187,5 +187,7 @@ test('a Claude Code page counts the presses of a fold\'s count, and a Show more 
   const i = PAGE.indexOf('function showOutput(');
   const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
   assert.match(body, /entry\.outSteps = !!CF;\n\s*if \(fold && CF && entry\.outPresses\) \{ fold = CF\.unfold\(fold, entry\.outPresses\); if \(!fold\) entry\.outAll = true; \}/);
-  assert.match(PAGE, /if \(entry\.outSteps && more\.textContent !== window\.ClaudeOutLines\.SHOW_MORE\) entry\.outPresses = \(entry\.outPresses \|\| 0\) \+ 1;\n\s*else entry\.outAll = true;/);
+  assert.match(PAGE, /const whole = 'whole' in more\.dataset;\n\s*delete more\.dataset\.whole;\n\s*if \(entry\.outSteps && !whole && more\.textContent !== window\.ClaudeOutLines\.SHOW_MORE\) entry\.outPresses = \(entry\.outPresses \|\| 0\) \+ 1;\n\s*else entry\.outAll = true;/);
+  assert.match(FIND, /if \(m\.from\.more\) \{ if \(has\(m\.from\.box, 'out-more'\)\) m\.from\.box\.dataset\.whole = ''; m\.from\.box\.click\(\); return true; \}/,
+    'Find in session going to a line left out has the whole output shown');
 });

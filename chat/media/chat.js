@@ -13751,7 +13751,10 @@
     if (more) {
       const entry = nodes.get(more.closest('[data-id]').dataset.id);
       if (entry && entry.item) {
-        if (entry.outSteps && more.textContent !== window.ClaudeOutLines.SHOW_MORE) entry.outPresses = (entry.outPresses || 0) + 1;
+        /* Find in session going to a line left out has the whole output shown (claude-find.js reveal). */
+        const whole = 'whole' in more.dataset;
+        delete more.dataset.whole;
+        if (entry.outSteps && !whole && more.textContent !== window.ClaudeOutLines.SHOW_MORE) entry.outPresses = (entry.outPresses || 0) + 1;
         else entry.outAll = true;
         const declined = P.outcomeOf(AGENT, entry.item);
         showOutput(entry, declined ? declined.reason : entry.item.result || '');
