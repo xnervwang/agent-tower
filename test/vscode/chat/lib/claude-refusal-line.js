@@ -13,9 +13,10 @@
  * reason, while a one-row command that ran and failed has no line and its output 6px higher. The colours are compared
  * with those the panel's formulas give from the theme's colours (lib/claude-shell-box.js readBox), a channel off by one
  * at most and .01 of alpha; sizes within half a pixel. Read in Dark 2026 and Light 2026; the theme and the tab are put
- * back.
+ * back. In a zoomed-out window (screen-px.js) a 1px line or edge is one whole screen pixel and sizes may be off by one.
  */
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { readBox } = require('./claude-shell-box');
 const { REFUSALS } = require('../helper/stand-in-turns/claude-refusals');
 
@@ -26,11 +27,13 @@ function same(a, b) {
   if (!a || !b) return false;
   return a.slice(0, 3).every((x, i) => Math.abs(x - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 }
-const near = (a, b, d = SLACK) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = SLACK) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { call, check, shot, until } = t;
+  PX = await SP.screenPx(t.page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (n) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', n);
   await theme('Dark 2026');
@@ -55,13 +58,13 @@ async function run(t) {
         if (!check(!!b, `${name}: "${k.command}" has its box`, v.boxes.map((x) => x.command))) continue;
         if (k.refusedBy) {
           check(!b.oneRow, `${name}: "${k.command}", refused by ${k.refusedBy}, is not marked as one row`, b.oneRow);
-          check(b.line.width === 1 && b.line.style === 'solid' && same(b.line.color, v.want.line) && near(b.margin, 0),
+          check(SP.isEdge(b.line.width, 1, PX) && b.line.style === 'solid' && same(b.line.color, v.want.line) && near(b.margin, 0),
             `${name}: a 1px line in the panel's colour for it parts "${k.command}" from the row that says why it was refused`, { line: b.line, want: v.want.line, margin: b.margin });
         } else {
           check(b.oneRow && b.line.width === 0 && near(b.margin, -6), `${name}: under "${k.command}", which ran and failed, no line parts it from its output, which starts 6px higher`,
             { oneRow: b.oneRow, line: b.line, margin: b.margin });
         }
-        check(b.edge.every((e) => e.width === 1 && e.style === 'solid' && same(e.color, v.want.edge)), `${name}: the box of "${k.command}" has its 1px edge`, { edge: b.edge, want: v.want.edge });
+        check(b.edge.every((e) => SP.isEdge(e.width, 1, PX) && e.style === 'solid' && same(e.color, v.want.edge)), `${name}: the box of "${k.command}" has its 1px edge`, { edge: b.edge, want: v.want.edge });
       }
       const opts = { features: ['claude-refusal-line'], part: common.EDITOR,
         expect: `A Claude Code conversation in ${name} with four Bash rows, each open on one box. Under "mkdir -p notes/r1", "echo hooked" and "touch notes-d1.txt" a faint line parts the command from the words that say why it was refused ("Permission to use Bash with command mkdir -p notes/r1 has been denied.", "PreToolUse:Bash hook error: Notes are kept in another folder.", "Permission to use Bash has been denied because Claude Code is running in don't ask mode."); under "ls missing" its output "Exit code 2" follows with no line between them. Not: a refused command's reason right under it with no line, nor a line under "ls missing".` };

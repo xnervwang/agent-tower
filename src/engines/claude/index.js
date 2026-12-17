@@ -457,8 +457,9 @@ function createEngine(ctx = {}) {
       rewound: () => { const k = o.sessionId ? choices.get(o.sessionId) : null; return k && k.rewindAt && k.rewindBefore ? { at: k.rewindAt, before: k.rewindBefore } : null; },
       keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
-      /* Its row's `live` follows whether its program runs; ctx.idleStopMs, for checks, shortens the idle stop. */
-      onProcess: () => changed({ sessionId: c.id }), idleStopMs: ctx.idleStopMs,
+      /* Its row's `live` follows whether its program runs; ctx.idleStopMs and ctx.relaunchSettleMs, for checks, shorten
+         the idle stop and the wait after background work before a relaunch. */
+      onProcess: () => changed({ sessionId: c.id }), idleStopMs: ctx.idleStopMs, relaunchSettleMs: ctx.relaunchSettleMs,
       trust: () => folders.startOf(c),
       projectTrusted: () => folders.trustedNow(c.cwd, c.channel()),
       onApplied: (a) => choices.keepShown(c.id, { model: remember.model ? keptModel(a.model) : '', effort: remember.effort && EFFORTS.includes(a.effort) ? a.effort : '' }),

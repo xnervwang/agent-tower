@@ -92,3 +92,43 @@ test('a restored tab of a conversation with an unseen reply carries the envelope
   assert.strictEqual(marks.withEnvelope('Docs for the parser', true, env), `Docs for the parser ${env}`);
   close();
 });
+
+/* A tab VS Code did not bring back (src/host/tab-record.js) opens again as VS Code restores a tab behind another: with
+   no page, named with the envelope of a reply nobody here has looked at, in its place in its group. Only the tab that
+   was in front of its group opens in front, first, so that a tab opened behind it does not take an empty group's front
+   and get a page. */
+test('a dropped tab behind another opens again with no page and keeps its envelope; the one in front opens in front', async () => {
+  const BH = 'ses_droppedenvelope000001';
+  const FR = 'ses_droppedenvelope000002';
+  fs.mkdirSync(STORE, { recursive: true });
+  fs.writeFileSync(path.join(STORE, 'chat-tabs.json'), JSON.stringify({ format: 1, at: Date.now(), tabs: [
+    { sessionId: BH, title: 'Look over the parser', viewColumn: 1, engine: 'opencode' },
+    { sessionId: FR, title: 'Docs', viewColumn: 1, active: true, engine: 'opencode' },
+  ] }));
+  memo.set('w:agentTower.chat.unseenReplies', { [BH]: Date.now() - 3000 });
+  const env = envelope.envelope(vscode);
+  const group = control.groups[0];
+  control.setTabs([control.fileTab('/w/notes.txt')], 0);
+  const behind = editorModel(group);
+  /* vscode.openWith puts the tab it opens in front of its group, which builds its page. */
+  const inFront = [];
+  control.state.handlers['vscode.openWith'] = (uri, viewType, opts) => {
+    inFront.push({ id: uri.path.split('/')[1], opts });
+    const tab = { label: uri.path.split('/').slice(2).join('/'), input: new vscode.TabInputCustom(uri, viewType), isActive: true, isPinned: false, group };
+    for (const t of group.tabs) t.isActive = false;
+    group.tabs.push(tab);
+    group.activeTab = tab;
+    control.tabsChanged();
+  };
+  const api = extension.activate(context);
+  assert.strictEqual(await api.test.startTabs(), true);
+  /* The fake makes no page for it, so the tab in front may be taken for one an extension host left behind and opened
+     again (src/host/orphan-tabs.js): each conversation is counted once. */
+  assert.deepStrictEqual([...new Set(inFront.map((o) => o.id))], [FR], 'only the tab that was in front of its group opens in front');
+  assert.deepStrictEqual(behind.map((o) => [o.uri.includes(BH) ? BH : o.uri, o.opts.inactive, o.opts.preserveFocus]), [[BH, true, true]],
+    'the one behind it opens behind, without the focus, so that no page is made for it');
+  assert.deepStrictEqual(names(), ['notes.txt', `${BH}/Look over the parser ${env}`, `${FR}/Docs`],
+    'it carries the envelope of its unseen reply after its title, in its place before the tab in front');
+  assert.strictEqual(group.activeTab.label, 'Docs', 'the tab that was in front is in front again');
+  close();
+});
