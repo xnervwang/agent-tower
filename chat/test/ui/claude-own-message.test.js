@@ -41,7 +41,7 @@ test('Show more and Show less are on a row of their own, 24px high, in the text 
   assert.ok(b.startsWith('position: static;'), b);
   assert.ok(/min-height: max\(24px, /.test(b), b);
   assert.ok(/color: var\(--at-fg\); background: var\(--own-fill\); box-shadow: inset 0 0 0 1px transparent;/.test(b), b);
-  assert.strictEqual(rule(`${P} .msg.user .fold-less .codicon`), 'display: inline-block; font-size: 12px;');
+  assert.ok(/^display: inline-block; width: 12px; height: 12px; font-size: 0; background: currentColor; -webkit-mask: url\(/.test(rule(`${P} .msg.user .fold-less .codicon`)), 'a 12px arrow cut out of the ink');
   assert.strictEqual(rule(`${P} .msg.user .fold-less .codicon`, true), 'transform: rotate(180deg);');
 });
 
@@ -50,8 +50,8 @@ test('in a high contrast theme Show more and Show less are underlined words, the
   assert.strictEqual(rule('body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .fold-less:hover:not(:focus-visible)'), 'outline: 1px dashed var(--at-accent); outline-offset: -1px;');
 });
 
-test('an opened message scrolls inside a box at most two fifths of the window high, Show less held at its foot', () => {
-  assert.strictEqual(rule(`${P} .msg.user .user-box:has(> .fold-less:not([hidden]))`), 'box-sizing: border-box; max-height: max(40vh, 224px); overflow-y: auto; padding-right: 3px; scrollbar-gutter: stable;');
+test('an opened message\'s words scroll inside at most two fifths of the window, the box\'s padding and edge outside that, Show less held at its foot', () => {
+  assert.strictEqual(rule(`${P} .msg.user .user-box:has(> .fold-less:not([hidden]))`), 'box-sizing: border-box; max-height: calc(max(40vh, 224px) + 16px); overflow-y: auto; padding-right: 3px; scrollbar-gutter: stable; scrollbar-color: auto;');
   assert.strictEqual(rule(`${P} .msg.user .user-box > .fold-less`), 'position: sticky; bottom: -3px;');
 });
 

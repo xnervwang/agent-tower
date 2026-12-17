@@ -103,3 +103,9 @@ filled bookmark, Session history, New session and the rename pencil) and the aut
 (chat/media/chat.js DRAWN_ICONS.auto) are the Bookmark, BookmarkFilled, History, AddLarge, Edit and Automatic
 drawings of the icon set in webview/index.js of the Claude Code extension for VS Code (anthropic.claude-code) version
 2.1.347, copied unchanged (the ring of Automatic written as a path). Copyright Anthropic PBC.
+
+Claude Code caret
+
+The arrow of Show more and Show less on a long message of yours (chat/media/claude-own-message.css) is the CaretDown
+drawing of the icon set in webview/index.js of the Claude Code extension for VS Code (anthropic.claude-code) version
+2.1.347, copied unchanged, drawn at the stroke width the extension gives its small icons. Copyright Anthropic PBC.

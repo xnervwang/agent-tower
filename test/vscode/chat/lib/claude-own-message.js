@@ -11,12 +11,17 @@
  *       9px after it, filled with the bar's blue over the text colour a tenth (a light theme: 7%) of the way into the
  *       page's colour;
  *   OM2 folded, the long one's Show more is on a row of its own under the faded lines, a pixel over them, at the
- *       box's right, 24px high, in the text colour on the message's fill, with its arrow; opened, the box is at most
- *       two fifths of the window high, its words scrolling in it, Show less at its foot; folded again it is as it was;
+ *       box's right, 24px high, in the text colour on the message's fill, with its arrow, the panel's 12px chevron cut
+ *       out of the ink; opened, the words are at most two fifths of the window high and the box 16px more with its
+ *       padding and edge, its words scrolling in it by a bar 8px wide with a 4px rounded thumb clear of the corners by
+ *       30px and 8px, Show less at its foot; folded again it is as it was;
  *   OM3 the code in it is in the strong ink at nine tenths of the words' size;
  *   OM4 pointed at, the one-line message shows Fork or rewind as a 24px square inside the box at its right, on the
  *       message's fill;
- *   OM5 the pinned copy keeps 35px at its right for its 24px arrow.
+ *   OM5 the pinned copy keeps 35px at its right for its 24px arrow;
+ *   OM6 in a high contrast theme the folded message's last lines do not fade and Show more's underline is under its
+ *       words alone, its arrow drawn without a character; on a screen of one device pixel to the CSS pixel the plus of
+ *       the message box sits half a pixel right of and below the middle of its button.
  * Colours are compared as the page resolves the theme's variables, sizes to 0.5px; the box's height, which a zoomed-out
  * window lays on whole screen pixels with its edges, from the edges as drawn and to a screen pixel there
  * (lib/screen-px.js). The theme is put back.
@@ -53,13 +58,18 @@ function readOwn() {
       arrow: !!b.querySelector('.codicon') && getComputedStyle(b.querySelector('.codicon')).display !== 'none',
       focused: document.activeElement === b, ring: getComputedStyle(b).outlineStyle, ringOffset: getComputedStyle(b).outlineOffset,
       arrowSides: b.querySelector('.codicon') ? [getComputedStyle(b.querySelector('.codicon')).marginLeft, getComputedStyle(b.querySelector('.codicon')).marginRight] : [],
-      shadow: getComputedStyle(b).boxShadow, clipPath: getComputedStyle(b).clipPath } : null);
+      shadow: getComputedStyle(b).boxShadow, clipPath: getComputedStyle(b).clipPath, deco: getComputedStyle(b).textDecorationLine,
+      arrowCut: !!b.querySelector('.codicon') && getComputedStyle(b.querySelector('.codicon')).maskImage.startsWith('url(')
+        && getComputedStyle(b.querySelector('.codicon'), '::before').content === 'none',
+      arrowSize: b.querySelector('.codicon') ? [b.querySelector('.codicon').getBoundingClientRect().width, b.querySelector('.codicon').getBoundingClientRect().height] : [] } : null);
+    const bar = getComputedStyle(box, '::-webkit-scrollbar'), thumb = getComputedStyle(box, '::-webkit-scrollbar-thumb'), track = getComputedStyle(box, '::-webkit-scrollbar-track');
     return {
       words: (m.querySelector('.bubble') || {}).textContent || '',
       box: rect(box), pad: [bs.paddingTop, bs.paddingRight, bs.paddingBottom, bs.paddingLeft].map(parseFloat),
       edge: [bs.borderTopWidth, bs.borderRightWidth, bs.borderBottomWidth, bs.borderLeftWidth].map(parseFloat),
       bg: bs.backgroundColor, overflowY: bs.overflowY, scrolls: box.scrollHeight > box.clientHeight + 1,
-      line: parseFloat(getComputedStyle(m.querySelector('.bubble')).lineHeight), clip: rect(clip),
+      line: parseFloat(getComputedStyle(m.querySelector('.bubble')).lineHeight), clip: rect(clip), fade: getComputedStyle(clip).maskImage,
+      bar: { width: bar.width, thumb: [thumb.borderTopWidth, thumb.borderTopStyle, thumb.borderRadius, thumb.backgroundClip, thumb.minHeight], track: [track.marginTop, track.marginBottom] },
       more: btn(more), less: btn(less),
       code: code ? { color: getComputedStyle(code).color, size: parseFloat(getComputedStyle(code).fontSize), words: parseFloat(getComputedStyle(m.querySelector('.bubble')).fontSize) } : null,
       fork: fork ? { rect: rect(fork), bg: getComputedStyle(fork).backgroundColor, shown: getComputedStyle(fork).visibility === 'visible' } : null,
@@ -73,7 +83,9 @@ function readOwn() {
   const pin = document.getElementById('pinned');
   const ps = pin && getComputedStyle(pin);
   const pm = pin && pin.querySelector('.pin-more');
-  return { theme, height: window.innerHeight, short: one(msgs[0]), long: one(msgs[1]),
+  const plus = document.querySelector('#attach > .codicon');
+  return { theme: document.body.classList.contains('vscode-high-contrast') ? 'hc' : theme, height: window.innerHeight, short: one(msgs[0]), long: one(msgs[1]),
+    plus: plus ? { translate: getComputedStyle(plus).translate, oneToOne: matchMedia('(max-resolution: 1.1dppx)').matches } : null,
     pinned: pin ? { pad: [ps.paddingTop, ps.paddingRight, ps.paddingBottom, ps.paddingLeft].map(parseFloat),
       more: pm ? { position: getComputedStyle(pm).position, width: parseFloat(getComputedStyle(pm).width), height: parseFloat(getComputedStyle(pm).height) } : null } : null };
 }
@@ -114,6 +126,7 @@ async function run(t) {
       check(!!l.more.arrow && l.more.position === 'static', `${tag}: Show more has its arrow, on a row of its own`, l.more);
       check(near(l.more.rect.top, l.clip.bottom - 1) && near(l.more.rect.height, 24), `${tag}: Show more is under the faded lines, a pixel over them as the panel's is, 24px high`, { more: l.more.rect, clip: l.clip });
       check(l.more.arrowSides.join() === '1px,1px', `${tag}: Show more's arrow has a pixel at either side, as the panel's caret`, l.more.arrowSides);
+      check(l.more.arrowCut && near(l.more.arrowSize[0], 12) && near(l.more.arrowSize[1], 12), `${tag}: Show more's arrow is the panel's 12px chevron cut out of its ink, no character`, l.more);
       check(near(l.more.rect.right, l.box.right - 1 - 11 + 3), `${tag}: Show more is at the box's right`, { more: l.more.rect, box: l.box });
       check(l.more.color === l.want.read && l.more.bg === l.want.fill, `${tag}: Show more is in the text colour ${l.want.read} on the message's fill ${l.want.fill}`, { more: l.more, want: l.want });
       // OM3. Code.
@@ -127,7 +140,10 @@ async function run(t) {
       const o = await when((x) => x.long && x.long.less && !x.long.more);
       if (check(!!o, `${tag}: Show more opens the long message, Show less taking its place`, o || await read())) {
         const ol = o.long;
-        check(ol.box.height <= Math.max(o.height * 0.4, 224) + 0.5 && ol.scrolls && ol.overflowY === 'auto', `${tag}: opened, the box is at most two fifths of the window high (${ol.box.height.toFixed(1)}px of ${o.height}px), its words scrolling in it`, ol);
+        const room = Math.max(o.height * 0.4, 224) + 16;
+        check(SP.near(ol.box.height, room, PX) && ol.scrolls && ol.overflowY === 'auto', `${tag}: opened, the box is two fifths of the window and its 16px of padding and edge high (${ol.box.height.toFixed(1)}px, ${room.toFixed(1)}px for ${o.height}px), its words scrolling in it`, ol);
+        check(ol.bar.width === '8px' && ol.bar.thumb.join() === '2px,solid,4px,padding-box,24px' && ol.bar.track.join() === '30px,8px',
+          `${tag}: it scrolls by a bar 8px wide, its thumb 4px between 2px clear edges, rounded 4px, at least 24px long, the track clear of the box's corners by 30px at its top and 8px at its foot`, ol.bar);
         check(!!ol.less.arrow && ol.less.rect.bottom <= ol.box.bottom + 0.5 && ol.less.rect.top >= ol.box.top, `${tag}: Show less has its arrow and is in the box, at its foot`, { less: ol.less, box: ol.box });
         /* The words beside it fade out under two shadows of its fill, as the panel's Show less. */
         const fill = ol.less.bg;
@@ -170,6 +186,19 @@ async function run(t) {
       check(!!r.pinned && r.pinned.pad[1] === 35 && near(r.pinned.pad[0], 7) && !!r.pinned.more && r.pinned.more.position === 'absolute' && near(r.pinned.more.width, 24),
         `${tag}: the pinned copy keeps 35px at its right for its 24px arrow`, r.pinned);
     }
+    // OM6. A high contrast theme, and the plus of the message box.
+    await theme('Default High Contrast');
+    await away();
+    const hc = await when((x) => x.theme === 'hc' && x.long && x.long.more);
+    if (check(!!hc, 'high contrast: the long message folded with Show more', hc || await read())) {
+      check(hc.long.fade === 'none', 'high contrast: the folded message\'s last lines are shown whole, with no fade', { fade: hc.long.fade });
+      check(hc.long.more.deco === 'underline' && hc.long.more.arrowCut, 'high contrast: Show more\'s words are underlined and its arrow is drawn without a character, so that the underline is under the words alone', hc.long.more);
+      await shot('claude-own-message-05-folded-hc', { features: ['claude-own-message'], part: common.EDITOR,
+        expect: 'The same tab in the Default High Contrast theme: the long message folded, its last shown lines in full white with no fade toward the bottom, and under them at the box\'s right "Show more" with a line under the words only and a short bold down arrow after them with no line under the arrow.' });
+    }
+    const pr = await read();
+    check(!!pr.plus && pr.plus.translate === (pr.plus.oneToOne ? '0.5px 0.5px' : 'none'),
+      `the plus of the message box is moved half a pixel right and down on a screen of one device pixel to the CSS pixel, and not on a denser one (${pr.plus && pr.plus.oneToOne ? 'one to one' : 'denser'})`, pr.plus);
   } finally {
     await page.mouse.move(2, 2).catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});

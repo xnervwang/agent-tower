@@ -50,8 +50,8 @@ body:not(.vscode-high-contrast)[data-off~="userMessageEdge"]:not([data-agent="Co
 
 /* A folded message's Show more is on a row of its own under the faded lines, a pixel over them, at the box's right
    and 3px out into its room there and at its foot, in the text colour on the message's fill, rather than over the
-   last of them, as the panel's button sits; opened, the box with its edge is at most two fifths of
-   the window high (224px at the least) and its words scroll in it, Show less held 5px over its foot. */
+   last of them, as the panel's button sits; opened, its words are at most two fifths of the window high (224px at
+   the least) and scroll in the box, Show less held 5px over its foot. */
 body:not([data-agent="Codex"]) .msg.user .fold {
   display: flow-root;
 }
@@ -87,20 +87,51 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .fold-less:hover:n
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
+/* Their arrow is the panel's small chevron, 12px square in lines of 1.67 on a 16px grid, cut out of the button's ink
+   rather than set as a character, so that a high contrast theme underlines the words alone, as the panel's. */
 body:not([data-agent="Codex"]) .msg.user .fold-more .codicon,
 body:not([data-agent="Codex"]) .msg.user .fold-less .codicon {
   display: inline-block;
-  font-size: 12px;
+  width: 12px;
+  height: 12px;
+  font-size: 0;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6L8 10L12 6'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6L8 10L12 6'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+body:not([data-agent="Codex"]) .msg.user :is(.fold-more, .fold-less) .codicon::before {
+  content: none;
 }
 body:not([data-agent="Codex"]) .msg.user .fold-less .codicon {
   transform: rotate(180deg);
 }
+/* A high contrast theme shows a folded message's last lines whole, as the panel draws no fade there. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .fold-clip.folded {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+/* Opened, the words are at most two fifths of the window high (224px at the least), the box's padding and edge
+   outside that, as the panel's; the bar it scrolls by is 8px wide with a 4px thumb, rounded, clear of the box's
+   rounded corners by 30px at its top and 8px at its foot. */
 body:not([data-agent="Codex"]) .msg.user .user-box:has(> .fold-less:not([hidden])) {
   box-sizing: border-box;
-  max-height: max(40vh, 224px);
+  max-height: calc(max(40vh, 224px) + 16px);
   overflow-y: auto;
   padding-right: 3px;
   scrollbar-gutter: stable;
+  scrollbar-color: auto;
+}
+body:not([data-agent="Codex"]) .msg.user .user-box:has(> .fold-less:not([hidden]))::-webkit-scrollbar {
+  width: 8px;
+}
+body:not([data-agent="Codex"]) .msg.user .user-box:has(> .fold-less:not([hidden]))::-webkit-scrollbar-track {
+  margin-block: 30px 8px;
+}
+body:not([data-agent="Codex"]) .msg.user .user-box:has(> .fold-less:not([hidden]))::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-clip: padding-box;
 }
 body:not([data-agent="Codex"]) .msg.user .user-box > .fold-less {
   position: sticky;
