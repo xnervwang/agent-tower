@@ -71,7 +71,8 @@ function readHeads() {
     };
   };
   const shell = row('.tool.cc-shell.state-error');
-  const mcp = row('.tool.mcp-row:not(.diag-row)');
+  /* The first turn's MCP call, the one the second turn's calls (CH4) come after. */
+  const mcp = [...document.querySelectorAll('#log .tool.mcp-row:not(.diag-row)')].filter((r) => r.getClientRects().length)[0] || null;
   const diag = row('.tool.diag-row');
   const readRow = row('.tool[data-tool="Read"]');
   const ps = row('.tool[data-tool="PowerShell"]');
