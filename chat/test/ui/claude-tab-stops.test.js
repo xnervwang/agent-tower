@@ -227,7 +227,7 @@ test('Enter on such a name opens it as a click does; no key on it goes to the he
 
 test('the page links the name after the plan link and after claude-read-row.js, takes its keys before the head, and loads it in its order', () => {
   assert.match(PAGE, /const NL = AGENT !== 'Codex' && window\.ClaudeNameLink \? window\.ClaudeNameLink : null;/, 'not on a Codex page');
-  assert.match(PAGE, /if \(PL\) PL\.paint\(entry, AGENT\);\n\s*if \(NL\) NL\.paint\(entry, AGENT\);\n\s*\}/, 'each time the file is linked or unlinked, after the plan link');
+  assert.match(PAGE, /if \(PL\) PL\.paint\(entry, AGENT\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(typeof NL !== 'undefined' && NL\) NL\.paint\(entry, AGENT\);\n\s*\}/, 'each time the file is linked or unlinked, after the plan link');
   const read = PAGE.indexOf('        if (RR) RR.paint(entry, item, AGENT);');
   const name = PAGE.indexOf('        if (NL) NL.paint(entry, AGENT);', read);
   assert.ok(read > 0 && name > read && name < PAGE.indexOf("case 'subagent':", read), "in the call's part of fill, after a Read's row is painted");

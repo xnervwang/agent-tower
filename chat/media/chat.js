@@ -3109,7 +3109,8 @@
       delete entry.summary.dataset.end;
     }
     if (PL) PL.paint(entry, AGENT);
-    if (NL) NL.paint(entry, AGENT);
+    /* NL is undeclared where a check runs this on its own. */
+    if (typeof NL !== 'undefined' && NL) NL.paint(entry, AGENT);
   }
   /* A path that turns out to be a file is linked where the reply is already drawn; a reply is drawn again only to
      remove the link to a file that is gone. */
