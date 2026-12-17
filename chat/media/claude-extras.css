@@ -272,6 +272,14 @@ body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-act
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:hover:enabled {
   border-color: var(--vscode-focusBorder);
 }
+/* In a light theme the others are on the card's raised ground, the fill laid over it under the pointer, as the panel's
+   answers are on a card that warns. */
+body.vscode-light:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child) {
+  background: var(--at-raised);
+}
+body.vscode-light:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child):hover:enabled {
+  background: linear-gradient(var(--at-fill), var(--at-fill)), var(--at-raised);
+}
 
 /* The Status, Sandbox, Skills and Plugins dialogs, over the whole page near its top, as in the Claude Code panel's new
    look. */

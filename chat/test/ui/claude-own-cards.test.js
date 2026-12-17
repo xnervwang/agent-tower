@@ -133,6 +133,8 @@ test("an MCP server's form and link: their answers side by side, and the card go
     'background: var(--at-fill-control);', 'color: var(--at-fg);', 'line-height: normal;']) assert.ok(button.includes(d), d);
   const first = rule('body:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:first-child');
   for (const d of ['border-color: var(--cc-main-button-border);', 'background: var(--at-main-button-fill);', 'color: var(--at-main-button-text);']) assert.ok(first.includes(d), d);
+  assert.ok(rule('body.vscode-light:not([data-agent="Codex"]) .permission.cl-mcp-card:not(.settled) > .perm-actions > button:not(:first-child)').includes('background: var(--at-raised);'),
+    "in a light theme the others on the card's raised ground");
   /* The class is the card's own: ".cl-mcp" names another part of the page. */
   assert.doesNotMatch(EXTRAS, /classList\.add\('cl-mcp'\)/);
 });

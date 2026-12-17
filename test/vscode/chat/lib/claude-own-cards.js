@@ -18,13 +18,15 @@
  *   plan         a plan's card: "Yes, and manually approve edits" keeps 4px at its right end, as the second answer does
  *   link, form   an MCP server's request to open a link or fill a form: its answers side by side, each as wide as its
  *                words and 7em at least, 28px high, 8px apart, the first in the main button's colours and the others on
- *                the control fill in the strong hairline in the text colour; once answered the card leaves no row
+ *                the control fill (the card's raised ground in a light theme) in the strong hairline in the text
+ *                colour; once answered the card leaves no row
  * Read from getComputedStyle and the boxes of the parts; each colour against the variable the page resolves it from,
  * every length within half a pixel; in Dark Modern and Light Modern, the row of the note also in Default High Contrast.
  * The theme and the tab are put back.
  */
 const fs = require('fs');
 const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
 const { OUTSIDE, NOTE_LINES, SKILL, DONE } = require('../helper/stand-in-turns/claude-own-cards');
 
 const TAG = '[turn:claude-own-cards]';
@@ -45,7 +47,7 @@ function readCards() {
   const resolve = (prop, v) => { probe.style[prop] = v; const out = getComputedStyle(probe)[prop]; probe.style[prop] = ''; return out; };
   const vars = { quiet: resolve('color', 'var(--cc-quiet)'), read: resolve('color', 'var(--cc-ink-read)'), fg: resolve('color', 'var(--at-fg)'),
     mono: resolve('fontFamily', 'var(--mono)'), mainFill: resolve('backgroundColor', 'var(--at-main-button-fill)'), mainText: resolve('color', 'var(--at-main-button-text)'),
-    fill: resolve('backgroundColor', 'var(--at-fill-control)'), hairline: resolve('borderTopColor', 'var(--at-hairline-strong)'), boxBorder: resolve('borderTopColor', 'var(--at-box-border)'),
+    fill: resolve('backgroundColor', 'var(--at-fill-control)'), raised: resolve('backgroundColor', 'var(--at-raised)'), hairline: resolve('borderTopColor', 'var(--at-hairline-strong)'), boxBorder: resolve('borderTopColor', 'var(--at-box-border)'),
     size: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13 };
   probe.remove();
   const rect = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, b: r.bottom, r: r.right }; };
@@ -96,7 +98,7 @@ function readCards() {
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
-  const { call, check, shot, until, folder } = t;
+  const { page, call, check, shot, until, folder } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   fs.mkdirSync(require('path').join(require('path').dirname(folder), OUTSIDE), { recursive: true });
@@ -191,7 +193,10 @@ async function run(t) {
     for (const key of ['dark', 'light']) {
       await inTheme(key);
       for (const kind of ['link', 'form']) {
-        x = await ask(kind, (y) => !!y.dialog);
+        await ask(kind, (y) => !!y.dialog);
+        /* The pointer off the card, which may stand where the last card's answer was. */
+        check(!!(await pointerAway(page, c.f, until)), `${key} ${kind}: the pointer is off the card`);
+        x = await when((y) => !!y.dialog);
         const d = x && x.dialog;
         const b = d ? d.buttons : [];
         const want = kind === 'link' ? ['Open in browser', 'I’m done, continue', 'Decline'] : ['Send', 'Decline'];
@@ -199,8 +204,9 @@ async function run(t) {
         check(b.length === want.length && b.every((e) => near(e.rect.y, b[0].rect.y) && near(e.rect.h, 28) && e.rect.w >= 7 * e.size - 0.5 && e.rect.w < d.row.w / 2)
           && b.slice(1).every((e, i) => near(e.rect.x - b[i].rect.r, 8)), `${key} ${kind}: side by side, 28px high, 7em wide at least, 8px apart`, b.map((e) => e.rect));
         check(b.length > 0 && near(b[0].rect.x, d.words ? d.words.x : b[0].rect.x) && b.every((e) => e.radius === '4px' && e.padding === '4px 12px'), `${key} ${kind}: from the words' left, corners of 4px, 4px by 12px in`, b.map((e) => [e.rect.x, e.radius, e.padding]));
-        check(b.length > 0 && b[0].bg === x.vars.mainFill && b[0].color === x.vars.mainText && b.slice(1).every((e) => e.bg === x.vars.fill && e.border === x.vars.hairline && e.color === x.vars.fg),
-          `${key} ${kind}: the first in the main button's colours, the others on the control fill in the strong hairline, in the text colour`, { buttons: b, vars: x.vars });
+        const ground = key === 'light' ? x.vars.raised : x.vars.fill;
+        check(b.length > 0 && b[0].bg === x.vars.mainFill && b[0].color === x.vars.mainText && b.slice(1).every((e) => e.bg === ground && e.border === x.vars.hairline && e.color === x.vars.fg),
+          `${key} ${kind}: the first in the main button's colours, the others ${key === 'light' ? "on the card's raised ground" : 'on the control fill'} in the strong hairline, in the text colour`, { buttons: b, vars: x.vars });
         if (key === 'dark' && kind === 'link') {
           await shot('claude-own-cards-04-mcp-link-dark', { features: ['claude-own-cards'], part: common.EDITOR,
             expect: 'A Claude Code chat tab in Dark Modern with the card "MCP server “ledger” asks you to open a link", the address with example.com in bold and "Sign in to the ledger to continue.", then on one line, at the words\' left, three small buttons: a blue "Open in browser", "I’m done, continue" and "Decline". Not wanted: the buttons stacked as rows across the card.' });
