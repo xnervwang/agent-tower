@@ -356,3 +356,27 @@ body:not([data-agent="Codex"]) #tools .mode-pick:has(select:focus-visible) {
 body:not([data-agent="Codex"]) #tools .mode-pick select:focus-visible {
   outline: none;
 }
+/* The mode's button spaced as the panel's: 5px before its icon, 4px between the icon and its words and 6px after them.
+   In Plan its words take the room Auto's would, a hidden "Auto" laid in the same place, so that the button keeps its
+   width as Shift+Tab goes between the two, as the panel's does. */
+body:not([data-agent="Codex"]) #tools .send-group > .mode-pick {
+  padding: 0 6px 0 5px;
+}
+body[data-agent="Claude Code"][data-cl-mode="plan"] #tools .send-group > .mode-pick:not(:has(> #mode[hidden])) {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  column-gap: 4px;
+}
+body[data-agent="Claude Code"][data-cl-mode="plan"] #tools .send-group > .mode-pick > #mode {
+  grid-area: 1 / 2;
+  justify-self: start;
+}
+body[data-agent="Claude Code"][data-cl-mode="plan"] #tools .send-group > .mode-pick::after {
+  content: "Auto";
+  grid-area: 1 / 2;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: nowrap;
+}

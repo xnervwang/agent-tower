@@ -52,9 +52,8 @@
 .cl-cache.cold {
   color: var(--vscode-errorForeground);
 }
-/* On a Claude Code or OpenCode page the clock is a round face with one hand, 8.7px across in its 20px box, as the
-   Claude Code panel's new look draws it in every state; after a compaction it keeps the buttons' colour rather than the
-   error colour, as the panel's clock does then. */
+/* On a Claude Code or OpenCode page the warm clock is a round face with one hand, 8.7px across in its 20px box; after a
+   compaction the cold clock keeps the buttons' colour rather than the error colour, as the panel's clock does then. */
 body:not([data-agent="Codex"]) .cl-cache.cold.compacted {
   color: inherit;
 }
@@ -75,6 +74,12 @@ body:not([data-agent="Codex"]) .cl-cache > .codicon-watch::before {
   background: currentColor;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='.58' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='4.06'/%3E%3Cpath d='M10 7.1V10l2.1.6'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='.58' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='4.06'/%3E%3Cpath d='M10 7.1V10l2.1.6'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
+}
+/* Gone cold, the clock is the panel's new look's own line clock at its full 16px, a ring 12.75px across in a 1.25px
+   line with its hand, unscaled, rather than the small face. */
+body:not([data-agent="Codex"]) .cl-cache.cold > .codicon-watch::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.375'/%3E%3Cpath d='M8 4.625V8l2 1.25'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.375'/%3E%3Cpath d='M8 4.625V8l2 1.25'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
 }
 .cl-cache:has(> .cl-cache-left:not([hidden])) {
   gap: 2px;

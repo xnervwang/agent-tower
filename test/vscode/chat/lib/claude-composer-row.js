@@ -18,8 +18,9 @@ const { kit } = require('./t1-menu');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
 
-/* In the page: the send button's fill and ink with the mode `mode` named on the body, the mixes the panel's new look
-   gives it worked out from the theme's variables beside it, and the fill without the mode, as Manual has it. */
+/* In the page: the send button's fill and ink, and the fill of the mask its arrow is drawn with, with the mode `mode`
+   named on the body, the mixes the panel's new look gives them worked out from the theme's variables beside it, and
+   the fill without the mode, as Manual has it. */
 function sendIn(mode) {
   const send = document.getElementById('send');
   if (!send || send.hidden || !send.classList.contains('empty')) return { shown: false };
@@ -29,15 +30,16 @@ function sendIn(mode) {
   send.parentElement.append(probe);
   const light = document.body.classList.contains('vscode-light');
   const mix = mode === 'plan'
-    ? ['color-mix(in srgb, var(--cc-theme-accent) 18%, transparent)', 'color-mix(in srgb, var(--cc-theme-accent) 70%, var(--at-raised))']
-    : [`color-mix(in srgb, var(--vscode-foreground) ${light ? 7 : 10}%, transparent)`, 'color-mix(in srgb, var(--vscode-foreground) 40%, var(--at-raised))'];
+    ? ['color-mix(in srgb, var(--cc-theme-accent) 18%, transparent)', 'color-mix(in srgb, var(--cc-theme-accent) 70%, var(--box-raised, var(--at-raised)))']
+    : [`color-mix(in srgb, var(--vscode-foreground) ${light ? 7 : 10}%, transparent)`, 'color-mix(in srgb, var(--vscode-foreground) 40%, var(--box-raised, var(--at-raised)))'];
   probe.style.backgroundColor = mix[0];
   probe.style.color = mix[1];
   delete document.body.dataset.clMode;
   const manual = getComputedStyle(send).backgroundColor;
   document.body.dataset.clMode = mode;
   const c = getComputedStyle(send), p = getComputedStyle(probe);
-  const out = { shown: true, fill: c.backgroundColor, ink: c.color, wantFill: p.backgroundColor, wantInk: p.color, manual };
+  const mark = send.querySelector('.codicon');
+  const out = { shown: true, fill: c.backgroundColor, ink: c.color, arrow: mark ? getComputedStyle(mark).backgroundColor : null, wantFill: p.backgroundColor, wantInk: p.color, manual };
   probe.remove();
   if (was === undefined) delete document.body.dataset.clMode; else document.body.dataset.clMode = was;
   return out;
@@ -89,8 +91,8 @@ async function run(t) {
       if (!check(!!shown, `(${name}) the page is drawn in ${idOf}`, await f.evaluate(() => document.body.className))) continue;
       for (const mode of ['plan', 'acceptEdits']) {
         const s = await f.evaluate(sendIn, mode);
-        check(s.shown && s.fill === s.wantFill && s.ink === s.wantInk && s.fill !== s.manual,
-          `(${name}) with nothing to send in ${mode === 'plan' ? 'Plan' : 'Accept edits'} the send button takes the mode's tint and arrow, as the panel's, not Manual's orange`, s);
+        check(s.shown && s.fill === s.wantFill && s.ink === s.wantInk && s.arrow === s.wantInk && s.fill !== s.manual,
+          `(${name}) with nothing to send in ${mode === 'plan' ? 'Plan' : 'Accept edits'} the send button takes the mode's tint and its drawn arrow the mode's colour, as the panel's, not Manual's orange`, s);
       }
       const ring = await f.evaluate(modeRing);
       if (ring) check(ring.focused && ring.pick[0] === 'solid' && ring.pick[1] === '1px' && ring.select === 'none',

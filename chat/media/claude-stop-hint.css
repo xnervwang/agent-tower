@@ -45,6 +45,18 @@ body[data-agent="Claude Code"] #status.working .stop-hint kbd {
   line-height: 1.35;
   vertical-align: baseline;
 }
+/* The same words for a screen reader alone, shown or not whether or not the box has the keyboard (paintStopHint). */
+body[data-agent="Claude Code"] #status .stop-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+body[data-agent="Claude Code"] #status .stop-said[hidden] {
+  display: none;
+}
 @keyframes stop-hint-appear {
   from { opacity: 0; }
 }
