@@ -6,10 +6,11 @@
 /*
  * The room between a call's name and the file's name on a Read's, an Edit's, a Write's or a NotebookEdit's row that
  * draws no folder (a file at the top of the conversation's folder), on a Claude Code or OpenCode page
- * (media/tool-file-row.css): as on a row that shows its folder, and as the Claude Code panel's new look leaves it after
- * "Read " and its 3px margin, a space in the name's own font and then 3px, with no other gap between the two names.
- * The row is known by its tool, which chat.js sets with the row's class, and not by the file's link, which comes later.
- * A Codex page keeps its own rows.
+ * (media/tool-file-row.css): such a row's head is the run of text any row has there, as the Claude Code panel's new
+ * look writes a row's head, the tool's name and the file's name in it, the file's name whole and wrapping between its
+ * words; between the two, as on a row that shows its folder and as the panel leaves it after "Read " and its 3px
+ * margin, a space in the name's own font and then 3px, with no other gap. The row is known by its tool, which chat.js
+ * sets with the row's class, and not by the file's link, which comes later. A Codex page keeps its own rows.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -40,9 +41,12 @@ const declared = (body, prop) => {
 
 const PAGE_BODY = 'body:not([data-agent="Codex"])';
 const TOOLS = ['Read', 'Edit', 'Write', 'NotebookEdit'];
-const ROW = `${PAGE_BODY} .tool:is(${TOOLS.map((t) => `[data-tool="${t}" i]`).join(', ')}) > .tool-head:not(:has(> .tool-dir:not([hidden])))`;
+/* The rows whose run other sheets lay out (claude-call-heads.css, claude-call-marks.css, claude-running-rows.css,
+   claude-plan-states.css). */
+const OWN = '.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, [data-tool="ExitPlanMode"]';
+const ROW = `${PAGE_BODY} .tool:not(${OWN}) > .tool-head:not(:has(> .tool-dir:not([hidden])))`;
 const LEAD = `${ROW} > .tool-lead`;
-const NAME = `${LEAD} > .tool-name`;
+const NAME = `${ROW}:has(> .tool-lead > .tool-summary:not(:empty)) > .tool-lead > .tool-name`;
 const FOLDER_NAME = `${PAGE_BODY} .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-name`;
 const ruleFor = (selector) => {
   const found = rules(SHEET).filter((r) => r.selectors.includes(selector));
@@ -50,16 +54,16 @@ const ruleFor = (selector) => {
   return found[0];
 };
 
-test('on such a row the name and the file\'s name are one box of their own, with no gap between them', () => {
+test('on such a row the name and the file\'s name are one run of text, the file\'s name whole', () => {
   const r = ruleFor(LEAD);
-  assert.equal(declared(r.body, 'display'), 'flex', 'a box, so that the row\'s own 6px gap is not between the two names');
-  assert.equal(declared(r.body, 'gap'), '0');
-  assert.equal(declared(r.body, 'align-items'), 'baseline', 'the two names on one baseline, as on the row');
-  assert.equal(declared(r.body, 'flex'), '0 1 auto', 'it shrinks as the file\'s name did, and grows no more');
-  assert.equal(declared(r.body, 'min-width'), '0', 'so that the file\'s name is still cut at its end in a narrow row');
-  for (const p of ['flex-wrap', 'white-space', 'overflow', 'max-width', 'margin', 'padding']) {
-    assert.equal(declared(r.body, p), null, `the box keeps the row's ${p}`);
-  }
+  assert.equal(declared(r.body, 'display'), 'flow-root', 'a box of inline text, so that the row\'s own 6px gap is not between the two names');
+  assert.equal(declared(r.body, 'flex'), '0 1 auto', 'as wide as its words, narrower where the row leaves less');
+  assert.equal(declared(r.body, 'min-width'), '0');
+  const parts = ruleFor(`${LEAD} > :is(.tool-name, .tool-summary)`);
+  assert.equal(declared(parts.body, 'display'), 'inline');
+  assert.equal(declared(parts.body, 'white-space'), 'normal', 'wrapping between its words');
+  assert.equal(declared(parts.body, 'overflow'), 'visible', 'not cut');
+  assert.equal(declared(parts.body, 'text-overflow'), 'clip');
 });
 
 test('the name has the 3px of a row that shows its folder, and before them a space in the name\'s own font', () => {
@@ -72,13 +76,13 @@ test('the name has the 3px of a row that shows its folder, and before them a spa
   }
 });
 
-test('the space is kept where it ends the name\'s own line, where a space that may collapse is dropped', () => {
-  assert.equal(declared(ruleFor(`${NAME}::after`).body, 'white-space'), 'pre');
+test('the space is one the run may wrap at, as between any two words of it', () => {
+  assert.equal(declared(ruleFor(`${NAME}::after`).body, 'white-space'), null);
 });
 
-test('the rows are the four tools\' of Claude Code and OpenCode, by their name in either case, and only while no folder is drawn', () => {
+test('the four tools\' rows are among them, by no name of their own, and only while no folder is drawn', () => {
   for (const sel of [LEAD, NAME, `${NAME}::after`]) {
-    for (const t of TOOLS) assert.ok(sel.includes(`[data-tool="${t}" i]`), `${t} in ${sel}`);
+    for (const t of TOOLS) assert.ok(!sel.includes(`[data-tool="${t}" i]`), `${t} is not left out of ${sel}`);
     assert.ok(sel.includes('.tool-head:not(:has(> .tool-dir:not([hidden])))'), 'only a row that draws no folder');
     assert.ok(sel.startsWith(PAGE_BODY), 'not on a Codex page');
   }
@@ -86,7 +90,7 @@ test('the rows are the four tools\' of Claude Code and OpenCode, by their name i
 
 test('no rule of these waits for the file\'s link, which comes once the file is found to exist', () => {
   const ours = rules(SHEET).filter((r) => r.selectors.some((s) => s.startsWith(ROW)));
-  assert.equal(ours.length, 3);
+  assert.equal(ours.length, 5);
   for (const r of ours) for (const s of r.selectors) assert.ok(!/file-link/.test(s), s);
 });
 

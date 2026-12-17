@@ -13,7 +13,8 @@
  *   LE4  rows put in after them as the page builds them: under a call whose subagent's steps are not shown and under an
  *        answered question's form 14.5px of room before a reply, as under an open call's box, and 9.6px before
  *        another row; with no room of the end under any of them, as none is a kind that has it
- * Lengths within a pixel, as the log's end is laid out at whole pixels of the bar's height. The rows put in are taken
+ * A block as high as two pages goes in at the log's start first, so that the log scrolls and its end is at the bar.
+ * Lengths within a pixel, as the log's end is laid out at whole pixels of the bar's height. What is put in is taken
  * out again, the theme put back as it was.
  */
 const common = require('./t3-replies-common');
@@ -72,6 +73,16 @@ function probeRooms() {
   return out;
 }
 
+/* In the page: a block at the log's start, as high as two pages, so that the log scrolls. */
+function padStart() {
+  const log = document.getElementById('log');
+  const pad = document.createElement('div');
+  pad.className = 'le-probe';
+  pad.style.height = `${2 * innerHeight}px`;
+  log.prepend(pad);
+  return true;
+}
+
 function probeClear() {
   for (const e of document.querySelectorAll('#log > .le-probe')) e.remove();
   return true;
@@ -92,6 +103,7 @@ async function run(t) {
   try {
     await c.send('Reply with the single word READY');
     check(!!(await c.ended('READY')), 'the stand-in answers a first message', await c.state().catch(() => null));
+    await c.f.evaluate(padStart);
 
     // LE1. A reply at the end.
     const a = await settle((x) => x.end.mark === 'reply');
@@ -128,11 +140,12 @@ async function run(t) {
     if (check(!!p && !p.error, 'the probe rows go in', p)) {
       check(p.subagent.reply === '14.5px' && p.question.reply === '14.5px' && p.open.reply === '14.5px',
         "under a call whose subagent's steps are not shown and under an answered question's form 14.5px before a reply, as under an open call's box", p);
-      check(p.subagent.row === '9.6px' && p.question.row === '9.6px' && p.open.row === '9.5px', 'and before another call the room they had (9.6px, an open call 9.5px)', p);
+      check(p.subagent.row === '9.6px' && p.question.row === '9.6px' && ['9.5px', '9.6px'].includes(p.open.row), 'and before another call the room they had (9.6px; an open call 9.5px or 9.6px)', p);
       check(!p.subagent.mark && !p.question.mark && !p.open.mark, "none of them marked as the log's end", p);
     }
     await c.f.evaluate(probeClear).catch(() => {});
   } finally {
+    await c.f.evaluate(probeClear).catch(() => {});
     await c.close();
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
   }

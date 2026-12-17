@@ -5498,6 +5498,9 @@ async function main() {
     /* The room under the row a Claude Code page's log ends with, and under boxed rows before a reply, on the stand-in
        claude program (lib/log-end-room.js). */
     if (!real && step('log-end-room')) await require('./lib/log-end-room').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
+    /* The head of a call's row on a Claude Code page as one run of text that wraps from the row's left, its state at the
+       end of the first line, on the stand-in claude program (lib/call-head-run.js). */
+    if (!real && step('call-head-run')) await require('./lib/call-head-run').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Codex's suggestion of settings in the message box's place, the information and sound buttons and the context ring
        under it, its words as Codex's page words them, and its line in the log while it waits and once answered
        (lib/cx-cx101settings.js). */

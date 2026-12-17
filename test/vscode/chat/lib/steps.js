@@ -498,6 +498,7 @@ const NEEDS = {
   'claude-plan-row-wrap': [],
   'claude-log-gaps': [],
   'log-end-room': [],
+  'call-head-run': [],
   'cx-cx101settings': [],
   'cx-cx101shared7': [],
   'claude-time-line-prefix': [],
