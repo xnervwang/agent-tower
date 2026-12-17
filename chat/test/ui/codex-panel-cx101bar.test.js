@@ -150,7 +150,7 @@ test('codex-chrome.css: in the narrow box IDE context goes on the model\'s line,
   const rowOf = (bar) => bar - 3 - 2 * side - border - pad;
   const gap = px(value(rule(CSS, '#tools'), 'gap'));
   const button = px(value(rule(CSS, '.tool-btn'), 'width'));
-  const mode = 2 * px(value(rule(atRules(CHROME, '@container tools (max-width: 440px)'), 'body.cx-chrome #tools .cx-mode'), 'padding'), 1) + px(value(rule(CHROME, '.cx-mode .codicon'), 'width'));
+  const mode = 2 * px(value(rule(atRules(CHROME, '@container tools (max-width: 440px)'), 'body.cx-chrome #tools .cx-mode'), 'padding'), 1) + px(value(rule(CHROME, '.cx-mode .cx-mode-mark'), 'width'));
   const send = px(value(rule(CSS, '.send-btn'), 'width')) + px(value(rule(CSS, '.send-btn'), 'margin-left'));
   const parts = [button, button, 0, button, button, button, mode + gap + send];
   const need = parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
