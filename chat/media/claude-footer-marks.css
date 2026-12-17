@@ -79,3 +79,19 @@ body:not([data-agent="Codex"]) #composer:focus-within:has(#tools :focus-visible)
 body.vscode-high-contrast:not([data-agent="Codex"]) #composer:focus-within:has(#tools :focus-visible) {
   outline-color: var(--box-at-rest, var(--at-hairline-strong));
 }
+
+/* On a Claude Code page the command menu opened from the / button takes the focus into its filter, which sits outside
+   the box; the box keeps the mode's colour on its edge then, as the panel's does with its menu's filter inside the box.
+   In a high contrast theme the panel does the opposite: while a menu of the box is open and the typing has not the
+   focus, the box's edge is its edge at rest with no ring. */
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) #menu:not([hidden]):focus-within ~ #composer {
+  border-color: var(--box-mode);
+}
+body.vscode-high-contrast[data-agent="Claude Code"] :is(#menu, #modelMenu):not([hidden]) ~ #composer:not(:has(#input:focus)) {
+  border-color: var(--at-hairline-strong);
+  outline: none;
+}
+/* The ring drawn under the auto mode line (claude-permission-mode.css) goes too. */
+body.vscode-high-contrast[data-agent="Claude Code"] :is(#menu, #modelMenu):not([hidden]) ~ #composer:not(:has(#input:focus))::after {
+  content: none;
+}
