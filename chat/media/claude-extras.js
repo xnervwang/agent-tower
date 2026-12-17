@@ -1119,6 +1119,25 @@
   function styleShown(name, list) {
     return name === 'default' && !(Array.isArray(list) ? list : []).some((o) => o !== name && String(o).toLowerCase() === 'default') ? 'Default' : bidiSafe(name);
   }
+  /* The rows of the Output styles menu the keys go through, as the panel's menu has them: each style of `styles`, then
+     Build a custom style; none while the styles are not read yet. A row is { kind: 'style', name } or { kind: 'build' }. */
+  function styleRows(styles) {
+    return Array.isArray(styles) ? [...styles.map((name) => ({ kind: 'style', name })), { kind: 'build' }] : [];
+  }
+  const sameStyleRow = (a, b) => (!a || !b ? a === b : a.kind === b.kind && (a.kind === 'build' || a.name === b.name));
+  /* The row the menu lights after key `key` with row `lit` lit among `rows`, as the panel's menu moves it: Down and Up
+     one row, round from the last to the first and back, Home and End to the first and the last; null for a key that
+     moves nothing, or with no rows. From no row lit, Down lights the first and Up the last. */
+  function styleStep(rows, lit, key) {
+    const list = Array.isArray(rows) ? rows : [];
+    if (!list.length) return null;
+    const at = list.findIndex((r) => sameStyleRow(r, lit));
+    if (key === 'ArrowDown') return list[at < list.length - 1 ? at + 1 : 0];
+    if (key === 'ArrowUp') return list[at > 0 ? at - 1 : list.length - 1];
+    if (key === 'Home') return list[0];
+    if (key === 'End') return list[list.length - 1];
+    return null;
+  }
 
   /* ---------- Plugins: Update, Configure options, and turning off one the team turns on ---------- */
 
@@ -1165,7 +1184,8 @@
   const TITLES = Object.freeze({ status: 'Status', sandbox: 'Sandbox', plugins: 'Plugins', rewind: 'Rewind to before\u2026',
     hooks: 'Hooks', permissions: 'Permission rules', memory: 'Memory', usage: 'Account and usage', feedback: 'Feedback',
     tags: 'Choose a tag for this session',
-    outputStyle: 'Output styles' });
+    /* /output-style opens the Output styles menu over the message box; its dialog is the menu's Build a custom style. */
+    outputStyle: 'Build a custom style' });
   /* The MCP servers dialog's, which is the Status dialog's page of its MCP servers. */
   const MCP_LOADING = 'Loading MCP servers…';
   const MCP_FAILED = 'Couldn’t load servers:';
@@ -2227,9 +2247,9 @@
       if (m && m.start && memoryBack(m)) return true;
       const h = dialog.hooks;
       if (h && h.view !== 'list' && !h.busy) { h.view = 'list'; h.row = null; h.error = ''; h.box = null; return true; }
-      /* The custom style's form goes back a step, from its first to the list of styles. */
+      /* Build a custom style goes back a step, as the panel's form does; on its first step Esc closes it. */
       const st = dialog.styles;
-      if (st && st.view === 'build' && st.state !== 'saving') { st.problem = false; st.state = 'idle'; if (st.step > 0) st.step -= 1; else st.view = 'list'; return true; }
+      if (st && st.step > 0 && st.state !== 'saving' && st.state !== 'savedWithoutReload') { st.problem = false; st.state = 'idle'; st.step -= 1; return true; }
       const po = dialog.plugins && dialog.plugins.options;
       if (po && !po.saving) { dialog.plugins.options = null; return true; }
       if (dialog.mcpForm && !dialog.mcpForm.busy) { dialog.mcpForm = null; return true; }
@@ -2255,6 +2275,7 @@
     }
     function openDialog(kind, page, m = {}) {
       if (!TITLES[kind]) return;
+      closeStyleMenu();
       closeDialog();
       const cover = el('div', 'cl-cover');
       const box = el('div', `cl-dialog-box${kind === 'hooks' ? ' cl-hooks-box' : kind === 'permissions' || kind === 'memory' ? ' cl-settings-box' : kind === 'plugins' ? ' cl-plugins-box' : ''}`);
@@ -4656,57 +4677,253 @@
       return out;
     }
 
-    /* ---------- /output-style ---------- */
+    /* ---------- /output-style: the menu over the message box ---------- */
 
-    const styleState = () => dialog.styles || (dialog.styles = { view: 'list', step: 0, draft: { name: '', description: '', instructions: '', keepCodingInstructions: true },
-      level: 'project', switchNow: true, problem: false, state: 'idle', message: '', picking: '' });
-    /* Picks style `name` for this folder, as the panel's menu does, and closes the dialog once the program has it. */
-    function pickStyle(name) {
-      const st = styleState();
-      st.picking = name;
-      st.message = '';
-      paintDialog();
-      change('outputStyleSet', { name }).then(() => { if (dialog && dialog.styles === st) closeDialog(); },
-        (err) => { if (!dialog || dialog.styles !== st) return; st.picking = ''; st.message = `Couldn’t switch the output style: ${String((err && err.message) || err).split('\n')[0]}`; paintDialog(); });
+    /*
+     * The Output styles menu, as Claude Code's panel opens it from /output-style and Customize's Output styles: over the
+     * message box where the / list stands, from the box's left end; the styles under the heading Output style, the one
+     * in use checked, then Build a custom style, which closes the menu and opens the dialog of that name. The focus
+     * stays in the message box, which names the lit row (aria-activedescendant): Down, Up, Home and End light a row,
+     * the pointer lights the row under it, Enter or a click picks the lit row, and Esc, a press outside the menu or the
+     * focus leaving the box closes it. `styleMenu`: { el, list, seq, styles (undefined until read), current, error,
+     * lit, moved, pointer, aria }.
+     */
+    let styleMenu = null;
+    const STYLE_LIST_ID = 'cl-style-list';
+    const styleRowId = (r, i) => (r.kind === 'build' ? `${STYLE_LIST_ID}-build` : `${STYLE_LIST_ID}-option-${i}`);
+    function styleLitId(m) {
+      if (m.error) return '';
+      if (m.styles === undefined) return `${STYLE_LIST_ID}-loading`;
+      const rows = styleRows(m.styles);
+      const at = rows.findIndex((r) => sameStyleRow(r, m.lit));
+      if (at >= 0) return styleRowId(rows[at], at);
+      return m.styles.length ? '' : `${STYLE_LIST_ID}-empty`;
     }
-    function drawStyles(d) {
-      const st = styleState();
-      if (st.view === 'build') return drawStyleForm(d, st);
-      const list = (Array.isArray(d.availableStyles) ? d.availableStyles : []).filter((x) => typeof x === 'string' && x);
-      const current = d.outputStyle || (list.includes('default') ? 'default' : '');
-      const out = [];
-      const box = el('div', 'cl-style-list');
-      box.setAttribute('role', 'listbox');
-      box.setAttribute('aria-label', 'Output style');
-      if (!list.length) box.append(el('div', 'cl-help', 'No output styles available'));
-      else box.append(el('div', 'cl-style-head', 'Output style'));
-      for (const name of list) {
-        const row = button(`cl-style-row${name === current ? ' current' : ''}`, null, () => { if (!st.picking) pickStyle(name); });
-        row.setAttribute('role', 'option');
-        row.setAttribute('aria-selected', name === current ? 'true' : 'false');
-        row.dataset.style = name;
-        row.disabled = !!st.picking;
-        row.append(el('span', 'cl-style-name', styleShown(name, list)));
-        if (name === current) row.append(icon('check'));
-        box.append(row);
+    /* What the message box says while the menu is open: the list it drives and the lit row. */
+    function markStyleInput(m) {
+      const input = deps.input;
+      if (!input || typeof input.setAttribute !== 'function') return;
+      input.setAttribute('aria-controls', STYLE_LIST_ID);
+      const id = styleLitId(m);
+      if (id) input.setAttribute('aria-activedescendant', id);
+      else if (typeof input.removeAttribute === 'function') input.removeAttribute('aria-activedescendant');
+    }
+    /* Lights the menu's row `m.lit` on the rows drawn, without drawing them again (the pointer is over one of them). */
+    function lightStyleRows(m) {
+      for (const row of m.el.querySelectorAll('.cl-style-row')) {
+        const on = row.id === styleLitId(m);
+        row.classList.toggle('active', on);
       }
-      out.push(box);
-      if (st.message) out.push(statusLine(st.message, 'cl-dialog-message warn'));
-      const build = button('cl-style-row cl-style-build', null, () => { st.view = 'build'; st.step = 0; st.problem = false; st.state = 'idle'; paintDialog(); });
-      build.append(el('span', 'cl-style-name', 'Build a custom style'), icon('chevron-right'));
-      out.push(build);
-      return out;
+      if (m.pointer) m.el.setAttribute('data-pointer-leads', ''); else if (typeof m.el.removeAttribute === 'function') m.el.removeAttribute('data-pointer-leads');
+      markStyleInput(m);
+      if (!m.pointer) {
+        const lit = m.el.querySelector('.cl-style-row.active');
+        if (lit && typeof lit.scrollIntoView === 'function') lit.scrollIntoView({ block: 'nearest' });
+      }
     }
-    /* The panel's four steps: the name, the description, the instructions, and where to save it. */
+    function paintStyleMenu() {
+      const m = styleMenu;
+      if (!m) return;
+      const list = m.list;
+      const parts = [];
+      const note = (cls, id, text) => {
+        const n = el('div', `cl-style-note${cls ? ` ${cls}` : ''}`, text);
+        n.id = id;
+        n.setAttribute('role', 'option');
+        n.setAttribute('aria-disabled', 'true');
+        n.setAttribute('aria-selected', 'false');
+        return n;
+      };
+      const has = Array.isArray(m.styles) && m.styles.length > 0;
+      if (m.error) parts.push(note('warn', `${STYLE_LIST_ID}-failed`, `${FAILED.outputStyle} ${m.error}`));
+      else if (m.styles === undefined) { const n = note('', `${STYLE_LIST_ID}-loading`, LOADING.outputStyle); n.dataset.waiting = ''; parts.push(n); }
+      else if (!has) parts.push(note('', `${STYLE_LIST_ID}-empty`, 'No output styles available'));
+      if (has && !m.error) {
+        const head = el('div', 'cl-style-head', 'Output style');
+        head.id = `${STYLE_LIST_ID}-label`;
+        head.setAttribute('role', 'presentation');
+        parts.push(head);
+      }
+      const rows = m.error ? [] : styleRows(m.styles);
+      const drawn = rows.map((r, i) => {
+        const build = r.kind === 'build';
+        const current = !build && r.name === m.current;
+        const row = el('div', `cl-style-row${build ? ' cl-style-build' : ''}${current ? ' current' : ''}`);
+        row.id = styleRowId(r, i);
+        row.setAttribute('role', 'option');
+        row.setAttribute('aria-selected', current ? 'true' : 'false');
+        if (!build) row.dataset.style = r.name;
+        row.append(el('span', 'cl-style-name', build ? 'Build a custom style' : styleShown(r.name, m.styles)));
+        const mark = el('span', build ? 'cl-style-chevron' : 'cl-style-check');
+        mark.setAttribute('aria-hidden', 'true');
+        if (build) mark.append(Signs.sign('chevron'));
+        else if (current) mark.append(Signs.sign('check'));
+        row.append(mark);
+        row.addEventListener('mousemove', () => {
+          if (!styleMenu || styleMenu !== m) return;
+          m.moved = true;
+          if (sameStyleRow(m.lit, r) && m.pointer) return;
+          m.lit = r;
+          m.pointer = true;
+          lightStyleRows(m);
+        });
+        row.addEventListener('click', () => { if (styleMenu === m) takeStyleRow(r); });
+        return row;
+      });
+      parts.push(...drawn.filter((_, i) => rows[i].kind !== 'build'));
+      list.replaceChildren(...parts);
+      if (has && !m.error) { list.setAttribute('aria-labelledby', `${STYLE_LIST_ID}-label`); if (typeof list.removeAttribute === 'function') list.removeAttribute('aria-label'); }
+      else { list.setAttribute('aria-label', 'Output style'); if (typeof list.removeAttribute === 'function') list.removeAttribute('aria-labelledby'); }
+      const buildRow = drawn.find((_, i) => rows[i].kind === 'build');
+      if (m.buildSection) { m.buildSection.remove(); m.buildSection = null; }
+      if (buildRow) {
+        list.setAttribute('aria-owns', `${STYLE_LIST_ID}-build`);
+        m.buildSection = el('div', 'cl-style-build-section');
+        m.buildSection.append(buildRow);
+        m.el.append(m.buildSection);
+      } else if (typeof list.removeAttribute === 'function') list.removeAttribute('aria-owns');
+      lightStyleRows(m);
+    }
+    /* The program's styles for the menu: they light the one in use until the keys or the pointer moved. */
+    function styleMenuData(m) {
+      const s = styleMenu;
+      const d = m.data && typeof m.data === 'object' ? m.data : null;
+      s.error = m.error ? String(m.error).replace(/^(Error: )+/, '') : d && d.error ? String(d.error) : '';
+      s.data = d;
+      s.styles = d ? (Array.isArray(d.availableStyles) ? d.availableStyles : []).filter((x) => typeof x === 'string' && x) : s.error ? [] : undefined;
+      s.current = d ? d.outputStyle || (s.styles.includes('default') ? 'default' : '') : '';
+      if (!s.moved) s.lit = s.styles && s.styles.includes(s.current) ? { kind: 'style', name: s.current } : null;
+      paintStyleMenu();
+    }
+    /* Picks style `name` for this folder, as the panel's menu does: the menu closes at once, and says so on the page
+       when the program could not take it. */
+    function pickStyle(name) {
+      closeStyleMenu();
+      change('outputStyleSet', { name }).catch((err) => {
+        if (typeof deps.notice === 'function') deps.notice(`Couldn’t switch the output style: ${String((err && err.message) || err).split('\n')[0]}`);
+      });
+    }
+    /* Build a custom style: the menu closes and the dialog opens on the form's first step, with the styles the menu read. */
+    function buildStyle() {
+      const data = styleMenu && styleMenu.data;
+      closeStyleMenu();
+      openDialog('outputStyle');
+      if (dialog && dialog.kind === 'outputStyle' && data && !dialog.data) { dialog.data = data; paintDialog(); }
+    }
+    function takeStyleRow(r) {
+      const m = styleMenu;
+      if (!m || !r) return;
+      if (r.kind === 'build') buildStyle();
+      else if (Array.isArray(m.styles) && m.styles.includes(r.name)) pickStyle(r.name);
+    }
+    /* The menu's keys, before the message box and the page have them, while the focus is in the box or the menu. */
+    const onStyleKey = (e) => {
+      const m = styleMenu;
+      if (!m || e.isComposing || e.keyCode === 229) return;
+      const t = e.target;
+      const input = deps.input;
+      const ours = t === input || t === document.body || (t && typeof m.el.contains === 'function' && m.el.contains(t));
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeStyleMenu(); return; }
+      if (!ours) return;
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (m.lit) takeStyleRow(m.lit);
+        return;
+      }
+      if (m.error || m.styles === undefined) return;
+      const bare = !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey;
+      /* Home and End light the first and the last row only while the box is empty: in typed words they move the caret. */
+      if ((e.key === 'Home' || e.key === 'End') && (!bare || (t === input && input && input.value))) return;
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      const next = styleStep(styleRows(m.styles), m.lit, e.key);
+      if (!next) return;
+      e.preventDefault();
+      e.stopPropagation();
+      m.lit = next;
+      m.moved = true;
+      m.pointer = false;
+      lightStyleRows(m);
+    };
+    const onStylePress = (e) => {
+      const m = styleMenu;
+      if (!m) return;
+      const t = e.target;
+      if (t && typeof m.el.contains === 'function' && m.el.contains(t)) return;
+      closeStyleMenu();
+    };
+    const onStyleFocusOut = (e) => {
+      const m = styleMenu;
+      if (!m) return;
+      const to = e.relatedTarget;
+      if (!to || to === deps.input || (typeof m.el.contains === 'function' && m.el.contains(to))) return;
+      closeStyleMenu();
+    };
+    /* The / or @ list opened over the menu by what was typed closes the menu, as the panel shows one list at a time. */
+    const onStyleTyped = () => {
+      setTimeout(() => {
+        const other = deps.dock && typeof document.getElementById === 'function' ? document.getElementById('menu') : null;
+        if (styleMenu && other && !other.hidden) closeStyleMenu();
+      }, 0);
+    };
+    function closeStyleMenu() {
+      const m = styleMenu;
+      if (!m) return;
+      styleMenu = null;
+      m.el.remove();
+      document.removeEventListener('keydown', onStyleKey, true);
+      document.removeEventListener('mousedown', onStylePress, true);
+      document.removeEventListener('focusout', onStyleFocusOut, true);
+      const input = deps.input;
+      if (input && typeof input.removeEventListener === 'function') input.removeEventListener('input', onStyleTyped);
+      if (input && typeof input.setAttribute === 'function') {
+        for (const [k, v] of Object.entries(m.aria)) {
+          if (v === null) { if (typeof input.removeAttribute === 'function') input.removeAttribute(k); } else input.setAttribute(k, v);
+        }
+      }
+    }
+    function openStyleMenu() {
+      closeDialog();
+      closeStyleMenu();
+      const menu = el('div', 'cl-style-menu');
+      const list = el('div', 'cl-style-list');
+      list.id = STYLE_LIST_ID;
+      list.setAttribute('role', 'listbox');
+      menu.append(list);
+      /* A press on the menu leaves the focus in the message box, as the panel's rows take no focus. */
+      menu.addEventListener('mousedown', (e) => e.preventDefault());
+      const input = deps.input;
+      const was = (k) => (input && typeof input.getAttribute === 'function' ? input.getAttribute(k) : null);
+      const host = deps.dock || document.body;
+      if (deps.form && deps.form.parentNode === host) host.insertBefore(menu, deps.form); else host.append(menu);
+      styleMenu = { el: menu, list, buildSection: null, seq: ++seq, styles: undefined, current: '', error: '', data: null, lit: null, moved: false, pointer: false,
+        aria: { 'aria-controls': was('aria-controls'), 'aria-activedescendant': was('aria-activedescendant') } };
+      document.addEventListener('keydown', onStyleKey, true);
+      document.addEventListener('mousedown', onStylePress, true);
+      document.addEventListener('focusout', onStyleFocusOut, true);
+      if (input && typeof input.addEventListener === 'function') input.addEventListener('input', onStyleTyped);
+      paintStyleMenu();
+      if (input && typeof input.focus === 'function' && document.activeElement !== input) input.focus();
+      post({ type: 'claudeDialog', kind: 'outputStyle', seq: styleMenu.seq });
+    }
+
+    /* ---------- /output-style: Build a custom style ---------- */
+
+    const styleState = () => dialog.styles || (dialog.styles = { step: 0, draft: { name: '', description: '', instructions: '', keepCodingInstructions: true },
+      level: 'project', switchNow: true, problem: false, state: 'idle', message: '' });
+    function drawStyles(d) {
+      return drawStyleForm(d, styleState());
+    }
+    /* The panel's four steps: the name, the description, the instructions, and where to save it, under the dialog's
+       title Build a custom style. */
     function drawStyleForm(d, st) {
       const W = STYLE_WORDS;
       const existing = (Array.isArray(d.availableStyles) ? d.availableStyles : []).filter((x) => typeof x === 'string');
       const stepName = W.steps[st.step];
       const saving = st.state === 'saving';
       const done = st.state === 'savedWithoutReload';
-      const back = () => { st.problem = false; st.state = 'idle'; if (st.step > 0) st.step -= 1; else st.view = 'list'; paintDialog(); };
-      const out = [stepHead('Build a custom style', back, saving)];
-      out.push(el('div', 'cl-style-step', `Step ${st.step + 1} of ${W.steps.length}`));
+      const back = () => { st.problem = false; st.state = 'idle'; if (st.step > 0) st.step -= 1; paintDialog(); };
+      const out = [el('div', 'cl-style-step', `Step ${st.step + 1} of ${W.steps.length}`)];
       const nameProblem = newStyleProblem(st.draft.name, existing);
       const descProblem = st.draft.description.includes('---');
       const instrEmpty = !st.draft.instructions.trim();
@@ -4792,7 +5009,7 @@
         if (done) out.push(statusLine(W.save.savedWithoutReload, 'cl-help'));
       }
       /* Each step starts in its box, as the panel's form does. */
-      const at = `${st.view}:${st.step}`;
+      const at = `step:${st.step}`;
       if (st.focused !== at) {
         st.focused = at;
         setTimeout(() => { const i = dialog && dialog.styles === st && dialog.content.querySelector('.cl-style-input'); if (i && typeof i.focus === 'function') i.focus(); }, 0);
@@ -4872,6 +5089,7 @@
       }
     }
     function onDialogData(m) {
+      if (styleMenu && m.kind === 'outputStyle' && Number(m.seq) === styleMenu.seq) { styleMenuData(m); return; }
       if (!dialog || m.kind !== dialog.kind || Number(m.seq) !== dialog.seq) return;
       if (m.state === 'more') {
         dialog.loadingMore = false;
@@ -4915,7 +5133,7 @@
           const kind = String(m.kind || '');
           const page = typeof m.page === 'string' ? m.page : '';
           const opener = OPENERS[kind];
-          if (opener) { if (typeof deps[opener] === 'function') deps[opener](page); } else openDialog(kind, page, m);
+          if (opener) { if (typeof deps[opener] === 'function') deps[opener](page); } else if (kind === 'outputStyle') openStyleMenu(); else openDialog(kind, page, m);
         }
         else if (m.type === 'claudeSignIn' || m.type === 'claudeSignInState') { if (signInPage) signInPage.onMessage(m); }
         else if (m.type === 'claudeDialog') onDialogData(m);
@@ -4968,7 +5186,7 @@
     loadFailedBox, boxCaution, boxButtons, versionText, marketSource, BUILTIN_GROUPS, removeMarketBox, permissionView, RULE_DESTINATIONS, memoryView, memoryAgo,
     heldView, alwaysLine, heldLeaves, mcpFields, mcpContent, linkParts, mcpActions, mcpAddOf, commandWords, MCP_TRANSPORTS, MCP_SCOPES, MCP_DOCS,
     mcpGroups, mcpFacts, mcpErrorLine, mcpServerActions, mcpSignsIn, mcpUnused, mcpState, mcpShownName, mcpScopeLabel, MCP_MARKS, MCP_POLL_MS, MCP_PENDING_READS,
-    tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
+    tagKeyName, tagWire, tagsView, TAG_WORDS, TAGS_MAX, newStyleProblem, styleShown, styleRows, styleStep, STYLE_WORDS, updateNote, teamDisableAsk, optionFields,
     memoryShown, hooksView, hookFormOf, hookOf, hookIf, hookFieldValue, hookFieldText, HOOK_FIELDS, HOOK_TYPES, HOOK_SAVE_TO, errorLine, noteLine, installsText, sourceShown, bidiSafe, PENDING_MS, PENDING_READS, INSTALL_SCOPES, INSTALL_CAUTION, HIDDEN_PLUGINS, TITLES,
     durationText, costText, countText, tokensLine, usageModelName, planName, resetText, usageView, USAGE_NONE, USAGE_NOT_YET, MANAGE_USAGE, create };
 }));

@@ -1430,6 +1430,126 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-rewind-box > .cl-di
   gap: 8px;
   margin-top: 12px;
 }
+/* The Output styles menu (claude-extras.js openStyleMenu) as Claude Code's panel's new look draws it: where the / list
+   stands over the message box (chat.css #menu), from the box's left end, as wide and as high as that list, with the
+   edge, corners and shadow of the panel's menus (claude-menu-look.css). The heading Output style in the menu's quiet
+   ink at 12px; the rows 1em + 5px a line with max(.5em - 2.5px, 9.5px - .5em) above and below (26px at the usual
+   font size) and 7px at the sides, 5px in from the menu's sides with corners of 4px; the check and the chevron in an
+   icon's box 8px after the name; a line 12px in from each side over Build a custom style. The lit row on the menu's
+   light fill, inside a 1px ring of the focus colour unless the pointer lit it; the style in use in the strong ink. */
+.cl-style-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--over-box, 100%);
+  z-index: 20;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-width: clamp(44em, calc((44em + 76px - 100%) * 999), 100%);
+  max-height: min(max(24em, 50vh), 32em, max(3em, 100vh - 180px));
+  margin-bottom: 7px;
+  overflow: hidden;
+  border: 1px solid var(--at-float-border);
+  border-radius: 8px;
+  background: var(--at-raised);
+  box-shadow: var(--cc-menu-shadow, var(--at-float-shadow));
+  color: var(--cc-menu-ink, var(--vscode-foreground));
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: calc(1em + 5px);
+}
+.cl-style-menu > .cl-style-list {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  padding: 4px 0 5px;
+  scroll-padding-block: 16px;
+}
+.cl-style-menu .cl-style-head {
+  margin: 0;
+  padding: 4px 12px 3px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+  font-weight: 500;
+  color: var(--cc-menu-quiet, var(--muted));
+}
+body.vscode-high-contrast .cl-style-menu .cl-style-head {
+  color: var(--cc-quiet, var(--muted));
+  font-weight: 600;
+}
+.cl-style-menu .cl-style-note {
+  display: flex;
+  gap: 8px;
+  padding: max(.5em - 2.5px, 9.5px - .5em) 12px;
+  color: var(--cc-menu-quiet, var(--muted));
+}
+.cl-style-menu .cl-style-note.warn {
+  color: var(--vscode-errorForeground);
+}
+.cl-style-menu .cl-style-row {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: auto;
+  margin: 0 5px;
+  padding: max(.5em - 2.5px, 9.5px - .5em) 7px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--cc-menu-ink, var(--vscode-foreground));
+  line-height: calc(1em + 5px);
+  cursor: pointer;
+}
+.cl-style-menu .cl-style-row:hover {
+  background: transparent;
+}
+.cl-style-menu .cl-style-row.active {
+  background: var(--at-fill);
+}
+body:not(.vscode-high-contrast) .cl-style-menu:not([data-pointer-leads]) .cl-style-row.active:not(:hover) {
+  outline: 1px solid var(--at-accent);
+  outline-offset: -1px;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-style-menu .cl-style-list .cl-style-row.active:not(:hover) {
+  outline: 2px solid var(--at-accent);
+  outline-offset: -2px;
+}
+.cl-style-menu .cl-style-name {
+  flex: 1;
+  min-width: 0;
+  line-height: inherit;
+  overflow-wrap: anywhere;
+}
+.cl-style-menu .cl-style-row.current :is(.cl-style-name, .cl-style-check) {
+  color: var(--at-ink-strong);
+}
+.cl-style-menu :is(.cl-style-check, .cl-style-chevron) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--cc-icon, 16px);
+  height: 1lh;
+  margin-left: 8px;
+}
+.cl-style-menu .cl-style-chevron {
+  color: var(--cc-menu-quiet, var(--muted));
+}
+.cl-style-menu .cl-style-build-section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  padding-bottom: 5px;
+}
+.cl-style-menu .cl-style-build-section::before {
+  content: "";
+  flex: none;
+  height: 1px;
+  margin: 0 12px 4px;
+  background: var(--at-hairline);
+}
 .cl-required {
   margin-left: 2px;
   color: var(--vscode-errorForeground);
