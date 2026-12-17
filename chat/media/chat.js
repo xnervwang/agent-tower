@@ -2826,9 +2826,10 @@
   /* On a Claude Code page the request that waits first is over the message box, folded to its title over it, or in its
      place, as on the Claude Code panel (claude-card-states.js). */
   const CS = AGENT === 'Claude Code' && window.ClaudeCardStates ? window.ClaudeCardStates.create({ doc: document, box: input, bar: bottom,
-    first: () => { const e = openPermission(); return e && !e.approvalCard ? e : null; }, holds: () => input.value !== '' || attached(), listOpen: () => !!(menu && menu.items && menu.items.length),
+    /* A question waits in the same line as the requests, as the panel's: the one over the box when no request waits. */
+    first: () => { const e = openPermission(); return e ? (e.approvalCard ? null : e) : dockedAsk(); }, holds: () => input.value !== '' || attached(), listOpen: () => !!(menu && menu.items && menu.items.length),
     isFolded: (id) => foldedAsks.includes(id), setFolded: (id, on) => setFolded(id, on), say: (w) => sayToReader(w),
-    waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
+    waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.kind === 'question' ? 'question' : e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
     repaint: (e) => { if (e.item) fill(e, e.item); } }) : null;
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
@@ -3962,7 +3963,7 @@
       t.addEventListener('click', (e) => {
         e.stopPropagation();
         /* On a card folded to its head a header opens it first, as the panel's does. */
-        if (entry.askFolded && entry.foldAsk) entry.foldAsk(false);
+        if (entry.askFolded && entry.foldAsk) { if (entry.toggleAsk) entry.toggleAsk(false, e.detail > 0); else entry.foldAsk(false); }
         const from = entry.qPage;
         show(n);
         /* On a Claude Code page a header that goes to another question takes the focus on to that question's answer,
@@ -4151,7 +4152,7 @@
     t.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!entry.askFolded || !entry.foldAsk) return;
-      entry.foldAsk(false);
+      if (entry.toggleAsk) entry.toggleAsk(false, e.detail > 0); else entry.foldAsk(false);
       if (entry.askFoldButton) entry.askFoldButton.focus();
     });
     entry.askOneTab = t;
@@ -4215,6 +4216,7 @@
     const fold = el('button', 'q-card-fold');
     fold.type = 'button';
     fold.append(icon('chevron-down'));
+    const states = typeof CS !== 'undefined' ? CS : null;
     /* Folds the card to its head (`on`) or opens it again; its fold button does it, and so does a header clicked while
        it is folded (pageQuestions, oneQuestionTab). The one question's header is in the tab order only while folded.
        On a Claude Code page the fold button is named Collapse, and Expand once folded, as the panel's new look names it
@@ -4230,6 +4232,16 @@
       fold.setAttribute('aria-expanded', on ? 'false' : 'true');
       if (entry.askOneTab) entry.askOneTab.tabIndex = on ? 0 : -1;
       if (entry.paintOneHead) entry.paintOneHead();
+    };
+    /* The fold pressed (`on`), `withPointer` by a click: on a Claude Code page the question waiting first folds over the
+       box and opens in its place, as a request's card does (CS), the button keeping the focus it had. */
+    entry.toggleAsk = (on, withPointer) => {
+      if (!states || !entry.item) { entry.foldAsk(on); return; }
+      const kept = document.activeElement === fold;
+      setFolded(entry.item.requestId, on);
+      states.folded(entry, on, withPointer);
+      fill(entry, entry.item);
+      if (kept && document.activeElement !== fold && document.activeElement !== input) fold.focus({ preventScroll: true });
     };
     entry.askFoldButton = fold;
     /* One question's header on the new look's card while it is open and its question fits without scrolling: cut to
@@ -4261,6 +4273,9 @@
       const held = !!doc && entry.el.contains(doc.activeElement);
       const byPointer = pressed && !!e.pointerType;
       pressed = false;
+      /* On a Claude Code page the question waiting first folds over the box and opens in its place (CS), which says the
+         box is back and hands it the focus on a pointer's press as it folds. */
+      if (states) { entry.toggleAsk(folding, byPointer); return; }
       entry.foldAsk(folding);
       /* Folded from the card, the panel's new look says the message box is back, and a pointer's press hands the focus
          on to it; a key's leaves it on the fold button. */
@@ -6639,11 +6654,23 @@
     if (entry.el.parentElement !== entry.row) entry.row.appendChild(entry.el);
     if (!entry.row.parentElement) (resetting ? staged : log).appendChild(entry.row);
   }
+  /* Whether, on a Claude Code page, the turn's last row is a call you stopped (an Edit, Write or Bash among them), one
+     whose row already ends in Stopped or Interrupted: the Claude Code panel's new look then draws no Interrupted row
+     under it. A request the call waited on stands for its call. */
+  function stoppedCallEnds(turn) {
+    if (AGENT !== 'Claude Code') return false;
+    let last = turnLast.get(turn);
+    if (last && last.item && last.item.kind === 'permission' && last.item.toolItem) last = nodes.get(last.item.toolItem);
+    if (!last || !last.item || last.item.kind !== 'tool') return false;
+    const o = P.outcomeOf(AGENT, last.item);
+    return !!o && (o.label === 'Stopped' || o.label === 'Interrupted');
+  }
   /* A turn you stopped, or that ended as you declined a request (its figures' reason 'aborted'), ends with an
      Interrupted row after its last row, as the Claude Code panel's new look ends it: a hollow dot and the word; before
-     the turn's figures when they have a row of their own. */
+     the turn's figures when they have a row of their own. A turn whose last row is a call you stopped has none
+     (stoppedCallEnds). */
   function paintInterrupted(entry, item) {
-    if (item.reason !== 'aborted') {
+    if (item.reason !== 'aborted' || stoppedCallEnds(item.turn)) {
       if (entry.stopRow) { entry.stopRow.remove(); entry.stopRow = null; }
       return;
     }
@@ -7368,7 +7395,9 @@
            a Bash row, except while its permission request waits: then it is closed, "Command ›" at its right, and it opens
            again once the request is answered. */
         const shut = P.isShell(item.name) && !named && prompt == null && !asking;
-        if (shut && entry.held !== waiting) { entry.held = waiting; setOpen(entry, !waiting); }
+        /* With the card folded to its title the row shows its command again, as the panel's does (HR.cardOf). */
+        const heldShut = waiting && !(HR && HR.waitsFolded(card));
+        if (shut && entry.held !== heldShut) { entry.held = heldShut; setOpen(entry, !heldShut); }
         /* It opens on its own command, once, when the user changed the command on the card, which then shows another
            (window.ClaudeCommandEdit). */
         if (shut && waiting && !entry.openedForEdit && CE && CE.edited((nodes.get(item.permissionItem) || {}).what)) { entry.openedForEdit = true; setOpen(entry, true); }
@@ -7385,8 +7414,9 @@
         entry.state.classList.toggle('read-lines', !!entry.readLines);
         if (declined) entry.state.textContent = declined.label;
         /* On a Claude Code or OpenCode page Command stays while its request waits with the row open on the command, as
-           the panel's button that shows the command does. */
-        else if (shut && (!entry.open || (EFOLD && waiting)) && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
+           the panel's button that shows the command does; not on the row the card folded to its title opened (heldShut),
+           as the panel's has no word then. */
+        else if (shut && (!entry.open || (EFOLD && heldShut)) && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
         else if (lines) entry.state.textContent = lines;
         else if (failedWord) entry.state.textContent = failedWord;
         /* A change's row whose request's card is folded, or whose request was answered before the call's result, counts
@@ -7539,8 +7569,9 @@
         entry.madeBox.classList.toggle('viewed', !!viewed && made === viewed);
         entry.madeBox.hidden = !made && !failed;
         /* On a Claude Code or OpenCode page a shell command of one row has its output follow it with no line between
-           them, but not a call auto mode refused, whose row says why (claude-shell-box.js, claude-row-look.css). */
-        if (AGENT !== 'Codex' && window.ClaudeShellBox) entry.inBox.classList.toggle('one-row', ccShell && !blocked && window.ClaudeShellBox.oneRow(shownInput(entry, item.input)));
+           them, but not a call auto mode refused, whose row says why, nor on a Claude Code page one a hook, a rule or
+           Don't ask mode refused (`refusedBy`), whose row says why too (claude-shell-box.js, claude-row-look.css). */
+        if (AGENT !== 'Codex' && window.ClaudeShellBox) entry.inBox.classList.toggle('one-row', ccShell && !blocked && !(AGENT === 'Claude Code' && window.ClaudeShellBox.refused(item)) && window.ClaudeShellBox.oneRow(shownInput(entry, item.input)));
         if (monitorCmd) entry.inBox.classList.toggle('one-row', !blocked && MR.oneRow(monitorCmd));
         /* A shell command without a line break marks the rows it wraps onto with an arrow (claude-call-marks.css). */
         if (AGENT !== 'Codex') entry.inBox.classList.toggle('one-line', ccShell && !String(shownInput(entry, item.input) || '').trimEnd().includes('\n'));
@@ -7833,6 +7864,14 @@
           /* Answered, its row in the log shows every question with its answer. */
           if (entry.paintPages && decided) for (const b of entry.form.querySelectorAll('.q-field')) b.hidden = false;
           dockAsk(entry, !decided);
+          /* On a Claude Code page a question waiting first is over the box, folded to its title over it, or in its
+             place, as the panel's (CS); in its place it is no group of its own. */
+          if (typeof CS !== 'undefined' && CS) {
+            if (!resetting) CS.sync(entry);
+            const state = CS.paint(entry);
+            if (!decided && state) entry.foldAsk(state === 'folded');
+            if (CG) CG.paintQuestion(entry, { pending: !decided && state !== 'opened' });
+          }
           /* The room of the new look's card over the message box, its questions scrolling in their own box. */
           if (entry.ccTabs && typeof window !== 'undefined' && window.ClaudeAskRoom) window.ClaudeAskRoom.paint(entry.el, entry.form, document);
           if (entry.paintOneHead) entry.paintOneHead();
@@ -7849,6 +7888,9 @@
           : item.status === 'completed' ? compactedWords(item.detail)
             : item.status === 'failed' ? `Compacting failed${item.error ? `: ${item.error}` : ''}` : 'Compacting was cancelled';
         entry.details.hidden = !item.summary;
+        /* While it compacts, the new look draws no line: the working line under it says Compacting…, as the Claude Code
+           panel's new look has it. */
+        entry.el.hidden = NEW_LOOK && item.status === 'running';
         /* In the new look the summary shows without the program's own words around it (P.compactShown). */
         const summary = item.summary && NEW_LOOK ? P.compactShown(item.summary) : item.summary;
         if (summary && summary !== entry.text) {
@@ -11359,8 +11401,9 @@
     keep({ foldedRequests: foldedAsks });
   }
   /* A denial carries what the request's deny box holds, when the box is shown, except with `opts.withoutWords` (Esc on
-     Claude Code's card, whose words go to the message box); the plan's comments go either way. The box gives up the
-     focus first, so that the message box can take it back. */
+     Claude Code's card, whose words go to the message box); the plan's comments go either way. `opts.byEscape` says,
+     on a Claude Code page, that the user declined with Esc, as Claude Code's card tells its program. The box gives up
+     the focus first, so that the message box can take it back. */
   function answer(entry, decision, opts) {
     if (entry.approvalCard) { answerApproval(entry, decision); return; }
     entry.sent = true;
@@ -11376,7 +11419,9 @@
     /* An allow of a Claude Code command the user changed on the card runs it as changed (window.ClaudeCommandEdit). */
     const command = decision !== 'deny' && CE ? CE.changedOf(entry.item.requestId, entry.item.request || {}) : null;
     if (CE) CE.settle(entry);
-    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}), ...(place ? { destination: place } : {}), ...(command !== null ? { command } : {}), ...(read ? { readToEnd: true } : {}) });
+    const esc = decision === 'deny' && !!opts && opts.byEscape === true && !!RC && NEW_LOOK;
+    api.postMessage({ type: 'permission', requestId: entry.item.requestId, decision, ...(message ? { message } : {}), ...(place ? { destination: place } : {}), ...(command !== null ? { command } : {}), ...(read ? { readToEnd: true } : {}),
+      ...(esc ? { byEscape: true } : {}) });
     noteAsks();
   }
   /* The numbers of a Claude Code command card's answers once the user changed the command (CE.answerKeys): its second
@@ -11424,7 +11469,7 @@
     input.dispatchEvent(new Event('input'));
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
-    answer(entry, 'deny', { withoutWords: true });
+    answer(entry, 'deny', { withoutWords: true, byEscape: true });
     return true;
   }
   /* As in Claude Code's panel, the message box takes the focus back 100 ms after no permission request or question is
@@ -11483,7 +11528,7 @@
       else if (act === 'closeMenu') { e.preventDefault(); closeMenu(); }
       else if (act === 'closeOutline') { e.preventDefault(); closeOutline(); }
       else if (act === 'abort') { e.preventDefault(); stopTurn(); }
-      else if (act === 'deny') { e.preventDefault(); answer(waiting, 'deny'); }
+      else if (act === 'deny') { e.preventDefault(); answer(waiting, 'deny', { byEscape: true }); }
       else if (act === 'cancelAsk') { e.preventDefault(); answerAsk(asked, false); }
       return;
     }
@@ -11526,7 +11571,9 @@
       const ownButton = AGENT !== 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && at !== ask.submit;
       if (ask && !typing && !ownButton && (at === document.body || at === log || ask.el.contains(at)) && can) { e.preventDefault(); answerAsk(ask, true); return; }
     }
-    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu)) {
+    /* From the box under a Claude Code card over it, the panel's rule (CS.numberAnswers): a number answers while the box
+       is empty or holds what it held when a card was last answered, and is typed into it otherwise. */
+    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (CS && CS.numberAnswers(document.activeElement, !!menu) !== null ? CS.numberAnswers(document.activeElement, !!menu) : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {
       const entry = openPermission();
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
@@ -11942,8 +11989,27 @@
     /* A Claude Code page checks a model with its line under its name at the right end of the row, as the Claude Code
        panel does: the line wraps below, and the gap takes the room between. */
     if (current && AGENT === 'Claude Code' && cls.includes('described')) row.append(el('span', 'cl-grow'));
-    if (current) row.append(icon('check'));
+    if (current) row.append(AGENT === 'Codex' ? icon('check') : drawnCheck());
     return row;
+  }
+  /* The model in use's check on a Claude Code or OpenCode page, drawn as the Claude Code panel draws it: a stroke
+     heavier than the codicon's, its short arm longer and its corner lower. */
+  function drawnCheck() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'model-check');
+    svg.setAttribute('width', '16');
+    svg.setAttribute('height', '16');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.5');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', 'M3.2 8.2l3.3 3.6 6.3-7.4');
+    svg.append(p);
+    return svg;
   }
 
   function familyEl(f, current, query) {
@@ -12195,7 +12261,8 @@
   if (AGENT !== 'Codex' && window.ClaudePointerLeads) {
     window.ClaudePointerLeads.leadLists(document, [
       { el: menuEl, rows: () => [...menuEl.querySelectorAll('.menu-item[data-index]')], pick: (row) => { if (menu) menu.index = Number(row.dataset.index); } },
-      { el: modelMenu, rows: modelRows, pick: (row) => { modelIndex = modelRows().indexOf(row); nameLit(); } },
+      { el: modelMenu, rows: modelRows, pick: (row) => { modelIndex = modelRows().indexOf(row); nameLit(); },
+        rowOf: (t) => (effortBox.contains(t) && modelRows().find((r) => effortBox.contains(r))) || null },
     ]);
   }
 
@@ -12273,7 +12340,10 @@
     bypassPermissions: 'warning', 'build:bypass': 'warning', dontAsk: 'circle-slash' });
   /* The icons the codicons have nothing close to: a raised hand, an A in a ring, and plan mode's page with a bar down its
      left side, as the Claude Code panel marks plan mode. */
+  /* The icons the codicons have nothing close to: a raised hand, an A in a ring, and Plan's page with lines across it in
+     place of the codicons' page with a folded corner. */
   const DRAWN_ICONS = Object.freeze({
+    plan: ['M4.4 2.2h7.2a1 1 0 0 1 1 1v9.6a1 1 0 0 1-1 1H4.4a1 1 0 0 1-1-1V3.2a1 1 0 0 1 1-1z', 'M5.9 5.4h4.2', 'M5.9 8h4.2', 'M5.9 10.6h2.6'],
     hand: ['M5.5 8.6V4a.8.8 0 0 1 1.6 0v3.4', 'M7.1 7.2V2.9a.8.8 0 0 1 1.6 0v4.3', 'M8.7 7.2V3.6a.8.8 0 0 1 1.6 0v3.9',
       'M10.3 7.6V5.4a.8.8 0 0 1 1.6 0v4.2c0 2.6-1.6 4.4-4 4.4-1.5 0-2.6-.7-3.4-2L2.7 9.4a.8.8 0 0 1 1.3-.9l1.5 1.7'],
     auto: ['M8 1.9a6.1 6.1 0 1 1 0 12.2A6.1 6.1 0 0 1 8 1.9z', 'M5.7 11 8 5l2.3 6', 'M6.5 9.1h3'],
@@ -13809,6 +13879,8 @@
     }
     setSuggestion('');
     const msg = { type: 'send', text };
+    /* Sent under a card over the box, by whichever key sends (CS.sent). */
+    if (CS) CS.sent();
     if (how && how.reverse === true) msg.reverse = true;
     const named = C.filesInText(text, picked);
     /* A Codex message goes without the tokens of the selections that go with it as cards. */

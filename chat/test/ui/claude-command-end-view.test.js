@@ -45,7 +45,7 @@ function page({ innerHeight = 799, log = 764, blocks, view = '', takes, room = 4
     hasAttribute: () => false, scrollHeight: scroll, clientHeight: client, textContent: 'echo notes', querySelectorAll: () => [],
   };
   styles.set(box, { get maxHeight() { return `${/(^| )room( |$)/.test(card.dataset.commandTakes || '') ? room : held}px`; }, lineHeight: '19.305px' });
-  const body = {};
+  const body = { offsetHeight: innerHeight };
   styles.set(body, { getPropertyValue: (k) => (k === '--vscode-chat-font-size' ? '13px' : '') });
   const ink = () => ({ clearRect() {}, fillRect() {}, fillStyle: '', getImageData: () => ({ data: [0, 0, 0, 255] }) });
   const doc = {
@@ -97,7 +97,7 @@ test("readEnd reads the blocks the bar shows in its flow, not the bar's own heig
   const p = page({ blocks, view: '697px' });
   assert.equal(p.bar.offsetHeight, 116);
   const x = onPage(p, readEnd);
-  assert.deepEqual(x.bar, { log: 764, page: 799, blocks: 76 });
+  assert.deepEqual(x.bar, { log: 764, page: 799, body: 799, blocks: 76, edge: 1 });
   assert.equal(viewFrom(x.bar), 697, 'not 799 less the bar\'s 116px');
   assert.equal(x.viewSet, 697);
   /* The status line shown takes its height too. */

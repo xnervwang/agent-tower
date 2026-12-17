@@ -13,6 +13,7 @@
  * dashed outline of the accent. The theme is put back as it was.
  */
 const { openClaude, hoverRing, EDITOR } = require('./t4-context');
+const { pointerAway } = require('./pointer-away');
 
 const EMPTY_NAME = '0% context used, see usage or compact';
 const LINES = ['100% of context remaining until auto-compact.', 'Click to see usage or compact.'];
@@ -78,7 +79,7 @@ async function run(t) {
     check(!!again.ring && again.ring.label === EMPTY_NAME, 'after the hover the ring is still named 0% used', again.ring);
     await shot('claude-ring-empty-01-dark', { features: ['claude-context-usage'], part: EDITOR,
       expect: 'A new Claude Code chat tab in Dark Modern with no messages. Over the left part of the message box, its bottom edge a few pixels above the box\'s top edge and its left edge at the context ring\'s, a small rounded box with a thin grey edge holding two lines only: "100% of context remaining until auto-compact." in light text and, under it in smaller grey text, "Click to see usage or compact.". It has no model name, no token count, no coloured bar and no rows of categories. The context ring under it, between the "/" button and the model\'s name, has a faint grey square behind it.' });
-    await t.page.mouse.move(2, 2);
+    await pointerAway(t.page, f, until);
 
     // RE3. In a high contrast theme the hovered ring has a dashed outline of the accent and no fill.
     await theme('Default High Contrast');

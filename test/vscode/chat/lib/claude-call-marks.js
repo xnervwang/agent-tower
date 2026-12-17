@@ -16,6 +16,7 @@
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-call-marks');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default Light Modern', 'vscode-light'], ['Default High Contrast', 'vscode-high-contrast']]);
 const SLACK = 0.5;
@@ -125,7 +126,7 @@ async function run(t) {
         `${tag}: "Bash" is followed by 3px and a space in the chat's font before what the command does`, { gap: L.wordsLeft - L.nameRight, space: L.space });
 
       await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.scrollIntoView({ block: 'start' }); }, OUT.failed.command);
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const expect = `A Claude Code conversation in ${tag}. The row "Bash Import a missing module" with a round-ended "Exit code 1" pill at its right in a soft red${high ? ' ring' : ''}; its box: "$ python3 -c ..." then "Traceback (most recent call last):", "  File ..., in <module>" and, in red, "ModuleNotFoundError: No module named 'nosuchmodule'"${high ? ', the box edged in red' : ''}. Under it "Bash Count lines" whose command "$ wc -l expenses/module_1.py ..." wraps, each row after the first starting under "wc" with a small arrow before it. Not: the exit code as a square tag, every output line in red, rows of the command starting under "$".`;
       if (cls === 'vscode-dark') await shot('claude-call-marks-01-dark', { features: ['claude-call-marks'], part: common.EDITOR, expect });
       else if (cls === 'vscode-light') await shot('claude-call-marks-02-light', { features: ['claude-call-marks'], part: common.EDITOR, expect });

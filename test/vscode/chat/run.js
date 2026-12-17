@@ -2969,6 +2969,19 @@ async function main() {
               return c && c.classList.contains('status-completed') ? { label: c.querySelector('.compaction-label').textContent, summary: !c.querySelector('.compaction-summary').hidden } : null;
             }), 60000);
             check(!!compaction && compaction.summary, 'after /compact the page shows the compaction line, with the summary to unfold', compaction);
+            /* The line as the Claude Code panel's new look draws it: 34px with its summary shut, a 7px wave each side of
+               the words, the words 12/13 of the chat's size on 18px lines. */
+            const drawn = await chat.evaluate(() => {
+              const c = [...document.querySelectorAll('#log .compaction')].pop();
+              const line = c.querySelector('.compaction-line');
+              const b = getComputedStyle(line, '::before'), a = getComputedStyle(line, '::after'), l = getComputedStyle(c.querySelector('.compaction-label'));
+              return { height: c.getBoundingClientRect().height, open: c.querySelector('.compaction-summary').open, wave: [b.height, a.height],
+                mask: b.maskImage !== 'none' && a.maskImage !== 'none', edge: b.borderTopStyle, size: parseFloat(l.fontSize), lineHeight: l.lineHeight,
+                chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13 };
+            });
+            check(!drawn.open && Math.abs(drawn.height - 34) <= 0.5 && drawn.wave.every((h) => h === '7px') && drawn.mask && drawn.edge === 'none'
+              && Math.abs(drawn.size - drawn.chat * 12 / 13) <= 0.5 && drawn.lineHeight === '18px',
+            'the compaction line is 34px high, between two 7px waves, its words 12/13 of the chat\'s size on 18px lines', drawn);
             // The outline step left the list closed, and the page fills it only when it opens.
             if (!(await outlineOf(chat)).shown) await chat.click('#navBtn').catch(() => {});
             const marked = await until(async () => { const x = await outlineOf(chat); return x.shown && x.rows.some((r) => r.kind === 'compaction' && /Compacted/.test(r.text)) ? x : null; }, 10000);
@@ -2984,7 +2997,7 @@ async function main() {
               if (d) { d.open = true; log.scrollTop = d.closest('.compaction').offsetTop - log.offsetTop; }
             });
             await shot('09b-compacted', { features: ['compaction divider'],
-              expect: 'A horizontal line labelled "Conversation compacted" with a small downward arrow after the words, scrolled as near the top as the log goes, and under it the summary OpenCode wrote, unfolded (headings such as Objective). No figures line follows for the /compact turn. The rail of five small buttons is on the right edge.',
+              expect: 'The words "Conversation compacted" with a small downward arrow after them, centred between two thin wavy lines (not straight rules), scrolled as near the top as the log goes, and under it the summary OpenCode wrote, unfolded (headings such as Objective). No figures line follows for the /compact turn. The rail of five small buttons is on the right edge.',
               part: '#workbench\\.parts\\.editor' });
           }
         }
@@ -4844,6 +4857,19 @@ async function main() {
     /* A sent slash command's name in the Claude Code panel's command font, and /fork picked from the menu forking at
        once, in a dark and a light theme, on the stand-in claude program (lib/claude-sent-fork.js). */
     if (!real && step('claude-sent-fork')) await require('./lib/claude-sent-fork').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Leaving a Claude Code request card that waits: the focus back in the message box once the change's diff tab in
+       front closes, what the program is told of a denial, the Interrupted rows' type and dot, and a call stopped while
+       its request waited declined once its tab opens again while the conversation host holds it, on the stand-in
+       claude program (lib/claude-declined-again.js). */
+    if (!real && step('claude-declined-again')) await require('./lib/claude-declined-again').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, folder: p.folder, root, home: p.home });
+    /* A shell call a deny rule, a hook or Don't ask mode refused keeps the line over the row that says why, in a dark and
+       a light theme, on the stand-in claude program (lib/claude-refusal-line.js). */
+    if (!real && step('claude-refusal-line')) await require('./lib/claude-refusal-line').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code page's model menu and mode menu in the Claude Code panel's new look's inks: the model in use named in
+       the strong ink while another row is lit, the Effort row lit by the pointer over its slider, a drawn check; the mode
+       menu's shadow, lines, inks and Plan's icon, and the message box keeping its focus edge while it is open, in a dark
+       and a high contrast theme, on the stand-in claude program (lib/claude-menu-inks.js). */
+    if (!real && step('claude-menu-inks')) await require('./lib/claude-menu-inks').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A Claude Code page's call rows as the Claude Code panel's new look draws them: a Monitor's row and box, the programs
        of a command of several parts, direction characters written as boxed escapes, untidy paths written whole, no
        hover on a row's head or a Grep's and a NotebookEdit's file, Open diff with the pointer anywhere on an Edit's row

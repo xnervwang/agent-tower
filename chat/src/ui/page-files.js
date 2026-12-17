@@ -207,6 +207,9 @@ const STYLES = Object.freeze([
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
   ['media', 'claude-menu-hover.css'],
+  /* The model menu's and the mode menu's inks, lines and frame on a Claude Code or OpenCode page, after chat.css,
+     claude-look.css and claude-menu-hover.css, whose rules for them it replaces. */
+  ['media', 'claude-menu-inks.css'],
   /* The command menu's rows' corners, its sections and its foot on a Claude Code or OpenCode page, after chat.css, whose
      rules for them it replaces, and claude-command-rows.css, whose --inset and --row-end it uses. */
   ['media', 'claude-command-sections.css'],
@@ -221,6 +224,9 @@ const STYLES = Object.freeze([
   /* The line across the log where the model switched between turns, in chat.css's inks; the date line keeps chat.css's
      rules. */
   ['media', 'switch-line.css'],
+  /* The row that ends a stopped turn on a Claude Code page, after chat.css, whose rules for its type and dot it
+     replaces. */
+  ['media', 'claude-interrupted.css'],
   /* The row of Copy and Bookmark under a Claude Code reply and the room it keeps, after chat.css, whose rules for the
      row, its buttons, the reply's room and your message's it replaces there. */
   ['media', 'claude-reply-room.css'],
@@ -261,9 +267,6 @@ const STYLES = Object.freeze([
   /* A Claude Code page in plan mode and around a plan: the stop button's colour, a plan row's title and a failed turn's
      error words, after the sheets whose rules for these parts it replaces. */
   ['media', 'claude-plan-states.css'],
-  /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
-     after the sheets whose rules for the card and its blocks it replaces. */
-  ['media', 'claude-view-under.css'],
   /* The name of a slash command you sent in the command font (chat.js userWords). */
   ['media', 'claude-sent-command.css'],
   /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the

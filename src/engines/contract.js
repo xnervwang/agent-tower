@@ -1200,7 +1200,8 @@
  *                    allowing decision `input` changes the call's input before it runs, its fields over the call's own
  *                    (a part of an edit accepted: Write's content, Edit's old_string and new_string, MultiEdit's
  *                    edits); with allowSession, `destination`, one of the request's `places`, keeps the
- *                    grant there in place of the place it suggests. Codex's takes, in place of the decision, the `id`
+ *                    grant there in place of the place it suggests; with 'deny', `byEscape` says the user declined
+ *                    with Esc, as Claude Code's card tells its program. Codex's takes, in place of the decision, the `id`
  *                    of one of the request's `choices`; the permissionSettled then names that choice and gives the
  *                    decision closest to it.
  *   respondQuestion  answers a `question` event; false when that request is no longer open.
@@ -1395,7 +1396,7 @@
  *   setOption(id: string, value: string): Promise<void>,
  *   commands(): Array<{ name: string, description: string }>,
  *   attachments(): { images: boolean, files: boolean, selection: boolean, pdf?: boolean, text?: boolean },
- *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object, destination?: string }): boolean,
+ *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object, destination?: string, byEscape?: boolean }): boolean,
  *   respondQuestion(requestId: string, answer: { action: 'accept', content: object } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,
