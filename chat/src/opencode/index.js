@@ -955,21 +955,28 @@ function createOpenCode(opts = {}) {
       if (typeof b.pendingKey === 'string') pendingKey = b.pendingKey;
       m.restore(b.mapper);
     }
-    /* The end of a turn: nothing to start again from, and nothing asked in it any more. */
+    /* The end of a turn: nothing to start again from, and nothing asked in it any more. What the conversation still
+       waits for is sent then, changed or not (src/engines/contract.js reportsPending). */
     function turnOver() {
       h.base = null;
       h.turnAsks = new Map();
       save();
+      notePending(true);
     }
     /* What the conversation still waits for once its turn is over (src/engines/contract.js `pending`): its commands
-       in the background and its subagents that run, sent again whenever that list changes. */
+       in the background and its subagents that run, sent again whenever that list changes, and at the end of each
+       turn (`always`). The conversation host closes one only after it has such a list, empty. */
     let pendingKey = '';
-    function notePending() {
+    function pendingNow() {
       const items = [];
       for (const b of h.background.values()) if (b.status === 'running') items.push({ kind: 'command', label: String(b.title || '') });
       for (const c of children.values()) if (c.status === 'running') items.push({ kind: 'subagent', label: String(c.title || '') });
+      return items;
+    }
+    function notePending(always) {
+      const items = pendingNow();
       const key = JSON.stringify(items);
-      if (key === pendingKey) return;
+      if (key === pendingKey && always !== true) return;
       pendingKey = key;
       const ev = { type: 'pending', items };
       for (const fn of [...subs]) { try { fn(ev); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } }
@@ -1439,6 +1446,12 @@ function createOpenCode(opts = {}) {
         /* Where OpenCode compacts, once known, for a listener that came after it was given. */
         const given = compactEvent;
         if (given) setImmediate(() => { if (subs.has(listener) && compactEvent === given) { try { listener(given); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } } });
+        /* What it waits for, for a listener that comes while no turn runs, such as the conversation host's for one
+           opened from the list: the end of a running turn sends it (turnOver()). */
+        setImmediate(() => {
+          if (!subs.has(listener) || h.disposed || h.running || h.own) return;
+          try { listener({ type: 'pending', items: pendingNow() }); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); }
+        });
         return () => { subs.delete(listener); };
       },
       /* Asks where OpenCode compacts this conversation on its own, for a window of `window` tokens (noteCompaction()). */
