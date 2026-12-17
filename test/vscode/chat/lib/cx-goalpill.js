@@ -69,15 +69,23 @@ async function run(t) {
     await sleep(500);
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     await sleep(1500);
-    const chat = await until(async () => {
+    /* The page in front, found again: the first message of a new conversation starts its thread and reloads the page. */
+    const frame = () => until(async () => {
       const f = await frameWith(page, 'body[data-agent="Codex"] #input', 30000);
       if (!f) return null;
       return (await f.evaluate(() => !!document.body.dataset.status).catch(() => false)) ? f : null;
     }, 30000);
+    let chat = await frame();
     if (!check(!!chat, 'a Codex page opens through the stand-in channel for the goal pill')) return;
     await chat.fill('#input', '/goal Keep the monthly totals right');
     await chat.press('#input', 'Enter');
-    await until(() => chat.evaluate(() => document.body.dataset.status === 'idle' && !!document.querySelector('.goal-bar:not([hidden])')).catch(() => false) || null, 30000);
+    await sleep(1500);
+    const set = await until(async () => {
+      const f = await frame();
+      return f && (await f.evaluate(() => document.body.dataset.status === 'idle' && !!document.querySelector('.goal-bar:not([hidden])')).catch(() => false)) ? f : null;
+    }, 40000);
+    if (!check(!!set, 'the goal set with /goal is drawn over the message box')) return;
+    chat = set;
     for (const status of ['paused', 'blocked']) {
       await chat.fill('#input', `goal ${status}`);
       await chat.press('#input', 'Enter');
