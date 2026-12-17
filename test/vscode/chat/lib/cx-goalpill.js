@@ -194,7 +194,7 @@ async function run(t) {
     await chat.evaluate(widen, 440);
     await page.mouse.move(2, 450);
     await shot('cxgp1-goal-blocked-440', { features: ['codex goal pill'], part: EDITOR,
-      expect: 'A Codex conversation tab whose goal bar over the message box says the goal is blocked; the page is 440px wide at its left. Inside the message box, under its field, two lines: the first holds +, /, the model\'s whole name, IDE context with its whole words, then at the right the approval mode as its hand icon alone and the send button; the second holds the information, Focus view and sound buttons at its left and, at its right end under the send button, the round context ring then the "goal blocked" pill, its dot grey. No word is cut short and nothing runs past the box.' });
+      expect: 'A Codex conversation tab whose goal bar over the message box says the goal is blocked; the page is 440px wide at its left. Inside the message box, under its field, two lines: the first holds +, /, the model\'s whole name, IDE context with its whole words, then at the right the approval mode as its hand icon alone and the send button; the second holds the information, Focus view and sound buttons at its left and, at its right end under the send button, the round context ring with the share in use after it, such as "0%", then the "goal blocked" pill, its dot grey. No word is cut short and nothing runs past the box.' });
     await chat.evaluate(widen, 0);
     /* Work locally by the width of the window, which its rule reads: the conversation's group as wide as each page, an
        empty group beside it. */

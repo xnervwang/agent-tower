@@ -198,10 +198,18 @@ test("codex-chrome.js: the row on one line keeps at least the official panel's 8
     'the room between the groups is the row\'s spacer, which takes what the parts leave');
   assert.match(OWN, /rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : ROW_KEEP\); \}, has\);/,
     'only the one line keeps it: with the line under it the row is Codex\'s own');
-  /* A row whose parts take `need` pixels on one line and `under` with the line under it. */
-  const lay = (row, need, under) => CH.rowLayout((line, off) => (line ? under <= row : row - need >= CH.ROW_KEEP));
-  assert.deepEqual(lay(521, 515, 400), { line: true, off: [] }, '6px to spare: the line under it');
-  assert.deepEqual(lay(523, 515, 400), { line: false, off: [] }, '8px to spare: one line');
+  /* The parts of a new conversation's row on one line as the window step cx-tl-plan reads them: 522.8px, the row of
+     741 less the 218.2 between its groups, with the approval mode's words in a button 111.9 wide as Codex's; with the
+     line under it, 410.7. A row of `row` pixels laid out so, the approval mode's button `narrower` than that. */
+  const lay = (row, narrower = 0) => CH.rowLayout((line) => (line ? 410.7 - narrower <= row : row - (522.8 - narrower) >= CH.ROW_KEEP));
+  assert.deepEqual(lay(521), { line: true, off: [] }, 'a page 566 pixels wide in an editor tab (a 521px row): the line under it, as the official footer');
+  assert.deepEqual(lay(519), { line: true, off: [] }, 'a side bar 566 pixels wide (a 519px row): the same');
+  assert.deepEqual(lay(741), { line: false, off: [] }, 'a page 786 pixels wide: one line, as the official footer');
+  assert.deepEqual(lay(530), { line: true, off: [] }, '7.2px to spare: still the line under it');
+  assert.deepEqual(lay(531), { line: false, off: [] }, '8.2px to spare: one line');
+  /* The button 5.9px narrower, its words in the row's smaller type and its padding the row's: 4.1px to spare at 566, and
+     the line under the row still, by the 8px. */
+  assert.deepEqual(lay(521, 5.9), { line: true, off: [] }, 'a narrower button does not put the 566px page on one line');
 });
 
 /* ---- the narrow side bar ---- */
