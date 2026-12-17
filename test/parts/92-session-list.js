@@ -152,6 +152,70 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     list.dispose();
   }
 
+  /* ── The unread marks and the folds, into a project imported before the core read them ── */
+  {
+    const t = setup();
+    const { createStore, projectOf } = require(path.join(root, 'src', 'session-store.js'));
+    const project = projectOf([t.folder], null);
+    clock = now0 - 30 * DAY;
+    /* The record as the first import left it: the lists imported, a group with a conversation in it, a group whose fold
+       was set, one conversation seen here and one marked read here. */
+    const old = createStore({ dir: path.join(t.shared, 'session-list'), key: project.key, now });
+    old.markImported(L.importMark('claude-code'));
+    const work = old.newGroup('Work');
+    const done = old.newGroup('Done');
+    old.setGroup([['claude-code', 'u-new']], work);
+    old.setGroup([['claude-code', 'u-done']], done);
+    old.foldGroup(done, false);
+    old.seen('claude-code', 'u-seen', now0 - 400 * DAY);
+    old.markUnread([['claude-code', 'u-marked']], false);
+    old.dispose();
+    clock = now0;
+    let asked = 0;
+    const quiet = { lastActiveAt: now0 - 40 * DAY, lastReplyAt: now0 - 400 * DAY };
+    const claude = source('claude-code', ['u-new', 'u-seen', 'u-marked', 'u-done'].map((i) => conv(i, quiet)), { imported: () => {
+      asked++;
+      return { archived: [], pinned: ['u-new'], unread: ['u-new', 'u-seen', 'u-marked', 'u-gone'],
+        groups: [{ name: 'work', collapsed: true, sessionIds: [] }, { name: 'Done', collapsed: true, sessionIds: [] }, { name: 'Nowhere', collapsed: true, sessionIds: ['u-seen'] }] };
+    } });
+    t.entries.push({ id: 'claude-code', source: claude });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    const st = list.store();
+    st.flush();
+    const rec = (i) => st.record('claude-code', i);
+    const unreadRows = list.model().sections.flatMap((x) => x.rows).filter((r) => r.unread).map((r) => r.title);
+    eq([asked, unreadRows, rec('u-seen').unreadMark, rec('u-marked').unreadMark, rec('u-gone').unreadMark],
+      [1, ['u-new'], false, false, true],
+      'a project imported before takes the unread marks once, only for a conversation never seen or marked read or unread here');
+    const g = st.groups();
+    const sec = (n) => list.model().sections.find((x) => x.label === n) || {};
+    eq([g.map((x) => [x.name, x.folded]), sec('Work').folded, sec('Done').folded, rec('u-new').pinned, rec('u-seen').group],
+      [[['Work', true], ['Done', false]], true, false, false, null],
+      'a group the earlier list folded starts folded where its fold was never set, matched by name; no group is made and the lists are not imported again');
+    await list.refresh({ relist: true });
+    st.flush();
+    eq([asked, st.imported(L.viewMark('claude-code')) > 0], [1, true], 'the unread marks and folds are imported once');
+    list.dispose();
+  }
+  {
+    /* A project never imported takes everything in one pass, and both marks. */
+    const t = setup();
+    let asked = 0;
+    const claude = source('claude-code', [conv('n-1', { lastActiveAt: now0 - 40 * DAY, lastReplyAt: now0 - 400 * DAY })], { imported: () => {
+      asked++;
+      return { archived: [], pinned: [], unread: ['n-1'], groups: [{ name: 'Fresh', collapsed: true, sessionIds: ['n-1'] }] };
+    } });
+    t.entries.push({ id: 'claude-code', source: claude });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    const st = list.store();
+    st.flush();
+    eq([asked, st.groups().map((x) => [x.name, x.folded]), st.record('claude-code', 'n-1').unreadMark, st.imported(L.importMark('claude-code')) > 0, st.imported(L.viewMark('claude-code')) > 0],
+      [1, [['Fresh', true]], true, true, true], 'a first import makes the group folded, takes the unread mark and sets both marks');
+    list.dispose();
+  }
+
   /* ── Replies from before the record began count as seen ── */
   {
     const t = setup();
