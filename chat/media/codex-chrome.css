@@ -536,14 +536,18 @@ body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high
   background: color-mix(in srgb, currentColor 25%, transparent);
 }
 
-/* Work locally, a tab over the message box. */
+/* Work locally over the message box as Codex's rail draws it, whether it is the rail's only row or the one under the
+   goal bar (goal-bar.js): 5px in from the box's sides, its edges clear in every theme so that only its fill shows it,
+   its top corners round at 16px, and running on under the box by the box's 12px corners and the 1px it joins the box's
+   edge by, so that no notch of the page shows between the two. The room under its words grows by those 12px, so that
+   alone it shows 40px over the box with its words in the middle, 10px over them, as Codex's rail shows its one row. */
 .cx-where {
   display: flex;
-  margin: 0 12px -1px;
-  padding: 4px 10px 6px;
-  border: 1px solid var(--rule);
+  margin: 0 5px -13px;
+  padding: 10px 10px 24px;
+  border: 1px solid transparent;
   border-bottom: 0;
-  border-radius: 10px 10px 0 0;
+  border-radius: 16px 16px 0 0;
   background: var(--vscode-input-background);
 }
 .cx-where-btn {

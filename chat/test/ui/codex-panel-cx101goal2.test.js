@@ -60,23 +60,26 @@ test('Work locally under the goal bar is the rail\'s next row: as wide, clear ed
   const css = goalCss();
   const where = rule(css, '.goal-bar:not([hidden]) + .cx-where');
   assert.ok(where, 'the rule for Work locally under the bar');
-  const [top, right, bottom, left] = sides(value(where, 'margin'));
+  /* Its sides, edges and running on under the box are Work locally's own, as it has them alone (codex-chrome.css
+     .cx-where, codex-panel-cx101toolbar.test.js): the rule under the bar sets none of them. */
+  const chrome = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
+  const base = rule(chrome, '.cx-where');
+  assert.equal(value(where, 'margin'), null, 'no margin of its own under the bar');
+  const [top, right, bottom, left] = sides(value(base, 'margin'));
   const bar = sides(value(rule(css, '.goal-bar'), 'margin'));
   assert.deepEqual([px(right), px(left)], [px(bar[1]), px(bar[3])], 'as far in from the box\'s sides as the bar, so the two are one panel');
   assert.equal(px(top), 0);
-  assert.equal(value(where, 'border-color'), 'transparent', 'its edges are clear too');
+  assert.equal(value(base, 'border'), '1px solid transparent', 'its edges are clear too');
   assert.equal(value(where, 'border-top'), '0', 'no line between it and the bar');
-  /* It runs on under the message box by the box's corner, its words where they were: the room under them grows by what
-     it runs on. */
+  assert.equal(value(where, 'border-radius'), '0', 'and no corners of its own under the bar');
+  /* It runs on under the message box by the box's corner and the 1px it joins the box's edge by; under the bar the room
+     over and under its words is Codex's row's under another, 2px and 18px. */
   const box = rule(CHAT_CSS, '#composer');
   const corner = px(value(box, 'border-radius'));
   assert.equal(corner, 12, 'the message box\'s corners');
-  const chrome = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
-  const base = rule(chrome, '.cx-where');
-  const baseBottom = px(sides(value(base, 'margin'))[2]);
-  const basePad = px(sides(value(base, 'padding'))[2]);
-  assert.equal(px(bottom), baseBottom - corner, 'it runs on under the box by its 12px corner, so no notch of the page shows between the two');
-  assert.equal(px(value(where, 'padding-bottom')), basePad + corner, 'and the room under its words grows by the same, so they stay where they were');
+  assert.equal(px(bottom), -(corner + 1), 'it runs on under the box by its 12px corner, so no notch of the page shows between the two');
+  assert.equal(value(where, 'padding-top'), '2px');
+  assert.equal(value(where, 'padding-bottom'), '18px');
 });
 
 test('Goal achieved is in the colour of descriptions, after a rule of 8% of the text\'s colour, as Codex\'s row draws it', () => {

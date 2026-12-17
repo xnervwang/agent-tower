@@ -14,6 +14,8 @@
  *   the / button             its hover "Show command menu (/)", the Claude Code panel's
  *   the placeholder          the page's layer over the empty box, in the quiet ink, one line cut with an ellipsis where
  *                            the box has no room for it (goal mode's, 262px wide), the box's own unseen
+ *   Work locally             alone over the box, Codex's rail with its one row: 5px in, clear edges, 16px corners, 40px
+ *                            of it over the box and the rest under the box's corners
  */
 const ICONS = require('./cx-icons');
 const C = require('./cx-composer');
@@ -89,6 +91,25 @@ async function run(t) {
   const idle = await until(async () => { const h = await hintNow(); return h.hint && h.shown && h.text === h.placeholder ? h : null; }, 5000) || await hintNow();
   check(idle.hint && idle.shown && idle.text === idle.placeholder && idle.color === idle.quiet && idle.ellipsis === 'ellipsis' && idle.wrap === 'nowrap'
     && idle.own === 'rgba(0, 0, 0, 0)', 'the empty box\'s placeholder is the page\'s layer over it, in the quiet ink on one line, the box\'s own unseen', idle);
+
+  /* Work locally alone over the box, the rail's one row as on Codex's page: 5px in from the box's sides, clear edges, its
+     top corners round at 16px, 40px of it over the box and the rest under the box's corners, the box drawn over it. */
+  const lone = await until(() => chat.evaluate(() => {
+    const w = document.querySelector('#dock > .cx-where'), box = document.getElementById('composer');
+    if (!w || !box || !w.getClientRects().length || getComputedStyle(w).display === 'none') return null;
+    const W = w.getBoundingClientRect(), B = box.getBoundingClientRect(), s = getComputedStyle(w);
+    const n = (v) => Math.round(v * 10) / 10;
+    const hit = document.elementFromPoint(B.left + 6, B.top + 6);
+    const goal = document.querySelector('.goal-bar:not([hidden])');
+    return { goal: !!goal, inLeft: n(W.left - B.left), inRight: n(B.right - W.right), over: n(B.top - W.top), under: n(W.bottom - B.top),
+      edges: [s.borderTopColor, s.borderLeftColor, s.borderRightColor], radius: [s.borderTopLeftRadius, s.borderTopRightRadius],
+      boxOnTop: !!hit && !!hit.closest && !!hit.closest('#composer') };
+  }), 8000);
+  const clear = (c) => /^rgba\(\d+, \d+, \d+, 0\)$/.test(String(c)) || c === 'transparent';
+  check(!!lone && !lone.goal && Math.abs(lone.inLeft - 5) <= 0.6 && Math.abs(lone.inRight - 5) <= 0.6 && lone.edges.every(clear)
+    && lone.radius.every((r) => r === '16px') && Math.abs(lone.over - 40) <= 0.6 && Math.abs(lone.under - 13) <= 0.6 && lone.boxOnTop,
+    'Work locally alone over the box is Codex\'s rail with its one row: 5px in, clear edges, 16px corners, 40px over the box and 13px under it, the box drawn over it', lone);
+  await shot('cxtb-where-alone', { part: EDITOR, expect: 'A Codex conversation 541 pixels wide: over the message box, "Work locally" with its icon in a panel a little narrower than the box (5px in at each side), no visible edge, only its fill, its top corners round, meeting the box with no notch at the box\'s top corners.' });
 
   /* IDE context, where the stand-in has it on. */
   const ide = await until(() => chat.evaluate(readButton, '#ideCtx'), 5000);

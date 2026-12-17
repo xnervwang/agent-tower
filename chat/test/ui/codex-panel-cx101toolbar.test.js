@@ -21,6 +21,8 @@
  *                             and 64% of the icon's green, 16% in a light theme), and in a high contrast theme the
  *                             Claude Code panel's dashed edge with no fill (media/chat.css)
  *   the / button              its hover the Claude Code panel's, "Show command menu (/)", on a Codex page only
+ *   Work locally              alone over the box, Codex's rail with one row: 5px in from the box's sides, clear edges, its
+ *                             top corners round at 16px, on under the box by its corners, 40px over it (codex-chrome.css)
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -180,4 +182,14 @@ test('a Codex page\'s / button has the Claude Code panel\'s hover, the other pag
   /* The toolbar's markup stays every page's (codex-shared-chrome.test.js); the Codex page's script gives the hover. */
   assert.match(PANEL, /<button id="slashBtn" class="tool-btn slash" type="button" title="Commands \(\/\)" hidden>/);
   assert.match(CHROME_JS, /if \(\$\('slashBtn'\)\) \$\('slashBtn'\)\.title = SLASH_HOVER;/);
+});
+
+test('Work locally alone over the box is Codex\'s rail with its one row: 5px in, clear edges, 16px corners, 40px over the box', () => {
+  const w = rule(CHROME, '.cx-where');
+  assert.equal(value(w, 'margin'), '0 5px -13px', '5px in from the box\'s sides, as the goal bar over it, and on under the box by its 12px corners and the 1px edge');
+  assert.equal(value(w, 'border'), '1px solid transparent', 'its edges clear in every theme, so only its fill shows it');
+  assert.equal(value(w, 'border-radius'), '16px 16px 0 0', 'its top corners round at 16px, as Codex\'s rail');
+  /* 1px edge + 10px + its button's 18px + 24px under it, 13px of which is under the box: 40px over the box, its words
+     13px under its top and 14px over the box, as Codex's page draws its one row (14px each way). */
+  assert.equal(value(w, 'padding'), '10px 10px 24px');
 });
