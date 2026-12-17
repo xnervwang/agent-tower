@@ -38,6 +38,9 @@ const EDITOR = `await vscode.commands.getCommands(true);
     text: e.document.getText(s), vis: e.visibleRanges.map((r) => [r.start.line, r.end.line]), col: e.viewColumn, chatCol: chat ? chat.viewColumn : 0,
     preview: !!tab && tab.isPreview, eol: e.document.eol === vscode.EndOfLine.CRLF ? "CRLF" : "LF" };`;
 
+/* Whether paths `a` and `b` name the same file: on Windows a drive letter or a folder may differ in case, the program
+   giving the folder as it found it. */
+const samePath = (a, b) => (process.platform === 'win32' ? path.normalize(a).toLowerCase() === path.normalize(b).toLowerCase() : a === b);
 /* Whether editor state `x` shows line `n`. */
 const shows = (x, n) => x.vis.some(([a, b]) => a <= n && n <= b);
 /* Whether selection [l0, c0, l1, c1] sits in the middle of editor state `x`'s visible lines, within a line and a half. */
@@ -80,7 +83,7 @@ async function run(t) {
       return x.idle && x.names.length === EDITS.length ? x.names : null;
     }, 30000, 200);
     if (!check(!!rows, `the turn makes ${EDITS.length} edits and ends`, await f.evaluate(() => document.body.innerText.slice(-400)))) return;
-    check(rows.every((r, i) => r.link && r.path === path.join(folder, EDITS[i].file)), 'each Edit\'s row names its file as a link', rows);
+    check(rows.every((r, i) => r.link && samePath(r.path, path.join(folder, EDITS[i].file))), 'each Edit\'s row names its file as a link', rows);
     check(fs.readFileSync(notes, 'utf8').includes('line 080 changed\nline 080 added\n') && fs.readFileSync(crlf, 'utf8').includes('row 060 x\r\nrow 061 x\r\n'),
       'the files hold the edits, the CRLF file still CRLF');
 
