@@ -4920,6 +4920,42 @@ async function main() {
     /* A code review on a Codex page, in a tab and in the side bar: its prompt drawn as a message of yours, and the review's
        work folded into Worked under it, on the stand-in app-server (lib/cx-cxreview.js). */
     if (!real && step('cx-cxreview')) await require('./lib/cx-cxreview').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* A message a UserPromptSubmit hook blocked, in three lines in the Claude Code panel's inks and warning colour, in a
+       dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-hook-blocked.js). */
+    if (!real && step('claude-hook-blocked')) await require('./lib/claude-hook-blocked').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code conversation's compaction line and plan bar under the pointer, a slash command's name in a message
+       and the Agent map's running marks, as the Claude Code panel's new look draws them, in a dark, a light and the high
+       contrast theme, on the stand-in claude program (lib/claude-map-states.js). */
+    if (!real && step('claude-map-states')) await require('./lib/claude-map-states').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The line under the wordmark of a new Claude Code conversation's empty page, at most 280px wide so that it wraps
+       where the Claude Code panel's does, in a dark and a light theme, on the stand-in claude program
+       (lib/claude-empty-line.js). */
+    if (!real && step('claude-empty-line')) await require('./lib/claude-empty-line').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A command output's foot on a Claude Code page, 3px under its lines and a row and a half high, its count under the
+       pointer only taking the text colour, a copy of a listing taking the lines left out, and PowerShell output folded
+       as a command's; in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-out-more.js). */
+    if (!real && step('claude-out-more')) await require('./lib/claude-out-more').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code page's call rows as the Claude Code panel's new look draws them: a Monitor's row and box, the programs
+       of a command of several parts, direction characters written as boxed escapes, untidy paths written whole, no
+       hover on a row's head or a Grep's and a NotebookEdit's file, Open diff with the pointer anywhere on an Edit's row
+       and on a declined one, and every call's box edged as a well, in dark, light and high contrast themes, on the
+       stand-in claude program (lib/claude-call-rows.js). */
+    if (!real && step('claude-call-rows')) await require('./lib/claude-call-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The marks of the row under a new Claude Code conversation's message box drawn in lines, the empty send arrow's
+       colour, the box's ground in a light theme and the row's focus ring with the box's edge at rest, in a dark and a
+       light theme, and Tab through the row in the order it is seen with the model's name over the buttons, on the
+       stand-in claude program (lib/claude-footer-marks.js). */
+    if (!real && step('claude-footer-marks')) await require('./lib/claude-footer-marks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A quote in a Claude Code reply as the Claude Code panel's new look draws one: no fill, a 2px bar in the control
+       edge colour, the words 10px in and one quoted line one line high, in a dark, a light and a high contrast theme, on
+       the stand-in claude program (lib/claude-reply-quote.js). */
+    if (!real && step('claude-reply-quote')) await require('./lib/claude-reply-quote').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A subagent picked in the subagent filter with Focus view on shows its rows alone, no line of the main
+       conversation's calls, on the stand-in claude program (lib/claude-subagent-only-rows.js). */
+    if (!real && step('claude-subagent-only-rows')) await require('./lib/claude-subagent-only-rows').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
+       turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
+    if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

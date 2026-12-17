@@ -56,5 +56,5 @@ test('package.json offers them where Claude Code\'s panel does', () => {
   assert.match(has('editor/title', 'agentTower.chat.resolveMergeConflicts')[0].when, /!isInDiffEditor && !isMergeEditor && resource in git\.mergeChanges/);
   assert.deepEqual(has('scm/resourceGroup/context', 'agentTower.chat.resolveMergeConflicts').map((m) => m.group), ['inline@0', 'z_chat@2']);
   assert.ok((c.menus.commandPalette || []).some((m) => m.command === 'agentTower.chat.fixTestFailure' && m.when === 'false'), 'it needs a test failure to work on');
-  assert.match(HOST, /tell\('Finish or close the open merge editor first\./, 'an open merge editor is finished or closed first, as Claude Code asks');
+  assert.match(HOST, /warn\(`Finish or close the open merge editor first\. Choose Don't Save to keep the conflict markers that \$\{!engine \|\| engine === 'claude' \? 'Claude' : 'the agent'\} needs\.`\)/, 'an open merge editor is finished or closed first, in a warning as Claude Code asks, naming Claude on a Claude Code conversation');
 });

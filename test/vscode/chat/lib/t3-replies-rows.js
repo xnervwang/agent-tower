@@ -167,7 +167,7 @@ async function run(t) {
     check(!!done && done.open && !done.classes.includes('mcp-bare') && !!done.output && done.output.includes(MCP.output) && done.input === null,
       'once the call ends its row opens by itself on the result, without the input', done || await rows());
     check(!!done && !!done.request && done.request.shown && done.request.words === 'Request' && done.request.expanded === 'false'
-      && done.request.label === 'Request, import_details (Importer)' && done.headTip === 'Hide the result',
+      && done.request.label === 'Request, import_details (Importer)' && done.headTip === '',
       'Request is at the right of the row, named after the tool and its server for a screen reader', done && { request: done.request, headTip: done.headTip });
     // R2b. Request is pressed in a block 24px tall, 4px past its words either side; under the pointer its words are in
     // the text's colour.

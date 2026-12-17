@@ -74,7 +74,7 @@ test('Show N more files and Collapse files are the card\'s last row, across it, 
   assert.ok(styleOf(CSS, 'body.cx-tl #log .changes-card .changes-more:hover').background, 'lit under the pointer as a file row is');
   /* Only a Codex page has the card; the shared button keeps its own look elsewhere. */
   for (const [, sels, decl] of rules(CSS)) {
-    for (const s of sels) if (/changes-(more|card|files)/.test(s)) assert.match(s, /^body\.cx-tl #log /, `${s} is for a Codex page only`);
+    for (const s of sels) if (/changes-(more|card|files)/.test(s)) assert.match(s, /^body(?:\.[\w-]+)*\.cx-tl(?:\.[\w-]+)* #log /, `${s} is for a Codex page only`);
     void decl;
   }
   assert.equal(styleOf(SHARED_CSS, '.changes-more').margin, '0 auto 8px', 'the shared rule is left as it is');

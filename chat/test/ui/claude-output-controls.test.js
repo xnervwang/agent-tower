@@ -59,7 +59,8 @@ test('a whole output has Show less as the first thing in its box, once, and the 
   assert.equal(b.type, 'button');
   assert.equal(b.className, 'out-less out-less-top', 'drawn as the Show less over an output unfolded from its middle');
   assert.equal(b.dataset.outWhole, '', 'marked for the page\'s press of it');
-  assert.equal(b.textContent, 'Show less');
+  assert.equal(b.attrs['aria-label'], 'Show less');
+  assert.equal(b.textContent, undefined, 'its words are drawn by the sheet, not put among the output\'s');
   assert.equal(L.SHOW_LESS, 'Show less');
   assert.equal(pre.children[0], b);
   assert.equal(entry.outBox.classList.contains('out-whole'), true);
@@ -72,12 +73,12 @@ test('a whole output has Show less as the first thing in its box, once, and the 
 });
 
 test('the page shows Show less only on a Claude Code page, for an output folded before, and folds it again on a press', () => {
-  assert.match(PAGE, /window\.ClaudeOutLines\.less\) window\.ClaudeOutLines\.less\(entry, AGENT === 'Claude Code' && !!CF && !tailed && !!entry\.outAll && !live && !!foldOf\(result\)\)/,
-    'not over an output unfolded from its middle, which has its own');
+  assert.match(PAGE, /window\.ClaudeOutLines\.less\) window\.ClaudeOutLines\.less\(entry, AGENT === 'Claude Code' && !!CF && !tailed && !live && \(\(!!entry\.outAll && !!foldOf\(result\)\) \|\| \(fold && entry\.outPresses > 0 && !fold\.tail\)\)\);/,
+    'all of a listing shown or some more of it, not an output unfolded from its middle, which has its own');
   const at = PAGE.indexOf("target.closest('button.out-less[data-out-whole]')");
   assert.ok(at > 0 && at < PAGE.indexOf("target.closest('button.out-more')"), 'handled before the count');
   const handler = PAGE.slice(at, PAGE.indexOf("target.closest('button.out-more')"));
-  assert.match(handler, /entry\.outAll = false;/);
+  assert.match(handler, /entry\.outAll = false;\n\s*entry\.outPresses = 0;/, 'its presses forgotten, or the page shows it open again');
   assert.match(handler, /showOutput\(entry,/);
   assert.match(handler, /entry\.outMore\.focus\(\{ preventScroll: true \}\)/, 'the focus goes back to the count');
 });
@@ -91,6 +92,7 @@ test('a listing\'s whole box is as tall as its lines; Show less only changes its
   assert.equal(top.float, 'right');
   assert.equal(top.margin, '-3px -6px -8px 6px', 'floating at the right of the first line, as the panel\'s');
   assert.equal(of(TAILCSS, 'body[data-agent="Claude Code"] .tool-out .out-less:hover').color, 'var(--vscode-foreground)');
+  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out button.out-less[data-out-whole]::before').content, '"Show less" / ""');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out button.out-less:hover').background, 'transparent', 'nothing drawn behind it');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out button.out-less:focus-visible')['outline-offset'], '-2px');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]).vscode-high-contrast .tool-out button.out-less')['text-decoration'], 'underline');

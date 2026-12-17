@@ -9,10 +9,10 @@
  *
  * The turn asks to Write a file with a short name, then one with a name wider than the card, then asks a question.
  * The first card, open, has no dot. Folded with its fold button it is its title alone: one line, 4px under the card's
- * top padding, the words 14px in from the title's left edge after a round dot 6px across whose top is 1px plus half a
- * line under the title's top, the card's fold button where it is on any folded card. The fold button's arrow is the
- * panel's caret, 16px square in two strokes 1.25px wide in the button's colour, down while open and up once folded.
- * The dot is in the panel's blue held
+ * top padding, the words 14px in from the title's left edge, its padding there, where a second line would start too,
+ * after a round dot 6px across in that padding whose top is 1px plus half a line under the title's top, the card's
+ * fold button where it is on any folded card. The fold button's arrow is the panel's caret, 16px square in two strokes
+ * 1.25px wide in the button's colour, down while open and up once folded. The dot is in the panel's blue held
  * to a lightness of .7 and a chroma of .16 in Dark 2026 and Default High Contrast, to a lightness of .55 in Light 2026
  * and Default High Contrast Light. Unfolded, the dot goes; the write is allowed. The second card folded keeps its title
  * on one line, cut with an ellipsis, its file's name running on in that line; it is declined. The question's card folded
@@ -114,7 +114,7 @@ async function run(t) {
      metrics agree, as on Linux); the dot 6px across, round, floated before the words, its top 1px plus half a line under
      the title's top, the words 14px in; the title not positioned and the fold button 8px in from the card's right edge
      and level with the title. */
-  const foldedTitle = (r) => !!r && r.folded && r.title.padTop === 4 && r.title.padBottom === 0 && r.title.padLeft === 0 && r.title.whiteSpace === 'nowrap'
+  const foldedTitle = (r) => !!r && r.folded && r.title.padTop === 4 && r.title.padBottom === 0 && r.title.padLeft === 14 && r.title.whiteSpace === 'nowrap'
     && r.title.textOverflow === 'ellipsis' && r.title.overflow === 'hidden' && r.title.position === 'static'
     && r.title.line.rows === 1 && r.title.line.height >= r.title.lineHeight - NEAR && r.title.line.height < 1.5 * r.title.lineHeight
     && near(r.title.height, 4 + r.title.line.height)

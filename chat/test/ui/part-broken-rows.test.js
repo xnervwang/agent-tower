@@ -36,6 +36,12 @@ function node(tag = 'div', cls = '', text) {
   };
   Object.defineProperty(e, 'nextSibling', { get() { return e.nextElementSibling; } });
   Object.defineProperty(e, 'firstElementChild', { get() { return e.children[0] || null; } });
+  /* The page's marks of a reply's room (markLines): attributes with no value. */
+  if (!e.hasAttribute) {
+    const marks = new Set();
+    e.hasAttribute = (k) => marks.has(k);
+    e.toggleAttribute = (k, on) => { if (on) marks.add(k); else marks.delete(k); return !!on; };
+  }
   return e;
 }
 
@@ -64,16 +70,16 @@ function page() {
     entry.el.textContent = item.text;
   };
   const names = ['nodes', 'ordered', 'userEntries', 'turnLast', 'toRender', 'plainOpen', 'thinking', 'resetting', 'entriesDrawn', 'create', 'fill', 'log',
-    'staged', 'keepQueuedLast', 'paintThinking', 'scheduleRender', 'el', 'icon', 'api', 'console', 'markLines', 'AGENT', 'cardRows'];
+    'staged', 'keepQueuedLast', 'paintThinking', 'scheduleRender', 'el', 'icon', 'api', 'console', 'markLines', 'AGENT', 'cardRows', 'statusEl', 'queuedEl'];
   const values = [new Map(), [], [], new Map(), new Set(), new Set(), new Set(), false, 0, create, fill, log,
     node('div'), () => {}, () => {}, () => {}, (tag, cls, text) => node(tag, cls, text), (n) => node('span', `codicon codicon-${n}`),
-    { postMessage: (m) => posted.push(m) }, { error: (e) => errors.push(e) }, () => lined.push(shown()), 'OpenCode', new WeakMap()];
+    { postMessage: (m) => posted.push(m) }, { error: (e) => errors.push(e) }, () => lined.push(shown()), 'OpenCode', new WeakMap(), node('div', 'status'), node('div', 'queued')];
   const rows = new Function(...names, `${PAGE.slice(from, to)}\nreturn { upsert, turnBroke };`)(...values);
   /* What the log shows, in order: each row's id, with a hidden one in brackets, and a card as "card: <its words>",
      "step card: <its words>" when it stands in its turn's line of steps. */
   const shown = () => log.children.map((c) => (/\bturn-broken\b/.test(c.className) ? `${/\bpart-broken-step\b/.test(c.className) ? 'step ' : ''}card: ${c.textContent}`
     : /\bturn-hidden\b/.test(c.className) ? `[${c.dataset.id}]` : c.dataset.id));
-  return { upsert: rows.upsert, turnBroke: rows.turnBroke, log, posted, errors, shown, lined, cardRows: values[values.length - 1] };
+  return { upsert: rows.upsert, turnBroke: rows.turnBroke, log, posted, errors, shown, lined, cardRows: values[names.indexOf('cardRows')] };
 }
 
 const item = (id, turn, text, kind = 'text') => ({ id, kind, turn, text, at: 1000 });
@@ -163,7 +169,8 @@ test('the line of a turn\'s steps leaves out the hidden row a card stands for', 
   const document = { body: node('body') };
   /* An OpenCode page marks the replies it shows Copy and Bookmark under, by the page's own helpers. */
   const P = require('../../media/chat.js');
-  new Function('document', 'log', 'earlierEl', 'AGENT', 'remarkRows', 'cardRows', 'P', `${m[1]}`)(document, log, node('div'), 'OpenCode', remarkRows, new WeakMap(), P);
+  /* The working line and the queue, which markLines never counts as rows after a reply. */
+  new Function('document', 'log', 'earlierEl', 'AGENT', 'remarkRows', 'cardRows', 'P', 'statusEl', 'queuedEl', `${m[1]}`)(document, log, node('div'), 'OpenCode', remarkRows, new WeakMap(), P, node('div', 'status'), node('div', 'queued'));
   assert.equal(call.dataset.steps, undefined, 'the call is a step alone');
   assert.equal(call.dataset.line, 'first last', 'and alone on its line');
   assert.equal(hidden.dataset.steps, undefined);
