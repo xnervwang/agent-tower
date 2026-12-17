@@ -227,6 +227,9 @@ const STYLES = Object.freeze([
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
+  /* The header of a Claude Code conversation in a tab, after chat.css and claude-row-look.css, whose rules for the
+     header it replaces there. */
+  ['media', 'claude-page-head.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -337,6 +340,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-card-states.js'],
   /* Marks the bar under the log while a request card waits there, for claude-card-gap.css; it starts itself. */
   ['media', 'claude-card-gap.js'],
+  /* The title button of a Claude Code conversation's header, which chat.js reads as window.ClaudePageHead. */
+  ['media', 'claude-page-head.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
