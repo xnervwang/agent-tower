@@ -148,7 +148,7 @@ async function run(t) {
       check((await f.evaluate(() => document.getElementById('input').value)) === DRAFT, 'folded: the message box keeps its draft alone', await f.evaluate(() => document.getElementById('input').value));
       await page.mouse.move(5, 5);
       await shot('claude-card-escape-02-folded-light', { features: ['claude-card-escape'], part: C.EDITOR,
-        expect: 'In the light theme: above the earlier three turns, a fourth turn with the line "I will count each item in the total." and its "Edit total.js" row, and under it the card folded to its title "Make this edit to total.js?" with its fold button, the turn still running; the message box holds "draft words". Not: the card\'s answers, a pill "Declined" or "Interrupted" on the fourth Edit row, or the words "use t4 please" in the message box.' });
+        expect: 'In the light theme: after the earlier turns, a fourth turn with the line "I will count each item in the total." and its "Edit total.js" row showing its change, and under it the card folded to its title "Make this edit to total.js?" with its fold button, the Stop button showing as the turn still runs; the message box holds "draft words"; beside the conversation the change\'s diff tab "total.js · Claude Code" may be open. Not: the card\'s answers, a pill "Declined" or "Interrupted" on the fourth Edit row, or the words "use t4 please" in the message box.' });
       await C.tap(f, `${CARD} button.perm-fold`);
       const unfolded = await until(async () => { const c = await card(); return c.open && !c.folded ? c : null; }, 5000, 100);
       check(!!unfolded && await focusOn('yes'), 'unfolded again, the focus on 1 Yes', await card());
@@ -175,6 +175,7 @@ async function run(t) {
     await closeTab(id);
     const gone = await until(async () => (((await chatTabs()) || []).some((x) => x.id === id) ? null : true), 15000, 300);
     check(!!gone && !!uri, 'the tab closes', { uri });
+    await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     if (uri) await call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "agentTower.chat.chat", { preview: false }); return true;', uri.uri);
     f = await frameWith(page, '#input', 30000, id);
     if (!check(!!f, 'the conversation opens again in a tab of its own', { id })) return;
