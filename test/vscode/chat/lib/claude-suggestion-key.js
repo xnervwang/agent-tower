@@ -18,9 +18,9 @@
  *   typed in      neither, while the box has words in it; both again once it is empty
  *   long          a suggestion longer than the box is wide is cut with an ellipsis, the key whole after it inside the
  *                 box
- * The layer is hidden from a screen reader, and the box keeps the suggestion as its placeholder. Every length within
- * half a pixel; each colour compared with what the theme's variable comes to on the page. The theme is put back as it
- * was.
+ * The layer is hidden from a screen reader, and the box, named Message input as the panel names its own, keeps the
+ * suggestion as its placeholder. Every length within half a pixel; each colour compared with what the theme's variable
+ * comes to on the page. The theme is put back as it was.
  */
 const common = require('./t3-replies-common');
 const { KEY } = require('../helper/stand-in-turns/claude-suggestion-key');
@@ -53,7 +53,7 @@ function readKey() {
     quiet: colour(hc ? 'var(--vscode-descriptionForeground)' : 'var(--cc-quiet)'),
     edge: colour(hc ? 'var(--vscode-contrastBorder)' : 'color-mix(in srgb, var(--cc-quiet) 75%, transparent)'),
     focused: !!input && document.activeElement === input && document.hasFocus(),
-    input: input && { placeholder: input.placeholder, value: input.value, box: box(input), padLeft: parseFloat(is.paddingLeft) },
+    input: input && { placeholder: input.placeholder, label: input.getAttribute('aria-label'), value: input.value, box: box(input), padLeft: parseFloat(is.paddingLeft) },
     hint: hint && { shown: shown(hint), ariaHidden: hint.getAttribute('aria-hidden'), suggestion: hint.classList.contains('has-suggestion'), box: shown(hint) ? box(hint) : null },
     words: ws && { text: words.textContent, style: ws.fontStyle, size: parseFloat(ws.fontSize), color: ws.color, family: ws.fontFamily, padEnd: ws.paddingInlineEnd,
       overflow: ws.textOverflow, cut: words.scrollWidth > words.clientWidth, box: box(words) },
@@ -92,8 +92,8 @@ async function run(t) {
       await focusBox();
       const v = await reading((x) => x.theme === tag && suggesting(KEY.short)(x) && x.focused && !!x.key);
       check(v.theme === tag && suggesting(KEY.short)(v), `${name}: the empty, idle box shows the suggestion in the layer over it`, { theme: v.theme, input: v.input, hint: v.hint, words: v.words });
-      check(!!v.hint && v.hint.ariaHidden === 'true' && !!v.input && v.input.placeholder === KEY.short,
-        `${name}: the layer is hidden from a screen reader, and the box keeps the suggestion as its placeholder`, { hint: v.hint, input: v.input });
+      check(!!v.hint && v.hint.ariaHidden === 'true' && !!v.input && v.input.placeholder === KEY.short && v.input.label === 'Message input',
+        `${name}: the layer is hidden from a screen reader, and the box, named Message input, keeps the suggestion as its placeholder`, { hint: v.hint, input: v.input });
       const w = v.words, k = v.key;
       check(!!w && w.style === 'italic' && near(w.size, v.chat) && w.color === v.quiet && w.padEnd === '1px',
         `${name}: the suggestion is in italics at the chat's text size (${v.chat}px), in the panel's quiet ink, 1px kept at its end`, { words: w, quiet: v.quiet });
