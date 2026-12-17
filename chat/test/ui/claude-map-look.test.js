@@ -180,6 +180,7 @@ test("a subagent's tool call ends in the engine's word where it gave one, and a 
   assert.match(VM, /const file = e\.name === 'Read' && e\.input && typeof e\.input\.file_path === 'string' \? e\.input\.file_path\.slice\(0, 4096\) : '';/, 'the step keeps its whole path');
   assert.match(VM, /\.\.\.\(typeof e\.end === 'string' && e\.end \? \{ end: e\.end\.slice\(0, 40\) \} : \{\}\)/, 'and the end the engine gave it');
   assert.match(rule('body:not([data-agent="Codex"]) .map-calls .map-tool-file'), /color: var\(--vscode-textLink-foreground\);/);
+  assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \.map-calls \.map-tool-file \{\n\s*text-decoration: underline;/, 'underlined in a high contrast theme');
   const pill = rule('body:not([data-agent="Codex"]) .map-calls .map-tool-end');
   for (const d of ['--cc-outcome-share: 17%;', 'border-radius: 1em;', 'padding-inline: .5em;', 'font-weight: 500;', 'margin: calc(var(--vscode-chat-font-size, 13px) * .75 - .625em) 0 0 auto;']) assert.ok(pill.includes(d), d);
   assert.match(rule('body:not([data-agent="Codex"]) .map-calls > [data-end="Failed"] > .map-tool-end'), /--cc-outcome-ink: var\(--cc-error-mark\);\n\s*--cc-outcome-share: 24%;/);

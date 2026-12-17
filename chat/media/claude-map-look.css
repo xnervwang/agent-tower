@@ -170,13 +170,14 @@ body:not([data-agent="Codex"]) .map-calls > :is([data-end="Blocked"], [data-end=
   box-shadow: none;
 }
 /* A Read's file by its name, in the link colour and the medium weight of what a call did; underlined under the
-   pointer. */
+   pointer, and always in a high contrast theme. */
 body:not([data-agent="Codex"]) .map-calls .map-tool-file {
   color: var(--vscode-textLink-foreground);
   text-decoration: none;
   cursor: pointer;
 }
-body:not([data-agent="Codex"]) .map-calls .map-tool-file:is(:hover, :focus-visible) {
+body:not([data-agent="Codex"]) .map-calls .map-tool-file:is(:hover, :focus-visible),
+body.vscode-high-contrast:not([data-agent="Codex"]) .map-calls .map-tool-file {
   text-decoration: underline;
 }
 /* How a call ended, where not Done, is the panel's pill at the line's end: the reading ink on 17% of itself (the strong
