@@ -4582,6 +4582,11 @@ async function main() {
        nothing; in a dark and a light theme and opened again from the transcript, on the stand-in claude program
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
+    /* Find in session over the lines a Claude Code call's row leaves out of its change, as the panel's find has them:
+       counted, shown as the row's text of its own when gone to, the button for them left as it is, hidden again when
+       the row folds; the removed lines folded into "N more removed lines" among them; a box of 40 lines scrolled to
+       its last; in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-find-rest.js). */
+    if (!real && step('claude-find-rest')) await require('./lib/claude-find-rest').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
