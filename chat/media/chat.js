@@ -3301,10 +3301,10 @@
     if (before) next(before, '');
     close();
     closeSteps();
-    /* The replies a Claude Code page shows Copy and Bookmark under at rest (P.lastReplies, chat.css .last-reply), marked
-       here, where each change to the log's rows ends up. A style rule that asked each reply about the rows after it
-       would have the browser ask every reply of the log again each time a row goes in. */
-    if (AGENT === 'Claude Code') {
+    /* The replies a Claude Code or OpenCode page shows Copy and Bookmark under at rest (P.lastReplies, chat.css
+       .last-reply), marked here, where each change to the log's rows ends up. A style rule that asked each reply about the
+       rows after it would have the browser ask every reply of the log again each time a row goes in. */
+    if (AGENT !== 'Codex') {
       const kids = [...log.children];
       const last = new Set(P.lastReplies(kids.map((n) => {
         const c = n.classList;

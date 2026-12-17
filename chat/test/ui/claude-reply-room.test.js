@@ -49,7 +49,7 @@ function value(css, sel, prop) {
   return m ? m[1].trim() : null;
 }
 const px = (v) => { assert.match(String(v), /^-?\d+(\.\d+)?px$|^0$/, `a length in px: ${v}`); return parseFloat(v); };
-const CC = 'body[data-agent="Claude Code"] .msg.reply.tl';
+const CC = 'body:not([data-agent="Codex"]) .msg.reply.tl';
 
 test('replyRooms gives each reply with Copy and Bookmark but the last ones the room of what follows it', () => {
   const user = { reply: false, ends: true, acts: false, user: true };
@@ -68,11 +68,12 @@ test('replyRooms gives each reply with Copy and Bookmark but the last ones the r
   assert.deepEqual(P.replyRooms([]), []);
 });
 
-test('a Claude Code page marks that room as it marks the last replies, only on replies whose own row holds Copy and Bookmark', () => {
+test('a Claude Code or OpenCode page marks that room as it marks the last replies, only on replies whose own row holds Copy and Bookmark', () => {
   const from = PAGE.indexOf('  function markLines() {');
   const body = PAGE.slice(from, PAGE.indexOf('\n  function showStaged(', from));
-  const branch = body.slice(body.indexOf("if (AGENT === 'Claude Code') {"));
-  assert.ok(branch.length > 0, 'the Claude Code branch of markLines');
+  const at = body.indexOf("if (AGENT !== 'Codex') {");
+  assert.ok(at >= 0, 'the Claude Code and OpenCode branch of markLines');
+  const branch = body.slice(at);
   assert.match(branch, /const rooms = P\.replyRooms\(kids\.map\(/);
   assert.match(branch, /acts: reply && !!n\.querySelector\(':scope > \.reply-acts'\)/);
   assert.match(branch, /user: c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)/);
@@ -81,7 +82,7 @@ test('a Claude Code page marks that room as it marks the last replies, only on r
   assert.equal((PAGE.match(/actsRoom/g) || []).length, 4, 'nothing else in the page writes it');
 });
 
-test('claude-reply-room.css gives the two rooms, on a Claude Code page only, after chat.css', () => {
+test('claude-reply-room.css gives the two rooms, on a Claude Code or OpenCode page only, after chat.css', () => {
   assert.ok(at('claude-reply-room.css') > at('chat.css'), 'loaded after chat.css');
   const pad = value(CSS, 'body .msg.reply.tl', 'padding');
   assert.equal(pad, '10px 0 8px', 'chat.css\'s room under a reply');
@@ -104,19 +105,19 @@ test('claude-reply-room.css gives the two rooms, on a Claude Code page only, aft
 
   for (const [sel] of rules(ROOM)) {
     for (const one of sel.split(',')) {
-      assert.ok(one.trim().startsWith(`${CC}[data-acts-room`), `${one.trim()}: a Claude Code reply's room`);
+      assert.ok(one.trim().startsWith(`${CC}[data-acts-room`), `${one.trim()}: a Claude Code or OpenCode reply's room`);
       assert.doesNotMatch(one, /:hover|:focus|\.on\b|reply-mark/, `${one.trim()}: the same room at rest, under the pointer, with the focus and bookmarked`);
     }
   }
 });
 
 test('the row under a reply keeps its place whether or not Copy and Bookmark show', () => {
-  const shown = rule(CSS, 'body[data-agent="Claude Code"] .msg.reply.last-reply > .reply-acts > .reply-act,\n'
-    + 'body[data-agent="Claude Code"] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,\n'
-    + 'body[data-agent="Claude Code"] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act');
+  const shown = rule(CSS, 'body:not([data-agent="Codex"]) .msg.reply.last-reply > .reply-acts > .reply-act,\n'
+    + 'body:not([data-agent="Codex"]) .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,\n'
+    + 'body:not([data-agent="Codex"]) .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act');
   assert.ok(shown, 'the rule that shows them under the pointer, with the focus and bookmarked');
   assert.deepEqual(shown.split(';').map((d) => d.trim()).filter(Boolean), ['opacity: 1'], 'it only shows them');
-  assert.deepEqual(rule(CSS, 'body[data-agent="Claude Code"] .msg.reply > .reply-acts > .reply-act').split(';').map((d) => d.trim()).filter(Boolean),
+  assert.deepEqual(rule(CSS, 'body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act').split(';').map((d) => d.trim()).filter(Boolean),
     ['opacity: 0'], 'at rest they are only hidden');
   /* No sheet changes the row's or its buttons' size, place or display on the pointer, the focus or a bookmark. */
   const LAYOUT = /(?:^|;)\s*(display|visibility|height|min-height|max-height|width|margin[\w-]*|padding[\w-]*|position|top|bottom|inset[\w-]*|flex[\w-]*|line-height|font-size|border-width|border)\s*:/;
@@ -130,10 +131,10 @@ test('the row under a reply keeps its place whether or not Copy and Bookmark sho
   }
 });
 
-test('the Codex and OpenCode pages keep chat.css\'s room under a reply', () => {
+test('the Codex page keeps chat.css\'s room under a reply', () => {
   for (const [name, text] of SHEETS) {
     assert.ok(!/data-acts-room/.test(text) || name === 'claude-reply-room.css', `${name} does not read the mark`);
   }
-  assert.doesNotMatch(ROOM, /data-agent="(Codex|OpenCode)"/);
-  assert.match(PAGE.slice(PAGE.indexOf('  function markLines() {')), /if \(AGENT === 'Claude Code'\) \{[\s\S]*?P\.replyRooms\(/, 'marked on a Claude Code page only');
+  assert.doesNotMatch(ROOM, /body\[data-agent=/, 'each rule leaves a Codex page out, an OpenCode page in');
+  assert.match(PAGE.slice(PAGE.indexOf('  function markLines() {')), /if \(AGENT !== 'Codex'\) \{[\s\S]*?P\.replyRooms\(/, 'marked on a Claude Code or OpenCode page, not a Codex one');
 });
