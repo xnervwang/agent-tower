@@ -2383,13 +2383,23 @@ ${files.scripts}
     return null;
   }
 
+  /* What goes with a message automatically: selection.js context(), { selection, file }, or null. A file with no path on
+     disk, an untitled document, goes on a Claude Code page alone, where the engine names it as the Claude Code panel
+     does; OpenCode takes a file by its path. */
+  editorContext() {
+    let ctx = null;
+    try { ctx = this.selection && typeof this.selection.context === 'function' ? this.selection.context() : null; } catch (_) { ctx = null; }
+    if (!ctx) return null;
+    const file = ctx.file && ((this.conversation && this.conversation.engine) === 'claude' || path.isAbsolute(String(ctx.file.path || ''))) ? ctx.file : null;
+    return { selection: ctx.selection || null, file };
+  }
+
   /* The selection the page's button adds, and what goes with a message automatically: { selection, file }
-     (selection.js context()). */
+     (editorContext()). */
   postSelection() {
     let label = '';
     try { const d = this.selection && this.selection.describe(); label = d && d.label ? String(d.label) : ''; } catch (_) { /* none */ }
-    let context = { selection: null, file: null };
-    try { if (this.selection && typeof this.selection.context === 'function') context = this.selection.context() || context; } catch (_) { /* none */ }
+    const context = this.editorContext() || { selection: null, file: null };
     /* A selection's lines too, which the page counts as the Claude Code panel's new look does ("3 lines selected"). */
     const pick = (x) => (x ? { path: String(x.path), name: String(x.name), label: String(x.label), key: String(x.key),
       ...(Number(x.startLine) > 0 ? { startLine: Number(x.startLine), endLine: Math.max(Number(x.startLine), Number(x.endLine) || 0) } : {}) } : null);
@@ -2603,8 +2613,7 @@ ${files.scripts}
      `opened`: it goes by itself, not added by the user, and the engine says so to the agent its own way. */
   addContext(want, files) {
     if (!want || typeof want.key !== 'string' || !this.selection) return;
-    let ctx = null;
-    try { ctx = typeof this.selection.context === 'function' ? this.selection.context() : null; } catch (_) { ctx = null; }
+    const ctx = this.editorContext();
     if (!ctx) return;
     if (want.kind === 'selection' && ctx.selection && ctx.selection.key === want.key) {
       let item = null;
@@ -3028,13 +3037,15 @@ ${files.scripts}
       case 'cancelSideQuestion':
         if (this.sideAsking && this.sideAsking.id === String(msg.id || '')) this.sideAsking.ctl.abort();
         break;
-      /* The work plan's line of the information box, for the box over the context ring. */
+      /* The work plan's line of the agent's information, for the box over the context ring: the rows' plan, which is not
+         a row of the information box (src/host/info-rows.js engineRows), else a Work plan row among them. */
       case 'meterInfo':
         if (!this.info) break;
         Promise.resolve().then(() => this.info()).then(
           (rows) => {
             const row = (Array.isArray(rows) ? rows : []).find((r) => r && r.label === 'Work plan');
-            this.post({ type: 'meterInfo', plan: row && row.value != null ? String(row.value).slice(0, 400) : '' });
+            const plan = rows && typeof rows.plan === 'string' && rows.plan ? rows.plan : row && row.value != null ? row.value : '';
+            this.post({ type: 'meterInfo', plan: String(plan).slice(0, 400) });
           },
           () => this.post({ type: 'meterInfo', plan: '' }));
         break;
