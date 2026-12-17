@@ -4497,12 +4497,18 @@
     /* On a Claude Code page each press of a listing's count shows some more of its lines left out (ClaudeOutLines.unfold). */
     entry.outSteps = !!CF;
     if (fold && CF && entry.outPresses && !fold.tail) { fold = CF.unfold(fold, entry.outPresses); if (!fold) entry.outAll = true; }
+    /* What a command that failed printed, a PowerShell call's too, is drawn line by line there, its errors in the error
+       ink (window.ClaudeFailedOut). */
+    const FO = AGENT !== 'Codex' && it.state === 'error' && window.ClaudeFailedOut
+      && window.ClaudeFailedOut.takes(it.name, shell && entry.exitAtEnd, result) ? window.ClaudeFailedOut : null;
+    if (!FO && window.ClaudeFailedOut) window.ClaudeFailedOut.clear(entry);
     if (!OL) {
       if (window.ClaudeOutLines) window.ClaudeOutLines.clear(entry);
-      setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
+      if (!FO) setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
     }
-    /* A failed command's output on a Claude Code or OpenCode page, a line at a time (window.ClaudeShellFailure). */
-    if (!OL && AGENT !== 'Codex' && shell && it.state === 'error' && !fold && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
+    /* A failed command's output on a Claude Code or OpenCode page, a line at a time (window.ClaudeShellFailure), where
+       ClaudeFailedOut does not draw it. */
+    if (!OL && !FO && AGENT !== 'Codex' && shell && it.state === 'error' && !fold && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
     entry.outMore.hidden = !fold;
     entry.outOpen.hidden = !(shell && (fold || (entry.outAll && foldOf(result))));
     if (fold) {
@@ -4518,6 +4524,7 @@
        count is pressed, all of them or some more at each press, under Show less (ClaudeOutLines.less); an output folded
        over its middle has ClaudeOutTail's. */
     if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, AGENT === 'Claude Code' && !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result)) || (fold && entry.outPresses > 0 && !fold.tail)));
+    if (FO) FO.paint(entry, { text: fold ? fold.head : result, all: result, folded: !!fold, whole: !!entry.outAll, opens: FO.opens(it.result) });
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
      each comment with its number, the words it is on, cut to 80 characters, and what it says. */
