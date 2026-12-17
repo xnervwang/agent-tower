@@ -92,6 +92,8 @@ function createEnds({ folder = () => '', now = Date.now } = {}) {
         continue;
       }
       if (!n.endsWith('.json')) continue;
+      /* One told already, given back by a window that took the claim for stale: told once. */
+      if (fs.existsSync(path.join(d, `${n.slice(0, -5)}.done`))) { unlink(file); continue; }
       const e = readJson(file);
       if (!e || !THREAD_ID.test(String(e.thread)) || !(now() - (+e.at || 0) <= KEEP_MS)) { unlink(file); continue; }
       add(String(e.thread).toLowerCase(), { ...e, key: n.slice(0, -5) });
@@ -116,7 +118,9 @@ function createEnds({ folder = () => '', now = Date.now } = {}) {
     for (const e of waiting().get(id) || []) {
       const from = path.join(d, `${e.key}.json`);
       const to = `${from}.${process.pid}.sending`;
-      try { fs.renameSync(from, to); taken.push({ e, to }); mine.add(to); } catch (_) { /* another window took it */ }
+      try { fs.renameSync(from, to); taken.push({ e, to }); mine.add(to); } catch (_) { continue; /* another window took it */ }
+      /* A rename keeps the time the end was written down; a claim is stale from when it was taken. */
+      try { const t = new Date(now()); fs.utimesSync(to, t, t); } catch (_) { /* gone */ }
     }
     return {
       ends: taken.map((t) => t.e),
