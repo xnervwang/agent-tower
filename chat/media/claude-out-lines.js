@@ -29,7 +29,8 @@
  * over a count of the rest. Any other command's shows its first HEAD_KEPT lines, a row with the count of the lines
  * left out and Open in editor at its right, then its last TAIL_SHOWN lines, the last of them wrapping onto two rows
  * at most; past HEAD_SHOWN + HEAD_SPARE lines, while more than HEAD_SPARE would be left out, and with no blank lines
- * at the edges of what is left out. The page's count and Open in editor stand in that row while it shows (dock).
+ * at the edges of what is left out. The page's count and Open in editor stand in that row while it shows (dock); the
+ * lines it leaves out stay in the box, hidden, and a copy of the box's words takes them (copiesRest).
  *
  * Its functions but paint, clear and the box's foot have no DOM, so the tests can require it. The pages load it as
  * window.ClaudeOutLines.
@@ -241,6 +242,24 @@
     observer.observe(pre);
   }
 
+  /* Has a copy of words on the page of `doc` take the lines a fold over the middle of an output leaves out, as the
+     Claude Code panel's does: those of a fold the selection holds whole are shown for the copy and hidden again before
+     the page is next drawn. One listener for each page's window. */
+  const copying = new WeakSet();
+  function copiesRest(doc) {
+    const win = doc.defaultView;
+    if (!win || copying.has(win) || typeof doc.addEventListener !== 'function') return;
+    copying.add(win);
+    doc.addEventListener('copy', () => {
+      const sel = win.getSelection && win.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      const shown = [...doc.querySelectorAll('.out-rest[hidden]')].filter((e) => sel.containsNode(e));
+      if (!shown.length) return;
+      for (const e of shown) e.hidden = false;
+      win.requestAnimationFrame(() => { for (const e of shown) e.hidden = true; });
+    }, true);
+  }
+
   /* Puts the box's count of more lines and its Open in editor (entry.outMore, entry.outOpen) in `row`, the row of a
      fold, or back where the page put them, under the box, for no row: a marker is left where each was. */
   function dock(entry, row) {
@@ -266,7 +285,8 @@
    *
    * `page`, on a Claude Code page: { total }, how many lines the whole output has, and for a fold over the middle of it
    * { tail, rest } too, `text` then the lines over the row of the fold, `tail` those under it and `rest` those left
-   * out, which the row holds (outRest) for the page's search; the row has the box's count and Open in editor (dock).
+   * out, which the row holds (outRest) for the page's search and a hidden block under it holds for a copy; the row has
+   * the box's count and Open in editor (dock).
    */
   function paint(entry, text, command, folded, whole, page) {
     const pre = entry.outPre;
@@ -289,8 +309,14 @@
         const row = doc.createElement('span');
         row.className = 'out-fold';
         row.outRest = String(page.rest || '');
-        pre.replaceChildren(...head.map((s) => span(s, false)), row, ...tail.map((s, i) => span(s, i === tail.length - 1)));
+        /* The lines left out, hidden under the row, where a copy of the box's words takes them (copiesRest). */
+        const rest = doc.createElement('span');
+        rest.className = 'out-rest';
+        rest.hidden = true;
+        rest.textContent = `${row.outRest}\n`;
+        pre.replaceChildren(...head.map((s) => span(s, false)), row, rest, ...tail.map((s, i) => span(s, i === tail.length - 1)));
         dock(entry, row);
+        copiesRest(doc);
       } else {
         dock(entry, null);
         const shapes = lineShapes(command, text, folded, whole, total);
@@ -323,6 +349,6 @@
     watch(entry, false);
   }
 
-  return { listsOnly, listingStep, wrapsFrom, hang, lineShapes, linesOf, cuts, foot, paint, clear, dock, trimmed, tailFrom, keptOver, foldOf,
-    moreWords, HANG_MOST, ALL_WRAP, SHOW_MORE, HEAD_SHOWN, HEAD_SPARE, HEAD_KEPT, TAIL_SHOWN };
+  return { listsOnly, listingStep, wrapsFrom, hang, lineShapes, linesOf, cuts, foot, paint, clear, dock, copiesRest, trimmed, tailFrom, keptOver,
+    foldOf, moreWords, HANG_MOST, ALL_WRAP, SHOW_MORE, HEAD_SHOWN, HEAD_SPARE, HEAD_KEPT, TAIL_SHOWN };
 }));

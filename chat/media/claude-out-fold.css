@@ -39,3 +39,16 @@ body[data-agent="Claude Code"] .tool-out.out-lined .out-fold > .out-open {
   font-size: inherit;
   line-height: inherit;
 }
+/* The count's arrow no taller than itself, so that the row stays a row and a half high. */
+body[data-agent="Claude Code"] .tool-out.out-lined .out-fold > .out-more::after {
+  line-height: 1;
+}
+/* Open in editor, in the row or under the box (one button the page moves), underlined 2px under its words in 75% of
+   their ink, as the panel underlines it; in a high contrast theme in the whole of it. */
+body[data-agent="Claude Code"] .tool-out.out-lined .out-open {
+  text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
+  text-underline-offset: 2px;
+}
+body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-open {
+  text-decoration-color: currentColor;
+}

@@ -4582,6 +4582,11 @@ async function main() {
        nothing; in a dark and a light theme and opened again from the transcript, on the stand-in claude program
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
+    /* A long command output on a Claude Code page folded as the panel's new look folds it: a script's first three and last
+       five lines about a row with the count and Open in editor, a listing's first five over the count, a copy taking the
+       lines left out, the count's press opening no editor, Find in session going into them; in a dark, a light and a high
+       contrast theme, on the stand-in claude program (lib/claude-out-fold.js). */
+    if (!real && step('claude-out-fold')) await require('./lib/claude-out-fold').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

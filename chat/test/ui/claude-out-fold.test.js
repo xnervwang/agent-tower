@@ -139,10 +139,11 @@ test('the row of a fold stands between the lines kept over it and those under it
   const f = L.foldOf('sh long.sh', out(12));
   entry.outMore.textContent = L.moreWords(f.hidden);
   L.paint(entry, f.head, 'sh long.sh', true, false, { total: f.total, tail: f.tail, rest: f.rest });
-  assert.deepEqual(pre.children.map((s) => [s.className, s.textContent]), [
-    ['out-line', 'line 1\n'], ['out-line', 'line 2\n'], ['out-line', 'line 3\n'],
-    ['out-fold', '4 more linesOpen in editor'],
-    ['out-line', 'line 8\n'], ['out-line', 'line 9\n'], ['out-line', 'line 10\n'], ['out-line', 'line 11\n'], ['out-line out-wraps out-clamp', 'line 12']]);
+  assert.deepEqual(pre.children.map((s) => [s.className, s.textContent, !!s.hidden]), [
+    ['out-line', 'line 1\n', false], ['out-line', 'line 2\n', false], ['out-line', 'line 3\n', false],
+    ['out-fold', '4 more linesOpen in editor', false], ['out-rest', `${out(4, 4)}\n`, true],
+    ['out-line', 'line 8\n', false], ['out-line', 'line 9\n', false], ['out-line', 'line 10\n', false], ['out-line', 'line 11\n', false],
+    ['out-line out-wraps out-clamp', 'line 12', false]], 'the lines left out hidden under the row, in their place for a copy');
   const row = pre.children[3];
   assert.deepEqual(row.children, [entry.outMore, entry.outOpen], 'the count, then Open in editor');
   assert.equal(row.outRest, out(4, 4), 'the row holds the lines it leaves out, for the page\'s search');
@@ -177,6 +178,27 @@ test('a listing folded behind its count keeps the count under the box; another p
   assert.equal(pre.children[3].className, 'out-line out-wraps out-clamp', 'on a Claude Code page its short output\'s last line wraps');
 });
 
+test('a copy of a selection that holds a fold\'s hidden lines takes them, hidden again before the page is drawn', () => {
+  let heard = null;
+  const frames = [];
+  const rest = [{ hidden: true, name: 'in' }, { hidden: true, name: 'out' }];
+  const sel = { rangeCount: 1, containsNode: (e) => e.name === 'in' };
+  const win = { getSelection: () => sel, requestAnimationFrame: (fn) => frames.push(fn) };
+  const doc = { defaultView: win, querySelectorAll: (q) => (q === '.out-rest[hidden]' ? rest.filter((e) => e.hidden) : []),
+    addEventListener: (type, fn, capture) => { if (type === 'copy' && capture === true) heard = heard ? 'twice' : fn; } };
+  L.copiesRest(doc);
+  L.copiesRest(doc);
+  assert.equal(typeof heard, 'function', 'one listener for the window, heard before the page\'s own');
+  heard();
+  assert.deepEqual(rest.map((e) => e.hidden), [false, true], 'the fold the selection holds is shown for the copy, another not');
+  assert.equal(frames.length, 1);
+  frames[0]();
+  assert.deepEqual(rest.map((e) => e.hidden), [true, true], 'and hidden again before the page is next drawn');
+  sel.rangeCount = 0;
+  heard();
+  assert.equal(frames.length, 1, 'nothing selected, nothing shown');
+});
+
 /* ---------- the style sheet ---------- */
 
 test('the row is the panel\'s: the quiet ink, the chat\'s font at 0.85 of its size, a hairline to Open in editor at the right', () => {
@@ -191,6 +213,10 @@ test('the row is the panel\'s: the quiet ink, the chat\'s font at 0.85 of its si
     'align-self': 'auto', margin: '-1px 0 -1px -8px', padding: '0 5px 0 7px', border: '1px solid transparent', 'font-size': 'inherit', 'line-height': 'inherit',
   }, 'its words where the lines start, as high as the row');
   assert.deepEqual(of(rules, `${ROW} > .out-open`), { order: '1', margin: '0', 'font-size': 'inherit', 'line-height': 'inherit' }, 'after the hairline');
+  assert.deepEqual(of(rules, `${ROW} > .out-more::after`), { 'line-height': '1' }, 'the arrow no taller than itself');
+  assert.deepEqual(of(rules, 'body[data-agent="Claude Code"] .tool-out.out-lined .out-open'), {
+    'text-decoration-color': 'color-mix(in srgb, currentColor 75%, transparent)', 'text-underline-offset': '2px' }, 'underlined as the panel underlines it');
+  assert.deepEqual(of(rules, 'body[data-agent="Claude Code"].vscode-high-contrast .tool-out.out-lined .out-open'), { 'text-decoration-color': 'currentColor' });
   assert.ok(rules.every((r) => r.selector.startsWith('body[data-agent="Claude Code"]')), 'a Claude Code page\'s alone');
   assert.ok(at('claude-out-fold.css') > at('claude-out-lines.css') && at('claude-out-fold.css') > at('chat.css'), 'after the sheets whose rules it sets again');
 });
