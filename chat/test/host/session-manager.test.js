@@ -305,6 +305,22 @@ test('a reply the user is looking at and an aborted turn do not mark the convers
   assert.strictEqual(away.manager.snapshot(A).lastReplyAt, 0);
 });
 
+test('a reply that lands while the user looks at its page counts as viewed then, which a later reading of the row keeps', async () => {
+  const looking = setup({ looking: true });
+  await looking.manager.open(A);
+  looking.made[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 9 });
+  const seen = looking.manager.snapshot(A);
+  assert.strictEqual(seen.lastReplyAt, 9);
+  assert.strictEqual(seen.viewedAt, 5000, 'viewed when the window learned of the reply, no earlier than the reply');
+  assert.ok(seen.viewedAt >= seen.lastReplyAt);
+
+  const away = setup();
+  await away.manager.open(A);
+  away.made[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 9 });
+  assert.strictEqual(away.manager.snapshot(A).unseen, true);
+  assert.strictEqual(away.manager.snapshot(A).viewedAt, undefined, 'one nobody looked at is not viewed');
+});
+
 test('a conversation another live window runs is not opened here', async () => {
   const { dir } = setup();
   const elsewhere = createLocks({ dir, pid: 4242, alive: () => true });
