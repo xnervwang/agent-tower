@@ -75,6 +75,9 @@ test('a shell command is read for its statements and here-documents, or not at a
   assert.deepEqual([...CF.script(['a && \\', '  b', 'c |', '  d', 'e']).starts], [0, 2, 4], 'nor on a line a backslash or a join goes on to');
   assert.equal(CF.script(['case x in a) ;; esac']), null);
   assert.equal(CF.script(['f() { echo; }']), null);
+  assert.equal(CF.script(['coproc cat']), null);
+  assert.equal(CF.script(['echo $(date', '+%s']), null, 'a bracket not closed');
+  assert.equal(CF.script(['echo `date', '+%s']), null, 'nor a backquote');
   assert.equal(CF.script(['echo "open', 'quote']), null);
   assert.equal(CF.script(['cat <<EOF', 'no end']), null);
   assert.equal(CF.script(['cat <<EOF', 'goes on \\', 'EOF']), null, 'an unquoted here-document line ending in a backslash');
