@@ -1099,11 +1099,14 @@ function start(context, log, gate, channel, core) {
         if (name === 'instructions') return openInstructions(instructionsFile(conv.engine || 'opencode', instructionsFolder()));
         if (name === 'extension-settings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension ? context.extension.id : 'xnervwang.agent-tower'}`);
         if (name === 'docs') return vscode.env.openExternal(vscode.Uri.parse(DOCS_URL));
-        /* As Claude Code's /copy: a Claude Code conversation counts its reply texts one by one, the others each turn's. */
+        /* As Claude Code's /copy: a Claude Code conversation counts its reply texts one by one, the others each turn's.
+           A Codex conversation says what it copied in a grey line in the conversation, as Claude Code's panel leaves
+           one; the other pages show it as a note. */
         if (name === 'copy') {
           const pick = copyPick(chat.state.items, text, { perMessage: (conv.engine || 'opencode') === 'claude' });
-          if (pick.text === undefined) { chat.post({ type: 'note', text: pick.notice }); return false; }
-          return Promise.resolve(vscode.env.clipboard.writeText(pick.text)).then(() => { chat.post({ type: 'note', text: pick.notice }); return true; });
+          const say = (said) => (conv.engine === 'codex' ? chat.noteLine(said) : chat.post({ type: 'note', text: said }));
+          if (pick.text === undefined) { say(pick.notice); return false; }
+          return Promise.resolve(vscode.env.clipboard.writeText(pick.text)).then(() => { say(pick.notice); return true; });
         }
         if (name === 'export') return exportConversation(typeof text === 'string' ? text : '');
         return undefined;

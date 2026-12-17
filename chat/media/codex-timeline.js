@@ -1993,6 +1993,11 @@
       if (c.limitError) { c.limitError.hidden = !low; put(c.limitError, low ? `Enter ${s.limit.minimum} or more to cover the subagents already loaded or starting.` : ''); }
       for (const b of [c.cancel, c.update, c.close]) b.disabled = !!entry.sent;
       if (c.update) c.update.disabled = !!entry.sent || low;
+      /* While it waits it stands in the message box's place, as Codex's page puts it: under Work locally, right over
+         the box, which codex-timeline.css takes out of the page meanwhile. Answered, chat.js puts it back in the log. */
+      const dock = entry.el.parentElement;
+      const box = dock && dock.id === 'dock' ? [...dock.children].find((c) => c.id === 'composer') : null;
+      if (box && entry.el.nextElementSibling !== box) dock.insertBefore(entry.el, box);
     }
     /* Answers the suggestion: Update with the settings chosen; Cancel, and the ×, with no change: a decline, or for
        the suggestion of where to keep them alone, its own answer "no", as Codex's page answers. */

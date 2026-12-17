@@ -423,8 +423,17 @@ async function chatStep(t) {
       return { lines: p ? p.innerText.split('\n') : [], br: !!(p && p.querySelector('br')), table: !!(scroll && scroll.querySelector('table')),
         role: scroll ? scroll.getAttribute('role') : '', name: scroll ? scroll.getAttribute('aria-label') : '',
         copyTable: !!r.querySelector('.table-copy') || [...r.querySelectorAll('button')].some((b) => /Copy table/.test(b.textContent + (b.title || '') + (b.getAttribute('aria-label') || ''))),
-        tip: copy ? copy.title : '', label: copy ? copy.getAttribute('aria-label') : '' };
+        tip: copy ? copy.title : '', label: copy ? copy.getAttribute('aria-label') : '',
+        /* As Codex's own page lays a table out: at least as wide as the reply's words, on the page with no edge or fill. */
+        wide: (() => { const tb = scroll && scroll.querySelector('table'); const md = r.querySelector('.md'); if (!tb || !md) return null;
+          const cs = getComputedStyle(tb); const mcs = getComputedStyle(md);
+          return { table: Math.round(tb.getBoundingClientRect().width), words: Math.round(md.clientWidth - parseFloat(mcs.paddingLeft) - parseFloat(mcs.paddingRight)),
+            edge: cs.borderTopWidth, fill: cs.backgroundColor, radius: cs.borderTopLeftRadius,
+            head: (() => { const th = tb.querySelector('th'); return th ? getComputedStyle(th).borderBottomWidth : ''; })() }; })() };
     });
+    check(!!reply && !!reply.wide && reply.wide.table >= reply.wide.words - 1 && reply.wide.edge === '0px' && reply.wide.radius === '0px'
+      && /^rgba\(0, 0, 0, 0\)$|^transparent$/.test(reply.wide.fill) && reply.wide.head === '1px',
+      "its table is as wide as the reply's words, with no edge, corners or fill, a line under its head, as Codex's page lays one out", reply && reply.wide);
     check(!!reply && reply.br && reply.lines.join('|') === 'Totals by month:|January is up, February is down.',
       "a reply's single line break is a line break on a Codex page", reply);
     check(!!reply && reply.table && reply.role === 'group' && reply.name === 'Table' && !reply.copyTable,
@@ -433,7 +442,7 @@ async function chatStep(t) {
       'the Copy under the reply says Copy response, and Copy response to clipboard to a screen reader', reply);
     await page.mouse.move(2, 450);
     await shot('cxm3-reply-breaks-table', { features: ['codex reply breaks and tables'], part: EDITOR,
-      expect: 'A Codex reply: "Totals by month:" and "January is up, February is down." on two lines of one paragraph, then a table with the columns Month and Total and the rows January 12 and February 9, in a box with a thin border and round corners; no "Copy table" button anywhere on or over the table. Under the reply its small Copy, Bookmark and More actions buttons. A green notice "Copied conversation as Markdown" from the copy before may still show at the top.' });
+      expect: 'A Codex reply: "Totals by month:" and "January is up, February is down." on two lines of one paragraph, then a table with the columns Month and Total and the rows January 12 and February 9, as wide as the text of the reply, with no border, round corners or fill around it, a line under its head row and a fainter one between its rows; no "Copy table" button anywhere on or over the table. Under the reply its small Copy, Bookmark and More actions buttons. A green notice "Copied conversation as Markdown" from the copy before may still show at the top.' });
     await clearClipboard(t);
     const clicked = Date.now();
     await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply button.reply-copy')].pop(); if (b) { b.dataset.cxmClicked = '1'; b.click(); } });
