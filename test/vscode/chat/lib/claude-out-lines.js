@@ -6,13 +6,15 @@
 /*
  * A command's output line by line in its box on a Claude Code page about 393 pixels wide, for test/vscode/chat/run.js on
  * the stand-in claude program (lib/t3-replies-common.js, helper/stand-in-turns/claude-out-lines.js), as the Claude Code
- * panel's new look draws it (chat/media/claude-out-lines.js and .css): the turn runs four commands whose lines are wider
+ * panel's new look draws it (chat/media/claude-out-lines.js and .css): the turn runs five commands whose lines are wider
  * than the page. In Dark Modern and Light Modern: the twelve lines of a listing show their first five, each on one row
  * cut short with an ellipsis, in the box's text colour, five rows high, its count of more lines under them; the box has
  * nothing to scroll sideways, and a copy of its lines has them whole. Of the five lines of a script the first four are
  * on one row each and the last wraps onto two rows, set in by two characters, with Show more and Open in editor under
  * it. The three lines of a listing are on a row each, with Show more; the three of a script all wrap, no row left out
- * and no Show more. Show more shows the five lines whole, every line wrapping, set in by two characters, the one that
+ * and no Show more. A line of 300 characters wraps onto two rows cut short, with Show more and Open in editor under it;
+ * Show more shows it whole, Show less folds it again, and on a page wide enough that it takes three rows all three show,
+ * with no Show more. Show more shows the five lines whole, every line wrapping, set in by two characters, the one that
  * starts with four spaces by six. Sizes within half a pixel. The theme, the layout and the tab are put back as they were.
  */
 const common = require('./t3-replies-common');
@@ -60,9 +62,11 @@ function readOut() {
       return { cls: s.className, text: s.textContent, h: r2(h), rows: r2(h / lh), ws: c.whiteSpace, to: c.textOverflow, ox: c.overflowX,
         cut: s.scrollWidth - s.clientWidth > 1 || s.scrollHeight - s.clientHeight > 1, indent: c.textIndent, color: c.color };
     });
-    return { cmd, lined: out.classList.contains('out-lined'), text: pre.textContent, lh, ch: chOf(pre), color: pc.color,
+    return { cmd, lined: out.classList.contains('out-lined'), text: pre.textContent, lh, ch: chOf(pre), color: pc.color, spare: pre.classList.contains('out-row-spare'),
+      innerW: pre.clientWidth - parseFloat(pc.paddingLeft) - parseFloat(pc.paddingRight),
       inner: r2(pre.clientHeight - parseFloat(pc.paddingTop) - parseFloat(pc.paddingBottom)), sideways: pre.scrollWidth - pre.clientWidth, lines,
-      more: shown(row.querySelector('.out-more')) ? row.querySelector('.out-more').textContent : '', open: shown(row.querySelector('.out-open')) };
+      more: shown(row.querySelector('.out-more')) ? row.querySelector('.out-more').textContent : '', open: shown(row.querySelector('.out-open')),
+      foot: [...(out.querySelector('.out-foot') || { children: [] }).children].filter(shown).map((b) => b.textContent) };
   });
   return { status: document.body.dataset.status || '', theme: document.body.dataset.vscodeThemeId || '', classes: [...document.body.classList], width: innerWidth, boxes };
 }
@@ -80,24 +84,30 @@ async function run(t) {
   const c = await common.open(t, 'out-lines');
   if (!c) return;
   try {
-    /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it, once
-       the layout under the page is done (lib/editor-room.js). */
-    await widthTo(t, c.f, WIDTH, { most: 0.8 });
+    /* The chat's group the share of the editor area that leaves its page `width` wide, an empty group beside it, read
+       once the layout under the page is done (lib/editor-room.js), within a pixel or as near as the editor area lets
+       it be; the page's width then. */
+    const widthNow = () => c.f.evaluate(() => innerWidth).catch(() => 0);
+    const sizeTo = async (width) => {
+      await widthTo(t, c.f, width, { most: 0.8 });
+      return widthNow();
+    };
+    await sizeTo(WIDTH);
     await c.again();
 
-    // OL1. The turn's four commands, each with its box.
-    await c.send('[turn:claude-out-lines] Run the four commands.');
+    // OL1. The turn's five commands, each with its box.
+    await c.send('[turn:claude-out-lines] Run the five commands.');
     const ended = await c.ended(OUT.done);
-    check(!!ended, 'the turn of four commands ends', ended && ended.log.slice(-400));
-    common.drewCleanly(check, ended, 'the boxes of four commands');
+    check(!!ended, 'the turn of five commands ends', ended && ended.log.slice(-400));
+    common.drewCleanly(check, ended, 'the boxes of five commands');
 
     for (const [name, cls] of THEMES) {
       await theme(name);
       /* The page in the theme once VS Code has given it the theme's class, and each box once its foot is worked out:
-         Show more under the five lines of the script. */
+         Show more under the five lines of the script and under the line of 300 characters. */
       const v = await until(async () => {
         const x = await c.f.evaluate(readOut).catch(() => null);
-        return x && x.classes.includes(cls) && x.boxes.length === OUT.calls.length && box(x, 'five') && box(x, 'five').more ? x : null;
+        return x && x.classes.includes(cls) && x.boxes.length === OUT.calls.length && box(x, 'five') && box(x, 'five').more && box(x, 'wide') && box(x, 'wide').more ? x : null;
       }, 20000, 200) || await c.f.evaluate(readOut);
       const tag = name.replace(/^Default /, '');
       if (!check(v.classes.includes(cls) && Math.abs(v.width - WIDTH) <= 2, `${tag}: the page is drawn in the theme, about ${WIDTH} pixels wide`, { classes: v.classes, width: v.width })) continue;
@@ -132,6 +142,11 @@ async function run(t) {
       check(!!short && short.lines.length === 3 && short.lines.every((l) => l.cls === 'out-line out-wraps' && !l.cut && near(hangOf(l), 2 * short.ch))
         && short.lines[1].rows >= 2 - SLACK / short.lh && !short.more && !short.open,
       `${tag}: the three lines of a script all wrap, set in by two characters, none cut, with no Show more`, short);
+
+      // OL4b. The one line of 300 characters: two rows, cut short, with Show more and Open in editor under it.
+      const wide = box(v, 'wide');
+      check(!!wide && wide.lines.length === 1 && wide.lines[0].cls === 'out-line out-wraps out-clamp' && near(wide.lines[0].h, 2 * wide.lh) && wide.lines[0].cut
+        && wide.more === 'Show more' && wide.open, `${tag}: a line of 300 characters wraps onto two rows cut short, Show more and Open in editor under it`, wide);
 
       if (cls === 'vscode-dark') {
         // OL5. A copy of the listing's lines has them whole.
@@ -202,6 +217,47 @@ async function run(t) {
     await pointerAway(page, c.f, until);
     await shot('claude-out-lines-03-shown', { features: ['claude-out-lines'], part: common.EDITOR,
       expect: 'The Light Modern conversation after Show more under the script\'s box: its five lines whole, "two: the quick brown fox…", "    four: indented, …" and "five: the quick brown fox…" each wrapping onto more rows, the rows after the first set in by two characters, those of the "four" line by six; no line ends in "…" and there is no Show more under the box. Not: a line cut short, the wrapped rows starting at the box\'s left edge.' });
+
+    // OL7. The line of 300 characters: Show more shows it whole and Show less folds it again; on a page wide enough that
+    // it takes three rows, all three show, with no Show more, as the panel shows a single row more.
+    const wideCmd = call('wide').command;
+    const rowOf = (cmd) => c.f.evaluate((x) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => (e.querySelector('.tool-in pre') || {}).textContent === x); r.scrollIntoView({ block: 'center' }); }, cmd);
+    /* Presses the button under the box whose words are `words`, as the pointer does. */
+    const pressOut = async (cmd, words) => {
+      const found = await c.f.evaluate(([x, w]) => {
+        const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => (e.querySelector('.tool-in pre') || {}).textContent === x);
+        const b = r && [...r.querySelectorAll('.out-foot > button')].find((e) => !e.hidden && e.getClientRects().length && e.textContent === w);
+        if (!b) return false;
+        document.querySelectorAll('[data-ol-press]').forEach((e) => e.removeAttribute('data-ol-press'));
+        b.dataset.olPress = '';
+        return true;
+      }, [cmd, words]);
+      if (found) await c.f.click('[data-ol-press]');
+      return found;
+    };
+    await rowOf(wideCmd);
+    await pointerAway(page, c.f, until);
+    await shot('claude-out-lines-04-wide', { features: ['claude-out-more-steps'], part: common.EDITOR,
+      expect: 'A Light Modern conversation, its page about 393 pixels wide: the row "Bash Print 300 x" and its box, the command and then a line of x on two rows, the second set in by two characters and ending in "…", then "Show more" with a small down arrow and "Open in editor" underlined at the right. Not: the x on five rows or more, no "Show more" under them.' });
+    check(await pressOut(wideCmd, 'Show more'), 'Show more is there to press under the line of 300 characters', null);
+    const wideAll = await until(async () => { const b = box(await c.f.evaluate(readOut).catch(() => null), 'wide'); return b && b.lines[0] && !b.lines[0].cut && b.foot.join('|') === 'Show less|Open in editor' ? b : null; }, 10000, 100) || box(await c.f.evaluate(readOut), 'wide');
+    check(!!wideAll && wideAll.lines[0].cls === 'out-line out-wraps' && wideAll.lines[0].rows >= 3 - SLACK / wideAll.lh && wideAll.foot.join('|') === 'Show less|Open in editor',
+      'Show more: the line of 300 characters whole, Show less and Open in editor under it', wideAll);
+    check(await pressOut(wideCmd, 'Show less'), 'Show less is there to press under it', null);
+    const wideBack = await until(async () => { const b = box(await c.f.evaluate(readOut).catch(() => null), 'wide'); return b && b.lines[0] && b.lines[0].cut && b.foot.join('|') === 'Show more|Open in editor' ? b : null; }, 10000, 100) || box(await c.f.evaluate(readOut), 'wide');
+    check(!!wideBack && near(wideBack.lines[0].h, 2 * wideBack.lh) && wideBack.foot.join('|') === 'Show more|Open in editor', 'Show less: two rows again, Show more and Open in editor under them', wideBack);
+    /* 110 characters a row: the first row holds 110, those after it 108, set in by two, so 300 take three rows. The
+       focus off the button, as the panel spares a row only then. */
+    await c.f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+    const widthFor = wideBack ? Math.round(110 * wideBack.ch + (await widthNow()) - wideBack.innerW) : 0;
+    const got = await sizeTo(widthFor);
+    const roomy = await until(async () => {
+      const b = box(await c.f.evaluate(readOut).catch(() => null), 'wide');
+      return b && Math.abs(b.innerW / b.ch - 110) < 3 && b.lines[0] && !b.more && near(b.lines[0].h, 3 * b.lh) ? b : null;
+    }, 10000, 100) || box(await c.f.evaluate(readOut), 'wide');
+    check(!!roomy && Math.abs(roomy.innerW / roomy.ch - 110) < 3, `the page could be made ${widthFor} pixels wide, about 110 characters to a row of the box`, { width: got, inner: roomy && roomy.innerW, ch: roomy && roomy.ch });
+    check(!!roomy && roomy.spare && !roomy.lines[0].cut && near(roomy.lines[0].h, 3 * roomy.lh) && !roomy.foot.length,
+      'the line of 300 characters taking three rows shows all three, with no Show more and no Open in editor', roomy);
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await api('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});

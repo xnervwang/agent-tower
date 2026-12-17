@@ -17,7 +17,13 @@
  */
 const LINKED = 'plan-link.txt';
 const PLAN = `# Add CSV export\n\nStep one: read the exporter and note what it writes.\n\nStep two: write the rows, as [the notes](${LINKED}:3) say.\n`;
-const NEXT = '# Second plan\n\nOne step only.\n';
+/* The next plan, taller than the 360px a plan card in the conversation holds a plan to (chat.css .plan-md): the tab
+   shows it whole, the page scrolling down to its last paragraph (chat/media/plan-preview.css). */
+const NEXT_STEPS = 24;
+const NEXT_LAST = 'Last words of the plan: run the whole suite once more before the change is sent.';
+const NEXT = ['# Second plan', '', 'One step at a time, each checked before the next.', '',
+  ...Array.from({ length: NEXT_STEPS }, (_, i) => [`## Step ${i + 1}`, '', `Do part ${i + 1} of the work, then check it before going on.`, '']).flat(),
+  NEXT_LAST, ''].join('\n');
 /* VS Code's Find key, which the plan tab takes: Cmd+F on macOS, Ctrl+F elsewhere (chat/media/plan-preview.js). */
 const FIND_KEY = process.platform === 'darwin' ? 'Meta+F' : 'Control+F';
 const FIND_NAME = process.platform === 'darwin' ? 'Cmd+F' : 'Ctrl+F';
@@ -226,8 +232,28 @@ async function run(t) {
   const over = await until(async () => { const l = await previewTabs(); return l && l.length === 1 && l[0] === 'Second plan' ? l : null; }, 10000);
   check(!!over, 'the next plan request takes the same tab over, under its own title', await previewTabs());
   const again = await until(() => f.evaluate(() => (!document.getElementById('banner').hidden && !document.getElementById('banner').classList.contains('kept')
-    && /One step only/.test(document.getElementById('content').textContent) ? true : null)).catch(() => null), 5000);
+    && /One step at a time/.test(document.getElementById('content').textContent) ? true : null)).catch(() => null), 5000);
   check(!!again, 'with its new plan and the banner back');
+  // P5b. A plan taller than 360px is shown whole in the tab, as the Claude Code panel's preview shows it: nothing of it
+  // cut off at its box's foot, and the page scrolls down to its last paragraph.
+  const whole = await f.evaluate(({ last, steps }) => {
+    const content = document.getElementById('content');
+    const para = [...content.querySelectorAll('p')].find((p) => p.textContent.trim() === last) || null;
+    const se = document.scrollingElement;
+    se.scrollTop = se.scrollHeight;
+    const r = para ? para.getBoundingClientRect() : null;
+    const c = content.getBoundingClientRect();
+    const hit = r ? document.elementFromPoint(r.left + Math.min(20, r.width / 2), r.top + r.height / 2) : null;
+    return { steps: content.querySelectorAll('h2').length === steps, maxHeight: getComputedStyle(content).maxHeight, height: c.height,
+      clientHeight: content.clientHeight, scrollHeight: content.scrollHeight, view: innerHeight, scrollTop: se.scrollTop,
+      para: r ? { top: r.top, bottom: r.bottom } : null, contentBottom: c.bottom, seen: !!hit && !!para && para.contains(hit) };
+  }, { last: NEXT_LAST, steps: NEXT_STEPS }).catch((e) => ({ error: String(e) }));
+  check(!whole.error && whole.steps && whole.height > 2 * 360 && whole.scrollHeight <= whole.clientHeight + 0.5,
+    `a plan of ${NEXT_STEPS} steps, taller than 360px, is drawn whole in the tab, nothing of it cut off at its box's foot`, whole);
+  check(!whole.error && whole.scrollTop > 0 && !!whole.para && whole.para.top >= -0.5 && whole.para.bottom <= whole.view + 0.5
+    && whole.para.bottom <= whole.contentBottom + 0.5 && whole.seen, "scrolled to the end, the tab shows the plan's last paragraph inside the plan's box", whole);
+  await shot('plan-preview-05-long', { features: ['plan preview'], part: '#workbench\\.parts\\.editor',
+    expect: 'The right group\'s "Second plan" tab scrolled to its end: "Step 23" and "Step 24" with their lines, then the paragraph "Last words of the plan: run the whole suite once more before the change is sent." whole above the tab\'s foot. No line cut off half way and no Show more button.' });
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'permissionSettled', requestId: 'plan-2', decision: 'allowOnce' } });
   check(!!await until(async () => ((await previewTabs()).length === 0 ? true : null), 10000), 'an accepted plan closes the tab', await previewTabs());
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'turnEnd', turnId: 'plan-preview', reason: 'endTurn', at: Date.now() } });

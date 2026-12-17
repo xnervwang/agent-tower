@@ -16,7 +16,9 @@
  *                 pixels), and whose ink in all is that of a line 1.25px wide over the caret's length, between 11 and 15
  *                 pixels' worth (the Claude Code panel's own arrow, measured the same way: .96 at most, 4 to 12 pixels
  *                 at .85, 12.8 to 13.2 in all)
- * Every length within half a pixel, the picture's within a pixel. The theme, the layout, the place the grant is kept in,
+ * Every length within half a pixel, the picture's within a pixel; in a zoomed-out window a length within a screen pixel,
+ * the picture read at one screen pixel to its pixel and its middle within a pixel and a screen pixel (lib/screen-px.js).
+ * The theme, the layout, the place the grant is kept in,
  * the channel setting and the tab are put back as they were.
  */
 const path = require('path');
@@ -67,13 +69,14 @@ const { laidOut } = require('./editor-room');
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* The part `box` (page pixels) of the window's picture `all`, which has the window's screen pixels from its top left: the
-   screen pixels the box touches. */
-function cutOut(all, box) {
-  const x0 = Math.max(0, Math.floor(box.x / PX)), y0 = Math.max(0, Math.floor(box.y / PX));
-  const w = Math.max(1, Math.min(all.width - x0, Math.ceil((box.x + box.width) / PX) - x0)), h = Math.max(1, Math.min(all.height - y0, Math.ceil((box.y + box.height) / PX) - y0));
+   screen pixels the box touches, `px` page pixels to a screen pixel (this step's own by default). `dx` and `dy` say how
+   far, in page pixels, the box's top left is in from the part's. */
+function cutOut(all, box, px = PX) {
+  const x0 = Math.max(0, Math.floor(box.x / px)), y0 = Math.max(0, Math.floor(box.y / px));
+  const w = Math.max(1, Math.min(all.width - x0, Math.ceil((box.x + box.width) / px) - x0)), h = Math.max(1, Math.min(all.height - y0, Math.ceil((box.y + box.height) / px) - y0));
   const data = Buffer.alloc(w * h * 4);
   for (let y = 0; y < h; y++) { const from = ((y0 + y) * all.width + x0) * 4; all.data.copy(data, y * w * 4, from, from + w * 4); }
-  return { width: w, height: h, data };
+  return { width: w, height: h, data, dx: box.x - x0 * px, dy: box.y - y0 * px };
 }
 const r2 = (v) => Math.round(v * 100) / 100;
 const luma = (p) => 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
@@ -170,15 +173,18 @@ async function run(t) {
         await strip.scrollIntoViewIfNeeded();
         img = cutOut(pixels.decode(await page.screenshot()), await strip.boundingBox());
       } else img = pixels.decode(await strip.screenshot());
-      const scale = img.width / x.strip.width;
+      /* A cut-out holds the screen pixels the strip touches, a part of one at either end: its scale is the window's. */
+      const scale = PX > 1 ? 1 / PX : img.width / x.strip.width;
       const ink = inkOf(img, scale, x.arrow.rgb, INSET);
       const bb = ink.bbox;
+      const dx = img.dx || 0, dy = img.dy || 0;
       /* A zoomed-out window draws the 1.25px line thinner than a screen pixel: no screen pixel is wholly in it, the
          darkest one about half the answer's colour (on the black of high contrast too), its ink some three quarters of
          what the page draws, and the caret's box up to a screen pixel larger each way. */
       const slack = PX > 1 ? PX : 0, peakAt = PX > 1 ? 0.45 : 0.9, solidAt = PX > 1 ? 0 : 4, sumAt = PX > 1 ? 8 : 11;
-      const mid = bb && { x: (bb.left + bb.right) / 2, y: (bb.top + bb.bottom) / 2, width: bb.right - bb.left, height: bb.bottom - bb.top };
-      check(!!mid && near(mid.x, x.strip.width / 2, 1) && near(mid.y, x.strip.height / 2, 1) && mid.width >= 7 - slack && mid.width <= 9 + slack && mid.height >= 3 - slack && mid.height <= 6 + slack,
+      const mid = bb && { x: (bb.left + bb.right) / 2 - dx, y: (bb.top + bb.bottom) / 2 - dy, width: bb.right - bb.left, height: bb.bottom - bb.top };
+      const midNear = (a, b) => Math.abs(a - b) <= 1 + slack;
+      check(!!mid && midNear(mid.x, x.strip.width / 2) && midNear(mid.y, x.strip.height / 2) && mid.width >= 7 - slack && mid.width <= 9 + slack && mid.height >= 3 - slack && mid.height <= 6 + slack,
         `${at}: in a picture of the strip, a caret about 8 pixels wide and 4 high in its middle`, { mid, strip: [r2(x.strip.width), r2(x.strip.height)], ground: ink.ground });
       check(ink.peak >= peakAt && ink.solid >= solidAt,
         `${at}: the caret's line reaches the answer's colour, .9 of the way from the ground, and .85 on at least 4 pixels`, ink);
@@ -210,4 +216,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readArrow, inkOf };
+module.exports = { run, readArrow, inkOf, cutOut };

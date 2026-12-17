@@ -12,8 +12,9 @@
  *   - with nothing running in the background, /workflows and /tasks open the Agent map with this conversation's card
  *     alone, and leave no pill under the box, while it is open (the pill's element takes no room there) and once it
  *     closes;
- *   - Open Claude in Terminal, the Customize section's last row, opens a terminal named Claude Code that runs the
- *     channel's program with the channel's arguments alone (no --resume) in the conversation's folder;
+ *   - Open Claude in Terminal, the Customize section's last row, opens a terminal named Claude Code in the
+ *     conversation's folder that, as Claude Code's, runs the user's shell and in it the channel's program with the
+ *     channel's arguments alone (no --resume), and closes once that ends with exit code 0;
  *   - Clear session, while a turn runs, first asks "Start a new session?", and Cancel leaves the tab and its turn as they
  *     were; with the conversation idle it opens a new, empty Claude Code conversation in the same tab group and closes
  *     the old one's tab.
@@ -23,6 +24,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { shellKind, commandLine } = require('../../../../chat/src/host/claude-terminal');
 const { kit, readMenu, rowOf, sectionOf, startsIn, sentIn, linesOf, STAND_IN, EDITOR } = require('./t1-menu');
 const HOLD = require('../helper/stand-in-turns/t1-menu-hold');
 
@@ -51,7 +53,9 @@ function readMap() {
   const r = bg ? bg.getBoundingClientRect() : null;
   const cs = bg ? getComputedStyle(bg) : null;
   return { shown: !!bg && !bg.hidden, open: !!bg && !bg.hidden && bg.open && !!dlg && dlg.getClientRects().length > 0,
-    box: r ? { width: r.width, height: r.height, background: cs.backgroundColor, position: cs.position, padding: cs.padding } : null,
+    box: r ? { width: r.width, height: r.height, background: cs.backgroundColor, position: cs.position, padding: cs.padding,
+      edges: ['Top', 'Right', 'Bottom', 'Left'].map((k) => parseFloat(cs[`border${k}Width`]) || 0), shadow: cs.boxShadow, outline: cs.outlineStyle,
+      summary: sum && sum.getClientRects().length ? (() => { const q = sum.getBoundingClientRect(); return { width: q.width, height: q.height }; })() : null } : null,
     title: text(dlg && dlg.querySelector('.map-title')),
     sections: dlg ? [...dlg.querySelectorAll('.map-section')].map((s) => ({ cls: [...s.classList].filter((c) => c !== 'map-section').join(' '), label: text(s.querySelector('.map-label')),
       cards: [...s.querySelectorAll('.map-card')].map((c) => text(c)),
@@ -94,7 +98,7 @@ async function run(t) {
       check(startsIn(log).length === before, 'and starts no program for it, as Claude Code\'s panel opens it from /help', linesOf(log));
       if (help) {
         await shot('t1-menu-session-01-help', { features: ['claude-menu-session'], part: EDITOR,
-          expect: 'A Claude Code chat tab with a dialog near its top titled "Slash commands", a close button at the right of the title; under it a box "Filter commands…" with a blue focus border, then a list of commands in order of name, each a name starting with a slash and a grey description at its right, "/init" and "/pr-comments" of the program among them; no "/help" row, no "Loading skills…" line and no error. Behind the dimmed dialog, at the top of the page, a yellow banner begins "This folder isn\'t trusted", and the model button under the empty message box reads "Default model Auto", no program having started.' });
+          expect: 'A Claude Code chat tab with a dialog near its top titled "Slash commands", a close button at the right of the title; under it a box "Filter commands…" with a blue focus border, then a list of commands in order of name, each a name starting with a slash and a grey description at its right, "/init" and "/pr-comments" of the program among them; no "/help" row, no "Loading skills…" line and no error. Behind the dimmed dialog, at the top of the page, a yellow banner begins "This folder isn\'t trusted", and the model button under the empty message box names no model it cannot know yet: "Model" in grey, or "Default" once an earlier run of the stand-in listed its models, never "Default model", no program having started.' });
       }
       await a.f.press('.cl-search', 'Escape').catch(() => {});
       await until(async () => !(await a.f.evaluate(readHelp)).open || null, 5000);
@@ -125,7 +129,10 @@ async function run(t) {
         && /Main agent/.test(map.sections[0].cards[0]) && map.sections[0].dots[0] === 'dot-stopped' && !map.pill,
       `/${name} with nothing in the background opens the Agent map with this conversation's card alone, "Main agent" on it, its dot that of an idle conversation, and no pill`, got);
       /* The pill's element holds the dialog, so it stays shown; it takes no room in the row under the box and draws nothing. */
-      check(!!map && !!map.box && map.box.position === 'absolute' && (map.box.width === 0 || map.box.height === 0) && /^(?:transparent|rgba\(0, 0, 0, 0\))$/.test(map.box.background),
+      /* Of no width or no height it paints none of its fill; it draws nothing if no edge, shadow, outline or summary of its own shows either. */
+      const bare = (x) => !!x && x.position === 'absolute' && (x.width === 0 || x.height === 0) && x.edges.every((w) => w === 0)
+        && x.shadow === 'none' && x.outline === 'none' && (!x.summary || x.summary.width === 0 || x.summary.height === 0);
+      check(!!map && bare(map.box),
         `and while it is open the pill's element takes no room under the box and draws nothing there, no empty circle beside the context ring`, got.box);
       if (map && name === 'workflows') {
         await shot('t1-menu-session-02-map', { features: ['claude-menu-session'], part: EDITOR,
@@ -136,13 +143,20 @@ async function run(t) {
       check(!!shut, `closed, the map of /${name} leaves nothing under the box: no pill`, shut || await f.evaluate(readMap));
     }
 
-    // TS3. Open Claude in Terminal: a terminal named Claude Code running the channel's program, without --resume, in the folder.
+    // TS3. Open Claude in Terminal: a terminal named Claude Code running the user's shell, and in it the channel's
+    // program without --resume, in the folder; closed once that ends with exit code 0.
     await call(`globalThis.__t1MenuTerminals = [];
-      globalThis.__t1MenuTerminalsSub = vscode.window.onDidOpenTerminal((x) => {
+      globalThis.__t1MenuTerminalObjects = [];
+      const mine = (x) => globalThis.__t1MenuTerminals[globalThis.__t1MenuTerminalObjects.indexOf(x)];
+      globalThis.__t1MenuTerminalsSub = vscode.Disposable.from(vscode.window.onDidOpenTerminal((x) => {
         const o = x.creationOptions || {};
+        globalThis.__t1MenuTerminalObjects.push(x);
         globalThis.__t1MenuTerminals.push({ name: x.name, shellPath: o.shellPath || "", shellArgs: Array.isArray(o.shellArgs) ? o.shellArgs : o.shellArgs ? [String(o.shellArgs)] : [],
-          cwd: o.cwd ? (typeof o.cwd === "string" ? o.cwd : o.cwd.fsPath) : "" });
-      });
+          cwd: o.cwd ? (typeof o.cwd === "string" ? o.cwd : o.cwd.fsPath) : "", ended: [], closed: false });
+      }), vscode.window.onDidEndTerminalShellExecution((ev) => {
+        const r = mine(ev.terminal);
+        if (r) r.ended.push({ line: ev.execution && ev.execution.commandLine ? String(ev.execution.commandLine.value || "") : "", exitCode: ev.exitCode === undefined ? null : ev.exitCode });
+      }), vscode.window.onDidCloseTerminal((x) => { const r = mine(x); if (r) r.closed = true; }));
       return true;`);
     listening = true;
     const customize = await k.menuFor(f, '/', (x) => x.open && !!rowOf(x, 'Customize', 'Open Claude in Terminal'), 10000);
@@ -159,10 +173,19 @@ async function run(t) {
        drive letter in lower case. */
     const key = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
     const real = (p) => { try { return key(fs.realpathSync(p)); } catch (_) { return key(path.resolve(p)); } };
-    check(!!term && term.shellPath === process.execPath && JSON.stringify(term.shellArgs) === JSON.stringify([STAND_IN]) && real(term.cwd) === real(folder),
-      "it opens a terminal named Claude Code that runs the channel's program with the channel's arguments alone, in the conversation's folder", { term, folder });
+    check(!!term && term.shellPath === '' && term.shellArgs.length === 0 && real(term.cwd) === real(folder),
+      "it opens a terminal named Claude Code in the conversation's folder that runs the user's shell, as Claude Code's, not the channel's program as the terminal's own", { term, folder });
     const ran = await until(() => linesOf(log).slice(startsBefore).find((l) => Array.isArray(l.args) && !l.args.includes('--input-format')) || null, 15000);
     check(!!ran && !ran.args.includes('--resume') && real(ran.cwd) === real(folder), 'the program in the terminal starts a new session (no --resume) in the folder', ran || linesOf(log).slice(startsBefore));
+    /* The stand-in run so prints its version and ends with exit code 0. */
+    const shell = await call('return vscode.env.shell || "";').catch(() => '');
+    const line = commandLine(shellKind(process.platform, shell), process.execPath, [STAND_IN]);
+    const done = await until(async () => {
+      const x = ((await call('return globalThis.__t1MenuTerminals;')) || []).find((t) => t.name === 'Claude Code');
+      return x && x.closed ? x : null;
+    }, 30000) || ((await call('return globalThis.__t1MenuTerminals;')) || []).find((t) => t.name === 'Claude Code');
+    check(!!done && done.ended.some((e) => e.line.trim() === line && e.exitCode === 0) && done.closed,
+      "the shell runs the channel's program with the channel's arguments alone, and once that ends with exit code 0 the terminal closes, as Claude Code's", { line, shell, done });
 
     // TS4. Clear session while a turn runs asks first; Cancel leaves everything as it was.
     const release = path.join(root, 't1-menu-release');
@@ -213,7 +236,7 @@ async function run(t) {
     if (listening) {
       await call(`if (globalThis.__t1MenuTerminalsSub) globalThis.__t1MenuTerminalsSub.dispose();
         for (const x of vscode.window.terminals) if (x.name === "Claude Code") x.dispose();
-        delete globalThis.__t1MenuTerminalsSub; delete globalThis.__t1MenuTerminals; return true;`).catch(() => {});
+        delete globalThis.__t1MenuTerminalsSub; delete globalThis.__t1MenuTerminals; delete globalThis.__t1MenuTerminalObjects; return true;`).catch(() => {});
     }
     for (const id of ids) await k.close(id);
     await k.trust(folder).catch(() => {});

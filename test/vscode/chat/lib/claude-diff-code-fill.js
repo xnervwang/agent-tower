@@ -229,9 +229,9 @@ async function run(t) {
           inside.filter((p) => !p.same).map((p) => [p.what, p.t, p.color, p.fill]));
       }
       /* The page narrowed beside an empty group, so that the long line, cut by the program to a thousand characters,
-         takes more than five rows of the row's box and is cut there. */
-      /* Read once the layout under the page is done (lib/editor-room.js) and the row has drawn its cut and the buttons
-         under it, which come after the words of the cut. */
+         takes more than five rows of the row's box and is cut there; read once the layout under the page is done
+         (lib/editor-room.js) and the box is drawn again at that width, the words of the cut in its lines and its
+         buttons under them. */
       await laidOut(t, f, () => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: 0.45 }, { size: 0.55 }] }); return true;'));
       const cutRead = () => f.evaluate(readFill, { where: 'row', has: cut });
       const cutDone = (v) => !!v && v.kind === kindOf[name] && v.pieces.some((p) => /more characters/.test(p.t)) && v.others.some((p) => !p.inRows && p.what === 'foot');

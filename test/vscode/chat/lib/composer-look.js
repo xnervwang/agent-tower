@@ -16,7 +16,8 @@
  *   the edge        1px of the strong hairline (the text colour 19% over the ground), the contrast border in high
  *                   contrast; while the focus is in the box, the mode's colour: Claude's orange on a Claude Code page
  *                   (its clay in a light theme), OpenCode's blue on an OpenCode page (a deeper blue in a light theme),
- *                   the theme's accent on a Codex page and in high contrast, which also rings the focused box 2px
+ *                   the green of the extension icon on a Codex page (its deep green in a light theme), the theme's
+ *                   accent in high contrast, which also rings the focused box 2px
  *   the modes       on a Claude Code page: the text colour with edits accepted, the accent in plan mode with 30% of it
  *                   in the edge at rest, the panel's error red with permissions bypassed; on an OpenCode page its build
  *                   mode with edits allowed as edits accepted
@@ -51,10 +52,14 @@ const CLAY = [198, 97, 63];
 /* OpenCode's blue, the bottom right block of Agent Tower's mark, and the deeper blue a light theme takes. */
 const OC_BLUE = [90, 169, 255];
 const OC_DEEP = [63, 148, 237];
-/* The colour a Claude Code or OpenCode page draws its own marks in, in theme `which`; null on a Codex page. */
+/* A Codex page's green, the lower left block of Agent Tower's mark, and the deep green a light theme takes. */
+const CX_GREEN = [61, 214, 140];
+const CX_DEEP = [20, 127, 78];
+/* The colour each page draws its own marks in, in theme `which`, as its focused box's edge. */
 function brandOf(agent, which) {
   if (agent === 'claude') return which === 'light' ? CLAY : ORANGE;
   if (agent === 'opencode') return which === 'light' ? OC_DEEP : OC_BLUE;
+  if (agent === 'codex') return which === 'light' ? CX_DEEP : CX_GREEN;
   return null;
 }
 /* The panel's colour of a box whose permissions are bypassed, from the theme's error colour, as its newLook.css works
@@ -328,7 +333,7 @@ async function run(t) {
         const focused = await read(true);
         const focusWant = focused && boxWant(focused, which, agent);
         check(!!focused && !boxOff(focused, focusWant, which, true).length,
-          `composer look, ${where}: with the focus in the box its edge is ${agent === 'claude' && which !== 'hc' ? 'Claude\'s ' + (which === 'light' ? 'clay' : 'orange') : agent === 'opencode' && which !== 'hc' ? 'OpenCode\'s ' + (which === 'light' ? 'deeper blue' : 'blue') : 'the theme\'s accent'}${which === 'hc' ? ', ringed 2px' : ''}, with no shadow`,
+          `composer look, ${where}: with the focus in the box its edge is ${agent === 'claude' && which !== 'hc' ? 'Claude\'s ' + (which === 'light' ? 'clay' : 'orange') : agent === 'opencode' && which !== 'hc' ? 'OpenCode\'s ' + (which === 'light' ? 'deeper blue' : 'blue') : agent === 'codex' && which !== 'hc' ? 'Codex\'s ' + (which === 'light' ? 'deep green' : 'green') : 'the theme\'s accent'}${which === 'hc' ? ', ringed 2px' : ''}, with no shadow`,
           { off: focused ? boxOff(focused, focusWant, which, true) : null, seen: focused, want: focusWant });
         if (rest && focused) {
           console.log(`  note  composer look, ${agent} ${which}, ${rest.vw}px: page rgb(${rest.page}) ground rgb(${rest.ground.slice(0, 3)}) edge rgb(${rest.edge}) focused rgb(${focused.edge}) `
@@ -368,7 +373,8 @@ async function run(t) {
         /* The pictures: each page in each theme with the focus in the box; on a Claude Code page in Dark Modern the box
            at rest and in plan mode too. */
         const edgeWords = agent === 'claude' && which !== 'hc' ? `a thin ${which === 'light' ? 'darker, clay-coloured orange' : 'orange'} edge`
-          : agent === 'opencode' && which !== 'hc' ? `a thin ${which === 'light' ? 'medium blue (#3f94ed)' : 'light sky blue (#5aa9ff)'} edge` : `a thin edge in the theme's ${which === 'hc' ? 'orange focus colour, two pixels wide' : which === 'light' ? 'blue focus colour' : 'accent, a brighter blue than its focus colour (the send button\'s blue)'}`;
+          : agent === 'opencode' && which !== 'hc' ? `a thin ${which === 'light' ? 'medium blue (#3f94ed)' : 'light sky blue (#5aa9ff)'} edge`
+          : agent === 'codex' && which !== 'hc' ? `a thin ${which === 'light' ? 'deep green (#147f4e)' : 'bright mint green (#3dd68c)'} edge` : `a thin edge in the theme's ${which === 'hc' ? 'orange focus colour, two pixels wide' : which === 'light' ? 'blue focus colour' : 'accent, a brighter blue than its focus colour (the send button\'s blue)'}`;
         const ground = which === 'hc' ? 'black like the page, with' : which === 'light' ? 'white like the page, with' : 'a dark grey a little lighter than the page, with';
         await f.evaluate(readBox, { focus: true }).catch(() => null);
         await picture(`${agent} ${which}`, `A new ${NAMES[agent]} conversation's chat tab in ${THEME_NAMES[which]}, a little under 400 pixels wide, empty, beside an empty editor group. At the bottom the message box with the caret in it: ${ground} ${edgeWords} all round, its corners clearly rounded, and no shadow or glow around it. The row of buttons under the text is inside the box. ${agent === 'codex' ? '' : `The small context ring among the buttons is a thin circle with a short ${agent === 'claude' ? (which === 'light' ? 'clay-coloured' : 'orange') : 'blue'} stroke at its top, the rest of it faint. `}No dialog covers or dims the page.`);

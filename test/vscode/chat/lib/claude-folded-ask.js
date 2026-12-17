@@ -16,15 +16,17 @@
  * formula for it from the theme's text colour. Opened again the card's spacing and the header's quiet ink come back.
  * Answered, the turn asks two questions on one card, open with its row of headers 1px over and 3px under them, which
  * folded is the same height with both headers in its row; opened and cancelled from its × the turn ends. Colours are
- * compared as the page resolves them, lengths within half a pixel. The
- * theme is put back as it was.
+ * compared as the page resolves them, lengths within half a pixel, or a screen pixel in a zoomed-out window, where the
+ * edges and the rows are laid on whole screen pixels (lib/screen-px.js). The theme is put back as it was.
  */
 const C = require('./t2-cards');
+const SP = require('./screen-px');
 
 const MESSAGE = '[turn:claude-folded-ask] Ask about the rates.';
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
 const NEAR = 0.5;
-const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+let PX = 1;
+const near = (a, b) => SP.near(a, b, PX, NEAR);
 
 /* The page's theme and the docked question card, if there is one ({ folded, card, border, padTop, padBottom, head,
    tabs, below, strong, panelStrong, quiet }): `strong` and `quiet` the page's strong and quiet inks as the card
@@ -73,6 +75,7 @@ function sameColour(a, b) {
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
   const { call, check, shot, until } = t;
+  PX = await SP.screenPx(t.page);
   const { ASK } = C.turnOf('claude-folded-ask');
   const themeWas = await call('return vscode.workspace.getConfiguration("workbench").inspect("colorTheme").globalValue;');
   const setTheme = (id) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;',

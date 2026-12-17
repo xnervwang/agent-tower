@@ -10,10 +10,11 @@
  * with three lines selected in it, the editor in front, in Dark Modern, Light Modern and Default High Contrast; the
  * mode picker showing its longest mode for each reading, the widest the row gets:
  *
- *   the sides        on a Claude Code or OpenCode page, as the Claude Code panel's new look lays out its own box: the
- *                    words, the placeholder and the layer that marks the files picked with @ start 12px in from the
- *                    box's outer edge and end 12px from its right one, the words keeping the room of their 8px scroll
- *                    bar whether or not they scroll; a Codex page keeps its own 15px a side
+ *   the sides        on every agent's page, as the Claude Code panel's new look lays out its own box: the words and
+ *                    the layer that marks the files picked with @ start 12px in from the box's outer edge and end 12px
+ *                    from its right one, the words keeping the room of their 8px scroll bar whether or not they
+ *                    scroll; on a Claude Code or OpenCode page the placeholder the page draws over the empty box too
+ *                    (a Codex page's is the box's own, where the words start)
  *   the placeholder  on a Claude Code or OpenCode page in the panel's quiet ink, as the panel's box draws its
  *                    placeholder, the keys that bring the editor's selection in after it, and a prompt suggestion:
  *                    worked out here from the theme's colours, the description colour in high contrast
@@ -267,8 +268,11 @@ async function run(t) {
               `composer sides, ${where}: the placeholder${v.hint && v.hint.keys ? ' and the keys for the selection' : ''} 12px in from each side, in the panel's quiet ink`,
               { hint: v.hint && { ...v.hint, start: round(v.hint.start), end: round(v.hint.end) }, want: want.quiet });
           } else {
-            check(SP.near(v.textStart, 15, dot) && SP.near(v.textEnd, 15, dot),
-              `composer sides, ${where}: the words keep Codex's own sides, 15px in from each of the box's outer edges`, { textStart: round(v.textStart), textEnd: round(v.textEnd), padding: v.pad, gutter: v.gutter });
+            /* The message box is a part the three pages share, so a Codex page's words take the Claude Code panel's sides
+               as well, the colours alone being the page's own. */
+            check(SP.near(v.textStart, 12, dot) && SP.near(v.textEnd, 12, dot) && SP.near(v.gutter, 8, dot, 0) && v.gutterRule === 'stable' && !!v.marks && SP.near(v.marks.start, 12, dot) && SP.near(v.marks.end, 12, dot),
+              `composer sides, ${where}: the words and the @ marks take the Claude Code panel's sides, 12px in from the box's outer edge and 12px from its right one, the 8px of the words' scroll bar kept`,
+              { textStart: round(v.textStart), textEnd: round(v.textEnd), padding: v.pad, gutter: v.gutter, rule: v.gutterRule, marks: v.marks });
           }
         }
         /* The picture: the chat 463 pixels wide, the longest mode shown. */

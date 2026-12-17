@@ -593,12 +593,15 @@ const shots = [
     restore: (t) => closeTabs(t),
   },
   {
-    /* The goal bar, and Edit goal open over it. */
+    /* The goal bar, and Edit goal open over it. The status bar, which the picture leaves out, is hidden, so that the
+       page is taller by as much and the chart in the last reply shows from its title down under the pinned copy of the
+       message it answers. */
     name: 'codex-goal',
     async arrange(t) {
       const th = t.demo.codex[0];
       const goal = goalOf(th);
       say(t, { answers: { 'thread/goal/get': { goal } }, notes: [{ method: 'thread/goal/updated', params: { threadId: th, turnId: null, goal } }] });
+      await t.statusBar(false);
       const f = await page(t);
       await toEnd(t, f);
       await t.until(() => f.evaluate(() => { const g = document.querySelector('.goal-bar'); return g && !g.hidden ? true : null; }), 15000);
@@ -609,6 +612,7 @@ const shots = [
     async restore(t) {
       unsay(t, [{ method: 'thread/goal/cleared', params: { threadId: t.demo.codex[0] } }]);
       await closeTabs(t);
+      await t.statusBar(true);
     },
   },
   {

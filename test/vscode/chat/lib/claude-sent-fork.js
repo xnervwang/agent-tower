@@ -12,12 +12,16 @@
  *              message marks one name, not a second one drawn over the first
  *   /fork      Enter on the lit /fork row forks the whole conversation at once: the box is left empty, not holding
  *              "/fork ", and the copy opens in a tab of its own
+ *   /fork <words>  typed in full in the copy and sent: a copy of the copy opens with the words in its message box, not
+ *              sent, as Claude Code's panel puts them in the new copy's box
  * Each size within half a pixel. The channel setting, the theme and the tabs are put back as they were.
  */
 const path = require('path');
 const { kit, readMenu, litRow, sentIn, STAND_IN, EDITOR } = require('./t1-menu');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
+/* The words typed after /fork in the copy. */
+const MORE = 'Say one more word';
 const near = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 0.5;
 
 /* In the page: the name of the last message of yours that starts with one, its font, and what the panel's command font
@@ -42,7 +46,7 @@ function readName() {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
-  const { call, check, shot, until, folder, root } = t;
+  const { call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -98,6 +102,25 @@ async function run(t) {
       if (cf) await until(async () => (await cf.evaluate(() => !!document.querySelector('#log .msg.user')) || null), 20000, 300);
       await shot('claude-sent-fork-03-copy', { features: ['claude-sent-fork'], part: EDITOR,
         expect: 'A Claude Code chat tab in Light Modern, the copy that /fork made: its title ends in "(fork)", it shows the message "/init" and the replies under it ending in "All three calls ran.", and its message box is empty. The box does not hold "/fork". No red error card.' });
+    }
+    const cf = copy ? await until(() => k.pageOf(copy), 30000) : null;
+    if (cf) {
+      const tabsNow = ((await k.tabs()) || []).map((x) => x.id);
+      const sentBefore = sentIn(log).length;
+      await cf.fill('#input', `/fork ${MORE}`);
+      await sleep(300);
+      if ((await cf.evaluate(readMenu)).open) await cf.press('#input', 'Escape');
+      await cf.press('#input', 'Enter');
+      const second = await until(async () => { const x = ((await k.tabs()) || []).find((y) => !tabsNow.includes(y.id)); return x ? x.id : null; }, 30000, 300);
+      if (second) opened.push(second);
+      const sf = second ? await until(() => k.pageOf(second), 30000) : null;
+      const held = sf ? (await until(async () => ((await sf.inputValue('#input')) === MORE ? MORE : null), 15000, 200)) || await sf.inputValue('#input') : '';
+      await sleep(1500);
+      const ran = sf ? await sf.evaluate((w) => [...document.querySelectorAll('#log .msg.user')].some((n) => n.textContent.includes(w)), MORE) : null;
+      const heard = sentIn(log).slice(sentBefore);
+      check(!!second && held === MORE && ran === false && !heard.includes(MORE),
+        `"/fork ${MORE}" opens a copy of the copy with "${MORE}" in its message box, not sent, as Claude Code's panel puts the words in the new copy's box`,
+        { second, held, ran, heard });
     }
   } finally {
     for (const id of opened.reverse()) await k.close(id);

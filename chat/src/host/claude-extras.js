@@ -14,8 +14,9 @@
  *     Review Session Changes opens them for the conversation in front;
  *   - the prompt cache's record ('claudeCache'), from which the page tells how long the cache stays warm;
  *   - the slash commands Claude Code's panel runs itself (COMMANDS), by their names and its aliases:
- *     the Hooks, Permission rules, Status, Sandbox, Skills, Memory, Plugins, Output styles and Tags dialogs: /hooks,
- *     /permissions (/allowed-tools), /status, /sandbox, /skills, /memory, /plugin (/plugins, /marketplace),
+ *     the Hooks, Permission rules, Status, Sandbox, Memory, Plugins, Output styles and Tags dialogs and the Slash
+ *     commands dialog with the skills first: /hooks, /permissions (/allowed-tools), /status, /sandbox, /skills,
+ *     /memory, /plugin (/plugins, /marketplace),
  *     /output-style and /tags open them, /instructions the Memory dialog at its Instructions page, /rewind (/checkpoint,
  *     /undo) the page's list of your messages to go back to before one of (Rewind to before…), /tasks (/bashes) the
  *     page's map of the session's background work, /model and /effort its model menu (at the effort with page
@@ -54,9 +55,9 @@
  *     an MCP form's accept with its `content`). Each page that loads tells the engine that pages draw those cards and
  *     the cards of held messages (setUserDialogs, showHeldMessages), so that the programs started after it put them to
  *     the user;
- *   - Report a problem: /feedback (/bug), offered while the program takes reports, opens the page's feedback box with
- *     the words typed after it (offered too while the program or the organization turned reports off, when it says so
- *     in a notification instead) ('claudeOpenDialog' { kind: 'feedback', report, feedback }, `feedback` the box's words and
+ *   - Report a problem: /feedback (/bug), offered but where a turn said the organization refuses feedback, opens the
+ *     page's feedback box with the words typed after it (while the program refuses reports, or says nothing of them,
+ *     it says so in a notification instead) ('claudeOpenDialog' { kind: 'feedback', report, feedback }, `feedback` the box's words and
  *     button, which 'claudeDialog' { kind: 'feedback' } reads too); the box's 'claudeOp' feedbackSubmit { text } sends
  *     the report, and how it went is said in a notification as the panel says it, a report saved on this machine with
  *     Show folder, which feedbackShow { bundlePath } does too;
@@ -79,7 +80,8 @@
  *     Open user settings file ('claudeOpenUserSettings') opens Claude Code's user settings, made as {} when it is not
  *     there, as the panel makes it;
  *   - Account and usage: /usage opens the page's dialog, which 'claudeDialog' { kind: 'usage' } fills with the figures
- *     the engine keeps for this conversation (its accountInfo()'s `details`);
+ *     the engine keeps for this conversation (its accountInfo()'s `details`), once its program has given them again
+ *     (the engine's refreshUsage()), as Claude Code's dialog asks for them each time it opens;
  *   - Open Claude in Terminal: /terminal starts a new claude, with no arguments, in a terminal of the panel, in this
  *     conversation's folder and channel (src/host/claude-terminal.js), as Claude Code's panel runs it;
  *   - the command menu's Switch account (/login) and Sign out (/logout), offered while the program signs in to an
@@ -136,9 +138,9 @@ const SKIPPED = Object.freeze({ tooLarge: ' because it’s too large', binary: '
  * names the panel takes it by, and `program` the program's command it stands in for, offered only while the program
  * lists one of that name. A `bare` command stands in for the program's only without words: typed with words it goes to
  * the program, as the panel sends /model <name> and /effort <level>. `words` marks the ones that take what is typed after
- * them, when the page hands it over (createClaudeExtras' passesWords). An `offeredBy` command is offered only while the
- * conversation's field of that name says `offered: true` or `turnedOff: true`: /feedback while the program takes reports
- * or said it refuses them (feedback.js). An
+ * them, when the page hands it over (createClaudeExtras' passesWords). A `hiddenBy` command is offered but while the
+ * conversation's field of that name says `productDisabled: true`: /feedback, which the page lists as Report a problem,
+ * as Claude Code's panel lists it but where a turn said the organization refuses feedback (feedback.js). An
  * `engineCall` one only while the engine has that call: /usage, whose dialog reads the engine's accountInfo(). An
  * `account` one only while Claude Code's panel would list it, by how the engine says the program signs in
  * (claude-account.js accountActionsOffered): /login (Switch account) and /logout (Sign out); otherwise it is given
@@ -162,7 +164,7 @@ const COMMANDS = Object.freeze([
   { name: 'effort', kind: 'model', page: 'effort', call: '', program: 'effort', bare: true, description: "Set the model's effort level", icon: 'dashboard' },
   { name: 'context', kind: 'context', call: '', program: 'context', bare: true, description: 'Show current context usage', icon: 'pie-chart' },
   { name: 'usage', kind: 'usage', call: '', engineCall: 'accountInfo', bare: true, description: 'View account info and usage', icon: 'graph' },
-  { name: 'feedback', aliases: ['bug'], kind: 'feedback', call: 'submitFeedback', offeredBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
+  { name: 'feedback', aliases: ['bug'], kind: 'feedback', call: 'submitFeedback', hiddenBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
   { name: 'terminal', kind: 'terminal', call: '', description: 'Open a new Claude instance in the Terminal', icon: 'terminal' },
   { name: 'login', kind: 'login', call: '', account: true, bare: true, description: 'Sign in to Claude with another account', icon: 'account' },
   { name: 'logout', kind: 'logout', call: '', account: true, bare: true, description: 'Sign out of Claude on this computer', icon: 'sign-out' },
@@ -544,10 +546,18 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       return;
     }
     if (kind === 'usage') {
-      /* The Account and usage dialog: the figures the engine keeps for this conversation (its accountInfo's `details`). */
+      /* The Account and usage dialog: the figures the engine keeps for this conversation (its accountInfo's `details`),
+         asked of its program again first where the engine can (refreshUsage), as Claude Code's dialog asks get_usage
+         each time it opens, so that the time the conversation has run is as of now. */
       const e = eng();
       let info = null;
-      try { info = e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { info = null; }
+      if (e && typeof e.refreshUsage === 'function') {
+        try { info = await e.refreshUsage(conv.id); } catch (_) { info = null; }
+        if (disposed) return;
+      }
+      if (!info || typeof info !== 'object') {
+        try { info = e && typeof e.accountInfo === 'function' ? e.accountInfo(conv.id) : null; } catch (_) { info = null; }
+      }
       const details = info && typeof info === 'object' && typeof info.then !== 'function' ? plainOf(info.details, RESULT_MAX) : undefined;
       answer(details ? { state: 'ready', data: details } : { state: 'ready', data: null, error: e ? 'Claude Code has not reported this session\u2019s account yet.' : 'Claude Code has not started yet.' });
       return;
@@ -766,14 +776,15 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   };
   /* The names of the program's commands, as it lists them now. */
   const programCommands = () => new Set((Array.isArray(read('commands')) ? read('commands') : []).filter((c) => c && typeof c.name === 'string').map((c) => c.name));
-  /* Whether the conversation's field `name` says `offered: true` now, or `turnedOff: true`: the program said it refuses
-     it, and the command is listed still, to say so when picked, as Claude Code's panel lists /feedback. */
-  const offered = (name) => { const v = read(name); return !!v && typeof v === 'object' && (v.offered === true || v.turnedOff === true); };
+  /* Whether the conversation's field `name` says `productDisabled: true` now: a turn said the organization refuses
+     feedback, on which Claude Code's panel takes Report a problem out of its menu. Before the program has said anything,
+     and while it refuses reports for another cause, the command is listed, to say so when picked. */
+  const hidden = (name) => { const v = read(name); return !!v && typeof v === 'object' && v.productDisabled === true; };
   /* `rows`: whether the menu lists the account's commands now (accountRows). */
   const shown = (rows = accountRows()) => {
     const theirs = programCommands();
     const e = eng();
-    return COMMANDS.filter((c) => (!c.call || has(c.call)) && (!c.program || theirs.has(c.program)) && (!c.offeredBy || offered(c.offeredBy))
+    return COMMANDS.filter((c) => (!c.call || has(c.call)) && (!c.program || theirs.has(c.program)) && (!c.hiddenBy || !hidden(c.hiddenBy))
       && (!c.engineCall || (e && typeof e[c.engineCall] === 'function')) && (!c.account || rows));
   };
   /* The account's commands while the menu does not list them, which the page takes only typed in full, to say they
@@ -1149,11 +1160,13 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         return true;
       }
       if (c.kind === 'sandbox' && words) return sandboxWords(words);
-      /* /feedback [report] opens the feedback box with the words typed after it, and its words and button; while reports
-         are turned off it says so in a notification, as Claude Code's panel does. */
+      /* /feedback [report] and Report a problem open the feedback box with the words typed after it, and its words and
+         button; while the program refuses reports, or has said nothing of what it does with one, they say so in a
+         notification, as Claude Code's panel does. Before the program has answered at all the box opens, as the panel's
+         does, and the report waits for the answer (feedback.js submitFeedback). */
       if (c.kind === 'feedback') {
         const f = read('feedback');
-        if (f && typeof f === 'object' && f.offered !== true && f.turnedOff === true) {
+        if (f && typeof f === 'object' && f.offered !== true) {
           Promise.resolve(noticeTime.info(vscode, String(f.offNotice || 'Feedback is turned off.').slice(0, MAX_ERROR))).catch(() => {});
           return true;
         }

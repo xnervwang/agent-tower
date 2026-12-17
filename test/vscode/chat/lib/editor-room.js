@@ -173,8 +173,9 @@ async function painted(f) {
 const splitAt = (call) => (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
 
 /* t: { page, call, until }; `most` and `least` the largest and smallest share the chat's group may take, `start` the
-   share to try first, `layout` what lays the chat's group out to a share where splitAt() is not the step's layout. */
-async function widthTo(t, f, px, { most = 0.9, least = 0.15, tries = 5, start = 0, layout = null } = {}) {
+   share to try first, `layout` what lays the chat's group out to a share where splitAt() is not the step's layout,
+   `hit` whether a page `w` wide is the width `px` asked for, where a step takes a width a pixel off as that width. */
+async function widthTo(t, f, px, { most = 0.9, least = 0.15, tries = 5, start = 0, layout = null, hit = null } = {}) {
   const { page, call } = t;
   const lay = layout || splitAt(call);
   const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
@@ -190,7 +191,7 @@ async function widthTo(t, f, px, { most = 0.9, least = 0.15, tries = 5, start = 
     await lay(share);
     w = await settledWidth(t, f, inset);
     tried.push({ share: Math.round(share * 10000) / 10000, page: w });
-    if (!w || Math.abs(w - px) < PAGE_SLACK) break;
+    if (!w || (hit ? hit(w, px) : Math.abs(w - px) < PAGE_SLACK)) break;
     share = bound(share + (px - w) / (area || 1));
   }
   if (w) await painted(f);

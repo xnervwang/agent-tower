@@ -59,6 +59,28 @@ function windowInstalled() {
   return ownOrder.installed;
 }
 
+/* The kinds of PendingItem that are prompts the conversation scheduled (src/engines/contract.js). */
+const SCHEDULED_KINDS = new Set(['timer', 'loop', 'wakeUp']);
+/* What the end of a Claude Code program makes of the pending event `ev` it last gave (src/engines/claude/mapper.js
+   processEnded(), background.js ended()): the scheduled prompts only its process kept are gone, and a durable one is to
+   be delivered only while a session holding its project's scheduler lock runs (background.js lockHeld()). The rest of
+   the list stays. Null when that changes nothing. */
+function endedPending(ev, cwd, held) {
+  const items = Array.isArray(ev && ev.items) ? ev.items : [];
+  const lockHeld = held || require('../engines/claude/background').lockHeld;
+  let lock = null;
+  let changed = false;
+  const out = [];
+  for (const x of items) {
+    if (!x || typeof x !== 'object' || !SCHEDULED_KINDS.has(x.kind)) { out.push(x); continue; }
+    if (x.durable !== true) { changed = true; continue; }
+    if (lock === null) { try { lock = lockHeld(cwd) === true; } catch (_) { lock = false; } }
+    if (x.armed !== lock) changed = true;
+    out.push({ ...x, armed: lock });
+  }
+  return changed ? { type: 'pending', items: out } : null;
+}
+
 /* A short line in this window's status bar, where there is one. */
 function statusLine(text) {
   try { require('vscode').window.setStatusBarMessage(text, 15000); } catch (_) { /* no window here */ }
@@ -82,6 +104,11 @@ const ACTIONS = new Set(['open', 'createSession', 'restart', 'call:renameSession
 const PAGE_CALLS = new Set(['rewindStage', 'rewindCheck', 'rewindCommit', 'forkBefore']);
 /* The answers of the other requests kept for the time the user has the host stopped, at most this many. */
 const ANSWERS_KEPT = 100;
+/* What a host engine still tells of its rows from the window while the user has the host stopped, when neither a host
+   nor the engine runs: where else each Codex conversation is open now, from the machine's lock list
+   (src/engines/codex/elsewhere.js stoppedPlaces). Each makes, with the engine's context in this window, a part with
+   rows(rows, opts) and dispose(). */
+const STOPPED_PLACES = Object.freeze({ codex: () => require('../engines/codex/elsewhere').stoppedPlaces });
 
 function modelValue(m) {
   if (!m) return '';
@@ -128,6 +155,10 @@ function connectHost(options = {}) {
   /* The operation ids of the messages a host said it took, each until its send() is over. */
   const taken = new Set();
   let stoppedByUser = false;
+  /* The parts that mark the rows given again while the user has the host stopped (STOPPED_PLACES, whileStopped()), by
+     engine: made at the first such listing, null for one that could not be made, and dropped once a host runs again. */
+  const stoppedParts = new Map();
+  const stoppedMakers = options.stoppedPlaces || STOPPED_PLACES;
   /* What the user does that needs a host: it may start one again, in this window and, with the mark gone, in others. */
   const userActs = () => { stoppedByUser = false; stoppedMark.clear(d); };
   /* How many hosts this window started. */
@@ -165,7 +196,8 @@ function connectHost(options = {}) {
   const make = options.makeClient || createClient;
   const client = make({
     d, version, log,
-    client: { build, loadedAt, installed },
+    /* The extension folder this window runs from, by which the host sees the extension uninstalled (uninstalled.js). */
+    client: { build, loadedAt, installed, extensionDir: typeof options.extensionDir === 'string' ? options.extensionDir : path.join(__dirname, '..', '..') },
     start: () => { starts += 1; return start(); },
     /* After the user stopped the host another starts only for what the user does next (request() and live()), in this
        window or in any other of the machine, which removes the mark (stopped.js). */
@@ -173,8 +205,9 @@ function connectHost(options = {}) {
     connectMs: options.connectMs, reconnectMs: options.reconnectMs,
     shouldReconnect: () => !disposed && !stoppedByUser && !stoppedMark.marked(d) && [...proxies.values()].some((p) => !p.disposed),
     init: async (hello, direct) => {
-      /* A host runs again, started for what the user did in some window. */
+      /* A host runs again, started for what the user did in some window: its engines mark the rows from now on. */
       stoppedByUser = false;
+      dropStoppedPlaces();
       if (hello && hello.meta) meta = hello.meta;
       if (hello && hello.hostVersion && hello.hostVersion !== version) log(`the conversation host runs version ${hello.hostVersion}; this window is ${version}`);
       await direct('configure', configuration());
@@ -267,7 +300,11 @@ function connectHost(options = {}) {
     }
     if (method === 'stopping') {
       leaving = true;
-      if (params && params.byUser && !handingOver) stoppedByUser = true;
+      if (params && params.byUser && !handingOver) {
+        stoppedByUser = true;
+        keepLists();
+        gone(20000).then(watchWhileStopped);
+      }
       /* The host this window asked to hand over leaves: the window starts the next one at once, whether or not it shows
          a conversation, so that a window of an older build does not start its own. */
       if (askedOver && !(params && params.byUser)) gone(20000).then(() => { if (!disposed) client.ensure().catch((e) => log(`starting the next conversation host: ${e.message}`)); });
@@ -285,7 +322,12 @@ function connectHost(options = {}) {
       else if (params.epoch === p.epoch) p.snap = params.snap || p.snap;
     }
     else if (method === 'reset') p.resync(true);
-    else if (method === 'closed') { if (params.epoch === p.epoch) p.closedByHost(); }
+    else if (method === 'closed') {
+      if (params.epoch !== p.epoch) return;
+      p.closedByHost();
+      /* Closed as the host stops, the conversation's program ends with it. */
+      if (leaving) p.programEnded();
+    }
   }
 
   /* ---------- conversations ---------- */
@@ -319,6 +361,7 @@ function connectHost(options = {}) {
     const keep = (ev) => open.set(ev.requestId, requestOutlivesTurn(p.engine, ev));
     const note = (ev) => {
       if (!ev) return;
+      if (ev.type === 'pending') p.lastPending = ev;
       if (ev.type === 'permission') keep(ev);
       else if (ev.type === 'question' && !ev.settled) keep(ev);
       else if (ev.type === 'permissionSettled' || ev.type === 'questionSettled') open.delete(ev.requestId);
@@ -360,6 +403,8 @@ function connectHost(options = {}) {
          running, or ended as the host keeps it (workLeft()). */
       for (const ev of Array.isArray(r.pending) ? r.pending : []) if (ev && ev.requestId) keep(ev);
       if (Array.isArray(r.work)) p.work = r.work.filter((ev) => ev && typeof ev === 'object');
+      const left = (p.work || []).filter((ev) => ev.type === 'pending').pop();
+      if (left) p.lastPending = left;
       if (r.full) {
         p.seq = r.seq;
         const events = Array.isArray(r.events) ? r.events : [];
@@ -391,6 +436,17 @@ function connectHost(options = {}) {
         return p.resyncing;
       },
       closedByHost() { p.gone = true; p.attached = false; },
+      /* The host closed the conversation as it stopped, which ended its program, but it had stopped listening to the
+         conversation by then: the pending list that end gives (endedPending()), which the host no longer passes on, is
+         given here in its place, from the last one heard, so that its page drops the prompts that went with the
+         process. A Claude Code conversation's: the others' engines keep their scheduled prompts outside the program. */
+      programEnded() {
+        if (p.disposed || p.engine !== 'claude' || !p.lastPending) return;
+        const ev = endedPending(p.lastPending, String(p.snap.cwd || ''));
+        if (!ev) return;
+        p.lastPending = ev;
+        emit(ev);
+      },
       /* Before a request: a conversation the host closed opens again. It counts as the user's, which starts a host
          after the user stopped one, unless `read` (what the page asks by itself). */
       async live(read = false) {
@@ -678,6 +734,15 @@ function connectHost(options = {}) {
   /* The last answer of each request that is not one of ACTIONS, by the request; used while the user has the host
      stopped. */
   const lastAnswers = new Map();
+  /* The session lists among them go with the mark that the user stopped the host (stopped.js keep()), for the windows
+     opened or reloaded before the user needs a host again. */
+  function keepLists() {
+    const lists = {};
+    for (const [k, v] of lastAnswers) if (k.startsWith('listSessions\0')) lists[k] = v;
+    if (!Object.keys(lists).length) return;
+    try { stoppedMark.keep(d, lists); } catch (e) { log(`keeping the session lists with the stop: ${(e && e.message) || e}`); }
+  }
+  const keptList = (k) => { const a = stoppedMark.answers(d); return Object.prototype.hasOwnProperty.call(a, k) ? a[k] : undefined; };
   const request = (method, params) => {
     if (disposed) return Promise.reject(new Error('the agent backend was disposed'));
     const kind = method === 'call' ? `call:${(params && params.name) || ''}` : method;
@@ -690,19 +755,60 @@ function connectHost(options = {}) {
       return r;
     }, (e) => {
       /* No host runs since the user stopped it: what this window last heard stays the answer, with the conversations
-         the session list had as running stopped, as they are, and none live, as no program of the host runs. */
-      if (!(e && e.code === 'notRunning' && lastAnswers.has(k))) throw e;
-      const was = lastAnswers.get(k);
-      const stopped = (r) => {
-        if (!r || typeof r !== 'object' || (!(r.status && r.status !== 'idle') && !('live' in r))) return r;
-        const out = { ...r };
-        delete out.live;
-        if (out.status && out.status !== 'idle') out.status = 'idle';
-        return out;
-      };
-      return method === 'listSessions' && Array.isArray(was) ? was.map(stopped) : was;
+         the session list had as running stopped, as they are, and none live, as no program of the host runs. A window
+         opened or reloaded since lists what the windows that saw the stop last listed (keepLists()). */
+      if (!(e && e.code === 'notRunning')) throw e;
+      const was = lastAnswers.has(k) ? lastAnswers.get(k) : method === 'listSessions' ? keptList(k) : undefined;
+      if (was === undefined) throw e;
+      return method === 'listSessions' && Array.isArray(was) ? whileStopped(was.map(stoppedRow), params && params.opts) : was;
     });
   };
+  /* A row of a listing this window heard, as it is with no host running: stopped if it was running, and not live. */
+  const stoppedRow = (r) => {
+    if (!r || typeof r !== 'object' || (!(r.status && r.status !== 'idle') && !('live' in r))) return r;
+    const out = { ...r };
+    delete out.live;
+    if (out.status && out.status !== 'idle') out.status = 'idle';
+    return out;
+  };
+  /* Once the host the user stopped has gone: the parts are made now with the rows of every listing this window heard,
+     so that what changes from then on is told, and the lists read again, which the parts mark. */
+  function watchWhileStopped() {
+    if (disposed || !stoppedByUser) return;
+    for (const [k, was] of lastAnswers) {
+      if (!k.startsWith('listSessions\0') || !Array.isArray(was)) continue;
+      let params = null;
+      try { params = JSON.parse(k.slice('listSessions\0'.length)); } catch (_) { params = null; }
+      whileStopped(was.map(stoppedRow), params && params.opts);
+    }
+    if (stoppedParts.size) fireSessions({});
+  }
+  function whileStopped(rows, opts) {
+    let out = rows;
+    for (const eid of Object.keys(contexts)) {
+      if (typeof stoppedMakers[eid] !== 'function') continue;
+      let part = stoppedParts.get(eid);
+      if (part === undefined) {
+        try { part = stoppedMakers[eid]()({ ctx: contexts[eid], log: (line) => log(`${LABELS[eid] || eid}: ${line}`), fire: fireSessions }); } catch (e) { log(`marking the rows of ${eid} while the host is stopped: ${(e && e.message) || e}`); part = null; }
+        stoppedParts.set(eid, part);
+      }
+      if (!part) continue;
+      const at = [];
+      out.forEach((r, i) => { if (r && (r.engine || meta.fallback) === eid) at.push(i); });
+      if (!at.length) continue;
+      try {
+        const got = part.rows(at.map((i) => out[i]), opts || {});
+        if (!Array.isArray(got) || got.length !== at.length) continue;
+        out = out.slice();
+        at.forEach((i, k) => { out[i] = got[k]; });
+      } catch (e) { log(`marking the rows of ${eid} while the host is stopped: ${(e && e.message) || e}`); }
+    }
+    return out;
+  }
+  function dropStoppedPlaces() {
+    for (const part of stoppedParts.values()) { try { if (part) part.dispose(); } catch (_) { /* gone */ } }
+    stoppedParts.clear();
+  }
 
   async function session(id, opts = {}) {
     const sid = String(id || '');
@@ -775,6 +881,7 @@ function connectHost(options = {}) {
     dispose: async () => {
       disposed = true;
       if (oldTimer) { clearTimeout(oldTimer); oldTimer = null; }
+      dropStoppedPlaces();
       for (const s of subs) { try { s.dispose(); } catch (_) { /* gone */ } }
       for (const p of [...proxies.values()]) p.conv.dispose();
       await new Promise((r) => setTimeout(r, 20));
@@ -923,6 +1030,7 @@ function connectWindow(options = {}) {
   const connects = new Set();
   const client = (options.makeClient || createClient)({
     d, version, log,
+    client: { extensionDir: typeof options.extensionDir === 'string' ? options.extensionDir : path.join(__dirname, '..', '..') },
     connectMs: options.connectMs > 0 ? options.connectMs : 1,
     reconnectMs: options.reconnectMs,
     shouldReconnect: () => { if (disposed) return false; try { return typeof options.shouldReconnect !== 'function' || options.shouldReconnect() !== false; } catch (_) { return false; } },
@@ -976,4 +1084,4 @@ function createBackend(options = {}) {
 const markStopped = (d = dirsOf(home())) => stoppedMark.mark(d);
 const unmarkStopped = (d = dirsOf(home())) => stoppedMark.clear(d);
 
-module.exports = { createBackend, connectHost, connectWindow, askHost, markStopped, unmarkStopped, windowBuild, HOST_ENGINES, LOADED_AT };
+module.exports = { endedPending, createBackend, connectHost, connectWindow, askHost, markStopped, unmarkStopped, windowBuild, HOST_ENGINES, LOADED_AT };

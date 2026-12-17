@@ -16,17 +16,21 @@
  *                 is two lines, the file's name starting on the first, right after "Allow write to"; no View diff line
  *   backslash     on Linux and macOS a write of we\ird.txt is titled "Allow write to we\ird.txt?"
  *   outside, inside   a Read: "Allow reading from note.txt?", the folder in full under it, no input box and no JSON;
- *                 a mark that turns the direction of text in its folder written <U+2066>, boxed
+ *                 a mark that turns the direction of text in its folder written <U+2066>, boxed; the second answer
+ *                 allows reading from the folder, named as the panel names it (its first 28 and last 22 characters
+ *                 round " … " once it is longer than 64, as a macOS runner's folder for temporary files makes it)
  *   monitor, ws, mcp  a Monitor of a command and of a WebSocket, and an MCP tool's call: the box of the input's fields,
  *                 its well, corners, padding, the names in the quiet ink and the chat's font, the values in the
  *                 editor's font at .9 of the chat's size, one row each 1.5 lines high, 3px apart
  * Read from getComputedStyle and the boxes of the parts; each colour against the variable the page resolves it from,
- * every length within half a pixel; in Dark Modern, Light Modern and, for the box, Default High Contrast. The theme,
+ * every length within half a pixel, or a screen pixel in a zoomed-out window, where an edge is whole screen pixels
+ * (lib/screen-px.js); in Dark Modern, Light Modern and, for the box, Default High Contrast. The theme,
  * the layout and the tab are put back.
  */
 const path = require('path');
 const fs = require('fs');
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { STEPS3, STEPS5, LONG_NAME, OUTSIDE, DONE } = require('../helper/stand-in-turns/claude-card-asks');
 const room = require('./editor-room');
 
@@ -39,7 +43,11 @@ const PLACE_KEY = 'agent-tower-claude-permission-destination';
 const squash = (s) => String(s || '').replace(/\s+/g, '');
 /* Whether paths `a` and `b` are the same, a Windows drive's letter in either case. */
 const samePath = (a, b) => typeof a === 'string' && typeof b === 'string' && (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+/* A folder rule's name as the second answer shows it after "reading from ": whole up to 64 characters, else its first
+   28 and last 22 round " … ". */
+const folderShown = (name) => (name.length <= 64 ? name : `${name.slice(0, 28)} \u2026 ${name.slice(-22)}`);
 
 /* In the page: the open request card, its title's lines as drawn, its folder line, its input box and the second answer;
    the colours the page's variables resolve to on it; null while no card is open. */
@@ -120,6 +128,7 @@ function readAsk() {
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, folder } = t;
+  PX = await SP.screenPx(page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const outside = path.join(path.dirname(folder), OUTSIDE);
@@ -213,7 +222,7 @@ async function run(t) {
         `${key}: the folder line under the title, the answers 14px under it (its own 6px and their 8px)`, x && { title: x.titleRect, folder: x.folderRect, answers: x.answersTop });
       /* The program's rule is //<folder>/** on Linux and macOS; the stand-in writes no Windows form of it. */
       if (process.platform !== 'win32') {
-        check(!!x && !!x.second && x.second.text === `Yes, allow reading from ${outside}/** for this session` && x.second.desc === `${KEYS}. Rules and folders, 1 in all: (1) "/${outside}/**"`,
+        check(!!x && !!x.second && x.second.text === `Yes, allow reading from ${folderShown(`${outside}/**`)} for this session` && x.second.desc === `${KEYS}. Rules and folders, 1 in all: (1) "/${outside}/**"`,
           `${key}: its second answer allows reading from the folder, the rule read out in full`, x && x.second);
       }
       if (key === 'dark') {
@@ -234,7 +243,7 @@ async function run(t) {
     const boxOk = (b, v, theme, rows) => {
       const fs13 = v.size * 0.9;
       check(!!b && b.role === 'group' && b.label === 'Details', `${theme}: the box is a group named Details`, b && { role: b.role, label: b.label });
-      check(!!b && b.bg === v.well && b.radius === '8px' && b.padding === '5px 0px 5px 8px' && b.borderWidth === '1px' && (theme === 'hc' ? b.border === v.border : true),
+      check(!!b && b.bg === v.well && b.radius === '8px' && b.padding === '5px 0px 5px 8px' && SP.isEdge(b.borderWidth, 1, PX) && (theme === 'hc' ? b.border === v.border : true),
         `${theme}: in the card's well, corners of 8px, 5px over and under its rows and 8px in`, b && { bg: b.bg, well: v.well, radius: b.radius, padding: b.padding, border: b.border });
       check(!!b && b.rows.map((r) => `${r.name}=${r.value}`).join('|') === rows.join('|'), `${theme}: its fields in the panel's order`, b && b.rows.map((r) => [r.name, r.value]));
       check(!!b && b.rows.every((r) => r.one && r.nameColor === v.quiet && r.nameFont === v.chat && r.valueFont === v.mono && near(r.valueSize, fs13, 0.05) && r.valueColor === v.read),
@@ -242,7 +251,7 @@ async function run(t) {
       /* A row is its name and value set on one baseline: a line 1.5 high, and a pixel or so more where the two fonts
          sit differently on it. */
       check(!!b && b.gap === '3px' && b.rows.every((r) => near(r.lineHeight, 1.5 * fs13, 0.05) && r.height >= 1.5 * fs13 - 0.5 && r.height <= 1.5 * fs13 + 1.5)
-        && near(b.rect.h, b.rows.reduce((n, r) => n + r.height, 0) + (b.rows.length - 1) * 3 + 12, 0.5),
+        && near(b.rect.h, b.rows.reduce((n, r) => n + r.height, 0) + (b.rows.length - 1) * 3 + 10 + 2 * SP.edge(1, PX), 0.5),
         `${theme}: each row a line 1.5 high, 3px apart, 5px over and under them`, b && { gap: b.gap, rows: b.rows.map((r) => [r.height, r.lineHeight]), box: b.rect });
     };
     for (const key of ['dark', 'light', 'hc']) {
