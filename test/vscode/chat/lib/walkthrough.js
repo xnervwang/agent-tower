@@ -17,7 +17,10 @@
  * click on its tab does, and VS Code puts the chat tabs' group back once it is the active group again. The step starts
  * from the window's layout with the secondary side bar closed, as a step before it may leave it open: in the test's
  * window, 1440 pixels wide, the editor area is narrower than the 950 pixels the picture needs with both side bars
- * open, which no group size changes. The secondary side bar is opened again at the end if it was open.
+ * open, which no group size changes. The secondary side bar is opened again at the end if it was open. With no chat
+ * tab in the window, as steps before it may close them all and leave the chat tabs' group empty and still locked, the
+ * step first opens a new OpenCode conversation in a tab, so that the walkthrough is opened from a chat tab as the user
+ * opens it, and closes that tab at the end.
  */
 const EDITOR = '#workbench\\.parts\\.editor';
 const TITLES = ['Your AI coding partners', 'Start a conversation', 'Chat with the agent', 'Find your conversations'];
@@ -61,6 +64,14 @@ async function run(t) {
   const closeIt = () => call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.label === "Welcome" && !(x.input instanceof vscode.TabInputCustom));
     await vscode.window.tabGroups.close(tabs); return tabs.length;`).catch(() => 0);
 
+  /* The chat tabs in the window, by the session id their resource names. */
+  const chatTabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat").map((x) => x.input.uri.path.split("/")[1]);').catch(() => []);
+  let ownChat = '';
+  if (!(await chatTabs()).length) {
+    await call('await vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation"); return true;').catch(() => {});
+    ownChat = await until(async () => { const ids = await chatTabs(); return ids.length ? ids[0] : null; }, 30000) || '';
+    console.log(`  note  walkthrough: no chat tab was open; the step opened ${ownChat ? 'a new OpenCode conversation' : 'none, as New OpenCode Conversation gave no tab'}`);
+  }
   await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   const auxOpen = await page.evaluate(() => { const a = document.getElementById('workbench.parts.auxiliarybar'); return !!a && !!a.offsetParent; }).catch(() => false);
   if (auxOpen) await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
@@ -176,6 +187,9 @@ async function run(t) {
   check(closed > 0 && !!again[0] && again[0].title === TITLES[0] && again[0].ticked, 'closed and opened again, the walkthrough still has its first step ticked', { closed, again });
   await closeIt();
   await sleep(500);
+  if (ownChat) {
+    await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', ownChat).catch(() => {});
+  }
   if (auxOpen) await call('await vscode.commands.executeCommand("workbench.action.toggleAuxiliaryBar"); return true;').catch(() => {});
 }
 
