@@ -2403,7 +2403,8 @@
         e.stopPropagation();
         if (deps.api && entry.item) deps.api.postMessage({ type: 'openChanges', itemId: entry.item.id });
       }, true);
-      tip(entry.viewBtn, 'Open the changes in a diff tab');
+      /* No tip over it, as on Codex's page: its words name it to a screen reader. */
+      tip(entry.viewBtn, '');
       const head = entry.viewBtn.parentNode;
       if (head) {
         entry.cxHit = el('button', 'cx-changes-hit');
