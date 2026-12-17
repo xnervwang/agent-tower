@@ -15,9 +15,10 @@
  *                  before it, hidden from a screen reader, taking no pointer, as the panel's figure is outside its
  *                  list of messages
  *   Light Modern   the same
- *   No             in the frame the card is answered, the card staying in the log as a row, the auto mode line and the
- *                  empty page and the card's figure go, though the program writes nothing and no other row comes; the
- *                  conversation still does not run, and the status bar no longer says it needs the user
+ *   No             in the frame the card is answered, the card and its figure go, leaving no row, as the panel's card
+ *                  goes; the program writes nothing, so the conversation still has nothing in it: the empty page is
+ *                  back whole, no longer ending at a card, and the auto mode line stays; the conversation still does
+ *                  not run, and the status bar no longer says it needs the user
  * Every length within half a pixel, colours as the page works out its own. The line's closed state an earlier step kept
  * is cleared first and put back after; the channel setting and the theme are put back.
  */
@@ -83,9 +84,12 @@ function denyAndRead() {
       watch.disconnect();
       requestAnimationFrame(() => {
         const line = document.querySelector('#dock > .cl-mode-line');
+        const welcome = document.getElementById('welcome');
+        const mark = welcome.querySelector('.wordmark');
         resolve({ rows: [...document.getElementById('log').children].filter((e) => e.id !== 'status' && e.id !== 'queued' && !e.hidden && !e.classList.contains('cc-perch')).map((e) => e.className),
           perch: !!document.querySelector('#log > .cc-perch'),
-          line: !!line && line.getClientRects().length > 0, welcome: document.getElementById('welcome').className });
+          line: !!line && line.getClientRects().length > 0, welcome: welcome.className,
+          mark: !!mark && mark.getClientRects().length > 0 && mark.getBoundingClientRect().height > 0 });
       });
     });
     watch.observe(card, { attributes: true, attributeFilter: ['class'] });
@@ -167,8 +171,9 @@ async function run(t) {
 
     /* No: the helper keeps the answer from the program, which writes nothing, so no row comes after it. */
     const at = await f.evaluate(denyAndRead);
-    check(!!at && at.rows.length === 1 && /\bsettled\b/.test(at.rows[0]) && !at.perch && !at.line && /\blog-has-rows\b/.test(at.welcome),
-      'in the frame the card is answered, the card staying as a row, its figure, the auto mode line and the empty page go, with no other row', at);
+    check(!!at && at.rows.length === 0 && !at.perch, 'in the frame the card is answered, the card and its figure go, leaving no row, as the panel\'s card goes', at);
+    check(!!at && !/\blog-has-rows\b/.test(at.welcome) && !/\basks-room\b/.test(at.welcome) && at.mark && at.line,
+      'and the conversation, with nothing in it, keeps the empty page, whole now, its mark shown, and the auto mode line', at);
     const answered = await until(() => {
       let text = '';
       try { text = require('fs').readFileSync(asks, 'utf8'); } catch (_) { return null; }
@@ -180,7 +185,7 @@ async function run(t) {
     check(idle(after), 'answered, the conversation still does not run', { placeholder: after.placeholder, send: after.send, stop: after.stop, status: after.status });
     check(!(await needsYou()), 'and the status bar no longer says it needs the user');
     await shot('claude-ask-first-state-03-answered-light', { features: ['claude-ask-first-state'], part: T2.EDITOR,
-      expect: `The Claude Code chat tab in Light Modern after No: at the top one row "Permission Bash ${ASK.input.description}" with the command under it and "Denied" in red. Under it empty space down to the message box, which reads "Ask Claude" with the send button and no auto mode line over it. Not: the Claude Code mark or "What to do first?", a stop button, "Queue another message…".` });
+      expect: `The Claude Code chat tab in Light Modern after No, as before the request came: the Claude Code mark and "Claude Code" in the middle of the page with the line under them, no row and no card, the auto mode line at the top of the message box, which reads "Ask Claude" with the send button. Not: a blank page with neither the mark nor a row, the card or "Denied", a stop button, "Queue another message…".` });
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (id) {

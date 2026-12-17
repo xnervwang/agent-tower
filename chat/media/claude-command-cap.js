@@ -87,22 +87,22 @@
     return jump && win && typeof win.getComputedStyle === 'function' ? innerOf(win.getComputedStyle(jump)) : 0;
   }
   const isAsk = (e) => !!e.classList && (e.classList.contains('permission') || e.classList.contains('question'));
-  /* Whether log `log` holds a request waiting for its answer (a permission, question or dialog card that is not settled)
-     and nothing of the conversation besides: no row but the working line, the queue while it is empty, and requests
-     answered that leave no row of their own (hidden). The panel keeps its requests out of the conversation's messages,
-     so a conversation whose program asks before its first message has, for the panel, nothing in it yet. The figure on a
-     card's top (claude-perch.js, data-perch) is part of its card. */
+  /* Whether log `log` holds requests (permission, question or dialog cards), waiting for their answer or answered
+     leaving no row of their own (hidden), and nothing of the conversation besides: no row but the working line and the
+     queue while it is empty. The panel keeps its requests out of the conversation's messages, so a conversation whose
+     program asks before its first message has, for the panel, nothing in it yet, and still nothing once its card is
+     answered and gone. The figure on a card's top (claude-perch.js, data-perch) is part of its card. Whether one of them
+     waits is asksTop's. */
   function asksOnly(log) {
     if (!log || !log.children) return false;
-    let waits = false;
+    let asks = false;
     for (const e of Array.from(log.children)) {
       if (e.id === 'status' || (e.id === 'queued' && !e.firstElementChild && !e.textContent)) continue;
       if (e.dataset && e.dataset.perch !== undefined) continue;
-      if (!isAsk(e)) return false;
-      if (!e.classList.contains('settled')) waits = true;
-      else if (!e.hidden) return false;
+      if (!isAsk(e) || (e.classList.contains('settled') && !e.hidden)) return false;
+      asks = true;
     }
-    return waits;
+    return asks;
   }
   /* The top on the page of the first request in log `log` that waits for its answer, while the log holds nothing else
      (asksOnly); null otherwise. The empty page that stays over such requests ends there. */
