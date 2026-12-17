@@ -6775,19 +6775,19 @@ button.map-card {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* A Codex conversation's map as Codex Plus draws it: green and red of their own on the pill and the cards' dots, corners
+/* A Codex conversation's map as Codex Plus draws it: the page's green (--cx-green) and a red of its own on the pill and the cards' dots, corners
    of 4px on the cards and their buttons, and a card's whole text a step in under it. The pill's green is only for work
    that runs; a wake-up alone keeps the shared orange and nothing left the shared grey. */
 body[data-agent="Codex"] #background[data-dot="working"] > summary::before,
 body[data-agent="Codex"] .map-dot.dot-working {
-  background: #22c55e;
+  background: var(--cx-green);
 }
 body[data-agent="Codex"] #background[data-dot="waiting"] > summary::before,
 body[data-agent="Codex"] .map-dot.dot-waiting {
   background: #ef4444;
 }
 body[data-agent="Codex"] .map-dot.dot-background {
-  border-color: #22c55e;
+  border-color: var(--cx-green);
 }
 body[data-agent="Codex"] :is(.map-card, .map-act, .map-close) {
   border-radius: 4px;
@@ -10516,3 +10516,63 @@ body.vscode-high-contrast .part-broken-logs {
 
 /* The hover of a row of the rail's list on Codex's page (chat.js): its message on as many lines as it takes. */
 .rail-tip .cx-tip-main { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- a Codex page's accent: the green of the extension's icon ---------- */
+
+/* --cx-green        the green of the Agent Tower icon's lower left part, which stands for a Codex page
+   --cx-green-deep   that green darkened so that white words on it and its edge on a pale page can be read
+   --cx-accent       the accent of an edge, a focus ring or a mark drawn on the page: the green in a dark theme, the
+                     deep green in a light one, the theme's focus colour in a high contrast one
+   --cx-accent-fill  the fill of a main button (send, stop, a switch that is on, a dialog's main button): the green in a
+                     dark theme, the deep green in a light one, the theme's button colour in a high contrast one
+   --cx-on-accent    the words and marks on that fill: near black on the green, white on the deep green, the theme's
+                     button words in a high contrast one
+   --cx-accent-hover the fill under the pointer: the fill 12% of the way to black, the theme's in a high contrast one
+   The page's rules use the theme's focus, button and progress colours; on a Codex page those are pointed at the tokens
+   here, so every rule that uses them takes the green with no rule of its own. A high contrast theme keeps the theme's
+   colours, as a Claude Code page does, but for the stop button, which stays in the green with a dark mark as a Claude
+   Code page's stays in its clay. */
+body[data-agent="Codex"] {
+  --cx-green: #3dd68c;
+  --cx-green-deep: #147f4e;
+  --cx-accent: var(--cx-green);
+  --cx-accent-fill: var(--cx-green);
+  --cx-on-accent: #07210f;
+  --cx-accent-hover: color-mix(in srgb, var(--cx-accent-fill) 88%, black);
+}
+body.vscode-light[data-agent="Codex"] {
+  --cx-accent: var(--cx-green-deep);
+  --cx-accent-fill: var(--cx-green-deep);
+  --cx-on-accent: #ffffff;
+}
+body.vscode-high-contrast[data-agent="Codex"] {
+  --cx-accent: var(--vscode-focusBorder);
+  --cx-accent-fill: var(--vscode-button-background);
+  --cx-on-accent: var(--vscode-button-foreground);
+  --cx-accent-hover: var(--vscode-button-hoverBackground);
+}
+body[data-agent="Codex"]:not(.vscode-high-contrast) {
+  --vscode-focusBorder: var(--cx-accent);
+  --vscode-button-background: var(--cx-accent-fill);
+  --vscode-button-foreground: var(--cx-on-accent);
+  --vscode-button-hoverBackground: var(--cx-accent-hover);
+  --vscode-progressBar-background: var(--cx-accent);
+  --at-main-button-fill: var(--cx-accent-fill);
+  --at-main-button-text: var(--cx-on-accent);
+  --at-main-button-hover: var(--cx-accent-hover);
+}
+body.vscode-high-contrast[data-agent="Codex"] #stop {
+  background: var(--cx-green);
+  border-color: var(--cx-green);
+  color: #07210f;
+}
+body.vscode-high-contrast-light[data-agent="Codex"] #stop {
+  background: var(--cx-green-deep);
+  border-color: var(--cx-green-deep);
+  color: #ffffff;
+}
+/* The context ring's arc in the page's accent, as a Claude Code page draws its ring in its orange; high contrast keeps
+   the text colour above. */
+body[data-agent="Codex"]:not(.vscode-high-contrast) .ring .fill {
+  stroke: var(--cx-accent);
+}
