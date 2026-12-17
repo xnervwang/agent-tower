@@ -11,7 +11,8 @@
  * The new conversation opens in its tab by itself when the row appears, as Codex's page goes to the review's
  * conversation once it has started; a click on the row opens it again, or brings its tab to the front, through the
  * page's openSibling message, the one the line a forked conversation starts with sends for the conversation it names;
- * the row has no details to show.
+ * the row has no details to show. The page does not draw the row (codex-timeline.js reviewElsewhere, as Codex's page
+ * adds nothing to the conversation the review was asked from): it is what carries the new conversation's id.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
