@@ -2422,14 +2422,15 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-sandbox-box .cl-options {
   margin-left: -8px;
 }
 /* Permission rules laid out as the panel's new look: with none saved, the two lines 24px over and under, what is said
-   about them in the chat's size on lines 1.4 high, 16px in from either side; each kind's heading 12px under what is
-   before it, 4px over and 8px under its words, Add rule beside it with its plus, 3px round its words and 6px either
-   side, the plus reaching 3px into the room before it, but no taller than the heading's words; the first rule right
-   under its heading, its words 2px over where they come from, and 0.9 of the chat's size on lines 1.5 high in the strong
-   ink. */
+   about them in the chat's size on lines 1.4 high, 16px in from either side, its lines balanced; each kind's heading
+   12px under what is before it, 4px over and 8px under its words, Add rule beside it with its plus, 3px round its
+   words and 6px either side, the plus reaching 3px into the room before it, but no taller than the heading's words;
+   the first rule right under its heading, its words 2px over where they come from, and 0.9 of the chat's size on lines
+   1.5 high in the strong ink. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty {
   margin: 0;
   padding: 24px 0;
+  text-wrap: balance;
 }
 body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty > .cl-help {
   margin: 0;

@@ -140,7 +140,8 @@ test('the MCP filter and the Plugins search are each in a box that draws the pan
 
 test('Permission rules: 24px over and under the empty state, each heading 12px under the last, Add rule as the panel\'s', () => {
   const B = `${SCOPE}.cl-cover > .cl-settings-box`;
-  assert.deepEqual([rule(`${B} .cl-rule-empty`).margin, rule(`${B} .cl-rule-empty`).padding], ['0', '24px 0']);
+  const empty = rule(`${B} .cl-rule-empty`);
+  assert.deepEqual([empty.margin, empty.padding, empty['text-wrap']], ['0', '24px 0', 'balance']);
   const hint = rule(`${B} .cl-rule-empty > .cl-help`);
   assert.deepEqual([hint.padding, hint['font-size'], hint['line-height']], ['0 16px', 'var(--vscode-chat-font-size, 13px)', '1.4']);
   const head = rule(`${B} .cl-rule-heading`);
