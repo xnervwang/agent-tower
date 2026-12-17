@@ -121,14 +121,15 @@
   /* The row under the box for state `st` (moreOf), made the first time it is wanted and taken away while it is not. */
   function paintRow(s, st) {
     if (!st) {
-      if (s.row && s.row.parentNode) s.row.remove();
+      if (s.row && s.row.parentNode) { s.row.remove(); soon(s); }
       s.card.removeAttribute('data-more-row');
       s.state = null;
       return;
     }
     const first = !s.row || !s.row.parentNode;
     if (!s.row) s.row = makeRow(s);
-    if (first) { s.form.after(s.row); s.card.setAttribute('data-more-row', ''); }
+    /* The row coming or going changes the box's height by its own: the box is measured again once it has. */
+    if (first) { s.form.after(s.row); s.card.setAttribute('data-more-row', ''); soon(s); }
     const said = wordsOf(st);
     const key = `${said.n} ${said.down}`;
     if (key !== s.said) {
@@ -183,14 +184,19 @@
   function start(card, form, doc) {
     const s = { card, form, doc, view: null, row: null, state: null, said: '', frame: 0, watch: null, rows: null };
     const win = doc.defaultView;
-    /* The card, its questions and the message box are watched, not the log and the bar around them, whose size other
-       watchers of the page change as they are told of a change; the window's size is told by its resize. */
-    if (typeof win.ResizeObserver === 'function') {
-      s.watch = new win.ResizeObserver(() => soon(s));
-      for (const e of [card, form, ...form.querySelectorAll('.q-field'), doc.getElementById('composer')]) if (e) s.watch.observe(e);
+    /* What can change the card's room or what its box shows is told by events rather than by watching sizes, which
+       other watchers of the page change as they are told of a change: the card folded or opened (its class), another
+       question shown (a question's hidden), words typed in the card or the message box, the window's size, and the log
+       gaining or losing a row. */
+    const M = win.MutationObserver;
+    if (typeof M === 'function') {
+      s.watch = new M(() => soon(s));
+      s.watch.observe(card, { attributes: true, attributeFilter: ['class'] });
+      s.watch.observe(form, { attributes: true, attributeFilter: ['hidden'], subtree: true, childList: true });
     }
     s.onResize = () => soon(s);
     if (typeof win.addEventListener === 'function') win.addEventListener('resize', s.onResize);
+    if (typeof doc.addEventListener === 'function') doc.addEventListener('input', s.onResize, true);
     s.rows = C.watchRows(doc, () => soon(s));
     s.onScroll = () => { paintEdges(s); paintMore(s); };
     form.addEventListener('scroll', s.onScroll, { passive: true });
@@ -203,6 +209,7 @@
     if (s.rows) s.rows.disconnect();
     const win = s.doc.defaultView;
     if (typeof win.removeEventListener === 'function') win.removeEventListener('resize', s.onResize);
+    if (typeof s.doc.removeEventListener === 'function') s.doc.removeEventListener('input', s.onResize, true);
     s.form.removeEventListener('scroll', s.onScroll);
     if (s.row) s.row.remove();
     s.form.classList.remove('q-more-above', 'q-more-below');
