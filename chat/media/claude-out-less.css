@@ -1,0 +1,19 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Show less under a command's whole output on a Claude Code page (claude-out-less.js marks the box's button
+   out-foot-less), as the Claude Code panel's new look draws it: its arrow points up and is not read out, the button
+   named by its words alone; in a high contrast theme its words are underlined, the arrow not, the button itself not
+   underlined as claude-out-fold.css underlines the count. After chat.css, whose .out-more draws the button and its
+   arrow pointing down, and claude-out-fold.css. */
+body[data-agent="Claude Code"] .out-more.out-foot-less::after {
+  content: '\eab7' / '';
+}
+body.vscode-high-contrast[data-agent="Claude Code"] .tool-out .out-foot > .out-more.out-foot-less {
+  text-decoration: none;
+}
+body.vscode-high-contrast[data-agent="Claude Code"] .out-more.out-foot-less > .out-words {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

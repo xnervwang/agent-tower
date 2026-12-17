@@ -2883,6 +2883,9 @@
   const SRM = AGENT !== 'Codex' && window.ClaudeStatusRoom ? window.ClaudeStatusRoom : null;
   /* The "plan" of a row of Claude's plan file, a link of its own with its tip on the keys (claude-plan-link.js). */
   const PL = AGENT === 'Claude Code' && window.ClaudePlanLink ? window.ClaudePlanLink : null;
+  /* Show less under a command's whole output on a Claude Code page that no other fold of the page draws, as the
+     panel's new look has it, and what a press of it does there (claude-out-less.js). */
+  const OF = AGENT === 'Claude Code' && window.ClaudeOutLess ? window.ClaudeOutLess : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -4525,6 +4528,9 @@
        over its middle has ClaudeOutTail's. */
     if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, AGENT === 'Claude Code' && !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result)) || (fold && entry.outPresses > 0 && !fold.tail)));
     if (FO) FO.paint(entry, { text: fold ? fold.head : result, all: result, folded: !!fold, whole: !!entry.outAll, opens: FO.opens(it.result) });
+    /* Under the whole output of any other command on a Claude Code page, a short listing's or a failed one's, the count's
+       button says Show less (ClaudeOutLess.foot). */
+    if (OF && shell) OF.foot(entry, !!entry.outAll && !tailed && !(entry.outLess && entry.outLess.isConnected));
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
      each comment with its number, the words it is on, cut to 80 characters, and what it says. */
@@ -4863,7 +4869,7 @@
   function partOpens(entry, box, part) {
     /* Not a command still running on a Codex page: Codex's page does not open its output box. */
     const cut = () => !(CT && entry.item && entry.item.state === 'running' && P.isShell(entry.item.name))
-      && P.partCut([...box.querySelectorAll('pre, .out-line')], part === 'output' && !!entry.outMore && !entry.outMore.hidden);
+      && P.partCut([...box.querySelectorAll('pre, .out-line')], part === 'output' && !!entry.outMore && !entry.outMore.hidden && !(OF && OF.isLess(entry.outMore)));
     box.addEventListener('mouseenter', () => { const on = cut(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });
     box.addEventListener('click', (e) => {
       const pre = e.target.closest && e.target.closest('pre');
@@ -6370,6 +6376,7 @@
         entry.outMore = el('button', 'out-more');
         entry.outMore.type = 'button';
         entry.outMore.hidden = true;
+        if (OF) OF.holds(entry.outMore);
         /* Open in editor at the right of that button's line, on a Claude Code or OpenCode page, as the Claude Code panel's
            new look puts it under a long output: the whole output in an editor. */
         entry.outOpen = el('button', 'out-open', 'Open in editor');
@@ -14528,6 +14535,16 @@
     if (more) {
       const entry = nodes.get(more.closest('[data-id]').dataset.id);
       if (entry && entry.item) {
+        /* Show less under a whole output on a Claude Code page folds it again, the button kept in place (ClaudeOutLess). */
+        if (OF && OF.isLess(more) && !('whole' in more.dataset)) {
+          OF.fold(entry, more, e.detail === 0, () => {
+            entry.outAll = false;
+            entry.outPresses = 0;
+            const declined = P.outcomeOf(AGENT, entry.item);
+            showOutput(entry, declined ? declined.reason : entry.item.result || '');
+          }, log);
+          return;
+        }
         /* Find in session going to a line left out has the whole output shown (claude-find.js reveal). A folded middle
            shows more of itself (ClaudeOutTail press), a listing's count on a Claude Code page more of its lines
            (ClaudeOutLines.unfold), any other output all of it. */
@@ -14540,6 +14557,8 @@
         }
         const declined = P.outcomeOf(AGENT, entry.item);
         showOutput(entry, declined ? declined.reason : entry.item.result || '');
+        /* Turned into Show less, the button keeps the focus, and a key's press brings it into view (ClaudeOutLess.shown). */
+        if (OF && OF.isLess(more)) OF.shown(more, e.detail === 0);
       }
       return;
     }
