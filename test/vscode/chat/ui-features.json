@@ -1135,4 +1135,7 @@
 ,{ "id": "opencode-request-escape", "what": "An OpenCode request card that waits, left as a Claude Code page's card is and as the Claude Code panel ends each: the card has no box for other words, OpenCode taking no words with a denial, and its Deny names Esc; Esc with the focus on the card's first answer denies the request, the turn going on, rather than stopping the turn; Esc with the focus in the message box and Stop stop the turn",
   "steps": ["opencode-request-escape"], "looks": ["opencode-request-escape-01-card", "opencode-request-escape-02-after"], "settings": [],
   "commands": ["agentTower.chat.newOpenCodeConversation"], "views": [] }
+,{ "id": "codex-jumpbar-rail", "what": "The rail on the right of a Codex page (to the top, previous message, the list of your messages, next message, to the bottom) sits beside the log's scrollbar rather than over it, as Codex Plus places its rail on Codex's page: its right edge at the scrollbar's left, the scrollbar keeping its column at the page's right edge; its buttons 27px wide and 26px tall, the list's handle in the middle 62px; the column of your messages and the replies ends 54px short of the page's right edge, 17px clear of the rail",
+  "steps": ["cx-jumpbar-rail"], "looks": ["cx-jumpbar-rail"], "settings": [],
+  "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ]
