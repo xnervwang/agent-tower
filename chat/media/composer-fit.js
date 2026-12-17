@@ -32,13 +32,13 @@
  *
  * A wider box's row, on a Claude Code or OpenCode page, is fitted as the panel's new look picks its footer's fit stage:
  * as it is where its parts fit on its line; else squeezed (#tools data-fit="1", claude-composer-footer.css: no gaps,
- * the selection's pill without its mark and its last word), and where even that does not fit, taking the squeezes the
- * row has one at a time (data-squeeze): the warm cache's watch without its mark, then without its minutes; else the
- * narrow box's lines (#composer data-fit="lines", to which chat.css's rules for the narrow box answer too), with the
- * steps above. Each is read from stage 0, with no mark, each time. The parts fit where none of them is cut short and
- * the last ends inside the row, to the fraction of a pixel; squeezed, the pill may be a pixel short of its words and
- * its ×, and cut short down to its least width only once no squeeze is left to take, as the panel gives up the
- * watch's mark and minutes before its chip. A Codex page keeps Codex's footer and is never marked (codex-chrome.css).
+ * the selection's pill without its mark and its last word, and cut short down to its least width), and where even
+ * that does not fit, taking the squeezes the row has one at a time (data-squeeze): the warm cache's watch without its
+ * mark, then without its minutes, the pill cut short down to its least width again before each next one, as the panel
+ * counts its chip at its least width at fit stage 1; else the narrow box's lines (#composer data-fit="lines", to which
+ * chat.css's rules for the narrow box answer too), with the steps above. Each is read from stage 0, with no mark, each
+ * time. The parts fit where none of them but the squeezed pill is cut short and the last ends inside the row, to the
+ * fraction of a pixel. A Codex page keeps Codex's footer and is never marked (codex-chrome.css).
  *
  * The logic that needs no DOM is exported for the tests (require) and is window.ComposerFit in the page.
  */
@@ -96,15 +96,15 @@
    * How a row wider than the narrow box fits, as the panel's new look picks its footer's fit stage: stage 0 where its
    * parts fit on its line as they are; else stage 1, squeezed, where they fit with the squeezes taken so far, each
    * next one the first the row has (`has(s)`) not yet taken; else stage 2, the narrow box's lines, with no squeeze.
-   * `fits(stage, squeeze, last)` lays the row out at that stage with those squeezes and says whether its parts fit on
-   * its line, `last` while no squeeze is left to take after these. Returns { stage, squeeze }.
+   * `fits(stage, squeeze)` lays the row out at that stage with those squeezes and says whether its parts fit on its
+   * line. Returns { stage, squeeze }.
    */
   function wide(fits, has) {
-    if (fits(0, [], false)) return { stage: 0, squeeze: [] };
+    if (fits(0, [])) return { stage: 0, squeeze: [] };
     const squeeze = [];
     for (;;) {
+      if (fits(1, squeeze.slice())) return { stage: 1, squeeze };
       const more = SQUEEZES.find((s) => !squeeze.includes(s) && has(s));
-      if (fits(1, squeeze.slice(), !more)) return { stage: 1, squeeze };
       if (!more) return { stage: 2, squeeze: [] };
       squeeze.push(more);
     }
@@ -178,25 +178,14 @@
     }
     return most;
   }
-  /* How many pixels the squeezed pill is short of its words and its × (none where it has no ×), its padding counted:
-     the × goes onto a line of its own where it has no room, so its width is added to the words' as it is. */
-  function pillShort(pill) {
-    const c = getComputedStyle(pill);
-    let need = px(c.paddingLeft) + px(c.paddingRight) + px(c.borderLeftWidth) + px(c.borderRightWidth);
-    for (const e of [document.getElementById('addSelection'), pill.querySelector('.ctx-drop')]) {
-      if (!shown(e) || !pill.contains(e)) continue;
-      need += e.getBoundingClientRect().width + px(getComputedStyle(e).marginRight) + Math.max(0, e.scrollWidth - e.clientWidth);
-    }
-    return need - pill.getBoundingClientRect().width;
-  }
   /* Whether the row's shown parts fit on its line as they are laid out: none of them cut short, but the pill at stage 1,
-     which may be a pixel short of its words and its ×, and, where `last`, cut short down to its least width; and the
-     last of them, with its margin, ending inside the row's padding, by its real edge rather than a whole pixel of
-     slack. The page is laid out in 64ths of a device pixel and the row's padding is read as it is set, so the edge is
-     allowed two of them: in a window zoomed out, as on a macOS runner, 5px of padding is laid out as 4.995px, and a
-     send button flush with it would read 0.005px past it. */
+     which is cut short there down to its least width, its × out of sight once it has no room (the panel counts its
+     chip at that width at fit stage 1); and the last of them, with its margin, ending inside the row's padding, by its
+     real edge rather than a whole pixel of slack. The page is laid out in 64ths of a device pixel and the row's
+     padding is read as it is set, so the edge is allowed two of them: in a window zoomed out, as on a macOS runner,
+     5px of padding is laid out as 4.995px, and a send button flush with it would read 0.005px past it. */
   const GRAIN = 2 / 64;
-  function lineFits(stage, last) {
+  function lineFits(stage) {
     const s = getComputedStyle(tools);
     const edge = tools.getBoundingClientRect().right - px(s.borderRightWidth) - px(s.paddingRight);
     const pill = document.getElementById('ctxPill');
@@ -206,7 +195,6 @@
       const c = getComputedStyle(e);
       if (c.position === 'absolute' || c.position === 'fixed' || e.classList.contains('spacer')) continue;
       if (!(stage === 1 && e === pill) && cutBy(e) > 0) return false;
-      if (stage === 1 && e === pill && !last && pillShort(pill) > 1) return false;
       end = Math.max(end, e.getBoundingClientRect().right + px(c.marginRight));
     }
     return end <= edge + GRAIN / (window.devicePixelRatio || 1);
@@ -293,7 +281,7 @@
     if (narrow()) { set(F.lower(look)); return; }
     set([]);
     if (!squeezes) return;
-    const got = F.wide((stage, squeeze, last) => { stageAt(stage, squeeze); return lineFits(stage, last); }, warmClock);
+    const got = F.wide((stage, squeeze) => { stageAt(stage, squeeze); return lineFits(stage); }, warmClock);
     stageAt(got.stage, got.squeeze);
     if (got.stage === 2) {
       composer.dataset.fit = 'lines';
