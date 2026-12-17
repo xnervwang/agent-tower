@@ -13,7 +13,8 @@
  *   the change card       on the input boxes' colour at half strength, 10px past the reply's edge; its icon on a 40px
  *                         square rounded 10px; Undo at 40% while it cannot be pressed; its counts cut with an ellipsis
  *   the change's preview  the code coloured, an added line's number green and a removed one's red; the file's name in
- *                         the page's words at 13px, its counts at the right, no copy button
+ *                         the page's words at 13px, its counts at the right, no copy button; 64px narrower than the
+ *                         card's box
  *   a review              its Worked line 30px further under the prompt
  *   a declined call       Declined in a pill and a ring for its dot, as the other pages draw it; a command the user
  *                         declined named without its shell's wrapper
@@ -122,6 +123,8 @@ test('a change\'s preview colours its code and its lines\' numbers, and heads it
   has('.cx-diff-preview .cx-diff-name', 'color', 'var(--vscode-foreground)');
   has('.cx-diff-preview .cx-diff-counts', 'margin-left', 'auto');
   has('.cx-diff-preview .cx-diff-copy', 'display', 'none');
+  assert.match(TLJS, /const box = typeof node\.querySelector === 'function' \? node\.querySelector\('\.changes-box'\) : null;\n\s+const at = \(box && typeof box\.getBoundingClientRect === 'function' \? box : node\)\.getBoundingClientRect\(\);/,
+    'the preview is 64px narrower than the card\'s box, which reaches past its row');
 });
 
 test('a review\'s Worked line stands 30px further under its prompt', () => {

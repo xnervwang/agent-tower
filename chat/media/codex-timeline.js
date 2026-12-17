@@ -1352,7 +1352,9 @@
       previewBox.hidden = false;
       previewBox.cxFor = node;
       if (typeof node.getBoundingClientRect !== 'function' || !previewBox.style) return;
-      const at = node.getBoundingClientRect();
+      /* A change card's box reaches past its row (codex-timeline.css): the preview is 64px narrower than the box. */
+      const box = typeof node.querySelector === 'function' ? node.querySelector('.changes-box') : null;
+      const at = (box && typeof box.getBoundingClientRect === 'function' ? box : node).getBoundingClientRect();
       const width = Math.max(200, at.width - 64);
       previewBox.style.width = `${width}px`;
       previewBox.style.left = `${Math.max(6, at.left + (at.width - width) / 2)}px`;
