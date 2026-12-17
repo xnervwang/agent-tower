@@ -197,7 +197,7 @@ test('the panel opens that text in a read-only editor tab titled "Write <file na
     await first;
     await chat.openToolText(id);
     assert.equal(shown.length, 2, 'each click opens it');
-    assert.match(shown[0].path, /^\/Write plan\.txt \([a-z0-9]{1,6}\)$/);
+    assert.match(shown[0].path, /^\/[a-z0-9]{1,6}\/Write plan\.txt $/, 'a Claude Code page labels the tab with the title alone, the letters in its folder');
     assert.equal(shown[0].text, AFTER);
     assert.equal(shown[0].preview, true);
     assert.equal(vscode.rec.commands.filter((c) => c[0] === 'vscode.diff').length, 0, 'no diff');
@@ -211,7 +211,7 @@ test('the panel opens that text in a read-only editor tab titled "Write <file na
     chat.state = { ...made.s, items: made.s.items.map((i) => (i === item ? { ...i, input: '{"file_path": "x", "cont' } : i)) };
     await chat.openToolText(item.id);
     assert.equal(shown.length, 3);
-    assert.match(shown[2].path, /^\/Write made\.txt \(/);
+    assert.match(shown[2].path, /^\/[a-z0-9]{1,6}\/Write made\.txt $/);
     assert.equal(shown[2].text, AFTER);
     assert.match(PANEL, /case 'openToolText':\n\s*this\.openToolText\(String\(msg\.itemId \|\| ''\)\)\.catch\(\(err\) => this\.showError\(err\)\);/);
   } finally { chat.dispose(); }

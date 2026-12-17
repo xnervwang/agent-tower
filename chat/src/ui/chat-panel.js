@@ -3440,7 +3440,8 @@ ${files.scripts}
   }
 
   /* Open in editor on a write's row that shows its whole text (media/claude-write-open.js): that text in an editor tab
-     of its own, titled as the Claude Code panel titles it, "Write <file name>" (src/host/write-text.js). */
+     of its own, titled as the Claude Code panel titles it, "Write <file name>" (src/host/write-text.js); on a Claude
+     Code page the tab is labelled so alone, as the panel's new look labels it (open-content.js `named`). */
   async openToolText(itemId) {
     const item = itemId ? this.state.items.find((it) => it.id === itemId && it.kind === 'tool') : null;
     if (!item) return;
@@ -3448,7 +3449,7 @@ ${files.scripts}
     let now = null;
     if (readsFile(item) && file && path.isAbsolute(file)) { try { now = await fs.promises.readFile(file, 'utf8'); } catch (_) { now = null; } }
     const open = writeText(item, now);
-    if (open && !this.disposed) await openContent(this.vscode, open);
+    if (open && !this.disposed) await openContent(this.vscode, { ...open, named: this.state.engine === 'claude' });
   }
 
   /* Whether this page's diffs open in the groups Claude Code's panel picks (diff-group.js): a Claude Code page's and,
