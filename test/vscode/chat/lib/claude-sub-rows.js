@@ -18,8 +18,12 @@
 const kit = require('./t7-bg-kit');
 const { pointerAway } = require('./pointer-away');
 const { RUN } = require('../helper/stand-in-turns/claude-ended-subagents');
+const SP = require('./screen-px');
 
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']];
+/* One screen pixel in the page's pixels: the focus ring's offset is laid on whole screen pixels where the window is
+   zoomed out (screen-px.js). */
+let PX = 1;
 
 /* In the page: the filter's button, the Agent call's row and what the map shows. */
 function read() {
@@ -67,6 +71,7 @@ const ringWidth = (m) => { const n = /(\d+(?:\.\d+)?)px inset/.exec(m.ring || ''
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -90,7 +95,7 @@ async function run(t) {
       check(!!b && b.margin === '0px', `${tag}: it has no margin of its own, as Claude Code Plus's button beside the mode`, b);
       await c.f.evaluate(() => document.getElementById('subBtn').focus({ focusVisible: true }));
       const f = await when((x) => !!x.button && x.button.focused, 5000);
-      check(!!f && f.button.offset === '1px' && f.button.outline !== 'none', `${tag}: its focus ring is 1px outside it`, f ? f.button : await now());
+      check(!!f && SP.isEdge(f.button.offset, 1, PX) && f.button.outline !== 'none', `${tag}: its focus ring is 1px outside it`, f ? f.button : await now());
       await c.f.evaluate(() => document.getElementById('subBtn').blur());
     }
     await theme(THEMES[0][1]);
