@@ -14,6 +14,7 @@
  * applied. The Edit asked before it draws its own strings, unnumbered, as the panel's card does. The theme is put back.
  */
 const C = require('./t2-cards');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-card-diff] Raise the version and count the items in the total.';
 const DARK = 'Default Dark Modern';
@@ -94,17 +95,17 @@ async function run(t) {
     const w = await cardWith((c) => c.label === 'Allow write to' && c.tool === 'total.js?');
     if (!check(!!w, 'the Write of total.js asks with its card', await f.evaluate(C.readCards))) return;
     judge('the Write card, dark', await readIn(w.request, 'dark'));
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('card-numbers-01-write-dark', { features: ['claude-card-numbers'], part: C.EDITOR,
       expect: 'The card "Allow write to total.js?": its box numbers each line at the left, 2, 3, 3, 4, then "2 unchanged lines", then 7, 7, 8. The 3s of "for (const item of items) sum += item.price;" on red and of "... item.price * item.count;" on green, and the 7s of "const LIMIT = 10;" on red and "const LIMIT = 12;" on green, are as bright as the plain text of the code; the 2, the 4 and the 8 of the unchanged lines ("let sum = 0;", "return sum;", "module.exports = ...") are a dimmer grey. Not: the 3s and 7s as dim as the 2, 4 and 8.' });
     await theme(LIGHT);
     judge('the Write card, light', await readIn(w.request, 'light'));
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('card-numbers-02-write-light', { features: ['claude-card-numbers'], part: C.EDITOR,
       expect: 'The window in a light theme. The same card: the 3s and 7s of the red and green lines in the dark text colour of the code, the 2, 4 and 8 of the unchanged lines a lighter grey. Not: the 3s and 7s as light as the 2, 4 and 8.' });
     await theme(HC);
     judge('the Write card, high contrast', await readIn(w.request, 'hc'));
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('card-numbers-03-write-high-contrast', { features: ['claude-card-numbers'], part: C.EDITOR,
       expect: 'The window in the high contrast theme, black with white edges. The same card, its lines without fills: the 3s and 7s of the removed and added lines in full white, the 2, 4 and 8 of the unchanged lines dimmer. Not: the 3s and 7s dimmed like the 2, 4 and 8.' });
     await theme(DARK);
@@ -119,7 +120,7 @@ async function run(t) {
     if (noted) {
       await C.tap(f, '#log .permission:not(.settled) .cc-file-version');
       judge("Claude's version not applied, dark", await readIn(w.request, 'dark', true));
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       await shot('card-numbers-04-not-applied', { features: ['claude-card-numbers'], part: C.EDITOR,
         expect: 'The card "Allow write to total.js?" with the button "Hide Claude’s version": its box shows Claude\'s whole change without red or green fills, the code in the plain text colour; the numbers of the lines Claude adds and removes as bright as that text, those of the unchanged lines a dimmer grey. Not: every number in the same dim grey.' });
     }

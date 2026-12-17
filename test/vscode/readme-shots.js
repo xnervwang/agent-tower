@@ -29,8 +29,10 @@
  * The pictures come from the modules in test/vscode/shots/, in this order: shared.js (what the three kinds of
  * conversation share), opencode.js, claude.js and codex.js (each kind's own, named <kind>-<what>). A module exports
  *
- *   shots     [{ name, arrange(t), area(t), restore(t) }, ...], taken in that order. `name` is the picture's file name
- *             without .png. `arrange` (async) puts the window as the picture shows it. `area` (async) gives the box to
+ *   shots     [{ name, file, arrange(t), area(t), restore(t) }, ...], taken in that order. `name` is the picture's file
+ *             name without .png. `file`, when a shot has one, is where the picture goes instead, relative to the work
+ *             tree, unless --out is given: the walkthrough's pictures go into images/walkthrough/, which the package
+ *             ships. `arrange` (async) puts the window as the picture shows it. `area` (async) gives the box to
  *             take in the window's CSS pixels, { x, y, width, height }: t.body(), t.editor(), t.sidebar(), t.panel(),
  *             or a box around elements (t.box(), t.around(), t.union()); null takes none, and says so. `restore`, when
  *             there is one, puts back what `arrange` changed that the next pictures must not show. Before each picture
@@ -99,7 +101,7 @@ function options(argv) {
   const has = (name) => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
   const o = { pack: flag('--pack'), vsix: flag('--vsix'), out: flag('--out', path.join(REPO, 'images', 'shots')),
     cache: flag('--cache', path.join(os.homedir(), '.cache', 'agent-tower-shots')), version: flag('--vscode-version', 'stable'), list: has('--list'),
-    debug: has('--debug'), fonts: flag('--fonts') };
+    debug: has('--debug'), fonts: flag('--fonts'), outGiven: argv.includes('--out') };
   for (const k of ['pack', 'vsix', 'out', 'cache', 'fonts']) if (o[k]) o[k] = path.resolve(o[k]);
   return { ...o, only: args };
 }
@@ -452,7 +454,9 @@ async function main() {
         }
         if (!clip) { log(`${s.name}: nothing to take`); failed++; } else {
           const c = { x: Math.max(0, Math.round(clip.x)), y: Math.max(0, Math.round(clip.y)), width: Math.round(clip.width), height: Math.round(clip.height) };
-          await page.screenshot({ path: path.join(opt.out, `${s.name}.png`), animations: 'disabled', clip: c });
+          const file = s.file && !opt.outGiven ? path.join(REPO, s.file) : path.join(opt.out, `${s.name}.png`);
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          await page.screenshot({ path: file, animations: 'disabled', clip: c });
           log('shot', s.name, `${c.width * SCALE}x${c.height * SCALE}`);
         }
       } catch (e) {

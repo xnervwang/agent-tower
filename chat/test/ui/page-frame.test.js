@@ -52,7 +52,8 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const HISTORY = fs.readFileSync(path.join(ROOT, 'media', 'history-list.js'), 'utf8');
 
 test('a page in a tab has a header over the conversation with its title, Bookmarks, history and New conversation', () => {
-  for (const engine of ['claude', 'opencode', 'codex']) {
+  /* A Claude Code page's is the panel's new look's (claude-page-head.test.js). */
+  for (const engine of ['opencode', 'codex']) {
     const { panel, chat } = setup({ engine });
     const html = panel.webview.html;
     assert.match(html, /<body [^>]*>\n<header id="pageHead"><h1 class="page-title"><\/h1><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"( hidden)?><i class="codicon codicon-[\w-]+" aria-hidden="true"><\/i><\/button>){3}<\/div><\/header>\n<div id="worktreeBar"/,
@@ -70,7 +71,7 @@ test('a page in a tab has a header over the conversation with its title, Bookmar
 
 test('the header shows the conversation\'s title, and its buttons open the Bookmarks panel, the history list under it and /new', () => {
   assert.match(PAGE, /document\.title = h\.title \|\| 'New conversation';\n {4}paintPageHead\(\);/, 'the title as the page learns it');
-  assert.match(PAGE, /function paintPageHead\(\) \{\n {4}if \(!headTitle\) return;\n {4}const t = \(head && head\.title\) \|\| '';\n {4}if \(headTitle\.textContent !== t\) \{ headTitle\.textContent = t; headTitle\.title = t; \}/,
+  assert.match(PAGE, /function paintPageHead\(\) \{\n {4}if \(PH\) \{ PH\.paint\(\(head && head\.title\) \|\| ''\); return; \}\n {4}if \(!headTitle\) return;\n {4}const t = \(head && head\.title\) \|\| '';\n {4}if \(headTitle\.textContent !== t\) \{ headTitle\.textContent = t; headTitle\.title = t; \}/,
     'none before the conversation has one, and whole in its hover');
   assert.match(PAGE, /function toggleOutline\(\) \{ outlineOpen = !outlineOpen; keep\(\{ outline: outlineOpen \}\); renderSide\(\); if \(outlineOpen\) outlineFilter\.focus\(\); \}\n {2}navBtn\.addEventListener\('click', toggleOutline\);/);
   assert.doesNotMatch(PAGE, /headMarks\.addEventListener\('click', toggleOutline\);/, 'Bookmarks does not open the rail\'s list');

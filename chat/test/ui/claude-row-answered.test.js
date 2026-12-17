@@ -105,9 +105,9 @@ test('the page widens freed with it where it reads the card, once, so the count,
   assert.ok(caseAt > 0 && cardAt > caseAt && freedAt > cardAt, "in a call's part of fill, after the card is read");
   assert.equal(PAGE.split('HR.answered(').length - 1, 1, 'read in one place');
   const next = PAGE.indexOf("case 'subagent':", freedAt);
-  const uses = ['else if (freed && change) changeLabel(entry.state, change);',
+  const uses = ['else if ((freed || unasked) && change) changeLabel(entry.state, change);',
     'if (freed && change && !entry.shownOnce) { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }',
-    "lines: !!lines, freed, change }), entry.open);"];
+    'lines: !!lines, freed, waiting, change })'];
   for (const u of uses) {
     const at = PAGE.indexOf(u, freedAt);
     assert.ok(at > freedAt && (next < 0 || at < next), `freed is used as before: ${u.slice(0, 40)}`);

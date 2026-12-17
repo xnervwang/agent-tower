@@ -71,8 +71,8 @@ function paint(agent, item, { known = false, planFile = false, before = 'the row
   const summary = fakeSummary();
   if (before != null) summary.title = before;
   const entry = { item, summary, planFile };
-  const run = new Function('FL', 'RL', 'AGENT', 'fileOk', 'fileState', 'fileAsked', 'fileFresh', `let filesSeen = null;\n${fnSrc('paintToolFile')}\nreturn paintToolFile;`)(
-    FL, agent === 'Claude Code' ? RL : null, agent, () => known, new Map(), new Set(), new Set());
+  const run = new Function('FL', 'PL', 'RL', 'AGENT', 'fileOk', 'fileState', 'fileAsked', 'fileFresh', `let filesSeen = null;\n${fnSrc('paintToolFile')}\nreturn paintToolFile;`)(
+    FL, null, agent === 'Claude Code' ? RL : null, agent, () => known, new Map(), new Set(), new Set());
   run(entry, false);
   if (again) run(entry, false);
   return summary;

@@ -21,6 +21,7 @@
 const common = require('./t3-replies-common');
 const { WAIT } = require('../helper/stand-in-turns/claude-wait-dot');
 const { openCodeView } = require('./claude-card-groups');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
 const CARD = '#log .permission:not(.settled)';
@@ -166,7 +167,7 @@ async function openCode(t, theme) {
       const d = x.row && x.row.dot;
       check(!!x.row && x.row.classes.includes('waiting') && !!d && d.bg === x.ink.muted && d.bg !== x.ink.mark,
         `OpenCode, ${name}: the waiting edit's row keeps the page's grey dot, not the mark`, { row: x.row, muted: x.ink.muted, mark: x.ink.mark });
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       const opts = { features: ['claude-waiting-mark'], part: common.EDITOR,
         expect: `An OpenCode conversation in ${name}. In the log the row of the edit of limits.js with a small grey dot at its left; right above the message box the request card folded to its one-line title, with a small round ${tag === 'light' ? 'mid' : 'bright light'} blue dot before the words. Not: a blue dot on the row, a grey or missing dot on the folded card, the card open with its change and answers.` };
       if (tag === 'dark') await shot('claude-waiting-mark-05-opencode-dark', opts);

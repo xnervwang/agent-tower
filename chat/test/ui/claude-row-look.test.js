@@ -6,7 +6,7 @@
 /*
  * The column and the call rows of a Claude Code or OpenCode page as the Claude Code panel's new look lays them out
  * (media/claude-row-look.css): the column's least margin 16px, an open request as wide as the message box, a call's row
- * 4px past its words at either side, the words after a call's name in weight 500 (an MCP call's in 400), and the arrow
+ * 4px past its words at either side, the words after a call's name in weight 500 (an MCP call's too), and the arrow
  * that opens a row in the row's flow only after words that fold its box, taking no room and showing only under the
  * pointer or the keyboard's focus on any other row; Open diff and Copy command take no room either and show only then,
  * before the state's words or the row's end. A Codex page keeps chat.css's rules.
@@ -94,9 +94,9 @@ test('a call\'s row reaches 4px past its words at either side, as the panel\'s r
   assert.deepEqual(decls(`${PAGE} .tool-head`), { position: 'relative', 'margin-inline': '-4px', 'padding-inline': '4px' });
 });
 
-test('the words after a call\'s name are in weight 500, an MCP call\'s in 400, and those that are not a link in the panel\'s text colour', () => {
+test('the words after a call\'s name are in weight 500, an MCP call\'s too, and those that are not a link in the panel\'s text colour', () => {
   assert.equal(decls(`${PAGE} .tool:not(.other) > .tool-head .tool-summary`)['font-weight'], '500');
-  assert.equal(decls(`${PAGE} .tool.mcp-row > .tool-head .tool-summary`)['font-weight'], '400');
+  assert.ok(!SHEET_RULES.some((r) => r.selectors.some((s) => /\.mcp-row/.test(s)) && 'font-weight' in r.decls));
   assert.equal(decls(`${PAGE} .tool:not(.other) > .tool-head .tool-summary:not(.file-link):not(.plan-link)`).color, 'var(--cc-primary, var(--at-ink-read))');
   /* The link's own colour (chat.css) is left alone. */
   assert.ok(!SHEET_RULES.some((r) => r.selectors.some((s) => /\.file-link(?!\))/.test(s.replace(/:not\(\.file-link\)/g, '')))));

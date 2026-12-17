@@ -83,7 +83,7 @@ function narrowLog() {
   });
   /* Each call's time line: how far its parts reach, on how many lines, and whether each part of its figures is on one. */
   const calls = [...log.querySelectorAll('.tool > .meta')].filter(shown).map((m) => {
-    const parts = [...m.querySelectorAll(':scope > .time, :scope > .elapsed, :scope > .call-figures > :is(.fig, .dur)')].filter(shown);
+    const parts = [...m.querySelectorAll(':scope > .time, :scope > .elapsed, :scope > .call-figures > :is(.fig, .dur), :scope > .stamp > .time, :scope > .stamp > .elapsed, :scope > .stamp > .call-figures > :is(.fig, .dur)')].filter(shown);
     return { ...reach(rects(parts)), lines: lines(rects(parts)), parts: parts.length, whole: parts.every((x) => lines(rects([x])) === 1),
       figures: (m.querySelector('.call-figures') || {}).textContent || '' };
   });

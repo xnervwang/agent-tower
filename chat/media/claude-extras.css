@@ -51,6 +51,25 @@
 .cl-cache.cold {
   color: var(--vscode-errorForeground);
 }
+/* On a Claude Code or OpenCode page the clock is a round face with one hand, 8.7px across in its 20px box, as the
+   Claude Code panel's new look draws it in every state; after a compaction it keeps the buttons' colour rather than the
+   error colour, as the panel's clock does then. */
+body:not([data-agent="Codex"]) .cl-cache.cold.compacted {
+  color: inherit;
+}
+body:not([data-agent="Codex"]) .cl-cache > .codicon-watch {
+  width: 20px;
+  height: 20px;
+}
+body:not([data-agent="Codex"]) .cl-cache > .codicon-watch::before {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='.58' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='4.06'/%3E%3Cpath d='M10 7.1V10l2.1.6'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='.58' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='4.06'/%3E%3Cpath d='M10 7.1V10l2.1.6'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
+}
 .cl-cache:has(> .cl-cache-left:not([hidden])) {
   gap: 2px;
   width: auto;
@@ -1740,6 +1759,58 @@ textarea.cl-memory-text {
    page with its facts, its buttons, the sign-in that waits for the browser and its tools. */
 .cl-mcp-box {
   max-width: 574px;
+}
+/* Where the page follows Claude Code's panel, its dialogs as wide as the panel's: MCP servers 600px, Account and usage
+   426px, both at most the page less 32px. */
+body:not([data-agent="Codex"]) .cl-dialog-box.cl-mcp-box {
+  width: min(600px, calc(100vw - 32px));
+  max-width: none;
+}
+body:not([data-agent="Codex"]) .cl-dialog-box.cl-usage-box {
+  width: min(426px, calc(100vw - 32px));
+}
+/* Account and usage as the panel lays it out: the words Account and Usage for a screen reader alone; each value right
+   after its name and set to the right edge, the names whole and a long value broken into lines; Session and Usage by
+   model in the reading ink, and each model's counts a step smaller, broken between its pieces. With no MCP server the
+   MCP servers dialog says so in the middle, in the quiet ink. */
+body:not([data-agent="Codex"]) .cl-usage-box .cl-section {
+  position: relative;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-section > .cl-section-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-rows {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-rows > .cl-value {
+  text-align: right;
+  text-wrap: balance;
+}
+body:not([data-agent="Codex"]) .cl-usage-box .cl-usage-sub {
+  color: var(--at-ink-read);
+}
+body:not([data-agent="Codex"]) .cl-usage-models > .cl-label {
+  color: var(--at-ink-read);
+  font-weight: 600;
+}
+body:not([data-agent="Codex"]) .cl-usage-counts {
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+  line-height: 1.4;
+}
+body:not([data-agent="Codex"]) .cl-usage-counts > span {
+  white-space: nowrap;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--at-hairline);
+  color: var(--at-ink-quiet);
+  text-align: center;
 }
 .cl-mcp-list {
   display: flex;

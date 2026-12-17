@@ -8,16 +8,26 @@
  * opens it on its first step, Your AI coding partners, as the Claude Code panel's walkthrough opens on Your AI coding
  * partner: expanded and ticked at once, with no button, the picture of the New bar's agent menu beside it
  * (images/walkthrough/welcome.md) and under the picture a line on how to pick the agent. The three steps that follow
- * keep their buttons. Closed and opened again, the walkthrough still has its first step ticked. The chat tabs' group is
- * locked, so VS Code opens the walkthrough in a new group beside it, half the editor area, where it would leave out the
- * picture: Open Walkthrough maximizes that group, and VS Code puts the chat tabs' group back once it is the active group
- * again. The step starts from the window's layout with the secondary side bar closed, as a step before it may leave it
+ * keep their buttons and, as Claude Code's, each shows a picture of the window with Claude Code's words under it made
+ * Agent Tower's (images/walkthrough/start.md, chat.md, conversations.md). Closed and opened again, the walkthrough
+ * still has its first step ticked. The chat tabs' group is locked, so VS Code opens the walkthrough in a new group
+ * beside it, half the editor area, where it would leave out the picture: Open Walkthrough maximizes that group, and VS
+ * Code puts the chat tabs' group back once it is the active group again. The step starts from the window's layout with the secondary side bar closed, as a step before it may leave it
  * open: in the test's window, 1440 pixels wide, the editor area is narrower than the 950 pixels the picture needs with
  * both side bars open, which no group size changes. The secondary side bar is opened again at the end if it was open.
  */
 const EDITOR = '#workbench\\.parts\\.editor';
 const TITLES = ['Your AI coding partners', 'Start a conversation', 'Chat with the agent', 'Find your conversations'];
 const UNDER_PICTURE = 'click the logo at the left end of the New bar to choose the agent for a new conversation';
+/* The steps after the first: the picture each shows (by its alt text), the words under it, and what its look shows. */
+const LATER = [
+  { title: TITLES[1], alt: 'Start a conversation', words: [],
+    expect: 'The walkthrough "Get started with Agent Tower" with its second step, "Start a conversation", open on the left: its line "Click the Agent Tower button in the top right corner of the editor, or press Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in an editor, to start a conversation or go back to your last one." and a "Start a conversation" button. On the right a picture of an editor showing a Python file, report.py, whose tab bar ends in a few buttons; the first of them, a list icon, has a dashed blue ring, and a blue box under it hanging from a blue line says "Click here to open Agent Tower". No words under the picture; nothing cut off, no broken image.' },
+  { title: TITLES[2], alt: 'Chat with the agent', words: ['Claude Code, Codex and OpenCode can help you:', 'Explain what code does', 'Run terminal commands'],
+    expect: 'The walkthrough with its third step, "Chat with the agent", open on the left. On the right a picture of the foot of a chat page: the end of a reply, a Plan bar, and a message box holding "@expenses/report.py#17-26" and a question, with "10 lines selected" below it. Under the picture "Claude Code, Codex and OpenCode can help you:" and a list of five: Explain what code does, Fix bugs and errors, Write new features, Refactor existing code, Run terminal commands. No dialog over the picture; nothing cut off, no broken image.' },
+  { title: TITLES[3], alt: 'Find your conversations', words: ['Your conversations are saved automatically', 'agentTower.chat.enableNewConversationShortcut'],
+    expect: 'The walkthrough with its fourth step, "Find your conversations", open on the left with a "Show the Conversations sidebar" button. On the right a picture of the Conversations side bar: the New bar, and rows of conversations with the logos of Claude Code, OpenCode and Codex, two of them with a red dot. Under the picture "Your conversations are saved automatically, so you can pick up where you left off." and a line on enabling the Ctrl+N / Cmd+N shortcut in settings, naming agentTower.chat.enableNewConversationShortcut. Nothing cut off, no broken image.' },
+];
 
 /* t: { page, call, check, shot, until, sleep } */
 async function run(t) {
@@ -31,14 +41,14 @@ async function run(t) {
       buttons: [...e.querySelectorAll('.button-link, .monaco-button')].map((b) => (b.innerText || '').trim()).filter(Boolean) };
   })).catch(() => []);
   /* The picture beside the expanded step, drawn in a page of its own, and the words around it. */
-  const picture = async () => {
+  const picture = async (alt = 'Welcome to Agent Tower') => {
     for (const f of page.frames()) {
       try {
-        const m = await f.evaluate(() => {
-          const img = document.querySelector('img[alt="Welcome to Agent Tower"]');
+        const m = await f.evaluate((alt) => {
+          const img = [...document.querySelectorAll('img')].find((e) => e.alt === alt);
           const r = img ? img.getBoundingClientRect() : null;
           return img ? { loaded: img.complete && img.naturalWidth > 0, natural: [img.naturalWidth, img.naturalHeight], shown: Math.round(r.width), text: document.body.innerText } : null;
-        });
+        }, alt);
         if (m) return m;
       } catch (_) { /* a frame going away */ }
     }
@@ -74,10 +84,24 @@ async function run(t) {
   await shot('walkthrough-01-first-step', { part: EDITOR, features: ['walkthrough', 'walkthrough first step'],
     expect: 'A Welcome tab across the whole editor area, the only tab shown, its group maximized (the tab bar\'s restore button at its right end is lit) so that no chat tab is on the screen, with the walkthrough "Get started with Agent Tower". On the left four steps: "Your AI coding partners" open, a ticked circle before it and under it the line "Agent Tower runs conversations with Claude Code, Codex and OpenCode in its own chat pages, where each agent can read and edit files and run terminal commands." and no button; under it the closed steps "Start a conversation", "Chat with the agent" and "Find your conversations", each with an empty circle. On the right a picture of a side bar: the New bar at the top and an open menu listing OpenCode, Claude Code with a tick and Codex, each with its logo, and "No conversations yet" below; under the picture a sentence saying to click the logo at the left end of the New bar to choose the agent. The walkthrough\'s description under its title may end in an ellipsis after three lines, as VS Code cuts every walkthrough\'s description there; nothing else cut off, no broken image.' });
 
-  /* The second step still has its button, which starts a conversation (not clicked here). */
-  await page.locator('.getting-started-step', { hasText: TITLES[1] }).first().click().catch(() => {});
-  const second = await until(async () => { const s = (await steps())[1]; return s && s.expanded ? s : null; }, 10000) || (await steps())[1] || {};
-  check(second.expanded && second.buttons.includes('Start a conversation'), 'the second step, Start a conversation, keeps its button', second);
+  /* Each later step, opened: its picture of the window drawn, the words under it, and the second step's button, which
+     starts a conversation (not clicked here). */
+  const openLater = async (i) => {
+    const later = LATER[i];
+    await page.locator('.getting-started-step', { hasText: later.title }).first().click().catch(() => {});
+    const opened = await until(async () => { const s = (await steps())[i + 1]; return s && s.expanded ? s : null; }, 10000) || (await steps())[i + 1] || {};
+    if (i === 0) check(opened.expanded && opened.buttons.includes('Start a conversation'), 'the second step, Start a conversation, keeps its button', opened);
+    const m = await until(async () => { const x = await picture(later.alt); return x && x.loaded && x.shown > 300 ? x : null; }, 20000) || await picture(later.alt);
+    check(opened.expanded && !!m && m.loaded && m.natural[0] >= 1000 && m.shown > 300 && later.words.every((w) => m.text.includes(w)),
+      `${later.title}: beside it a picture of the window, ${later.alt}, is drawn${later.words.length ? ', with the words under it' : ''}`, m && { ...m, text: m.text.slice(0, 300) });
+    await page.mouse.move(2, 450);
+  };
+  await openLater(0);
+  await shot('walkthrough-02-start', { part: EDITOR, features: ['walkthrough'], expect: LATER[0].expect });
+  await openLater(1);
+  await shot('walkthrough-03-chat', { part: EDITOR, features: ['walkthrough'], expect: LATER[1].expect });
+  await openLater(2);
+  await shot('walkthrough-04-conversations', { part: EDITOR, features: ['walkthrough'], expect: LATER[2].expect });
   /* The chat tabs' group the active one again, as when the user goes back to a conversation: VS Code shows both groups. */
   await call('await vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup"); return true;').catch(() => {});
   const back = await until(async () => { const g = await groups(); return g.length >= 2 && g.every((x) => x.width > 0) ? g : null; }, 10000) || await groups();

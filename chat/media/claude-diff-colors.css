@@ -64,14 +64,12 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool-diff .diff-sign {
   font-weight: 600;
 }
 /* Where a colour can be worked out from the mark's own, a removed line's mark is drawn at a lightness of at least .78
-   and a chroma of at most .15 in a dark theme, and every mark at a lightness of at most .48 in a light one. */
+   and a chroma of at most .15 in a dark theme. In a light one every mark takes the lightness of at most .48 that the
+   change's lines are drawn at (claude-card-diff.css), as the panel draws them. */
 @media (forced-colors: none) {
   @supports (writing-mode: sideways-lr) {
     body.vscode-dark:not([data-agent="Codex"]) .tool-diff:not(.not-applied) .d-del .diff-sign {
       -webkit-text-fill-color: oklab(from currentColor max(l, .78) calc(a * min(1, .15 / hypot(a, b))) calc(b * min(1, .15 / hypot(a, b))) / alpha);
-    }
-    body.vscode-light:not([data-agent="Codex"]) .tool-diff .diff-sign {
-      -webkit-text-fill-color: oklab(from currentColor min(l, .48) a b / alpha);
     }
   }
 }

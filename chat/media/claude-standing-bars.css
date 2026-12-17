@@ -1,0 +1,17 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Claude Code page where the system's scroll bars float over the page (macOS's default), as the Claude Code panel's
+   new look has it: claude-standing-bars.js leaves the body without data-standing-bars there. The log has the system's
+   own thin bar in the thumb's colour over no track, as the panel's conversation has: the standard properties turn off
+   the bar that chat.css and claude-scrollbar-colors.css draw, so the log keeps no lane, --sb (chat.js) is 0 and the
+   column's margins are the same at both sides. The list of files keeps no reach on its bar (claude-file-rows.css), as
+   the panel's does not. Where the bars take room nothing here applies. */
+body[data-agent="Claude Code"]:not([data-standing-bars]) #log {
+  scrollbar-width: thin;
+  scrollbar-color: var(--vscode-scrollbarSlider-background) transparent;
+}
+body[data-agent="Claude Code"]:not([data-standing-bars]) #menu[data-kind="at"] {
+  --bar-reach: 0px;
+}

@@ -123,6 +123,7 @@ function withModelChoice(inner, deps) {
     },
     respondPermission(requestId, decision, message) { return facade.respond(requestId, decision, message); },
     runInBackground: (toolId) => (typeof inner.runInBackground === 'function' ? Promise.resolve().then(() => inner.runInBackground(toolId)) : Promise.resolve('notFound')),
+    commandOutput: (toolId) => (typeof inner.commandOutput === 'function' ? Promise.resolve().then(() => inner.commandOutput(toolId)) : Promise.resolve(null)),
     /* Only for an agent that can say what fills its context: the panel offers the breakdown when the conversation has
        contextUsage, and an agent without one (OpenCode) would answer null, which the box over the ring shows as a failure. */
     ...(typeof inner.contextUsage === 'function' ? { contextUsage: (o) => Promise.resolve().then(() => inner.contextUsage(o)) } : {}),
