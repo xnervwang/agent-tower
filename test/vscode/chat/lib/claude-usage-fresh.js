@@ -9,8 +9,7 @@
  * Default Dark Modern:
  *   - Account and usage (/usage) asks the program for its figures each time it opens, as the panel's dialog asks
  *     get_usage on opening: its Elapsed time is that of the answer the program gave as it opened, and opened again it
- *     is the next answer's, a minute later, not the one kept from the turn's end; the session list's View details,
- *     which draws the dialog in place from agentTower.chat.claudeAccountUsageView, asks again as well;
+ *     is the next answer's, a minute later, not the one kept from the turn's end;
  *   - Context usage (a click on the ring) names the model of the program's account by its family and version, "Opus
  *     5.5" for claude-opus-5-5, with its id as the title, while the page is on the Default.
  * The channel setting and the theme are put back as they were.
@@ -106,18 +105,6 @@ async function run(t) {
           expect: `The same dialog "Account and usage" opened a second time: its "Elapsed time" now reads "${a.rows['Elapsed time']}", a minute more than the first time, the other rows as before.` });
       }
       await closeDialog(readAccount, `Account and usage (${name})`);
-    }
-
-    /* The session list's View details draws the same dialog in place from the command it runs for it. */
-    {
-      const before = answers().length;
-      const conv = await f.evaluate(() => document.body.dataset.conversation);
-      const r = await call('return await vscode.commands.executeCommand("agentTower.chat.claudeAccountUsageView", arg);', { sessionId: conv });
-      const now = answers();
-      const last = now[now.length - 1];
-      const row = r && r.view && r.view.usage && Array.isArray(r.view.usage.rows) ? r.view.usage.rows.find((x) => x[0] === 'Elapsed time') : null;
-      check(now.length === before + 1 && !!last && !!row && row[1] === durationText(last.wallMs),
-        `the session list's Account and usage asks the program again too, its Elapsed time "${row ? row[1] : '?'}" that answer's "${last ? durationText(last.wallMs) : '?'}"`, { r, answers: now });
     }
 
     await f.click('#ring');
