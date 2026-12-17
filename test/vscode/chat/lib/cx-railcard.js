@@ -7,14 +7,14 @@
  * cx-railcard: the rail on the right of a Codex page (top, previous, the list's handle, next, bottom) beside an open
  * request that waits right above the message box, for test/vscode/chat/run.js on the stand-in app-server
  * (lib/cx-timeline-rows.js): a command's approval, a change to a file's, an MCP server's form, Codex's suggestion of
- * settings and a question of Codex's own (the last three in the message box's place), each with the page in a tab
- * 1084 and 541 pixels wide and in the secondary side bar 346 and 262 wide, in the window as it is and in one 600
- * pixels high. The rail stays on the log's part of the page over the request, as the rail beside Codex's own page
- * stays over Codex's message box with the approval in its place: no button of the card (its fold button, its counts,
- * its ×, its lists) is under the rail, the point in the middle of each is the button's own, and so is the point in
- * the middle of each of the rail's buttons (document.elementFromPoint). A card in the message box's place is as wide
- * as the box, as Codex's question in its box's place is, no button of any card runs past the page's sides, and where
- * the rail reaches into the bottom bar past its fading strip the bar's ground ends short of the rail.
+ * settings and a question of Codex's own (in the message box's place), each with the page in a tab 1084 and 541
+ * pixels wide and in the secondary side bar 346 and 262 wide, in the window as it is and in one 600 pixels high. The
+ * rail stays on the log's part of the page over the request, as the rail beside Codex's own page stays over Codex's
+ * message box with the approval in its place: no button of the card (its fold button, its counts, its ×, its lists)
+ * is under the rail, the point in the middle of each is the button's own, and so is the point in the middle of each
+ * of the rail's buttons (document.elementFromPoint). A card in the message box's place is as wide as the box, as
+ * Codex's question in its box's place is, no button of any card runs past the page's sides, and where the rail
+ * reaches into the bottom bar past its fading strip the bar's ground ends short of the rail.
  */
 const cx = require('./cx-timeline-rows');
 const SP = require('./screen-px');
@@ -302,7 +302,7 @@ async function run(t) {
       }
     }
     console.log(`  note  cx-railcard readings ${JSON.stringify(readings.map((x) => ({ where: x.where, width: x.width, card: x.card, page: x.r && x.r.page, inside: x.r && x.r.where,
-      card_: x.r && x.r.card, rail: x.r && x.r.rail, by: x.r && x.r.by, dock: x.r && x.r.dock, bottom: x.r && x.r.bottom, ground: x.r && x.r.ground, past: x.r && x.r.past,
+      card_: x.r && x.r.card, rail: x.r && x.r.rail, by: x.r && x.r.by, dock: x.r && x.r.dock, past: x.r && x.r.past, bottom: x.r && x.r.bottom, ground: x.r && x.r.ground,
       railCovered: x.r && x.r.railCovered.map((b) => ({ id: b.id, at: b.at, top: b.top, bottom: b.bottom })),
       under: x.r && x.r.under.map((u) => ({ what: u.what, text: u.text, own: u.own, railTakes: u.railTakes, coveredTo: u.coveredTo, box: u.box })) })))}`);
   } finally {
