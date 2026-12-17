@@ -719,6 +719,37 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box > .cl-dialog-content:h
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
+/* A search box in a box of its own (searchBox() in claude-extras.js), which keeps the box's room under it; on a Claude
+   Code page the panel's magnifier at its start, 8px in, in the dialog's quiet ink, the words after it. */
+.cl-search-box {
+  display: grid;
+  margin-bottom: 10px;
+}
+.cl-search-box > .cl-search {
+  grid-area: 1 / 1;
+  margin-bottom: 0;
+}
+body:not([data-agent="Codex"]) .cl-search-box::before {
+  content: "";
+  z-index: 1;
+  grid-area: 1 / 1;
+  align-self: center;
+  width: var(--cc-icon, 16px);
+  height: var(--cc-icon, 16px);
+  margin-left: 8px;
+  background: var(--cc-dialog-quiet, var(--at-ink-quiet));
+  mask: var(--cl-sign-search) center / contain no-repeat;
+  pointer-events: none;
+}
+body:not([data-agent="Codex"]) .cl-search-box > .cl-search {
+  padding-left: calc(var(--cc-icon, 16px) + 13px);
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .cl-search-box::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
 .cl-plugin-top {
   display: flex;
   align-items: center;
@@ -1848,6 +1879,25 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head .cl-step-back {
   height: 28px;
   border-radius: 6px;
 }
+/* The back button as the panel's: 10px further out than the title bar's edge and 2px over and under it, so that the
+   title bar stays as high as the title and the name starts 4px after the button; its chevron the panel's drawing. */
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head .cl-step-back {
+  margin: -2px -1px -2px -10px;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head .cl-step-back > .codicon {
+  width: 16px;
+  height: 16px;
+  font-size: 0;
+  background: currentColor;
+  mask: var(--cl-sign-back) center / contain no-repeat;
+  transform: scaleX(-1);
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head .cl-step-back > .codicon {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-label {
   color: var(--cc-primary);
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
@@ -1995,6 +2045,158 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-tool {
 }
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-tool-name {
   color: var(--at-ink-read);
+}
+/* The panel's drawings this page uses in its dialogs: the magnifier of a search box, the plus of Add server, the
+   chevron of a back button (turned round where it is drawn) and the ticked circle of a change that went through. */
+body:not([data-agent="Codex"]) .cl-dialog-box {
+  --cl-sign-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.361 10.36L13.375 13.38M11.689 7.16C11.689 9.66 9.66 11.69 7.157 11.69C4.654 11.69 2.625 9.66 2.625 7.16C2.625 4.65 4.654 2.62 7.157 2.62C9.66 2.62 11.689 4.65 11.689 7.16Z'/%3E%3C/svg%3E");
+  --cl-sign-add: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.625L8 13.375M2.625 8L13.375 8'/%3E%3C/svg%3E");
+  --cl-sign-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4L10 8L6 12'/%3E%3C/svg%3E");
+  --cl-sign-done: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.375'/%3E%3Cpath d='M5.25 8.25L7.25 10.5L10.75 5.75'/%3E%3C/svg%3E");
+}
+/* Add server in the title bar as the panel's: its plus 16px, 2px before its words, 3px round them and 6px after,
+   corners of 6px, lines 1.4 high, in the primary ink, 2px before the close button's room. */
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot {
+  margin-right: 2px;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px 3px 3px;
+  border-radius: 6px;
+  color: var(--cc-primary);
+  line-height: 1.4;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add > .codicon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  font-size: 0;
+  background: currentColor;
+  mask: var(--cl-sign-add) center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add > .codicon {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
+/* Learn more about MCP as the panel's footer link: 12px under a hairline that is 12px under the page; 4px round its
+   words and 4.5px over and under them where the pointer takes it, the words where they were; in a dark theme the
+   link's colour no darker than .76, as the panel's dialogs have it. */
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot {
+  display: block;
+  margin-top: 12px;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot > .cl-link {
+  margin: -4.5px -4px;
+  padding: 4.5px 4px;
+  border-radius: 4px;
+}
+body.vscode-dark:not([data-agent="Codex"]) .cl-dialog-box .cl-link {
+  color: oklab(from rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift, transparent)) r g b / calc(alpha * 2)) max(l, .76) a b / 1);
+}
+/* What a change did, as the panel's new look says it: in a box of the success mark, 80% at its edge and 10% under its
+   words, corners of 8px, the ticked circle before the words in the reading ink on lines 1.45 high; the edge whole and
+   no fill in a high contrast theme. */
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet) {
+  position: relative;
+  margin: 0 0 12px;
+  padding: 8px 10px 8px calc(var(--cc-icon, 16px) + 17px);
+  border: 1px solid color-mix(in srgb, var(--cc-success-mark, var(--ok)) 80%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--cc-success-mark, var(--ok)) 10%, transparent);
+  color: var(--at-ink-read);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet) {
+  border-color: var(--cc-success-mark, var(--ok));
+  background: none;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet)::before {
+  content: "";
+  position: absolute;
+  top: round(8px + .5lh - var(--cc-icon, 16px) / 2, 1px);
+  left: 10px;
+  width: var(--cc-icon, 16px);
+  height: var(--cc-icon, 16px);
+  background: var(--cc-success-mark, var(--ok));
+  mask: var(--cl-sign-done) center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .cl-mcp-box .cl-done:not(.warn):not(.quiet)::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+/* The Add MCP server form's fields as the panel's new look draws them: 12px apart; each box 26px high at the least,
+   3px over and under its words and 8px either side on lines 1.4 high in the strong ink, the settings' input edge,
+   filled with the dialog's well in a dark theme (the panel's scrim at .19); what is typed in the editor's font; the
+   two lists for more than one line three lines high, 6px over and under; the two choices the panel's own, a corner
+   drawn 10px in from the right, what is said of the one picked 1px further under it; the button 16px under the
+   fields, where it is, on lines 1.4 high. */
+body:not([data-agent="Codex"]) .cl-mcp-box {
+  --cl-field-fill: transparent;
+  --cl-example: 100%;
+}
+body.vscode-dark:not([data-agent="Codex"]) .cl-mcp-box {
+  --cl-field-fill: rgb(from var(--cc-scrim) r g b / .19);
+  --cl-example: 90%;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-field {
+  margin-bottom: 12px;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-note {
+  margin-top: 1px;
+  line-height: 1.4;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-input, .cl-hook-select) {
+  box-sizing: border-box;
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 1px solid var(--vscode-settings-textInputBorder, var(--vscode-input-border, var(--at-hairline-strong)));
+  border-radius: 4px;
+  background: var(--cl-field-fill);
+  color: var(--at-ink-strong);
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.4;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-input {
+  font-family: var(--mono);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-input::placeholder {
+  color: color-mix(in srgb, var(--cc-dialog-quiet, var(--at-ink-quiet)) var(--cl-example), transparent);
+  opacity: 1;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-input.multi {
+  padding-block: 6px;
+  min-height: calc(3lh + 14px);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-select {
+  --cl-stroke: transparent calc(50% - 1px), var(--cc-dialog-quiet, var(--at-ink-quiet)) calc(50% - .5px), var(--cc-dialog-quiet, var(--at-ink-quiet)) calc(50% + .5px), transparent calc(50% + 1px);
+  appearance: none;
+  padding-right: 28px;
+  background: linear-gradient(45deg, var(--cl-stroke)) right 14px center / 5px 5px no-repeat, linear-gradient(-45deg, var(--cl-stroke)) right 10px center / 5px 5px no-repeat var(--cl-field-fill);
+  font-family: inherit;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-select > option {
+  background: var(--at-raised);
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-select {
+    appearance: auto;
+  }
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-actions {
+  position: static;
+  margin-top: 16px;
+  padding: 0;
+  background: none;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-actions > .cl-action {
+  line-height: 1.4;
 }
 .cl-mcp-list {
   display: flex;
@@ -2212,4 +2414,142 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-sandbox-box .cl-option-label {
 }
 body:not([data-agent="Codex"]) .cl-cover > .cl-sandbox-box .cl-options {
   margin-left: -8px;
+}
+/* Permission rules laid out as the panel's new look: with none saved, the two lines 24px over and under, what is said
+   about them in the chat's size on lines 1.4 high, 16px in from either side; each kind's heading 12px under what is
+   before it, 4px over and 8px under its words, Add rule beside it with its plus, 3px round its words and 6px either
+   side, the plus reaching 3px into the room before it, but no taller than the heading's words; the first rule right
+   under its heading, its words 2px over where they come from, and 0.9 of the chat's size on lines 1.5 high in the strong
+   ink. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty {
+  margin: 0;
+  padding: 24px 0;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-empty > .cl-help {
+  margin: 0;
+  padding: 0 16px;
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.4;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-section {
+  margin: 0;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-heading {
+  align-items: center;
+  margin: 12px -8px 0;
+  padding: 4px 8px 8px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-text-btn.cl-rule-add {
+  gap: 2px;
+  margin: -3px -6px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  line-height: 1.4;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-text-btn.cl-rule-add > .codicon {
+  flex: none;
+  width: 16px;
+  margin-left: -3px;
+  height: 16px;
+  font-size: 0;
+  background: currentColor;
+  mask: var(--cl-sign-add) center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-text-btn.cl-rule-add > .codicon {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-text {
+  color: var(--at-ink-strong);
+  font-size: 0.9em;
+  line-height: 1.5;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-heading + .cl-rule-item {
+  padding-top: 0;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-rule-main {
+  gap: 2px;
+}
+/* Memory laid out as the panel's new look: the switch's row 4px over and under its words, its name at 400, what it
+   does on lines 1.4 high; 16px between the switches and the rows under them; those rows 5px over and under their
+   words; where a row leads a step under the chat's size; with no memory, the words that say so in the chat's size 24px
+   over and under; the folder's name at 400 too; the names 8px in from the dialog's edge, as the title is. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-list:last-child {
+  margin-bottom: 0;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-row {
+  padding: 4px 7px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-row.toggle {
+  padding-block: 3px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-row:is(.toggle, .folder) .cl-memory-label {
+  font-weight: 400;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-desc {
+  line-height: 1.4;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-meta {
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-sep {
+  margin-block: 5.5px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-help.cl-memory-empty {
+  margin: 22px 0;
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.5;
+}
+/* Plugins laid out as the panel's new look: the tabs 16px apart on lines of the font's own height, 4px over and 8px
+   under their words, their line over the bar's; a tab's count at 400 a step smaller, 2px over and under and half its
+   size either side; the search 26px high on lines 1.4 high, filled with the dialog's well in a dark theme, 12px under
+   the tabs and over the list; no line under Installed; Install 24px high, 8px either side of its words a step under the
+   chat's size; where a plugin comes from at the smaller size on lines 1.5 high, 4px under what it does. */
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-tabs {
+  gap: 16px;
+  margin-bottom: 12px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-tab {
+  margin-bottom: -1px;
+  padding: 4px 0 8px;
+  line-height: normal;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-tab-count {
+  padding: 2px 0.5em;
+  font-weight: 400;
+  line-height: normal;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-search-box {
+  margin-bottom: 12px;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-search-box > .cl-search {
+  min-height: 26px;
+  padding-block: 3px;
+  border-color: var(--vscode-settings-textInputBorder, var(--vscode-input-border, var(--at-hairline-strong)));
+  background: transparent;
+  color: var(--at-ink-strong);
+  line-height: 1.4;
+}
+body.vscode-dark:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-search-box > .cl-search {
+  background: rgb(from var(--cc-scrim) r g b / .19);
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-section {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-side > .cl-action {
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 8px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+  line-height: normal;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-from {
+  font-size: var(--small);
+  line-height: 1.5;
+}
+body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-desc + .cl-plugin-from {
+  margin-top: 4px;
 }

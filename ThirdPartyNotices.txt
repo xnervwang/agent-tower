@@ -101,3 +101,12 @@ Claude Code error sign
 The crossed circle that chat/media/claude-extras.css (--cl-sign-error) holds, the mark of a failed MCP server and of
 the box a server's error is said in, is the --sign-error drawing from webview/newLook.css in the Claude Code extension
 for VS Code (anthropic.claude-code) version 2.1.347, copied unchanged. Copyright Anthropic PBC.
+
+Claude Code dialog signs
+
+The magnifier, the plus, the chevron and the ticked circle that chat/media/claude-extras.css (--cl-sign-search,
+--cl-sign-add, --cl-sign-back, --cl-sign-done) holds, drawn in the search boxes, on Add server and Add rule, on a
+dialog page's back button and in the box a change that went through is said in, are the magnifier of the
+searchContainer rule and the --sign-done drawing from webview/newLook.css, and the AddLarge and CaretRight drawings of
+webview/index.js, in the Claude Code extension for VS Code (anthropic.claude-code) version 2.1.347, copied unchanged.
+Copyright Anthropic PBC.

@@ -1453,4 +1453,7 @@
 ,{ "id": "claude-usage-dialog-compact", "what": "Compact in the Context usage dialog of a Claude Code page as Claude Code's panel sets it in its new look: 4px under the top of what is in the dialog beside the count, with corners of 4px, keeping its fill under the pointer; and the dialog's close button taking the panel's hover fill under the pointer (the text colour at 14%, 11% in a light theme), in Dark Modern and Light Modern",
   "steps": ["claude-usage-dialogs"], "looks": ["claude-usage-dialogs-01-context-dark"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-mcp-add-form", "what": "The Add MCP server form of a Claude Code page's MCP servers dialog as Claude Code's panel's new look draws it: one-line boxes and choices 26.2px high on lines 1.4 high, what is typed in the editor's font, the two boxes for lines three lines high, the choices with the panel's own corner and Transport's words stdio, HTTP and SSE, the dialog's well under the boxes in a dark theme, and Learn more about MCP under a hairline 12px under its button; the filter of the list with the panel's magnifier and Add server 97.5px by 24.2px in the title bar",
+  "steps": ["t1-menu-mcp"], "looks": ["t1-menu-mcp-03-add-form"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
