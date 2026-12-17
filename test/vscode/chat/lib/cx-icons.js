@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The icons Codex's own page draws where a Codex page draws them too, for the window steps that read them
- * (cx-apprmenu, cx-tl-cards, codex-own, cx-messages-chat) and for chat/test/ui/codex-panel-cx101icon.test.js,
- * codex-panel-cx101icon2.test.js and codex-panel-cx101goalbar.test.js: each one's frame (viewBox),
+ * (cx-apprmenu, cx-tl-cards, codex-own, cx-messages-chat, cx-composer-page) and for
+ * chat/test/ui/codex-panel-cx101icon.test.js, codex-panel-cx101icon2.test.js, codex-panel-cx101goalbar.test.js and
+ * codex-panel-cx101messages.test.js: each one's frame (viewBox),
  * how many paths it has, and a digest of its paths, the path data and the fill rule of each, in order. A drawing read
  * off the page, as markup or as a mask's url(), is the same icon when its frame, its paths' count and their digest are
  * these.
@@ -43,6 +44,8 @@ const OFFICIAL = Object.freeze({
   goalPause: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: 'f8b7f8b1f8882b55' }),
   goalResume: Object.freeze({ viewBox: '0 0 20 20', paths: 2, digest: '32e31024033d1341' }),
   goalEdit: Object.freeze({ viewBox: '0 0 20 21', paths: 1, digest: 'cada7488f96e7726' }),
+  /* The card of a long paste over the message box: four corners round two lines. */
+  pastedText: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'e88f5973579a4907' }),
 });
 /* The goal bar's buttons' icons in OFFICIAL, by the button's name (goal-bar.js data-goal). */
 const GOAL_KEYS = Object.freeze({ clear: 'goalClear', pause: 'goalPause', resume: 'goalResume', edit: 'goalEdit' });

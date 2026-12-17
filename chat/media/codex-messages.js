@@ -10,8 +10,8 @@
  * with an image's icon, images turned off as "[Image]", the review comments a reply leaves (::code-comment) as a card
  * whose rows show Codex's card on hover, a message that set a goal (/goal <objective>) as its objective and one that
  * carries out the plan as "Yes, implement this plan", a plugin a message names as the plugin's icon and name, what went
- * with a message above it (its pictures, then Parent chat, a pill for each file and selection and a card for a paste
- * a message sent as a file), and the message box's cards for a file or selection added from the editor and for a long
+ * with a message above it (its pictures, then Parent chat, and a pill for each file, selection and long paste it went
+ * with), and the message box's cards for a file or selection added from the editor and for a long
  * paste that goes with the message as a file of its own. The functions with no DOM are for the tests; create() gives
  * the page (media/chat.js) what it calls. The page loads this as window.CodexMessages before chat.js, and uses it only
  * in a Codex conversation.
@@ -45,7 +45,7 @@
   /* Codex's panel's words in its larger view of an image. */
   const CLOSE_IMAGE = 'Close image preview';
   /* A paste this long goes with the message as a file, as in Codex's panel, under this name; a message that went with
-     one shows its card (sentPasteCard). */
+     one shows it as a file it went with, named by its first words (sentPaste). */
   const PASTE_ATTACH_CHARS = 5000;
   const PASTE_NAME = 'Pasted text.txt';
   const PASTE_TITLE = 'Pasted text';
@@ -461,29 +461,25 @@
       card.addEventListener('keydown', (e) => { if (e && (e.key === 'Enter' || e.key === ' ')) open(e); });
       return card;
     }
-    /* A long paste that went with a message, as Codex's panel draws it on the message: the card of the message box, its
-       first words over "Pasted text", which opens the pasted file (media/chat.js opens any .att-card with a data-path). */
-    function sentPasteCard(a) {
-      const card = el('span', 'att-card att-paste cx-sent-paste');
-      const path = typeof a.path === 'string' ? a.path : '';
-      card.title = path || PASTE_NAME;
-      if (path) { card.dataset.path = path; card.classList.add('opens'); }
-      card.append(icon('note'));
-      const words = el('span', 'cx-paste-words');
-      words.append(el('span', 'att-name', String(a.name || '').trim() || PASTE_TITLE), el('span', 'cx-paste-sub', PASTE_TITLE));
-      card.append(words);
-      return card;
+    /* A long paste that went with a message, as Codex's panel draws one on a message of a conversation on this computer:
+       a file the message went with, named by the paste's first words ("Pasted text" for one with none), with no card of
+       its own. It is the chip `card` draws for a file, as for the other files the message went with, and opens the
+       pasted file (media/chat.js opens any .att-card with a data-path). */
+    function sentPaste(a, card) {
+      const chip = card({ kind: 'file', name: String(a.name || '').trim() || PASTE_TITLE, path: typeof a.path === 'string' ? a.path : '' });
+      chip.classList.add('cx-sent-paste');
+      return chip;
     }
     /* What went with message `entry` (media/chat.js), above its words in its box as the Claude Code panel draws it: a
-       chip each, drawn by `card` (the page's attachmentEl), Parent chat first. Only Codex's own kinds keep Codex's
-       look: Parent chat, which opens the conversation a sub-agent carries on, and a long paste sent as a file. A plugin
-       or an app the message named has no card: its words show it (userEntry). */
+       chip each, drawn by `card` (the page's attachmentEl), Parent chat first. Only Parent chat, which opens the
+       conversation a sub-agent carries on, keeps Codex's look; a long paste sent as a file is a file's chip (sentPaste).
+       A plugin or an app the message named has no card: its words show it (userEntry). */
     function userAttachments(entry, list, card) {
       const att = entry && entry.att;
       if (!att) return;
       const all = (Array.isArray(list) ? list : []).filter((a) => a && !isMention(a));
       all.sort((a, b) => (b.kind === PARENT_KIND) - (a.kind === PARENT_KIND));
-      att.replaceChildren(...all.map((a) => (a.kind === PARENT_KIND ? parentPill() : a.kind === 'paste' ? sentPasteCard(a) : card(a))));
+      att.replaceChildren(...all.map((a) => (a.kind === PARENT_KIND ? parentPill() : a.kind === 'paste' ? sentPaste(a, card) : card(a))));
     }
     /* A plugin a message names, as Codex's page draws it in the message's words: the plugin's mark and its name in the
        link colour, with no @; it opens the Plugins section of Codex Settings. */

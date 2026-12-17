@@ -23,7 +23,8 @@
  *   cx-messages-edit     only the latest message offers Edit message, "Please implement the plan." included and drawn
  *                        as it was sent, while a message that carries out a changed plan is drawn "Yes, implement this
  *                        plan" with no Edit; none does during a turn; code in your message's words is in the colour
- *                        of the words, as Codex's own page draws it
+ *                        of the words, as Codex's own page draws it; a long paste a message went with is the page's chip
+ *                        of a file named by the paste's first words, as Codex's page draws a pasted file on a message
  *   cx-messages-review   /review's menu with no branch to compare with is Review uncommitted changes alone, and with
  *                        branches or when they could not be read heads them with Review against a base branch, its rows
  *                        words alone; a review request has Review mode under its message at its right; a review
@@ -536,6 +537,30 @@ async function editStep(t) {
       "code in your message is in the colour of the message's words, as Codex's own page draws it, and not VS Code's colour for code", ink);
     await shot('cxm15-user-code-ink', { features: ['codex user code ink'], part: EDITOR,
       expect: `Your message "Run ${USER_CODE} and say what it shows." with "${USER_CODE}" in the editor's font on a faint box, its letters the same colour as the words round it, not a greyer one. Under it the reply "It shows the first five rules."` });
+
+    // A long paste a message went with, as Codex's page draws a pasted file on a message of a conversation on this
+    // computer: a file it went with, named by the paste's first words, the same chip as the file beside it.
+    const pasteAt = path.join(t.folder || os.tmpdir(), 'attachments', '0b6f3c1e-5d2a-4c8e-9f10-2a3b4c5d6e7f', 'Pasted text.txt');
+    const sentPaste = [{ user: 'Sum these up.', said: ['The total is 21.'],
+      attachments: [{ kind: 'file', name: 'budgets.py', path: path.join(t.folder || os.tmpdir(), 'expenses', 'budgets.py') },
+        { kind: 'paste', name: 'row 1: January 12 row 2: February 9', path: pasteAt }] }];
+    if (!check(!!(await draw(t, chat, viewOf(sentPaste, 'Totals'), 'The total is 21.')), 'the page draws a message that went with a file and a long paste', null)) return;
+    const chips = await until(() => chat.evaluate(() => {
+      const m = [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].pop();
+      const cards = m ? [...m.querySelectorAll('.user-att .att-card')] : [];
+      if (cards.length !== 2) return null;
+      return cards.map((c) => {
+        const s = getComputedStyle(c), r = c.getBoundingClientRect(), i = c.querySelector('.codicon');
+        return { cls: c.className, name: c.textContent.trim(), path: c.dataset.path || '', icon: i ? i.className : '', sub: !!c.querySelector('.cx-paste-sub, .cx-paste-words'),
+          look: [Math.round(r.height), s.paddingLeft, s.paddingRight, s.backgroundColor, s.borderTopLeftRadius, s.fontSize, s.borderTopWidth].join(' ') };
+      });
+    }), 8000);
+    const [fileChip, pasteChip] = chips || [];
+    check(!!pasteChip && pasteChip.cls.split(' ').includes('att-file') && pasteChip.cls.split(' ').includes('cx-sent-paste') && pasteChip.name === 'row 1: January 12 row 2: February 9'
+      && !pasteChip.sub && pasteChip.path === pasteAt && /codicon-file\b/.test(pasteChip.icon),
+    "a long paste the message went with is a file's chip named by the paste's first words, with no Pasted text card, and opens the pasted file", chips);
+    check(!!fileChip && !!pasteChip && fileChip.look === pasteChip.look && fileChip.icon === pasteChip.icon,
+      'its chip looks as the chip of the file beside it, as Codex\'s page draws a pasted file as any file the message went with', chips);
   });
 }
 
