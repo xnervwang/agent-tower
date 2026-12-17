@@ -33,9 +33,10 @@
 }
 
 /* The prompt cache's clock, with its words on hover: while the cache is warm in the buttons' colour with the minutes
-   left after it, once it has gone cold alone, in the error colour on a Codex page and the quiet ink on another. Sized as the Claude Code panel's new look sizes its
-   clock: the icon alone in a box 20px wide, so that in a narrow message box it has room after the context ring; with
-   the minutes as wide as they need, 2px before the icon and 4px after them. */
+   left after it, once it has gone cold alone, in the error colour on a Codex page and the quiet ink on another. Sized
+   as the Claude Code panel's new look sizes its clock: the icon alone in a box 20px wide, so that in a narrow message
+   box it has room after the context ring; with the minutes as wide as they need, 2px before the icon and 4px after
+   them. */
 .cl-cache {
   position: relative;
   flex: none;
