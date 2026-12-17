@@ -17,10 +17,13 @@
  */
 const common = require('./t3-replies-common');
 const { ROWS } = require('../helper/stand-in-turns/claude-row-state');
+const SP = require('./screen-px');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
 /* How far two lengths may be apart and still be the same. */
 const NEAR = 0.5;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
 
 /* The page's theme, its chat's text size, what the variables a row's words are drawn with give on it, and for each call
    row its tool, its words and how its state's words are drawn. */
@@ -30,7 +33,7 @@ function readRows() {
     const s = getComputedStyle(e);
     const b = e.getBoundingClientRect();
     return { text: e.textContent, size: parseFloat(s.fontSize), figures: s.fontVariantNumeric, weight: s.fontWeight, color: s.color, bg: s.backgroundColor,
-      outline: `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`, offset: s.outlineOffset, radius: s.borderRadius,
+      outline: `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor}`, ring: { style: s.outlineStyle, width: s.outlineWidth, color: s.outlineColor }, offset: s.outlineOffset, radius: s.borderRadius,
       pad: [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat), underline: s.textDecorationLine, height: Math.round(b.height * 10) / 10,
       classes: [...e.classList] };
   };
@@ -60,6 +63,7 @@ function readRows() {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -70,7 +74,7 @@ async function run(t) {
     const ended = await c.ended(ROWS.done);
     check(!!ended, 'the turn of a silent command, a fetch, a declined and a stopped command, and one left running ends', ended && ended.log.slice(-400));
     common.drewCleanly(check, ended, 'the rows and their words');
-    const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+    const near = (a, b) => SP.near(a, b, PX, NEAR);
     /* The pointer onto the log's empty corner, until no row is pointed at. */
     const away = async () => {
       await c.f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
@@ -110,7 +114,8 @@ async function run(t) {
           { state: s, ink, fill });
         check(!!s && near(parseFloat(s.radius), size) && near(s.pad[1], size / 2) && near(s.pad[3], size / 2) && near(s.pad[0], hc ? 1 : 0) && near(s.pad[2], hc ? 1 : 0),
           `${name}: ${what}'s pill has round ends and its words ${(size / 2).toFixed(1)}px in at either side${hc ? ', 1px over and under them' : ''}`, s && { radius: s.radius, pad: s.pad });
-        check(!!s && s.outline === `solid 1px ${hc ? got.ink.border : 'rgba(0, 0, 0, 0)'}` && s.offset === '-1px',
+        /* A 1px edge, 1px inside: one screen pixel each where the window is zoomed out. */
+        check(!!s && s.ring.style === 'solid' && SP.isEdge(s.ring.width, 1, PX) && s.ring.color === (hc ? got.ink.border : 'rgba(0, 0, 0, 0)') && SP.isEdge(-parseFloat(s.offset), 1, PX),
           `${name}: ${what}'s pill has ${hc ? "an edge of the theme's contrast border" : 'an edge drawn in nothing'}, inside it`, s && { outline: s.outline, offset: s.offset, border: got.ink.border });
         check(!!s && near(s.height, got.ink.words + (hc ? 2 : 0)), `${name}: ${what}'s pill is as high as its words' own box${hc ? ' and 2px more' : ''}`, s && { height: s.height, words: got.ink.words });
       }

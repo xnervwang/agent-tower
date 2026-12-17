@@ -7,8 +7,9 @@
    drawn in lines the panel's icon size and stroked 1.25 of its 16 units with round ends, in the quiet ink and, under
    the pointer, the text's colour; its right edge 2px before the box the panel gives the counts after it, which reaches
    4px before them; shown only while the row's change is open under it. While the request of the edit or the write
-   waits, its row has no Open diff (chat.js P.opensDiff) and no arrow either, so that pointing at it shows nothing, as
-   on the panel. A Codex page has no such button. */
+   waits with its card open, its row has no Open diff (chat.js P.opensDiff) and no arrow either, so that pointing at it
+   shows nothing, as on the panel; with that card folded it has the arrow, and on a Claude Code page Open diff too
+   (claude-row-waits.js). A Codex page has no such button. */
 
 /* --cc-open-diff-sign   the mark, as a mask */
 body:not([data-agent="Codex"]) {

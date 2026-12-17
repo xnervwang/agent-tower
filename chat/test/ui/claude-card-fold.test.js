@@ -295,7 +295,7 @@ test("a call row's count is drawn alike, and a Codex or OpenCode page's card kee
   assert.notEqual((won.get('color') || {}).sheet, OURS, "a card without cc-card is not drawn by the rows' rules");
   assert.match(PAGE, /entry\.cardDiff = el\('div', 'tool-diff perm-diff'\);/, "the card's change is drawn in a box of its own, not a call row's");
   assert.match(PAGE, /entry\.cardDiff\.classList\.toggle\('cc-card', !!file\);/, 'which has cc-card only for the file card of the new look');
-  assert.match(PAGE, /const file = RC && NEW_LOOK && !decided \? fileCardOf\(entry, req, change\) : null;/, 'which only a Claude Code page has (RC)');
+  assert.match(PAGE, /const file = RC && NEW_LOOK && !decided \? fileCardOf\(entry, req, change\) \|\| RC\.readCard\(req, winCwds\.length > 0\) : null;/, 'which only a Claude Code page has (RC)');
   assert.match(PAGE, /const RC = AGENT === 'Claude Code' && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
 });
 

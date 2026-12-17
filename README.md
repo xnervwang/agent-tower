@@ -1,6 +1,6 @@
 # Agent Tower
 
-Agent Tower is a VS Code extension, also available on Open VSX. You can open its chat pages for Claude Code, Codex, and OpenCode in an editor tab or in the **Agent Tower Chat** view in the sidebar.
+Agent Tower is a VS Code extension on the Visual Studio Marketplace and Open VSX. You can open its chat pages for Claude Code, Codex, and OpenCode in an editor tab or in the **Agent Tower Chat** view in the sidebar.
 
 The **Conversations** sidebar lists conversations from all three agents in your current workspace, including ones you start outside Agent Tower, such as in a terminal.
 
@@ -14,7 +14,7 @@ The **Conversations** sidebar lists conversations from all three agents in your 
 | [Conversations sidebar](docs/conversations.md) | This workspace's conversations from every agent in one list, with pins, groups, title colours and read marks |
 | [Conversations in the background](docs/background.md) | Turns that keep running after you close the tab or the window |
 | [Work plan](docs/work-plan.md) and [plan bar](docs/plan-bar.md) | Each conversation's own list of what is left to do, summed up above the message box |
-| [Conversations panel](docs/conversations-panel.md) | The questions every plan asks you, with an Answer view to reply |
+| [Conversations panel](docs/conversations-panel.md) | The questions each conversation's plan asks you, with an Answer view to reply |
 | [Messages between conversations](docs/messages.md) | Conversations on one machine send each other messages, across agents |
 | [Supervisor panel](docs/supervisor.md) | One conversation that manages others for you, relays your messages and gets a notice when one needs you |
 | [Notifications and the status bar](docs/notifications.md) | A notification and a status bar count whenever a conversation needs you |
@@ -24,7 +24,7 @@ The **Conversations** sidebar lists conversations from all three agents in your 
 With Remote-SSH, install Agent Tower on the remote machine, where the agent programs also run.
 
 1. Make sure you have VS Code 1.96 or later. Install Agent Tower from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=xnervwang.agent-tower) or [Open VSX](https://open-vsx.org/extension/xnervwang/agent-tower).
-2. Install `claude` for Claude Code or `codex` for Codex yourself if you use those agents. The first time you start or open an OpenCode conversation in a window, if Agent Tower cannot find OpenCode, you can select **Download OpenCode** in the notification to get OpenCode 2.4.1 from GitHub. See [What you need](docs/getting-started.md#what-you-need).
+2. Install `claude` for Claude Code or `codex` for Codex yourself if you use those agents. The first time you start or open an OpenCode conversation in a window, if Agent Tower cannot find OpenCode, you can select **Download OpenCode** in the notification it shows to get OpenCode 2.4.1 from GitHub. See [What you need](docs/getting-started.md#what-you-need).
 3. Click **Agent Tower - Conversations** in the activity bar, then select **New in tab** or **New in sidebar** in the **New** bar at the top of the list to start a conversation.
 
 ## Coming from another extension

@@ -6,7 +6,7 @@
 /* Chat tabs no extension host answers are opened again (src/host/orphan-tabs.js). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createOrphanTabs } = require('../../src/host/orphan-tabs');
+const { createOrphanTabs, windowStayed } = require('../../src/host/orphan-tabs');
 
 const uri = (s) => ({ s, toString: () => `chat:/${s}` });
 function setup({ resolved = [], now = 1000 } = {}) {
@@ -86,4 +86,17 @@ test('a look late again and again acts after the third time', async () => {
   await t.run();
   assert.deepEqual(t.closed, ['chat:/a']);
   assert.deepEqual(t.delays, [3000, 1000, 1000, 1000]);
+});
+
+test('the tabs are looked at only in an extension host that started again while its window stayed', () => {
+  const kept = new Map();
+  const memo = { get: (k, d) => (kept.has(k) ? kept.get(k) : d), update: async (k, v) => { kept.set(k, v); } };
+  assert.equal(windowStayed(memo, 'k', 'window-1'), false, 'a window opened: VS Code resolves its tabs itself');
+  assert.equal(windowStayed(memo, 'k', 'window-1'), true, 'the extension host started again in that window, its session id the same');
+  assert.equal(windowStayed(memo, 'k', 'window-2'), false, 'the window reloaded, its session id another');
+  assert.equal(kept.get('k'), 'window-2', 'each extension host records its window session for the next');
+  assert.equal(windowStayed(memo, 'k', ''), true, 'without a session id the tabs are looked at, as before');
+  assert.equal(windowStayed(null, 'k', 'window-3'), true, 'and without a memo');
+  const broken = { get: () => { throw new Error('no state'); }, update: () => { throw new Error('no state'); } };
+  assert.equal(windowStayed(broken, 'k', 'window-4'), false, 'a memo that cannot be read is taken for a new window');
 });

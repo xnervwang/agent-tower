@@ -298,3 +298,10 @@ test('the panel offers code rewinds once the engine has \'code\' in a message\'s
   assert.deepEqual([capsOf(none.panel).rewindModes, capsOf(none.panel).codeRewind], [[], ''], 'no rewinder, no offers');
   none.chat.dispose();
 });
+
+test('the docs say that an OpenCode rewind left waiting for its confirmation when the window closes stays pending', () => {
+  const doc = (f) => fs.readFileSync(path.join(__dirname, '..', '..', '..', 'docs', f), 'utf8');
+  assert.match(doc('opencode.md'), /If the window closes or reloads while a rewind waits for your confirmation, the rewind stays pending in OpenCode\./);
+  assert.match(doc('opencode.md'), /A conversation you fork later leaves out the message you were rewinding to and the ones after it\./);
+  assert.match(doc('known-limits.md'), /An OpenCode rewind left waiting for your confirmation when the window closes stays pending in OpenCode: \[OpenCode\]\(opencode\.md#opencode-versions\)\./);
+});

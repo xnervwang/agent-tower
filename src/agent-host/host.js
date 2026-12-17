@@ -70,9 +70,11 @@
  *   ownerOf { id }                        the engine a conversation belongs to
  *   restart { opencode }                  OpenCode starts again with these options (context.js pack)
  *   conversations                         [{ key, id, engine, title, state, waitingFor, attached, keeps }]: `keeps`
- *                                         says that its engine leaves its program running for the next host
+ *                                         says that its engine leaves its program running for the next host. One
+ *                                         made for a page that waits for its first message (standsBy) is not listed
  *   info { key }                          the conversation's info() rows for its information box, or null
  *   runInBackground { key, toolId }       moves a call running in the foreground to the background ('moved', 'notFound', ...)
+ *   commandOutput { key, toolId }         what a call running in the foreground has printed so far, or null
  *   contextUsage { key, estimate }        the context window's use by category, or null
  *   sideQuestion { key, question, history }  what the conversation's sideQuestion() resolves to; one asked at a time for
  *                                         each conversation, which cancelSideQuestion { key } withdraws
@@ -99,7 +101,8 @@
  *                                         'notOpen'. Background work of it that ended keeps it LET_GO_SETTLE_MS longer
  *                                         (from the end of the turn that ran then, if one did), for the turn its program
  *                                         may begin for that end, which is let go of as any turn is; one asked about
- *                                         meanwhile is 'later' as one whose work goes on ('background')
+ *                                         meanwhile is 'later' as one whose work goes on ('background'). A turn that ends
+ *                                         with messages held behind it keeps it as long, for the turn that takes them
  *   peek { id }                           { key, events, state } of a conversation open here, its events as attach
  *                                         gives them whole, for the window that waits for it to be let go, which
  *                                         answers its prompts with `key` (respondPermission, respondQuestion); null
@@ -189,7 +192,9 @@ const LET_GO = 'a window that runs its conversations itself opens it';
    program may begin a turn of its own for that end, as Claude Code tells the model that a background command or a
    subagent ended, or that a timer fired, in a turn it begins a few milliseconds later (src/engines/claude/mapper.js
    noteEnd), and letting go before that turn began would stop the program with nothing running, cutting it off. Work
-   that ended while a turn ran counts from that turn's end, since the program begins its turn for it then. */
+   that ended while a turn ran counts from that turn's end, since the program begins its turn for it then. A turn that
+   ends with messages held behind it (heldIds()) keeps it as long, for the turn its program begins with them: let go
+   first, those messages would not be sent. */
 const LET_GO_SETTLE_MS = 5000;
 
 /* The backend calls a window may make through `call`. */
@@ -344,6 +349,22 @@ function createHost(deps) {
     return w;
   };
 
+  /* When the user last wrote in the conversation. An engine's lastUserAt may count the messages that were not the
+     user's as well (Codex's does): once the host has seen one (another conversation's, a notice, a wake-up:
+     turn-owner.js), in its history or since, it is the latest of the user's own messages the host has seen, or the
+     engine's lastUserAt as the host took the conversation up where that is later than every message that was not. */
+  function userAtOf(rec) {
+    return rec.otherAt > 0 ? rec.userAt : Math.max(Number(rec.conv.lastUserAt) || 0, rec.userAt);
+  }
+  /* Takes a userMessage of the conversation into userAtOf's times, by whose it is (turn-owner.js); `at` for one that
+     gives no time. */
+  function noteMessage(rec, ev, owner, at) {
+    if (!ev || ev.type !== 'userMessage') return;
+    const t = Number(ev.at) || at;
+    if (owner === 'other') rec.otherAt = Math.max(rec.otherAt, t);
+    else if (owner === 'user') rec.userAt = Math.max(rec.userAt, t);
+  }
+
   function snapOf(rec) {
     const c = rec.conv;
     const read = (f, dflt) => { try { const v = f(); return v === undefined ? dflt : v; } catch (_) { return dflt; } };
@@ -363,6 +384,7 @@ function createHost(deps) {
       cwd: String(c.cwd || ''),
       engine: rec.engine,
       ...(c.takenSignal === true ? { takenSignal: true } : {}),
+      ...(c.steerSignal === true ? { steerSignal: true } : {}),
       model: read(() => (typeof c.getModel === 'function' ? String(c.getModel() || '') : ''), ''),
       options: read(() => (typeof c.options === 'function' ? c.options() : []), []),
       commands: read(() => (typeof c.commands === 'function' ? c.commands() : []), []),
@@ -430,6 +452,11 @@ function createHost(deps) {
     if (!turnOver(rec.conv) && !keepsPrograms(rec.engine)) return true;
     return !keepsPrograms(rec.engine) && stateOf(rec) !== 'stopped';
   }
+  /* Whether `rec` was made for a page that waits for its first message, with no thread (a Codex conversation's
+     standsBy(), createSession opts.standby): it is no conversation yet, as Codex lists none before that message, so the
+     host lists it nowhere it lists its conversations (conversations, the state file's `standby`, module-api.js
+     sessions()). The one that message starts is listed. */
+  const standsBy = (rec) => { try { return !!rec && !!rec.conv && typeof rec.conv.standsBy === 'function' && rec.conv.standsBy() === true; } catch (_) { return false; } };
   function noteState(rec) {
     if (records.get(rec.key) !== rec) return;
     /* A conversation that does something only while a window shows it (Codex's wake-ups) is told whether one does. */
@@ -452,6 +479,7 @@ function createHost(deps) {
     if (row.state === 'waiting') row.waitingFor = waitingOf(rec.conv);
     if (rec.pending && rec.pending.length) row.pending = rec.pending;
     else if (rec.background.size) row.pending = [...rec.background.values()];
+    if (standsBy(rec)) row.standby = true;
     state.set(rec.key, row);
     review(rec);
     handoff.review();
@@ -557,6 +585,15 @@ function createHost(deps) {
     const still = new Set(pendingItems(ev).map((x) => JSON.stringify(x)));
     return rec.pending.some((x) => !still.has(JSON.stringify(x)));
   }
+  /* The messages `rec`'s conversation holds behind its turn, from its events: a userMessage with `held` and its
+     messageId adds one, the same messageId without `held` (taken up) or a userMessageWithdrawn takes it away; and the
+     items of Codex's own queue (`queue` events with `items`). */
+  function noteHeld(rec, ev) {
+    const id = typeof ev.messageId === 'string' ? ev.messageId : '';
+    if (ev.type === 'userMessage' && id) { if (ev.held === true) rec.held.add(id); else rec.held.delete(id); } else if (ev.type === 'userMessageWithdrawn' && id) rec.held.delete(id);
+    else if (ev.type === 'queue' && Array.isArray(ev.items)) rec.queuedItems = ev.items.length;
+  }
+  const heldIds = (rec) => rec.held.size + (rec.queuedItems || 0);
   /* Keeps ended event `ev` under `k` as the newest, dropping the oldest ended ones past MAX_ENDED_WORK. */
   function keepEnded(rec, k, ev) {
     rec.work.delete(k);
@@ -573,7 +610,7 @@ function createHost(deps) {
     rec.journal.append(seq, ev, json);
     if (ev.type === 'turnEnd') for (const fn of rec.endWaiters.splice(0)) fn(ev);
     if (handedAt.size && HANDED_OVER.has(ev.type) && ev.synthetic !== true) handedOver(rec);
-    rec.owner.event(ev);
+    noteMessage(rec, ev, rec.owner.event(ev), now());
     if (ev.type === 'turnEnd') rec.lastTurnByUser = rec.owner.byUser();
     rec.quiet.event(ev);
     /* A turn after one that said something: the engine's lastReplyAt is now that reply as the engine gives it, which
@@ -587,10 +624,13 @@ function createHost(deps) {
     rec.lastActiveAt = now();
     const ended = endsWork(rec, ev);
     track(rec, ev);
+    noteHeld(rec, ev);
     /* Work that ended: the program may begin a turn of its own for it (LET_GO_SETTLE_MS), at once, or once the turn
        that runs now has ended. */
     if (ended) { rec.workEndedAt = now(); rec.workEndedInTurn = !turnOver(rec.conv); }
     if (ev.type === 'turnEnd' && rec.workEndedInTurn) { rec.workEndedInTurn = false; rec.workEndedAt = now(); }
+    /* A turn that ended with messages held behind it: its program begins the turn that takes them at once. */
+    if (ev.type === 'turnEnd' && heldIds(rec) > 0) rec.workEndedAt = now();
     const snap = freshSnap(rec);
     const params = { key: rec.key, epoch: rec.epoch, seq, ev };
     if (snap) params.snap = snap;
@@ -623,16 +663,23 @@ function createHost(deps) {
     }
     const rec = { key, id, engine, conv, epoch, ring, journal: writer, clients: new Set(), background: new Map(), work: new Map(), over: new Set(),
       pending: null, lastActiveAt: now(), idleTimer: null, snapJson: '', ops: new Map(), endWaiters: [], unsub: () => {}, owner: createTurnOwner(), receipts: new Set(), handed: [], handedSeq: 0,
+      held: new Set(), queuedItems: 0,
       /* The quiet check of its turns, when the latest that ended was quiet (0 when it said something), and its last reply
          that said something, for noteState. */
-      quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0 };
+      quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0,
+      /* When the user last wrote in it (userAtOf), and the latest message in it that was not the user's. */
+      userAt: 0, otherAt: 0 };
     /* Whose its latest turn is, from its history and the events an earlier host took, as a chat page tells it. */
-    for (const ev of base) rec.owner.event(ev);
-    if (saved) for (const x of saved.events) rec.owner.event(x.ev);
+    for (const ev of base) noteMessage(rec, ev, rec.owner.event(ev), 0);
+    if (saved) for (const x of saved.events) noteMessage(rec, x.ev, rec.owner.event(x.ev), 0);
+    const userAt = Number(conv.lastUserAt) || 0;
+    if (userAt > rec.otherAt) rec.userAt = Math.max(rec.userAt, userAt);
     rec.lastTurnByUser = rec.owner.byUser();
     /* What the history says still runs counts as background work until an event says otherwise. */
     for (const ev of base) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) track(rec, ev);
     if (saved) for (const x of saved.events) if (x.ev && (x.ev.type === 'background' || x.ev.type === 'subagent' || x.ev.type === 'pending')) track(rec, x.ev);
+    for (const ev of base) if (ev && typeof ev === 'object') noteHeld(rec, ev);
+    if (saved) for (const x of saved.events) if (x.ev && typeof x.ev === 'object') noteHeld(rec, x.ev);
     records.set(key, rec);
     /* Taken, listened to and played in one go, so that no event comes in between. */
     const gap = took();
@@ -1019,14 +1066,19 @@ function createHost(deps) {
       const words = typeof p.message === 'string' ? p.message : undefined;
       const destination = typeof p.destination === 'string' && p.destination ? p.destination.slice(0, 40) : '';
       const read = p.readToEnd === true;
-      const more = input || destination || read ? [{ ...(words !== undefined ? { message: words } : {}), ...(input ? { input } : {}), ...(destination ? { destination } : {}),
-        ...(read ? { readToEnd: true } : {}) }]
+      const esc = p.byEscape === true;
+      const more = input || destination || read || esc ? [{ ...(words !== undefined ? { message: words } : {}), ...(input ? { input } : {}), ...(destination ? { destination } : {}),
+        ...(read ? { readToEnd: true } : {}), ...(esc ? { byEscape: true } : {}) }]
         : words !== undefined ? [words] : [];
       return typeof f === 'function' ? f.call(rec.conv, p.requestId, p.decision, ...more) === true : false;
     },
     async runInBackground(p) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.runInBackground === 'function' ? rec.conv.runInBackground(String(p.toolId || '')) : 'notFound';
+    },
+    async commandOutput(p) {
+      const rec = recordOrThrow(p && p.key);
+      return typeof rec.conv.commandOutput === 'function' ? rec.conv.commandOutput(String(p.toolId || '')) : null;
     },
     async contextUsage(p) {
       const rec = recordOrThrow(p && p.key);
@@ -1159,7 +1211,7 @@ function createHost(deps) {
       return r === undefined ? null : r;
     },
     conversations() {
-      return [...records.values()].map((rec) => {
+      return [...records.values()].filter((rec) => !standsBy(rec)).map((rec) => {
         const o = { key: rec.key, id: rec.id, engine: rec.engine, title: String(rec.conv.title || ''), state: stateOf(rec), attached: rec.clients.size,
           keeps: keepsPrograms(rec.engine) };
         if (o.state === 'waiting') o.waitingFor = waitingOf(rec.conv);
@@ -1205,7 +1257,7 @@ function createHost(deps) {
     windowResult(p, c) { return actions.answer(c, p || {}); },
     module(p, c) { return parts().call(p || {}, c); },
   };
-  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'stopBackground',
+  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'commandOutput', 'stopBackground',
     'takeBack', 'sendNow']);
 
   function answer(c, id, method, params) {
@@ -1312,7 +1364,7 @@ function createHost(deps) {
 
   function parts() {
     if (!moduleParts) {
-      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, recordOut,
+      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, standsBy, userAtOf, recordOut,
         send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log,
         listSessions: (opts) => listings.run(listingKey(null, opts), () => backendOrThrow().listSessions(opts)),
         hand: (key, text, extra) => { const rec = records.get(String(key || '')); return rec ? hand(rec, String(text || ''), extra && Object.keys(extra).length ? extra : undefined) : null; } });

@@ -52,7 +52,8 @@ const shown = (q) => C.slashItems(AGENT, PAGE, q, how).map((c) => `${c.section}:
 
 test("/rename is a row of the section where the panel has its slash commands, by its /command and the panel's words", () => {
   assert.equal(CH.slashTitle(RENAME), '', 'no title of Codex\'s own: the row reads /rename, as on the panel');
-  assert.deepEqual(shown('').filter((s) => s.startsWith('Codex:')), ['Codex:rename', 'Codex:fork', 'Codex:goal', 'Codex:compact'], 'the page\'s first');
+  assert.deepEqual(shown('').filter((s) => s.startsWith('Codex:')), ['Codex:fork', 'Codex:compact', 'Codex:goal', 'Codex:rename'],
+    'by title, as Codex lists its commands (codex-panel-slashfuzzy.test.js): Branch chat, Compact, Goal, then /rename by its name');
   const typed = C.slashItems(AGENT, PAGE, 'ren', how);
   assert.deepEqual([typed[0].name, typed[0].section, typed[0].description, typed[0].page], ['rename', 'Codex', 'Rename the current conversation', true]);
   assert.ok(shown('re').includes('Codex:rename') && shown('re').includes('Session:Resume session'), '"/re" finds it next to Resume session');

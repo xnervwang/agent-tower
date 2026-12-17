@@ -22,6 +22,8 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const { roomFor } = require('./claude-two-sides');
+const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-diff-sides] Raise the limit and keep ALPHA alone.';
 /* How far two lengths that should be the same may differ, in pixels; how far two colour channels, out of 1. */
@@ -86,7 +88,9 @@ function rgba(s) {
   return null;
 }
 const sameInk = (a, b) => { const x = rgba(a), y = rgba(b); return !!x && !!y && x.every((v, i) => Math.abs(v - y[i]) <= SAME_INK); };
-const near = (a, b) => Math.abs(a - b) <= NEAR;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* A computed box-shadow of one shadow as { color, x, y, blur, spread }; null for none or for several. */
 function shadowOf(s) {
   const m = /^([a-z-]+\([^()]*\))\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+(-?[\d.]+)px$/.exec(String(s || '').trim());
@@ -122,9 +126,9 @@ function drawnAs(check, r, what, tag, empty) {
     `${tag}: the left cell of each of ${what}'s pairs, whatever it holds, casts a 1px shadow into the gap`, lefts.map((x) => `${x.kind}: ${x.raw}`));
   check(lefts.every((x) => x.s && sameInk(x.s.color, r.want.hairline)), `${tag}: in the panel's hairline, ${r.want.hairline}`, lefts.map((x) => x.s && x.s.color));
   /* A cell of a line added or removed has that line's left edge (claude-card-diff.css): 2px and clear, the 3px bar in a
-     high contrast theme. */
+     high contrast theme, each drawn on whole screen pixels (screen-px.js). */
   const edgeOf = (c) => (c.kind === 'add' || c.kind === 'del'
-    ? (r.theme === 'hc' ? c.border === 3 && c.borderStyle === 'solid' : c.border === 2 && c.borderColor === 'rgba(0, 0, 0, 0)')
+    ? (r.theme === 'hc' ? SP.isEdge(c.border, 3, PX) && c.borderStyle === 'solid' : SP.isEdge(c.border, 2, PX) && c.borderColor === 'rgba(0, 0, 0, 0)')
     : c.border === 0);
   check(r.pairs.every((p) => p.cells[1].shadow === 'none' && edgeOf(p.cells[1])),
     `${tag}: no right cell of ${what} has a shadow, and none a left border but the edge of a line added or removed`,
@@ -145,6 +149,7 @@ function drawnAs(check, r, what, tag, empty) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const { FILE, BEFORE, GROW, SHRINK, REPLY } = C.turnOf('claude-diff-sides');
   C.putFiles(folder, { [FILE]: BEFORE });
@@ -179,7 +184,7 @@ async function run(t) {
     drawnAs(check, dark[0], 'the first Edit', 'dark', 'left');
     drawnAs(check, dark[1], 'the second Edit', 'dark', 'right');
     await f.evaluate(bringIn, GROW.new.split('\n')[0]);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('diff-sides-01-dark', { features: ['claude-diff-sides'], part: C.EDITOR,
       expect: 'A Claude Code conversation alone in the window, a dark theme. Two Edit rows of limits.js, open, each in two columns of the same width with one thin faint line between them from the top of the box to its bottom. In the first, "const LIMIT = 10;" on red on the left across from "const LIMIT = 12;" on green, then "const FLOOR = 2;" and "const CEILING = 40;" on green on the right with grey diagonal stripes on the left across from them. In the second, "const ALPHA = 1;", "const BETA = 2;" and "const GAMMA = 3;" on red on the left, "const ALPHA = 7;" on green on the right across from the first, then grey diagonal stripes on the right across from the other two. Not: a blank dark cell where the stripes should be, a bright or thick line between the columns, or the right column starting further right than its half of the box.' });
 
@@ -193,7 +198,7 @@ async function run(t) {
       drawnAs(check, lit[1], 'the second Edit', 'light', 'right');
       check(!!lit[0] && !!dark[0] && !sameInk(lit[0].want.hatch, dark[0].want.hatch), "the light theme's stripes are not the dark theme's", { light: lit[0] && lit[0].want, dark: dark[0] && dark[0].want });
       await f.evaluate(bringIn, GROW.new.split('\n')[0]);
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       await shot('diff-sides-02-light', { features: ['claude-diff-sides'], part: C.EDITOR,
         expect: 'The same two Edit rows in a light theme: a thin faint dark line between the two columns of each, pale grey diagonal stripes on the left of the first Edit across from "const FLOOR = 2;" and "const CEILING = 40;", and on the right of the second across from "const BETA = 2;" and "const GAMMA = 3;". Not: light stripes or a light line on the white page, or a blank cell where the stripes should be.' });
     }
@@ -207,7 +212,7 @@ async function run(t) {
       drawnAs(check, high[0], 'the first Edit', 'high contrast', 'left');
       drawnAs(check, high[1], 'the second Edit', 'high contrast', 'right');
       await f.evaluate(bringIn, GROW.new.split('\n')[0]);
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       await shot('diff-sides-03-high-contrast', { features: ['claude-diff-sides'], part: C.EDITOR,
         expect: 'The same two Edit rows in a high contrast theme, on black: between the two columns of each a thin line in the contrast border\'s colour, the same as the box\'s edge, from the top of the box to its bottom; faint white diagonal stripes in the empty cells, on the left of the first Edit and on the right of the second. Not: no line between the columns, or a blank cell where the stripes should be.' });
     }
@@ -224,16 +229,16 @@ async function run(t) {
         const cells = r.pairs.flatMap((p) => p.cells);
         check(cells.every((c) => c.shadow === 'none' && c.image === 'none'), `forced colours: no cell of ${what} has a shadow or stripes`, cells.map((c) => [c.kind, c.shadow, c.image]));
         const same = r.pairs.filter((p) => p.cells[0].kind === 'ctx' && p.cells[1].kind === 'ctx');
-        check(same.length > 0 && same.every((p) => p.cells[1].border === 1 && p.cells[1].borderStyle === 'solid' && p.cells[0].border === 0),
+        check(same.length > 0 && same.every((p) => SP.isEdge(p.cells[1].border, 1, PX) && p.cells[1].borderStyle === 'solid' && p.cells[0].border === 0),
           `forced colours: the right cell of each of ${what}'s unchanged lines has a 1px solid left edge`, same.map((p) => [p.cells[0].border, p.cells[1].border, p.cells[1].borderStyle]));
         check(r.pairs.filter((p) => p.cells[1].kind === 'none').every((p) => p.cells[1].border === 0), `forced colours: an empty right cell of ${what} has none`,
           r.pairs.map((p) => [p.cells[1].kind, p.cells[1].border]));
-        check(cells.filter((c) => c.kind === 'add' || c.kind === 'del').every((c) => c.border === 2 && c.borderStyle === 'solid'),
+        check(cells.filter((c) => c.kind === 'add' || c.kind === 'del').every((c) => SP.isEdge(c.border, 2, PX) && c.borderStyle === 'solid'),
           `forced colours: each cell of a line ${what} adds or removes has its 2px edge, which forced colours draw in the text colour as the panel's`,
           cells.map((c) => [c.kind, c.border, c.borderStyle]));
       }
       await f.evaluate(bringIn, GROW.new.split('\n')[0]);
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       await shot('diff-sides-04-forced-colours', { features: ['claude-diff-sides'], part: C.EDITOR,
         expect: 'The same two Edit rows in forced colours: plain text on a plain ground, a thin solid line between the two columns only beside the unchanged lines ("const COLOURS", "const NAME", "module.exports"); at the left of each cell of a changed line, in either column, a 2px bar in the text colour; no stripes anywhere. Not: stripes in the empty cells, or no line at all between the columns.' });
     }

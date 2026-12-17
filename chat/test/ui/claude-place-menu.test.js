@@ -162,7 +162,7 @@ test('the page opens the menu from the arrow under the arrow, and from the place
   putGrant(single, P.allowLabel(COMMAND, 'Claude Code', 'session'));
   assert.equal(single.decide[1].querySelector('.perm-place-at'), null, 'a place that cannot be changed is not wrapped');
 
-  assert.match(slice('  function openPlaces(entry, anchor) {', '  function paintGrant(entry) {'), /RC\.openPlaceMenu\(\{ doc: document, el, anchor, card: entry\.el,/,
+  assert.match(slice('  function openPlaces(entry, anchor) {', "  /* The answer Claude Code's card lights"), /RC\.openPlaceMenu\(\{ doc: document, el, anchor, card: entry\.el,/,
     'the card the menu is put by is the request\'s own');
 });
 
@@ -176,7 +176,7 @@ test('while the menu is open, the arrow is lit as under the pointer, whichever o
   };
   const CARD = 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]';
   const lit = rule(`${CARD} > .perm-more[data-open],\n${CARD}:has(.perm-place-at[data-open]) > .perm-more {`);
-  const hover = /> \.perm-more:hover,[^{]*\{([^}]*)\}/.exec(LOOK.replace(/\/\*[\s\S]*?\*\//g, ''));
+  const hover = /> \.perm-more:hover[^{]*\{([^}]*)\}/.exec(LOOK.replace(/\/\*[\s\S]*?\*\//g, ''));
   assert.ok(!!hover, 'claude-look.css lights the arrow under the pointer');
   const bg = (decl) => (/background:\s*([^;]+);/.exec(decl) || [])[1];
   assert.equal(bg(lit), 'color-mix(in srgb, currentColor 12%, transparent)');

@@ -8,7 +8,7 @@
  * holdsAutomaticTurns): the suggestion comes on the third approval given by hand, often in the very turn that sets the
  * wake-up, and stays until the user answers it or sends a message. The wake-up still goes at its time, the first one as
  * every later one, from the check alone and from the engine's own timer, with nothing new in the conversation; its
- * message is no answer to the suggestion, so a notice still waits for it. Against the stand-in app-server with
+ * message is no answer to the suggestion, which still stands, and a notice goes all the same. Against the stand-in app-server with
  * test/fake-codex/wakeup.js, on a clock the checks move.
  */
 const fs = require('fs');
@@ -74,8 +74,9 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const first = firstSent ? [!!(await firstMsg), !!(await firstEnd)] : [false, false];
     eq([firstSent, ...first, (woke(A) || {}).firedAt], [1, true, true, clock],
       'once due, the first wake-up goes at the next check while the suggestion stands, with nothing new in the conversation');
-    eq([a.holdsAutomaticTurns(), await a.sendNotice('Agent Tower notice, not a message from the user: a command ended')], [true, null],
-      'its message is no answer to the suggestion: a notice still waits for it');
+    const notice = await a.sendNotice('Agent Tower notice, not a message from the user: a command ended');
+    eq([a.holdsAutomaticTurns(), !!notice && notice.type === 'turnEnd'], [true, true],
+      'its message is no answer to the suggestion, which still stands, and a notice goes all the same');
     clock += 60e3;
     const secondEnd = next(a, isEnd);
     const secondSent = await engine.checkWakeups();

@@ -20,8 +20,9 @@
  *                       over the question
  *   cx-chrome-settings  the Codex Settings tab with a ChatGPT sign-in: the sections with their names and the button that
  *                       folds them, the choices as small buttons with a list, Speed in General, Codex instructions,
- *                       Reload hooks only in Hooks, Usage & billing as Codex's page has it; and the banner of a
- *                       retiring model naming both models as Codex's composer names them
+ *                       Reload hooks only in Hooks, Usage & billing as Codex's page has it; the banner of a
+ *                       retiring model naming both models as Codex's composer names them; and the tab opened from the
+ *                       Settings menu of a conversation whose group is locked, in that group and as wide as it
  */
 const fs = require('fs');
 const path = require('path');
@@ -345,9 +346,47 @@ function readSignIn() {
   };
 }
 
+/* The rows the Command Palette lists for `words`, then closed again. */
+async function paletteRows(page, call, until, words) {
+  await call('await vscode.commands.executeCommand("workbench.action.showCommands"); return true;').catch(() => {});
+  const box = await page.waitForSelector('.quick-input-widget input', { state: 'visible', timeout: 15000 }).catch(() => null);
+  if (!box) return null;
+  await page.keyboard.type(words);
+  const rows = await until(async () => {
+    const r = await page.evaluate(() => [...document.querySelectorAll('.quick-input-widget .quick-input-list .monaco-list-row')].filter((x) => x.offsetParent)
+      .map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
+    return r.length ? r : null;
+  }, 10000);
+  await page.keyboard.press('Escape');
+  return rows || [];
+}
+
+/*
+ * Log Out of Codex where Codex's page offers no Log out (`label`): run anyway it says `words` with no "Log out?", asks
+ * Codex no account/logout and leaves its configuration (`file`) as it was; then the Command Palette leaves it out,
+ * Log Out of Claude Code still listed beside where it was.
+ */
+async function logOutRefused(t, { log, file, words, label }) {
+  const { page, call, check, until } = t;
+  const config = file ? fs.readFileSync(file, 'utf8') : '';
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+  void call('return vscode.commands.executeCommand("agentTower.chat.logOutOfCodex");').catch(() => {});
+  /* A notification starts with the time it was given at, in brackets. */
+  const seen = new Set();
+  const said = await until(async () => { const n = await notices(page); n.forEach((x) => seen.add(x)); return n.some((x) => x.endsWith(words)) ? true : null; }, 15000);
+  check(!!said && !(await dialogText(page)) && !asked(log).includes('account/logout') && (!file || fs.readFileSync(file, 'utf8') === config),
+    `${label}: Log Out of Codex run anyway says "${words}", asks no "Log out?" and Codex no account/logout, and Codex's configuration stays as it was`,
+    { notices: [...seen], dialog: await dialogText(page), asked: asked(log).slice(-12) });
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+  let rows = null;
+  const gone = await until(async () => { rows = await paletteRows(page, call, until, 'Log Out of'); return rows && rows.some((r) => /Log Out of Claude Code/.test(r)) && !rows.some((r) => /Log Out of Codex/.test(r)) ? true : null; }, 10000);
+  check(!!gone, `${label}: the Command Palette then has Log Out of Claude Code and no Log Out of Codex`, rows);
+}
+
 /* t: { page, call, ext, check, shot, until, sleep, root } */
 async function runSignIn(t) {
   const { page, call, ext, check, shot, until, sleep } = t;
+  const frameWith = t.frameWith || require('./window').frameWith;
   const dir = path.join(t.root, 'cx-chrome-signin');
   fs.mkdirSync(dir, { recursive: true });
   const log = path.join(dir, 'codex.jsonl');
@@ -413,6 +452,98 @@ async function runSignIn(t) {
       'a sign-in that could not start says why over the question, the three ways still under it', { failed, notices: await notices(page) });
     await shot('cxs3-codex-signin-failed', { features: ['cx-chrome-signin'], part,
       expect: 'The sign-in page\'s first step again under the "Codex" wordmark, with a line marked by a red error icon reading "Sign-in failed: ..." above the question "How do you want to sign in?", and the three cards under the question as before. No "Signing in…" and no notification for the failure.' });
+
+    /* Log Out of Codex while Codex is signed out, then on a channel whose model provider takes no OpenAI sign-in:
+       Codex's page offers no Log out for either. */
+    await logOutRefused(t, { log, words: 'Codex is not signed in.', label: 'signed out' });
+    const ownLog = path.join(dir, 'codex-own-provider.jsonl');
+    const ownFile = path.join(dir, 'own-provider-settings.json');
+    fs.writeFileSync(ownFile, JSON.stringify({ config: { model_provider: 'ollama', model_providers: { ollama: { name: 'Ollama' } } } }));
+    await call('await vscode.workspace.getConfiguration().update("agentTower.chat.codex.channels", arg, vscode.ConfigurationTarget.Global); return true;',
+      channelOf('Codex own provider', { ...withModels('account', 'settings'), FAKE_CODEX_ACCOUNT_STATE: JSON.stringify({ account: { account: null, requiresOpenaiAuth: false } }),
+        FAKE_CODEX_SETTINGS_FILE: ownFile }, ownLog));
+    await logOutRefused(t, { log: ownLog, file: ownFile, words: 'Codex uses Ollama, which takes no OpenAI sign-in, so there is nothing to log out of.', label: 'a model provider that takes no OpenAI sign-in' });
+
+    /* Signed in with an API key, the sidebar shows a new conversation's page; Log Out of Codex, said yes to, has it show
+       Codex's sign-in page, as Codex's page goes to its sign-in page after Log out. */
+    const keyLog = path.join(dir, 'codex-api-key.jsonl');
+    await call('await vscode.workspace.getConfiguration().update("agentTower.chat.codex.channels", arg, vscode.ConfigurationTarget.Global); return true;',
+      channelOf('Codex API key', { FAKE_CODEX_EXTRA: parts('authrow', 'chatgpt'), FAKE_CODEX_CHATGPT_STATE: JSON.stringify({ models: modelsOf(), account: { account: { type: 'apiKey' }, requiresOpenaiAuth: true } }) }, keyLog));
+    await call('const c = vscode.workspace.getConfiguration(); await c.update("agentTower.chat.engine", "claude", vscode.ConfigurationTarget.Global); await c.update("agentTower.chat.engine", "codex", vscode.ConfigurationTarget.Global); return vscode.commands.executeCommand(arg + ".focus");', where.viewId).catch(() => {});
+    const codexPageIn = () => until(async () => { const f = await frameWith(page, 'body[data-agent="Codex"] #input', 1000); return f || null; }, 30000);
+    const signedIn = await codexPageIn();
+    check(!!signedIn && !(await frameWith(page, '#cxSignIn:not([hidden])', 1000)), 'signed in with an API key, the sidebar shows a new Codex conversation\'s page, not the sign-in page',
+      { asked: asked(keyLog).slice(-20), sidebar: await ext('return api.test.sidebar();').catch(() => null) });
+    /* A Codex conversation in an editor tab with a message in it, before Log out. */
+    const editorArea = () => page.locator('#workbench\\.parts\\.editor').first().boundingBox().catch(() => null);
+    const tabFrame = () => until(async () => {
+      const area = await editorArea();
+      if (!area) return null;
+      for (const fr of page.frames()) {
+        try {
+          if (!(await fr.$('body[data-agent="Codex"] #input'))) continue;
+          let top = fr;
+          while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+          const fe = top.parentFrame() ? await top.frameElement() : null;
+          const b = fe && (await fe.isVisible()) ? await fe.boundingBox() : null;
+          if (b && b.x + b.width / 2 >= area.x && b.x + b.width / 2 <= area.x + area.width && b.y + b.height / 2 >= area.y && b.y + b.height / 2 <= area.y + area.height) return fr;
+        } catch (_) { /* detached */ }
+      }
+      return null;
+    }, 30000);
+    void call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
+    const trusted = await until(async () => { const d = await dialogText(page); if (d && d.includes(TRUST_ASK)) { await dialogButton(page, 'Cancel'); return null; } return tabFrame(); }, 45000);
+    let tab = trusted;
+    let tabId = '';
+    if (check(!!tab, 'signed in, a Codex conversation opens in an editor tab', { asked: asked(keyLog).slice(-20) })) {
+      tabId = await frontChat(call);
+      await tab.fill('#input', 'hello');
+      await tab.press('#input', 'Enter');
+      const said = await until(() => (asked(keyLog).filter((m) => m === 'turn/start').length >= 1 ? true : null), 15000);
+      check(!!said, 'its first message starts a turn', { asked: asked(keyLog).slice(-20) });
+      await sleep(1500);
+    }
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+    void call('return vscode.commands.executeCommand("agentTower.chat.logOutOfCodex");').catch(() => {});
+    const askedOut = await until(async () => ((await dialogText(page)).includes('Log out?') ? true : null), 15000);
+    const yes = !!askedOut && (await dialogButton(page, 'Log out'));
+    check(yes, 'Log Out of Codex asks "Log out?" for an API key sign-in, and Log out is said', { dialog: await dialogText(page), notices: await notices(page) });
+    const out = yes ? await inView() : null;
+    check(!!out && asked(keyLog).includes('account/logout'), 'once Codex logs out, the sidebar shows Codex\'s sign-in page in place of the new conversation\'s page',
+      { asked: asked(keyLog).slice(-20), sidebar: await ext('return api.test.sidebar();').catch(() => null) });
+    if (out) {
+      await shot('cxs4-codex-logged-out', { features: ['cx-chrome-signin'], part,
+        expect: 'After Log Out of Codex, the chat sidebar\'s whole view is Codex\'s sign-in page again: the "Codex" wordmark, "How do you want to sign in?" and the three ways in. No message box and no conversation.' });
+    }
+
+    /* Logged out, the next message of the conversation in the tab gets Codex's 401: its error row says Codex is not
+       signed in and offers Sign in, which opens Codex's sign-in. */
+    if (tab && tabId) {
+      await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+      tab = (await tabFrame()) || tab;
+      await tab.fill('#input', 'after log out');
+      await tab.press('#input', 'Enter');
+      const row = await until(() => tab.evaluate(() => {
+        const n = document.querySelector('.cx-auth-note:not([hidden])');
+        if (!n) return null;
+        const w = n.querySelector('.cx-auth-words');
+        const b = n.querySelector('button.cx-auth-signin');
+        const err = n.closest('.notice');
+        return { words: w ? w.textContent.trim() : '', button: b ? b.textContent.trim() : '', error: err ? err.textContent.replace(/\s+/g, ' ').trim().slice(0, 200) : '' };
+      }).catch(() => null), 20000);
+      check(!!row && row.words === 'Codex is not signed in.' && row.button === 'Sign in' && /401/.test(row.error),
+        'logged out, the next message in a Codex conversation with messages ends in an error row that says "Codex is not signed in." with Sign in under the 401', { row, asked: asked(keyLog).slice(-20) });
+      if (row) {
+        await shot('cxs5-codex-auth-row', { features: ['cx-chrome-signin'], part: '#workbench\\.parts\\.editor',
+          expect: 'A Codex conversation in an editor tab: your message "hello" and its reply, then your message "after log out" and under it a red error row with "unexpected status 401 Unauthorized ...", and under the error the line "Codex is not signed in." and a framed "Sign in" button.' });
+        const before = await call('return vscode.window.terminals.map((x) => x.name);').catch(() => []);
+        await tab.evaluate(() => { const b = document.querySelector('.cx-auth-note:not([hidden]) button.cx-auth-signin'); if (b) b.click(); });
+        const opened = await until(() => call('return vscode.window.terminals.map((x) => x.name);').then((names) => names.find((x) => /^Codex: Sign In\b/.test(x) && !(before || []).includes(x)) || null).catch(() => null), 15000);
+        check(!!opened, 'Sign in opens Codex\'s sign-in, as Codex\'s Account & usage does: a terminal "Codex: Sign In (...)"', { opened, before, now: await call('return vscode.window.terminals.map((x) => x.name);').catch(() => []) });
+        await call('for (const x of vscode.window.terminals) if (/^Codex: Sign In\\b/.test(x.name)) x.dispose(); return true;').catch(() => {});
+      }
+      await closeTabs(call, { id: tabId });
+    }
   } finally {
     await restore();
   }
@@ -575,6 +706,35 @@ async function runSettings(t) {
     await sleep(300);
     await shot('cxt4-codex-retire-banner', { features: ['cx-chrome-retire-banner'], part: '#workbench\\.parts\\.editor',
       expect: 'A new Codex conversation\'s page with, right over its message box, a banner: an icon, "GPT-5.6 Sol retires on <a month and a day>" and under it "This conversation will automatically switch to GPT-6.2 Sol", a "Switch now" button and a close button. The model names have a space before "Sol", not a hyphen.' });
+
+    /* Codex settings from the header's Settings menu of a conversation whose group is locked: the tab opens in that
+       group, as wide as the conversation's page, as Codex's own panel opens its settings in the group of the page that
+       asked; not in a new narrow group beside it. */
+    const lockOf = () => page.evaluate(() => {
+      const g = document.querySelector('#workbench\\.parts\\.editor .editor-group-container.active');
+      return g ? { locked: g.classList.contains('locked') || !!g.querySelector('[aria-label^="Unlock Group"]'), width: Math.round(g.getBoundingClientRect().width) } : null;
+    }).catch(() => null);
+    const placeOf = () => call(`const all = vscode.window.tabGroups.all;
+      const at = (pred) => { const g = all.find((x) => x.tabs.some(pred)); return g ? g.viewColumn : 0; };
+      return { groups: all.length, chat: at((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.path.split("/")[1] === arg),
+        settings: at((t) => t.label === "Codex Settings") };`, id).catch(() => null);
+    const wasLocked = await lockOf();
+    await call('await vscode.commands.executeCommand("workbench.action.lockEditorGroup"); return true;').catch(() => {});
+    const locked = await until(() => lockOf().then((l) => (l && l.locked ? l : null)), 5000);
+    const before = await placeOf();
+    const chatWidth = await chat.evaluate(() => window.innerWidth);
+    if (check(!!locked && !!before && before.chat > 0, 'the conversation\'s group is locked', { was: wasLocked, now: await lockOf(), place: before })) {
+      await chat.click('button[data-act="settings"]');
+      const rows = await until(() => chat.evaluate(readCodexMenu), 5000);
+      await chat.evaluate(() => { const b = [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((x) => (x.querySelector('.cx-pop-name') || x).textContent.trim() === 'Codex settings'); if (b) b.click(); });
+      const opened = await frameWith(page, '.nav-fold', 30000);
+      const after = await until(() => placeOf().then((p) => (p && p.settings ? p : null)), 10000);
+      check(!!opened && !!after && after.settings === before.chat && after.groups === before.groups,
+        'Codex settings from the Settings menu opens its tab in the conversation\'s locked group, with no new group beside it', { menu: rows, before, after });
+      const width = opened ? await opened.evaluate(() => window.innerWidth).catch(() => 0) : 0;
+      check(Math.abs(width - chatWidth) <= 2, 'and the tab is as wide as the conversation\'s page in that group', { chat: chatWidth, settings: width, group: await lockOf() });
+    }
+    if (wasLocked && !wasLocked.locked && locked) await call('await vscode.commands.executeCommand("workbench.action.unlockEditorGroup"); return true;').catch(() => {});
   } finally {
     if (id) await closeTabs(call, { id });
     await closeTabs(call, { label: 'Codex Settings' });

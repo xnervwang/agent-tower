@@ -71,8 +71,13 @@ test('through extension.js: the session list\'s rows and actions for a conversat
   assert.strictEqual(empty.kind, 'empty', 'no message yet');
   assert.strictEqual((await source.listSessions({ folders: [path.join(folder, 'elsewhere-not-here')] })).sessions.length, 0, 'not for another folder');
 
-  await api.test.send(id, 'Reply with only the word alpha.');
-  await until(() => { const s = api.test.snapshot(id); return s && s.activity === 'stopped' && s.lastReplyAt; });
+  /* The reply lands while the window does not have the focus, where nobody sees it, so that only noteSeen below marks
+     it seen. */
+  vscode.window.state.focused = false;
+  try {
+    await api.test.send(id, 'Reply with only the word alpha.');
+    await until(() => { const s = api.test.snapshot(id); return s && s.activity === 'stopped' && s.lastReplyAt; });
+  } finally { vscode.window.state.focused = true; }
   const row = (await source.listSessions({ folders: [folder] })).sessions.find((s) => s.sessionId === id);
   assert.strictEqual(row.kind, 'user');
   assert.strictEqual(row.activity, 'stopped');
@@ -87,6 +92,9 @@ test('through extension.js: the session list\'s rows and actions for a conversat
   const tabUri = vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}/Named by the list` });
   assert.strictEqual(await control.state.handlers['agentTower.chat.renameConversation'](tabUri), true);
   assert.strictEqual(control.state.inputs.length, 1);
+  assert.strictEqual(control.state.inputs[0].prompt, 'Rename session tab', 'the box asks as Claude Code\'s Rename Session Tab does');
+  assert.strictEqual(control.state.inputs[0].validateInput('   '), 'Enter a session name');
+  assert.strictEqual(control.state.inputs[0].validateInput('A name'), null);
   assert.strictEqual(api.test.snapshot(id).title, 'From the tab menu');
   assert.strictEqual((await source.listSessions({ folders: [folder] })).sessions.find((s) => s.sessionId === id).title, 'From the tab menu');
   control.state.inputAnswer = () => undefined;

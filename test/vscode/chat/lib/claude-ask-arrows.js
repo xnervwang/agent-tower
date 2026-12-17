@@ -20,6 +20,8 @@
 const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-count');
+const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const CARD = '.question.cc-ask.docked:not(.settled)';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
@@ -58,10 +60,13 @@ function readArrows() {
 }
 
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
@@ -98,7 +103,7 @@ async function run(t) {
 
       /* From the Drink header Down goes to the first answer: ringed, nothing picked. */
       await c.f.locator(`${CARD} .q-tab`, { hasText: ASK.questions[0].header }).first().click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       await press('ArrowDown');
       const down = await card((r) => r.question === Q0 && r.focused === 0);
       check(!!down && down.focusOn === 'INPUT:radio' && none(down), `${name}: Down from the Drink header puts the focus on Tea, the first answer, and picks nothing`, down || await c.f.evaluate(readArrows));

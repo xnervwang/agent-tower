@@ -11,6 +11,18 @@
  * box is clicked, the rest of the message typed and sent with Enter, and forty more keys typed. The message reaches the
  * conversation, and every row of the view ends up in the log.
  *
+ * Codex's conversation opens as Codex's engine replays a long one, read from its end as Codex's own page reads it: its
+ * newest PAGE turns after an earlierHistory event, the conversation's history({ before }) giving PAGE turns more each
+ * time. Its log shows nothing at its top; each time it is scrolled to the top the next turns come in above the rows, the
+ * row read staying where it was on the screen, OLDER_LOADS times, and the log is pictured at its top after the last.
+ *
+ * Claude Code's and OpenCode's conversations are replayed whole, and the panel draws them as Claude Code's panel draws a
+ * long one: about SHOWN_ROWS of its latest rows (src/host/turn-pages.js), under Show older messages at the log's top.
+ * Scrolled to the top, nothing more comes by itself; each press, OLDER_LOADS times, brings about OLDER_ROWS rows in
+ * above, with the button's words Loading older messages… meanwhile and its height the same, and the row that was read
+ * then half the log's height below the button's bottom, as Claude Code's panel puts it. The log is pictured at its top
+ * after the last.
+ *
  * What it measures is written to <out>/big-history-<agent>.json and printed as notes: how long the panel took to
  * replay the events, when the view reached the page and when the page's handling of that message was over, from then
  * until the first rows and all rows were in the log, the longest frame and the longest task while they were drawn and
@@ -31,6 +43,27 @@ const ROWS = 4000;
 const FIRST = 'Long history ';
 const REST = 'message sent while it is drawn';
 const MORE = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmn';
+/* Turns a page of Codex's conversation holds (src/engines/codex/history-read.js LATEST_TURNS), and the pages read
+   before the picture. */
+const PAGE = 5;
+const OLDER_LOADS = 3;
+/* Rows Claude Code's and OpenCode's pages draw of a long conversation at first, and about how many each Show older
+   messages adds (chat/src/host/turn-pages.js), with the room a turn that does not fit whole may take; and how soon
+   the first ones are all in the log. */
+const SHOWN_ROWS = 600;
+const OLDER_ROWS = 200;
+const TURN_ROOM = 20;
+const SHOWN_MS = 6000;
+
+/* `events` as turns: each from its turnStart to the next one's. */
+function turnsOf(events) {
+  const out = [];
+  for (const ev of events) {
+    if (ev.type === 'turnStart' || !out.length) out.push([]);
+    out[out.length - 1].push(ev);
+  }
+  return out;
+}
 
 /* In the extension host: a chat page of a conversation of `engine` in a tab, its view the replay of `events`. What the
    panel posts from its first reset on is held until go(). */
@@ -42,10 +75,19 @@ const OPEN = `
   const vm = require(path.join(chatDir, 'src', 'ui', 'view-model.js'));
   const listeners = new Set();
   const sent = [];
+  /* With arg.turns, history({ before }) gives the arg.page turns before each place an earlierHistory event names. */
+  const asked = [];
+  const pages = Array.isArray(arg.turns) ? arg.turns : null;
+  const older = async (o) => {
+    asked.push(o && o.before);
+    const end = o && Number.isInteger(o.before) ? o.before : pages.length;
+    const from = Math.max(0, end - arg.page);
+    return [...(from > 0 ? [{ type: 'earlierHistory', before: from }] : []), ...pages.slice(from, end).flat()];
+  };
   const conversation = { id: arg.id, engine: arg.engine, cwd: arg.cwd, title: 'Long history',
     on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     send: async (text) => { sent.push({ text, at: Date.now() }); return { type: 'turnEnd', reason: 'endTurn' }; },
-    abort: async () => {}, setModel: async () => {}, dispose: () => {} };
+    abort: async () => {}, setModel: async () => {}, dispose: () => {}, ...(pages ? { history: older } : {}) };
   const panel = vscode.window.createWebviewPanel('agentTowerTestLongHistory', 'Long history ' + arg.engine, vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true });
   const real = panel.webview;
   const held = [];
@@ -67,7 +109,8 @@ const OPEN = `
   chat.replay(arg.events);
   const replayMs = Date.now() - t0;
   const view = vm.toView(chat.state);
-  globalThis.__agentTowerLongHistory = { chat, panel, sent,
+  globalThis.__agentTowerLongHistory = { chat, panel, sent, asked,
+    items: () => ({ all: chat.state.items.length, rows: vm.toView(chat.state).items.filter((i) => i.kind !== 'figures').length }),
     go: () => { holding = false; const at = Date.now(); for (const m of held.splice(0)) real.postMessage(m); return at; } };
   return { replayMs, items: view.items.length, rows: view.items.filter((i) => i.kind !== 'figures').length, bytes: JSON.stringify(view).length };
 `;
@@ -157,8 +200,11 @@ async function run(t) {
   try {
     for (const engine of AGENTS) {
       const id = `long-history-${engine}`;
-      const events = history(engine, { rows: ROWS });
-      const opened = await call(OPEN, { id, engine, cwd: folder, events }, 120000);
+      const whole = history(engine, { rows: ROWS });
+      /* Codex's conversation is replayed from its end, its newest turns first. */
+      const turns = engine === 'codex' ? turnsOf(whole) : null;
+      const events = turns ? [{ type: 'earlierHistory', before: turns.length - PAGE }, ...turns.slice(-PAGE).flat()] : whole;
+      const opened = await call(OPEN, { id, engine, cwd: folder, events, turns, page: PAGE }, 120000);
       const chat = await frameWith(page, '#input', 60000, id);
       if (!check(!!chat, `the chat page of a long ${engine} conversation opens`)) continue;
       await chat.waitForFunction(() => document.readyState === 'complete', null, { timeout: 60000 });
@@ -212,12 +258,21 @@ async function run(t) {
       };
       fs.writeFileSync(path.join(out, `big-history-${engine}.json`), JSON.stringify({ ...metrics, rowHashes: hashes }, null, 1));
       console.log(`  note  big-history ${engine}: ${JSON.stringify(metrics)}`);
-      check(drawn === opened.rows, `every row of a long ${engine} conversation is drawn in its log`, { drawn: drawn || last, rows: opened.rows });
+      if (turns) check(drawn === opened.rows, `every row of a long ${engine} conversation is drawn in its log`, { drawn: drawn || last, rows: opened.rows });
+      else {
+        check(drawn === opened.rows && opened.items <= SHOWN_ROWS + TURN_ROOM && opened.items >= SHOWN_ROWS - TURN_ROOM,
+          `a long ${engine} conversation opens with about its latest ${SHOWN_ROWS} rows, all of them drawn in its log`, { drawn: drawn || last, rows: opened.rows, items: opened.items });
+        check(metrics.allRowsMs !== null && metrics.allRowsMs < SHOWN_MS, `and they are in within ${SHOWN_MS / 1000} s`, { allRowsMs: metrics.allRowsMs });
+      }
       check(clicked && sent.length === 1 && sent[0].text === FIRST + REST, `a message typed and sent while a long ${engine} conversation is drawn reaches the conversation`, { clicked, sent });
-      await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
-      const picture = (o) => (engine === 'claude' ? shot('long-history-claude', o) : engine === 'codex' ? shot('long-history-codex', o) : shot('long-history-opencode', o));
-      await picture({ features: ['long replay'], part: '#workbench\\.parts\\.editor',
-        expect: `A chat page of a long made-up ${engine === 'claude' ? 'Claude Code' : engine === 'codex' ? 'Codex' : 'OpenCode'} conversation, at the end of its log: a reply with a heading, a list of files, a code block, a small table and a picture's reference, its figures under it; above it the turn's calls of the agent's tools, each a row with its dot on the line down the left; the message box below holds the letters typed after the message was sent.` });
+      if (turns) await olderTurns({ chat, call, check, until, sleep, shot, turns });
+      else {
+        await olderPages({ chat, call, check, until, sleep, shot, engine });
+        await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
+        const picture = (o) => (engine === 'claude' ? shot('long-history-claude', o) : shot('long-history-opencode', o));
+        await picture({ features: ['long replay'], part: '#workbench\\.parts\\.editor',
+          expect: `A chat page of a long made-up ${engine === 'claude' ? 'Claude Code' : 'OpenCode'} conversation, at the end of its log: a reply with a heading, a list of files, a code block, a small table and a picture's reference, its figures under it; above it the turn's calls of the agent's tools, each a row with its dot on the line down the left; the message box below holds the letters typed after the message was sent.` });
+      }
       await call('globalThis.__agentTowerLongHistory.panel.dispose(); return true;');
       await sleep(500);
     }
@@ -226,4 +281,135 @@ async function run(t) {
   }
 }
 
-module.exports = { run, AGENTS, ROWS };
+/* In the page: how far below the log's top the row `id` starts, or null when it is not drawn. */
+function offsetOf(id) {
+  const log = document.getElementById('log');
+  const n = log.querySelector(`:scope > [data-id="${id}"]`);
+  return n && n.getClientRects().length ? Math.round(n.getBoundingClientRect().top - log.getBoundingClientRect().top) : null;
+}
+
+/* In the page: what the top of the log shows for the older turns, and the row at the log's top with how far below it
+   that row starts. With `toTop` the log is first scrolled to its top in the same task, so that the row is read before
+   the scroll event can ask for the older turns: in a second call it can already be the row of the turns come in. */
+function topOfLog(toTop) {
+  const log = document.getElementById('log');
+  if (toTop) log.scrollTop = 0;
+  const e = log.querySelector('.earlier');
+  const top = log.getBoundingClientRect().top;
+  let row = null;
+  for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
+    if (!/^i\d+$/.test((n.dataset && n.dataset.id) || '') || !n.getClientRects().length) continue;
+    const r = n.getBoundingClientRect();
+    if (r.bottom > top) { row = { id: n.dataset.id, offset: Math.round(r.top - top) }; break; }
+  }
+  const b = e && e.querySelector('button');
+  const box = b && !b.hidden && b.getClientRects().length ? b.getBoundingClientRect() : null;
+  return { earlier: !!e, shown: !!e && !e.hidden && e.getClientRects().length > 0, words: e ? e.textContent.trim() : '', row, scrollTop: log.scrollTop,
+    button: box ? { bottom: Math.round(e.getBoundingClientRect().bottom - top), height: Math.round(box.height) } : null, view: log.clientHeight };
+}
+
+/* Claude Code's and OpenCode's older rows: at the top nothing comes by itself; each press of Show older messages
+   brings rows in above, OLDER_LOADS times, as described at the top of this file. */
+async function olderPages({ chat, call, check, until, sleep, shot, engine }) {
+  const L = 'globalThis.__agentTowerLongHistory';
+  const name = engine === 'claude' ? 'Claude Code' : 'OpenCode';
+  const idle = await call(`return ${L}.items();`);
+  await chat.evaluate(() => { document.getElementById('log').scrollTop = 0; });
+  await sleep(1500);
+  const first = await chat.evaluate(topOfLog);
+  const still = await call(`return ${L}.items();`);
+  check(first.shown && first.words === 'Show older messages' && !!first.button, `a long ${name} conversation's log starts with Show older messages, as Claude Code's panel`, first);
+  check(still.all === idle.all, 'scrolled to its top, no older rows come by themselves', { idle, still });
+  for (let k = 1; k <= OLDER_LOADS; k++) {
+    const had = await call(`return ${L}.items();`);
+    const at = await chat.evaluate(() => { document.getElementById('log').scrollTop = 0; return true; }).then(() => chat.evaluate(topOfLog));
+    const from = Date.now();
+    await chat.click('#log > .earlier > button', { timeout: 10000 });
+    /* What the button said and how tall it was while they were read. */
+    const seen = [];
+    const got = await until(async () => {
+      const top = await chat.evaluate(topOfLog);
+      if (top.button) seen.push({ words: top.words, height: top.button.height });
+      const n = await call(`return ${L}.items();`);
+      return n.all > had.all ? n : null;
+    }, 60000, 50);
+    const loadMs = Date.now() - from;
+    let steady = 0;
+    let last = -1;
+    const end = Date.now() + 60000;
+    while (got && Date.now() < end) {
+      const n = await chat.evaluate(() => document.querySelectorAll('#log > [data-id]').length);
+      if (n === last) { if (Date.now() - steady >= 1500) break; } else { last = n; steady = Date.now(); }
+      await sleep(150);
+    }
+    const shift = got ? got.all - had.all : 0;
+    const now = at.row ? `i${Number(at.row.id.slice(1)) + shift}` : '';
+    const offset = now ? await chat.evaluate(offsetOf, now) : null;
+    /* chat.js olderReveal: half the log's height below the button's bottom, when the button was on the screen. */
+    const want = at.row && at.button ? at.row.offset + Math.max(0, at.view / 2 - at.button.bottom) : null;
+    const placed = want !== null && offset !== null && Math.abs(offset - want) <= 4;
+    const loading = seen.filter((x) => x.words !== 'Show older messages');
+    const steadyButton = seen.every((x) => x.height === at.button.height) && loading.every((x) => x.words === 'Loading older messages\u2026');
+    console.log(`  note  big-history ${engine} older rows ${k}: ${JSON.stringify({ k, loadMs, shift, at: at.row, button: at.button, now, offset, want, seen: seen.length, loading: loading.length })}`);
+    check(!!got && shift > 0 && shift <= OLDER_ROWS + TURN_ROOM, `Show older messages brings about ${OLDER_ROWS} older rows in above the ones shown (press ${k})`, { had, got, shift, loadMs });
+    check(placed, `the row that was read is then half the log's height below the button, as Claude Code's panel puts it (press ${k})`, { at: at.row, button: at.button, view: at.view, now, offset, want });
+    check(steadyButton, `the button says Loading older messages… while they are read, its height the same (press ${k})`, { before: at.button, seen });
+  }
+  await chat.evaluate(() => { document.getElementById('log').scrollTop = 0; });
+  await sleep(500);
+  const picture = (o) => (engine === 'claude' ? shot('long-history-claude-older', o) : shot('long-history-opencode-older', o));
+  await picture({ features: ['long replay', 'older turns'], part: '#workbench\\.parts\\.editor',
+    expect: `A chat page of a long made-up ${name} conversation scrolled to the top of its log after three presses of Show older messages: the button Show older messages centred at the top, a plain button with the input's background and a faint edge, and under it the older turns read so far, a user's message, a thought, the turn's calls with their dots on the line down the left and a reply.` });
+}
+
+/* Codex's older turns: the log scrolled to its top OLDER_LOADS times, each bringing the PAGE turns before in above the
+   rows, with nothing shown at the top meanwhile and the row read staying where it was. */
+async function olderTurns({ chat, call, check, until, sleep, shot, turns }) {
+  const L = 'globalThis.__agentTowerLongHistory';
+  const first = await chat.evaluate(topOfLog);
+  check(first.earlier && !first.shown && !first.words, 'a long Codex conversation\'s log shows nothing at its top while it has older turns, as Codex\'s own page', first);
+  const tops = [];
+  for (let k = 1; k <= OLDER_LOADS; k++) {
+    const had = await call(`return ${L}.items();`);
+    const at = await chat.evaluate(topOfLog, true);
+    const from = Date.now();
+    /* Whether the top of the log said anything while they were read, looked at as they are waited for. */
+    let said = at.shown && at.words ? at.words : '';
+    const got = await until(async () => {
+      const top = await chat.evaluate(topOfLog);
+      if (top.shown && top.words && !said) said = top.words;
+      const n = await call(`return ${L}.items();`);
+      return n.all > had.all ? n : null;
+    }, 60000, 100);
+    const loadMs = Date.now() - from;
+    /* Drawn once every row the panel has is in the log and stays so. */
+    let steady = 0;
+    let last = -1;
+    const end = Date.now() + 60000;
+    while (got && Date.now() < end) {
+      const n = await chat.evaluate(() => document.querySelectorAll('#log > [data-id]').length);
+      if (n === last) { if (Date.now() - steady >= 1500) break; } else { last = n; steady = Date.now(); }
+      await sleep(150);
+    }
+    const after = await chat.evaluate(topOfLog);
+    const shift = got ? got.all - had.all : 0;
+    /* The row that was read, its id now `shift` on, as the page holds it (chat.js holdRow). */
+    const now = at.row ? `i${Number(at.row.id.slice(1)) + shift}` : '';
+    const offset = now ? await chat.evaluate(offsetOf, now) : null;
+    const moved = !!at.row && offset !== null && Math.abs(offset - at.row.offset) <= 4;
+    tops.push({ k, loadMs, shift, rows: got && got.rows, at: at.row, now, offset, top: after.row, shown: after.shown });
+    console.log(`  note  big-history codex older turns ${k}: ${JSON.stringify(tops[tops.length - 1])}`);
+    check(!!got && got.rows > had.rows, `scrolled to its top, a long Codex conversation gets the turns before the ones it shows (page ${k})`, { had, got, loadMs });
+    check(moved, `the row read stays where it was on the screen as they come in above it (page ${k})`, { at: at.row, now, offset, shift });
+    check(!said && !after.shown && !after.words, `and the top of the log shows nothing while they are read or after (page ${k})`, { said, after });
+  }
+  const asked = await call(`return ${L}.asked;`);
+  const want = Array.from({ length: OLDER_LOADS }, (_, i) => turns.length - PAGE * (i + 1));
+  check(JSON.stringify(asked) === JSON.stringify(want), 'each page is asked for from the place of the earliest turn shown', { asked, want });
+  /* Just past the distance that would ask for more, so that the picture is of the turns read. */
+  await chat.evaluate(() => { document.getElementById('log').scrollTop = 80; });
+  await shot('long-history-codex', { features: ['long replay', 'older turns'], part: '#workbench\\.parts\\.editor',
+    expect: 'A chat page of a long made-up Codex conversation scrolled up to near the oldest turn it has read so far, after three pages of older turns came in above the newest: the end of a user\'s message, a thought and the turn\'s calls with their dots on the line down the left, then the reply with a heading, a list of files and a code block; nothing at the top of the log says older messages are loading or can be shown, as on Codex\'s own page.' });
+}
+
+module.exports = { run, AGENTS, ROWS, PAGE, turnsOf };

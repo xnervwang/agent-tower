@@ -24,6 +24,8 @@ const path = require('path');
 const { kit } = require('./t1-menu');
 const { inks } = require('./claude-styleset');
 const { readSlider, FORMULAS } = require('./claude-effort-slider');
+const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
@@ -31,7 +33,9 @@ const DEFAULT = 'claude/default';
 const QUICK = 'claude/stand-in-quick';
 
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* In the page: the model button's name and level, the model it is on, and whether the popup is open with its Effort row. */
 function readPill() {
@@ -45,6 +49,7 @@ function readPill() {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -105,13 +110,13 @@ async function run(t) {
     await when((r) => !r.open, 5000);
 
     // EA3. The model whose entry leaves supportsEffort out: no level on its button, no Effort row in the popup.
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await f.click('#model');
     await when((r) => r.open, 10000);
     await f.click(`#modelMenu .model-row[data-model-id="${QUICK}"]`);
     const quick = await when((r) => r.current === QUICK && /^Quick\b/.test(r.name || '') && r.effort === null);
     check(!!quick, 'picked, the model whose entry leaves supportsEffort out is named on the button alone, "Quick", with no level after it', quick || await pill());
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await f.click('#model');
     /* The options that took the level off the button are the page's already, and the popup draws its rows from them as
        it opens. */

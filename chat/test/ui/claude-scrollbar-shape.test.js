@@ -5,7 +5,8 @@
 'use strict';
 /*
  * The shape of a Claude Code or OpenCode page's log bar and of its model popup's list's bar, as the Claude Code panel's
- * new look shapes the bar beside its conversation and the one of its list of models (media/claude-scrollbar-colors.css):
+ * new look shapes the bar beside its conversation and the one of its list of models (media/claude-scrollbar-colors.css,
+ * the model list's in media/claude-look.css):
  * the log's 10px lane (chat.css), its track 4px short of the log's top and bottom, its thumb drawn 6px wide against the
  * lane's left side, 2px clear of the track's ends and 4px of the lane's right, its corners 3px round, never shorter than
  * 32px, in forced colours the text colour on the page's; the model list's thumb drawn 4px wide, 2px from its 9px
@@ -130,13 +131,14 @@ test('no rule of the page\'s sheets that wins over the log\'s thumb draws its ba
 });
 
 test('the model popup\'s list\'s thumb is drawn 4px wide, 2px from its 9px lane\'s right, as the panel\'s list of models', () => {
-  assert.ok(at('claude-scrollbar-colors.css') > at('claude-look.css'), 'the sheet after claude-look.css');
   const look = rulesOf(LOOK);
   const lane = px(of(look, `${MODELS}::-webkit-scrollbar`).width);
-  const theirs = of(look, `${MODELS}::-webkit-scrollbar-thumb`);
-  const mine = of(TOP, `${MODELS}::-webkit-scrollbar-thumb`);
-  assert.equal(theirs.border, '2px solid transparent');
-  assert.equal(theirs['background-clip'], 'padding-box');
+  const mine = of(look, `${MODELS}::-webkit-scrollbar-thumb`);
+  assert.equal(mine.border, '2px solid transparent');
+  assert.equal(mine['background-clip'], 'padding-box');
+  /* One rule: the border shorthand first, its left side after it. */
+  const keys = Object.keys(mine);
+  assert.ok(keys.indexOf('border') < keys.indexOf('border-left-width'), keys.join(', '));
   const left = px(mine['border-left-width']), right = 2;
   assert.equal(lane, PANEL.models.lane);
   assert.equal(lane - left - right, PANEL.models.width);
@@ -148,6 +150,17 @@ test('the model popup\'s list\'s thumb is drawn 4px wide, 2px from its 9px lane\
 
 test('the shapes are for a Claude Code or OpenCode page only', () => {
   const text = SHEET.replace(/\/\*[\s\S]*?\*\//g, '');
-  for (const sel of [TRACK, THUMB, `${MODELS}::-webkit-scrollbar-thumb`]) assert.ok(text.includes(`${sel} {`), sel);
+  for (const sel of [TRACK, THUMB]) assert.ok(text.includes(`${sel} {`), sel);
   for (const r of [...TOP, ...rulesIn(SHEET, FORCED)]) assert.ok(r.selector.startsWith(PAGE) || /^body[.:]/.test(r.selector), r.selector);
+  assert.ok(LOOK.replace(/\/\*[\s\S]*?\*\//g, '').includes(`${MODELS}::-webkit-scrollbar-thumb {`), 'claude-look.css shapes the model list\'s thumb');
+});
+
+test('the model list\'s thumb is shaped in one rule of claude-look.css, which no later sheet changes', () => {
+  const sel = `${MODELS}::-webkit-scrollbar-thumb`;
+  assert.equal(rulesOf(LOOK).filter((r) => r.selector === sel).length, 1);
+  for (const [folder, file] of STYLES.filter(([f]) => f === 'media' || f === 'rows')) {
+    if (file === 'claude-look.css') continue;
+    const set = rulesOf(read(folder, file)).filter((r) => r.selector === sel);
+    assert.deepEqual(set.map((r) => Object.keys(r.decl).join(', ')), [], `${file} changes the model list's thumb`);
+  }
 });

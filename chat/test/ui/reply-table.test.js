@@ -16,8 +16,8 @@ const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 
-test('on Codex\'s page each table of a reply goes in a scrolling box named Table, as the Claude Code panel\'s, with no Copy table', () => {
-  assert.match(PAGE, /if \(AGENT === 'Codex' \|\| AGENT === 'Claude Code'\) wrapTables\(target\);/, 'Codex\'s page, and Claude Code\'s (claude-panel-cc4.test.js)');
+test('on every agent\'s page each table of a reply goes in a scrolling box named Table, as the Claude Code panel\'s, with no Copy table', () => {
+  assert.match(PAGE, /\n    wrapTables\(target\);\n/, 'Codex\'s page, Claude Code\'s and OpenCode\'s (claude-panel-cc4.test.js)');
   const fn = PAGE.slice(PAGE.indexOf('  function wrapTables(target) {'), PAGE.indexOf('  const TABLE_STEP = 40;'));
   assert.ok(fn.length > 0);
   assert.match(fn, /scroll\.tabIndex = 0;\n\s+scroll\.setAttribute\('role', 'group'\);\n\s+scroll\.setAttribute\('aria-label', 'Table'\);/);

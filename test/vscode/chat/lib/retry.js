@@ -9,8 +9,9 @@
  * an error, clears it when the attempt starts, then replies. Then the turns that fail, as the Claude Code panel's new
  * look tells of them: one the provider fails is a row with a red dot, its time, its first words in red, Copy and
  * Switch model, and no figures; one whose program quits is a red box over the log with Details, Show logs and ×, gone
- * with the next message. Last, a click on the log's empty room puts the focus in the message box, and one on a reply's
- * words does not.
+ * with the next message. Last, a click on the log's empty room gives the log the focus, as the Claude Code panel's list
+ * of messages takes it, a letter typed then going to the message box; one on a reply's words does not put the focus in
+ * the box.
  */
 
 /* t: { page, call, check, shot, until, sleep, frameWith, real } */
@@ -135,19 +136,25 @@ async function run(t) {
     check(!!(await until(async () => ((await box()) ? null : true), 3000, 100)), '× closes it');
   }
 
-  /* A click on the log's empty room puts the focus back in the message box; one on a reply's words leaves it. */
+  /* A click on the log's empty room gives the log the focus, and a letter typed then goes to the message box; one on a
+     reply's words does not put the focus in the box. */
   const focused = () => chat.evaluate(() => (document.activeElement && document.activeElement.id) || document.activeElement.tagName);
   await chat.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
   const log = await chat.$('#log');
   await log.click({ position: { x: 6, y: 120 } });
-  const inBox = await until(async () => ((await focused()) === 'input' ? true : null), 3000, 100);
-  check(!!inBox, "a click on the log's empty room puts the focus in the message box", await focused());
+  const onLog = await until(async () => ((await focused()) === 'log' ? true : null), 3000, 100);
+  check(!!onLog, "a click on the log's empty room gives the log the focus", await focused());
+  await page.keyboard.press('q');
+  const typedIn = () => chat.evaluate(() => ({ at: (document.activeElement && document.activeElement.id) || '', value: document.getElementById('input').value }));
+  const inBox = await until(async () => { const x = await typedIn(); return x.at === 'input' && x.value === 'q' ? x : null; }, 3000, 100);
+  check(!!inBox, 'a letter typed then goes to the message box', inBox || await typedIn());
   if (inBox) {
     await page.mouse.move(2, 450);
     await shot('r4-log-click', { features: ['log click focus'],
-      expect: 'After a click on the empty strip at the left of the log, the message box has the focus: its border is lit in the focus colour and the caret is in it. The log is as before.',
+      expect: 'After a click on the empty strip at the left of the log and the letter q typed, the message box has the focus and holds "q": its border is lit in the focus colour and the caret is after the q. No ring round the log, which is as before.',
       part: '#workbench\\.parts\\.editor', settle: 0 });
   }
+  await chat.evaluate(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
   await chat.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
   const words = await chat.evaluate(() => {
     const md = [...document.querySelectorAll('#log .msg.reply .md')].find((m) => /Lighthouses/.test(m.textContent));

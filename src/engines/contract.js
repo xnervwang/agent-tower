@@ -478,7 +478,11 @@
  *
  * Each Conversation has an `engine` field with its engine's id. A read-only `takenSignal` true (Claude Code's and
  * OpenCode's) says that a message that begins a turn has a userMessageTaken once its program takes it, and none when no
- * program takes it (AgentEvents); the conversation host's view of one in a window says the same. Among its options() are { id:
+ * program takes it (AgentEvents); the conversation host's view of one in a window says the same. A read-only
+ * `steerSignal` true (Codex's) says that a message steered into the turn that runs has a userMessageTaken of the
+ * message's `clientId` once the program took it into that turn (Codex answered its turn/steer), and none while it has
+ * not or when it did not: one Codex will not take into the turn waits in its queue or starts a turn of its own. The
+ * conversation host's view of one in a window says the same. Among its options() are { id:
  * 'channel', name: 'Channel', value, values } when the engine has more than one channel, and { id: 'effort', ... } when
  * the model has levels. Before the first message, setOption('channel', name) only changes where the program will run; after it, the
  * conversation goes on in the new channel's program, and setOption rejects when it cannot, for example while a turn
@@ -647,6 +651,7 @@
  *   blockedDomains?: string[],
  *   host?: string,
  *   outsideSandbox?: true,
+ *   input?: object,
  *   files?: Array<{ path: string, movePath?: string, kind: 'add' | 'delete' | 'update', added: number, removed: number, tooLarge?: true, patch?: string }>
  * }} PermissionRequest
  * Codex's approval to edit files lists each file in `files`: its lines added and removed, and its git-style diff in `patch`
@@ -691,7 +696,9 @@
  * fields of its own, which `detail` then carries in place of the call's whole input: `url` the address WebFetch fetches,
  * which a page shows and does not open; `query` what WebSearch searches for, with `allowedDomains` the only sites it
  * searches and `blockedDomains` those it leaves out; `host` the host SandboxNetworkAccess connects to. `outsideSandbox`
- * marks a command the model asks to run outside the sandbox.
+ * marks a command the model asks to run outside the sandbox. `input`, from Claude Code, is the call's input as the
+ * program gave it, on an `other` request whose `detail` is that input's JSON: its panel's new look shows it as a box of
+ * the input's fields. A Read's `other` request names the file it reads in `path`.
  * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
  * in the browser before it answers with the choice that opens it. Such a request names no tool (`tool` ''), and the
  * conversation waits for it with waitingKind 'choice'.
@@ -757,7 +764,15 @@
  *                    that is not an error or a stop), so that whoever handed the message on can tell it reached the program
  *                    (src/delivery-receipt.js): once, after its userMessage, from the process that takes it; none when
  *                    every process the engine wrote it to exited before taking it. A held message has its userMessage
- *                    without `held` instead. The page draws nothing for it. Live only.
+ *                    without `held` instead. Codex's (with the conversation's `steerSignal`) carries `clientId` in
+ *                    place of `messageId`: Codex took the message it was sent under `clientId` (its userMessage's) into
+ *                    the turn that runs, as it answered the message's turn/steer; once, and none for a message Codex
+ *                    did not take into the turn or for one that begins a turn. The page draws nothing for it. Live only.
+ *   userMessageTime  (Claude Code) { messageId, at }: the program recorded the message `messageId`, given already
+ *                    without `held`, at `at`, as its replay of the message says, which differs from the `at` it was
+ *                    given; the time its transcript keeps, so a replay of the transcript gives the message that time.
+ *                    The page gives the message's row that time, and measures the delays of its turn's rows from it,
+ *                    as the Claude Code panel takes the time of the message's replay.
  *   userMessageRecorded   (Codex) { clientId, messageId }: Codex recorded the message sent under `clientId` as
  *                    `messageId`, once for each. The page gives that id to the message's row (bookmarks and rewinding
  *                    go by it) and adds no row. Live only.
@@ -818,7 +833,8 @@
  *                    beyond the usage events before it, as the program counts it when a request of the turn was
  *                    answered; the usage of the turn's result then has the rest.
  *                    Claude Code's `fast` is true when the reply was made in fast mode, and absent otherwise or when it
- *                    is not known.
+ *                    is not known. Claude Code's replay of a turn gives its usage `replayed: true`: the figures are the
+ *                    turn's reply's, not its rows'.
  *   toolCall         Codex's file change (apply_patch) gives `input.offset`, the line its first file opens at: the first
  *                    line it added, else the first it removed, else 1, as Codex's page opens it from the row.
  *                    Codex's call of a dynamic tool (a tool a client gives Codex in thread/start) is named by the tool
@@ -865,6 +881,15 @@
  *                    process saw end: Codex keeps no reviews in the history, so one from before has none.
  *                    A turn that ran names itself (`turnId`); the turnEnd a refused send resolves with has '', and only
  *                    the first is a turn's end to the conversation host's supervisor notices (src/supervisors/turn-ends.js).
+ *                    The turnEnd a Codex send() resolves with for a message whose turn/start or turn/steer its
+ *                    app-server exited without answering, and which the engine does not send again (reason 'error',
+ *                    turnId ''), says what is known of the message: `kept: true` when Codex has it all the same (it
+ *                    reported the message's user message item, or the record the app-server started after it reads
+ *                    holds the message), `unsure: true` when that is not known (the record cannot be read, or the
+ *                    conversation could not be resumed on that app-server or was let go of meanwhile). Whoever handed
+ *                    the message on (src/delivery-receipt.js) takes one with `kept` as the program having the message
+ *                    and one with `unsure` as not knowing whether it does, where such an error alone says the program
+ *                    did not get it. No other turnEnd carries them.
  *                    Claude Code's turnEnd carries `effort`, the effort its reply ran at, when the program says it.
  *   retry            the agent will call the model again in `waitMs`; `attempt` 0 says that call has started. Codex's
  *                    says which reconnect of how many as its page reads them from the message (`attempt`,
@@ -992,6 +1017,8 @@
  *     origin?: 'task-notification' | 'subagent-report' | 'subagent-message' | 'peer' | 'scheduled' | 'event', from?: string, fromSession?: string, agentId?: string,
  *     fromTool?: string, questionReply?: Array<Record<'question' | 'answer', string>>, held?: true, goal?: true } |
  *   { type: 'userMessageTaken', messageId: string } |
+ *   { type: 'userMessageTaken', clientId: string } |
+ *   { type: 'userMessageTime', messageId: string, at: number } |
  *   { type: 'userMessageWithdrawn', messageId: string, reason: 'takenBack' | 'discarded' | 'unsent' } |
  *   { type: 'goal', goal: Goal | null, achieved?: Achievement } |
  *   { type: 'text', delta: string, at?: number, phase?: string, replyId?: string } |
@@ -1015,7 +1042,7 @@
  *     compactAt?: number, compactSource?: 'limit' | 'window',
  *     contextWindowFrom?: { kind: 'setting' | 'config' | 'default', value: number, asked?: number, most?: true, file?: string }, model?: string, fast?: true } |
  *   { type: 'turnEnd', turnId: string, reason: StopReason | 'aborted' | 'error', at: number, error?: ProviderError, waitingFor?: 'question', hookRuns?: object[], durationMs?: number, effort?: string,
- *     autoReviewStats?: object, memoryCitations?: object[], skills?: Array<{ name: string, path: string }> } |
+ *     autoReviewStats?: object, memoryCitations?: object[], skills?: Array<{ name: string, path: string }>, kept?: true, unsure?: true } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number, maxAttempts?: number | null, serverBusy?: boolean, message?: string,
  *     details?: string, errorInfo?: any } |
@@ -1176,7 +1203,8 @@
  *                    allowing decision `input` changes the call's input before it runs, its fields over the call's own
  *                    (a part of an edit accepted: Write's content, Edit's old_string and new_string, MultiEdit's
  *                    edits); with allowSession, `destination`, one of the request's `places`, keeps the
- *                    grant there in place of the place it suggests. Codex's takes, in place of the decision, the `id`
+ *                    grant there in place of the place it suggests; with 'deny', `byEscape` says the user declined
+ *                    with Esc, as Claude Code's card tells its program. Codex's takes, in place of the decision, the `id`
  *                    of one of the request's `choices`; the permissionSettled then names that choice and gives the
  *                    decision closest to it.
  *   respondQuestion  answers a `question` event; false when that request is no longer open.
@@ -1246,6 +1274,9 @@
  *   runInBackground  optional (Claude Code): moves the call a `foreground` event named to the background; resolves to
  *                    'moved', 'notFound' (it no longer runs in the foreground, or the program does not run), 'disabled'
  *                    (the session runs nothing in the background) or 'failed' (worth trying again).
+ *   commandOutput    optional (Claude Code): Promise of what the command a `foreground` event named has printed so far,
+ *                    { output, totalBytes, truncated } (`output` its end when `truncated`), or null when the call is no
+ *                    such command any more, the program does not run or does not answer.
  *   contextUsage     optional (Claude Code): Promise of what fills the context window, or null while the program does
  *                    not run: { model, totalTokens, maxTokens, modelWindow?, percentage, autoCompactAt, categories: [{
  *                    id, name, tokens, kind: 'used' | 'free' | 'buffer' | 'deferred' | 'part', count?, chars?, since? }],
@@ -1356,7 +1387,7 @@
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,
  *   waitingKind: '' | 'permission' | 'question' | 'plan' | 'choice', waitingInput?: string, turnRunning?: boolean,
- *   lastUserAt: number, lastReplyAt: number, readonly takenSignal?: boolean,
+ *   lastUserAt: number, lastReplyAt: number, readonly takenSignal?: boolean, readonly steerSignal?: boolean,
  *   on(listener: (ev: AgentEvent) => void): () => void,
  *   send(text: string, extra?: { images?: Array<{ mediaType: string, data: string, name?: string }>, files?: FileRef[],
  *     documents?: DocumentAttachment[],
@@ -1368,7 +1399,7 @@
  *   setOption(id: string, value: string): Promise<void>,
  *   commands(): Array<{ name: string, description: string }>,
  *   attachments(): { images: boolean, files: boolean, selection: boolean, pdf?: boolean, text?: boolean },
- *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object, destination?: string }): boolean,
+ *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object, destination?: string, byEscape?: boolean }): boolean,
  *   respondQuestion(requestId: string, answer: { action: 'accept', content: object } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,
@@ -1378,6 +1409,7 @@
  *   runsUnasked?(): boolean | null,
  *   hasThread?(): boolean,
  *   runInBackground?(toolId: string): Promise<'moved' | 'notFound' | 'disabled' | 'failed'>,
+ *   commandOutput?(toolId: string): Promise<{ output: string, totalBytes: number, truncated: boolean } | null>,
  *   contextUsage?(opts?: { estimate?: boolean }): Promise<object | null>,
  *   stopBackground?(id: string): Promise<{ ok: boolean, said: string }>,
  *   stopAllBackground?(): Promise<{ ok: boolean, said: string }>,

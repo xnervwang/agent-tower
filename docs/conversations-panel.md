@@ -50,7 +50,7 @@ An orange warning icon and `Could not list the running conversations` appear in 
 
 ## Answer a question
 
-Click a question in **Conversations** to open it in **Answer**, type your answer and click **Send**. Before you choose a question, **Answer** says `Click a question on the left to answer it here.`
+Before you choose a question, **Answer** says `Click a question on the left to answer it here.` Click a question in **Conversations** to open it in **Answer**, type your answer and click **Send**.
 
 You can also click a row with a yellow question mark in **Work plan** to open its question in **Answer**. On a [plan bar](plan-bar.md#read-the-bar), click `to decide` to open that plan's first question.
 
@@ -91,7 +91,7 @@ For a stopped conversation, the status reads `Opening the conversation. The answ
 
 ## Answer a conversation that is in another window or not running
 
-Click **Send** to pass your answer to the VS Code window that has the conversation open in a tab or in its sidebar. That window has 15 seconds to accept it. Answers go only to VS Code [windows on this machine](known-limits.md#windows-of-one-machine).
+Click **Send** to pass your answer to the VS Code window that has the conversation open in a tab or in its sidebar. That window has 15 seconds to accept it. Answers go only to VS Code [windows on this machine](known-limits.md#vs-code-windows-on-one-machine).
 
 ### Which window opens a stopped conversation
 
@@ -160,7 +160,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 Both views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation.
 
-A conversation added by another extension has a brief only if that extension supports them. Only a Claude Code supervisor can suggest answers. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
+A conversation added by another extension has a brief only if that extension supports briefs. Only a Claude Code supervisor can suggest answers. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
 
 ## See also
 

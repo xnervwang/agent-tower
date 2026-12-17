@@ -20,7 +20,8 @@
  * reading had has the account read again at once, since the window may be gone from the account; account/updated,
  * account/login/completed and a finished account/gatewayOAuth/changed have it read again, at most once every DIRTY_MS.
  * These notifications do not say which app-server sent them: with one running they are its channel's, and with more
- * they are merged into none and have every channel read again.
+ * they are merged into none and have every channel read again. A channel that starts Codex otherwise after the
+ * window's channels changed, or is gone, has its reading dropped and read again (channelsChanged).
  *
  * A conversation's tokens are the totals of the last thread/tokenUsage/updated Codex sent for it, which it also sends
  * when a conversation is opened again.
@@ -28,7 +29,8 @@
  * statusInfo(sessionId) is what Codex's /status shows (statusOf()): the conversation and its subagents, the context
  * left, each window of the main rate limit and of the one named for the conversation's model with the share left and
  * when it resets, and the alert Codex's box shows for a limit nearly used up, read anew when the reading is old.
- * authState(o) is how the channel is signed in, as Codex's page tells its menus (signInOf()).
+ * authState(o) is how the channel is signed in, as Codex's page tells its menus (signInOf()); logOutState(o) and
+ * logOutChannels() whether Log out is offered for it, as Codex's page enables its Log out (logOutOf()).
  *
  * Codex reads the rate limits and the account's tokens only for a ChatGPT sign-in: for an API key, Amazon Bedrock or
  * Google Cloud it answers that a Codex account is needed, and the part has no bars and no token rows of the account.
@@ -156,13 +158,14 @@ const OPENAI_SIGN_INS = new Set(['chatgpt', 'apiKey']);
 
 /* The part's links, as Claude Code's part has them: Sign in while Codex needs an OpenAI sign-in and has none, Log out
    while it is signed in with one, each for the channel `channel` names when there is more than one; none before Codex
-   has answered, and none for a provider or a sign-in that takes no OpenAI account. */
+   has answered, and none for a provider or a sign-in that takes no OpenAI account, nor where Codex's page offers no
+   Log out (logOutOf()). */
 function linksOf(st, channel = '') {
   if (!st.read) return [];
   const named = channel ? [channel] : [];
   const a = st.account;
   if (!a) return st.requiresOpenaiAuth ? [{ label: 'Sign in', command: COMMANDS.signIn, arguments: ['codex', ...named] }] : [];
-  return OPENAI_SIGN_INS.has(a.type) ? [{ label: 'Log out', command: COMMANDS.logOut, arguments: named }] : [];
+  return OPENAI_SIGN_INS.has(a.type) && logOutOf(st).offered ? [{ label: 'Log out', command: COMMANDS.logOut, arguments: named }] : [];
 }
 
 /* A bar for each window of the main limit, named "<window> limit" ("Limit" for a window with no length). */
@@ -337,6 +340,24 @@ function signInOf(st, channel = '') {
     workspace: chatgpt && a.workspaceName ? String(a.workspaceName) : null,
     userId: authMethod === 'personalAccessToken' && s.userId ? String(s.userId) : null,
   };
+}
+
+/*
+ * Whether Log out is offered for one channel's reading `st`, as Codex's page enables its Log out: while Codex is signed
+ * in through Amazon Bedrock, or with an OpenAI sign-in while its model provider needs one; not with Google Cloud Vertex
+ * AI, a model provider that takes no OpenAI sign-in, or no sign-in at all. { channel, read, offered, why }: offered is
+ * null before the channel is read, `why` says why it is not offered, naming the channel when `named`.
+ */
+function logOutOf(st, channel = '', { named = false } = {}) {
+  const s = st || {};
+  if (!s.read) return { channel, read: false, offered: null, why: '' };
+  const a = signInOf(s, channel);
+  if (a.authMethod === 'amazonBedrock' || (a.requiresAuth && !!a.openAIAuth)) return { channel, read: true, offered: true, why: '' };
+  const on = named && channel ? ` on the channel ${channel}` : '';
+  if (a.requiresAuth && !a.authMethod) return { channel, read: true, offered: false, why: `Codex is not signed in${on}.` };
+  const p = s.provider && s.provider.id !== 'openai' ? providerLine(s.provider) : '';
+  const what = a.authMethod === 'gcp' ? ACCOUNT_KINDS.gcp : p || 'a model provider';
+  return { channel, read: true, offered: false, why: `Codex uses ${what}${on}, which takes no OpenAI sign-in, so there is nothing to log out of.` };
 }
 
 const ms = (sec) => (Number.isFinite(num(sec)) && num(sec) > 0 ? num(sec) * 1000 : null);
@@ -644,6 +665,22 @@ function create(api) {
         else if (!st.read) await load(name);
         return signInOf(st, name);
       },
+      /* Log out as Codex's page offers it (logOutOf()) for each of the window's channels, none of them read for it:
+         [{ channel, read, offered, why }]. */
+      logOutChannels() {
+        const names = channelNames();
+        const all = names.length ? names : [api.pick().name];
+        return all.map((n) => logOutOf(states.get(n), n, { named: all.length > 1 }));
+      },
+      /* A Promise of Log out as Codex's page offers it (logOutOf()) for the channel `o` names, read first when it never
+         was. `o` is a conversation's id, or { sessionId?, channel? }. */
+      async logOutState(o = '') {
+        const name = nameOf(o);
+        const st = stateOf(name);
+        if (st.loading) await st.loading;
+        else if (!st.read) await load(name);
+        return logOutOf(st, name, { named: channelNames().length > 1 });
+      },
       /* A Promise of { channel, upsell }: the usage banner the ChatGPT backend gave with the channel's last reading
          (account/rateLimits/read's rateLimitUpsell, its keys as Codex gives them), or null; read first when it never
          was. A change is told to onDidChangeAccountInfo's listeners. */
@@ -717,8 +754,16 @@ function create(api) {
       onNotification(method, p, channel);
       sandbox.onNotification(method, p, channel);
     },
+    /* The window's channels changed, and `names` start Codex otherwise now or are gone (index.js channelsChanged): their
+       readings came from an app-server started as they were, which may have been signed in to another account, and the
+       next accountInfo() reads them from the one they start now. The part may have changed as well, with a Channel row
+       for two channels or more, and its listeners are told. */
+    channelsChanged(names = []) {
+      for (const name of names) states.delete(name);
+      fire();
+    },
     dispose() { listeners.clear(); sandbox.dispose(); },
   };
 }
 
-module.exports = { create, viewOf, statusOf, usageOf, signInOf, alertOf, limitLabel, limitKey, providerOf, windowName, planName, mergeLimits, NOT_KNOWN, RELOAD_MS, DIRTY_MS, PLANS_URL };
+module.exports = { create, viewOf, statusOf, usageOf, signInOf, logOutOf, alertOf, limitLabel, limitKey, providerOf, windowName, planName, mergeLimits, NOT_KNOWN, RELOAD_MS, DIRTY_MS, PLANS_URL };

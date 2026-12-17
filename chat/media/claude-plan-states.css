@@ -1,0 +1,44 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Claude Code page in plan mode and around a plan, as the Claude Code panel draws them, after chat.css and the sheets
+   whose rules for these parts it replaces. */
+
+/* In plan mode the stop button is filled in the plan mode colour, the theme's button colour, the focus colour in a high
+   contrast theme, with the button's ink (chat.js paintModePill names the mode on the page). */
+body[data-agent="Claude Code"] {
+  --cl-plan-mode: var(--vscode-button-background);
+}
+body.vscode-high-contrast[data-agent="Claude Code"] {
+  --cl-plan-mode: var(--vscode-focusBorder);
+}
+body[data-agent="Claude Code"][data-cl-mode="plan"] #stop.send-btn,
+body[data-agent="Claude Code"][data-cl-mode="plan"] #stop.send-btn:hover {
+  background: var(--cl-plan-mode);
+  color: var(--vscode-button-foreground);
+}
+body[data-agent="Claude Code"][data-cl-mode="plan"] #stop.send-btn:hover {
+  filter: brightness(1.1);
+}
+
+/* On a Claude Code or OpenCode page the title of a plan call's row, and of the plan's line on its request card, wraps
+   to as many lines as it needs, as the panel's does, and is underlined in a high contrast theme, as the panel underlines
+   its links there. */
+body:not([data-agent="Codex"]) .tool > .tool-head .tool-summary.plan-link,
+body:not([data-agent="Codex"]) .ask-plan-line > [role="link"] {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool > .tool-head .tool-summary.plan-link,
+body.vscode-high-contrast:not([data-agent="Codex"]) .ask-plan-line > [role="link"] {
+  text-decoration: underline;
+}
+
+/* On a Claude Code or OpenCode page "API Error" and the other words that name a failed turn's error are in the panel's
+   error ink, at weight 500. */
+body:not([data-agent="Codex"]) .turn-error .error-head {
+  color: var(--cc-error-text, var(--vscode-errorForeground));
+  font-weight: 500;
+}

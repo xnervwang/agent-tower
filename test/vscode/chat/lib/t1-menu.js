@@ -29,7 +29,8 @@
  *
  * Its words at the sizes of the panel's new look: a section's name at 12/13 of the rows' text in weight 500, the words
  * beside a row's name at .85 of it, Switch model's model at 12/13 of it. Scrolled down, closed with Esc and opened
- * again, the menu starts at its top; Up with no row lit shows the last row, and Down from it the first, at the top.
+ * again, the menu starts at its top; Up with no row lit shows the last row with the list at its end, the program's version
+ * under it in view, as the panel's new look keeps room under its last row, and Down from it the first, at the top.
  *
  * The other t1-menu steps (t1-menu-account.js, t1-menu-session.js, t1-menu-mcp.js) use its helpers. The channel setting
  * and the tab are put back as they were.
@@ -146,11 +147,14 @@ function kit(t) {
     trust: (folder) => call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
       return { trusted: t.trusted, key: t.key, file: t.file };`, folder),
+    /* Claude Code's record is started empty when the run's home has none yet: no earlier step has trusted a folder. */
     untrust: (folder) => call(`const fs = require("fs");
       const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       const trust = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js"));
       const t = trust.folderTrust(arg);
-      const data = JSON.parse(fs.readFileSync(t.file, "utf8"));
+      let data = {};
+      try { data = JSON.parse(fs.readFileSync(t.file, "utf8")); } catch (err) { if (!err || err.code !== "ENOENT") throw err; }
+      fs.mkdirSync(require("path").dirname(t.file), { recursive: true });
       const projects = data.projects && typeof data.projects === "object" ? data.projects : {};
       projects[t.key] = { ...(projects[t.key] || {}), [trust.KEY]: false };
       fs.writeFileSync(t.file, JSON.stringify({ ...data, projects }, null, 2) + "\\n");
@@ -217,7 +221,7 @@ function kit(t) {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
-  const { check, shot, until, sleep, folder, root } = t;
+  const { call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
   const log = path.join(root, 't1-menu-picks.jsonl');
@@ -283,7 +287,22 @@ async function run(t) {
     // TM3. /general finds Extension settings; the Settings, Account and Slash commands sections scrolled into view.
     const general = await k.menuFor(f, '/general', (x) => x.open && !!rowOf(x, '', 'Extension settings'), 5000);
     check(!!general, '"/general" finds Extension settings, by the name Claude Code\'s panel gives it', general || await f.evaluate(readMenu));
-    await k.menuFor(f, '/', (x) => x.open && !!rowOf(x, 'Settings', 'Extension settings'), 5000);
+    /* Lit by that name, as the panel lights a row found by its other name, so that Enter takes it: the extension's
+       settings open in the Settings editor and no message goes. */
+    const generalLit = await k.menuFor(f, '/general', (x) => x.open && (litRow(x) || {}).name === 'Extension settings', 5000);
+    check(!!generalLit, '"/general" lights Extension settings, the first row', generalLit || await f.evaluate(readMenu));
+    if (generalLit) {
+      await shot('t1-menu-03b-general', { features: ['claude-menu-general-lit'], part: EDITOR,
+        expect: 'The command menu over the message box that holds "/general": its first row "Extension settings" under the grey heading "Settings" is highlighted, the highlight a filled band across the row. No other row is highlighted. The row has no grey words at its right.' });
+      const sentBefore = sentIn(log).length;
+      const settingsOpen = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((x) => x.label === "Settings" && !(x.input instanceof vscode.TabInputCustom));');
+      await f.press('#input', 'Enter');
+      const opened = await until(async () => (await settingsOpen()) || null, 10000, 200);
+      check(!!opened && sentIn(log).length === sentBefore, 'Enter on "/general" opens the Settings editor and sends no message', { opened: !!opened, sent: sentIn(log).slice(sentBefore) });
+      await call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.label === "Settings" && !(x.input instanceof vscode.TabInputCustom)); await vscode.window.tabGroups.close(t); return true;').catch(() => false);
+      await until(async () => !(await settingsOpen()) || null, 10000, 200);
+    }
+    await k.menuFor(f, '/',(x) => x.open && !!rowOf(x, 'Settings', 'Extension settings'), 5000);
     check(await k.scrollTo(f, 'Settings'), 'the menu scrolls to its Settings section');
     await shot('t1-menu-03-settings', { features: ['claude-menu-settings'], part: EDITOR,
       expect: 'The command menu over the message box, scrolled so that the grey heading "Settings" is at its top. Its first row is "Extension settings" with nothing at its right (no grey words beside it), then "Focus view" with the grey words "Hide tool calls" and a switch, off, at its right. Under the heading "Account": "Account and usage", "Switch account" and "Sign out", nothing at the right of any of them. Under the heading "Slash commands" (with a small c) rows of a slash and a name in order of name, each with its grey description, "/init" with "Initialize a new CLAUDE.md file with codebase documentation" among them. The menu stands about half as high as the page. The model button under the box reads "claude-stand-in-1 Extra high".' });
@@ -378,12 +397,18 @@ async function run(t) {
         const mb = m.getBoundingClientRect();
         const lb = lit ? lit.getBoundingClientRect() : null;
         const head = lit && lit.previousElementSibling && lit.previousElementSibling.classList.contains('model-group-label') ? lit.previousElementSibling.getBoundingClientRect() : null;
+        const version = m.querySelector('.menu-version');
+        const vb = version ? version.getBoundingClientRect() : null;
         return { top: m.scrollTop, end: m.scrollHeight - m.clientHeight, inView: !!lb && lb.top >= mb.top - 1 && lb.bottom <= mb.bottom + 1, headInView: !head || head.top >= mb.top - 1,
-          lit: lit ? lit.textContent.trim() : '' };
+          lit: lit ? lit.textContent.trim() : '', last: !!lit && [...m.querySelectorAll('.menu-item')].pop() === lit,
+          version: vb ? { text: version.textContent.trim(), inView: vb.top >= mb.top - 1 && vb.bottom <= mb.bottom + 1 } : null };
       });
       await f.press('#input', 'ArrowUp');
       const up = await view();
-      check(up.inView && up.top > 0 && up.end - up.top <= 6, 'Up with no row lit lights the last row, the list scrolled down to its end (but for its padding) to show it', up);
+      check(up.inView && up.last && up.top > 0 && up.end - up.top <= 1 && !!up.version && up.version.inView && /^v\d/.test(up.version.text),
+        'Up with no row lit lights the last row, the list scrolled to its end, the row of the program\'s version under it in view', up);
+      await shot('t1-menu-06-last-row', { features: ['claude-menu-reopen'], part: EDITOR,
+        expect: `A Claude Code chat tab with the command menu open over the message box, which holds "/". The menu is scrolled to its end: its last row, "${up.lit}", lit, and under it, inside the menu's foot, a row with the small grey version "${up.version ? up.version.text : 'v…'}" at its right. Not: the menu stopped with the last row at its very bottom edge and no version row showing.` });
       await f.press('#input', 'ArrowDown');
       const down = await view();
       check(down.inView && down.headInView && down.top === 0, 'Down from the last row lights the first, the list back at its top with the first section\'s name in view', down);

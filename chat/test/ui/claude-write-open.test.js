@@ -142,7 +142,7 @@ test('paint() names the button, adds its icon once, shows it for a call that end
 
 test('the page sets the button after the rule that shows Open diff, and a click on Open in editor asks for openToolText', () => {
   assert.match(PAGE, /const WO = AGENT !== 'Codex' && window\.ClaudeWriteOpen \? window\.ClaudeWriteOpen : null;/);
-  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\);\n\s*if \(entry\.diffAct && WO\) WO\.paint\(entry\.diffAct, item, \{ agent: AGENT, wf: WF \}\);/);
+  assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, AGENT\)\);\n\s*if \(entry\.diffAct && WO\) WO\.paint\(entry\.diffAct, item, \{ agent: AGENT, wf: WF \}\);/);
   assert.match(PAGE, /if \(WO && entry\.item && entry\.item\.id && entry\.diffAct\.classList\.contains\(WO\.OPENS_TEXT\)\) \{ api\.postMessage\(\{ type: 'openToolText', itemId: entry\.item\.id \}\); return; \}\n\s*if \(entry\.item && entry\.item\.id\) api\.postMessage\(\{ type: 'openToolDiff', itemId: entry\.item\.id \}\);/);
   assert.equal(at('claude-write-open.js'), at('claude-whole-file.js') + 1, 'loaded after the whole-file drawing it reads');
   assert.ok(at('claude-write-open.js') < at('chat.js'));
@@ -197,7 +197,7 @@ test('the panel opens that text in a read-only editor tab titled "Write <file na
     await first;
     await chat.openToolText(id);
     assert.equal(shown.length, 2, 'each click opens it');
-    assert.match(shown[0].path, /^\/Write plan\.txt \([a-z0-9]{1,6}\)$/);
+    assert.match(shown[0].path, /^\/[a-z0-9]{1,6}\/Write plan\.txt $/, 'a Claude Code page labels the tab with the title alone, the letters in its folder');
     assert.equal(shown[0].text, AFTER);
     assert.equal(shown[0].preview, true);
     assert.equal(vscode.rec.commands.filter((c) => c[0] === 'vscode.diff').length, 0, 'no diff');
@@ -211,7 +211,7 @@ test('the panel opens that text in a read-only editor tab titled "Write <file na
     chat.state = { ...made.s, items: made.s.items.map((i) => (i === item ? { ...i, input: '{"file_path": "x", "cont' } : i)) };
     await chat.openToolText(item.id);
     assert.equal(shown.length, 3);
-    assert.match(shown[2].path, /^\/Write made\.txt \(/);
+    assert.match(shown[2].path, /^\/[a-z0-9]{1,6}\/Write made\.txt $/);
     assert.equal(shown[2].text, AFTER);
     assert.match(PANEL, /case 'openToolText':\n\s*this\.openToolText\(String\(msg\.itemId \|\| ''\)\)\.catch\(\(err\) => this\.showError\(err\)\);/);
   } finally { chat.dispose(); }

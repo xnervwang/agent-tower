@@ -1034,16 +1034,23 @@
 
     /* ---- the line of a message that waits for the trust dialog ---- */
 
-    /* While a message the window sends this conversation waits for the dialog that asks to trust the work plan hooks,
-       the host names the dialog's question ('codexTrustWait', src/host/codex-turn-gate.js), and '' once the dialog is
-       answered. Said over the message box as the page's line says it waits for your answer (chat.css #status.waiting),
-       its dot, then the words naming the question (codex-composer.css .cx-trust-wait). */
+    /* While a message to this conversation, the page's own or one the window sends, waits for the dialog that asks to
+       trust the work plan hooks, the host names the dialog's question ('codexTrustWait', src/host/codex-turn-gate.js),
+       and '' once the dialog is answered. Said over the message box as the page's line says it waits for your answer
+       (chat.css #status.waiting), its dot, then the words naming the question (codex-composer.css .cx-trust-wait).
+       Before the dialog, while the message waits for the window to set the work plan plugin up in Codex (`checking`),
+       the line says that instead, with the spinner of the page's line while something runs (chat.css #status). Once
+       the line goes the hooks are read again ('codexHooksRead', src/host/codex-hooks.js): the plugin may have been
+       installed meanwhile, and its hooks left untrusted, which Review hooks by the box then says. */
+    const CHECKING_WORDS = 'Waiting for the work plan plugin to be set up in Codex';
     let trustWaitLine = null;
-    function showTrustWait(q) {
+    function showTrustWait(q, checking = false) {
       const words = typeof q === 'string' ? q.trim().slice(0, 300) : '';
-      if (!words) {
-        if (trustWaitLine) trustWaitLine.remove();
+      if (!words && checking !== true) {
+        if (!trustWaitLine) return;
+        trustWaitLine.remove();
         trustWaitLine = null;
+        api.postMessage({ type: 'codexHooksRead' });
         return;
       }
       if (!trustWaitLine) {
@@ -1051,7 +1058,8 @@
         trustWaitLine.setAttribute('role', 'status');
         trustWaitLine.setAttribute('aria-live', 'polite');
       }
-      trustWaitLine.textContent = `Waiting for your answer to \u201c${words}\u201d`;
+      trustWaitLine.classList.toggle('checking', !words);
+      trustWaitLine.textContent = words ? `Waiting for your answer to \u201c${words}\u201d` : CHECKING_WORDS;
       deps.dock.insertBefore(trustWaitLine, overBox());
     }
 
@@ -1858,7 +1866,7 @@
         } else if (m.type === 'codexWinSandbox') {
           showWinSandbox(m.sandbox);
         } else if (m.type === 'codexTrustWait') {
-          showTrustWait(m.question);
+          showTrustWait(m.question, m.checking === true);
         } else if (m.type === 'codexUpsell') {
           showUpsell(m.upsell && typeof m.upsell === 'object' && Array.isArray(m.upsell.ctas) ? m.upsell : null);
         } else if (m.type === 'codexBuffering') {

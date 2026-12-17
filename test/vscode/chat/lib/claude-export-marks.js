@@ -27,6 +27,8 @@
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
+const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:echo] Ready to export.';
@@ -102,10 +104,13 @@ function readMarks() {
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -134,7 +139,7 @@ async function run(t) {
     for (const [name, idOf, kind] of THEMES) {
       await theme(idOf);
       await until(async () => (await f.evaluate((x) => document.body.classList.contains(x) && (x.includes('high-contrast') || !document.body.classList.contains('vscode-high-contrast')), kind)) || null, 15000, 200);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       const exp = await f.evaluate(expected, { kind, success: SUCCESS[kind] });
       const menu = await k.menuFor(f, '/', (x) => x.open && x.sections.some((s) => s.rows.some((r) => r.name === 'Export session')), 10000);
       if (!check(!!menu, `the command menu lists Export session (${name})`, menu)) continue;
@@ -188,7 +193,7 @@ async function run(t) {
       if (name === 'dark') await shot('claude-export-marks-01-dark', look);
       else if (name === 'light') await shot('claude-export-marks-02-light', look);
       else if (name === 'high contrast') await shot('claude-export-marks-03-high-contrast', look);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       await page.keyboard.press('Escape');
       await until(async () => !(await f.evaluate(readMarks)).open || null, 5000, 100);
 
@@ -216,7 +221,7 @@ async function run(t) {
           await shot('claude-export-marks-04-bypass-high-contrast', { features: ['claude-export-marks'], part: EDITOR,
             expect: 'A Claude Code chat tab in Default High Contrast, the page dimmed under the dialog "Switch to bypass permissions?" with its answers one under another. The pointer is on the lit answer, which is filled light grey with dark words that can be read, its edge orange and its orange ring a pixel outside it on all four sides, the left and right lines as whole as the top and bottom ones; the other answers are black with white words and a thin blue edge. No answer is black with dark words.' });
         }
-        await page.mouse.move(2, 2);
+        await pointerAway(page, f, until);
         await page.keyboard.press('Escape');
         await until(async () => !(await f.evaluate(readMarks)).open || null, 5000, 100);
       }

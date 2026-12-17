@@ -26,6 +26,8 @@
  *                  context only while it is on, a click turning it off and /ide (in Codex's words) on again, with its
  *                  two-line hover; on a narrow page the approval mode only its icon, and on a
  *                  narrower one the model and IDE context only theirs too (codex-chrome.css), as Codex's composer;
+ *                  where the row has no room for every part whole, IDE context, Plan and the approval mode show
+ *                  their words whole where they fit, the mode's first, else their icons alone (wordsOff);
  *                  the model named as "5.5 Medium" and Codex's hover ("Select model" or "Select effort",
  *                  Ctrl+Shift+M), Ctrl+Shift+M for the model popup, which is the page's own as every agent's page
  *                  draws it, with Codex's parts in it: in its list Default, the recommended set of Codex's default
@@ -580,6 +582,28 @@
   /* The button's word: the mode's name, and Custom for config.toml's, as Codex's button names them. */
   const approvalWord = (name) => String(name || '').replace(/\s*\(config\.toml\)\s*$/, '').trim();
   /*
+   * The words Codex's own buttons in the row under the message box give up where the row has no room for every part of
+   * it whole. The approval mode keeps its words where they fit with the others' given up, then Plan where its words
+   * fit beside those kept, then IDE context in the room left: Codex's composer footer keeps the words of its
+   * permissions and of its Plan down to a fixed width, and shows IDE context's by the room it has after them, the mode
+   * first as the other pages' mode keeps its words longest. A button whose words do not fit shows its icon alone,
+   * never its words cut short. `fits(off)` lays the row out with the words `off` given up and says whether every part
+   * of it fits on its line whole; `shown(word)` whether that button shows its words now (WORDS_GIVE_WAY's names).
+   * Returns the words given up: none where the row fits as it is, and all that show where none of them fits, the
+   * model's name then cut short as on the other pages.
+   */
+  const WORDS_GIVE_WAY = Object.freeze(['ide', 'plan', 'mode']);
+  function wordsOff(fits, shown = () => true) {
+    if (fits([])) return [];
+    const off = WORDS_GIVE_WAY.filter((w) => shown(w));
+    for (const w of [...WORDS_GIVE_WAY].reverse()) {
+      if (!off.includes(w)) continue;
+      const kept = off.filter((x) => x !== w);
+      if (fits(kept.slice())) off.splice(off.indexOf(w), 1);
+    }
+    return off;
+  }
+  /*
    * The channel select while the conversation moves to another channel (the host's `moving` on its options): it names
    * the channel it goes to Moving… and takes no pick until the move has ended, when the next options paint it again.
    */
@@ -652,6 +676,13 @@
     mcp: 'MCP', plan: 'Plan mode', status: 'Status', new: 'New chat', review: 'Code review', reasoning: 'Reasoning', persistent: 'Persistent mode',
     approve: 'Approve', memories: 'Memories', fast: 'Fast', ultrafast: 'Ultrafast' });
   const slashTitle = (it) => (it && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_TITLES, it.name) ? SLASH_TITLES[it.name] : '');
+  /* Codex's id of a speed's row, which its slash menu scores the words on with the row's title: service-tier:<tier>,
+     the tier being the one of `speeds` (the host's 'codexSpeeds' tiers) whose command the row is; '' for any other. */
+  function slashIdOf(it, speeds) {
+    const t = it && it.page && typeof it.name === 'string' && speeds && Array.isArray(speeds.tiers)
+      ? speeds.tiers.find((x) => x && x.command && x.command === it.name) : null;
+    return t && typeof t.id === 'string' && t.id ? `service-tier:${t.id}` : '';
+  }
   /*
    * The rows of Model's Recent models, from the host's 'cxChromeRecent' { rows: [{ model, name, effort, tier, tierName }] }
    * (src/host/codex-recent-models.js recentRows): the model's name, the effort's name under it, the speed at its right
@@ -1226,6 +1257,8 @@
    * on the home page), and `words` a class the bar and the words take too, as the page's own words have it.
    */
   const MODEL_STATE_WORDS = Object.freeze({ loading: 'Loading model…', unavailable: 'Could not load models', retry: 'Retry loading models' });
+  /* The model button's name for a screen reader once the models are listed, the Claude Code panel's. */
+  const MODEL_BUTTON_NAME = 'Switch model or effort';
   /* Codex's arrows going round, the icon of Retry loading models where the button shows its icon alone. */
   const RETRY_MARK = '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M17.53125 10.26563c0.35938 0.04687 0.625 0.39062 0.57813 0.75-0.5 4.03125-3.95313 7.14062-8.125 7.14062-2.32813 0-4.46875-0.96875-5.98438-2.53125v1.875c0 0.35938-0.29687 0.65625-0.67187 0.65625-0.35938 0-0.65625-0.29687-0.65625-0.65625v-3.25c0-0.64062 0.51562-1.17187 1.15625-1.17187h3.25c0.375 0 0.67187 0.29687 0.67187 0.67187 0 0.35938-0.29687 0.65625-0.67187 0.65625h-2.39063c1.28125 1.48438 3.20313 2.42188 5.29688 2.42188 3.5 0 6.375-2.60938 6.79687-5.98438 0.04688-0.35937 0.375-0.625 0.75-0.57812z" fill="currentColor"/><path d="M16.67188 1.82813c0.35937 0 0.65625 0.3125 0.65625 0.67187v3.25c0 0.64063-0.51563 1.17188-1.15625 1.17188h-3.25c-0.375 0-0.67188-0.29688-0.67188-0.67188 0-0.375 0.29688-0.67187 0.67188-0.67187h2.375c-1.26563-1.46875-3.1875-2.40625-5.28125-2.40625-3.5 0-6.375 2.60937-6.79688 5.96875-0.04687 0.375-0.375 0.625-0.75 0.57812-0.35937-0.04687-0.60937-0.375-0.57812-0.73437 0.51562-4.03125 3.95312-7.14063 8.125-7.14063 2.32812 0 4.48437 0.96875 5.98437 2.53125v-1.875c0-0.375 0.29688-0.67187 0.67188-0.67187z" fill="currentColor"/></svg>';
   /*
@@ -1669,7 +1702,7 @@
           onPick(keyed._row, keyed);
         } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
-          const next = items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
+          const next = i < 0 ? items[e.key === 'ArrowDown' ? 0 : items.length - 1] : items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
           if (next) next.focus({ preventScroll: true });
         } else if (e.key === 'ArrowRight' && cur && cur._row && cur._row.sub) {
           e.preventDefault();
@@ -2151,7 +2184,10 @@
       modeBtn.setAttribute('aria-label', `Approval mode: ${now ? now.name : ''}`);
       modeBtn.classList.toggle('warn', !!now && now.value === 'full-access');
     }
-    modeBtn.addEventListener('click', () => {
+    /* Opened by the pointer, the menu holds the focus itself and lights no row, as Codex's dropdown opens on a click,
+       its arrows then going to its first or last row; opened by the keyboard, its first row has the focus. */
+    modeBtn.addEventListener('click', (ev) => {
+      const pointer = !!(ev && ev.detail > 0);
       const learn = el('button', 'cx-pop-learn', 'Learn more');
       learn.type = 'button';
       learn.addEventListener('click', (e) => { e.stopPropagation(); api.postMessage({ type: 'codexOpenUrl', url: APPROVAL_LEARN }); });
@@ -2163,7 +2199,9 @@
         modeSel.value = r.value;
         modeSel.dispatchEvent(new Event('change'));
         paintMode();
-      }, { right: true, above: true, cls: 'cx-modes' });
+      }, { right: true, above: true, cls: 'cx-modes', focus: !pointer });
+      const box = pointer && pop ? pop.boxes[0] : null;
+      if (box && typeof box.focus === 'function') { box.tabIndex = -1; box.focus({ preventScroll: true }); }
     });
 
     /* ---- the switches and the model pill ---- */
@@ -2187,6 +2225,83 @@
       paintWhere();
       paintRecent();
       if (turnExtras.size) paintReviewMarks();
+    }
+    /* Codex's own buttons' words in a row wider than the narrow box, whole or not at all (wordsOff): worked out again
+       from none whenever the row's width or its parts change, and marked on #tools (data-cx-icons), which
+       codex-chrome.css draws. In the narrow box the row is laid out by the rules every page shares (composer-fit.js)
+       and these show their icons alone by their width (codex-chrome.css), so nothing is marked there. Only where the
+       page lays itself out. */
+    const row = $('tools');
+    if (row && typeof getComputedStyle === 'function' && typeof row.getBoundingClientRect === 'function') {
+      const shownEl = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+      const px = (v) => parseFloat(v) || 0;
+      const wordsOf = {
+        ide: () => ideBtn && ideBtn.querySelector(':scope > span:not(.codicon)'),
+        plan: () => planBtn && planBtn.querySelector(':scope > span:not(.codicon)'),
+        mode: () => row.querySelector('.cx-mode .cx-mode-words'),
+      };
+      const mark = (off) => {
+        const v = off.join(' ');
+        if (v) { if (row.dataset.cxIcons !== v) row.dataset.cxIcons = v; } else if (row.dataset.cxIcons !== undefined) delete row.dataset.cxIcons;
+      };
+      /* The pixels of `e`'s words cut short at most, in it or in anything inside it, as composer-fit.js counts them:
+         none of what is placed out of the flow or set inline, nor what is held to its own width in pixels (max-width),
+         which is cut as it is meant to be. */
+      const cutBy = (e) => {
+        let most = 0;
+        const held = (x) => {
+          for (let y = x; y; y = y === e ? null : y.parentElement) {
+            const c = getComputedStyle(y);
+            if (y !== x && (c.position === 'absolute' || c.position === 'fixed')) return true;
+            if (/px$/.test(c.maxWidth) && y.clientWidth >= parseFloat(c.maxWidth) - 1) return true;
+          }
+          return false;
+        };
+        for (const x of [e, ...e.querySelectorAll('*')]) {
+          if (!(x instanceof HTMLElement)) continue;
+          const c = getComputedStyle(x);
+          if (c.position === 'absolute' || c.position === 'fixed' || c.display === 'inline' || c.display === 'none') continue;
+          const d = x.scrollWidth - x.clientWidth;
+          if (d > 1 && !held(x)) most = Math.max(most, d);
+        }
+        return most;
+      };
+      /* Every shown part whole and the last ending inside the row's padding, allowing for the 64ths of a device pixel
+         the page is laid out in (composer-fit.js lineFits). */
+      const GRAIN = 2 / 64;
+      const rowFits = () => {
+        const s = getComputedStyle(row);
+        const edge = row.getBoundingClientRect().right - px(s.borderRightWidth) - px(s.paddingRight);
+        let end = -Infinity;
+        for (const e of row.children) {
+          if (!shownEl(e) || e.classList.contains('spacer')) continue;
+          const c = getComputedStyle(e);
+          if (c.position === 'absolute' || c.position === 'fixed') continue;
+          if (cutBy(e) > 0) return false;
+          end = Math.max(end, e.getBoundingClientRect().right + px(c.marginRight));
+        }
+        return end <= edge + GRAIN / (window.devicePixelRatio || 1);
+      };
+      let queued = false;
+      const fitWords = () => {
+        queued = false;
+        mark([]);
+        if (getComputedStyle(row, '::before').content !== 'none') return;
+        mark(wordsOff((off) => { mark(off); return rowFits(); }, (w) => shownEl(wordsOf[w]())));
+      };
+      const later = () => {
+        if (queued) return;
+        queued = true;
+        (window.requestAnimationFrame || ((f) => setTimeout(f, 16)))(fitWords);
+      };
+      let width = -1;
+      if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (row.clientWidth !== width) { width = row.clientWidth; later(); } }).observe(row);
+      /* Its parts shown or hidden, their words and classes; not data-cx-icons, which this sets. */
+      if (typeof MutationObserver === 'function') {
+        new MutationObserver(later).observe(row, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+      }
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(later, () => {});
+      later();
     }
     /* Where Codex's models are, for the pill (modelPillState): 'loading' until the host tells the page the list
        ('models') and again from a retry until it tells it again, 'failed' while it could not list them, after the
@@ -2219,6 +2334,8 @@
     /* The model pill: "5.5 Medium" after Codex's composer. `known` is the model of the list the pill names. */
     function paintModel(btn, { current = '', known = null, effort = null, loading = false } = {}) {
       if (modelPillState(btn, modelsState)) return;
+      /* Read out as the Claude Code panel's model button is, whatever model and effort it shows. */
+      btn.setAttribute('aria-label', MODEL_BUTTON_NAME);
       if (loading || !current) return;
       if (pendingReset && current === `codex/${pendingReset.model}`) followReset(effort);
       const w = modelWords(current, pillKnown(current, known, hidden), effort && effort.value);
@@ -2785,6 +2902,8 @@
       paint, paintModel, listRows, pickRow, effortRow, pickEffort, speedRow, modelsClosed, givenEffort, fillCtxBox, ringClick, replyRows, replyMenu, slashRow, slashPick,
       /* Model is Codex's own row where Codex's composer lists it (officialModel), else the page's /model. */
       slashTitle: (it) => (it && it.name === 'model' && it.page && officialModel() ? 'Model' : speedTitle(it) || slashTitle(it)),
+      /* Codex's id of a speed's row, from the speeds the page was told (slashIdOf). */
+      slashId: (it) => slashIdOf(it, speedsNow),
       placeholder: (o) => placeholderOf({ ...o, agents: agentsShown(typeof deps.items === 'function' ? deps.items() : []) }),
       pickFiles: () => api.postMessage({ type: 'cxChromePick' }),
       /* 'copied' too: the host's word on each copy, which only this page says anything of (copiedNote). */
@@ -2798,8 +2917,8 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, agentsShown, approvalRows, approvalWord, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
-    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle,
+    placeholderOf, agentsShown, approvalRows, approvalWord, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     FOCUS_KEYS, keyboardFocus, create };
 }));

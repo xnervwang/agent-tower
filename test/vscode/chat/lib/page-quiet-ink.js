@@ -168,8 +168,8 @@ function readQuiet() {
     return { words: time.textContent.trim(), colour: paint4(cs.color), opacity: Number(cs.opacity), size: parseFloat(cs.fontSize), want: want(time), shown: shownOf(time, cs) };
   };
   const stamps = {
-    call: stamp(first('.tool.tl > .meta > .time'), (t) => paint4(getComputedStyle(t.closest('.tool')).color)),
-    reply: stamp(first('.msg.reply > .meta > .time'), (t) => inkIn(t.parentElement, 'var(--at-ink-read)')),
+    call: stamp(first('.tool.tl > .meta .time'), (t) => paint4(getComputedStyle(t.closest('.tool')).color)),
+    reply: stamp(first('.msg.reply > .meta .time'), (t) => inkIn(t.parentElement, 'var(--at-ink-read)')),
     yours: stamp(first('.msg.user .meta > .time'), (t) => inkIn(t.parentElement, 'var(--own-text, var(--at-ink-strong))')),
   };
   /* The page's quiet ink worked out again by the page's formula from the colour shown under the log. */
@@ -224,7 +224,7 @@ async function run(t) {
   const area = () => page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
   const besideFile = () => call(`const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(arg));
     await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true, preview: false }); return true;`, beside);
-  const closeFile = () => call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.fsPath === vscode.Uri.file(arg).fsPath);
+  const closeFile = () => call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.toString() === vscode.Uri.file(arg).toString());
     await vscode.window.tabGroups.close(tabs); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`, beside).catch(() => false);
   const chatTabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
     .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));`).then((x) => x || [], () => []);

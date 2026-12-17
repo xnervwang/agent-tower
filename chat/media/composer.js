@@ -72,8 +72,8 @@
    * The groups of commands ({ page, list }, in their order with no words) that answer `query`, in the order the menu
    * lists them, as the menu of the agent named `agentName` matches:
    *   Codex          each group's commands that slash-match.js codexScore gives a score by their title (`titleOf`, the
-   *                  title a Codex page shows them by), name, Codex's id or any of their `searchAliases`, the best first
-   *                  and then by title
+   *                  title a Codex page shows them by), Codex's id for them (`idOf`, else their name) or any of their
+   *                  `searchAliases`, the best first and then by title
    *   any other      as Claude Code's panel (slash-match.js claudeMenu): the agent's commands by name, as the panel
    *                  lists its slash commands, a page command of a section of its own (`section`) in that section after
    *                  the page's others; with words the groups, and the sections in a group, in the order of their best
@@ -82,23 +82,25 @@
   /* The title a Codex page shows a command by (`titleOf`), else its name. */
   const codexTitle = (c, titleOf) => (typeof titleOf === 'function' && titleOf(c)) || c.name;
   const byCodexTitle = (titleOf) => (a, b) => (codexTitle(a, titleOf) < codexTitle(b, titleOf) ? -1 : codexTitle(a, titleOf) > codexTitle(b, titleOf) ? 1 : 0);
-  /* A command's score for `words` as Codex's matcher gives it (slash-match.js codexScore): by its title, its name,
-     Codex's id for it, any of its `searchAliases` and the `more` names given. Codex searches its Goal by the words with
-     "goo…" taken as "go", so that "/gooal" still finds it. */
-  function codexScoreOf(c, words, titleOf, more = []) {
+  /* A command's score for `words` as Codex's matcher gives it (slash-match.js codexScore): by its title and by Codex's
+     id for it, as Codex scores its commands, the id the one the page gives (`idOf`, a speed's service-tier:<tier>) or
+     slash-match.js CODEX_IDS has, else the command's name; also by any of its `searchAliases` and the `more` names given.
+     Codex searches its Goal by the words with "goo…" taken as "go", so that "/gooal" still finds it. */
+  function codexScoreOf(c, words, titleOf, more = [], idOf = null) {
     const M = matchOf();
-    const id = Object.prototype.hasOwnProperty.call(M.CODEX_IDS, c.name) ? M.CODEX_IDS[c.name] : '';
+    const given = typeof idOf === 'function' ? idOf(c) : '';
+    const id = (typeof given === 'string' && given) || (Object.prototype.hasOwnProperty.call(M.CODEX_IDS, c.name) ? M.CODEX_IDS[c.name] : '') || c.name;
     const asked = c.name === 'goal' ? words.replace(/^go+(?=a?l?$)/i, 'go') : words;
-    return M.codexScore(asked, [codexTitle(c, titleOf), c.name, id, ...(Array.isArray(c.searchAliases) ? c.searchAliases : []), ...more]);
+    return M.codexScore(asked, [codexTitle(c, titleOf), id, ...(Array.isArray(c.searchAliases) ? c.searchAliases : []), ...more]);
   }
 
-  function matchGroups(groups, query, { agentName, titleOf } = {}) {
+  function matchGroups(groups, query, { agentName, titleOf, idOf } = {}) {
     const M = matchOf();
     const words = String(query || '').trim();
     if (agentName === CODEX) {
       if (!words) return groups;
       const byTitle = byCodexTitle(titleOf);
-      return groups.map((g) => ({ ...g, list: g.list.map((c) => ({ c, s: codexScoreOf(c, words, titleOf) })).filter((x) => x.s > 0)
+      return groups.map((g) => ({ ...g, list: g.list.map((c) => ({ c, s: codexScoreOf(c, words, titleOf, [], idOf) })).filter((x) => x.s > 0)
         .sort((a, b) => b.s - a.s || byTitle(a.c, b.c)).map((x) => x.c) }));
     }
     const sections = [];
@@ -125,11 +127,18 @@
   /* Whether the slash menu lights its first row (`items` as slashItems gives them) for the words typed after the "/"
      before the user moves the highlight: always as Codex's menu does; as Claude Code's panel does elsewhere, only when
      that row is a good match for the words (slash-match.js claudeGood), none for no words, and none while the box
-     holds other words (`around`, slashAround). */
+     holds other words (`around`, slashAround). A row of one of the panel's actions is also a good match by the name it
+     shows and the action's other names, as the panel matches it (/general lights Extension settings). */
   function slashLit(items, query, { agentName, around = false } = {}) {
     const first = Array.isArray(items) ? items[0] : null;
     if (!first || typeof first.name !== 'string') return false;
-    return agentName === CODEX || (!around && matchOf().claudeGood(String(query || ''), asClaude(first)));
+    if (agentName === CODEX) return true;
+    if (around) return false;
+    const q = String(query || '');
+    const good = matchOf().claudeGood;
+    if (good(q, asClaude(first))) return true;
+    const action = first.panel && first.action ? Object.values(CLAUDE_ACTIONS).find((a) => a.id === first.action) : null;
+    return !!action && good(q, { label: String(first.label || action.label), aliases: action.aliases || [] });
   }
 
   /* The commands that answer a query, as matchGroups orders the agent's commands; the menu scrolls through all of them,
@@ -240,23 +249,25 @@
    * A Codex conversation's page's commands and Codex's (`own`, `theirs`) as Claude Code's command menu lays them out in
    * its new look: those of CODEX_SHARED under their actions' sections, by the actions' names and the words beside them
    * (in Codex's words for Codex's own things, AGENT_WORDS), New and Resume session once words are typed; every other
-   * command, the page's first, in the order given, under CODEX_SECTION, which a Codex page draws as Codex's composer
-   * draws its rows. The words typed are matched as Codex's matcher matches them (codexScoreOf), an action also by its
-   * names in the panel; each section then keeps the commands that answer them, the best first (Codex's own the page's
-   * first, as matchGroups matches each group apart), and the sections come in the order of their best command, as the
-   * panel orders them.
+   * command under CODEX_SECTION, which a Codex page draws as Codex's composer draws its rows, the page's and Codex's
+   * own in one list by title, as Codex lists its commands. The words typed are matched as Codex's matcher matches them
+   * (codexScoreOf, with the page's ids `idOf`), an action also by its names in the panel; each section then keeps the
+   * commands that answer them, the best first and a tie by title, as Codex orders its one list, and the sections come
+   * in the order of their best command, as the panel orders them.
    */
-  function codexPanel(theirs, own, query, { titleOf } = {}) {
+  function codexPanel(theirs, own, query, { titleOf, idOf } = {}) {
     const words = String(query || '').trim();
     const sections = CLAUDE_SECTIONS.map((s) => (s === SLASH_SECTION ? CODEX_SECTION : s));
     const agentWords = AGENT_WORDS[CODEX];
+    /* Each command with `page` already, so that it is scored and ordered by the title and the id the page shows it by
+       (a speed's, which only a page command has). */
     const entries = [];
     for (const c of own) {
       const a = CODEX_SHARED.includes(c.name) ? CLAUDE_ACTIONS[c.name] : null;
       if (a && a.filterOnly && !words) continue;
-      entries.push({ c, page: true, a });
+      entries.push({ c: { ...c, page: true }, page: true, a });
     }
-    for (const c of theirs) entries.push({ c, page: false, a: null });
+    for (const c of theirs) entries.push({ c: { ...c, page: false }, page: false, a: null });
     const sectionOf = (x) => (x.a ? x.a.section : CODEX_SECTION);
     const item = (x) => {
       if (!x.a) return { ...x.c, page: x.page, section: CODEX_SECTION };
@@ -264,19 +275,19 @@
       const label = (Object.prototype.hasOwnProperty.call(agentWords, x.c.name) && agentWords[x.c.name].label) || x.a.label;
       return { ...x.c, page: true, section: x.a.section, panel: true, action: x.a.id, label, ...(note ? { note } : {}) };
     };
+    const byTitle = byCodexTitle(titleOf);
     if (!words) {
       return sections.flatMap((s) => {
         const list = entries.filter((x) => sectionOf(x) === s);
-        if (s !== CODEX_SECTION) list.sort((p, q) => p.a.place - q.a.place);
+        list.sort(s === CODEX_SECTION ? (p, q) => byTitle(p.c, q.c) : (p, q) => p.a.place - q.a.place);
         return list.slice(0, COMMANDS_SHOWN).map(item);
       });
     }
-    const byTitle = byCodexTitle(titleOf);
     const better = (p, q) => q.s - p.s || byTitle(p.c, q.c);
-    const scored = entries.map((x) => ({ ...x, s: codexScoreOf(x.c, words, titleOf, x.a ? [x.a.label, ...(x.a.aliases || [])] : []) })).filter((x) => x.s > 0);
+    const scored = entries.map((x) => ({ ...x, s: codexScoreOf(x.c, words, titleOf, x.a ? [x.a.label, ...(x.a.aliases || [])] : [], idOf) })).filter((x) => x.s > 0);
     const groups = sections.map((s, at) => {
       const list = scored.filter((x) => sectionOf(x) === s);
-      list.sort(s === CODEX_SECTION ? (p, q) => (p.page === q.page ? better(p, q) : p.page ? -1 : 1) : better);
+      list.sort(better);
       return { at, list, best: list.reduce((m, x) => Math.max(m, x.s), 0) };
     }).filter((g) => g.list.length);
     groups.sort((p, q) => q.best - p.best || p.at - q.at);
@@ -588,6 +599,13 @@
      selected and the page does not have the keyboard, "Ctrl+Esc to mention selection"; '' otherwise. */
   function focusHint({ selection, pageFocused, platform } = {}) {
     return selection && !pageFocused ? `${mentionKeys(platform)} to mention selection` : '';
+  }
+
+  /* Whether Claude Code's prompt suggestion stands in the empty, idle message box, as the Claude Code panel decides: not
+     while the editor has lines selected and the page does not have the keyboard, when the box offers the keys that
+     bring the selection in instead (focusHint). */
+  function suggestionShows({ suggestion, busy, selection, pageFocused } = {}) {
+    return !busy && !!suggestion && !(selection && !pageFocused);
   }
 
   /* Base64 of a data: URL and its type, or null for anything that is not an image. */
@@ -1409,5 +1427,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, attachRefusal, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap };
 }));

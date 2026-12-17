@@ -74,11 +74,13 @@ function fillCount(state, change, open) {
   EF.paint(state, EF.counts({ counted, lines: false, freed: false, change }), open, DOC);
 }
 
-test("a row's count folds its change where the count shows and the change has lines; a write's lines only while its card frees it", () => {
+test("a row's count folds its change where the count shows and the change has lines; a write's lines while no request holds the row", () => {
   assert.equal(EF.counts({ counted: true, change: EDIT }), true, "an edit's count");
   assert.equal(EF.counts({ counted: true, change: NEW }), true, "a new file's");
   assert.equal(EF.counts({ lines: true, freed: true, change: NEW }), true, "a write's lines while its request waits with its card folded");
-  assert.equal(EF.counts({ lines: true, freed: false, change: NEW }), false, 'not while its card is open or no request waits');
+  assert.equal(EF.counts({ lines: true, freed: false, waiting: true, change: NEW }), false, 'not while its card is open');
+  /* A write that runs with no request waiting (claude-writing-fold.test.js). */
+  assert.equal(EF.counts({ lines: true, freed: false, waiting: false, change: NEW }), true, 'while no request waits');
   assert.equal(EF.counts({ counted: true, change: { kind: 'edit', added: 1, removed: 0, rows: [] } }), false, 'nor a count of a change with no lines to show');
   assert.equal(EF.counts({ counted: true, change: null }), false, 'nor a row with no change');
   assert.equal(EF.counts({ counted: false, lines: false, freed: true, change: EDIT }), false, 'nor words that are no count');
@@ -154,17 +156,21 @@ test('a count that no longer folds gets back what it had: an image named for the
 test("its look: the pill's caret and room, its words underlined in no colour, in 75% of their ink held by the keyboard or in a high contrast theme, in the text's colour pointed at", () => {
   assert.deepEqual(of(SHEET, COUNT), { 'text-decoration': 'underline transparent', 'text-underline-offset': '2px', outline: 'none' },
     "the panel underlines a button's words 2px under them; the focus ring is the button's, not one of the browser's round the words");
-  assert.deepEqual(of(SHEET, `${COUNT}::after`), {
+  /* The box that takes the pointer is every such button's, a pill's as well as a count's (claude-pill-caret-hover.test.js). */
+  const box = `${PG} .tool-head > .tool-state.ended-fold::after`;
+  assert.deepEqual(of(SHEET, box), {
     content: "''", position: 'absolute', top: '50%', right: 'calc(-4px - var(--cc-fold-room))', left: '-4px', height: 'max(24px, 1lh + 4px)', translate: '0 -50%',
   }, 'the box that takes the pointer');
   const ring = of(SHEET, `${PG} .tool-head > .tool-state.ended-fold:focus-visible::before`);
-  for (const k of ['top', 'right', 'left', 'height', 'translate']) assert.equal(of(SHEET, `${COUNT}::after`)[k], ring[k], `as the focus ring's ${k}`);
+  for (const k of ['top', 'right', 'left', 'height', 'translate']) assert.equal(of(SHEET, box)[k], ring[k], `as the focus ring's ${k}`);
   const held = `${COUNT}:focus-visible`;
   const contrast = `${PG}.vscode-high-contrast .tool-head > .tool-state.count-fold`;
   for (const s of [held, contrast]) assert.deepEqual(of(SHEET, s), { 'text-decoration-color': 'color-mix(in srgb, currentColor 75%, transparent)' }, s);
   const over = `${COUNT}:hover`;
   assert.deepEqual(of(SHEET, over), { color: 'var(--cc-primary, var(--vscode-foreground))', 'text-decoration-color': 'currentColor' });
-  assert.deepEqual(of(SHEET, `${over} > .ended-caret`), { stroke: 'currentColor' });
+  /* The caret pointed at is in the text's colour on every such button, the count's words' colour then. */
+  const overCaret = `${PG} .tool-head > .tool-state.ended-fold:hover > .ended-caret`;
+  assert.deepEqual(of(SHEET, overCaret), { stroke: of(SHEET, over).color });
   /* Pointed at while held, or in a high contrast theme, the text's colour: as specific as those, and after them. */
   const at = (s) => SHEET.findIndex((r) => r.selector === s);
   for (const s of [held, contrast]) {
@@ -173,7 +179,7 @@ test("its look: the pill's caret and room, its words underlined in no colour, in
   }
   const caret = `${PG} .tool-head > .tool-state.ended-fold > .ended-caret`;
   assert.equal(of(SHEET, caret).stroke, 'var(--cc-quiet, var(--at-ink-quiet))', 'at rest the caret is in the quiet ink, as the count');
-  assert.ok(compare(specificity(`${over} > .ended-caret`), specificity(caret)) > 0, "pointed at, the caret's ink wins over that");
+  assert.ok(compare(specificity(overCaret), specificity(caret)) > 0, "pointed at, the caret's ink wins over that");
   assert.ok(compare(specificity(over), specificity(`${PG} .tool-head > .tool-state`)) > 0, "and the words' over their quiet ink (claude-row-look.css)");
   assert.equal(of(LOOK, `${PG} .tool-head > .tool-state`).color, 'var(--cc-quiet, var(--at-ink-quiet))');
   for (const r of SHEET) assert.doesNotMatch(r.selector, /[+~]/, 'no sibling selector in the log');
@@ -191,13 +197,14 @@ test("the row's arrow after a count or a write's lines, where it is drawn, is in
 });
 
 test('the page paints a count as that button each time it fills a call row, with what decides it known by then', () => {
-  const call = '        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, change })\n'
-    + "          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, change }), entry.open);";
+  const call = '        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })\n'
+    + "          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, waiting, change })\n"
+    + '          || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting }), entry.open);';
   const at = PAGE.indexOf(call);
   assert.ok(at > 0, 'how a call ended, or else its count');
   const block = PAGE.lastIndexOf("      case 'tool': {", at);
   assert.ok(block > 0 && PAGE.indexOf("case 'subagent':", block) > at, "in the call's part of fill");
-  for (const name of ['        const freed = ', '        const lines = ']) {
+  for (const name of ['        const freed = ', '        const lines = ', '        const waiting = ', '        const failedWord = ', '        const shut = ']) {
     const def = PAGE.indexOf(name, block);
     assert.ok(def > block && def < at, `${name.trim()} is set before, in the same part`);
   }

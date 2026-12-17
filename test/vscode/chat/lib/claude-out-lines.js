@@ -17,6 +17,7 @@
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-lines');
+const { pointerAway } = require('./pointer-away');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -25,6 +26,10 @@ const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default 
 const SLACK = 0.5;
 const call = (key) => OUT.calls.find((c) => c.key === key);
 const linesOf = (key) => call(key).output.split('\n');
+/* The key that copies a selection, and how a copy ends its lines: Chromium puts a copied selection on the clipboard
+   with CRLF line breaks on Windows. */
+const COPY_KEY = process.platform === 'darwin' ? 'Meta+C' : 'Control+C';
+const COPIED_EOL = process.platform === 'win32' ? '\r\n' : '\n';
 
 /* In the page: each command's box, its lines and their sizes, how far its text runs past it sideways, its foot. */
 function readOut() {
@@ -157,17 +162,18 @@ async function run(t) {
         check(picked.left === 0, 'Dark Modern: the listing\'s box does not scroll sideways when asked to', picked.left);
         check(picked.text === want.join('\n'), 'Dark Modern: the selected lines are the five lines whole', picked.text);
         await api('await vscode.env.clipboard.writeText(""); return true;');
-        await page.keyboard.press('Control+C');
+        await page.keyboard.press(COPY_KEY);
         const copied = await until(async () => { const x = await api('return vscode.env.clipboard.readText();'); return x ? x : null; }, 5000, 100);
-        check(copied === want.join('\n'), 'Dark Modern: a copy of them has the five lines whole', copied);
+        /* The copy takes the lines the count leaves out too, as the panel's does (claude-out-lines.js copiesRest). */
+        check(copied === linesOf('listing').join(COPIED_EOL), 'Dark Modern: a copy of them has the listing\'s twelve lines whole, those left out too', JSON.stringify(copied));
         await c.f.evaluate(() => getSelection().removeAllRanges());
         /* The log from its top, your message over the listing's row, which a row scrolled to the top would be under. */
         await c.f.evaluate(() => { const log = document.getElementById('log'); if (log) log.scrollTop = 0; });
-        await page.mouse.move(2, 450);
+        await pointerAway(page, c.f, until);
         await shot('claude-out-lines-01-dark', { features: ['claude-out-lines'], part: common.EDITOR,
           expect: `A Claude Code conversation in Dark Modern, its page about ${WIDTH} pixels wide on the left, an empty group on the right. The row "Bash Print long.txt with line numbers" with its box: the command, grep -n and long.txt after a "$", then five lines "1:line 01: the quick brown fox…" to "5:line 05: …", each on one row and ending in "…" at the box's right edge, then "7 more lines" with a small down arrow and "Open in editor" underlined at the right. Under it the row "Bash Run the five script": "one", "two: the quick…", "three", "    four: indented…" each on one row ending in "…", and "five: the quick brown fox…" on two rows, the second set in by two characters and ending in "…", then "Show more" and "Open in editor". Not: a line wrapping onto a second row in the first box, a horizontal scroll bar in any box.` });
       } else {
-        await page.mouse.move(2, 450);
+        await pointerAway(page, c.f, until);
         await shot('claude-out-lines-02-light', { features: ['claude-out-lines'], part: common.EDITOR,
           expect: `The same conversation in Light Modern, on a white page. The boxes as in the dark theme: the listing's five lines on a row each ending in "…" in the dark text colour, "7 more lines" and "Open in editor" under them; the script's last line on two rows, the second set in; "Show more" under it. Not: the ellipsis in a colour other than the text's, a line wrapping in the listing's box.` });
       }
@@ -202,7 +208,7 @@ async function run(t) {
       const row = [...document.querySelectorAll('#log .tool.cc-shell')].find((r) => (r.querySelector('.tool-in pre') || {}).textContent === cmd);
       row.scrollIntoView({ block: 'center' });
     }, call('five').command);
-    await page.mouse.move(2, 450);
+    await pointerAway(page, c.f, until);
     await shot('claude-out-lines-03-shown', { features: ['claude-out-lines'], part: common.EDITOR,
       expect: 'The Light Modern conversation after Show more under the script\'s box: its five lines whole, "two: the quick brown fox…", "    four: indented, …" and "five: the quick brown fox…" each wrapping onto more rows, the rows after the first set in by two characters, those of the "four" line by six; no line ends in "…" and there is no Show more under the box. Not: a line cut short, the wrapped rows starting at the box\'s left edge.' });
   } finally {

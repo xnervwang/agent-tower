@@ -14,11 +14,15 @@
  * HOME (USERPROFILE on Windows), VS Code's user data and extensions folders, the shared folder of every window
  * (~/.agent-work-plan) and the stand-in source's plans all point into a new folder under RUNNER_TEMP or the system's
  * temporary folder. It still refuses to run outside CI unless --local is given. A run changes the request limit in the
- * service-worker.js of the VS Code it uses and puts it back, so two runs at the same time must not share a VS Code given
- * with --vscode.
+ * service-worker.js of the VS Code it uses and puts it back as it ends, or, after a run that was killed, as the next
+ * one starts (ui.js putBackLimit), so two runs at the same time must not share a VS Code given with --vscode.
  *
  * After the download the window stage runs as a child of this script, with the proxy of every program it starts set
- * to 127.0.0.1:9, where nothing listens: nothing in that stage needs the network.
+ * to 127.0.0.1:9, where nothing listens: nothing in that stage needs the network. A child that ends before its summary
+ * line fails the run, whatever its exit status (lib/stage.js).
+ *
+ * AGENT_TOWER_UI_STEPS, a regular expression of step names, runs only the steps it picks (ui.js). One that picks none of
+ * them runs nothing, fetches no VS Code and passes, with its summary line all the same.
  *
  * With --look every step also saves a close view and the whole window at twice the pixel density, listed in look.json.
  *
@@ -28,6 +32,9 @@ const cp = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+
+const steps = require('./lib/steps');
+const { windowStage } = require('./lib/stage');
 
 const HERE = __dirname;
 const args = process.argv.slice(2);
@@ -70,6 +77,17 @@ function cli(te, exe) {
 async function fetchStage() {
   const vsix = path.resolve(args[0] || '');
   if (!args[0] || !fs.existsSync(vsix)) throw new Error('usage: node test/vscode/run.js <Agent Tower .vsix> [--out <dir>] [--vscode <exe>] [--local] [--look]');
+  /* A pattern that picks none of the steps runs nothing. Its summary line is printed all the same, so that the job's
+     annotations (test/vscode/annotate.js) read it as a run that ended, not as one cut short before its first step. */
+  const only = process.env.AGENT_TOWER_UI_STEPS || '';
+  if (only) {
+    const ui = path.join(HERE, 'ui.js');
+    if (!steps.chosen({ names: steps.namesIn(ui), only: new RegExp(only), needs: steps.needsIn(ui) }).size) {
+      console.log(`  note  AGENT_TOWER_UI_STEPS (${only}) picks none of the window test's steps; nothing to run`);
+      console.log(`\n${LOOK ? 'look run' : 'VS Code window'}: 0 passed, 0 failed, 1 notes; nothing to run`);
+      return;
+    }
+  }
   const te = require('@vscode/test-electron');
   const root = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'awp-'));
   const out = path.resolve(OUT || path.join(root, 'out'));
@@ -89,9 +107,8 @@ async function fetchStage() {
   if (r.status !== 0) throw new Error(`installing ${vsix} failed (${r.status})`);
   console.log('installed:\n' + code(['--list-extensions', '--show-versions', `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`], env).out);
 
-  const child = cp.spawnSync(process.execPath, [__filename, '--stage', 'test', '--root', root, '--exe', exe, '--vsix', vsix, '--out', out, ...(LOOK ? ['--look'] : [])],
-    { stdio: 'inherit', env: process.env });
-  process.exitCode = child.status === 0 ? 0 : 1;
+  process.exitCode = await windowStage(__filename, ['--stage', 'test', '--root', root, '--exe', exe, '--vsix', vsix, '--out', out, ...(LOOK ? ['--look'] : [])],
+    { label: LOOK ? 'look run' : 'VS Code window', shots: path.join(out, 'shots') });
   /* On a developer's machine the root is removed once the results are copied out; a CI runner is thrown away. */
   if (!out.startsWith(root + path.sep) && process.env.CI !== 'true' && !process.env.AGENT_TOWER_UI_KEEP) fs.rmSync(root, { recursive: true, force: true });
 }

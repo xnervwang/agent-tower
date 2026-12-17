@@ -115,7 +115,7 @@ test('the keys for the editor\'s selection after the idle placeholder are drawn 
 });
 
 test('the box itself keeps the suggestion as its placeholder, which is what a screen reader reads', () => {
-  assert.match(PAGE, /if \(!busy && suggestion\) input\.placeholder = suggestion;/);
+  assert.match(PAGE, /if \(C\.suggestionShows\(\{ suggestion, busy, selection: !!editorCtx\.selection, pageFocused: document\.hasFocus\(\) \}\)\) input\.placeholder = suggestion;/);
 });
 
 /* ---------- the style sheet ---------- */

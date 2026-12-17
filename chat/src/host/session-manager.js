@@ -223,7 +223,8 @@ function createSessionManager(deps) {
       lastUserAt: e.lastUserAt,
       lastReplyAt: e.lastReplyAt,
       ...(e.quietAt > 0 ? { quietAt: e.quietAt } : {}),
-      /* When a page of it last came to the front of a focused window (viewed()), which the session list counts as seen. */
+      /* When a page of it last came to the front of a focused window (viewed()), or a reply landed while the user looked
+         at one, which the session list counts as seen. */
       ...(e.viewedAt > 0 ? { viewedAt: e.viewedAt } : {}),
       background: [...e.background.values()].map((b) => ({ ...b })),
       detached: e.detached,
@@ -369,7 +370,13 @@ function createSessionManager(deps) {
         e.lastTurnByUser = e.owner.byUser();
         /* When this window learned that the quiet turn ended, which is no earlier than any time the engine gives its reply. */
         if (ev.reason !== 'aborted' && e.quiet.quiet()) e.quietAt = Math.max(at, now());
-        else if (ev.reason !== 'aborted') { e.lastReplyAt = at; e.unseen = !looking(e.id); e.quietAt = 0; }
+        else if (ev.reason !== 'aborted') {
+          e.lastReplyAt = at; e.unseen = !looking(e.id); e.quietAt = 0;
+          /* A reply that lands while the user looks at its page is viewed as it lands, no earlier than any time the
+             engine records for it, so that the session list counts it seen however late it reads the row, as the tab
+             counts it read, also when another conversation comes to the front right after. */
+          if (!e.unseen) e.viewedAt = Math.max(+e.viewedAt || 0, at, now());
+        }
         break;
       case 'title':
         if (typeof ev.title === 'string' && ev.title.trim()) e.title = ev.title.trim(); break;

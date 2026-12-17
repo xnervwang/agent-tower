@@ -137,7 +137,7 @@ test('the page holds a change row while its card is open, draws it again as the 
     "the card draws its call's row again once it is drawn, folded, unfolded or answered");
   const foldAt = PAGE.indexOf("const folded = !decided && foldedAsks.includes(item.requestId);");
   assert.ok(foldAt > 0 && PAGE.indexOf('entry.holdsCall !== (!decided && !folded)') > foldAt, 'after the card knows whether it is folded');
-  assert.match(PAGE, /if \(entry && entry\.head === toolHead && !entry\.el\.classList\.contains\('asking'\) && \(!HR \|\| HR\.opens\(entry\)\)\) \{ setOpen\(entry, !entry\.open\); fill\(entry, entry\.item\); \}/,
+  assert.match(PAGE, /if \(entry && entry\.head === toolHead && !entry\.el\.classList\.contains\('asking'\) && \(!HR \|\| HR\.opens\(entry\)\)\) \{ entry\.touched = true; setOpen\(entry, !entry\.open\); fill\(entry, entry\.item\); \}/,
     'a click on a held head, or Enter or Space on it, which the page turns into a click, opens nothing');
 });
 
@@ -148,4 +148,14 @@ test("its style: the pointer over a held head is the page's own, not the hand, a
   assert.equal(HR.HELD, 'waits-card', 'the class the style sheet names');
   assert.ok(at('claude-row-waits.css') > at('chat.css'), "after chat.css, whose pointer for a call's head it replaces");
   assert.ok(at('claude-row-waits.js') >= 0 && at('claude-row-waits.js') < at('chat.js'), 'the page loads the script before chat.js');
+});
+
+test('a command\'s row shows its command while its request waits folded to its title, as the panel\'s Bash row does, though it has no change', () => {
+  const RW = require('../../media/claude-row-waits.js');
+  assert.equal(RW.waitsFolded({ decided: false, folded: true }), true);
+  assert.equal(RW.waitsFolded({ decided: false, folded: false }), false);
+  assert.equal(RW.waitsFolded({ decided: true, folded: true }), false);
+  assert.equal(RW.waitsFolded(null), false);
+  const page = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  assert.match(page, /const heldShut = waiting && !\(HR && HR\.waitsFolded\(card\)\);/);
 });

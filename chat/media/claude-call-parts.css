@@ -1,0 +1,63 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Claude Code page's call rows as the Claude Code panel's new look marks them, after chat.css and
+   claude-row-look.css, whose rules for a call's box it adds to:
+
+   - Open diff at the end of an edit's or a write's row shows while the pointer is anywhere on the row, the change's box
+     under it and the blank after the row's words among them, as the panel shows it; an OpenCode page shows it while the
+     pointer is on the row's head or the focus is in it (claude-row-look.css). After claude-open-diff.css.
+   - The edge of a call's box is the panel's edge of a well (claude-row-look.css --cc-well-border) on every call's box,
+     as it is on a shell call's: in a dark theme the page's background at a lightness of .32, shown only while the page
+     is darker than .2; in a light theme the page's hairline, the text colour at 11%. A high contrast theme keeps the
+     contrast border chat.css gives it.
+   - In a shell call's command (claude-shell-words.js), the name of each program a command of several parts runs is in
+     the strong ink at a weight of 600, and each character that turns the direction of the text around it, written as
+     its escape, is boxed in a hairline of the colour the editor highlights such characters with (command-odd.css
+     --cc-odd-character-border), set into its room, with rounded corners and 2px at its sides.
+   - In the folder after a file's name such an escape has the same box, 3px at its sides and 1px outside them, kept on
+     one line (tool-file-row.js paintFolder).
+   - A Monitor's fields under its command (claude-monitor-row.js), each name in the page's font and the quiet ink, its
+     value 2ch after the longest name, and the line it shows once started in the page's font. */
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool > .tool-body {
+  border-color: var(--cc-well-border);
+}
+body[data-agent="Claude Code"] .tool .tool-in pre [data-part="program"] {
+  font-weight: 600;
+  color: var(--at-ink-strong);
+}
+body[data-agent="Claude Code"] .tool .tool-in pre [data-odd] {
+  outline: 1px solid var(--cc-odd-character-border);
+  outline-offset: -1px;
+  border-radius: 2px;
+  padding-inline: 2px;
+}
+body[data-agent="Claude Code"] .tool-head > .tool-dir [data-odd] {
+  outline: 1px solid var(--cc-odd-character-border);
+  outline-offset: -1px;
+  border-radius: 2px;
+  margin-inline: 1px;
+  padding-inline: 3px;
+  white-space: nowrap;
+}
+body[data-agent="Claude Code"] .tool .tool-fields {
+  padding: 3px 6px;
+}
+body[data-agent="Claude Code"] .tool .tool-fields pre {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 2ch;
+}
+body[data-agent="Claude Code"] .tool .tool-fields pre .field-name {
+  font-family: var(--at-page-font);
+  color: var(--cc-quiet, var(--muted));
+}
+body[data-agent="Claude Code"] .tool .tool-out.started-line pre {
+  padding-block: 2px;
+  font-family: var(--at-page-font);
+}
+body[data-agent="Claude Code"] .tool:hover > .tool-head:not(:hover):not(:focus-within) > .tool-act.tool-open-diff:not([hidden]) {
+  opacity: 1;
+  pointer-events: auto;
+}

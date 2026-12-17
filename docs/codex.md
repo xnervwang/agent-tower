@@ -133,6 +133,12 @@ To see where Codex runs, open the menu in the **Work locally** row above the mes
 
 As the page narrows, first the approval mode menu, then the model button and **IDE context**, show only their icons.
 
+### Find a command
+
+To find a command, type `/` in the message box followed by letters from the command. The menu that opens matches those letters the same way Codex does. Your letters must appear in order in a command's title or Codex ID, but after the first letter you can skip to the start of a later word, as in `/pm` for **Plan mode** and `/ic` for **IDE context**. Capitalization makes no difference. Typing `/mo` finds **Code review** by its ID, `review-mode`, and typing `/tier` finds speeds such as **Ultrafast** by the `service-tier:` prefix in their IDs.
+
+The menu skips command descriptions and takes your spelling as typed, so `/cmpact` shows `No commands` rather than **Compact**. The section with the best match comes first ([which commands are in which section](#what-a-codex-conversation-shows)); within each section, a match at the start of a title or ID ranks above one further in, with ties in title order. With only `/` in the box, the **Codex** section lists its commands by title. The first row is always highlighted, so you can press Enter to take it.
+
 ### The context ring
 
 Hover over the context ring under the message box to see how much of the model's context window your conversation uses. A bar spans the window and marks the point where Codex compacts the conversation. You can see the conversation's token count and how many tokens the [work plan](#the-work-plan-in-codex) has added since the last compaction. The hover also shows where the window size comes from: `agentTower.chat.codex.contextWindow` (see [Context window](#context-window)), `model_context_window` in a `config.toml` file, or Codex's default.
@@ -148,6 +154,12 @@ Use `agentTower.chat.codex.conversationDetailMode` to choose how much of each tu
 With `STEPS_COMMANDS` (the default), each command's name tells you what ran. You can open its card and the diff for each changed file. The turn's change card lists the files it changed (see [Undo a turn's changes](#undo-a-turns-changes)). `STEPS_EXECUTION` shows the same detail.
 
 For a shorter everyday log, choose `STEPS_PROSE`. Commands show only as `Ran command`, with no card to open, and changed files by name, with no diff. Long code lines in replies wrap. A command's approval request is headed `Ask permission`.
+
+### Long conversations
+
+When you open a Codex conversation, you see only the latest five turns, as on Codex's own page. Each time you scroll back to the top, the page loads five more turns until the first turn is in view. If the turns on screen do not fill the log, the page loads more without you having to scroll.
+
+You see no indication at the top of the log while earlier turns load. The turn you are reading stays in place. If those turns fail to load, you see no error. Scroll up again to retry.
 
 ### What a Codex conversation shows
 
@@ -180,7 +192,7 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | `/status` | The conversation's ID, the context left and, with a [ChatGPT sign-in](#what-depends-on-how-codex-is-signed-in), the account's rate limits with their reset times |
 | `/feedback` | Codex's **Share feedback** dialog: a kind, the details and whether to include Codex's diagnostic logs. It asks once more before it sends ([What is different from the Codex extension](#what-is-different-from-the-codex-extension)) |
 | `/settings`, `/mcp` | Open [Codex Settings](#codex-settings), and list Codex's MCP servers in an output channel |
-| The `/` menu | Commands that do what an action of Claude Code's panel does are under that panel's sections, by its names: **Export session** under Session (**New session** and **Resume session** once you type), **Instructions** under Customize, **Status** and **View help docs** under Support. Codex's other commands are under **Codex**, as Codex names them; **Branch chat**, **MCP** and **Reasoning** open their own lists |
+| The `/` menu | Commands that do what an action of Claude Code's panel does are under that panel's sections, by its names: **Export session** under Session (**New session** and **Resume session** once you type), **Instructions** under Customize, **Status** and **View help docs** under Support. Codex's other commands are under **Codex**, as Codex names them; **Branch chat**, **MCP** and **Reasoning** open their own lists. What you type after `/` is matched as Codex matches it: [Find a command](#find-a-command) |
 
 ## Permissions and approvals
 
@@ -417,6 +429,20 @@ Codex conversations keep their plans in `$CODEX_HOME/plugins/data/agent-work-pla
 
 The work plan needs Python. On Windows, **Download Python for Work Plans** gets it from python.org.
 
+### When a message waits for the plugin
+
+A message you send to a Codex conversation can wait while the window sets up the work plan plugin or while VS Code asks you to trust the plugin's hooks. Each time you open a window, it checks the plugin in Codex: it installs or updates the plugin if needed, then lists its hooks.
+
+If you send a message during the check, it waits until the check finishes or 15 seconds pass, whichever comes first. A spinner appears above the message box beside `Waiting for the work plan plugin to be set up in Codex`.
+
+If the hooks are new or have changed since you last trusted them, VS Code asks `Trust the work plan hooks in Codex?`. The line above the message box switches to `Waiting for your answer to “Trust the work plan hooks in Codex?”`.
+
+- **Trust them** makes Codex read its configuration again, and then your message is sent.
+- **Show the hooks** lists the hooks and asks again, and your message waits for that answer.
+- **Open Codex settings** or **Cancel** sends your message at once, without running the plugin's hooks.
+
+**Review hooks** appears with a yellow dot among the message box tools. You see it as long as a hook in the conversation's folder needs approval, even if the hook comes from outside the work plan plugin. Hover over **Review hooks** to see how many need approval, such as `Review hooks · 3 need approval`. Click it to see the hooks and choose **Allow selected**, **Allow all** or **Not now**.
+
 ## On Windows
 
 - [The Windows sandbox](#the-windows-sandbox).
@@ -520,7 +546,7 @@ In the Command Palette, each title starts with `Agent Tower: `. Commands all thr
 
 | Command | What it does |
 | --- | --- |
-| **New Codex Conversation in a Tab**, **New Chat in ChatGPT Sidebar**, **Open Codex**, **Open Codex Sidebar** (also **Agent Tower: Open Codex in Side Bar**, the button with Codex's logo in an editor's title bar while `agentTower.chat.tabBarButton` is `sidebar`) | Start a Codex conversation in a tab or in the sidebar, or show the sidebar's Codex conversation: [Start a Codex conversation](#start-a-codex-conversation) |
+| **New Codex Conversation in a Tab**, **New Chat in ChatGPT Sidebar**, **Open Codex**, **Open Codex Sidebar** (also **Agent Tower: Open Codex Sidebar**, the button with Codex's logo in an editor's title bar while `agentTower.chat.tabBarButton` is `sidebar`) | Start a Codex conversation in a tab or in the sidebar, or show the sidebar's Codex conversation: [Start a Codex conversation](#start-a-codex-conversation) |
 | **Implement with Codex** (the link above a TODO comment) | Starts a Codex conversation in the sidebar that implements the comment and removes it |
 | **Add File to Codex Chat** (a file tab's right-click menu, while the chat page you used last is a Codex conversation's) | Adds the whole file to that chat page's message box, as Codex's own command of that name does; the page shows it as a card |
 | **Add to Codex Chat** (the editor's right-click menu, while the chat page you used last is a Codex conversation's) | Adds the lines you selected, or the line the cursor is on, to that chat page's message box, as Codex's own command of that name does; the page shows them as a card |

@@ -73,7 +73,7 @@ A window shows no notifications during its first 10 seconds. If a conversation i
 
 For an unread reply, you get a notification only if the turn counts as yours. Turns started by timers, such as a scheduled prompt or a Codex wake-up, don't count as yours. Neither do turns started by a message from another conversation or an event from outside the conversation.
 
-A sub-agent's report or a message it sends while running can also start a turn. That turn doesn't count as yours either.
+In Claude Code and Codex conversations, a sub-agent's report or a message it sends while running can also start a turn. That turn doesn't count as yours either.
 
 When a background task ends, Claude Code tells the agent. A turn started this way counts as yours because it continues work you asked for. You don't get a notification when background work ends more than 10 minutes after the reply.
 
@@ -133,7 +133,7 @@ The `agentTower.notifications.finished` setting controls whether you're notified
 
 ## Limits
 
-Your VS Code windows share counts and notifications through the `~/.agent-work-plan` folder on the machine where the extension runs. In a Remote-SSH window, the extension runs on the remote machine, so the window shares them only with other windows connected there. See [Known limits](known-limits.md#windows-of-one-machine).
+Your VS Code windows share counts and notifications through the `~/.agent-work-plan` folder on the machine where the extension runs. In a Remote-SSH window, the extension runs on the remote machine, so the window shares them only with other windows connected there. See [Known limits](known-limits.md#vs-code-windows-on-one-machine).
 
 When you select **Open**, Agent Tower brings another window to the front with VS Code's `code` command. It opens that window's saved workspace file or its first folder. It can't bring a window with no folder open or an untitled workspace to the front this way. See [Known limits](known-limits.md#bringing-another-window-to-the-front).
 

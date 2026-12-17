@@ -18,6 +18,8 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
+const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = 'Reply with the single word ready.';
@@ -73,10 +75,13 @@ function readClose() {
 
 /* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -100,7 +105,7 @@ async function run(t) {
     /* Opens dialog `name` as a person does (the host's claudeChromeOpen for Claude in Chrome); its reading once its
        head is drawn, or null. */
     const open = async (name, title) => {
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       if (name === 'status' || name === 'slash') {
         await f.fill('#input', name === 'status' ? '/status' : '/help');
         await f.press('#input', 'Enter');

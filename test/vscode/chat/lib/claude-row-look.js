@@ -25,6 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { ROW, ASK } = require('../helper/stand-in-turns/claude-row-look');
+const SP = require('./screen-px');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat; and narrower, where an Edit's
    folder has least room. */
@@ -34,6 +35,8 @@ const DARK = 'Default Dark Modern';
 const LIGHT = 'Default Light Modern';
 /* How far two edges may be apart and still be the same edge. */
 const NEAR = 0.5;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
 
 /* The page's column and its rows: where each starts and ends, its dot and its line, and for each call row its words, its
    state and its arrow. */
@@ -96,6 +99,7 @@ function readColumn() {
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, sleep, folder } = t;
   for (const [rel, text] of [[ROW.file, ROW.before], [ASK.file, ASK.before]]) {
     const file = path.join(folder, rel);
@@ -127,7 +131,7 @@ async function run(t) {
     /* The pointer onto the log's empty corner: a page left by the pointer outside its frame keeps what it last pointed
        at as pointed at. */
     const away = async () => { await c.f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {}); await sleep(300); };
-    const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+    const near = (a, b) => SP.near(a, b, PX, NEAR);
 
     /* 346 pixels wide: the Edit that waits, then answered, has its folder; Open diff takes no room. */
     const narrow = await sizeTo(NARROW);
@@ -183,7 +187,8 @@ async function run(t) {
       const pick = (tool) => got.rows.find((r) => r.tool === tool);
       const read = pick('Read'), bash = pick('Bash'), edit = pick('Edit');
       check(Math.abs(got.width - WIDTH) <= 2, `${tag}: the chat's page is about ${WIDTH} pixels wide`, got.width);
-      check(col.padding === '16px' && near(col.left, 16) && !!got.user && near(got.user.left, col.left) && !!got.userBox && near(got.userBox.left, col.left)
+      /* The log's padding is 16px exactly, or within one screen pixel where the window is zoomed out. */
+      check(SP.near(parseFloat(col.padding), 16, PX, 0) && near(col.left, 16) && !!got.user && near(got.user.left, col.left) && !!got.userBox && near(got.userBox.left, col.left)
         && !!got.reply && near(got.reply.row.left, col.left) && near(got.reply.words, col.left),
       `${tag}: the column starts 16px in, the panel's margin: your message's box and the reply's words at its edge`, { column: col, user: got.user, userBox: got.userBox, reply: got.reply });
       check(!!got.dock && near(got.dock.left, 16) && near(got.width - got.dock.right, 16), `${tag}: the message box keeps 16px at either side`, { dock: got.dock, width: got.width });

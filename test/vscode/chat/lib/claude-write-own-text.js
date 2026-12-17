@@ -15,6 +15,8 @@
  * as a change not applied, with a button for the rest (chat/media/claude-diff-fold.js).
  */
 const C = require('./t2-cards');
+const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-write-own-text] Change line ten of the plan.';
 
@@ -55,10 +57,13 @@ function bringIn(arg) {
   return true;
 }
 
-const near = (a, b) => Math.abs(a - b) <= 0.5;
+/* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { call, check, shot, until, folder } = t;
   const { PLAN, DONE } = C.turnOf('claude-write-own-text');
   C.putFiles(folder, { [PLAN.file]: PLAN.before });
@@ -88,7 +93,7 @@ async function run(t) {
     const inks = (x) => !!x && x.state === '20 lines' && x.lines && x.color === x.quiet && near(x.size, x.small);
     check(inks(waiting), 'and at its right "20 lines", in the quiet ink at 12/13 of the chat\'s text, as the panel writes it', waiting && { state: waiting.state, color: waiting.color, quiet: waiting.quiet, size: waiting.size, small: waiting.small });
     await f.evaluate(bringIn, 0);
-    await t.page.mouse.move(5, 5);
+    await pointerAway(t.page, f, t.until);
     await shot('write-own-text-01-waiting-dark', { features: ['claude-write-own-text'], part: C.EDITOR,
       expect: 'In the conversation the row "Write plan.txt" with "20 lines" at its right in small grey words, closed; under it the card "Allow write to plan.txt?" with "Overwrites the file." and its change, lines 9 to 11. Not: "+1 −1" or nothing at the row\'s right, or the row open on the lines 9 to 11 of the file.' });
 
@@ -104,7 +109,7 @@ async function run(t) {
         check(inks(x) && x.color !== waiting.color && JSON.stringify(x.rows) === JSON.stringify(asking),
           `with the ${which} theme ${themes[which]} the row says "20 lines" in that theme's quiet ink, over the same text`, x && { state: x.state, color: x.color, quiet: x.quiet, size: x.size, small: x.small });
         await f.evaluate(bringIn, 0);
-        await t.page.mouse.move(5, 5);
+        await pointerAway(t.page, f, t.until);
         if (which === 'light') {
           await shot('write-own-text-02-waiting-light', { features: ['claude-write-own-text'], part: C.EDITOR,
             expect: 'The window in a light theme. The row "Write plan.txt" with "20 lines" at its right in mid-grey words, closed, the request card under it. Not: black words, or nothing at the row\'s right.' });
@@ -124,7 +129,7 @@ async function run(t) {
     check(!!declined && declined.state === 'Declined' && !declined.lines && declined.whole && JSON.stringify(declined.rows) === JSON.stringify(notApplied),
       'once declined the row shows the text it would have written, its first 4 of 20 lines, as the panel\'s row of a declined Write', declined && { state: declined.state, whole: declined.whole, rows: declined.rows.slice(0, 6), n: declined.rows.length });
     await f.evaluate(bringIn, [0, true]);
-    await t.page.mouse.move(5, 5);
+    await pointerAway(t.page, f, t.until);
     await shot('write-own-text-04-declined', { features: ['claude-write-own-text'], part: C.EDITOR,
       expect: 'Near the top of the log, under the message, the row "Write plan.txt" marked Declined, open on the first four lines of the text, "step 01: item number 1" to "step 04: item number 4", each with its number from 1 in grey at the left, no + or − before any line and no green or red fill, and "16 more lines" under them; the card of the second Write over the rest of the log. Not: lines 9 to 11 of the file with a − line and a + line, or "20 lines" at the row\'s right.' });
 
@@ -141,7 +146,7 @@ async function run(t) {
     check(!!ran && !ran.lines && ran.state.replace(/\s+/g, ' ') === '+1 −1' && JSON.stringify(ran.rows) === JSON.stringify([' :9:step 09: item number 9', '-:10:step 10: item number 10', '+:10:step 10: item number ten', ' :11:step 11: item number 11']),
       'once it has run, its row shows the lines it changed, numbered as in the file, and "+1 −1": no longer the text', ran && { state: ran.state, whole: ran.whole, rows: ran.rows });
     await f.evaluate(bringIn, 1);
-    await t.page.mouse.move(5, 5);
+    await pointerAway(t.page, f, t.until);
     await shot('write-own-text-05-allowed', { features: ['claude-write-own-text'], part: C.EDITOR,
       expect: 'Above, the declined Write\'s first lines numbered from 1 with no + or − and "16 more lines" under them; under it the row "Write plan.txt" with "+1 −1" at its right, open on line 9, line 10 removed ("item number 10") and added ("item number ten") with their − and +, and line 11; then the reply "Line ten of the plan now reads ten.". Not: "20 lines" on the second row, or twenty lines under it.' });
   } finally {

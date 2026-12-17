@@ -175,7 +175,7 @@ test('the deny box: Enter denies with its words, Escape leaves it (on Claude Cod
   assert.match(answer, /const words = opts && opts\.withoutWords \? '' : entry\.denyBox\.value;\n\s*const message = decision === 'deny' && !entry\.denyBox\.hidden \? P\.planFeedback\(words, notes\) : '';/,
     'the words, except for a denial by Esc on Claude Code\'s card (claude-stop-kinds.test.js)');
   assert.match(answer, /if \(document\.activeElement === entry\.denyBox\) entry\.denyBox\.blur\(\);/, 'so that the message box takes the focus back');
-  assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\) \}\);/);
+  assert.match(answer, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\),\n\s+\.\.\.\(esc \? \{ byEscape: true \} : \{\}\) \}\);/);
   assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;/, 'only where the agent passes the words on');
   assert.match(PAGE, /denyMessage: m\.denyMessage === true(?:, compact: m\.compact === true)?[^}\n]* \};\n\s*for \(const e of nodes\.values\(\)\) if \(e\.item && e\.item\.kind === 'permission'\) paintDeny\(e\);/, 'a card drawn before the caps came gets its box');
   assert.match(CSS, /\.perm-deny \{[^}]*border-radius: 6px;/);
@@ -272,7 +272,7 @@ test('the allowSession button names what it grants, as Claude Code does, and kee
   for (const req of [null, {}, { allowRules: [] }, { allowRules: [null, { content: 'x' }, 'Bash'] }, { allowMode: { mode: 'plan', destination: 'session' } }, { allowDirectories: [{ path: '' }] }]) {
     assert.equal(label(req), null, JSON.stringify(req));
   }
-  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT, entry\.places\.length \? entry\.place : ''\);\n\s*const words = grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project';\n\s*\/\*[^\n]*\*\/\n\s*if \(NEW_LOOK && grant && grant\.parts && !\(RC && RC\.plainGrant\(req\)\)\) putGrant\(entry, grant\);\n\s*else \{ entry\.decide\[1\]\.partsKey = ''; put\(entry\.decide\[1\], words\); \}\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
+  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT, entry\.places\.length \? entry\.place : ''\);\n\s*const words = grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project';\n\s*\/\*[^\n]*\*\/\n\s*if \(NEW_LOOK && grant && grant\.parts && !\(RC && RC\.plainGrant\(req\)\)\) putGrant\(entry, grant\);\n\s*else \{ entry\.decide\[1\]\.partsKey = ''; entry\.decide\[1\]\.removeAttribute\('data-names-rules'\); put\(entry\.decide\[1\], words\); \}\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
     'drawn on the second answer, with the words it has had without a grant');
   assert.match(PAGE, /button\('allowSession', ccWords \? CLAUDE_ALWAYS : 'Allow in this project', ''\),/);
 });
@@ -341,8 +341,9 @@ test("a Claude Code request's second answer names the grant the engine gives wit
     'in the new look the rule by its content and the folder by its last two names are bold, the place is underlined');
   assert.deepEqual(cc({ label: 'Bash(npm test:*) for this project (just you)', rules: ['Bash(npm test:*)'], directories: [], destination: 'localSettings', where: 'this project (just you)', file: '' }).parts.slice(0, 2),
     [{ t: 'Yes, allow ' }, { t: 'npm test *', k: 'b' }], 'a command prefix as Claude Code writes it');
-  assert.match(PAGE, /function putGrant\(entry, grant\) \{[\s\S]*?const more = el\('span', 'perm-more'\);[\s\S]*?b\.replaceChildren\(words, more\);/, 'an arrow at the end of the answer');
-  assert.match(PAGE, /const grantMore = target\.closest\('\.perm-more'\);\n\s*if \(grantMore\) \{\n[^\n]*\n\s*if \(entry\) \{ entry\.grantOpen = !entry\.grantOpen; paintGrant\(entry\); \}\n\s*return;/, 'which opens the list under it without answering');
+  assert.match(PAGE, /function putGrant\(entry, grant\) \{[\s\S]*?const more = places\.length > 1 && RC \? el\('span', 'perm-more opens-places'\) : null;[\s\S]*?b\.replaceChildren\(words, \.\.\.\(more \? \[more\] : \[\]\)\);/,
+    'an arrow at the end of the answer only where it opens the menu of places');
+  assert.doesNotMatch(PAGE, /target\.closest\('\.perm-more'\)|grantOpen|paintGrant/, 'and nothing else opens from it');
   assert.equal(cc({ label: 'Bash(npm test *) for this project (just you)', rules: ['Bash(npm test:*)'], directories: [], destination: 'localSettings', where: 'this project (just you)', file: '.claude/settings.local.json' }).text,
     'Yes, allow Bash(npm test *) for this project (just you)');
   assert.deepEqual(cc({ label: 'switching back to normal mode', rules: [], directories: [], mode: 'default', destination: 'session' }), { text: 'Yes, return to normal mode', title: '' });
@@ -374,7 +375,7 @@ test("a Claude Code request's second answer keeps its grant where the user picks
   assert.match(PAGE, /if \(at && \(at\.places \|\| \[\]\)\.length && document\.activeElement === at\.decide\[1\]\) \{\n\s*e\.preventDefault\(\);\n\s*if \(!e\.repeat\) turnPlace\(at, e\.key === 'ArrowRight' \? 1 : -1\);/, 'so do Left and Right on the answer');
   assert.match(PAGE, /try \{ window\.localStorage\.setItem\(PLACE_KEY, entry\.place\); \}/, 'and the choice is kept for the next request');
   assert.match(PAGE, /const PLACE_KEY = 'agent-tower-claude-permission-destination';/, "with the rules box's, as on Claude Code's panel");
-  assert.match(PAGE, /\.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\) \}\);/, 'the answer names it');
+  assert.match(PAGE, /\.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\),\n\s+\.\.\.\(esc \? \{ byEscape: true \} : \{\}\) \}\);/, 'the answer names it');
   const { panel, chat, answers } = setup('claude');
   panel.fromPage({ type: 'ready' });
   await settle();

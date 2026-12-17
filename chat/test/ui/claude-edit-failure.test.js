@@ -33,7 +33,7 @@ test('a failed edit, write or notebook edit says Failed, and nothing else does',
   for (const name of ['Edit', 'Write', 'NotebookEdit', 'edit', 'write']) assert.equal(E.failedWord(edit({ name })), 'Failed', name);
   assert.equal(E.failedWord(edit({ name: 'edit' }), 'OpenCode'), 'Failed', 'an OpenCode page says it too');
   assert.equal(E.failedWord(edit(), 'Codex'), '', 'a Codex page keeps its row');
-  for (const name of ['Read', 'Bash', 'REPL', 'MultiEdit']) assert.equal(E.failedWord(edit({ name })), '', `${name} is not drawn as a change of its own`);
+  for (const name of ['Bash', 'REPL', 'MultiEdit']) assert.equal(E.failedWord(edit({ name })), '', `${name} is not drawn as a change of its own`);
   assert.equal(E.failedWord(edit({ state: 'done' })), '');
   assert.equal(E.failedWord(edit({ state: 'running' })), '');
   assert.equal(E.failedWord(edit({ state: 'aborted' })), '');
@@ -243,7 +243,10 @@ test('the style sheets draw the pill, the arrow, the box and the line as the pan
   for (const d of ['background: none;', 'outline-color: var(--cc-error-text);', 'color: var(--cc-error-text);']) assert.ok(hc.includes(d), d);
   assert.match(CSS, /--ef-error-mark: oklch\(from var\(--cc-error\) clamp\(\.65, l, \.68\) max\(c, \.19\) h \/ 1\);/);
   assert.match(CSS, /--ef-error-label: oklch\(from var\(--cc-error-text\) \.85 min\(c, \.11\) h\);/);
-  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed:not(.shut-row:not(.open)):has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-state.ef-word) > .chev::before').includes("content: '\\eab6';"));
+  /* The caret after Failed is the new look's, drawn by the button that folds the change (claude-failed-fold.test.js):
+     no rule draws the icon font's arrow there. */
+  assert.ok(!/\.tool-state\.ef-word\) > \.chev/.test(CSS), "no rule draws the row's arrow after Failed");
+  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word::before').includes('display: none;'), 'nor one before it');
   assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed .tool-out > .tool-row-label').includes('clip-path: inset(50%);'));
   assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));
   const line = rule(NOTES_CSS, '.tool > .cn-why');

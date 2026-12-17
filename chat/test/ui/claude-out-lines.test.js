@@ -196,11 +196,11 @@ test('the page draws a command\'s output line by line on a Claude Code or OpenCo
   assert.match(body, /if \(!OL\) \{\n\s*if \(window\.ClaudeOutLines\) window\.ClaudeOutLines\.clear\(entry\);\n\s*(?:if \(!FO\) )?setText\(entry, 'outShown', entry\.outPre, fold \? fold\.head : result\);\n\s*\}/,
     'any other box gets its text as one run, its lines cleared');
   /* The lines are painted after the page has set the box's foot, which paint may show Show more in. */
-  assert.ok(body.indexOf('if (OL) OL.paint(entry, fold ? fold.head : result, P.commandOf(it.input), !!fold, !!entry.outAll);') > body.indexOf("entry.outMore.title = 'Show the whole output';"),
+  assert.ok(body.indexOf('OL.paint(entry, fold ? fold.head : result, command, !!fold, !!entry.outAll,') > body.indexOf("entry.outMore.title = 'Show the whole output';"),
     'painted, with whether it is the whole output, after the page has set its foot');
   assert.match(PAGE, /P\.partCut\(\[\.\.\.box\.querySelectorAll\('pre, \.out-line'\)\]/, 'a line cut short makes the box open in an editor on a click');
   /* Show more is the page's out-more button, whose click shows the whole output. */
-  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,200}entry\.outAll = true;/);
+  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,800}entry\.outAll = true;/);
 });
 
 test('the page loads the lines\' style after chat.css and their script before chat.js', () => {

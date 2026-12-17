@@ -42,12 +42,12 @@ const runs = (row) => !!row && (row.activity === 'working' || row.activity === '
 const busy = (row) => !!row && (runs(row) || row.activity === 'waiting');
 
 /* 'live': no window or other program shows it, and its agent still runs it (a Session's `live`), as in the conversation
-   host after its tab closed. */
+   host after its tab closed, unless the list counts it closed (closedAt), the agent keeping it idle. */
 function stripeOf(row) {
   if (!row) return '';
   if (row.here) return 'here';
   if (row.elsewhere && row.elsewhere.length) return 'elsewhere';
-  if (row.live) return 'live';
+  if (row.live && !(row.closedAt > 0)) return 'live';
   if (row.closedAt > 0) return 'closed';
   return '';
 }
@@ -64,7 +64,7 @@ function unread(row) {
 /* `elsewhere` holds places such as another VS Code window, a terminal or a command-line run. The page draws a stripe
    for a row open in any of them, as for one open here (stripeOf). A row whose agent still runs it with no tab open
    (`live`) counts as open too. */
-const isOpen = (row) => !!row && (!!row.here || !!(row.elsewhere && row.elsewhere.length) || !!row.live);
+const isOpen = (row) => !!row && (!!row.here || !!(row.elsewhere && row.elsewhere.length) || (!!row.live && !(row.closedAt > 0)));
 
 /* The start of the 15-minute slot that `ms` falls in, on this machine's clock, whatever the time zone's offset. */
 function slotOf(ms) {

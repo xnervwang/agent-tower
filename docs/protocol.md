@@ -99,7 +99,7 @@ How an extension shows its agent's conversations in Agent Tower (`xnervwang.agen
 | `shape` | Not an object, or `protocol` is not a positive integer |
 | `core-too-old` | `protocol` is above every major in `accepts` |
 | `source-too-old` | `protocol` is below every major in `accepts` |
-| `id` | `id` is not a usable id (see limits) |
+| `id` | `id` is not a usable id (see Ids under Timing and limits) |
 | `duplicate` | A source with that id is registered |
 | `closing` | The window is closing |
 | `failed` | The core could not start, or attaching the source failed |
@@ -848,6 +848,7 @@ A source lists `'temporary'` in its features when it accepts `temporary: true` i
 | Member | Meaning |
 |---|---|
 | `sessionActions.temporary` | Optional subset of the `create` places (`'tab'`, `'sidebar'`) where the source starts temporary conversations. If omitted, the `create` places apply. |
+| `sessionActions.openAsSet` | Optional `true`: a row the user picks that names no place opens at the first place of `open`, even when the conversation was last closed elsewhere in this window, because that order follows a setting of the source's. If omitted, such a row opens where it was last closed in this window, otherwise at the first place of `open`. Reopen Closed always opens a conversation where it was closed. |
 | `runSessionAction('create', [], { where, temporary: true })` | Starts the conversation as for `create`, already temporary and with its tab marked. If the source knows the id, it returns it and the core registers it. If the source returns `''`, the core does not guess which conversation it started. The source calls `addTemporary` once it knows the id. |
 | `runSessionAction('delete', [sessionId], { temporary: true })` | First checks that `isTemporary` is true and that no window or process has the conversation open. If either check fails, returns `'refused'` with a reason. Deletes only the conversation's record, the agent's storage for it, and its work plan file. Leaves project files, worktrees, and detached agents the conversation started alone. |
 | Tab title | Prefix the title with `⏳ ` (U+23F3 and a space) while `isTemporary` is true. Update it on `onDidChangeTemporary`. |

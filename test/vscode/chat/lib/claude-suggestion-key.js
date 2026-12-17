@@ -16,14 +16,21 @@
  *                 at its sides, 1.35 of its size high inside its edge, no fill and no shadow
  *   unfocused     the words without the key
  *   typed in      neither, while the box has words in it; both again once it is empty
+ *   selection     with lines selected in an editor beside the chat and the editor having the keyboard, the box says
+ *                 Ask Claude and the keys that bring the selection in, not the suggestion; the suggestion and its key
+ *                 again once the box has the keyboard
  *   long          a suggestion longer than the box is wide is cut with an ellipsis, the key whole after it inside the
  *                 box
- * The layer is hidden from a screen reader, and the box keeps the suggestion as its placeholder. Every length within
- * half a pixel; each colour compared with what the theme's variable comes to on the page. The theme is put back as it
- * was.
+ * The layer is hidden from a screen reader, and the box, named Message input as the panel names its own, keeps the
+ * suggestion as its placeholder. Every length within half a pixel; each colour compared with what the theme's variable
+ * comes to on the page. The theme is put back as it was.
  */
+const fs = require('fs');
+const path = require('path');
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { KEY } = require('../helper/stand-in-turns/claude-suggestion-key');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
 const TAG = '[turn:claude-suggestion-key]';
@@ -53,8 +60,9 @@ function readKey() {
     quiet: colour(hc ? 'var(--vscode-descriptionForeground)' : 'var(--cc-quiet)'),
     edge: colour(hc ? 'var(--vscode-contrastBorder)' : 'color-mix(in srgb, var(--cc-quiet) 75%, transparent)'),
     focused: !!input && document.activeElement === input && document.hasFocus(),
-    input: input && { placeholder: input.placeholder, value: input.value, box: box(input), padLeft: parseFloat(is.paddingLeft) },
-    hint: hint && { shown: shown(hint), ariaHidden: hint.getAttribute('aria-hidden'), suggestion: hint.classList.contains('has-suggestion'), box: shown(hint) ? box(hint) : null },
+    input: input && { placeholder: input.placeholder, label: input.getAttribute('aria-label'), value: input.value, box: box(input), padLeft: parseFloat(is.paddingLeft) },
+    hint: hint && { shown: shown(hint), ariaHidden: hint.getAttribute('aria-hidden'), suggestion: hint.classList.contains('has-suggestion'), keys: hint.classList.contains('has-keys'),
+      text: hint.textContent, box: shown(hint) ? box(hint) : null },
     words: ws && { text: words.textContent, style: ws.fontStyle, size: parseFloat(ws.fontSize), color: ws.color, family: ws.fontFamily, padEnd: ws.paddingInlineEnd,
       overflow: ws.textOverflow, cut: words.scrollWidth > words.clientWidth, box: box(words) },
     keyThere: !!key,
@@ -73,7 +81,9 @@ async function run(t) {
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const c = await common.open(t, 'suggestion-key');
   if (!c) return;
-  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+  const PX = await SP.screenPx(t.page);
+  const near = (a, b) => SP.near(a, b, PX, NEAR);
+  const EDGES = 2 * SP.edge(1, PX);
   const read = () => c.f.evaluate(readKey);
   /* Waits for `pass` to hold of what the page reads, and gives that reading, or the last one when it does not. */
   const reading = async (pass, ms = 20000) => (await until(async () => { const v = await read().catch(() => null); return v && pass(v) ? v : null; }, ms, 200)) || read();
@@ -92,8 +102,8 @@ async function run(t) {
       await focusBox();
       const v = await reading((x) => x.theme === tag && suggesting(KEY.short)(x) && x.focused && !!x.key);
       check(v.theme === tag && suggesting(KEY.short)(v), `${name}: the empty, idle box shows the suggestion in the layer over it`, { theme: v.theme, input: v.input, hint: v.hint, words: v.words });
-      check(!!v.hint && v.hint.ariaHidden === 'true' && !!v.input && v.input.placeholder === KEY.short,
-        `${name}: the layer is hidden from a screen reader, and the box keeps the suggestion as its placeholder`, { hint: v.hint, input: v.input });
+      check(!!v.hint && v.hint.ariaHidden === 'true' && !!v.input && v.input.placeholder === KEY.short && v.input.label === 'Message input',
+        `${name}: the layer is hidden from a screen reader, and the box, named Message input, keeps the suggestion as its placeholder`, { hint: v.hint, input: v.input });
       const w = v.words, k = v.key;
       check(!!w && w.style === 'italic' && near(w.size, v.chat) && w.color === v.quiet && w.padEnd === '1px',
         `${name}: the suggestion is in italics at the chat's text size (${v.chat}px), in the panel's quiet ink, 1px kept at its end`, { words: w, quiet: v.quiet });
@@ -102,15 +112,15 @@ async function run(t) {
       const size = v.chat * 0.85;
       check(near(k.size, size) && k.weight === '500' && k.style === 'normal' && k.color === v.quiet && k.family === w.family,
         `${name}: the key is at .85 of the chat's text size (${size.toFixed(2)}px), weight 500, upright, in the words' ink and font`, { key: k, quiet: v.quiet, family: w.family });
-      check(k.widths.every((x) => x === '1px') && k.styles.every((x) => x === 'solid') && k.colors.every((x) => x === v.edge),
+      check(k.widths.every((x) => SP.isEdge(x, 1, PX)) && k.styles.every((x) => x === 'solid') && k.colors.every((x) => x === v.edge),
         `${name}: the key has a 1px solid edge in a control's edge colour (${tag.startsWith('high-contrast') ? "the theme's contrast border" : 'the quiet ink at 75%'})`, { widths: k.widths, styles: k.styles, colors: k.colors, edge: v.edge });
       check(k.radii.every((x) => x === '4px') && k.pads.join(' ') === '0px 4px 0px 4px' && k.fill === 'rgba(0, 0, 0, 0)' && k.shadow === 'none',
         `${name}: the key has corners of 4px, 4px in at its sides, no fill and no shadow`, { radii: k.radii, pads: k.pads, fill: k.fill, shadow: k.shadow });
-      check(near(k.box.height, size * 1.35 + 2), `${name}: the key is 1.35 of its size high inside its 1px edges (${(size * 1.35 + 2).toFixed(2)}px)`, k.box);
+      check(near(k.box.height, size * 1.35 + EDGES), `${name}: the key is 1.35 of its size high inside its 1px edges (${(size * 1.35 + 2).toFixed(2)}px)`, k.box);
       check(near(k.box.left - w.box.right, 8), `${name}: the key is 8px after the words`, { words: w.box, key: k.box });
       check(near((k.box.top + k.box.bottom) / 2, (w.box.top + w.box.bottom) / 2), `${name}: the key is centred on the words' line`, { words: w.box, key: k.box });
       check(k.box.right <= v.hint.box.right + NEAR, `${name}: the key is inside the box`, { key: k.box, hint: v.hint.box });
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const opts = { features: ['claude-suggestion-key'], part: common.EDITOR,
         expect: `A Claude Code conversation in ${name}: the message "${TAG} short" and the reply "${KEY.replies.short}". At the foot of the page the empty message box, with the text cursor in it, shows "${KEY.short}" in slanted ${tag.startsWith('high-contrast') ? 'dim' : 'grey'} letters and, a little after them on the same line, a small key cap reading "Tab" with a thin ${tag.startsWith('high-contrast') ? 'contrast-coloured' : 'grey'} outline and rounded corners. Not: upright letters for the suggestion, nor a filled or shadowed key cap.` };
       if (tag === 'dark') await shot('claude-suggestion-key-01-dark', opts);
@@ -127,7 +137,7 @@ async function run(t) {
     const away = await reading((x) => !x.focused && !x.key && suggesting(KEY.short)(x));
     check(!away.focused && away.keyThere && !away.key && !!away.words && away.words.style === 'italic',
       'with the box not having the keyboard, the suggestion shows in italics without the Tab key', { focused: away.focused, keyThere: away.keyThere, key: away.key, words: away.words });
-    await page.mouse.move(2, 450);
+    await pointerAway(page, c.f, until);
     await shot('claude-suggestion-key-05-unfocused-dark', { features: ['claude-suggestion-key'], part: common.EDITOR,
       expect: `The same conversation in Dark 2026 with the keyboard away from the message box: the empty box shows "${KEY.short}" in slanted grey letters and nothing after them. Not: the "Tab" key cap.` });
 
@@ -139,6 +149,25 @@ async function run(t) {
     const emptied = await reading((x) => suggesting(KEY.short)(x) && x.focused && !!x.key);
     check(suggesting(KEY.short)(emptied) && !!emptied.key, 'with the box empty again, the suggestion and its key show again', { hint: emptied.hint, words: emptied.words, key: emptied.key });
 
+    /* Lines selected in an editor beside the chat, the editor having the keyboard: the box offers the keys that bring
+       them in, as the Claude Code panel does, and the suggestion waits. */
+    const file = path.join(t.folder, 'suggestion-key-selection.txt');
+    fs.writeFileSync(file, ['one', 'two', 'three', 'four', 'five'].join('\n') + '\n');
+    await call(`const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(arg));
+      const ed = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false, preview: false });
+      ed.selection = new vscode.Selection(1, 0, 3, 2); return true;`, file);
+    const picked = await reading((x) => !x.focused && !!x.input && x.input.placeholder === 'Ask Claude' && !!x.hint && x.hint.keys);
+    check(!!picked.input && picked.input.placeholder === 'Ask Claude' && !!picked.hint && picked.hint.keys && !picked.hint.suggestion && /to mention selection$/.test(picked.hint.text),
+      'with lines selected in an editor that has the keyboard, the box says Ask Claude and the keys that bring them in, not the suggestion',
+      { focused: picked.focused, input: picked.input, hint: picked.hint });
+    await shot('claude-suggestion-key-07-selection-dark', { features: ['claude-suggestion-key'], part: common.EDITOR,
+      expect: `The same conversation in Dark 2026 beside suggestion-key-selection.txt, whose lines two to four are selected, the text cursor in that file: the chat's empty message box shows "Ask Claude" in grey and after it, smaller, the keys that bring the selection in, ending "to mention selection". Not: the suggestion "${KEY.short}" in slanted letters, nor a "Tab" key cap.` });
+    await focusBox();
+    const back = await reading((x) => suggesting(KEY.short)(x) && x.focused && !!x.key);
+    check(suggesting(KEY.short)(back) && !!back.key && !back.hint.keys, 'with the box having the keyboard again, the suggestion and its Tab key are back', { input: back.input, hint: back.hint, key: back.key });
+    await call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.toString() === vscode.Uri.file(arg).toString());
+      await vscode.window.tabGroups.close(tabs); return true;`, file).catch(() => {});
+
     await c.send(`${TAG} long`);
     const ended2 = await c.ended(KEY.replies.long);
     check(!!ended2, 'the turn with the long suggestion ends with its reply', ended2 && ended2.log.slice(-300));
@@ -146,9 +175,9 @@ async function run(t) {
     const long = await reading((x) => suggesting(KEY.long)(x) && x.focused && !!x.key);
     const lw = long.words, lk = long.key;
     check(!!lw && lw.cut && lw.overflow === 'ellipsis', 'a suggestion longer than the box is wide is cut with an ellipsis', lw);
-    check(!!lw && !!lk && near(lk.box.left - lw.box.right, 8) && lk.box.right <= long.hint.box.right + NEAR && near(lk.box.height, long.chat * 0.85 * 1.35 + 2),
+    check(!!lw && !!lk && near(lk.box.left - lw.box.right, 8) && lk.box.right <= long.hint.box.right + NEAR && near(lk.box.height, long.chat * 0.85 * 1.35 + EDGES),
       'the Tab key stays whole 8px after the cut words, inside the box', { words: lw && lw.box, key: lk && lk.box, hint: long.hint && long.hint.box });
-    await page.mouse.move(2, 450);
+    await pointerAway(page, c.f, until);
     await shot('claude-suggestion-key-06-long-dark', { features: ['claude-suggestion-key'], part: common.EDITOR,
       expect: `The conversation in Dark 2026 after the second turn's reply "${KEY.replies.long}": the empty message box shows the start of the long suggestion "Rewrite the parser so that every token..." in slanted grey letters, cut with an ellipsis, and after it the whole "Tab" key cap at the box's right. Not: the suggestion running past the box, nor the key cap cut off or on a second line.` });
     common.drewCleanly(check, ended2 || await c.state(), 'the suggestion turns');

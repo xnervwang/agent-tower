@@ -21,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const { CLOSE_DOC } = require('./t3-replies-paste');
 const { OPENING, MCP, PROBLEM, FINDING, FETCH, CLOSING } = require('../helper/stand-in-turns/t3-replies-rows');
 
 /* How the Claude Code panel names the editor's diagnostics tool and its server, and asks to call it. */
@@ -134,8 +135,10 @@ async function run(t) {
   const rows = () => c.f.evaluate(readRows);
   const mcpOf = (x) => (x || []).find((r) => r.classes.includes('mcp-row')) || null;
   /* The read-only document the page opened last, as the active editor has it. */
-  const opened = () => call('const e = vscode.window.activeTextEditor; return e ? { scheme: e.document.uri.scheme, path: e.document.uri.path, line: e.selection.active.line, text: e.document.getText().slice(0, 4000) } : null;');
-  const closeEditor = async () => { await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => false); await c.again(); };
+  const opened = () => call('const e = vscode.window.activeTextEditor; return e ? { uri: e.document.uri.toString(), scheme: e.document.uri.scheme, path: e.document.uri.path, line: e.selection.active.line, text: e.document.getText().slice(0, 4000) } : null;');
+  /* Closes the editor of `o` (what opened() answered) by its document rather than the active editor, which can be the
+     conversation's tab when the chat page has just taken the focus back (CLOSE_DOC). */
+  const closeEditor = async (o) => { await call(CLOSE_DOC, o.uri).catch(() => false); await c.again(); };
   /* Answers a request card waiting with its first answer once one is there, marking it so that it is not read or
      answered again: true, or null when none came. */
   const answerAsk = (ms) => until(() => c.f.evaluate(() => {
@@ -164,8 +167,25 @@ async function run(t) {
     check(!!done && done.open && !done.classes.includes('mcp-bare') && !!done.output && done.output.includes(MCP.output) && done.input === null,
       'once the call ends its row opens by itself on the result, without the input', done || await rows());
     check(!!done && !!done.request && done.request.shown && done.request.words === 'Request' && done.request.expanded === 'false'
-      && done.request.label === 'Request, import_details (Importer)' && done.headTip === 'Hide the result',
+      && done.request.label === 'Request, import_details (Importer)' && done.headTip === '',
       'Request is at the right of the row, named after the tool and its server for a screen reader', done && { request: done.request, headTip: done.headTip });
+    // R2b. Request is pressed in a block 24px tall, 4px past its words either side; under the pointer its words are in
+    // the text's colour.
+    const reqOf = () => c.f.evaluate(() => {
+      const q = document.querySelector('#log .tool.mcp-row .tool-request');
+      const w = q.querySelector('.tool-request-words');
+      const b = q.getBoundingClientRect(), wb = w.getBoundingClientRect();
+      const p = document.createElement('span');
+      p.style.color = 'var(--vscode-foreground)';
+      document.body.append(p);
+      const fg = getComputedStyle(p).color;
+      p.remove();
+      return { h: b.height, padLeft: wb.left - b.left, color: getComputedStyle(q).color, fg };
+    });
+    await c.f.hover('#log .tool.mcp-row .tool-request');
+    const reqLit = await reqOf();
+    check(Math.abs(reqLit.h - 24) <= 0.5 && Math.abs(reqLit.padLeft - 4) <= 0.5 && reqLit.color === reqLit.fg,
+      'Request is pressed in a block 24px tall reaching 4px past its words, its words in the text\'s colour under the pointer', reqLit);
     await c.f.click('#log .tool.mcp-row .tool-request');
     const shownIn = await until(async () => { const m = mcpOf(await rows()); return m && m.request && m.request.expanded === 'true' ? m : null; }, 5000);
     check(!!shownIn && shownIn.open && !!shownIn.input && shownIn.input.startsWith('IN') && shownIn.input.includes(`query: ${MCP.input.query}`) && !!shownIn.output,
@@ -214,7 +234,7 @@ async function run(t) {
     await c.f.click('#log .tool.diag-row .tool-state[data-opens="output"]');
     const result = await until(async () => { const o = await opened(); return o && o.scheme !== 'file' && o.text === '[]' ? o : null; }, 10000);
     check(!!result, 'No problems reported opens the call\'s result in an editor', await opened());
-    if (result) await closeEditor();
+    if (result) await closeEditor(result);
 
     // R6. The Report findings card.
     const review = all.find((r) => r.name === 'Report findings');
@@ -246,7 +266,7 @@ async function run(t) {
     await c.f.click('#log .review-findings .finding-place a.file-link');
     const file = await until(async () => { const o = await opened(); return o && o.scheme === 'file' && o.path.endsWith('/sum.js') ? o : null; }, 10000);
     check(!!file && file.line === FINDING.line - 1, "the finding's place opens its file at its line", await opened());
-    if (file) await closeEditor();
+    if (file) await closeEditor(file);
 
     // R9. Closed, the MCP row hides Request with its box.
     await c.f.click('#log .tool.mcp-row > .tool-head');

@@ -11,12 +11,13 @@
    find bar and the box of a program that quit; the rows, the replies, the pinned message and the find bar end as far
    from the page's right side as the message box does, the log's scrollbar (--sb, chat.js) counted in that margin as
    the panel counts its own. While the rail can show (agentTower.chat.conversationNavigation) the right side keeps at
-   least the rail's room, its 27px buttons and 8px clear of them, so that no line runs under the rail in a narrow page;
-   in a page 70px wider than the column the margin is wider than that. An open request is as wide as the message box:
-   wider than the log's column by what the rail's room takes past the margin. */
+   least the rail's room: 35px beside the scrollbar, as Claude Code Plus keeps beside the panel's for its own rail, so
+   that no line runs under the rail in a narrow page; in a page wider than the column by 70px and twice the scrollbar
+   the margin is wider than that. An open request is as wide as the message box: wider than the log's column by what
+   the rail's room takes past the margin. */
 body:not([data-agent="Codex"]) {
   --chat-edge: 16px;
-  --rail-room: 35px;
+  --rail-room: calc(35px + var(--sb, 0px));
   --ask-w: min(var(--dock), calc(100% + max(0px, var(--rail-room) - var(--chat-edge))));
 }
 body:not([data-agent="Codex"])[data-off~="conversationNavigation"] {
@@ -60,14 +61,11 @@ body:not([data-agent="Codex"]) .tool-head {
   padding-inline: 4px;
 }
 
-/* The words after a call's name, the file's name of a Read or an Edit as much as what a command does, in the weight the
-   panel gives them, and those that are not a link in its text's colour (--cc-primary where the page defines it); an MCP
-   call's words keep the text's weight, as there. */
+/* The words after a call's name, the file's name of a Read or an Edit as much as what a command does and an MCP call's
+   tool, in the weight the panel gives them, and those that are not a link in its text's colour (--cc-primary where the
+   page defines it). */
 body:not([data-agent="Codex"]) .tool:not(.other) > .tool-head .tool-summary {
   font-weight: 500;
-}
-body:not([data-agent="Codex"]) .tool.mcp-row > .tool-head .tool-summary {
-  font-weight: 400;
 }
 body:not([data-agent="Codex"]) .tool:not(.other) > .tool-head .tool-summary:not(.file-link):not(.plan-link) {
   color: var(--cc-primary, var(--at-ink-read));
@@ -88,6 +86,17 @@ body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" 
 }
 body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary:not(.file-link) > .tool-pattern {
   color: var(--cc-primary, var(--at-ink-read));
+}
+/* The pattern in quotes and the folder searched in brackets, "def load" (in expenses), as the panel writes them. */
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-pattern::before,
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-pattern::after {
+  content: '"';
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-folder::before {
+  content: '(';
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-folder::after {
+  content: ')';
 }
 
 /* The arrow that opens a row. The panel draws one only after the words that fold the row's box (a change's counts,
@@ -225,10 +234,18 @@ body:not([data-agent="Codex"]) .tool.tl.state-aborted::before {
    button on the page's fill over the end of the folder or the words, 2px before the state's words (a change's counts),
    else 2px before the row's end. The row is the box they are placed in, so that each finds its own row's words or arrow.
    On a log 700px wide or wider Open diff covers no words, as on the panel: it stays there only while it fits between
-   the file's name or its folder and that end, and is not drawn otherwise. */
-body:not([data-agent="Codex"]) .tool-head > .tool-state:not(:empty),
-body:not([data-agent="Codex"]) .tool-head:has(> .tool-state:empty) > .chev {
-  anchor-name: --row-end;
+   the file's name or its folder and that end, and is not drawn otherwise.
+   Every row names its anchors the same, so each row keeps its names to itself (anchor-scope): a button finds its own
+   row's, and laying out a long log does not look each row's button up among the anchors of all the rows. Where
+   anchor-scope is not supported the rows name no anchors, and the button is placed at the row's end. */
+@supports (anchor-scope: all) {
+  body:not([data-agent="Codex"]) .tool-head {
+    anchor-scope: --row-end, --row-name, --row-folder;
+  }
+  body:not([data-agent="Codex"]) .tool-head > .tool-state:not(:empty),
+  body:not([data-agent="Codex"]) .tool-head:has(> .tool-state:empty) > .chev {
+    anchor-name: --row-end;
+  }
 }
 body:not([data-agent="Codex"]) .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]) {
   position: absolute;
@@ -256,12 +273,21 @@ body:not([data-agent="Codex"]) .tool-head:not(:hover):not(:focus-within) > .tool
   opacity: 0;
   pointer-events: none;
 }
-@container (min-width: 700px) {
-  body:not([data-agent="Codex"]) .tool-head > .tool-lead {
-    anchor-name: --row-name;
+/* Where anchor-scope is not supported the button at the row's end can lie over the row's words there, which come
+   after it and are positioned: it is drawn over them, so that the pointer on it finds the button. */
+@supports not (anchor-scope: all) {
+  body:not([data-agent="Codex"]) .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]) {
+    z-index: 1;
   }
-  body:not([data-agent="Codex"]) .tool-head > .tool-dir bdi {
-    anchor-name: --row-folder;
+}
+@container (min-width: 700px) {
+  @supports (anchor-scope: all) {
+    body:not([data-agent="Codex"]) .tool-head > .tool-lead {
+      anchor-name: --row-name;
+    }
+    body:not([data-agent="Codex"]) .tool-head > .tool-dir bdi {
+      anchor-name: --row-folder;
+    }
   }
   body:not([data-agent="Codex"]) .tool-head > .tool-act.tool-open-diff:not([hidden]) {
     left: max(anchor(--row-name right, 0px), anchor(--row-folder right, 0px));
@@ -302,10 +328,203 @@ body:not([data-agent="Codex"]).vscode-high-contrast {
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
   border: 1px solid var(--cc-well-border);
 }
+/* Any other call's box (a file's change or contents under a Write or Edit row, settled or stopped) has its edge in the
+   same colour, as the panel draws every tool row's box: so in a dark side bar, whose background is lighter than .2,
+   the edge shows nothing, and a light page's is its hairline. A high contrast theme keeps the contrast border and the
+   colours chat.css and its sheets give it there. */
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .tool > .tool-body {
+  border-color: var(--cc-well-border);
+}
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-row + .tool-row {
   border-top-color: var(--cc-box-divider);
 }
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) .tool.cc-shell:not(.cn-noted) .tool-in.one-row + .tool-row {
   margin-top: -6px;
   border-top: none;
+}
+/* A shell call's box is filled with the page's well (--cc-well, claude-look.css), as the Claude Code panel's new look
+   fills a Bash row's box: faintly lighter than the page in a dark tab, darker than it in a dark side bar, the editor's
+   background in a light side bar, faintly darker in a light tab, nothing in a high contrast theme. Its rows are set as
+   the panel sets a Bash row's box: 6px in from the box's edge all round, the command and what it printed with only 4px
+   at their sides, so that a row of one line is that line and 12px. */
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
+  background: var(--cc-well);
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body > .tool-row {
+  padding: 6px;
+}
+/* The line between a command and what it printed is drawn, the box's divider, as the panel parts a Bash row's box
+   under a command longer than one row: chat.css takes the line away on every page outside a high contrast theme, as a
+   Codex page keeps it; a command of one row still has none (the one-row rule above, the more specific). */
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body > .tool-row + .tool-row {
+  border-top: 1px solid var(--cc-box-divider);
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-row pre {
+  padding: 0 4px;
+}
+/* Under a long output, its count of more lines and Open in editor start 3px under its last line, on a row of their
+   words' size and a half, as the panel's are; the count's button reaches 4px over and under that row and 4px out to
+   its left, its words where they were, inside a 1px edge that shows nothing (padding 3px 5px 3px 7px); its arrow
+   takes no more height than its words. */
+body:not([data-agent="Codex"]) .tool.cc-shell .out-more {
+  margin: -1px 0 -4px -4px;
+  padding: 3px 5px 3px 7px;
+  border: 1px solid transparent;
+  line-height: 1.5;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .out-more::after {
+  line-height: 1;
+}
+/* Under the pointer the count's words take the text's colour and nothing is drawn behind them; its focus ring is 2px
+   inside its edge; as the panel draws its buttons of more lines. */
+body:not([data-agent="Codex"]) .tool.cc-shell .out-more:hover {
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .out-more:focus-visible {
+  outline-offset: -2px;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .out-open {
+  margin-top: 3px;
+  line-height: 1.5;
+}
+/* While a command runs in the foreground, what it has printed so far is in a box joined under its card
+   (claude-live-box.js marks the card cc-live), as the Claude Code panel's new look shows it: the card's lower edge is
+   then the line between them, in the box's divider colour, its lower corners square; under a command of one row
+   (cc-live-one) outside a high contrast theme there is no line, and the output starts at the box's top. The box has
+   the card's fill and edge but at its top, its lower corners round, and shows twelve lines at most, scrolling: its
+   lines in the output's type and colour, 10px in from its left, each line's rows after its first set in by --hang
+   (two characters unless the script sets it); under them, when only the end of the output came, how much there was. */
+body:not([data-agent="Codex"]) .tool.cc-shell.cc-live > .tool-body {
+  margin-bottom: 0;
+  border-bottom-color: var(--cc-box-divider);
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .tool.cc-shell.cc-live.cc-live-one > .tool-body {
+  border-bottom: none;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .cc-live-box {
+  margin: 0 0 4px;
+  border: 1px solid var(--cc-well-border);
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+  background: var(--cc-well);
+}
+body:not([data-agent="Codex"]) .tool.cc-shell:not(.open) > .cc-live-box {
+  display: none;
+}
+body:not([data-agent="Codex"]) .cc-live-box > .cc-live-out {
+  max-height: 12lh;
+  margin: 0;
+  padding: 6px 2px 6px 10px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  border-radius: 0 0 7px 7px;
+  color: var(--cc-primary, var(--vscode-foreground));
+  font-family: var(--mono);
+  font-size: var(--small);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .tool.cc-shell.cc-live-one > .cc-live-box > .cc-live-out {
+  padding-top: 0;
+}
+body:not([data-agent="Codex"]) .cc-live-out > span {
+  display: block;
+  padding-left: var(--hang, 2ch);
+  text-indent: calc(-1 * var(--hang, 2ch));
+}
+body:not([data-agent="Codex"]) .cc-live-box.cc-live-cut > .cc-live-out {
+  border-radius: 0;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .cc-live-box.cc-live-cut > .cc-live-out {
+  border-bottom: 1px solid var(--cc-box-divider);
+}
+body:not([data-agent="Codex"]) .cc-live-box > .cc-live-note {
+  margin: 6px 10px;
+  color: var(--cc-quiet, var(--at-ink-quiet));
+  font-size: var(--small);
+}
+/* On a Claude Code or OpenCode page Request is pressed anywhere in a block 24px tall, or its line's height when that is
+   more, and 4px past its words either side, its words and caret in the middle of it, as the panel's new look makes it;
+   the row is laid out as with its words alone. Under the pointer and in the focus its words take the text's colour,
+   the focus ring 1px inside the block with the panel's round corners. */
+body:not([data-agent="Codex"]) .tool-head > .tool-request {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: max(24px, 1lh);
+  margin: calc((1lh - max(24px, 1lh)) / 2) -4px;
+  padding: 0 4px;
+  border-radius: 6px;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-request:hover,
+body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible {
+  color: var(--vscode-foreground);
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible {
+  outline-offset: -1px;
+}
+
+/* A question cancelled, or left without an answer by a stopped turn (chat.js marks its row `q-declined`), as the panel's
+   new look draws that row: Declined at the row's end as the pill above, with the arrow that folds its box after it; its
+   dot the quiet ring; no line under its title; and its box framed and filled as a call's box is (the Bash box above),
+   8px by 10px inside its edge, holding only the questions, without Show all options. */
+body:not([data-agent="Codex"]) .question.settled.q-declined > .perm-result,
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-box > .q-show-all {
+  display: none;
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined > .perm-title {
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--at-ink-quiet);
+  font: inherit;
+  font-size: var(--small);
+  font-weight: 400;
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-state > span:first-child {
+  --cc-outcome-ink: var(--cc-ink-read, var(--at-ink-read));
+  --cc-outcome-share: 17%;
+  padding-inline: .5em;
+  border-radius: 1em;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--cc-outcome-ink) var(--cc-outcome-share), transparent);
+  color: var(--cc-outcome-ink);
+  font-weight: 500;
+  line-height: normal;
+}
+body:not([data-agent="Codex"]).vscode-light .question.settled.q-declined .q-state > span:first-child {
+  --cc-outcome-ink: var(--cc-ink-strong, var(--at-ink-strong));
+  --cc-outcome-share: 15%;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .question.settled.q-declined .q-state > span:first-child {
+  padding-block: 1px;
+  outline-color: var(--vscode-contrastBorder);
+  background: none;
+}
+body:not([data-agent="Codex"]) .question.tl.settled.q-declined::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--cc-quiet, var(--at-ink-quiet));
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-box {
+  padding: 8px 10px;
+  border: 1px solid var(--cc-well-border);
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) .question.settled.q-declined .q-box {
+  background: var(--cc-well);
+}
+body:not([data-agent="Codex"]) .question.settled.q-declined .q-box legend {
+  padding-bottom: 0;
 }

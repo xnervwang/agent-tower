@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * How the Claude engine reads a long transcript as a conversation is opened: the first screen of history from the
- * transcript's end (history.js historyOf), the turns before its earlierHistory event when the page asks for them, and
+ * How the Claude engine reads a long transcript as a conversation is opened: the first screen of history, what follows
+ * the last compaction, from the transcript's end (history.js historyOf), the turns before its earlierHistory event when
+ * the page asks for them, and
  * the files the conversation changed (session-changes.js) from the whole transcript, a piece of at most PIECE bytes at a
  * time and from where the count before stopped. What the page is given for the history is pinned: the same events,
  * earlierHistory place and earlier turns whatever the other reads at the same time. Against a made-up transcript of
@@ -22,6 +23,8 @@ const TURNS = 600;
 const FILES = 30;
 /* The turn whose Write carries content longer than a piece. */
 const LONG_AT = 45;
+/* The turn after which the conversation was compacted; the turns after it are the first screen. */
+const COMPACTED_AT = TURNS - 20;
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const iso = (ms) => new Date(ms).toISOString();
 
@@ -93,6 +96,13 @@ function transcriptLines() {
     rec({ type: 'assistant', message: { id: `msg_${i}_b`, model: 'claude-fake-1', role: 'assistant', type: 'message', content: [{ type: 'text', text: filler(i, 40000 + (i % 7) * 1000) }],
       stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 5 } }, uuid: reply, parentUuid: res, timestamp: iso(t + 3000) });
     parent = reply;
+    if (i === COMPACTED_AT) {
+      const boundary = uuid(++n);
+      rec({ type: 'system', subtype: 'compact_boundary', content: 'Conversation compacted', parentUuid: null, logicalParentUuid: parent, uuid: boundary, timestamp: iso(t + 4000),
+        compactMetadata: { trigger: 'auto', preTokens: 150000 } });
+      parent = uuid(++n);
+      rec({ type: 'user', isCompactSummary: true, message: { role: 'user', content: `Summary of turns 0 to ${i}` }, uuid: parent, parentUuid: boundary, timestamp: iso(t + 5000) });
+    }
     if (i % 10 === 9) out.push(JSON.stringify({ type: 'cost-state', totalCostUSD: (i + 1) / 100, modelUsage: { 'claude-fake-1': { inputTokens: 20 * (i + 1), outputTokens: 10 * (i + 1), costUSD: (i + 1) / 100 } } }));
     if (i === TURNS - 5) out.push(JSON.stringify({ type: 'custom-title', customTitle: 'A long one', sessionId: SID }));
   }
@@ -175,8 +185,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const ev = await H.historyOf(transcript);
     const r = w.stop();
     const e = ev.find((x) => x.type === 'earlierHistory');
-    eq([ev.filter((x) => x.type === 'turnStart').length, !!e, r.bytes <= 2 * PIECE, r.biggest <= PIECE], [H.TURNS, true, true, true],
-      'the first screen of a long transcript is its last turns, read from its end');
+    eq([ev.filter((x) => x.type === 'turnStart').length, !!e, r.bytes <= 2 * PIECE, r.biggest <= PIECE], [TURNS - 1 - COMPACTED_AT, true, true, true],
+      'the first screen of a long transcript is the turns after its last compaction, read from its end');
   }
   {
     /* Opening the conversation as a page does: the history it is given, while the engine's other reads of the
@@ -203,4 +213,4 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 };
 /* [first screen's events, its earlierHistory place, their digest, the earlier turns' events, their earlierHistory place,
    their digest], as the replay gives them for the transcript transcriptLines() writes. */
-const PINNED = [365, 29336501, '8cb77af668ded4e9', 363, 26656070, 'fe76af9758ebeee8'];
+const PINNED = [120, 31169027, 'bb52c97aea61e8b0', 303, 28934864, 'b239a58391a49613'];
