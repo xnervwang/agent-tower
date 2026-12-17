@@ -4350,6 +4350,9 @@
     if (kept) { painter = DF.painterOf(kept, painter, change.rows); change = kept.change; if (whole) whole.digits = kept.digits; }
     /* Each of those lines with the indent of the rows it wraps onto, a long one cut (claude-line-cut.js). */
     if (kept && DF.dressOf) painter = DF.dressOf(kept, painter);
+    /* A box DF does not hold (a request card) with its long lines cut as the panel builds a change, each with its words. */
+    const capped = !kept && typeof DF !== 'undefined' && DF && DF.capOf ? DF.capOf(change, !!whole) : null;
+    if (capped) { painter = DF.cutWordsOf(capped, DF.painterOf(capped, painter, change.rows)); change = capped.change; }
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
     const paint = painter ? painter(change.rows) : null;

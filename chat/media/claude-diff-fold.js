@@ -10,6 +10,8 @@
  * (folds' hold) and its drawChange draws what fold gives of the change with foot under it; the tests require this file;
  * the page loads it as window.ClaudeDiffFold before chat.js.
  *
+ * - Each line of the change is first cut as the panel cuts it when it builds a change (claude-line-cut.js capped), also
+ *   once the button is pressed, and so is each line of a box the page does not fold (capOf).
  * - The rows shown are counted in the lines they take on screen: a line added or removed (any line of a whole file)
  *   takes as many as its text wraps to at `perLine` characters a line, any other row one. A change is shown whole when
  *   it takes no more than LINES of them and SLACK more: 4 for a change not applied, 6 for a whole file or in a box under
@@ -151,9 +153,11 @@
     const whole = !!o.whole;
     const split = !!o.split && !whole;
     const per = perLine(o.width || 0, o.fontSize, split);
-    /* Its long lines cut until the button is pressed (claude-line-cut.js), and counted as they are cut. */
-    const cuts = !o.more && LC ? LC.cut(given, { per, whole }) : null;
-    const rows = cuts ? cuts.rows : given;
+    /* Its lines cut as the panel builds a change, then its long lines cut until the button is pressed
+       (claude-line-cut.js), and counted as they are cut. */
+    const base = LC ? LC.capped(given).rows : given;
+    const cuts = !o.more && LC ? LC.cut(base, { per, whole }) : null;
+    const rows = cuts ? cuts.rows : base;
     const tall = (r) => (isLine(r) && (r.k !== ' ' || whole) ? Math.ceil((String(r.t || '').length || 1) / per) : 1);
     const { lines, most } = budget({ whole, notApplied: !!o.notApplied, width: o.width || 0, more: o.more || 0, removed: o.removed || 0 });
     let kept = rows.map((_, i) => i);
@@ -354,6 +358,20 @@
     function dressOf(kept, painter) {
       return LC ? LC.painterOf(doc, kept.change.rows, painter, !!(kept.opts && kept.opts.whole)) : painter;
     }
+    /* What box `box`, which the page does not fold (a request card), shows of `change`, `whole` a whole file's text: its
+       lines cut as fold first cuts them (claude-line-cut.js capped), in the shape fold gives ({ change, index, opts }),
+       or null when none is cut. */
+    function capOf(change, whole = false) {
+      if (!LC || !change || !Array.isArray(change.rows)) return null;
+      const c = LC.capped(change.rows);
+      if (!c.shortened) return null;
+      return { change: { ...change, rows: c.rows }, index: c.rows.map((_, i) => i), opts: { whole: !!whole } };
+    }
+    /* What paints the lines `capped` (capOf) shows: `painter`, then each line cut dressed with its words only
+       (claude-line-cut.js dress). */
+    function cutWordsOf(capped, painter) {
+      return LC ? LC.painterOf(doc, capped.change.rows, painter, !!capped.opts.whole, true) : painter;
+    }
     function showAll(box) {
       const s = state.get(box);
       if (!s || !s.change || !s.draw) return false;
@@ -493,7 +511,7 @@
       }
       box.appendChild(row);
     }
-    return { hold, opens, fold: foldBox, foot, foldRow, recheck, showAll, painterOf, dressOf };
+    return { hold, opens, fold: foldBox, foot, foldRow, recheck, showAll, painterOf, dressOf, capOf, cutWordsOf };
   }
 
   /* The painter (media/chat.js drawChange's: the rows to what paints row i's text) of the rows a fold `kept` shows of a

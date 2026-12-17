@@ -107,6 +107,8 @@ const STYLES = Object.freeze([
   /* A row's long lines cut and the rows a line wraps onto indented, after chat.css, claude-whole-file.css and
      claude-diff-fold.css, whose rules for its lines it adds to. */
   ['media', 'claude-line-cut.css'],
+  /* A request card's long lines cut, after claude-line-cut.css, whose words for a call's row it gives the card. */
+  ['media', 'claude-card-cut.css'],
   /* A row's removed lines folded to a row of their own, after claude-diff-fold.css, whose rules for its button it adds
      to. */
   ['media', 'claude-removed-fold.css'],
