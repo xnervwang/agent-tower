@@ -10,7 +10,8 @@
  * (media/claude-line-cut.js) is a stretch of its own, coloured from what is kept of it. A line over LINE_CHARS
  * characters whole is coloured once it is cut to fewer, and leaves the other lines of its side coloured; one still over
  * LINE_CHARS as it is cut stays plain on its own; one whose start is cut off stays plain. The request card, which cuts
- * none, colours its change as before.
+ * none, colours its change as before. The extension sends a page each line of a change clipped to 400 characters
+ * (src/ui/view-model.js changeView), so these are the page's rules for whatever lines it is given.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
