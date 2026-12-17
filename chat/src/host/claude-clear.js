@@ -18,7 +18,8 @@
  *                  waits }) does: resolves its id, or '' when none opened
  *   log(line)      optional
  *   rename(id, t)  optional: renames conversation `id` to `t`
- *   noteOn(id, t)  optional: shows the line `t` on conversation `id`'s page once it is open
+ *   noteOn(id, t, words)  optional: shows the line `t` on conversation `id`'s page once it is open, under the /clear
+ *                  with `words` typed as your message
  *   replied(id)    optional: whether conversation `id` has had a reply of the agent's or a summary of its earlier
  *                  turns; taken as true when not given
  *
@@ -66,7 +67,7 @@ function createClaudeClear({ vscode, snapshot, asking = () => false, goesOn = ()
       const made = await create({ engine: 'claude', where: inSidebar ? 'sidebar' : 'tab', folder: typeof conv.cwd === 'string' ? conv.cwd : '', waits: true,
         ...(channel ? { channel } : {}), ...(!inSidebar && panel.viewColumn ? { viewColumn: panel.viewColumn } : {}) });
       if (!made) return false;
-      if (named && noteOn) noteOn(made, kept ? NOTE : NOTE_EMPTY);
+      if (named && noteOn) noteOn(made, kept ? NOTE : NOTE_EMPTY, named);
       /* The sidebar's view now shows the new one; a tab closes once the new one's is open beside it. */
       if (!inSidebar) { try { panel.dispose(); } catch (e) { log(`closing the tab of ${conv.id} after Clear session: ${(e && e.message) || e}`); } }
       return true;

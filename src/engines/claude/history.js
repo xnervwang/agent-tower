@@ -272,9 +272,13 @@ function sentWhileRunning(rec, q) {
  * nobody typed.
  */
 function typedMessage(rec, at) {
-  const shown = shownText(userText(shownContentOf(rec)));
+  const said = userText(shownContentOf(rec));
+  const shown = shownText(said);
   const ev = { type: 'userMessage', text: shown, at, messageId: rec.uuid || undefined };
   if (shown.startsWith(NOTICE_HEAD)) ev.synthetic = true;
+  /* A slash command the program recorded as one it ran (<command-name>): the page draws its name as a command's even
+     before it knows the program's commands, as Claude Code's panel goes by the record first. */
+  else if (shown.startsWith('/') && commandRunOf(said)) ev.command = true;
   const attached = [...ideContextOf(contentOf(rec)), ...imagesOf(rec), ...documentsOf(rec)];
   if (attached.length) ev.attachments = attached;
   return ev;
@@ -929,7 +933,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         const run = r.commandRun && typeof r.commandRun === 'object' ? r.commandRun : {};
         flushCompaction();
         lastAt = at;
-        localLine(localCommandOf(r.content, { command: run.command, args: run.args, id: r.uuid, at }), offset);
+        localLine(localCommandOf(r.content, { command: run.command, args: run.args, form: run.form, outcome: r.commandOutcome, plugin: run.plugin, id: r.uuid, at }), offset);
       } else if (r.subtype === 'informational' && r.isSidechain !== true) {
         /* A message a hook stopped is not kept: its line is a turn of its own, as the turn begun for it ran live. */
         const ev = promptBlockedOf(r.content, r.promptSubmitEnding, { id: r.uuid, at });

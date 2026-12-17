@@ -82,7 +82,7 @@ test("what a command of the program's own said is a line with its time, its inli
   assert.deepEqual(P.codeSpans(''), [{ text: '', code: false }]);
   assert.match(PAGE, /entry\.lineTime = el\('span', 'time'\);\n\s*entry\.lineBody = el\('span', 'notice-text'\);\n\s*entry\.el\.append\(entry\.lineTime, entry\.lineBody\);/);
   assert.match(PAGE, /const spans = \(text\) => P\.codeSpans\(text\)\.map\(\(p\) => \(p\.code \? el\('code', '', p\.text\) : document\.createTextNode\(p\.text\)\)\);/);
-  assert.match(PAGE, /if \(!rewound\) stampIn\(entry\.lineTime, item\);[\s\S]{0,900}\} else entry\.lineBody\.replaceChildren\(\.\.\.spans\(said\)\);/,
+  assert.match(PAGE, /if \(!rewound\) stampIn\(entry\.lineTime, item\);[\s\S]{0,900}\} else entry\.lineBody\.replaceChildren\(\.\.\.\(CN \? CN\.words\(noted, item, said, spans, el\) : spans\(said\)\)\);/,
     'its time, and its words with their inline code, unless it is the new look\'s line after a code rewind');
   assert.match(CSS, /\.notice\.level-local code \{\n\s*font-family: var\(--mono\);/);
 });

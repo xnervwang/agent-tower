@@ -36,13 +36,20 @@ test('the box has 7px above and below, 11px after, its words 12px in, and a 1px 
   assert.ok(/^border-width: 1px 1px 1px 3px;/.test(rule('body:not(.vscode-high-contrast):not([data-agent="Codex"]) .msg.user .user-box')));
 });
 
-test('Show more and Show less are on a row of their own, 24px high, in the text colour on the message\'s fill, with an arrow', () => {
+test('Show more and Show less are on a row of their own, 24px high, in the text colour on the box\'s own fill, with the panel\'s caret', () => {
   const b = rule(`${P} .msg.user .fold-less`);
   assert.ok(b.startsWith('position: static;'), b);
   assert.ok(/min-height: max\(24px, /.test(b), b);
-  assert.ok(/color: var\(--at-fg\); background: var\(--own-fill\); box-shadow: inset 0 0 0 1px transparent;/.test(b), b);
-  assert.strictEqual(rule(`${P} .msg.user .fold-less .codicon`), 'display: inline-block; font-size: 12px;');
-  assert.strictEqual(rule(`${P} .msg.user .fold-less .codicon`, true), 'transform: rotate(180deg);');
+  assert.ok(/color: var\(--at-fg\); background: var\(--own-bg\); box-shadow: inset 0 0 0 1px transparent;/.test(b), b);
+  assert.strictEqual(rule(`${P} .msg.user .fold-less > .fold-caret`), 'flex: none; width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px); '
+    + 'height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px); margin: 0 1px; rotate: 90deg; fill: none; stroke: currentColor; '
+    + 'stroke-width: 1.67; stroke-linecap: round; stroke-linejoin: round;');
+  assert.strictEqual(rule(`${P} .msg.user .fold-less > .fold-caret`, true), 'rotate: -90deg;', 'pointing up on Show less');
+  assert.ok(!/\.fold-(?:more|less) \.codicon/.test(css), 'no codicon arrow of their own');
+  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  assert.match(page, /b\.append\(document\.createTextNode\(text\), AGENT === 'Codex' \? icon\('chevron-down'\) : thoughtCaret\('fold-caret'\)\);/,
+    'the page draws the caret in lines on a page other than Codex\'s');
+  assert.match(page, /function thoughtCaret\(cls = 'thought-caret'\) \{\n\s*const svg = document\.createElementNS\(SVG_NS, 'svg'\);\n\s*svg\.setAttribute\('class', cls\);/);
 });
 
 test('in a high contrast theme Show more and Show less are underlined words, the pointer giving a 1px dashed ring of the focus colour', () => {
@@ -70,6 +77,11 @@ test('Fork or rewind is a 24px square inside the box, 6px from its right, with a
 test('the pinned copy leaves 35px at its right for a 24px arrow in the text colour, placed from the bottom', () => {
   assert.strictEqual(rule(`${P} #pinned`, true), 'padding: 7px 35px 7px 9px;');
   assert.strictEqual(rule(`${P} #pinned > .pin-more`), 'position: absolute; right: 5px; bottom: calc(var(--vscode-chat-font-size, 13px) * 0.75 - 5px); width: 24px; height: 24px; color: var(--at-fg);');
+});
+
+test('the pinned copy closed runs its words on as one paragraph, cut with the ellipsis after the last letter; opened it keeps their lines', () => {
+  assert.strictEqual(rule(`${P} #pinned:not(.open) .pinned-text`), 'white-space: normal;');
+  assert.ok(!css.includes(`${P} #pinned.open .pinned-text`), 'opened, the lines chat.css keeps');
 });
 
 test('the sheet comes after chat.css and claude-row-look.css, whose rules for your message it replaces', () => {

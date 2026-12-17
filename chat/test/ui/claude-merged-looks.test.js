@@ -46,7 +46,7 @@ test('a slash command you sent has its name drawn once, by userWords', () => {
   assert.ok(from > 0 && to > from, 'the drawing of your message');
   const user = page.slice(from, to);
   assert.equal((user.match(/entry\.body\.replaceChildren\(/g) || []).length, 2, 'the body is filled once for a relayed message and once for yours');
-  assert.match(user, /entry\.body\.replaceChildren\(\.\.\.userWords\(item\.text\)\);/);
+  assert.match(user, /entry\.body\.replaceChildren\(\.\.\.userWords\(item\.text, true, item\.command === true\)\);/);
   assert.doesNotMatch(user, /commandName/, 'nothing marks a name of its own after userWords');
   assert.match(page, /const name = el\('span', 'sent-cmd', cmd\);\n {6}name\.dataset\.commandName = cmd\.slice\(1\);/);
   assert.match(read(STEPS, 'claude-sent-fork.js'), /names: user\.querySelectorAll\('\[data-command-name\]'\)\.length/, 'the step counts the names in the message');

@@ -12,7 +12,8 @@
  *   Needs input in the empty page's list of recent conversations is a pill: weight 500, its ends round (1em), half its
  *       size wide each side, the reading ink on 17% of itself;
  *   /clear hello there, in a conversation with a reply, opens a new conversation in its tab, sends none of the words and
- *       says "The text after /clear wasn’t sent. It’s now the name of the earlier session in Session history.";
+ *       shows the /clear as your message, then the note "The text after /clear wasn’t sent. It’s now the name of the
+ *       earlier session in Session history." under it;
  *   the + in the chat sidebar's title bar reads New Session; Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in the
  *       sidebar's message box puts the focus in the file editor.
  * The channel setting, the engine setting and the tabs are put back.
@@ -122,13 +123,16 @@ async function run(t) {
     const next = await until(async () => { const x = ((await k.tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
     const nf = next ? await until(() => k.pageOf(next), 30000) : null;
     if (next) ids.push(next);
-    const said = nf ? await until(async () => { const x = await nf.evaluate(readMenu); return x.note === NOTE ? x : null; }, 15000) : null;
-    check(!!said, `/clear hello there opens a new conversation in the tab's place whose page says "${NOTE}"`, nf ? await nf.evaluate(readMenu).then((x) => x.note) : next);
+    /* The /clear and its note in the new page's conversation (view-model ui.cleared): the message, then the note. */
+    const cleared = () => { const n = document.querySelector('#log .notice.cleared-note'); const u = document.querySelector('#log .msg.user .bubble');
+      return { note: n ? (n.querySelector('.notice-text') || n).textContent : '', message: u ? u.textContent : '', over: (document.getElementById('note') || {}).hidden === false ? document.getElementById('note').textContent : '' }; };
+    const said = nf ? await until(async () => { const x = await nf.evaluate(cleared); return x.note === NOTE ? x : null; }, 15000) : null;
+    check(!!said && said.message === '/clear hello there' && !said.over, `/clear hello there opens a new conversation in the tab's place whose page shows the /clear as your message and under it "${NOTE}"`, nf ? await nf.evaluate(cleared) : next);
     check(!sentIn(log).some((m) => /hello there/.test(JSON.stringify(m))), 'and the words after /clear are not sent to the program', sentIn(log));
     if (said) {
       await shot('claude-y6-misc-03-clear-words', { features: ['claude-y6-misc'], part: EDITOR,
-        expect: `A new, empty Claude Code chat tab with the line "${NOTE}" over its message box, and no message "/clear hello there" in it.`,
-        avoid: 'No earlier "[turn:echo] Ready." message or its reply on this page, and no "/clear hello there" sent as a message.' });
+        expect: `A new Claude Code chat tab: your message "/clear hello there" at the top of its conversation and under it a small grey line with a short dash before it, "${NOTE}".`,
+        avoid: 'No earlier "[turn:echo] Ready." message or its reply on this page, no reply to the /clear, and no yellow line over the message box.' });
     }
 
     // Y4. The sidebar's + reads New Session; Ctrl+Esc in its message box goes to the file editor.

@@ -370,6 +370,9 @@ const STYLES = Object.freeze([
   /* The colours of selected words and of links on a Claude Code or OpenCode page, after claude-look.css, whose inks
      they use. */
   ['media', 'claude-page-inks.css'],
+  /* A note in a Claude Code or OpenCode conversation, a command's answer the program gives as one and the line under a
+     /clear, after chat.css, whose rules for a command's line it replaces for these. */
+  ['media', 'claude-command-note.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
@@ -567,6 +570,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-map-look.js'],
   /* A background command's row and a subagent's call row, which chat.js reads as window.ClaudeRunningRows. */
   ['media', 'claude-running-rows.js'],
+  /* The line of what a command the program ran itself said, as a note with its time and Copy, which chat.js reads as
+     window.ClaudeCommandNote; after page-extras.js, whose stamp and split it uses. */
+  ['media', 'claude-command-note.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

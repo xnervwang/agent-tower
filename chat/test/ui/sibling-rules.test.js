@@ -249,7 +249,7 @@ test('a page marks those replies as it marks the lines, and shows their Copy and
      page and a row kept out of sight on a Codex page, and so does your next message (claude-reply-room.test.js has
      what the Interrupted row does). */
   assert.match(body, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(AGENT === 'Codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/);
-  assert.match(body, /P\.lastReplies\(kids\.map\(\(n\) => \{\n\s*const c = n\.classList;\n\s*return \{ reply: c\.contains\('msg'\) && c\.contains\('reply'\), ends: ends\(c, n\) \};/);
+  assert.match(body, /P\.lastReplies\(kids\.map\(\(n\) => \{\n\s*const c = n\.classList;\n\s*return \{ reply: said\(c\), ends: ends\(c, n\) \};/);
   assert.match(body, /n\.classList\.toggle\('last-reply', last\.has\(n\)\)/);
   assert.ok(CSS.includes('body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,'));
   assert.ok(!/last-reply/.test(CSS.replace(/body\[data-agent\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,|\(\.last-reply, chat\.js markLines\)/g, '')), 'nothing else reads the mark');

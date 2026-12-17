@@ -375,16 +375,23 @@ const localText = (raw) => String(raw || '').replace(/<\/?local-command-(?:stdou
 /*
  * The output of a command the program ran itself (/model, /rename and the like) as a line for the user: an `other` event
  * of kind 'localCommand', `title` its first line without Markdown code marks, `text` the whole of it, `detail` the
- * command and its arguments when the program names them, and status 'failed' for what it wrote to stderr. null for
- * none.
+ * command and its arguments when the program names them, with the form the program gives the answer in (`form`, one
+ * of NOTE_FORMS, by which Claude Code's panel draws it as a note), how the command came out when the program says
+ * (`outcome`, its kind, such as 'unavailable_headless'), and `plugin` true for a command a plugin started; status
+ * 'failed' for what it wrote to stderr. null for none.
  */
-function localCommandOf(raw, { command = '', args = '', id = '', at } = {}) {
+const NOTE_FORMS = new Set(['note', 'note_and_more', 'columns']);
+function localCommandOf(raw, { command = '', args = '', form = '', outcome = null, plugin = '', id = '', at } = {}) {
   const text = localText(raw);
   if (!text) return null;
   const title = (text.split('\n').map((l) => l.trim()).find(Boolean) || '').replace(/`([^`]*)`/g, '$1');
   const ev = { type: 'other', kind: 'localCommand', title, text, status: /<local-command-stderr>/.test(String(raw)) ? 'failed' : 'done', at };
   if (id) ev.id = `local:${id}`;
-  if (command) ev.detail = { command: String(command), args: String(args || '') };
+  const came = outcome && typeof outcome === 'object' && typeof outcome.kind === 'string' && outcome.kind ? outcome.kind.slice(0, 40) : '';
+  if (command || came) {
+    ev.detail = { command: String(command || ''), args: String(args || ''), ...(NOTE_FORMS.has(form) ? { form } : {}),
+      ...(came ? { outcome: came } : {}), ...(typeof plugin === 'string' && plugin ? { plugin: true } : {}) };
+  }
   return ev;
 }
 
@@ -1228,7 +1235,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (!msg.parent_tool_use_id && (typeof msg.local_command_source === 'string' || (msg.local_command_run && typeof msg.local_command_run === 'object'))) {
       const run = msg.local_command_run && typeof msg.local_command_run === 'object' ? msg.local_command_run : {};
       const ev = localCommandOf(typeof msg.local_command_source === 'string' ? msg.local_command_source : userText(m.content),
-        { command: run.command, args: run.args, id: msg.uuid, at });
+        { command: run.command, args: run.args, form: run.form, outcome: msg.local_command_outcome, plugin: run.plugin, id: msg.uuid, at });
       if (!ev) return;
       begin(out, at, true);
       out.push(ev);
@@ -1290,7 +1297,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       if (LOCAL_OUTPUT.test(text)) {
         const run = msg.local_command_run && typeof msg.local_command_run === 'object' ? msg.local_command_run : {};
         const ev = /^\s*<local-command-caveat>/.test(text) || /^Compacted\b/.test(localText(text)) ? null
-          : localCommandOf(text, { command: run.command, args: run.args, id: msg.uuid, at });
+          : localCommandOf(text, { command: run.command, args: run.args, form: run.form, outcome: msg.local_command_outcome, plugin: run.plugin, id: msg.uuid, at });
         if (ev) out.push(ev);
         return;
       }
