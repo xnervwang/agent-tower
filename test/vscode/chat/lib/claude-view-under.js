@@ -246,7 +246,9 @@ async function run(t) {
     if (check(!!wrote, 'the turn asks to write a file, and its card shows the change under its folder line', await f.evaluate(readWrite))) {
       const chatSize = (await f.evaluate(readWrite)).chat;
       for (const aim of [440, 380]) {
-        const fits = (x) => isWrite(x) && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - (aim + less)) < groupPage * 0.15;
+        /* A card read as the page has its new size but before its view was worked out again for it keeps a view of a
+           size the group passed through, far under the page's: such a reading is not yet the card's. */
+        const fits = (x) => isWrite(x) && Math.abs(x.width - WIDTH) <= 2 && Math.abs(x.page - (aim + less)) < groupPage * 0.15 && x.view > x.page / 2;
         let y = null;
         for (let i = 0; i < 3 && !fits(y); i++) {
           await layout(share, Math.min(1, Math.max(0.12, (aim + less) / groupPage)));
