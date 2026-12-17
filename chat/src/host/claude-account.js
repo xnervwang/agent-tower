@@ -12,7 +12,9 @@
  *   agentTower.chat.claudeAccountUsageView   what that dialog shows of a conversation ({ sessionId }), for the session
  *                                            list to draw it in place, as Claude Code's Sessions view opens it beside
  *                                            the list: { view } (ClaudeExtras.usageView), or null when the engine has
- *                                            not reported the conversation's account; with `manageUrl`, the page of
+ *                                            not reported the conversation's account, once the conversation's program
+ *                                            has given its figures again where the engine can ask (refreshUsage), as
+ *                                            Claude Code's dialog asks each time it opens; with `manageUrl`, the page of
  *                                            Manage usage on claude.ai, while the dialog links it
  *   agentTower.chat.logOutOfClaude           Log out: `claude auth logout` with a channel's program, as Claude Code's
  *                                            Logout runs it, without asking first and with "Signing out of Claude…"
@@ -224,16 +226,24 @@ function createClaudeAccount({ vscode, log = () => {}, engines, openUsage, front
   }
 
   /* What the Account and usage dialog shows of the conversation named: the figures the engine keeps for it (its
-     accountInfo's `details`), as the chat page's dialog has them. null when there are none. */
+     accountInfo's `details`), as the chat page's dialog has them. null when there are none. Where the engine can ask
+     the conversation's program for them again (refreshUsage), as Claude Code's dialog asks each time it opens, a
+     Promise of that, with the figures of its answer. */
   function detailsView(arg, now = Date.now()) {
     const sessionId = arg && typeof arg.sessionId === 'string' ? arg.sessionId : typeof arg === 'string' ? arg : '';
     const e = claude();
     if (!sessionId || !e || typeof e.accountInfo !== 'function') return null;
-    let info = null;
-    try { info = e.accountInfo(sessionId); } catch (err) { log(`Account and usage: ${messageOf(err)}`); return null; }
-    const details = info && typeof info === 'object' && typeof info.then !== 'function' ? info.details : null;
-    if (!details || typeof details !== 'object') return null;
-    try { return { view: usageView(details, now) }; } catch (err) { log(`Account and usage: ${messageOf(err)}`); return null; }
+    const kept = () => {
+      try { return e.accountInfo(sessionId); } catch (err) { log(`Account and usage: ${messageOf(err)}`); return null; }
+    };
+    const viewOf = (info) => {
+      const details = info && typeof info === 'object' && typeof info.then !== 'function' ? info.details : null;
+      if (!details || typeof details !== 'object') return null;
+      try { return { view: usageView(details, now) }; } catch (err) { log(`Account and usage: ${messageOf(err)}`); return null; }
+    };
+    if (typeof e.refreshUsage !== 'function') return viewOf(kept());
+    return Promise.resolve().then(() => e.refreshUsage(sessionId)).then((r) => r, (err) => { log(`Account and usage: ${messageOf(err)}`); return null; })
+      .then((r) => viewOf(r && typeof r === 'object' ? r : kept()));
   }
 
   return {
