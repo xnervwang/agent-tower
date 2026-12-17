@@ -328,6 +328,7 @@ const mentionRules = require('../host/mentions');
 const { toolDiffSides } = require('../host/tool-diff');
 const { writeText, readsFile } = require('../host/write-text');
 const diffGroup = require('../host/diff-group');
+const claudeOpenColumn = require('../host/claude-open-column');
 const codexFiles = require('../host/codex-files');
 const missingFile = require('../host/claude-missing-file');
 const editSearch = require('../host/claude-edit-search');
@@ -2440,8 +2441,10 @@ ${files.scripts}
     if (typeof text === 'string' && text.trim()) this.post({ type: 'askAbout', text: text.slice(0, 20000) });
   }
 
-  /* `searchText`, from an Edit's row on a Claude Code page, is selected where the file holds it (claude-edit-search.js). */
-  async openFile(ref, line, col, searchText = '') {
+  /* `searchText`, from an Edit's row on a Claude Code page, is selected where the file holds it (claude-edit-search.js);
+     `end`, from a Read's row there, is the last line of those from `line` selected. A Claude Code page's file opens in
+     the group Claude Code's panel picks (claude-open-column.js), any other page's beside the conversation. */
+  async openFile(ref, line, col, searchText = '', end = 0) {
     if (this.conversation && this.conversation.engine === 'codex') return codexFiles.openFile(this, ref, line, col);
     const file = ref ? await this.resolveFile(ref, true) : '';
     /* A file not there, also one a call waiting for its answer is to write, is said so as the Claude Code panel says it
@@ -2453,11 +2456,14 @@ ${files.scripts}
     }
     const { Uri, Range, ViewColumn, commands } = this.vscode;
     const options = { preview: true };
-    if (ViewColumn) options.viewColumn = ViewColumn.Beside;
+    if (this.state.engine === 'claude') {
+      const column = claudeOpenColumn.openColumn(this.vscode, this.chatTab(), Uri.file(file), { lock: this.groupOptions().lock, last: diffGroup.lastEditorColumn() });
+      if (column !== undefined) options.viewColumn = column;
+    } else if (ViewColumn) options.viewColumn = ViewColumn.Beside;
     if (searchText) return editSearch.openAt(this.vscode, Uri.file(file), options, searchText, () => commands.executeCommand('vscode.open', Uri.file(file), options));
     if (line > 0 && typeof Range === 'function') {
       const c = col > 0 ? col - 1 : 0;
-      options.selection = new Range(line - 1, c, line - 1, c);
+      options.selection = end >= line ? new Range(line - 1, 0, end, 0) : new Range(line - 1, c, line - 1, c);
     }
     await commands.executeCommand('vscode.open', Uri.file(file), options);
   }
@@ -2974,7 +2980,8 @@ ${files.scripts}
         const line = Math.floor(Number(msg.line)) || 0;
         const col = Math.floor(Number(msg.col)) || 0;
         if (msg.transcript === true) { this.openTranscript(String(msg.path || '')).catch((err) => this.showError(err)); break; }
-        this.openFile(fileRef(msg.path), line, col, editSearch.searchTextOf(msg, this.conversation && this.conversation.engine)).catch((err) => this.showError(err));
+        const end = this.state.engine === 'claude' ? Math.floor(Number(msg.end)) || 0 : 0;
+        this.openFile(fileRef(msg.path), line, col, editSearch.searchTextOf(msg, this.conversation && this.conversation.engine), end).catch((err) => this.showError(err));
         break;
       }
       case 'setFocusView':

@@ -2972,12 +2972,16 @@
     if (ok) {
       entry.summary.dataset.path = f.path;
       if (f.line) entry.summary.dataset.line = String(f.line); else delete entry.summary.dataset.line;
+      /* A Claude Code Read's name selects the lines it read (claude-read-lines.js linkLines). */
+      const span = RL ? RL.linkLines(entry.item) : null;
+      if (span) { entry.summary.dataset.line = String(span.line); entry.summary.dataset.end = String(span.end); } else delete entry.summary.dataset.end;
       /* Its hover as the Claude Code panel gives it (FL.tipOf; entry.planFile: a row of the plan file, ownRow). */
       const tip = FL ? FL.tipOf(AGENT, entry.item.name, f, entry.planFile === true) : `Open ${f.path}${f.line ? ` at line ${f.line}` : ''}`;
       if (entry.summary.title !== tip || !entry.summary.hasAttribute('title')) entry.summary.title = tip;
     } else {
       delete entry.summary.dataset.path;
       delete entry.summary.dataset.line;
+      delete entry.summary.dataset.end;
     }
   }
   /* A path that turns out to be a file is linked where the reply is already drawn; a reply is drawn again only to
@@ -13627,7 +13631,7 @@
     if (file && file.dataset.path) {
       e.preventDefault();
       api.postMessage({ type: 'openFile', path: file.dataset.path, line: Number(file.dataset.line) || 0, col: Number(file.dataset.col) || 0,
-        ...(EQ ? EQ.searchFor(AGENT, file, (id) => nodes.get(id)) : {}) });
+        ...(file.dataset.end ? { end: Number(file.dataset.end) || 0 } : {}), ...(EQ ? EQ.searchFor(AGENT, file, (id) => nodes.get(id)) : {}) });
       return;
     }
     const link = target.closest('a[href]');
