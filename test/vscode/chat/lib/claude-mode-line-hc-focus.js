@@ -22,12 +22,11 @@
  * The line's closed state kept on this computer by an earlier step is cleared first; the theme, the layout and the
  * channel setting are put back as they were.
  */
-const path = require('path');
 const C = require('./t2-cards');
 const { inks } = require('./claude-styleset');
 const pixels = require('../../lib/pixels');
-const PM = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-permission-mode.js'));
 const SP = require('./screen-px');
+const { clearKept, clearPage } = require('./claude-mode-line-cleared');
 const { pointerAway } = require('./pointer-away');
 
 const WIDTH = 393;
@@ -157,12 +156,15 @@ async function run(t) {
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
+  /* A closed line stays closed on this computer: one an earlier step closed is cleared, in the extension's record and
+     on a first page, the line looked at on a second one, and the record put back after. */
+  const putBack = await clearKept(call);
   const first = await C.open(t, { channel: 'Stand-in mode ring', profile: 't2-cards-auto' });
-  if (!first) return;
-  await first.f.evaluate((keys) => { for (const k of keys) localStorage.removeItem(k); }, Object.values(PM.KEYS));
+  if (!first) { await putBack(); return; }
+  await clearPage(first.f);
   await first.close();
   const conv = await C.open(t, { channel: 'Stand-in mode ring', profile: 't2-cards-auto' });
-  if (!conv) return;
+  if (!conv) { await putBack(); return; }
   let f = conv.f;
   let changedTheme = false;
   const now = () => f.evaluate(readRing);
@@ -254,6 +256,7 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await page.mouse.move(5, 5).catch(() => {});
     await conv.close();
+    await putBack();
   }
 }
 

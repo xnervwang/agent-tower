@@ -39,12 +39,11 @@
  * The line's closed state kept on this computer by an earlier step is cleared first; the theme, the layout and the
  * channel setting are put back as they were.
  */
-const path = require('path');
 const C = require('./t2-cards');
 const { inks, EXPECT } = require('./claude-styleset');
 const { learnPlace, learnTop } = require('./claude-mode-line-place');
-const PM = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-permission-mode.js'));
 const SP = require('./screen-px');
+const { clearKept, clearPage } = require('./claude-mode-line-cleared');
 const { pointerAway } = require('./pointer-away');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
@@ -133,14 +132,15 @@ async function run(t) {
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
-  /* A closed line stays closed on this computer: an earlier step closes it, so it is cleared on a first page, and the
-     line looked at on a second one. */
+  /* A closed line stays closed on this computer: one an earlier step closed is cleared, in the extension's record and
+     on a first page, the line looked at on a second one, and the record put back after. */
+  const putBack = await clearKept(call);
   const first = await C.open(t, { channel: 'Stand-in mode look', profile: 't2-cards-auto' });
-  if (!first) return;
-  await first.f.evaluate((keys) => { for (const k of keys) localStorage.removeItem(k); }, Object.values(PM.KEYS));
+  if (!first) { await putBack(); return; }
+  await clearPage(first.f);
   await first.close();
   const conv = await C.open(t, { channel: 'Stand-in mode look', profile: 't2-cards-auto' });
-  if (!conv) return;
+  if (!conv) { await putBack(); return; }
   let f = conv.f;
   let changedTheme = false;
   const lineNow = () => f.evaluate(readLine);
@@ -250,6 +250,7 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await page.mouse.move(5, 5).catch(() => {});
     await conv.close();
+    await putBack();
   }
 }
 
