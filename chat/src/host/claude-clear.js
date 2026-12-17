@@ -17,12 +17,16 @@
  *   create(o)      starts and opens a conversation, as newConversationId({ engine, where, folder, channel, viewColumn,
  *                  waits }) does: resolves its id, or '' when none opened
  *   log(line)      optional
+ *   rename(id, t)  optional: renames conversation `id` to `t`
+ *   noteOn(id, t)  optional: shows the line `t` on conversation `id`'s page once it is open
  *
- * clear(conversation, panel) resolves whether the new one opened.
+ * clear(conversation, panel, words) resolves whether the new one opened. With `words`, typed after /clear, they are not
+ * sent: the old conversation is named after them and the new one's page says so (NOTE), as the panel does.
  */
 const ANSWER = 'Start new session';
+const NOTE = 'The text after /clear wasn\u2019t sent. It\u2019s now the name of the earlier session in Session history.';
 
-function createClaudeClear({ vscode, snapshot, asking = () => false, goesOn = () => false, create, log = () => {} }) {
+function createClaudeClear({ vscode, snapshot, asking = () => false, goesOn = () => false, create, log = () => {}, rename = null, noteOn = null }) {
   /* Whether the user goes on: asked only while the turn runs or waits for an answer. */
   async function confirmed(id) {
     let s = null;
@@ -34,15 +38,18 @@ function createClaudeClear({ vscode, snapshot, asking = () => false, goesOn = ()
     return (await vscode.window.showWarningMessage('Start a new session?', { modal: true, detail }, ANSWER)) === ANSWER;
   }
   return {
-    async clear(conv, panel) {
+    async clear(conv, panel, words) {
       if (!conv || !panel) return false;
       if (!(await confirmed(conv.id))) return false;
+      const named = typeof words === 'string' ? words.trim() : '';
+      if (named && rename) { try { await rename(conv.id, named); } catch (e) { log(`naming ${conv.id} after /clear: ${(e && e.message) || e}`); } }
       let channel = '';
       try { const o = (conv.options() || []).find((x) => x && x.id === 'channel'); channel = o ? String(o.value || '') : ''; } catch (_) { channel = ''; }
       const inSidebar = panel.inSidebar === true;
       const made = await create({ engine: 'claude', where: inSidebar ? 'sidebar' : 'tab', folder: typeof conv.cwd === 'string' ? conv.cwd : '', waits: true,
         ...(channel ? { channel } : {}), ...(!inSidebar && panel.viewColumn ? { viewColumn: panel.viewColumn } : {}) });
       if (!made) return false;
+      if (named && noteOn) noteOn(made, NOTE);
       /* The sidebar's view now shows the new one; a tab closes once the new one's is open beside it. */
       if (!inSidebar) { try { panel.dispose(); } catch (e) { log(`closing the tab of ${conv.id} after Clear session: ${(e && e.message) || e}`); } }
       return true;
@@ -50,4 +57,4 @@ function createClaudeClear({ vscode, snapshot, asking = () => false, goesOn = ()
   };
 }
 
-module.exports = { createClaudeClear, ANSWER };
+module.exports = { createClaudeClear, ANSWER, NOTE };

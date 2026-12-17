@@ -3182,6 +3182,8 @@
       /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js). */
       if (lang && lang[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m) });
     }
+    /* A long word's breaks, as the Claude Code panel lets its text break (claude-word-breaks.js); not on Codex's page. */
+    if (AGENT !== 'Codex' && window.ClaudeWordBreaks) window.ClaudeWordBreaks.apply(target);
     wrapTables(target);
   }
 
@@ -4498,12 +4500,18 @@
     /* On a Claude Code page each press of a listing's count shows some more of its lines left out (ClaudeOutLines.unfold). */
     entry.outSteps = !!CF;
     if (fold && CF && entry.outPresses && !fold.tail) { fold = CF.unfold(fold, entry.outPresses); if (!fold) entry.outAll = true; }
+    /* What a command that failed printed, a PowerShell call's too, is drawn line by line there, its errors in the error
+       ink (window.ClaudeFailedOut). */
+    const FO = AGENT !== 'Codex' && it.state === 'error' && window.ClaudeFailedOut
+      && window.ClaudeFailedOut.takes(it.name, shell && entry.exitAtEnd, result) ? window.ClaudeFailedOut : null;
+    if (!FO && window.ClaudeFailedOut) window.ClaudeFailedOut.clear(entry);
     if (!OL) {
       if (window.ClaudeOutLines) window.ClaudeOutLines.clear(entry);
-      setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
+      if (!FO) setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
     }
-    /* A failed command's output on a Claude Code or OpenCode page, a line at a time (window.ClaudeShellFailure). */
-    if (!OL && AGENT !== 'Codex' && shell && it.state === 'error' && !fold && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
+    /* A failed command's output on a Claude Code or OpenCode page, a line at a time (window.ClaudeShellFailure), where
+       ClaudeFailedOut does not draw it. */
+    if (!OL && !FO && AGENT !== 'Codex' && shell && it.state === 'error' && !fold && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
     entry.outMore.hidden = !fold;
     entry.outOpen.hidden = !(shell && (fold || (entry.outAll && foldOf(result))));
     if (fold) {
@@ -4519,6 +4527,7 @@
        count is pressed, all of them or some more at each press, under Show less (ClaudeOutLines.less); an output folded
        over its middle has ClaudeOutTail's. */
     if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, AGENT === 'Claude Code' && !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result)) || (fold && entry.outPresses > 0 && !fold.tail)));
+    if (FO) FO.paint(entry, { text: fold ? fold.head : result, all: result, folded: !!fold, whole: !!entry.outAll, opens: FO.opens(it.result) });
     /* Under the whole output of any other command on a Claude Code page, a short listing's or a failed one's, the count's
        button says Show less (ClaudeOutLess.foot). */
     if (OF && shell) OF.foot(entry, !!entry.outAll && !tailed && !(entry.outLess && entry.outLess.isConnected));
@@ -14074,6 +14083,17 @@
       paintSend();
       SQ.open();
       if (btw[1] && btw[1].trim()) SQ.ask(btw[1]);
+      return;
+    }
+    /* /clear with words after it on a Claude Code page is Clear session, the words not sent but the name of the
+       conversation it leaves, as on the Claude Code panel (src/host/claude-clear.js). */
+    const clearWords = AGENT === 'Claude Code' ? /^\/clear\s+(\S[\s\S]*)$/.exec(text.trim()) : null;
+    if (clearWords && pageCommands().some((c) => c.name === 'clear' && c.over === true)) {
+      input.value = '';
+      closeMenu();
+      saveDraft();
+      paintSend();
+      api.postMessage({ type: 'pageCommand', name: 'clear', text: clearWords[1] });
       return;
     }
     /* One that stands in for the agent's command of its name, typed bare, runs here as picked from the menu. */

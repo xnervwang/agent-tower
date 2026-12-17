@@ -66,9 +66,12 @@
   function fold(entry, button, keyboard, refold, scroller) {
     const top = button.getBoundingClientRect().top;
     refold();
-    /* The page's lines of a box (claude-out-lines.js), which measure whether one is cut short. */
+    /* The page's lines of a box (claude-out-lines.js) and of a failed command's (claude-failed-out.js), which measure
+       whether one is cut short; each leaves a box that is not its own alone. */
     const lines = globalThis.ClaudeOutLines;
     if (lines) lines.foot(entry);
+    const failed = globalThis.ClaudeFailedOut;
+    if (failed) failed.measure(entry);
     if (button.hidden) return;
     button.focus({ preventScroll: true });
     if (scroller) {

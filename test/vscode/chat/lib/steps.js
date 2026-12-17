@@ -395,6 +395,8 @@ const NEEDS = {
   'claude-worktree-follow': [],
   'claude-card-asks': [],
   'claude-diff-preview': [],
+  'claude-y6-misc': [],
+  'claude-failed-out': [],
   'claude-out-less': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

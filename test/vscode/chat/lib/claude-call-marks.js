@@ -6,8 +6,9 @@
 /*
  * The marks on a Claude Code call's row, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t3-replies-common.js, helper/stand-in-turns/claude-call-marks.js), as the Claude Code panel's new look draws them
- * (chat/media/claude-call-marks.css, claude-shell-failure.js): a Python command that fails and a command of one long
- * line. In Dark Modern, Light Modern and Default High Contrast: the failed row's "Exit code 1" is a pill of weight 500,
+ * (chat/media/claude-call-marks.css, claude-shell-failure.js; the failed output, which starts with its exit code, by
+ * claude-failed-out.js, whose error part here is the whole last line): a Python command that fails and a command of
+ * one long line. In Dark Modern, Light Modern and Default High Contrast: the failed row's "Exit code 1" is a pill of weight 500,
  * its ends round, 12/13 of the chat's text, in the panel's failure label on its error mark (a ring of the error text in
  * high contrast); its output is three lines, the last in the error text's colour and the others not; in high contrast
  * its box's edge is the error text's colour. The long command's rows after its first start under its first word, with an
@@ -35,7 +36,13 @@ function readMarks(cmds) {
     const ex = f.querySelector('.tool-head > .exit-code');
     const es = getComputedStyle(ex);
     const b = ex.getBoundingClientRect();
-    const lines = [...f.querySelectorAll('.tool-out pre > .fail-line')].map((s) => ({ cls: s.className, text: s.textContent, color: getComputedStyle(s).color }));
+    /* Each line of the output, drawn by claude-shell-failure.js or claude-failed-out.js, in the colour its words are
+       drawn in: the colour of the part in the error ink when that part is the whole line (`partly` when it is less). */
+    const lines = [...f.querySelectorAll('.tool-out pre > :is(.fail-line, .out-fail)')].map((s) => {
+      const e = s.querySelector('.out-error');
+      const whole = !!e && e.textContent === s.textContent.replace(/\n$/, '');
+      return { cls: s.className, text: s.textContent, color: getComputedStyle(whole ? e : s).color, partly: !!e && !whole };
+    });
     failed = { exit: { text: ex.textContent, hidden: ex.hidden, weight: es.fontWeight, size: parseFloat(es.fontSize), radius: es.borderTopLeftRadius, h: r2(b.height),
       color: es.color, bg: es.backgroundColor, outline: es.outlineColor, outlineStyle: es.outlineStyle }, lines,
     edge: getComputedStyle(f.querySelector('.tool-body')).borderTopColor, out: (f.querySelector('.tool-out pre') || {}).textContent || '' };
@@ -106,7 +113,7 @@ async function run(t) {
 
       // CM3. The output's lines, the last in the error ink; the box's edge in high contrast.
       const ls = v.failed.lines;
-      check(ls.length === 3 && ls[2].cls === 'fail-line fail-last' && ls[2].color === v.err.color && ls[0].color !== v.err.color && ls[1].color !== v.err.color,
+      check(ls.length === 3 && !ls.some((l) => l.partly) && ls[2].color === v.err.color && ls[0].color !== v.err.color && ls[1].color !== v.err.color,
         `${tag}: the output is three lines, only the last in the error text's colour`, { ls, err: v.err });
       check(v.failed.out === OUT.failed.output, `${tag}: the box keeps the output's words as they are, without the exit code`, v.failed.out);
       if (high) check(v.failed.edge === v.err.color, `${tag}: the failed box's edge is the error text's colour`, { edge: v.failed.edge, err: v.err });

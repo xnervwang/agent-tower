@@ -73,6 +73,9 @@ const STYLES = Object.freeze([
   /* A long output folded between its first and last lines on a Claude Code page, after claude-out-lines.css, whose
      rules for its lines it adds to. */
   ['media', 'claude-out-tail.css'],
+  /* What a failed command printed line by line on a Claude Code or OpenCode page, its errors in claude-error-ink.css's
+     ink, after chat.css, whose rules for the box's text and height it replaces. */
+  ['media', 'claude-failed-out.css'],
   /* Show less under a command's whole output on a Claude Code page, after chat.css, claude-out-fold.css and
      claude-out-tail.css, whose rules for the box's button it sets again for that button. */
   ['media', 'claude-out-less.css'],
@@ -417,6 +420,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-lines.js'],
   /* After claude-out-lines.js, whose shapes of a line it uses. */
   ['media', 'claude-out-tail.js'],
+  /* What a failed command printed, line by line, which chat.js draws its box with. */
+  ['media', 'claude-failed-out.js'],
   /* Show less under a command's whole output on a Claude Code page, which chat.js folds the box again with. */
   ['media', 'claude-out-less.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
@@ -447,6 +452,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-page-head.js'],
   /* The "plan" of a row of Claude's plan file as a link of its own, which chat.js reads as window.ClaudePlanLink. */
   ['media', 'claude-plan-link.js'],
+  /* Where a long word in a reply may break, which chat.js renderMarkdown puts in. */
+  ['media', 'claude-word-breaks.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],

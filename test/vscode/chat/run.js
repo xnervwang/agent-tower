@@ -4967,6 +4967,16 @@ async function main() {
        opened from the row's change by a click or Enter: its place, look, focus and how it closes, in a dark, a light and
        a high contrast theme, on the stand-in claude program (lib/claude-diff-preview.js). */
     if (!real && step('claude-diff-preview')) await require('./lib/claude-diff-preview').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
+    /* /reset lighting Clear session, /copy's words, a table's long words breaking, Needs input's pill, the sidebar's +
+       reading New Session and Ctrl+Esc from the sidebar's message box to the file editor, on the stand-in claude
+       program (lib/claude-y6-misc.js). */
+    if (!real && step('claude-y6-misc')) await require('./lib/claude-y6-misc').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* What a failed command printed, line by line on a Claude Code page about 742 pixels wide, as the new look draws
+       it: its errors in the panel's error ink, a PowerShell record's message among them, the lines of a long output
+       held to six, four, two or eight rows, Show more under them and every line whole after it, in a dark, a light
+       and a high contrast theme, where the box is edged in the error ink, on the stand-in claude program; then an
+       OpenCode page drawn the same, and a Codex page keeping its own box (lib/claude-failed-out.js). */
+    if (!real && step('claude-failed-out')) await require('./lib/claude-failed-out').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The foot of a Claude Code command's whole output where no other fold draws one, a short listing's and a failed
        command's: Show less with the focus where its count of more lines or Show more was, its arrow up and read out as
        its words, Open in editor at its right, in the quiet ink, its words underlined in a high contrast theme; Show less
