@@ -98,8 +98,8 @@
   const ODD_ESCAPE = /(\\u(?:061C|200[EF]|202[A-E]|206[6-9])|<U\+[0-9A-F]{4,5}>|\\u\{[0-9A-F]+\})/;
   /* How many escapes a folder boxes at most; those after them are plain words. */
   const BOXES_MAX = 200;
-  /* The runs of folder `f`, the words between its escapes (ODD_ESCAPE) and the escapes, alternately, the BOXES_MAX
-     escapes after the first kept in the last run of words. */
+  /* Folder `f` split at its escapes (ODD_ESCAPE): words and escapes alternately, with the escapes after the first
+     BOXES_MAX kept as words in the last run. */
   function folderRuns(f) {
     const runs = f.split(ODD_ESCAPE);
     if (runs.length > BOXES_MAX * 2) runs.push(runs.splice(BOXES_MAX * 2).join(''));

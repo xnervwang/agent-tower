@@ -15,11 +15,11 @@
  * Code's and Codex's tabs look the same whether their official extension is installed or not. File names carry a hash
  * of the drawing: VS Code keeps an image it has loaded for as long as its URL stays the same.
  *
- * Claude Code's tabs carry the Claude Code panel's own badges (ThirdPartyNotices.txt): its claude-logo-pending.svg while
- * the conversation waits for the user and its claude-logo-done.svg once it has stopped with a reply nobody has read
- * (`done`, a state only its tabs have), packed as they are (images/logos/claude-pending.svg, claude-done.svg); and
- * while a turn or only its background work runs, the logo with the ring the panel's new look draws, written as the
- * panel writes it, in its orange for the theme.
+ * Claude Code's tabs carry the official extension's own badges (ThirdPartyNotices.txt), packed unchanged as
+ * images/logos/claude-pending.svg and claude-done.svg: its claude-logo-pending.svg while the conversation waits for the
+ * user, and its claude-logo-done.svg once it has stopped with a reply nobody has read (`done`, a state only these tabs
+ * have). While a turn or only its background work runs, they carry the logo with the ring the panel's new look draws,
+ * in the panel's orange for the theme (claudeRunning).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -29,8 +29,8 @@ const THEMES = Object.freeze(['light', 'dark']);
 /* A string is a filled dot; { ring } a ring of that colour, for the background state. */
 const DOTS = { working: '#22c55e', waiting: '#ef4444', background: { ring: '#22c55e' } };
 const TAB_STATES = ['stopped', 'working', 'waiting', 'background'];
-/* The Claude Code panel's running badge, as its extension writes it: the logo's path cut round the point 19.5, 4.5 and a
-   ring there in the theme's orange; '' for a logo with no path. */
+/* The running badge: the logo's path cut round the point 19.5, 4.5 and a ring there in the theme's orange; '' for a
+   logo with no path. */
 const CLAUDE_RING = Object.freeze({ light: '#c6613f', dark: '#d97757' });
 function claudeRunning(logo, theme) {
   const d = (/ d="([^"]+)"/.exec(String(logo || '')) || [])[1];
@@ -43,8 +43,7 @@ function claudeRunning(logo, theme) {
    work. Claude Code's logo is the same in both themes and OpenCode's has a file for each. Codex's is its light theme's,
    in black; a dark theme gets it in white (`dark`), as Codex's own dark logo is. OpenCode's is taller than it is wide,
    so a stopped tab has it in the 24-unit box too (`box`), at the size it has with a dot; drawn as it is, VS Code shows
-   it taller than the tab's other icons. Claude Code's has the panel's badges: files of its own for some states
-   (`badges`), the running badge for the others (`running`), and `done` among its `states`. */
+   it taller than the tab's other icons. */
 const LOGOS = Object.freeze({
   claude: Object.freeze({ files: Object.freeze({ light: 'claude.svg', dark: 'claude.svg' }), ring: 2.2,
     badges: Object.freeze({ waiting: 'claude-pending.svg', done: 'claude-done.svg' }), running: claudeRunning, states: Object.freeze([...TAB_STATES, 'done']) }),
@@ -140,8 +139,8 @@ function tabDrawings(extensionPath, engine = 'opencode') {
   return states.every((s) => out[s].light && out[s].dark) ? out : null;
 }
 
-/* { stopped, working, waiting, background }, and done for Claude Code's, each { light, dark } file paths; null when the
-   logo cannot be read or the icons cannot be written. */
+/* The tab icons' { light, dark } file paths for stopped, working, waiting and background, and for done on Claude
+   Code's; null when the logo cannot be read or the icons cannot be written. */
 function tabIcons(extensionPath, storageDir, engine = 'opencode') {
   const drawn = tabDrawings(extensionPath, engine);
   if (!drawn) return null;

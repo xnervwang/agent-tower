@@ -260,10 +260,7 @@ body:not([data-agent="Codex"]) .cu-row:not(.cu-head) .cu-pct {
     padding-right: 0;
   }
 }
-/* Compact as the panel's new look sets its button beside the count: 4px under the top, 10px either side of its word,
-   corners of 4px, and no fill of its own when the pointer is over it. The table starts 12px under the bar, the gap
-   between the dialog's parts. The two counts take the width of their words, the share at least 3.4 of its own size;
-   in a view at least 340px wide 8px more before the share, and in a narrower one the counts in the secondary size. */
+/* As the panel's new look sets them; the 12px over the table is the gap between the dialog's parts. */
 body:not([data-agent="Codex"]) .cu-compact {
   top: 4px;
   padding: 0 10px;
@@ -292,9 +289,8 @@ body:not([data-agent="Codex"]) .cu-row > .cu-pct {
     font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
   }
 }
-/* The space kept free for compacting in the dialog's quiet ink, opaque, and Free space's swatch the stronger hairline,
-   as the panel's new look colours them; in a high contrast theme the space kept free is the text colour at 55% over the
-   page. */
+/* The swatches of the space kept free for compacting (.sw-buffer) and of Free space (a swatch with no sw- class), as
+   the panel's new look colours them. */
 body:not([data-agent="Codex"]) .cu-box .sw-buffer {
   background: var(--at-ink-quiet);
 }

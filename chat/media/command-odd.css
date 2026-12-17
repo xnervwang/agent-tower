@@ -9,8 +9,8 @@
    them; while the page is read out the box holds the command as it is, and the words show over it as the panel shows
    a caution on its card: the panel's warning sign at their start (--cc-sign-warning, claude-panel-icons.css), the read
    ink at 12/13 of the chat's size, in a ground and an edge of the warning colour with corners of 8px. A Codex page's
-   request card draws them the same way, and its shell call's row takes the odd characters' edge below for the boxes
-   in its command (claude-call-parts.css): the tokens below are given to that card and that row on a Codex page. */
+   request card draws them the same way, and its shell call's row uses the odd characters' edge below for the boxes
+   in its command (claude-call-parts.css); on a Codex page the tokens below are set on those two alone. */
 
 /* --cc-warning-accent   the panel's warning colour
    --cc-odd-character-border   the edge of an odd character: the editor's for the characters it highlights

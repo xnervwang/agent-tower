@@ -26,7 +26,7 @@ body[data-agent] .permission:not(.settled) .perm-what.mono::before {
 body[data-agent] .permission:not(.settled) .perm-what.mono[data-shell="PowerShell"]::before {
   content: '>' / '';
 }
-/* So is the prompt before a PowerShell call's command in its row's box, where a Bash call's is "$ " (chat.css). */
+/* A PowerShell call's row shows ">" before its command too, where a Bash call's shows "$ " (chat.css). */
 body[data-agent] .tool.cc-shell[data-tool="PowerShell"] .tool-in pre::before {
   content: '> ';
 }

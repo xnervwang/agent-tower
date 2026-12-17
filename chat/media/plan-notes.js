@@ -26,15 +26,15 @@
   /* The highlight the comments' words are lit with (chat.css and plan-preview.css ::highlight). */
   const HIGHLIGHT = 'plan-notes';
 
-  /* A comment's number as a list of what was sent quotes it: ①, ② and on, then (21) and on. */
+  /* A comment's number as it appears in the list of what was sent: ①, ② and on, then (21) and on. */
   const noteNumber = (i) => (i < 20 ? String.fromCharCode(0x2460 + i) : `(${i + 1})`);
   /* A comment's words as a box or a list quotes them: in quotation marks, cut at `max` characters. */
   const quoteOf = (text, max = 80) => `"${text.length > max ? `${text.slice(0, max)}…` : text}"`;
   /* A letter or digit of a word, as the Claude Code panel's new look tells where a word goes on. */
   const WORD = /[\w\u00c0-\u052f]/;
   const WORD_REST = /^[\w\u00c0-\u052f]{1,20}(?![\w\u00c0-\u052f])/;
-  /* How many characters past `range`'s end the word it ends in goes on, as the panel's new look carries a comment's
-     mark to the end of a word cut short: the rest of the word, up to 20 characters, in the same text; else 0. */
+  /* How many more characters the word that `range` ends in has after the range's end, up to 20 in the same text, as
+     the panel's new look carries a comment's mark to the end of a word cut short; else 0. */
   function wordRest(range) {
     const n = range.endContainer;
     if (!n || n.nodeType !== 3) return 0;
@@ -97,7 +97,7 @@
    * Marks `notes` in each of `bodies`, each a drawn copy of the same plan, as the Claude Code panel's new look marks
    * them: the number of each, 1 and on, in a pill after its words, which run on to the end of a word they cut short,
    * so that the number never stands inside a word. A screen reader reads the number as one picture, "Comment 1 on"
-   * and its words. The marks drawn before are taken away first. Returns the ranges of their words, for lightAll.
+   * and its words. Marks drawn earlier are removed first. Returns the ranges of their words, for lightAll.
    */
   function paintMarks(bodies, notes) {
     const ranges = [];
@@ -131,8 +131,8 @@
   /*
    * The comments on an open plan request as the Claude Code panel's new look lists them on the request's card, in
    * `doc`: a group read as "Comments (N)" with no title shown, each comment its number in a pill, its words in curly
-   * quotation marks, cut at 80 characters with the whole of them in the tooltip, what it says, and a button with an X
-   * that removes it (`onRemove(note)`). Returns the list's element (chat.css .plan-notes.numbered).
+   * quotation marks (cut at 80 characters, all of them in the tooltip), what it says, and a button with an X that
+   * removes it (`onRemove(note)`). Returns the list's element (chat.css .plan-notes.numbered).
    */
   function cardList(doc, notes, onRemove) {
     const make = (tag, cls, text) => {
@@ -238,7 +238,7 @@
       picked = s;
       const box = holder.getBoundingClientRect();
       btn.style.top = `${Math.max(0, s.rect.bottom - box.top + 4)}px`;
-      /* Kept inside the holder by its own width, which the new look's larger button takes more of. */
+      /* Kept inside the holder, counting the button's own width, which is larger in the new look. */
       btn.style.left = `${Math.max(0, Math.min(s.rect.left - box.left, box.width - Math.max(110, btn.offsetWidth)))}px`;
     };
     const later = () => win.setTimeout(pick, 0);

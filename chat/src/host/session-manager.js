@@ -49,8 +49,7 @@ const num = (v) => {
   const n = typeof v === 'string' && !/^\d+$/.test(v) ? Date.parse(v) : Number(v);
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
-/* Whether a subagent's task runs in the background (true) or the foreground (false): what event `ev` says, else what
-   entry `kept` had; undefined while nothing has said. placed() gives the field an entry keeps of it. */
+/* Whether a subagent's task runs in the background. */
 const placeOf = (ev, kept) => (typeof ev.backgrounded === 'boolean' ? ev.backgrounded : kept && typeof kept.backgrounded === 'boolean' ? kept.backgrounded : undefined);
 const placed = (b) => (typeof b === 'boolean' ? { backgrounded: b } : {});
 
@@ -447,7 +446,6 @@ function createSessionManager(deps) {
           const since = num(ev.startedAt) || (was ? was.since : at);
           /* Whether it handed back its report and waits on a command of its own (Claude Code's `parked`). */
           const parked = ev.parked === true;
-          /* Whether its task runs in the background or the foreground, once the engine says (Claude Code's). */
           const backgrounded = placeOf(ev, was || prior);
           if (was && was.title === title && !back && num(was.tokens) === tokens && text(was.transcript, 1000) === transcript
             && text(was.model, 200) === model && was.since === since && (was.parked === true) === parked && was.backgrounded === backgrounded) return;

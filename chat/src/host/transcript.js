@@ -53,9 +53,8 @@ function copyPick(items, arg, { perMessage = false } = {}) {
   return { text, notice: `Copied to clipboard (${text.length} characters, ${lines} ${lines === 1 ? 'line' : 'lines'})` };
 }
 
-/* The line /copy leaves in a Claude Code conversation's log, as the panel leaves one each time: the event of a command
-   the program ran itself (kind 'localCommand', drawn as a grey line), saying `notice`, marked `panelNote` as a note the
-   panel writes itself, which its new look draws with a dash and no time. Each has an id of its own. */
+/* The event of /copy's grey line, one for each copy as on the panel: kind 'localCommand', with `panelNote` so that the
+   new look draws it as the panel's own note, with a dash and no time. Each has an id of its own. */
 let copiedSeq = 0;
 function copiedLine(notice, at = Date.now()) {
   const text = String(notice || '').slice(0, 300);

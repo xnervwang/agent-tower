@@ -134,4 +134,5 @@ body:not([data-agent="Codex"]) .tool-head > .tool-dir[data-whole] > span {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* An MCP call's row on a Claude Code page, the editor's problems among them, is one run of text (claude-call-heads.css). */
+/* An MCP call's row on a Claude Code page, including the call that reads the editor's problems, is one run of text
+   (claude-call-heads.css). */

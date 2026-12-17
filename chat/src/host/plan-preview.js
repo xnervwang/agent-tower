@@ -117,8 +117,9 @@ class PlanPreview {
     panel.onDidDispose(() => { if (this.panel === panel) { this.panel = null; this.ready = false; } });
   }
 
-  /* The tab's icon: Claude Code's orange plan icon (images/tabs/claude-plan.svg, the panel's own), for a plan the tab
-     names as Claude Code's does; none for one another agent's page names (`untitled`), which keeps VS Code's. */
+  /* The tab's icon: Claude Code's orange plan icon (images/tabs/claude-plan.svg, the panel's own) when the tab names
+     its plan as Claude Code's does. A plan named by another agent's page (`untitled`) gets none and keeps VS Code's
+     icon. */
   iconFor(untitled) {
     const { Uri } = this.vscode || {};
     if (untitled || !Uri || typeof Uri.joinPath !== 'function' || !this.extensionUri) return undefined;
@@ -154,7 +155,7 @@ class PlanPreview {
   }
 
   /* VS Code's chat fonts once one of them changed, as the chat page takes them (ChatPanel postFonts): a tab in the new
-     look puts them in place of the ones it has; a Codex page's tab has none. */
+     look puts them in place of the ones it has. */
   fonts() {
     if (this.look) this.post(chatFonts.message(chatFonts.read(this.vscode)));
   }
@@ -177,7 +178,7 @@ class PlanPreview {
     const icons = fileIn(this.dirs.iconDir, 'codicon.css');
     const src = webview.cspSource;
     const nonce = crypto.randomBytes(16).toString('base64');
-    /* The new look's tab: its fonts in a style element of their own, which its inline script keeps up to date. */
+    /* A tab in the new look keeps its fonts in a style element of their own, which its inline script updates. */
     const look = this.look
       ? { fonts: `<script nonce="${nonce}">${chatFonts.inline()}</script>\n${chatFonts.style(chatFonts.read(vscode))}\n`, body: ` data-look="${this.look}"` }
       : { fonts: '', body: '' };

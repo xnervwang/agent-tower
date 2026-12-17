@@ -44,8 +44,8 @@ function fileOf(src, platform = process.platform) {
   return src.startsWith('/') ? src : null;
 }
 
-/* Why a file is not shown, in the words of the page it is shown on: a Claude Code conversation's page says three of
-   them as Claude Code Plus does under the Claude Code panel's replies, the other pages as OpenCode Agent Plus does. */
+/* Three of the reasons a file is not shown as an image, in the words of Claude Code Plus (under the Claude Code panel's
+   replies) on a Claude Code conversation's page and of OpenCode Agent Plus on the other pages. */
 const WORDS = Object.freeze({
   claude: Object.freeze({
     extension: () => `This is not ${NAMES} file.`,

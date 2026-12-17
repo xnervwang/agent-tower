@@ -205,7 +205,7 @@
  *                              pinned, colors, unread } for the session list's one-time import (docs/protocol.md
  *                              importSessions), for the conversations of `folders`: from Codex's archive, sections and
  *                              Pinned section, or null when Codex cannot list them yet; from Claude Code's archive,
- *                              groups (each with whether it is folded) and unread marks and Claude Code Plus's pins and
+ *                              groups (with whether each is folded), unread marks, and Claude Code Plus's pins and
  *                              title colours (src/engines/claude/earlier-lists.js), or null when they cannot be read yet
  *   unarchive(id)              optional (Codex): Promise; takes the conversation out of Codex's archive. session() and
  *                              renameSession() do so themselves for one in it.
@@ -706,7 +706,7 @@
  * marks a command the model asks to run outside the sandbox. `input`, from Claude Code, is the call's input as the
  * program gave it, on an `other` request whose `detail` is that input's JSON: its panel's new look shows it as a box of
  * the input's fields. A Read's `other` request names the file it reads in `path`. A Glob's or Grep's `read-outside`
- * request carries its `input` too, which its card shows what it searches for from.
+ * request carries its `input` too, from which its card shows what it searches for.
  * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
  * in the browser before it answers with the choice that opens it. Such a request names no tool (`tool` ''), and the
  * conversation waits for it with waitingKind 'choice'.
@@ -931,8 +931,8 @@
  *                    ended. Codex's `status` is also 'interrupted' or 'unavailable' (one Codex cannot find), each an end,
  *                    and one with `sent: true` and no status is a message the conversation sent the subagent (to the
  *                    parent when `title` is ''), which leaves its state as it was. Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
- *                    path of its own transcript, `model`, the model it runs on, `backgrounded`, whether its task runs in
- *                    the background (true) or the foreground (false) once the program says which, live only,
+ *                    path of its own transcript, `model`, the model it runs on, `backgrounded` (live only), whether its
+ *                    task runs in the background once the program has said,
  *                    `startedAt`, when its call was made, and `at`, when the message the event comes from was written,
  *                    live and replayed.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
@@ -1023,8 +1023,8 @@
  *                    Claude Code's `kind` 'plan' is the plan an ExitPlanMode call puts to the user, `text` its
  *                    Markdown, for a card of its own; 'localCommand' is what a command the program ran itself said
  *                    (/model, /cost), `title` its first line, `text` all of it, `detail` { command, args } when the
- *                    program names them, with `form` ('note', 'note_and_more' or 'columns') when the program says the
- *                    answer is a note of that form, `outcome` (its kind) when it says how the command came out, and
+ *                    program names them, with `form` ('note', 'note_and_more' or 'columns') when the program gives the
+ *                    answer in one of those note forms, `outcome` when it says how the command came out, and
  *                    `plugin: true` for a command a plugin started (`command` '' when only the outcome is known),
  *                    `status` 'failed' for what it wrote to stderr, and also a line the program gave
  *                    the user (an informational message, such as a model its organization's settings refuse), with its

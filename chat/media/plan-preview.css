@@ -12,8 +12,7 @@ body.plan-preview {
   padding: 0 24px 48px;
   overflow: auto;
 }
-/* The banner as a head line over the plan, as the Claude Code panel's new look has it: no box, a hairline under it,
-   the chat text's size, its hint in the quiet ink at the secondary size. */
+/* The banner as a plain head line over the plan, as the Claude Code panel's new look has it. */
 #banner {
   max-width: 860px;
   margin: 0 auto 16px;
@@ -44,9 +43,8 @@ body.plan-preview {
   max-width: 860px;
   margin: 0 auto;
 }
-/* The whole plan, which the page scrolls: not clipped as the plan card's text is (chat.css .plan-md), its height lifted
-   below; its words 1px over the chat text, 14px at the setting's default, as the Claude Code panel's preview draws
-   them. */
+/* The plan's words at the size the Claude Code panel's preview draws them, and not clipped as the plan card's text is
+   (chat.css .plan-md). */
 #content {
   overflow: visible;
   font-size: calc(var(--vscode-chat-font-size, 13px) + 1px);
@@ -178,9 +176,8 @@ body.vscode-high-contrast ::highlight(plan-found-now) {
 
 /* ---------- the tab of a Claude Code or OpenCode page (src/host/plan-preview.js data-look) ---------- */
 
-/* As the Claude Code panel's new look draws its plan preview: the plan 1px over the chat's size in a column of at most
-   54em, 4% of the tab at each side (16px to 28px) and 72px under it, the text in the reading ink on lines 1.6 high; a
-   Codex page's tab keeps the rules above. */
+/* The plan in a centred column, as the Claude Code panel's new look draws its plan preview; a Codex page's tab keeps
+   the rules above. */
 body.plan-preview[data-look] {
   box-sizing: border-box;
   max-width: 54em;
@@ -191,16 +188,15 @@ body.plan-preview[data-look] {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-/* In VS Code's markdown font, as the panel's preview has it, rather than the chat's that the tab's fonts give the chat
-   page (src/ui/chat-fonts.js). */
+/* VS Code's markdown font, as the panel's preview has it; the fonts the tab takes from src/ui/chat-fonts.js would give
+   it the chat's. */
 body.plan-preview[data-look] {
   --at-page-font: var(--vscode-markdown-font-family, var(--vscode-font-family));
 }
 body.plan-preview[data-look] #holder {
   max-width: none;
 }
-/* The banner a strip at the top of the column with a hairline under it, "Ready for review" in the strong ink at 600
-   and the hint after it on the same line in the quiet ink at 12/13 of the chat's size. It keeps its room while
+/* The banner a strip at the top of the column, its hint on the same line as "Ready for review". It keeps its room while
    comments are off, so that the plan stays where it is when they go on or off. */
 body.plan-preview[data-look] #banner {
   max-width: none;
@@ -238,8 +234,7 @@ body.plan-preview[data-look] strong {
 body.plan-preview[data-look] :not(a) > strong {
   color: var(--at-ink-strong);
 }
-/* Blocks start 0.7em under the one before; headings in the strong ink at 600 on lines 1.35 high, 1.5em under what is
-   before them and 0.5em over what follows, the first 1.6em and the second 1.3em of the plan's size. */
+/* The spacing of blocks and the sizes of headings, as the panel's preview has them. */
 body.plan-preview[data-look] #content :is(p, ul, ol, blockquote) {
   margin-block: 0.7em 0;
 }
@@ -278,9 +273,6 @@ body.plan-preview[data-look] #content :is(h1, h2, h3, h4, h5, h6) + * {
 body.plan-preview[data-look] #content > :first-child {
   margin-top: 0;
 }
-/* Inline code at 0.9 of the text with 1px over and under and 4px at the sides, 4px corners: on the control fill in the
-   text's colour, a link's mixed a quarter of the way to the text; a high contrast theme keeps its own pair of
-   colours. */
 body.plan-preview[data-look] #content :not(pre) > code {
   padding: 1px 4px;
   border-radius: 4px;
@@ -301,8 +293,7 @@ body.plan-preview[data-look].vscode-high-contrast #content :not(pre) > code {
   color: var(--vscode-textPreformat-foreground, var(--vscode-editor-foreground));
   background: var(--vscode-textPreformat-background, rgba(127, 127, 127, 0.15));
 }
-/* Lists 1.7em in, their items 0.3em apart and a list inside an item 0.3em under its words, an item that holds
-   paragraphs 0.7em under the one before, a third level marked with a dash, as the panel's preview spaces them. */
+/* Lists spaced as the panel's preview spaces them, a third level marked with a dash. */
 body.plan-preview[data-look] #content :is(ul, ol) {
   padding-left: 1.7em;
 }
@@ -324,8 +315,7 @@ body.plan-preview[data-look] #content li li ul {
 body.plan-preview[data-look] #content li::marker {
   font-variant-numeric: tabular-nums;
 }
-/* The page's well, as the chat page's is in an editor tab (claude-look.css --cc-well): a faint white over a dark page,
-   a faint black over a light one, none in a high contrast theme. */
+/* The page's well, as the chat page's is in an editor tab (claude-look.css --cc-well). */
 body.plan-preview[data-look] {
   --cc-well: #ffffff0b;
 }
@@ -335,8 +325,7 @@ body.plan-preview[data-look].vscode-light {
 body.plan-preview[data-look].vscode-high-contrast {
   --cc-well: transparent;
 }
-/* A code block on the well in the box edge with 8px corners, 0.9em over and under it and 10px by 12px of room, its code
-   at the chat's code size on lines 1.5 high, as the panel's preview draws one. */
+/* A code block on the well, as the panel's preview draws one. */
 body.plan-preview[data-look] #content pre {
   margin-block: 0.9em;
   padding: 10px 12px;
@@ -351,10 +340,8 @@ body.plan-preview[data-look] #content pre code {
   font-size: var(--vscode-editor-font-size, 13px);
   line-height: inherit;
 }
-/* A table the column's width in the box edge with 8px corners on the well, 0.9em over and under it at the chat's size;
-   its cells 6px by 7px of room and 12px at a row's ends, as the panel's preview boxes one. Its lines (a line over each
-   row, a stronger one under the head) and its head in small strong type are chat.css's. Too wide for the column, it
-   runs past it and the page scrolls. */
+/* A table boxed on the well as the panel's preview boxes one; its lines and its head's type are chat.css's. Too wide
+   for the column, it runs past it and the page scrolls. */
 body.plan-preview[data-look] #content table {
   display: table;
   box-sizing: border-box;
@@ -378,8 +365,7 @@ body.plan-preview[data-look] #content :is(th, td):first-child {
 body.plan-preview[data-look] #content :is(th, td):last-child {
   padding-right: 12px;
 }
-/* A link underlined 1px, 2px under its words, the line three quarters of the link's colour until the pointer is on it,
-   as the panel's preview draws one. */
+/* A link's underline as the panel's preview draws one. */
 body.plan-preview[data-look] #content a[data-href] {
   text-decoration: underline 1px;
   text-underline-offset: 2px;
@@ -387,8 +373,7 @@ body.plan-preview[data-look] #content a[data-href] {
 body.plan-preview[data-look] #content a[data-href]:not(:hover) {
   text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
 }
-/* A quote 12px in after a 2px line in a control's edge colour (the quiet ink at 75%, a high contrast theme's border
-   colour), on no fill in the theme's own text colour, its first block at its top, as the panel's preview draws one. */
+/* A quote as the panel's preview draws one, after a line in the colour of a control's edge (the quiet ink at 75%). */
 body.plan-preview[data-look] #content blockquote {
   padding: 0 0 0 12px;
   border-left: 2px solid color-mix(in srgb, var(--at-ink-quiet) 75%, transparent);
@@ -401,8 +386,8 @@ body.plan-preview[data-look].vscode-high-contrast #content blockquote {
 body.plan-preview[data-look] #content blockquote > :first-child {
   margin-top: 0;
 }
-/* On the editor's background, as an editor tab of the panel's is and as a chat page in a tab takes it (chat.css): set on
-   the root, so that the inks and the raised surface worked out from it follow. */
+/* The editor's background, which the panel's editor tabs have and a chat page in a tab takes too (chat.css). It is set
+   on the root so that the inks and the raised surface worked out from it follow. */
 :root:has(> body.plan-preview[data-look]) {
   --page-bg: var(--vscode-editor-background, var(--vscode-sideBar-background));
 }

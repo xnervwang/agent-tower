@@ -15,8 +15,8 @@
  * kit(doc) gives the parts, each a new element:
  *   root(id, cls)              the page itself, hidden, in the document's body
  *   logo(title, label, art)    the agent's name as the page's heading; `label` is what a screen reader calls it; with
- *                              `art`, an element of the agent's official wordmark, the heading is that drawing in a
- *                              part a screen reader passes over, in place of the name in words
+ *                              `art`, an element of the agent's official wordmark, the heading shows that drawing
+ *                              instead of the name, hidden from a screen reader
  *   head(title, label)         the row over every step that holds it
  *   question(text)             the question over the ways in
  *   methods(list, pick, base)  a card for each way in ({ id, label, note, primary?, external? }); a click on a card

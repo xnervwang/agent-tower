@@ -75,9 +75,8 @@ body.vscode-high-contrast .signin-root, body.vscode-high-contrast-light .signin-
   letter-spacing: -.01em;
 }
 .signin-logo:focus { outline: none; }
-/* A heading that is the agent's official wordmark (claude-signin.js), as the Claude Code panel's new look draws its
-   own: the drawing 1.5 times the page's text size high, at most 11% of the page's width, as wide as it is drawn for
-   that height, its letters in the strong ink, with 14px under it. */
+/* A heading that is the agent's official wordmark (claude-signin.js), at the height the Claude Code panel's new look
+   gives its own, its letters in the strong ink. */
 .signin-logo.signin-wordmark {
   margin: 0;
   font-size: inherit;
