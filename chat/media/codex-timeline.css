@@ -1013,14 +1013,80 @@ body.cx-tl #log details.aside.cx-hook:not(.cx-folded) .cx-fold-line {
 .cx-hook-label[hidden] {
   display: none;
 }
+/* A hook's feedback is no row of the turn's: no dot and no line down the left, as on Codex's page. Its words keep to
+   the right part of the log, cut on their one line with an ellipsis where that is too narrow for them, its time on a
+   line over them, and Hook feedback a small block 34px under them with a Copy message button beside it while the
+   pointer is on the feedback. */
+body.cx-tl #log details.aside.cx-hook:not(.cx-notice)::before,
+body.cx-tl #log details.aside.cx-hook:not(.cx-notice)::after {
+  display: none;
+}
+body.cx-tl #log details.aside.cx-hook:not(.cx-notice) .cx-fold-line,
+body.cx-tl #log details.aside.cx-hook:not(.cx-notice) .aside-text {
+  max-width: 62%;
+  margin-left: auto;
+}
+.cx-hook-time[hidden],
+body.cx-tl[data-off~="timestamps"] #log .cx-hook-time {
+  display: none;
+}
+.cx-hook-time {
+  display: block;
+  margin-bottom: 11px;
+  line-height: 14.6px;
+  text-align: right;
+}
 .cx-hook-label {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 4px;
-  margin-top: 6px;
-  font-size: var(--small);
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 12px;
   color: var(--muted);
+}
+.cx-hook-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 2px 4px;
+  border-radius: 8px;
+  line-height: 16px;
+}
+.cx-hook-anchor {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+.cx-hook-anchor svg {
+  display: block;
+}
+.cx-hook-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  visibility: hidden;
+}
+.cx-hook-copy .codicon {
+  font-size: 16px;
+}
+.cx-hook-copy:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+body.cx-tl #log details.aside.cx-hook:hover .cx-hook-copy,
+.cx-hook-copy:focus-visible {
+  visibility: visible;
 }
 
 /* A compaction is a row of the turn with its icon, in the size of the other rows' words, and a sub-agent one line of
