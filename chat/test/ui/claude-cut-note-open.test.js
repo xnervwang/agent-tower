@@ -31,26 +31,29 @@ test('the button says Open in editor, and the text it opens is the panel\'s', ()
   for (const none of [null, undefined, '', 'not json', {}, { command: 'ls' }]) assert.equal(B.proposedText(none), '', JSON.stringify(none));
 });
 
-/* The page's `open` for the card's lines, as a function of the request `req` and the page's `api`. */
+/* The page's `open` for the card's lines, as a function of the request `req`, the entry of the call it asks for
+   `call` and the page's `api`. */
 function opener() {
   const at = SRC.indexOf(CALL);
   assert.ok(at > 0, 'the page lays out the card\'s lines with an opener');
   const expr = SRC.slice(at + CALL.length, SRC.indexOf(' });\n', at));
   const window = { ClaudeBoxCap: B };
   // eslint-disable-next-line no-new-func
-  return (req, api) => new Function('req', 'api', 'window', `return (${expr})();`)(req, api, window);
+  return (req, call, api) => new Function('req', 'call', 'api', 'window', `return (${expr})();`)(req, call, api, window);
 }
 
 test('the note\'s button posts the change\'s text to open, also while View diff is hidden', () => {
   const open = opener();
   const sent = [];
   const api = { postMessage: (m) => sent.push(m) };
-  const run = open({ hasDiff: true, input: { old_string: 'a', new_string: 'b' } }, api);
+  const input = (o) => ({ item: { kind: 'tool', input: JSON.stringify(o, null, 2) } });
+  const run = open({ hasDiff: true }, input({ file_path: '/p/a.js', old_string: 'a', new_string: 'b' }), api);
   assert.equal(typeof run, 'function');
   run();
   assert.deepEqual(sent, [{ type: 'openProposedChange', text: '- a\n+ b' }]);
-  assert.equal(open({ hasDiff: false, input: { content: 'new file' } }, api) !== null, true, 'whether or not the request brings a diff');
-  assert.equal(open({ hasDiff: true, input: { command: 'ls' } }, api), null, 'none for a call with no change of its own');
+  assert.equal(open({ hasDiff: false }, input({ file_path: '/p/b.js', content: 'new file' }), api) !== null, true, 'whether or not the request brings a diff');
+  assert.equal(open({ hasDiff: true }, input({ command: 'ls' }), api), null, 'none for a call with no change of its own');
+  assert.equal(open({ hasDiff: true }, null, api), null, 'none while the call is not on the page');
   const at = SRC.indexOf(CALL);
   assert.ok(!SRC.slice(at, SRC.indexOf(' });\n', at)).includes('diffBtn'), 'it does not follow View diff, which the new look\'s open card hides');
   assert.ok(SRC.includes("entry.diffBtn.hidden = !req.hasDiff || (!decided && NEW_LOOK && AGENT === 'Claude Code');"));

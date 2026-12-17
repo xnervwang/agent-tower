@@ -8017,7 +8017,7 @@
            the box holds more of them, as the Claude Code panel's new look draws them (claude-box-cap.js lines). The
            note's Open in editor opens the call's own change as text beside the conversation, as the panel's does in
            VS Code (proposedText), whether or not the card shows View diff. */
-        if (RC && window.ClaudeBoxCap) window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: () => { const text = window.ClaudeBoxCap.proposedText(req.input); return text ? () => api.postMessage({ type: 'openProposedChange', text }) : null; } });
+        if (RC && window.ClaudeBoxCap) window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: () => { const text = window.ClaudeBoxCap.proposedText(call && call.item ? call.item.input : null); return text ? () => api.postMessage({ type: 'openProposedChange', text }) : null; } });
         entry.diffBtn.dataset.request = item.requestId;
         for (const b of entry.decide) b.dataset.request = item.requestId;
         entry.result.textContent = decided ? O.choiceWords(req, item.choice) || DECISION_WORDS[item.decision] || item.decision : '';
