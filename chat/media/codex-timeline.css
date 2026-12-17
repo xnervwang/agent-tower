@@ -487,6 +487,28 @@ body.cx-tl #log .permission.cx-perm-done > :not(.cx-perm-row):not(.cx-perm-qa) {
 .cx-form-asked[hidden] {
   display: none;
 }
+/* An MCP server's form's line in the log (codex-timeline.js paintFormLine), as Codex's page draws it for each form:
+   while the form waits over the message box, "<name> requests information" in grey where it was asked, no icon;
+   once answered the form is its "<name> requested information" row alone, chat.js's card put away under it. */
+body.cx-tl #log .q-slot.cx-form-slot {
+  display: block;
+}
+.cx-form-wait {
+  display: flex;
+  min-width: 0;
+  padding: 6px 0;
+  color: var(--muted);
+}
+body.cx-tl #log .question.cx-form-done {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+body.cx-tl #log .question.cx-form-done > :not(.cx-form-row):not(.cx-form-qa) {
+  display: none !important;
+}
+.cx-form-line-qa {
+  padding-left: 0;
+}
 /* Codex's suggestion of settings, as Codex's page draws it: its title and the words under it with a × at the right;
    each setting's name, what it is now in grey, an arrow and what to change it to; Make this my default, Cancel and
    Update at its foot, over a rule. chat.js's own form gives way to it. */
@@ -494,9 +516,43 @@ body.cx-tl .question.cx-settings > :not(.cx-settings-card) {
   display: none !important;
 }
 /* While it waits it is in the message box's place (codex-timeline.js paintSettings), as Codex's page has it: the box
-   out of the page meanwhile, its words, files and caret kept for when the card is answered. */
+   out of the page meanwhile, its words, files and caret kept for when the card is answered. Under the card stays the
+   line Codex's page keeps there, the information and sound buttons and the context ring with its share, at the card's
+   left edge, 20px high and 24px a button: the box's edge (at rest, focused, in high contrast), its ground and every
+   other part of it give way. */
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer {
-  display: none;
+  --box-raised: transparent;
+  --box-at-rest: transparent;
+  --box-mode: transparent;
+}
+body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > :not(#tools),
+body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools > :not(#infoBtn, #sound, #ring),
+body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools::after {
+  display: none !important;
+}
+body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 2px;
+  height: 20px;
+  padding: 0;
+}
+body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools > #infoBtn {
+  order: 1;
+}
+body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools > #sound {
+  order: 2;
+}
+body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools > #ring {
+  order: 3;
+  margin-left: 0;
+  padding: 0 4px;
+}
+body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools > :is(#infoBtn, #sound, #ring) {
+  height: 20px;
+}
+body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools > :is(#infoBtn, #sound) {
+  width: 24px;
 }
 .cx-settings-card {
   display: flex;

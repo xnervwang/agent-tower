@@ -4996,6 +4996,10 @@ async function main() {
        the rows a wrapped command runs onto, and the box of a character that turns the text's direction
        (lib/cx-cx101shared4.js). */
     if (!real && step('cx-cx101shared4')) await require('./lib/cx-cx101shared4').run({ page, call, check, shot, until, sleep, frameWith });
+    /* Codex's suggestion of settings in the message box's place, the information and sound buttons and the context ring
+       under it, its words as Codex's page words them, and its line in the log while it waits and once answered
+       (lib/cx-cx101settings.js). */
+    if (!real && step('cx-cx101settings')) await require('./lib/cx-cx101settings').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
