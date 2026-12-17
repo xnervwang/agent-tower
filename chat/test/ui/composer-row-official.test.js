@@ -37,7 +37,7 @@ test('after a first message the idle box shows the keys that focus it while the 
   assert.equal(C.focusHint({ sent: true, pageFocused: false, platform: 'Linux x86_64' }), 'Ctrl+Esc to focus');
   assert.equal(C.focusHint({ sent: true, pageFocused: false, platform: 'MacIntel' }), '⌘ Esc to focus');
   assert.equal(C.focusHint({ sent: true, pageFocused: false, platform: 'Win32' }), 'Alt+Y to focus');
-  assert.equal(C.focusHint({ sent: true, pageFocused: true, platform: 'Linux x86_64' }), '', 'not while the page has the keyboard');
+  assert.equal(C.focusHint({ sent: true, pageFocused: true, platform: 'Linux x86_64' }), '', 'not while the page has keyboard focus');
   assert.equal(C.focusHint({ sent: false, pageFocused: false, platform: 'Linux x86_64' }), '', 'not before a message was sent');
   assert.equal(C.focusHint({ sent: true, selection: true, pageFocused: false, platform: 'Linux x86_64' }), 'Ctrl+Esc to mention selection',
     'a selection in the editor takes the place');
@@ -136,7 +136,7 @@ test('the cold clock is the panel\'s 16px line clock, a 12.75px ring drawn in a 
   assert.match(EXTRAS_CSS, /\.cl-cache > \.codicon-watch::before \{[\s\S]*?r='4\.06'/, 'the warm face');
 });
 
-test('the mode button is spaced as the panel\'s and in Plan takes the width Auto would', () => {
+test('the mode button has the panel\'s spacing and in Plan takes the width it has in Auto', () => {
   assert.match(FOOTER, /body:not\(\[data-agent="Codex"\]\) #tools \.send-group > \.mode-pick \{\n {2}padding: 0 6px 0 5px;\n\}/);
   assert.match(FOOTER, /\[data-cl-mode="plan"\] #tools \.send-group > \.mode-pick:not\(:has\(> #mode\[hidden\]\)\) \{\n {2}display: inline-grid;\n {2}grid-template-columns: auto auto;\n {2}justify-content: start;\n {2}column-gap: 4px;/);
   assert.match(FOOTER, /\[data-cl-mode="plan"\] #tools \.send-group > \.mode-pick > #mode \{\n {2}grid-area: 1 \/ 2;/);

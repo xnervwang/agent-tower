@@ -48,7 +48,7 @@ test('an OpenCode card answers Yes, "Yes, and don\'t ask again" and No, as a Cla
   assert.match(oc, /const kinds = decision === 'allowSession' \? \['allow_always', 'allow_once'\]\n\s+: decision === 'allowOnce' \? \['allow_once'\] : \['reject_once', 'reject_always'\];/);
 });
 
-test('No has Esc at its right on an OpenCode page, as on a Claude Code page', () => {
+test('No shows Esc on its right on an OpenCode page, as on a Claude Code page', () => {
   const fn = /function paintDeny\(entry\) \{[\s\S]*?\n {2}\}/.exec(PAGE);
   assert.ok(fn);
   assert.match(fn[0], /if \(no && \(NEW_LOOK \|\| AGENT === 'Codex'\)\) no\.dataset\.esc = 'Esc';/);

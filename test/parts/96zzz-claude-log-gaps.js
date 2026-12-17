@@ -79,7 +79,7 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
     'the worktree bar is a card 16px in from each side with 12px corners on the page\'s own ground');
   has('body:not([data-agent="Codex"]) #worktreeBar .worktree-open', { height: '24px', 'font-weight': '500', 'border-radius': '6px', padding: '0 8px', 'margin-right': '5px',
     background: 'var(--at-fill-control, var(--at-fill-hover))', color: 'var(--at-ink-read, var(--at-ink-strong))' },
-    'its Open is a button 24px high with 6px corners on the controls\' faint fill');
+    'its Open button is 24px high with 6px corners on the controls\' faint fill');
   if (/bar\.append\(icon\(AGENT === 'Codex' \? 'repo-forked' : 'git-branch'\), el\('span', 'worktree-words', 'In worktree'\)/.test(fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8')))
     ok('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
   else bad('the worktree bar carries the branch icon on a Claude Code or OpenCode page');

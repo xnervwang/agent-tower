@@ -165,7 +165,7 @@ async function run(t) {
     /* Either one box with the caret after its words (b443), or a block with the caret floating at the box's top right. */
     check(f1.fold.less.length > 0 && f1.fold.less.every((b) => b.text === 'Show less' && /rgba\(0, 0, 0, 0\)|transparent/.test(b.bg) && b.color === f1.fold.quiet && near(b.size, want) && /^(inline-)?(flex|block)$/.test(b.display) && b.radius === '6px'),
       'Show less drawn as on a Claude Code page: no fill, the quiet ink at 0.85 of the chat\'s size, 6px corners', { less: f1.fold.less, quiet: f1.fold.quiet, size: want });
-    check(f1.fold.less.some((b) => b.float === 'right'), 'the top one at the box\'s top right, the lines going round it', f1.fold.less);
+    check(f1.fold.less.some((b) => b.float === 'right'), 'the top Show less at the box\'s top right, with the lines flowing round it', f1.fold.less);
     check(f1.fold.maxHeight === 'none', 'the box grows with what it shows instead of scrolling', f1.fold.maxHeight);
     await page.mouse.move(2, 2).catch(() => {});
     await chat.evaluate(() => { const r = document.querySelector('#log .tool .tool-out .out-midrow'); if (r) r.scrollIntoView({ block: 'center' }); });

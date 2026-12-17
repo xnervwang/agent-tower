@@ -68,7 +68,7 @@ function pathBox(d) {
   return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
 }
 
-test("Claude Code's wordmark is the Claude Code panel's own drawing, its starburst in Claude's orange and its name in the page's ink", () => {
+test("Claude Code's wordmark is the Claude Code panel's own drawing, with the starburst in Claude's orange and the name in the page's ink", () => {
   assert.match(WORDMARK, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="172" height="24" viewBox="0 0 172 24" fill="none">\n(<path [^\n]*\/>\n)+<\/svg>\n$/, 'one 172 by 24 drawing, a path a line');
   assert.equal(WORDMARK_PATHS.length, 11, 'the starburst and the ten shapes of the name');
   assert.deepEqual(WORDMARK_PATHS.map((x) => x.fill), ['#D97757', ...Array(10).fill('currentColor')], "the starburst filled with Claude's orange, the name with the current colour");
