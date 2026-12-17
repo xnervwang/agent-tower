@@ -10,8 +10,8 @@
  * The worker is a Node process started on its own, outside the stand-in's process group, with what a `claude -p` run
  * leaves for others to read: its session record (sessions/<pid>.json in the Claude Code folder), whose entrypoint says
  * an SDK run, and the environment the Bash tool gives what it starts (CLAUDE_CODE_SESSION_ID, CLAUDE_PID), which is
- * how Linux tells whose worker it is; elsewhere the session id in the Bash command tells it. Its pid is written to
- * ENDS.workerPid beside the gates. The `claude --bg` session's record (jobs/<job id>/state.json) is written here, as the
+ * how Linux tells whose worker it is; elsewhere the session id in the Bash command tells it. The worker starts a
+ * process of its own. Their pids are written to ENDS.workerPid and ENDS.childPid beside the gates. The `claude --bg` session's record (jobs/<job id>/state.json) is written here, as the
  * session's own process keeps it, and kept fresh while it works; gate ENDS.fail ends it as failed.
  */
 const fs = require('fs');
@@ -33,9 +33,14 @@ const ENDS = Object.freeze({
   launchDescription: 'Start a background session',
   closing: 'The worker and the session go on in the background.',
   workerPid: 'ends-worker-pid',
+  childPid: 'ends-worker-child-pid',
   fail: 'ends-session-fail',
 });
 const FRESH_MS = 20000;
+/* The worker: it starts a process of its own, as a worker's tools do, writes that process's pid to the file its first
+   argument names, and waits. */
+const WORKER = "const kid = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1 << 30)'], { stdio: 'ignore', windowsHide: true });"
+  + " require('fs').writeFileSync(process.argv[1], String(kid.pid)); setInterval(() => {}, 1 << 30);";
 
 /* /proc's start time of process `pid` in clock ticks, as Claude Code keeps it as procStart; '' off Linux. */
 function procStart(pid) {
@@ -48,7 +53,7 @@ async function play(ctx) {
   ctx.answer([{ type: 'text', text: ENDS.opening },
     { type: 'tool_use', id: workerCall, name: 'Bash', input: { command: ENDS.workerCommand, description: ENDS.workerDescription } }], 'tool_use');
   const w = ENDS.worker;
-  const child = cp.spawn(process.execPath, ['-e', 'setInterval(() => {}, 1 << 30)'], { detached: true, stdio: 'ignore', windowsHide: true,
+  const child = cp.spawn(process.execPath, ['-e', WORKER, kit.fileOf(ENDS.childPid)], { detached: true, stdio: 'ignore', windowsHide: true,
     env: { ...process.env, CLAUDE_CODE_SESSION_ID: sid, CLAUDE_PID: String(process.pid) } });
   child.unref();
   const sessions = path.join(kit.claudeHome(), 'sessions');

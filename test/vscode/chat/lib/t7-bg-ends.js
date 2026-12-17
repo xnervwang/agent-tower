@@ -7,8 +7,8 @@
  * The ends of the work a Claude Code conversation leaves running outside its program, for test/vscode/chat/run.js on
  * the fake backend, on every system: the stand-in claude program's turn t7-bg-ends starts a `claude -p` worker (a
  * process of its own with a worker's session record) and a `claude --bg` session. The Agent map, opened with /tasks,
- * lists the worker under claude -p sessions, and its Stop ends the worker's process, which the map then no longer
- * lists. The session then fails, as its record says: its card's dot turns to the failed one, and the conversation is
+ * lists the worker under claude -p sessions, and its Stop ends the worker's process and the process the worker started,
+ * and the map then no longer lists the worker. The session then fails, as its record says: its card's dot turns to the failed one, and the conversation is
  * told with a notice of its own, a message to the program that begins with the engine's notice head and says that a
  * `claude --bg` session it started has news.
  */
@@ -45,12 +45,15 @@ async function run(t) {
   if (!c) return;
   const read = () => c.f.evaluate(readEnds);
   let pid = 0;
+  let kid = 0;
   try {
     // E1. A turn that starts a claude -p worker and a claude --bg session, both still running once it ends.
     await c.send(ASK);
     const done = await until(async () => { const m = await read(); return m.status === 'idle' && m.log.includes(ENDS.closing) ? m : null; }, 60000, 300);
     pid = Number(c.wrote(ENDS.workerPid)) || 0;
-    if (!check(!!done && pid > 0 && alive(pid), 'the turn ends with the worker\'s process running', { page: done || await read(), pid })) return;
+    kid = Number(await until(() => c.wrote(ENDS.childPid) || null, 15000, 200)) || 0;
+    if (!check(!!done && pid > 0 && alive(pid) && kid > 0 && alive(kid), 'the turn ends with the worker\'s process running, and the process the worker started',
+      { page: done || await read(), pid, kid })) return;
 
     // E2. The map lists the worker; its Stop ends the worker's process, and the map no longer lists it.
     await c.f.fill('#input', '/tasks');
@@ -65,8 +68,9 @@ async function run(t) {
       expect: `The Agent map near the top of the chat tab: a section headed "claude -p sessions" with one card "${ENDS.worker.name}" whose second line names pid ${pid}, a Stop button beside it; a section headed "claude --bg sessions" with one card "${ENDS.session.name}" with a green dot and its own Stop.` });
     if (!listed) return;
     await c.f.click('#background .map-workers .map-stop');
-    const stopped = await until(async () => { const m = await read(); return !alive(pid) && !m.workers.length ? m : null; }, 60000, 300);
-    check(!!stopped, 'the worker\'s Stop ends its process, and the map no longer lists the worker', { alive: alive(pid), page: stopped || await read() });
+    const stopped = await until(async () => { const m = await read(); return !alive(pid) && !alive(kid) && !m.workers.length ? m : null; }, 60000, 300);
+    check(!!stopped, 'the worker\'s Stop ends its process and the process it started, and the map no longer lists the worker',
+      { worker: alive(pid), started: alive(kid), page: stopped || await read() });
 
     // E3. The session fails: its card's dot is the failed one, and the conversation is told in a notice of its own.
     c.open(ENDS.fail);
@@ -79,7 +83,7 @@ async function run(t) {
     await kit.clean(t, c, 'ends of left work');
     await c.f.click('#background .map-close').catch(() => {});
   } finally {
-    if (pid > 0 && alive(pid)) { try { process.kill(pid); } catch (_) { /* gone */ } }
+    for (const p of [pid, kid]) if (p > 0 && alive(p)) { try { process.kill(p); } catch (_) { /* gone */ } }
     c.open(ENDS.fail);
     await c.close();
   }
