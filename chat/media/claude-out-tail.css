@@ -19,6 +19,20 @@ body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold::after {
 body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold > .out-open {
   order: 1;
 }
+/* Its words a line and a half of their own size high, as the panel's row is; the count's box reaching 8px before its
+   words, its arrow 3px after them, as the panel's does. */
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold > :is(.out-more, .out-open, .out-less) {
+  line-height: 1.5em;
+}
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold > .out-more {
+  margin: -1px 0 -1px -4px;
+  padding: 0 5px 0 7px;
+  border: 1px solid transparent;
+  gap: 3px;
+}
+body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold > .out-more::after {
+  margin-right: 1px;
+}
 /* The head and the tail meet the row with no room of their own between. */
 body[data-agent="Claude Code"] .tool-out.out-tailed .out-wrap > pre.out-head {
   padding-bottom: 0;
@@ -26,20 +40,30 @@ body[data-agent="Claude Code"] .tool-out.out-tailed .out-wrap > pre.out-head {
 body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-fold + pre.out-tail {
   padding-top: 0;
 }
-/* Show less at the top right of an unfolded output, the lines going round it, and beside the count. */
+/* Show less at the top right of an unfolded output, the lines going round it, and beside the count (right after its
+   box) or under the lines, with an arrow up. */
 body[data-agent="Claude Code"] .tool-out .out-less {
-  margin: 0;
-  padding: 0 4px;
-  border: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: -1px 0 -1px -8px;
+  padding: 0 5px 0 7px;
+  border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: var(--at-ink-quiet);
   font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
-  font-size: var(--small);
-  line-height: 20px;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
+  line-height: 1.5em;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
+}
+body[data-agent="Claude Code"] .tool-out .out-less::after {
+  content: '\eab7';
+  margin-right: 1px;
+  font-family: codicon;
+  font-size: 12px;
 }
 body[data-agent="Claude Code"] .tool-out .out-less:hover {
   color: var(--vscode-foreground);
@@ -48,6 +72,7 @@ body[data-agent="Claude Code"] .tool-out .out-less:hover {
 body[data-agent="Claude Code"] .tool-out .out-less-top {
   float: right;
   margin: -3px -6px -8px 6px;
+  padding: 3px 5px 3px 7px;
 }
 /* An unfolded line longer than the rows the presses show, cut to them. */
 body[data-agent="Claude Code"] .tool-out.out-lined .out-rows {

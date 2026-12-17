@@ -68,7 +68,7 @@
     return head > 0 && tail > head ? { lines, head, tail } : null;
   }
 
-  /* The columns a line of a box `width` pixels wide holds at text `fontSize` pixels high. */
+  /* The columns a line of a box whose text is `width` pixels wide holds at text `fontSize` pixels high. */
   function columnsOf(width, fontSize) {
     const x = width / ((fontSize || 13) * CHAR_EM) - SPARE_COLUMNS;
     return x > 1 ? Math.floor(x) : STEP;
@@ -179,7 +179,8 @@
     const presses = entry.outPresses > 0 ? entry.outPresses : 0;
     const middle = lines.slice(head, tail);
     const cs = entry.outPre.ownerDocument.defaultView.getComputedStyle(entry.outPre);
-    if (presses && !entry.outColumns) entry.outColumns = columnsOf(entry.outPre.clientWidth, parseFloat(cs.fontSize));
+    const inner = entry.outPre.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    if (presses && !entry.outColumns) entry.outColumns = columnsOf(inner, parseFloat(cs.fontSize));
     const columns = entry.outColumns || STEP;
     const shown = presses ? shownOf(middle, presses, columns, sharersOf(lines, columns)) : 0;
     const left = middle.length - shown;
