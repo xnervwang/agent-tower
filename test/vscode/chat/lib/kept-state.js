@@ -12,8 +12,10 @@
  * the chat opens the tab again (chat/src/host/orphan-tabs.js), and the new page's box holds those words, from what the
  * window recorded (chat/src/host/kept-drafts.js); the sidebar's page, which VS Code builds again with its saved state,
  * holds its own. It restarts the extension host, so only steps that open the pages they look at come after it.
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const { VIEWS } = require('./sidebar');
+const { sideLeftAsFound } = require('./editor-room');
 const PARTS = { [VIEWS[0]]: '#workbench\\.parts\\.sidebar', [VIEWS[1]]: '#workbench\\.parts\\.auxiliarybar' };
 const TAB_WORDS = 'Words in a tab, kept across a restart.';
 const SIDE_WORDS = 'Words in the sidebar, kept across a restart.';
@@ -154,4 +156,4 @@ async function run(t) {
   await call('await vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation"); return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
 }
 
-module.exports = { run, TAB_WORDS, SIDE_WORDS };
+module.exports = { run: sideLeftAsFound(run), TAB_WORDS, SIDE_WORDS };

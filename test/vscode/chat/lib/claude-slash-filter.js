@@ -16,10 +16,12 @@
  *             the page's background .05 lighter, at least .195, in a dark one; the page's background in high contrast
  *
  * The engine for new conversations, the theme and the channel setting are put back as they were.
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
 const SP = require('./screen-px');
+const { sideLeftAsFound } = require('./editor-room');
 /* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
 let PX = 1;
 
@@ -199,4 +201,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readSlash };
+module.exports = { run: sideLeftAsFound(run), readSlash };

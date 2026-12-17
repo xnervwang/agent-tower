@@ -132,6 +132,11 @@ body.vscode-high-contrast .cl-mode-line-more:hover {
   color: var(--at-fg, var(--vscode-foreground));
   background: var(--at-fill-hover, var(--vscode-list-hoverBackground));
 }
+/* While the focus is in the line, on Learn more pressed with the pointer too, the message box keeps its edge at rest,
+   as the panel's input under its notice does: the mode's colour marks the box only while the focus is in the box. */
+body #composer:has(> .cl-mode-line:focus-within) {
+  border-color: var(--box-at-rest, var(--at-hairline-strong));
+}
 /* In a high contrast theme the panel draws the line as a box of its own: the contrast border over it and at its sides,
    laid over the message box's edge, and under it the message box's own edge, which takes the focus colour while the
    focus is in the box. */

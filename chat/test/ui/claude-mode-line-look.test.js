@@ -32,6 +32,7 @@ class Node {
   addEventListener(k, fn) { (this.listeners[k] = this.listeners[k] || []).push(fn); }
   fire(k) { for (const fn of this.listeners[k] || []) fn({ preventDefault() {} }); }
   get textContent() { return this.text + this.kids.map((k) => k.textContent).join(''); }
+  set textContent(v) { this.kids = []; this.text = String(v); }
   all(pred, out = []) { for (const c of this.kids) { if (pred(c)) out.push(c); c.all(pred, out); } return out; }
 }
 const el = (tag, cls, text) => { const n = new Node(tag, text); n.className = cls || ''; return n; };

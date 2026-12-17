@@ -23,6 +23,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const SP = require('./screen-px');
+const { widthTo } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* The message that asks for the request, one for each theme's run. */
@@ -86,20 +87,11 @@ async function run(t) {
     const when = (ok, ms = 10000) => until(async () => { const x = await read().catch(() => null); return x && ok(x) ? x : null; }, ms, 100);
     /* The chat alone in the editor area, and the page once it has grown wider than the narrow one. */
     const wide = async () => { await single(); return when((x) => x.view > NARROW + 200); };
-    /* The chat's group made about `w` px wide: its share set and the page's width waited for, the share corrected from
-       the width it gave. */
+    /* The chat's group made about `w` px wide: its share set and the page's width read once the layout under it is
+       done, the share corrected from the width it gave (lib/editor-room.js). */
     const narrow = async (w) => {
-      const area = await page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
-      let share = area > 0 ? Math.min(0.8, Math.max(0.15, w / area)) : 0.28;
-      for (let i = 0; i < 4; i++) {
-        const before = (await read()).view;
-        await layout(share);
-        const x = await when((y) => y.view !== before || Math.abs(y.view - w) <= 1, 5000);
-        const now = x ? x.view : before;
-        if (Math.abs(now - w) <= 1) return x;
-        share = Math.min(0.8, Math.max(0.15, share * w / now));
-      }
-      return read();
+      await widthTo(t, f, w, { most: 0.8, layout });
+      return (await when((y) => Math.abs(y.view - w) <= 1, 5000)) || read();
     };
     /* Opens the menu with a click on `what` and waits for it. */
     const open = async (what) => { await f.locator(what).first().click(); return when((x) => x.menu); };

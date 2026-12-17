@@ -199,12 +199,13 @@ test("the row's arrow after a count or a write's lines, where it is drawn, is in
 test('the page paints a count as that button each time it fills a call row, with what decides it known by then', () => {
   const call = '        if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })\n'
     + "          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, waiting, change })\n"
-    + '          || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting }), entry.open);';
+    + '          || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting })\n'
+    + '          || (listed && SCT.foldOf(entry.countEnd)), entry.open);';
   const at = PAGE.indexOf(call);
   assert.ok(at > 0, 'how a call ended, or else its count');
   const block = PAGE.lastIndexOf("      case 'tool': {", at);
   assert.ok(block > 0 && PAGE.indexOf("case 'subagent':", block) > at, "in the call's part of fill");
-  for (const name of ['        const freed = ', '        const lines = ', '        const waiting = ', '        const failedWord = ', '        const shut = ']) {
+  for (const name of ['        const freed = ', '        const lines = ', '        const waiting = ', '        const failedWord = ', '        const shut = ', '        const listed = ']) {
     const def = PAGE.indexOf(name, block);
     assert.ok(def > block && def < at, `${name.trim()} is set before, in the same part`);
   }

@@ -64,10 +64,19 @@ test('a tab closed just before the extension goes leaves the record all the same
   assert.equal(fs.readFileSync(t.file, 'utf8'), before, 'with no change since the last write the record is left as it is');
 });
 
-test('the tab that was in front of its group opens last, so it is in front again, and the record says which it is', async () => {
-  const s = setup(rec([{ sessionId: A, title: 'a', viewColumn: 1, active: true }, { sessionId: B, title: 'b', viewColumn: 1 }, { sessionId: C, title: 'c', viewColumn: 2, active: true }]));
-  assert.deepEqual(await s.r.restore(), [B, A, C], 'the one behind first, then each group\'s front tab');
+test('the tab that was in front of its group opens first, then the ones behind it, each told what comes after it', async () => {
+  const D = '3f2b6c1e-0000-4000-8000-00000000000d';
+  const four = rec([{ sessionId: B, title: 'b', viewColumn: 1 }, { sessionId: A, title: 'a', viewColumn: 1, active: true }, { sessionId: C, title: 'c', viewColumn: 2, active: true },
+    { sessionId: D, title: 'd', viewColumn: 1 }]);
+  const s = setup(four);
+  assert.deepEqual(await s.r.restore(), [A, C, B, D], 'each group\'s front tab first, so that a tab behind does not take an empty group\'s front; then the ones behind');
   s.r.dispose();
+  const later = [];
+  fs.writeFileSync(s.file, JSON.stringify(four));
+  const v = createTabRecord({ file: s.file, tabs: () => [], reopen: async (t, place) => { later.push([t.sessionId, place.later]); }, onDidChangeTabs: () => ({ dispose() {} }) });
+  await v.restore();
+  v.dispose();
+  assert.deepEqual(later, [[A, [D]], [C, []], [B, [A, D]], [D, []]], 'each is told the conversations recorded after it in its own group, so that it goes before the first of them');
   const t = setup(null, { tabs: [{ sessionId: A, title: 'a', viewColumn: 1, active: false }, { sessionId: B, title: 'b', viewColumn: 1, active: true }] });
   await t.r.restore();
   assert.deepEqual(read(t.file), [{ sessionId: A, title: 'a', viewColumn: 1 }, { sessionId: B, title: 'b', viewColumn: 1, active: true }]);

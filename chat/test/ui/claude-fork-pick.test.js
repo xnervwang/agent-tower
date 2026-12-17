@@ -27,17 +27,20 @@ test('the page /fork row runs when picked on a Claude Code or OpenCode page, not
   assert.equal(X.runsWhenPicked(fork, 'Codex'), false, "Codex's page forks from its own menu");
 });
 
-test('no other row runs at once by this rule: the agent\'s own /fork, /goal, a row without run', () => {
+test('no other row runs at once by this rule but /copy and Report a problem: the agent\'s own /fork, /goal, a row without run', () => {
   assert.equal(X.runsWhenPicked({ page: false, name: 'fork', run }, 'Claude Code'), false, "an agent's command named fork is the agent's");
   assert.equal(X.runsWhenPicked({ page: true, name: 'goal', args: true, run }, 'Claude Code'), false, '/goal waits for its objective');
-  assert.equal(X.runsWhenPicked({ page: true, name: 'copy', args: true, run }, 'Claude Code'), false);
+  assert.equal(X.runsWhenPicked({ page: true, name: 'copy', args: true, run }, 'Claude Code'), true, '/copy copies the last response when picked, as the panel runs it');
+  assert.equal(X.runsWhenPicked({ page: true, name: 'copy', args: true, run }, 'Codex'), false);
+  assert.equal(X.runsWhenPicked({ page: true, name: 'feedback', action: 'report-problem', args: true, run }, 'Claude Code'), true, 'Report a problem opens its box or says reports are off at once');
+  assert.equal(X.runsWhenPicked({ page: true, name: 'sandbox', action: 'sandbox', args: true, run }, 'Claude Code'), false, 'not every action of the panel by this rule');
   assert.equal(X.runsWhenPicked({ page: true, name: 'fork' }, 'Claude Code'), false, 'a row with nothing to run');
   assert.equal(X.runsWhenPicked(null, 'Claude Code'), false);
 });
 
-test('the host still offers /fork with words, so /fork <prompt> typed in full sends the prompt in the copy', () => {
+test('the host still offers /fork with words, so /fork <prompt> typed in full puts the prompt in the copy\'s box', () => {
   assert.match(INDEX, /list\.push\(\{ name: 'fork', description: 'Continue this session in a copy of it', icon: 'repo-forked', args: true \}\)/);
-  assert.match(INDEX, /if \(name === 'fork'\) return forkThenSend\(entry\.id, typeof text === 'string' \? text : '', /);
+  assert.match(INDEX, /if \(name === 'fork'\) return forkWithWords\(entry\.id, typeof text === 'string' \? text : '', /);
 });
 
 test('the page runs the picked /fork at once, unless picked by Tab or after words', () => {
@@ -50,9 +53,9 @@ test('the page runs the picked /fork at once, unless picked by Tab or after word
 });
 
 test('/fork on the sidebar\'s page opens the copy in the sidebar, as Claude Code\'s panel forks there; a tab\'s and a Codex page\'s copy opens in a tab', () => {
-  assert.match(INDEX, /if \(name === 'fork'\) return forkThenSend\(entry\.id, typeof text === 'string' \? text : '', panel\.inSidebar === true && conv\.engine !== 'codex' \? 'sidebar' : 'tab'\);/);
-  assert.match(INDEX, /async function forkThenSend\(id, words, where = 'tab'\) \{\n {4}const f = await forkWhole\(id, where\);/);
-  assert.match(INDEX, /async function forkWhole\(id, where = 'tab'\) \{/);
+  assert.match(INDEX, /if \(name === 'fork'\) return forkWithWords\(entry\.id, typeof text === 'string' \? text : '', panel\.inSidebar === true && conv\.engine !== 'codex' \? 'sidebar' : 'tab'\);/);
+  assert.match(INDEX, /async function forkWithWords\(id, words, where = 'tab'\) \{\n {4}const f = await forkWhole\(id, where, String\(words \|\| ''\)\.trim\(\)\);/);
+  assert.match(INDEX, /async function forkWhole\(id, where = 'tab', draft = ''\) \{/);
   assert.match(INDEX, /return \{ id: f\.id, opened: \(await openSession\(f\.id, where\)\) === true \};/, 'the copy opens where the fork was asked for');
   assert.match(INDEX, /if \(where === 'sidebar'\) \{\n {6}const shown = await sidebar\.open\(id\);/, 'which in the sidebar takes the sidebar\'s place, as a conversation the sidebar opens from its list does');
 });

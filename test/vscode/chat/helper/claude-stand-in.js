@@ -12,7 +12,9 @@
  *
  * It answers initialize as that version does, but with no account, so the page has no sign-in card for it; it answers
  * get_settings and the few requests a conversation sends as it starts, and every other request with an error, as the
- * program answers one it does not know. Each message it reads plays one turn, TURN below: the model's first answer says
+ * program answers one it does not know. Started without --allow-dangerously-skip-permissions (or
+ * --dangerously-skip-permissions), it refuses to switch to Bypass permissions with the program's error (BYPASS_REFUSED),
+ * whatever its profile says. Each message it reads plays one turn, TURN below: the model's first answer says
  * what it is about to do and then calls Bash; the next one calls Read on the folder's README.md; the next calls Agent,
  * whose subagent replies once; each call's result comes in a user message, as the program sends it, and a last answer
  * ends the turn with its result. Messages that come while a turn runs wait for the next one. A message that asks for
@@ -53,6 +55,8 @@ const path = require('path');
 const VERSION = '2.1.346';
 /* How long apart a short turn's steps come: the message taken, the answer, the result. */
 const SHORT_MS = 300;
+/* The program's error for a switch to Bypass permissions it was not started allowing. */
+const BYPASS_REFUSED = 'Cannot set permission mode to bypassPermissions because the session was not launched with --dangerously-skip-permissions';
 /* The permission_suggestions of a can_use_tool request a turn sends without any: one update that names nothing to keep,
    so that its card has the second answer, as the program's requests nearly always do, in the words Claude Code's panel
    gives one it cannot name. A request a turn sends with `permission_suggestions: null` goes without them, as the
@@ -109,6 +113,8 @@ function main() {
 
   const sessionId = opt('--resume') || opt('--session-id') || '00000000-0000-4000-8000-000000000000';
   let permissionMode = opt('--permission-mode') || 'default';
+  /* Whether it was started allowing Bypass permissions, without which the program refuses to switch to it. */
+  const allowsBypass = args.includes('--allow-dangerously-skip-permissions') || args.includes('--dangerously-skip-permissions');
   let seq = 0;
   const id = (prefix) => `${prefix}_stand_in_${++seq}`;
   const out = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
@@ -266,6 +272,10 @@ function main() {
   const profile = NAME.test(profileName) && fs.existsSync(path.join(PROFILES_DIR, `${profileName}.js`)) ? require(path.join(PROFILES_DIR, `${profileName}.js`)) : null;
   const onControl = (m) => {
     const req = m.request || {};
+    if (req.subtype === 'set_permission_mode' && req.mode === 'bypassPermissions' && !allowsBypass) {
+      out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: BYPASS_REFUSED } });
+      return;
+    }
     let response;
     try { response = profile && typeof profile.control === 'function' ? profile.control(req, defaults) : undefined; } catch (_) { response = undefined; }
     if (response === undefined) response = defaults(req);

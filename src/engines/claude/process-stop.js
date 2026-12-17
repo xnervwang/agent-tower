@@ -37,8 +37,10 @@
  * stopped once it is gone, read again for up to STOP_WAIT_MS after the SIGKILL. On Windows it is ended at once with the
  * processes under it, its shells among them (win-stop.js stopOnWindows()).
  *
- * Promise of { stopped: true, work }, or { stopped: false, reason, work: [] } with `reason` a sentence for the log, as
- * src/supervisors/process-stop.js stop() takes it.
+ * Promise of { stopped: true, work, inbox? }, or { stopped: false, reason, work: [] } with `reason` a sentence for the log,
+ * as src/supervisors/process-stop.js stop() takes it. `inbox` is the inbox socket of another process that still has the
+ * conversation open, one this engine does not run (inboxOf()), where the conversation is told of the stop when this
+ * engine cannot deliver to it.
  */
 const fs = require('fs');
 const path = require('path');
@@ -238,6 +240,37 @@ function identify(sessionId, p, { homes, conversations, self, proc, platform, st
   return { reason: ENDED };
 }
 
+/*
+ * The inbox socket of a process that still has conversation `sessionId` open once process `gone` has stopped, so that
+ * what the conversation is to hear of the stop reaches it where this engine's own program does not run it (Claude Code
+ * documents the socket for scripts posting into a session; its session record names it as messagingSocketPath): of the
+ * session records of the Claude Code folders `homes` that name the conversation and a process of this machine that
+ * runs, the one started last, leaving out `gone` and this engine's own programs (`own` and the processes under them).
+ * '' when there is none.
+ */
+const MAX_ADDRESS = 1024;
+function inboxOf(sessionId, gone, { homes = [], own = [], platform = process.platform, proc = '/proc', alive = isAlive } = {}) {
+  const parent = (x) => parentOf(x, { platform, proc });
+  const mine = own.filter((x) => Number.isInteger(x) && x > 1);
+  let best = null;
+  for (const h of homes) {
+    const dir = path.join(str(h && h.dir), 'sessions');
+    let names = [];
+    try { names = fs.readdirSync(dir).filter((n) => /^\d+\.json$/.test(n)); } catch (_) { names = []; }
+    for (const n of names) {
+      const rec = readJson(path.join(dir, n));
+      const pid = Number((rec && rec.pid) || n.slice(0, -5));
+      const at = str(rec && rec.messagingSocketPath);
+      if (!rec || !sameId(rec.sessionId, sessionId) || !at || at.length > MAX_ADDRESS || !Number.isInteger(pid) || pid <= 1 || pid === gone) continue;
+      if (claudeRecordElsewhere(rec.pidDomain, { platform }) || !alive(pid)) continue;
+      if (mine.includes(pid) || (mine.length && descendsFrom(pid, mine, { parent }))) continue;
+      const started = Number(rec.startedAt) || 0;
+      if (!best || started > best.started) best = { at, started };
+    }
+  }
+  return best ? best.at : '';
+}
+
 /* Waits while `cond()` holds, for at most `ms`. */
 async function waitWhile(cond, ms, { pollMs, wait }) {
   for (let waited = 0; cond() && waited < ms; waited += pollMs) await wait(pollMs);
@@ -296,7 +329,9 @@ async function stopOne(sessionId, p, deps = {}) {
     }
   }
   try { log(`stopped process ${t.pid} of ${id}${work.length ? `, with ${work.length} piece(s) of background work` : ''}`); } catch (_) { /* not logged */ }
-  return { stopped: true, work };
+  const own = [...conversations].map((c) => { try { return c && typeof c.running === 'function' && c.running() ? Number(c.pid()) || 0 : 0; } catch (_) { return 0; } });
+  const inbox = inboxOf(id, t.pid, { homes, own, platform, proc, alive });
+  return inbox ? { stopped: true, work, inbox } : { stopped: true, work };
 }
 
 /* stopOne(), which never rejects: an error it did not expect is a process not stopped. */
@@ -308,4 +343,4 @@ async function stopProcess(sessionId, p, deps = {}) {
   }
 }
 
-module.exports = { stopProcess, identify, workOf, shellsUnder, shellCommand, fromTranscript, GRACE_MS, STOP_WAIT_MS, MAX_WORK };
+module.exports = { stopProcess, identify, inboxOf, workOf, shellsUnder, shellCommand, fromTranscript, GRACE_MS, STOP_WAIT_MS, MAX_WORK };

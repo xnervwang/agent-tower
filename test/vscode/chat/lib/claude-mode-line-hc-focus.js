@@ -29,6 +29,7 @@ const pixels = require('../../lib/pixels');
 const PM = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-permission-mode.js'));
 const SP = require('./screen-px');
 const { pointerAway } = require('./pointer-away');
+const { widthTo } = require('./editor-room');
 
 const WIDTH = 393;
 const THEMES = Object.freeze([['dark', 'Default High Contrast'], ['light', 'Default High Contrast Light']]);
@@ -171,16 +172,11 @@ async function run(t) {
     const shown = await until(async () => { const x = await now(); return x && x.box ? x : null; }, 30000, 300);
     if (!check(!!shown, 'a new conversation in auto mode as the default shows the auto mode line at the top of its message box', await now())) return;
 
-    const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
-    for (let i = 0; i < 3; i++) {
-      await layout(share);
-      const w = await until(async () => { const g = await frameWith(page, '#input', 15000, conv.id); const v = g ? await g.evaluate(() => innerWidth) : 0; return v && Math.abs(v - area * share) < 30 ? v : null; }, 15000, 300);
-      f = await frameWith(page, '#input', 15000, conv.id) || f;
-      if (!w || Math.abs(w - WIDTH) <= 1) break;
-      share = Math.min(0.8, Math.max(0.15, share * WIDTH / w));
-    }
+    /* Laid out once the layout under the page is done (lib/editor-room.js), the page found again where VS Code built
+       it again meanwhile. */
+    const live = async () => (f && !f.isDetached() ? f : (f = (await frameWith(page, '#input', 15000, conv.id)) || f));
+    await widthTo(t, live, WIDTH, { most: 0.8 });
+    await live();
 
     const pictures = {
       dark: () => shot('claude-mode-line-hc-focus-01-dark', { features: ['claude-mode-line-hc-focus'], part: C.EDITOR,

@@ -118,7 +118,7 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta, failureOf } = require('./mapper');
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta, failureOf, agentEndNotice } = require('./mapper');
 const { patchOf } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
@@ -1201,6 +1201,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
             if (report) done.summary = report;
             out.push(done);
             endsOf.set(id, done);
+            /* One that finished, as the record's account of the call says (status 'completed'): the line of its end in
+               the conversation, as a live one has it (agentEndNotice()). */
+            if (status === 'done' && single && r.toolUseResult && typeof r.toolUseResult === 'object' && r.toolUseResult.status === 'completed') out.push(agentEndNotice(id, agentId, c.title, at));
           }
         }
       }

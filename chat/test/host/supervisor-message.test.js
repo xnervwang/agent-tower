@@ -119,3 +119,22 @@ test("a supervisor that is one of this extension's conversations opens here, and
   assert.equal(await alone.l.openSession(SUP, { from: A }), 'nowhere', 'without Agent Tower only this extension\'s own conversations');
   assert.equal(await alone.l.openSession('', {}), 'nowhere');
 });
+
+test("a supervisor's label or badge (onlyOpen) asks Agent Tower to open its lead only where it is open, and this extension's own only where this window has it", async () => {
+  const c = core();
+  const id = 'ses_SupervisorOnly1';
+  c.stewards = [{ sourceId: 'claude-code', sessionId: SUP, title: 'Fleet lead', open: false, lead: true }, { sourceId: 'opencode', sessionId: id, title: 'OpenCode lead', open: false, lead: false }];
+  const asked = [];
+  const l = links.createConversationLinks({
+    on: () => false, active: () => true, own: async () => [{ id, title: 'OpenCode lead', cwd: '/w', lastActiveAt: 1 }],
+    openCore: async (t) => { asked.push(['core', t]); }, openOwn: async (x, handOff, onlyOpen) => { asked.push(['own', x, handOff, onlyOpen]); return false; },
+  });
+  l.attach(c);
+  assert.equal(await l.openSession(SUP, { from: A, onlyOpen: true }), 'agentTower');
+  assert.equal(await l.openSession(id, { from: A, sourceId: 'opencode', onlyOpen: true }), 'agentTower');
+  assert.deepEqual(asked, [
+    ['core', { sourceId: 'claude-code', sessionId: SUP, title: 'Fleet lead', cwd: '', onlyOpen: true }],
+    ['own', id, true, true],
+    ['core', { sourceId: 'opencode', sessionId: id, title: 'OpenCode lead', cwd: '', onlyOpen: true }],
+  ]);
+});

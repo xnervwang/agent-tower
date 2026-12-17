@@ -24,11 +24,13 @@
  * a canvas paints it in and compared with the one the panel's own formulas give from the theme's colours, worked out in
  * the page (readGround's `want`), a channel off by two at most. With no ground every value the page sets on its body is
  * the theme's own and the page is on the background of where it is; a Codex page has no ground in any of them.
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { kit } = require('./t1-menu');
+const { sideLeftAsFound } = require('./editor-room');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
@@ -253,4 +255,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readGround, groundOff, THEMES };
+module.exports = { run: sideLeftAsFound(run), readGround, groundOff, THEMES };

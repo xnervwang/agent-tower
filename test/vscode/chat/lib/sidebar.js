@@ -13,9 +13,11 @@
  * view shows it again; the view's history button is Session History, and Hide Session History while its list is open,
  * as Claude Code's. VS Code 1.106 and later show the view in the secondary side bar ('agentTower.chat.sidebarSecondary');
  * earlier ones in its own activity bar container ('agentTower.chat.sidebar').
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const sessionList = require('./session-list');
 const { settle } = require('./trust-ahead');
+const { sideLeftAsFound } = require('./editor-room');
 
 const SCHEME = 'agenttowerchat-session:';
 const VIEWS = ['agentTower.chat.sidebar', 'agentTower.chat.sidebarSecondary'];
@@ -247,4 +249,4 @@ async function run(t) {
   check(!!homeAgain && !!(await inView('#homeInput', 15000)), 'with OpenCode for new conversations again, the empty view shows its home page', await state());
 }
 
-module.exports = { run, VIEWS };
+module.exports = { run: sideLeftAsFound(run), VIEWS };

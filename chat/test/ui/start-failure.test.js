@@ -43,7 +43,8 @@ test('a program that quit while a turn ran is said without a label too', () => {
 test('a Claude Code or OpenCode program that quit while a turn ran is told of over the log, not in it, until the next message', () => {
   const s = ended({ kind: 'exited', message: 'Claude Code exited on SIGKILL.' });
   assert.deepEqual(failed({ kind: 'exited', message: 'Claude Code exited on SIGKILL.' }), [], 'no notice in the log');
-  assert.deepEqual(vm.head(s).exited, { at: 2, turn: 't1', by: 'SIGKILL', details: 'Claude Code exited on SIGKILL.' });
+  assert.deepEqual(vm.head(s).exited, { at: 2, turn: 't1', by: 'SIGKILL', details: 'Error: Claude Code process terminated by signal SIGKILL.' },
+    "Details opens to the Claude Code panel's sentence for that end");
   assert.equal(vm.head(ended({ kind: 'exited', message: 'Claude Code exited with code 1.' })).exited.by, 'exit code 1');
   assert.equal(vm.head(ended({ kind: 'exited', message: 'Error: out of memory' })).exited.by, '', 'what it printed names no signal');
   assert.equal(vm.head(ended({ kind: 'exited', message: 'gone', signal: 'SIGSEGV' })).exited.by, 'SIGSEGV', 'a signal the engine gives');

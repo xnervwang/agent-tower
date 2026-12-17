@@ -22,6 +22,7 @@ const vm = require('../../src/ui/view-model.js');
 const { ChatPanel, DIFF_SCHEME, answerFromDiff } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
+const { asDiff } = require('./workbench-diff');
 
 const ROOT = path.join(__dirname, '..', '..');
 const turnOver = () => new Promise((r) => setImmediate(r));
@@ -57,8 +58,8 @@ const NAMES = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh'
  * the first in front: 'chat' the conversation's tab, 'chat:<id>' another conversation's, 'file:<path>', 'diff:<path of
  * a right side>', 'terminal'. Group `active` (1-based) is the active one. vscode.diff opens its tab once the call has
  * returned to the event loop, in the group of `viewColumn`, Beside being the one right of the active group, a new one at
- * the end; in front unless `background`, and making its group the active one unless it preserves the focus, as the
- * focusNthEditorGroup commands do, the text editor then in front told of. A preview tab takes the place of the group's
+ * the end; in front unless `background`, and making its group the active one unless it preserves the focus and is not
+ * asked to (_workbench.diff, read as vscode.diff by workbench-diff.js), as the focusNthEditorGroup commands do, the text editor then in front told of. A preview tab takes the place of the group's
  * preview tab. A tab closed leaves the group's last tab in front; a group left with no tab closes. The panel is active
  * while its tab is in front of the active group; reveal() makes it so.
  */
@@ -124,7 +125,7 @@ function editorArea(vscode, panel, layout, { active = 1 } = {}) {
   const focusCalls = [];
   const run = vscode.commands.executeCommand;
   vscode.commands.executeCommand = async (...args) => {
-    const [id, left, right, title, opts = {}] = args;
+    const [id, left, right, title, opts = {}] = asDiff(args);
     if (id === 'vscode.getEditorLayout') return { orientation: 0, groups: groups.map(() => ({ size: 1 })) };
     const focus = /^workbench\.action\.focus(\w+)EditorGroup$/.exec(id);
     if (focus && groups[NAMES.indexOf(focus[1])]) { focusCalls.push(NAMES.indexOf(focus[1]) + 1); moveTo(groups[NAMES.indexOf(focus[1])]); }
@@ -141,7 +142,7 @@ function editorArea(vscode, panel, layout, { active = 1 } = {}) {
         g.tabs.push(tab);
       }
       if (!opts.background) g.activeTab = tab;
-      if (!opts.preserveFocus) moveTo(g);
+      if (!opts.preserveFocus || opts.activates) moveTo(g);
     }
     return run(...args);
   };
@@ -194,7 +195,7 @@ test("a request's diff with no tab yet opens in the group showing its file, as a
     assert.equal(opts.viewColumn, 3, 'in the group showing alpha.txt');
     assert.equal(opts.preview, false, 'a tab of its own');
     assert.equal(opts.override, true, "in VS Code's text diff, whatever editor is set for the file");
-    assert.ok(!opts.background && !opts.preserveFocus, 'in front, with the focus');
+    assert.ok(!opts.background && opts.preserveFocus && opts.activates, 'in front, its group made the active one, the focus left in the conversation');
     await until(() => c.ui.shape()[2].length === 2);
     assert.deepEqual(c.ui.shape(), [['Claude Code'], ['notes.md'], [TAB('/w/alpha.txt'), 'alpha.txt']], 'in front of the file, no fourth group');
   } finally { c.chat.dispose(); }
@@ -294,7 +295,7 @@ test('once the request before was allowed in its title bar, the next one the que
     c.timers.run();
     assert.ok(await until(() => c.ui.diffCalls.some((d) => d.id === 'q7f2')), "the next request's diff opens by itself");
     const next = c.ui.diffCalls.find((d) => d.id === 'q7f2').opts;
-    assert.ok(!next.background && !next.preserveFocus, 'in front, with the focus');
+    assert.ok(!next.background && next.preserveFocus && !next.activates, 'in front, the focus left where it is');
     assert.equal(next.viewColumn, undefined, 'in the active group, the one of the other diff');
     await until(() => c.ui.shape()[1].length === 2);
     assert.deepEqual(c.ui.shape(), [['Claude Code'], [TAB('/w/beta.txt'), TAB('/w/gamma.txt')]], 'in front of it, and no third group');
@@ -327,7 +328,7 @@ test("allowed in its title bar: the next request's diff opens in front of the fi
   const c = await twoWaiting('title bar');
   try {
     const next = await nextOpts(c);
-    assert.deepEqual([next.viewColumn, !!next.background, !!next.preserveFocus], [undefined, false, false], 'in the active group, in front, with the focus');
+    assert.deepEqual([next.viewColumn, !!next.background, !!next.preserveFocus], [undefined, false, true], 'in the active group, in front, the focus left where it is');
     await until(() => c.ui.shape()[1][0] === TAB('/w/beta.txt'));
     assert.deepEqual(c.ui.shape(), [['Claude Code'], [TAB('/w/beta.txt'), 'notes.md']]);
   } finally { c.chat.dispose(); }

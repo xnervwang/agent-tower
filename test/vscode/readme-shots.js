@@ -62,6 +62,14 @@
  *                   notifications cleared, waits, a line in the output
  *   t.ask           the first Claude Code conversation's newest question for the user, as agentTower.answerQuestionOf
  *                   takes it
+ *   t.unpin(frame, on = true)   scrolls the log of chat page `frame` to its end and, when a line, picture or button
+ *                   shows half under the pinned copy of your message and the fade below it, moves the log the least it
+ *                   takes for none to: back up, as far as the room between the last of them and the fade over the
+ *                   message box allows, or else up to PAST_END px past its end, as if the log ended that much lower;
+ *                   says in the output when neither will do. With on false it puts the log back as the page has it, at
+ *                   its end. Resolves with the pixels it moved the log by, down (> 0) or up (< 0).
+ *   t.statusBar(shown)   hides the status bar (false), which makes the editor area as much taller, or shows it again
+ *                   (true)
  *
  * To take them on a machine that has a copy of the work tree but not the pack, copy the pack into .shots-pack/ at the
  * work tree's root, which .gitignore leaves out of git, and give --pack .shots-pack.
@@ -120,6 +128,52 @@ function loadShots() {
   return { modules, shots };
 }
 const wanted = (only, name) => !only.length || only.some((w) => (w.endsWith('*') ? name.startsWith(w.slice(0, -1)) : w === name));
+
+/* How far past its end t.unpin may scroll a chat page's log: little enough that the room it leaves under the last
+   row is not seen as room. */
+const PAST_END = 20;
+/*
+ * In a chat page: how far its log has to move for nothing in it to show half under the pinned copy of your message.
+ * The copy covers what scrolls under it, and the band below it (its ::after) fades out from the copy's foot down, so a
+ * line, picture or button that reaches below the copy while it begins above the middle of the band shows cut; one
+ * that begins below the middle shows whole, as a line's box runs a few px above its letters. `down` is how far the log
+ * has to move down for each of them to show whole and `up` how far up for each to go under the copy; a move can cut
+ * another one, which the next round takes. `room` is how far the log can move down before the lowest of them reaches
+ * the fade at the top of the message box's bar (#bottom). `near` lists the rows by the band, from the copy's foot.
+ */
+function pinCut() {
+  const log = document.getElementById('log'), pin = document.getElementById('pinned'), bar = document.getElementById('bottom');
+  if (!log) return { why: 'no log' };
+  if (!pin || !pin.checkVisibility()) return { cut: [] };
+  const p = pin.getBoundingClientRect();
+  const under = p.bottom, clear = p.bottom + (parseFloat(getComputedStyle(pin, '::after').height) || 0) / 2;
+  const foot = bar ? bar.getBoundingClientRect().top : log.getBoundingClientRect().bottom;
+  const shown = (e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  const rows = [];
+  const range = document.createRange();
+  const walk = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const e = n.parentElement;
+    if (!n.data.trim() || !e || e.closest('#pinned') || !shown(e)) continue;
+    range.selectNodeContents(n);
+    for (const r of range.getClientRects()) if (r.width && r.height) rows.push({ top: r.top, bottom: r.bottom, what: n.data.trim().slice(0, 30) });
+  }
+  for (const e of log.querySelectorAll('img, svg, canvas, video, button')) {
+    if (e.closest('#pinned') || (e instanceof SVGElement && e.ownerSVGElement) || !shown(e)) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width && r.height) rows.push({ top: r.top, bottom: r.bottom, what: `<${e.tagName.toLowerCase()}>` });
+  }
+  const above = rows.filter((r) => r.top < foot).map((r) => r.bottom);
+  const room = Math.floor(foot - (above.length ? Math.max(...above) : foot));
+  /* The rows cut with the log moved by `by` px, down when > 0. */
+  const cutAt = (by) => rows.filter((r) => r.bottom + by > under && r.top + by < clear);
+  const cut = cutAt(0);
+  let down = 0, up = 0;
+  for (let i = 0, c = cut; c.length && i < 20; i++, c = cutAt(down)) down += Math.ceil(Math.max(...c.map((r) => clear - (r.top + down))));
+  for (let i = 0, c = cut; c.length && i < 20; i++, c = cutAt(-up)) up += Math.ceil(Math.max(...c.map((r) => r.bottom - up - under)));
+  const near = rows.filter((r) => r.bottom > under - 24 && r.top < clear + 40).map((r) => `${r.what} ${Math.round(r.top - under)}..${Math.round(r.bottom - under)}`);
+  return { cut: cut.map((r) => r.what), down, up, room, near };
+}
 
 /*
  * The environment of the demo VS Code. Dropped: what VS Code sets when it runs this script (with ELECTRON_RUN_AS_NODE the
@@ -386,6 +440,44 @@ async function main() {
       away: async () => { await page.mouse.move(2, 600); await sleep(400); },
       quiet: () => exec('notifications.clearAll').catch(() => {}),
       ask,
+    };
+    t.statusBar = async (shown) => {
+      await call('await vscode.workspace.getConfiguration().update("workbench.statusBar.visible", arg ? undefined : false, vscode.ConfigurationTarget.Global); return true;', shown);
+      await sleep(1000);
+    };
+    t.unpin = async (f, on = true) => {
+      if (!f) return 0;
+      /* The log at its end, `more` px further down than the page has it: as much room under its last row that shows.
+         The page sets the log's own padding to the bar's height whenever that changes, so the room is the row's. */
+      const toEnd = (more) => f.evaluate((more) => {
+        const l = document.getElementById('log');
+        if (!l) return;
+        for (const e of l.querySelectorAll(':scope > [data-shots-past-end]')) { e.style.marginBottom = ''; delete e.dataset.shotsPastEnd; }
+        const last = [...l.children].reverse().find((e) => e.getClientRects().length);
+        if (more && last) { last.dataset.shotsPastEnd = ''; last.style.marginBottom = `${parseFloat(getComputedStyle(last).marginBottom) + more}px`; }
+        l.scrollTop = l.scrollHeight;
+      }, more);
+      await toEnd(0);
+      await sleep(700);
+      if (!on) return 0;
+      const c = await f.evaluate(pinCut);
+      if (c.why) { log(`unpin: ${c.why}`); return 0; }
+      if (!c.cut.length) return 0;
+      let moved = 0;
+      if (c.down <= c.room) {
+        await f.evaluate((px) => { document.getElementById('log').scrollTop -= px; }, c.down);
+        moved = c.down;
+      } else if (c.up <= PAST_END) {
+        await toEnd(c.up);
+        moved = -c.up;
+      } else {
+        log(`unpin: ${JSON.stringify(c.cut)} show cut; the log would have to move ${c.down} px down, with ${c.room} px of room, or ${c.up} px past its end; by the band: ${JSON.stringify(c.near)}`);
+        return 0;
+      }
+      await sleep(700);
+      const after = await f.evaluate(pinCut);
+      log(`unpin: moved the log ${moved > 0 ? `${moved} px down` : `${-moved} px past its end`} for ${JSON.stringify(c.cut)}${after.cut && after.cut.length ? `; still cut: ${JSON.stringify(after.cut)}` : ''}`);
+      return moved;
     };
     t.panelTo = async (to) => {
       const pb = await part('workbench.parts.panel');

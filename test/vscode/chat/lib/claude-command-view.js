@@ -27,6 +27,7 @@ const { movedBlocks } = require('./claude-view-themes');
 const { viewFrom } = require('./claude-command-end');
 const SP = require('./screen-px');
 const { CAP } = require('../helper/stand-in-turns/claude-command-cap');
+const { laidOut, widthTo } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-command-cap]';
@@ -93,14 +94,8 @@ async function run(t) {
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
 
     /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it. */
-    const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
-    for (let i = 0; i < 4; i++) {
-      await layout(share, 1);
-      const w = await until(async () => { const x = await f.evaluate(() => innerWidth); return Math.abs(x - share * area) < share * area * 0.2 ? x : null; }, 5000, 200) || await f.evaluate(() => innerWidth);
-      if (Math.abs(w - WIDTH) <= 1) break;
-      share = Math.min(0.8, Math.max(0.15, share * WIDTH / w));
-    }
+    /* Laid out once the layout under the page is done (lib/editor-room.js). */
+    const { share } = await widthTo(t, f, WIDTH, { most: 0.8, layout: (s) => layout(s, 1) });
     await theme('Default Dark Modern');
     await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
 
@@ -122,8 +117,9 @@ async function run(t) {
     await shot('claude-command-view-01-dark', { features: ['claude-command-view'], part: EDITOR,
       expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern with the card "Allow this bash command?" over the message box. Its command box starts "$ echo" and goes on with a long run of the letters abcdefghij over about ten lines, each after a small ↳, cut off at the box's foot, with a thin scrollbar at the box's far right near the top of its track. Joined under the box, a row with a ↳, "More" and an arrow pointing down at its left, "End of command" in grey at its right, and under both the end of the command after "…", ending "> ${CAP.tallFile}". Under the row "Write a long run of letters", then the answers 1 to 4, all inside the card; the message box under the card, its bottom about 16 pixels over the tab's foot. No line of the command shows under the row, and the card does not run under the message box.` });
 
-    /* A lower page: the view less by what the page is less, the box held to its 40%. */
-    await layout(share, LOWER);
+    /* Each height read once the layout under the page is done both ways (lib/editor-room.js).
+       A lower page: the view less by what the page is less, the box held to its 40%. */
+    await laidOut(t, f, () => layout(share, LOWER), 10000, { high: true });
     const isLower = (y) => isTall(y) && y.page < x.page - 20;
     const lower = await until(async () => (isLower(await f.evaluate(readView)) ? true : null), 15000, 200);
     const low = lower ? await settled(isLower) : null;
@@ -138,7 +134,7 @@ async function run(t) {
         `the lower page lays out the blocks under the card as the taller one does, so its view is less by what the page is less, ${x.page - low.page}px, and its box at most ${round(low.max)}px high`,
         { moved: shifted, views: [x.viewSet, low.viewSet], pages: [x.page, low.page], height: low.height });
     }
-    await layout(share, 1);
+    await laidOut(t, f, () => layout(share, 1), 10000, { high: true });
     await until(async () => { const y = await f.evaluate(readView); return y && y.page === x.page && near(y.viewSet, x.viewSet) ? y : null; }, 15000, 200);
 
     /* The short command: at most 40% of the view and 1.85 of the chat's lines, not held, in a dark and a light theme. */

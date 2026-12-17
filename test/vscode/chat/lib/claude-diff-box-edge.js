@@ -37,6 +37,7 @@ const FAIL = require('../helper/stand-in-turns/claude-edit-failure');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
 const { pointerAway } = require('./pointer-away');
 const SP = require('./screen-px');
+const { widthTo } = require('./editor-room');
 
 const WIDE = 393;
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
@@ -193,29 +194,19 @@ async function claudeCode(t, theme) {
   const c = await common.open(t, 'diff-box-edge');
   if (!c) return;
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-  const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, common.EDITOR);
   const pageWidth = () => (c.f ? c.f.evaluate(() => innerWidth).catch(() => 0) : 0);
-  const frameWidth = async () => { const fe = c.f ? await c.f.frameElement().catch(() => null) : null; const b = fe ? await fe.boundingBox() : null; return b ? Math.round(b.width) : 0; };
   /* The share of the editor area that left the page each width, once found. */
   const shares = new Map();
   /* Whether a page `w` wide is the width `px` asked for: that very width, or within a screen pixel of it in a
      zoomed-out window, whose page takes its widths in screen pixels. */
   const hit = (w, px) => (PX > 1 ? Math.abs(w - px) <= PX + 1e-6 : w === px);
   /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it, found by
-     setting a share and reading the page's width once its frame and the page inside it have taken it. */
+     setting a share and reading the page's width once the layout under it is done (lib/editor-room.js). */
   const sizeTo = async (px) => {
-    let share = shares.get(px) || (area > 0 ? Math.min(0.8, Math.max(0.15, px / area)) : 0.3);
-    let w = 0;
-    for (let i = 0; i < 6; i++) {
-      const was = await frameWidth();
-      await layout(share);
-      await c.again(5000);
-      w = await until(async () => { const v = await pageWidth(); const fw = await frameWidth(); return v && fw === v && (fw !== was || fw === px) ? v : null; }, 15000, 100) || await pageWidth();
-      if (!w || hit(w, px)) break;
-      share = Math.min(0.8, Math.max(0.15, share + (px - w) / area));
-    }
-    if (hit(w, px)) shares.set(px, share);
-    return w;
+    const sized = await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), px, { most: 0.8, start: shares.get(px) || 0, tries: 6, hit });
+    await c.again(5000);
+    if (hit(sized.width, px)) shares.set(px, sized.share);
+    return sized.width;
   };
   const edgeOf = (has, mark) => c.f.evaluate(readEdge, { has, mark });
   const edgeIn = async (has, mark, want, ms = 20000) => (await until(async () => { const v = await edgeOf(has, mark); return v && want(v) ? v : null; }, ms, 100)) || edgeOf(has, mark);

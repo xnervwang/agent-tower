@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { FILES, WORDS } = require('../helper/stand-in-turns/claude-row-figures');
+const { widthTo } = require('./editor-room');
 
 const THEMES = Object.freeze([['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast']]);
 const WIDTHS = Object.freeze([346, 393]);
@@ -81,7 +82,6 @@ async function run(t) {
   }
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const c = await common.open(t, 'row-figures');
   if (!c) return;
   try {
@@ -147,24 +147,12 @@ async function run(t) {
     /* The page narrowed beside an empty group: the rows' lines wrap between their figures. */
     await theme(THEMES[0][0]);
     await until(() => c.f.evaluate(tag, THEMES[0][1]), 20000, 200);
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    const frameWidth = async () => { const fe = c.f ? await c.f.frameElement().catch(() => null) : null; const bb = fe ? await fe.boundingBox() : null; return bb ? Math.round(bb.width) : 0; };
+    /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it; laid out
+       once the layout under the page is done (lib/editor-room.js). */
     const sizeTo = async (px) => {
-      let share = area > 0 ? Math.min(0.8, Math.max(0.15, px / area)) : 0.3;
-      let w = 0;
-      for (let i = 0; i < 4; i++) {
-        const was = await frameWidth();
-        await layout(share);
-        w = await until(async () => {
-          await c.again(5000);
-          const fw = await frameWidth();
-          const iw = c.f ? await c.f.evaluate(() => innerWidth) : 0;
-          return fw && iw === fw && (fw !== was || Math.abs(fw - px) <= 1) ? iw : null;
-        }, 15000, 100) || (c.f ? await c.f.evaluate(() => innerWidth) : 0);
-        if (!w || Math.abs(w - px) <= 1) break;
-        share = Math.min(0.8, Math.max(0.15, share * px / w));
-      }
-      return w;
+      const sized = await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), px, { most: 0.8 });
+      await c.again(5000);
+      return sized.width;
     };
     for (const px of WIDTHS) {
       const got = await sizeTo(px);
