@@ -63,6 +63,11 @@ body:not([data-agent="Codex"]) .switch-label.openable {
 body:not([data-agent="Codex"]) .switch-line {
   margin-top: 2px;
 }
+/* Right after a reply the line keeps the room the panel leaves it there, 22px under the reply's words with its Copy
+   and Bookmark hidden in that room; the 2px above are the panel's under your message's box. */
+body:not([data-agent="Codex"]) .msg.reply + .switch-line {
+  margin-top: 0;
+}
 body:not([data-agent="Codex"]) .switch-line:has(+ .switch-line) {
   margin-bottom: 2px;
 }
