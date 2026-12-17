@@ -72,6 +72,15 @@ function readWrite() {
     diffLast: diff.hasAttribute('data-last-block') || !!card.querySelector(':scope > .box-row[data-last-block]'), diffBottom: px(getComputedStyle(diff).marginBottom) };
 }
 
+/* The least height kept for the editor group under the chat's: VS Code's least height of a group, 70px, and a margin. */
+const LEAST_GROUP = 90;
+/* The chat's group's share of the column's height for a share `h` asked, on a column about `page` pixels high: at least
+   12% and at most the whole, and the whole when the group under it would be lower than LEAST_GROUP, as VS Code does not
+   lay such a group out as asked and the editor groups can then stay at their least sizes for the layouts after it. */
+function shareOf(h, page) {
+  const x = Math.min(1, Math.max(0.12, h));
+  return x < 1 && (1 - x) * page < LEAST_GROUP ? 1 : x;
+}
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 const round = (v) => Math.round(v * 100) / 100;
 /* The steps a view is under as the panel lists them, the steps between 300 and 600 growing with the card's text, and
@@ -173,7 +182,7 @@ async function run(t) {
     /* The group's share for a view in the step of `aim`: first from the page's height less the view on the whole group,
        then moved by what the view read is off its aim, as the bar under the log and the page's head need not take the
        same height on every group, until the view is in the aim's step. */
-    const clampHigh = (h) => Math.min(1, Math.max(0.12, h));
+    const clampHigh = (h) => shareOf(h, groupPage);
     const stepOf = (v, size) => stepsFor(v, size).join(' ');
     const aimAt = async (aim) => {
       let high = clampHigh((aim + less) / groupPage);
@@ -272,4 +281,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readCard, readWrite, stepsFor, aroundFor };
+module.exports = { run, readCard, readWrite, stepsFor, aroundFor, shareOf, LEAST_GROUP };
