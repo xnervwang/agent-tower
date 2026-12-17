@@ -1489,6 +1489,14 @@ body[data-agent="Codex"] #log > .question.cx-rail-by:not(.settled) {
 body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled) {
   width: 100%;
 }
+/* With no room for the rail over the bottom bar while a request waits in the message box's place (codex-timeline.js
+   keepRailOver), the bar, which stands over the rail, leaves the rail's column as an open request in the log does: what
+   it holds ends at the log's column and its ground stops there, so the rail's buttons are whole beside the request and
+   the request's beside the rail. */
+body[data-agent="Codex"] #bottom.cx-rail-by {
+  padding-right: max(var(--page-side), calc(var(--cx-rail-room) + var(--sb, 0px)));
+  background-size: calc(100% - var(--cx-rail-room) - var(--sb, 0px)) 100%;
+}
 body[data-agent="Codex"] #log {
   padding-right: var(--cx-rail-room);
 }
