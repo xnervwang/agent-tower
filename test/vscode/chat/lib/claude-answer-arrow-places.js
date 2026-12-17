@@ -15,13 +15,16 @@
  *                 for one (the answer 4px in from its right end, as the panel's), and its place is not a menu's anchor; in a
  *                 picture of the answer, its last 25px hold the arrow's ink on the first card and only the answer's
  *                 ground on the second
- * Every length within half a pixel. The theme, the place the grant is kept in, the channel setting and the tab are put
+ * Every length within half a pixel, or a screen pixel in a zoomed-out window, where the answer is cut out of a picture of
+ * the whole window and its arrow's thin line reaches about half the answer's colour (lib/screen-px.js,
+ * lib/claude-answer-arrow.js). The theme, the place the grant is kept in, the channel setting and the tab are put
  * back as they were.
  */
 const path = require('path');
 const pixels = require('../../lib/pixels');
 const { kit, sentIn } = require('./t1-menu');
-const { inkOf } = require('./claude-answer-arrow');
+const { inkOf, cutOut } = require('./claude-answer-arrow');
+const SP = require('./screen-px');
 const { ARROW } = require('../helper/stand-in-turns/claude-answer-arrow-places');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -70,7 +73,8 @@ function readCard() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* The last `css` CSS pixels of picture `img`, `scale` device pixels to one: a picture of its own. */
 function rightEnd(img, scale, css) {
   const w = Math.min(img.width, Math.round(css * scale));
@@ -83,6 +87,7 @@ function rightEnd(img, scale, css) {
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { call, check, shot, until, root } = t;
+  PX = await SP.screenPx(t.page);
   const k = kit(t);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -99,9 +104,20 @@ async function run(t) {
   const cardWith = (words) => until(async () => { const x = await f.evaluate(readCard); return x && x.text.includes(words) ? x : null; }, 30000, 200);
   /* The ink in the last STRIP pixels of a picture of the second answer, measured towards colour `ink`. */
   const endInk = async (x, ink) => {
-    const img = pixels.decode(await f.locator(ANSWERS).nth(1).screenshot());
+    const answer = f.locator(ANSWERS).nth(1);
+    /* In a zoomed-out window a picture of the answer alone is taken from somewhere else (lib/claude-answer-arrow.js):
+       it is cut out of the picture of the whole window, one screen pixel to its pixel. */
+    if (PX > 1) {
+      await answer.scrollIntoViewIfNeeded();
+      const img = cutOut(pixels.decode(await t.page.screenshot()), await answer.boundingBox(), PX);
+      return inkOf(rightEnd(img, 1 / PX, STRIP), 1 / PX, ink, INSET);
+    }
+    const img = pixels.decode(await answer.screenshot());
     return inkOf(rightEnd(img, img.width / x.answer.width, STRIP), img.width / x.answer.width, ink, INSET);
   };
+  /* The darkest pixel of the arrow's line: a zoomed-out window draws it thinner than a screen pixel, about half the
+     answer's colour, as lib/claude-answer-arrow.js finds. */
+  const peakAt = PX > 1 ? 0.45 : 0.9;
   /* Yes on the open card, and the card gone. */
   const allow = async () => {
     await f.locator(ANSWERS).first().click();
@@ -135,7 +151,7 @@ async function run(t) {
       check(!!x.arrow && x.arrow.fill === x.answer.colour && x.arrow.rgb.every((v, i) => Math.abs(v - x.answer.rgb[i]) <= 1),
         `${at}: the arrow is in the answer's own colour (${x.answer.colour})`, { arrow: x.arrow, answer: x.answer.colour });
       const ink = await endInk(x, x.answer.rgb);
-      check(ink.peak >= 0.9 && ink.sum >= 8, `${at}: a picture of the answer's last ${STRIP} pixels holds the arrow's ink`, ink);
+      check(ink.peak >= peakAt && ink.sum >= 8, `${at}: a picture of the answer's last ${STRIP} pixels holds the arrow's ink`, ink);
       if (name === 'dark') {
         await shot('claude-answer-arrow-places-01-choice-dark', { features: ['claude-answer-arrow-places'], part: EDITOR,
           expect: 'A Claude Code chat tab in Dark Modern with a request card "Allow this bash command?" for "ls arrow-a1". Answer 2 reads "Yes, allow ls arrow-a1 for this project (just you)", the place underlined with dots, and at its right end, in a narrow strip level with the middle of that answer, a small down-pointing caret in the answer\'s light ink. Nothing else is drawn in that strip.' });

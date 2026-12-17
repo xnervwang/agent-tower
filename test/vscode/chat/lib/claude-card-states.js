@@ -26,11 +26,13 @@
  *       the box out of the page, the button Collapse; answered, the box is back with its words.
  * The first request's card also has Down in the empty box going to its second answer; under the second, folded, the
  * command's row shows its command, as the panel's Bash row does.
- * Every length within half a pixel. The channel setting, the theme and the tab are put back as they were.
+ * Every length within half a pixel, or a screen pixel in a zoomed-out window, where the edges and the blocks are laid on
+ * whole screen pixels (lib/screen-px.js). The channel setting, the theme and the tab are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
+const SP = require('./screen-px');
 const { STATES } = require('../helper/stand-in-turns/claude-card-states');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -79,7 +81,8 @@ function readStates() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 /* The view the panel gives a card over its message box, and one folded or in the box's place, on page `x`. */
 const overView = (x) => Math.max(0, Math.min(x.log + 35, x.page) - x.under - PANEL_JUMP);
 const wholeView = (x) => Math.max(0, Math.min(x.log + 35, x.page));
@@ -88,6 +91,7 @@ const round = (v) => Math.round(v * 100) / 100;
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, folder, root } = t;
+  PX = await SP.screenPx(page);
   const k = kit(t);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');

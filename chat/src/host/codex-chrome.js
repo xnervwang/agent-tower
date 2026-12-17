@@ -44,7 +44,7 @@
  * option the conversation lists, and this one is set only while the conversation lists no effort, to one of the
  * efforts Codex's composer offers then (media/codex-chrome.js GIVEN_EFFORTS) or one of the hidden model's own.
  *
- * The page asks with 'cxChromeCopyLink', 'cxChromeLogOut', 'cxChromeSignIn', 'cxChromeShortcuts', 'cxChromePick',
+ * The page asks with 'cxChromeCopyLink', 'cxChromeLogOut', 'cxChromeSignIn', 'cxChromeUpgrade', 'cxChromeShortcuts', 'cxChromePick',
  * 'cxChromeMcp' { seq }, 'cxChromeCompact' { seq } and 'cxChromeRecent' { seq }, and hears 'copied' { tag: 'deeplink',
  * ok, error? } once the link is written or could not be, as the chat page's host answers the page's other copies
  * (chat/src/ui/chat-panel.js copyAnswered),
@@ -68,6 +68,9 @@ const MAX_PICKED = 50;
    with ChatGPT, which shows the sidebar's Codex page, where the sign-in is. */
 const LOG_OUT = `${brand.prefix}.logOutOfCodex`;
 const SIGN_IN = `${brand.prefix}.sidebar.focus`;
+/* The page the Settings menu's Upgrade for higher limits opens, as Codex's profile menu builds it on its VS Code page:
+   ChatGPT's pricing section, with the source its page cannot name. */
+const UPGRADE_URL = 'https://chatgpt.com/?source=unknown#pricing';
 /* The images a pick sends as images, and the largest one read, the largest the page attaches (media/chat.js); a
    larger one goes as a file. */
 const IMAGE_TYPES = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' });
@@ -414,9 +417,10 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
       else if (msg.type === 'cxChromeRecent') sendRecent(Number(msg.seq) || 0);
       else if (msg.type === 'cxChromeLogOut') { const ch = channelOf(); run(LOG_OUT, ...(ch ? [{ channel: ch }] : [])); }
       else if (msg.type === 'cxChromeSignIn') run(SIGN_IN);
+      else if (msg.type === 'cxChromeUpgrade') Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(UPGRADE_URL))).catch((err) => log(`opening ${UPGRADE_URL}: ${messageOf(err)}`));
       return true;
     },
   };
 }
 
-module.exports = { createCodexChrome, deeplinkOf, serverForPage, authForPage, turnExtrasOf, hiddenForPage };
+module.exports = { createCodexChrome, deeplinkOf, serverForPage, authForPage, turnExtrasOf, hiddenForPage, UPGRADE_URL };

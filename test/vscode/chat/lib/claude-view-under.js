@@ -353,6 +353,9 @@ async function run(t) {
     }
     await shot('claude-view-under-03-fetch', { features: ['claude-asked-box-edges'], part: EDITOR,
       expect: `A Claude Code chat tab ${WIDTH} pixels wide in Dark Modern, low, with the card asking to fetch a page over the message box: its title, the small name "Address" and under it a box holding the long address https://example.com/klmnopqrst..., close to its top and foot, then the answers 1 to 4. The address box is not cut by the message box.` });
+    /* The whole group again before the card is answered: the view under 400 can come out only a few pixels high, as a
+       zoomed-out window's grid can give it, where No is not where a click reaches it. */
+    await layout(share, 1);
     for (let i = 0; i < 2; i++) {
       if (!(await f.evaluate((s) => !!document.querySelector(s), deny))) break;
       const before = await settledNow();

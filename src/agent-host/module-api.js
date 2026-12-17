@@ -393,7 +393,7 @@ function createModuleApi(inner) {
       try { list = b && typeof b.listModels === 'function' ? await b.listModels() : []; } catch (_) { list = []; }
       const mine = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string' && require('../engines/index').engineOfModel(m) === rec.engine);
       const found = mine.find((m) => m.id === want) || mine.find((m) => m.invokeId === want || m.id.endsWith(`/${want}`)) || mine.find((m) => String(m.name || '').toLowerCase() === want.toLowerCase());
-      if (!found) return out('refused', `${LABELS[rec.engine] || rec.engine} has no model named "${want}"`, { from });
+      if (!found) return out('refused', require('../../chat/src/host/set-model').notOffered(rec.engine, want, mine), { from });
       label = String(found.name || found.id);
       if (found.id === from.model && (!level || level === from.effort)) return out('unchanged', '', { model: from.model, effort: from.effort, label, from });
       if (found.id !== from.model) { try { await conv.setModel(found); } catch (e) { return out('failed', String((e && e.message) || e).slice(0, 200), { from }); } }

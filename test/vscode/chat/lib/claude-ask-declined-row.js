@@ -15,9 +15,11 @@
  *   box    framed 1px in the edge of a call's box and filled with its fill (no fill in high contrast), 8px by 10px inside
  *          that edge, holding only the two questions; no "Dismissed" line under the title, no Show all options
  * Colours are those the theme's variables come to in the page, within one of each channel; lengths within half a
- * pixel. The theme and the channel setting are put back as they were.
+ * pixel, or a screen pixel in a zoomed-out window, where the edges are whole screen pixels (lib/screen-px.js). The
+ * theme and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-count');
 const { pointerAway } = require('./pointer-away');
 
@@ -73,11 +75,13 @@ function readRow() {
 
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 const clear = (a) => !!a && a[3] === 0;
-const near = (a, b, d = 0.5) => Math.abs(a - b) <= d;
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { call, check, shot, until } = t;
+  PX = await SP.screenPx(t.page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
   const c = await common.open(t, 'ask-declined-row');
@@ -102,7 +106,7 @@ async function run(t) {
         const s = getComputedStyle(t);
         return { width: parseFloat(s.borderBottomWidth), style: s.borderBottomStyle, line: rgba(s.borderBottomColor), ink: rgba(s.color), shadow: s.boxShadow };
       }, kind), 15000, 200);
-      check(!!tab && near(tab.width, 3, 0.05) && tab.style === 'solid' && same(tab.line, tab.ink) && tab.shadow === 'none',
+      check(!!tab && SP.isEdge(tab.width, 3, PX) && tab.style === 'solid' && same(tab.line, tab.ink) && tab.shadow === 'none',
         `${id}: the header shown is underlined 3px in its own ink, and nothing else under it`, tab);
     }
     await theme('Default Dark Modern');
@@ -136,7 +140,7 @@ async function run(t) {
       check(r.result === null && !r.showAll, `${name}: no "Dismissed" line under the title and no Show all options`, { result: r.result, showAll: r.showAll });
       /* 1.5px as the sheet sets it, which the page draws on whole device pixels: 1px at a zoom of 1. */
       check(r.dot.border >= 1 - 0.05 && r.dot.border <= 1.5 + 0.05 && same(r.dot.borderColor, r.want.quiet) && clear(r.dot.bg), `${name}: its dot is a ring in the quiet ink, empty inside`, { dot: r.dot, want: r.want.quiet });
-      check(!!r.box && near(r.box.border, 1, 0.05) && same(r.box.borderColor, r.want.edge) && (r.hc ? clear(r.box.bg) : same(r.box.bg, r.want.well)),
+      check(!!r.box && SP.isEdge(r.box.border, 1, PX) && same(r.box.borderColor, r.want.edge) && (r.hc ? clear(r.box.bg) : same(r.box.bg, r.want.well)),
         `${name}: its box is framed 1px in a call's box edge and ${r.hc ? 'not filled' : 'filled with its fill'}`, { box: r.box, want: r.want });
       check(!!r.box && near(r.box.pad[0], 8) && near(r.box.pad[1], 10) && near(r.box.pad[2], 8) && near(r.box.pad[3], 10) && near(r.box.radius, 8),
         `${name}: 8px by 10px inside the box's edge, its corners 8px`, r.box);
