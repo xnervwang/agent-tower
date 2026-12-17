@@ -78,7 +78,9 @@ async function run(t) {
       await call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
       await until(() => c.evaluate((dark) => document.body.classList.contains(dark ? 'vscode-dark' : 'vscode-light'), tag === 'dark'), 15000);
       for (const w of [262, 346, 393]) {
-        const n = await until(() => c.evaluate(layout, w).then((r) => (r.ended && r.waiting && Math.abs(r.width - w) <= 0.5 ? r : null)), 5000);
+        /* Reading the boxes lays the log out at the width just set, so one reading is the layout at that width. */
+        const n = await c.evaluate(layout, w).catch((e) => ({ error: String(e && e.message || e) }));
+        check(!!n && !n.error && Math.abs(n.width - w) <= 0.5, `${tag}: the log is ${w}px wide for the reading`, n);
         const e = n && n.ended;
         const s = e && e.state;
         check(runsOn(e), `${tag}, log ${w}px: the ended plan row's title runs on after "Claude's plan" and its next lines start at the row's start, not under the title`, n);
@@ -94,7 +96,7 @@ async function run(t) {
           else await shot('claude-plan-row-wrap-01-light-262', opts);
         }
       }
-      const wide = await until(() => c.evaluate(layout, 700).then((r) => (r.ended && Math.abs(r.width - 700) <= 0.5 ? r : null)), 5000);
+      const wide = await c.evaluate(layout, 700).catch((e) => ({ error: String(e && e.message || e) }));
       const we = wide && wide.ended;
       check(!!we && we.display === 'flex' && !!we.state && we.state.top < we.name.bottom && we.lines.length >= 1 && we.lines[0].left > we.name.left,
         `${tag}, log 700px: the ended plan row keeps its title beside "Claude's plan" and "Stayed in plan mode" on the title's first line`, wide);
