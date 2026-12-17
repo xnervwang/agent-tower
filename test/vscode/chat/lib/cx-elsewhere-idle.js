@@ -13,12 +13,15 @@
  * `codex resume <id>` does. Its row is then marked open in that terminal: dimmed, its hover saying where; Delete... says
  * it cannot be deleted yet, as it is open in a terminal; a click on it opens no tab and says where it is open. Once the
  * terminal lets it go and Codex's lock file goes, the row is no longer marked. The settings go back as they were.
+ * The channel's Codex home is in /dev/shm where there is one: on an overlay file system, as in a container, /proc/locks
+ * names a lock by the device of the file under it, not the one stat() gives, and no holder could be told there.
  */
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const H = require(path.join(ROOT, 'src', 'engines', 'codex', 'holders.js'));
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
 const EXTRA = path.join(ROOT, 'test', 'fake-codex', 'elsewhere-idle.js');
 const ID = '01a2e1d1-0000-7000-8000-0000000000e2';
@@ -37,7 +40,7 @@ async function run(t) {
   }
   const { setting } = require('./window').helpers(call);
   const reloaded = async () => { await reload(); return until(() => ext('return !!(api && api.test);'), 60000); };
-  const home = path.join(root, 'cx-elsewhere-idle-codex');
+  const home = fs.mkdtempSync(path.join(fs.existsSync('/dev/shm') ? '/dev/shm' : root, 'cx-elsewhere-idle-'));
   const locks = path.join(home, 'thread-writer-locks');
   fs.mkdirSync(locks, { recursive: true });
   const lockFile = path.join(locks, `${ID}.lock`);
@@ -45,7 +48,11 @@ async function run(t) {
   const find = (rows) => (rows || []).find((r) => r.id === ID && r.section !== 'archived' && r.section !== 'closed') || null;
   const rowOf = () => list.sl.locator(`.sl-section:not([data-key="closed"]) .sl-row[data-key*='${ID}']`).first();
   const toast = (re) => page.evaluate((src) => [...document.querySelectorAll('.notification-toast')].map((e) => e.textContent).find((x) => new RegExp(src).test(x)) || null, re.source);
-  const dialog = () => page.evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; });
+  /* The open dialog's message and detail. */
+  const dialog = () => page.evaluate(() => {
+    const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent);
+    return b ? [...b.querySelectorAll('.dialog-message-text, .dialog-message-detail')].map((e) => e.textContent).join('\n') || b.innerText : '';
+  });
   const tabOpen = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.includes(arg));', ID).catch(() => false);
   const wasChannels = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
   let holder = null;
@@ -81,6 +88,11 @@ async function run(t) {
     //     `script` gives it the terminal; its input stays open, since it stops at the end of its input.
     holder = cp.spawn('script', ['-qfc', `exec flock ${JSON.stringify(lockFile)} sleep 600`, '/dev/null'], { cwd: folder, stdio: ['pipe', 'ignore', 'ignore'],
       env: { PATH: process.env.PATH || '/usr/bin:/bin', HOME: process.env.HOME || '/tmp', TERM: 'xterm' } });
+    /* Its lock as /proc/locks lists it, by the device and inode stat() gives the lock file. */
+    const keyNow = () => { try { return H.keyOf(fs.statSync(lockFile, { bigint: true })); } catch (_) { return ''; } };
+    const listedLock = await until(() => { const k = keyNow(); return (k && H.heldLocks(fs.readFileSync('/proc/locks', 'utf8')).has(k)) || null; }, 15000);
+    if (!check(!!listedLock, 'the stand-in for the terminal interface holds the lock of the conversation\'s file as /proc/locks lists it',
+      { key: keyNow(), locks: fs.readFileSync('/proc/locks', 'utf8').split('\n').filter((l) => /FLOCK/.test(l)).slice(0, 8) })) return;
     const marked = await list.wait((r) => { const x = find(r); return x && x.dim; }, 30000);
     check(!!marked, 'with no Codex program running for the window, its row is marked open elsewhere once the terminal interface holds it: dimmed', find(marked || await list.rows()));
     await rowOf().hover().catch(() => {});
@@ -119,6 +131,7 @@ async function run(t) {
     check(!!free, 'once the terminal lets it go, its row is no longer marked open elsewhere', find(free || await list.rows()));
   } finally {
     letGo();
+    try { fs.rmSync(home, { recursive: true, force: true }); } catch (_) { /* left */ }
     await setting('agentTower.chat.runInBackground', false).catch(() => {});
     await setting('agentTower.chat.codex.channels', wasChannels).catch(() => {});
     await reloaded();
