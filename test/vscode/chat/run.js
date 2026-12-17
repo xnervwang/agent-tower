@@ -4703,7 +4703,8 @@ async function main() {
     if (!real && step('claude-card-states')) await require('./lib/claude-card-states').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The marks of the row under a new Claude Code conversation's message box drawn in lines, the empty send arrow's
        colour, the box's ground in a light theme and the row's focus ring with the box's edge at rest, in a dark and a
-       light theme, on the stand-in claude program (lib/claude-footer-marks.js). */
+       light theme, and Tab through the row in the order it is seen with the model's name over the buttons, on the
+       stand-in claude program (lib/claude-footer-marks.js). */
     if (!real && step('claude-footer-marks')) await require('./lib/claude-footer-marks').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));

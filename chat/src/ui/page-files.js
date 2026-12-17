@@ -290,6 +290,8 @@ const SCRIPTS = Object.freeze([
   /* After claude-command-cap.js, whose measures it uses. */
   ['media', 'claude-box-cap.js'],
   ['media', 'claude-pointer-leads.js'],
+  /* Tab through the row under the message box in the order it is seen; it listens on the page for itself. */
+  ['media', 'claude-footer-tab.js'],
   /* The program's version at the foot of the command menu, which chat.js reads as window.ClaudeVersionRow. */
   ['media', 'claude-version-row.js'],
   ['media', 'claude-file-name-link.js'],

@@ -56,6 +56,26 @@ function readFocus() {
 
 /* A computed colour's red, green and blue from 0 to 255: rgb() gives them so, color(srgb …), what color-mix() resolves
    to, from 0 to 1. */
+/* In the page: the message box made `w` pixels wide (0 puts it back), and the row's parts the keyboard reaches in the
+   order they are seen, by line and from the left, each by id or class, with whether the model's name is over the add
+   button. */
+function narrowRow(w) {
+  const box = document.getElementById('composer');
+  if (w) box.style.width = `${w}px`; else box.style.removeProperty('width');
+  const tools = document.getElementById('tools');
+  const parts = [...tools.querySelectorAll('button, select, summary, input, a[href], [tabindex]')].filter((e) => !e.disabled && e.tabIndex >= 0
+    && e.type !== 'file' && !e.closest('[hidden]') && e.getClientRects().length && e.getBoundingClientRect().width > 0)
+    .map((e) => { const b = e.getBoundingClientRect(); return { id: e.id || e.className, mid: b.top + b.height / 2, left: b.left }; });
+  parts.sort((a, b) => a.mid - b.mid);
+  const lines = [];
+  for (const x of parts) { const l = lines[lines.length - 1]; if (l && x.mid - l.mid <= 8) l.push(x); else lines.push([x]); }
+  const seen = lines.flatMap((l) => l.sort((a, b) => a.left - b.left).map((x) => x.id));
+  const model = document.getElementById('model');
+  const add = document.getElementById('attach');
+  const over = !!model && !!add && !add.hidden && model.getBoundingClientRect().bottom <= add.getBoundingClientRect().top + 1;
+  return { width: box.getBoundingClientRect().width, seen, over };
+}
+
 const rgb = (v) => {
   const s = String(v);
   const n = (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
@@ -106,6 +126,24 @@ async function run(t) {
       const back = await until(async () => { const v = await c.f.evaluate(readFocus); return v.id === 'input' ? v : null; }, 5000, 100);
       check(!!back && back.edge === typing.edge, `${name}: with the typing focused again the box's edge is the mode's colour again`, { back, typing: typing.edge });
     }
+    /* A box 340px wide, the model's name on a line over the buttons: Tab from the typing goes to it first, as in the
+       panel's footer, the next Tab to what is seen after it, and Shift+Tab there back to the typing. */
+    await c.f.evaluate(narrowRow, 340);
+    const row = await until(async () => { const v = await c.f.evaluate(narrowRow, 340); return v.over && v.seen.length >= 3 ? v : null; }, 10000, 100);
+    if (check(!!row, "340px wide, the model's name is on a line over the add button", await c.f.evaluate(narrowRow, 340))) {
+      await c.f.focus('#input', { timeout: 5000 });
+      await c.f.press('#input', 'Tab', { timeout: 5000 });
+      const first = await until(async () => { const v = await c.f.evaluate(readFocus); return v.inTools ? v : null; }, 5000, 100);
+      check(!!first && first.id === 'model' && row.seen[0] === 'model', "340px wide, Tab from the typing goes first to the model's name", { first, seen: row.seen });
+      await page.keyboard.press('Tab');
+      const second = await until(async () => { const v = await c.f.evaluate(readFocus); return v.id !== 'model' ? v : null; }, 5000, 100);
+      check(!!second && second.id === row.seen[1], `340px wide, the next Tab goes to ${row.seen[1]}, the part seen after it`, { second, seen: row.seen });
+      await c.f.focus('#model', { timeout: 5000 });
+      await page.keyboard.press('Shift+Tab');
+      const back = await until(async () => { const v = await c.f.evaluate(readFocus); return v.id === 'input' ? v : null; }, 5000, 100);
+      check(!!back, "340px wide, Shift+Tab on the model's name goes back to the typing", await c.f.evaluate(readFocus));
+    }
+    await c.f.evaluate(narrowRow, 0);
     common.drewCleanly(check, await c.state(), 'the conversation whose footer marks were read');
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
