@@ -28,6 +28,7 @@ test('the fill is the text colour a tenth of the way into the colour under it, 7
   assert.strictEqual(rule(`${P} #pinned`), '--own-ink: 10%; --own-fill: color-mix(in srgb, var(--at-fg) var(--own-ink), var(--page-bg)); --own-bg: color-mix(in srgb, var(--own) 18%, var(--own-fill));');
   assert.strictEqual(rule('body.vscode-light:not([data-agent="Codex"]) #pinned'), '--own-ink: 7%; --own-bg: color-mix(in srgb, var(--own) 12%, var(--own-fill));');
   assert.strictEqual(rule('body.vscode-high-contrast:not([data-agent="Codex"]) #pinned'), '--own-ink: 0%; --own-bg: var(--page-bg);');
+  assert.strictEqual(rule('body[data-off~="userMessageEdge"]:not([data-agent="Codex"]) #pinned:not(.supervisor)'), '--own-bg: var(--own-fill);', 'the fill alone with the bar off');
 });
 
 test('the box has 7px above and below, 11px after, its words 12px in, and a 1px edge with the 3px bar outside a high contrast theme', () => {

@@ -25,6 +25,12 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #pinned {
   --own-ink: 0%;
   --own-bg: var(--page-bg);
 }
+/* With agentTower.chat.userMessageEdge off, the fill alone, as the panel draws a message; a supervisor's message keeps
+   its purple bar and the blue under it. */
+body[data-off~="userMessageEdge"]:not([data-agent="Codex"]) .msg.user:not(.supervisor),
+body[data-off~="userMessageEdge"]:not([data-agent="Codex"]) #pinned:not(.supervisor) {
+  --own-bg: var(--own-fill);
+}
 /* 7px above and below the words and 11px after them, inside an edge of 1px, the bar 3px wide down its left side and
    the words starting 12px in, as the panel's start 1px and 11px in. */
 body:not([data-agent="Codex"]) .msg.user .user-box {
