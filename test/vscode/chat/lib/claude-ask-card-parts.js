@@ -87,7 +87,7 @@ function readParts() {
     main: main ? { ...rect(main), words: (main.firstChild && main.firstChild.nodeType === 3 ? main.firstChild.data : main.textContent).trim(), enabled: !main.disabled,
       border: ['Top', 'Right', 'Bottom', 'Left'].map((k) => parseFloat(ms[`border${k}Width`])), pad: [ms.paddingTop, ms.paddingRight, ms.paddingBottom, ms.paddingLeft].map(parseFloat),
       edge: shadow(ms), stroke: parseFloat(ms.webkitTextStrokeWidth) || 0, fill: rgba(ms.backgroundColor), ring: ring(ms), hover: main.matches(':hover'), keys: main.matches(':focus-visible') } : null,
-    fold: fold ? { ...rect(fold), label: fold.getAttribute('aria-label'), title: fold.title, expanded: fold.getAttribute('aria-expanded'), ring: ring(fs), fill: rgba(fs.backgroundColor), keys: fold.matches(':focus-visible') } : null,
+    fold: fold ? { ...rect(fold), label: fold.getAttribute('aria-label'), title: fold.getAttribute('data-tip') ?? fold.title, expanded: fold.getAttribute('aria-expanded'), ring: ring(fs), fill: rgba(fs.backgroundColor), keys: fold.matches(':focus-visible') } : null,
     close: rect(close),
     tab: tab ? { words: tab.textContent.trim(), keys: tab.matches(':focus-visible'), own: ring(ts), after: { content: ta.content, position: ta.position, inset: [ta.top, ta.right, ta.bottom, ta.left].map(parseFloat),
       radius: ta.borderTopLeftRadius, ring: ring(ta) } } : null,

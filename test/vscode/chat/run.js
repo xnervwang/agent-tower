@@ -5246,6 +5246,10 @@ async function main() {
        the @ list's file and folder, Open in editor, the turn error's Copy and the tab's done badge, on the stand-in claude
        program (lib/claude-official-glyphs.js). */
     if (!real && step('claude-official-glyphs')) await require('./lib/claude-official-glyphs').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The tips the page draws for anything with a title, as the Claude Code panel's new look draws them: the buttons
+       under the message box, Copy code, a Monitor's name, a request card's fold button and place, the effort slider,
+       and Send on an OpenCode page, on the stand-in claude program (lib/claude-page-tip.js). */
+    if (!real && step('claude-page-tip')) await require('./lib/claude-page-tip').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

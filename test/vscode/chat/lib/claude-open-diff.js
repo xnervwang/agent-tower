@@ -86,7 +86,7 @@ function drawsAt(r) {
   return !!r && (!r.wide || (typeof r.room === 'number' && r.room >= 24 - NEAR));
 }
 
-/* The tip the page draws for Open diff of the Edit row of file name `name` (chat/media/claude-row-tip.js): whether it
+/* The tip the page draws for Open diff of the Edit row of file name `name` (chat/media/claude-page-tip.js): whether it
    shows, its words, its box and the button's, the button's title and data-tip, and its colours with the ones the
    panel's variables resolve to. */
 function readTip(name) {
@@ -95,7 +95,7 @@ function readTip(name) {
   const resolve = (prop, value) => { const p = document.createElement('div'); p.style[prop] = value; document.body.append(p); const c = getComputedStyle(p)[prop]; p.remove(); return c; };
   const heads = [...document.querySelectorAll('#log .tool.tl > .tool-head')].filter((h) => (h.querySelector('.tool-summary') || {}).textContent === name);
   const button = heads.length ? heads[heads.length - 1].querySelector(':scope > .tool-open-diff') : null;
-  const tip = document.querySelector('body > .cc-row-tip');
+  const tip = document.querySelector('body > .cc-page-tip');
   const ts = tip && getComputedStyle(tip);
   return { button: button ? { box: box(button), title: button.getAttribute('title'), tip: button.getAttribute('data-tip') } : null,
     tip: tip ? { shown: !tip.hidden && ts.display !== 'none', words: tip.textContent, box: box(tip), color: ts.color, background: ts.backgroundColor, border: ts.borderTopColor,

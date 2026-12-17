@@ -1724,8 +1724,10 @@
     function paintTip() {
       const b = deps.modelBtn;
       if (!b) return;
-      if (b.dataset.tip == null) b.dataset.tip = b.title;
-      const base = b.dataset.tip;
+      /* The pill's own words are in data-tip-base: data-tip holds its title while the pointer is on it
+         (claude-page-tip.js). */
+      if (b.dataset.tipBase == null) b.dataset.tipBase = b.title;
+      const base = b.dataset.tipBase;
       const line = modelTip();
       b.title = line ? `${base}\n${line}` : base;
     }

@@ -7630,6 +7630,9 @@
         const mcp = !!own && own.mcp === true && !asking;
         entry.el.classList.toggle('mcp-row', mcp);
         if (mcp) entry.name.title = item.name; else entry.name.removeAttribute('title');
+        /* A Monitor's name has its own name as its hover, as the panel's has; the page draws it only where the name is
+           cut (claude-page-tip.js). */
+        if (own && own.monitor && !asking) entry.name.title = 'Monitor';
         /* On a Claude Code or OpenCode page a row names its tool, as the Claude Code panel's rows do; a search's words
            are its pattern and the folder searched, not a file's (claude-search-row.js, claude-row-look.css). */
         if (SR) entry.el.dataset.tool = String(item.name || '');
@@ -12485,7 +12488,7 @@
     /* A Claude Code page's pill says what it does, and how long the prompt cache stays warm, as the Claude Code panel's
        pill says it. */
     if (CL) {
-      modelSel.dataset.tip = loading ? modelSel.title : 'Switch model or effort';
+      modelSel.dataset.tipBase = loading ? modelSel.title : 'Switch model or effort';
       /* What the cache's clock is in doubt after: the model, effort and thinking, and a model picked since the newest
          reply (servedOff). */
       const thinking = (lastOptions || []).find((o) => o && o.id === 'thinking');
