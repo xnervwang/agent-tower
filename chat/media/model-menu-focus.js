@@ -25,7 +25,7 @@
  * wire(how)                   the listeners for Tab, the focus leaving and a press
  *
  * The mode menu of the same pages, as the panel's mode menu: it opens with the keys left on the mode button, and Down,
- * Up, Home and End move them on to a row, which takes the focus.
+ * Up, Home and End move them on to a row, which takes the focus, and so does Tab from the button, to the first row.
  *
  * modeStep(key, at, count)    the place among `count` rows that Down, Up, Home or End takes the keys to from the row
  *                             at place `at` (-1 for none), or undefined for any other key
@@ -143,12 +143,14 @@
   }
 
   /* how: { rows, holder }. From the mode button `holder` the keys move on from the mode in use (the row marked
-     current), so that Down goes to the row after it and Up to the row before it; from a row, from that row. A key held
-     with Alt, Ctrl, Meta or Shift, or pressed during composition, is not the menu's. */
+     current), so that Down goes to the row after it and Up to the row before it; from a row, from that row. Tab from the
+     button goes to the first row, as the panel's rows come next after its button; Tab from a row is the page's. A key
+     held with Alt, Ctrl, Meta or Shift, or pressed during composition, is not the menu's. */
   function modeTarget(e, { rows, holder }) {
     if (!e || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.keyCode === 229) return null;
     const list = rows || [];
     const t = e.target;
+    if (e.key === 'Tab') return t === holder ? list[0] || null : null;
     const at = t === holder ? list.findIndex((r) => r.classList.contains('current')) : list.indexOf(t);
     if (t !== holder && at < 0) return null;
     const i = modeStep(e.key, at, list.length);

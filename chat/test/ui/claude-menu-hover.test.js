@@ -223,7 +223,7 @@ test('the mode menu opened with the pointer leaves the focus on the mode button 
   assert.match(js, /if \(!\['Enter', ' ', 'ArrowDown', 'ArrowUp'\]\.includes\(e\.key\)\) return;\n      e\.preventDefault\(\);\n      openModeMenu\(\);/, 'a key on it');
   /* The function itself on stand-ins: the mode button keeps the focus, taken with focusVisible false from the pointer
      and left where it is from a key; a page without media/model-menu-focus.js puts it on the mode in use. */
-  const make = new Function('MF', 'document', 'modeSelect', 'modeList', 'closeModels', 'closeMenu', 'renderModeMenu', 'modeMenu', 'dock', 'form', 'modePick', `${open}\nreturn openModeMenu;`);
+  const make = new Function('MF', 'document', 'modeSelect', 'modeList', 'closeModels', 'closeMenu', 'renderModeMenu', 'modeMenu', 'dock', 'form', 'modePick', 'modeByKeys', `${open}\nreturn openModeMenu;`);
   const box = { getBoundingClientRect: () => ({ top: 500, bottom: 560 }) };
   const run = (mf) => {
     const seen = [];
