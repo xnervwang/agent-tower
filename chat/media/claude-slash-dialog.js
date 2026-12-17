@@ -176,7 +176,11 @@
       /* A state menu floats by its button: it closes when the list scrolls, or on a click anywhere else. */
       content.addEventListener('scroll', () => { if (d && d.menu) { d.menu = ''; paint(); } });
       box.addEventListener('click', (e) => { if (d && d.menu && !(e.target.closest && e.target.closest('.cl-skill-pick'))) { d.menu = ''; paint(); } });
-      box.append(head, filter, content);
+      /* The filter in a field of its own, which draws a magnifier at its left as the panel's does
+         (claude-command-filter.css). */
+      const field = el('div', 'cl-search-field');
+      field.append(filter);
+      box.append(head, field, content);
       cover.append(box);
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) close(); });
       document.addEventListener('keydown', onKey, true);

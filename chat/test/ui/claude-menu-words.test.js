@@ -184,5 +184,8 @@ test('the lists\' looks follow the panel\'s', () => {
   assert.match(filter, /\.cl-slash-box \.cl-skill-words \{\n\s*grid-template-columns: minmax\(0, 1fr\);\n\}/, 'narrow: the line under the name');
   assert.match(filter, /@container \(width >= 40em\) \{\n[^}]*\.cl-slash-box \.cl-skill-words \{\n\s*grid-template-columns: minmax\(0, 12\.5em\) minmax\(0, 1fr\);/, 'wide: a 12.5em column of names');
   assert.doesNotMatch(read('media', 'claude-slash-dialog.js'), /gridTemplateColumns/, 'no column set on the row itself');
+  assert.match(read('media', 'claude-slash-dialog.js'), /const field = el\('div', 'cl-search-field'\);\n\s*field\.append\(filter\);\n\s*box\.append\(head, field, content\);/);
+  assert.match(filter, /\.cl-slash-box > \.cl-search-field > \.cl-search \{\n\s*margin-bottom: 0;\n\s*padding-left: 29px;\n\}/, 'the words 29px in');
+  assert.match(filter, /\.cl-slash-box > \.cl-search-field::before \{[^}]*width: 16px;[^}]*mask-image: url\("data:image\/svg\+xml,[^"]*M10\.361 10\.36L13\.375 13\.38/, 'a 16px magnifier');
   assert.match(read('media', 'claude-permission-mode.css'), /\.cl-mode-line-more \{[^}]*cursor: default;[^}]*\}/, 'Learn more under an arrow, as the panel\'s button');
 });

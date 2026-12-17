@@ -96,8 +96,13 @@ function readDialog() {
   if (!content) return null;
   const row = [...content.querySelectorAll('.cl-skill-words')].find((w) => (w.querySelector('.cl-skill-name') || {}).textContent === '/review');
   if (!row) return { open: true, row: false };
+  const field = box.querySelector(':scope > .cl-search-field');
+  const filter = field && field.querySelector(':scope > .cl-search');
+  const sign = field && getComputedStyle(field, '::before');
+  const glass = field && filter ? { width: parseFloat(sign.width), height: parseFloat(sign.height), mask: (sign.maskImage || sign.webkitMaskImage || '') !== 'none',
+    left: parseFloat(sign.left), pad: getComputedStyle(filter).paddingLeft } : null;
   const n = row.querySelector('.cl-skill-name').getBoundingClientRect(), d = row.querySelector('.cl-skill-desc'), db = d.getBoundingClientRect(), wb = row.getBoundingClientRect();
-  return { open: true, row: true, words: d.textContent, wide: content.clientWidth / parseFloat(getComputedStyle(content).fontSize),
+  return { open: true, row: true, glass, words: d.textContent, wide: content.clientWidth / parseFloat(getComputedStyle(content).fontSize),
     em: parseFloat(getComputedStyle(row).fontSize), gap: parseFloat(getComputedStyle(row).columnGap), from: db.left - wb.left, under: db.top >= n.bottom - 0.5 };
 }
 
@@ -212,6 +217,9 @@ async function run(t) {
       const dlg = await until(async () => { const x = await f.evaluate(readDialog); return x && x.row ? x : null; }, 15000, 200);
       if (check(!!dlg, 'Enter opens the Slash commands dialog with /review in it', dlg || await f.evaluate(readDialog))) {
         check(dlg.words === 'Review a pull request', 'the dialog shows the program\'s shorter words for /review', dlg);
+        const g = dlg.glass;
+        check(!!g && g.mask && near(g.width, 16) && near(g.height, 16) && near(g.left, 8) && g.pad === '29px',
+          'the filter has a 16px magnifier 8px in from its left and its words 29px in, as the panel\'s', g);
         check(dlg.wide >= 40 ? near(dlg.from, 12.5 * dlg.em + dlg.gap) && !dlg.under : dlg.under && near(dlg.from, 0),
           `the list is ${dlg.wide.toFixed(1)}em wide: ${dlg.wide >= 40 ? 'each line beside its name, after a 12.5em column' : 'each line under its name'}, as the panel lays it out`, dlg);
         await shot('menu-words-05-slash-dialog', { features: ['claude-menu-words'], part: EDITOR,
