@@ -1249,4 +1249,6 @@
 ,{ "id": "claude-find-rest", "what": "Find in session on a Claude Code page looks in the lines a call's row leaves out of its change, as the Claude Code panel's find does: \"item 1\" over a Write of 24 lines whose row shows 6 counts 11, and going to one left out shows their text as a box of its own under the lines drawn, between two hairlines of the box edge's ink, in the lines' size and font, the match lit and in view, the lines drawn and \"18 more lines\" left as they were; Esc leaves it shown, folding the row hides it again and the bar shows it again; the removed lines an Edit folds into \"N more removed lines\" are found too; a box of 34 lines is held to 21 and scrolled to its last; in a dark, a light and a high contrast theme",
   "steps": ["claude-find-rest"], "looks": ["claude-find-rest-01-dark", "claude-find-rest-02-hc"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-older-pages-short", "what": "A compacted Claude Code conversation whose transcript is under 5 MiB opens from its last compaction too, as Claude Code's panel opens one: the compaction's line in the log with the turns after it below and none of the turns before it",
+  "steps": ["claude-older-pages"], "looks": ["claude-older-pages-02-short"], "settings": [], "commands": [], "views": [] }
 ]

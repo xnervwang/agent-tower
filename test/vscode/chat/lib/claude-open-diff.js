@@ -44,11 +44,13 @@ function readRow(name) {
   const mark = button && button.querySelector('.codicon');
   const bs = button && getComputedStyle(button);
   const ms = mark && getComputedStyle(mark);
+  /* Whether what the pointer finds at the middle of `e` is `e` itself or within it. */
+  const onTop = (e) => { const r = e.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!at && e.contains(at); };
   const arrow = (e) => { if (!e) return null; const c = getComputedStyle(e, '::before'); return c.display === 'none' || c.content === 'none' || c.content === 'normal' ? null : { content: c.content, opacity: c.opacity }; };
   return { width: innerWidth, theme: document.body.classList.contains('vscode-high-contrast') ? 'high-contrast' : document.body.classList.contains('vscode-light') ? 'light' : 'dark',
     open: row.classList.contains('open'), waiting: row.classList.contains('waiting'), over: head.matches(':hover'),
     state: state ? { text: state.textContent, box: box(state) } : null, counts: box(counts),
-    button: button ? { hidden: button.hidden, display: bs.display, opacity: bs.opacity, box: box(button), title: button.title } : null,
+    button: button ? { hidden: button.hidden, display: bs.display, opacity: bs.opacity, box: box(button), title: button.title, onTop: onTop(button) } : null,
     mark: mark ? { box: box(mark), fill: ms.backgroundColor, mask: ms.maskImage, glyph: getComputedStyle(mark, '::before').content } : null,
     arrows: { chev: arrow(head.querySelector(':scope > .chev')), state: arrow(state) },
     quiet: colour('var(--cc-quiet)'), primary: colour('var(--cc-primary)'), icon: size('var(--cc-icon)') };
@@ -109,10 +111,11 @@ async function run(t) {
     };
     /* A done Edit's Open diff: shown, 24px square, right edge 6px before the counts, on their middle; its mark the icon
        size in its middle, the page's quiet ink, no glyph of the icon font. */
-    const checkButton = (tag, what, r) => {
+    const checkButton = (tag, what, r, { drawn = true } = {}) => {
       const b = r && r.button, m = r && r.mark;
       check(!!b && !b.hidden && b.display !== 'none' && b.opacity === '1' && b.title === 'Open diff' && near(b.box.width, 24) && near(b.box.height, 24),
         `${tag}: pointed at, ${what} shows Open diff, a 24px button`, b);
+      if (drawn) check(!!b && b.onTop, `${tag}: the pointer at ${what}'s Open diff finds the button, not the row's words`, b);
       check(!!b && !!r.counts && near(r.counts.left - b.box.right, 6) && near(b.box.top + b.box.height / 2, r.state.box.top + r.state.box.height / 2),
         `${tag}: ${what}'s Open diff ends 6px before its counts, on their middle, as the panel's 2px before its counts' box`, r && { button: b && b.box, counts: r.counts, state: r.state });
       check(!!m && near(m.box.width, r.icon) && near(m.box.height, r.icon) && near(m.box.left - b.box.left, (24 - r.icon) / 2) && near(m.box.top - b.box.top, (24 - r.icon) / 2),
@@ -168,7 +171,8 @@ async function run(t) {
     common.drewCleanly(check, ended, 'the Edit rows with Open diff');
     const allowed = await until(async () => { const v = await pointAt(waitName); return v && v.open && v.counts ? v : null; }, 10000, 300);
     check(!!allowed && !allowed.waiting, 'the Edit allowed is done and open', allowed && { open: allowed.open, waiting: allowed.waiting });
-    checkButton('allowed', 'the Edit allowed', allowed);
+    /* The page is wider than 700px here, where the button is not drawn unless it fits before the row's words. */
+    checkButton('allowed', 'the Edit allowed', allowed, { drawn: false });
     await away();
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});

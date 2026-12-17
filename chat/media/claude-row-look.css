@@ -262,6 +262,13 @@ body:not([data-agent="Codex"]) .tool-head:not(:hover):not(:focus-within) > .tool
   opacity: 0;
   pointer-events: none;
 }
+/* Where anchor-scope is not supported the button at the row's end can lie over the row's words there, which come
+   after it and are positioned: it is drawn over them, so that the pointer on it finds the button. */
+@supports not (anchor-scope: all) {
+  body:not([data-agent="Codex"]) .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]) {
+    z-index: 1;
+  }
+}
 @container (min-width: 700px) {
   @supports (anchor-scope: all) {
     body:not([data-agent="Codex"]) .tool-head > .tool-lead {
