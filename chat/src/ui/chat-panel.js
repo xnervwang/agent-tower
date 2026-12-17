@@ -1032,6 +1032,8 @@ class ChatPanel {
     const bar = (y) => `<path d="M1.6 ${y}h6.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none"/>`;
     const tri = (d) => `<path d="${d}" fill="currentColor"/>`;
     const chevron = (d) => `<path d="${d}" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+    /* The message box is named for a screen reader as the Claude Code panel names its own, Message input, on every page
+       but a Codex one, which keeps its box as Codex's own has it. */
     /* The toolbar is the Claude Code panel's on every page: +, /, the context ring and the model at the left, then what
        the editor offers with the message (the selection's pill, or a Codex page's IDE context in its place), ℹ and ♪
        (chat.js puts Focus view between them) at the right, then the mode and the send button. A Codex page puts its
@@ -1091,7 +1093,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
     <div id="modelMenu" role="dialog" aria-label="Models" hidden><input class="model-filter" type="text" placeholder="Filter models" aria-label="Filter models"><div class="model-actions"></div><div class="model-list" role="listbox"></div></div>
     <form id="composer">
       <div id="attachments"></div>
-      <textarea id="input" rows="1" placeholder="Ask ${agent}…"></textarea>
+      <textarea id="input" rows="1"${engine === 'codex' ? '' : ' aria-label="Message input"'} placeholder="Ask ${agent}…"></textarea>
       <div id="tools">
         <button id="attach" class="tool-btn" type="button" title="Add images" hidden>${icon('add')}</button>
         <input id="attachFile" type="file" accept="image/*" multiple hidden>
@@ -2395,11 +2397,16 @@ ${files.scripts}
       .then((results) => this.post({ type: 'paths', results }));
   }
 
-  /* Reveal in Explorer View from the page's right-click menu on a link to a file. */
+  /* Reveal in Explorer View from the page's right-click menu on a link to a file; whether the Explorer shows it. A file
+     not there is said so as the Claude Code panel says it when it reveals one (claude-missing-file.js). */
   async revealFile(ref) {
     const file = fileRef(ref) ? await this.resolveFile(fileRef(ref), true) : '';
-    if (!file) throw new Error(`${ref || 'That file'} is not there any more.`);
+    if (!file) {
+      Promise.resolve(noticeTime.warning(this.vscode, missingFile.notFoundWords(ref || ''))).catch(() => {});
+      return false;
+    }
     await this.vscode.commands.executeCommand('revealInExplorer', this.vscode.Uri.file(file));
+    return true;
   }
 
   /* Quote Reply Text from the page's right-click menu: the words go into the message box as a quote. */

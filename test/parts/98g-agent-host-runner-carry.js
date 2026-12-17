@@ -121,5 +121,12 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
 
   await later.stopAll({ waitMs: 5000 });
   await until(() => fs.readdirSync(d.runners).length === 0, 15000);
-  eq(fs.readdirSync(d.runners), [], 'once every program is stopped, no runner folder is left');
+  /* A folder still there is named with what it says of itself: whether its program's exit was written (exit.json) and
+     whether the runner process that holds it is still running. */
+  const left = (dir) => fs.readdirSync(dir).map((id) => {
+    let pid = 0;
+    try { pid = JSON.parse(fs.readFileSync(path.join(dir, id, 'runner.json'), 'utf8')).pid; } catch (_) { pid = 0; }
+    return `${id} exit=${fs.existsSync(path.join(dir, id, 'exit.json'))} runner=${pid ? alive(pid) : 'unknown'}`;
+  });
+  eq(left(d.runners), [], 'once every program is stopped, no runner folder is left');
 };

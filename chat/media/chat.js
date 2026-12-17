@@ -12002,6 +12002,13 @@
     suggestion = t;
     placeholder();
   }
+  /* The page's focus and the editor's selection decide whether a suggestion shows (C.suggestionShows), so they set the
+     placeholder again while there is one and the box is empty. */
+  function suggestionMoves() {
+    if (suggestion && !input.value) placeholder();
+  }
+  window.addEventListener('focus', suggestionMoves);
+  window.addEventListener('blur', suggestionMoves);
   function placeholder() {
     const hints = [];
     attachBtn.hidden = CX ? !caps.images : !C.addMenu(takes()).length;
@@ -12017,8 +12024,9 @@
     /* The idle box reads as Claude Code's panel has it, Ask and the agent's name, on every agent's page; the hints stay
        in the tooltip. */
     if (!busy) input.placeholder = AGENT === 'Claude Code' ? 'Ask Claude' : `Ask ${AGENT}`;
-    /* Claude Code's prompt suggestion stands in the empty, idle box; Tab takes it. */
-    if (!busy && suggestion) input.placeholder = suggestion;
+    /* Claude Code's prompt suggestion stands in the empty, idle box; Tab takes it. While the editor has lines selected
+       and the page does not have the keyboard, the box says the keys that bring them in instead (C.suggestionShows). */
+    if (C.suggestionShows({ suggestion, busy, selection: !!editorCtx.selection, pageFocused: document.hasFocus() })) input.placeholder = suggestion;
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
     /* A Codex page keeps Codex's own words where they say what is Codex's own: plan mode's, and, while its background
        agents show over the box, how to tag one (codex-chrome.js placeholderOf). */
@@ -12474,6 +12482,7 @@
     if (context && typeof context === 'object') editorCtx = { selection: context.selection || null, file: context.file || null };
     selectionLabel = label || '';
     renderAttachments();
+    suggestionMoves();
     paintInputHint();
   }
   /* A selection is added to the message as it is now; the open file goes along or not. */

@@ -987,7 +987,8 @@ body[data-agent="Claude Code"] .tl::before {
   background: var(--vscode-progressBar-background);
   animation: pulse 1.2s ease-in-out infinite;
 }
-/* A call waiting on a permission request keeps the plain grey dot, as Claude Code draws it. */
+/* A call waiting on a permission request has a plain grey dot on a page that gives it no dot of its own; the Codex and
+   Claude Code pages draw theirs below. */
 .tl.state-running.waiting::before {
   background: var(--muted);
   animation: none;
