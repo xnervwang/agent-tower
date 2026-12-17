@@ -119,3 +119,33 @@ test("a row's file link in a dark theme is the link colour mixed half with the p
   assert.equal(decl('body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link, body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:hover')['color'],
     'var(--cm-link)');
 });
+
+test("a shell command of one line marks the rows it wraps onto with an arrow under its first word", () => {
+  const pre = decl('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.one-line pre');
+  assert.equal(pre['padding-left'], 'calc(4px + 2ch)');
+  assert.equal(pre['text-indent'], '-2ch');
+  assert.equal(pre['position'], 'relative');
+  const mark = decl('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.one-line pre::after');
+  assert.equal(mark['top'], 'calc(3px + 1lh)');
+  assert.equal(mark['mask'], 'var(--wrap-mark) 0 0 / 100% 1lh repeat-y');
+  assert.equal(mark['background'], 'var(--cc-control-border, var(--at-hairline-strong))');
+  assert.match(read('chat.css'), /:root \{\s*--wrap-mark: url\("data:image\/svg\+xml,/);
+  assert.match(read('chat.js'), /entry\.inBox\.classList\.toggle\('one-line', ccShell && !String\(shownInput\(entry, item\.input\) \|\| ''\)\.trimEnd\(\)\.includes\('\\n'\)\)/);
+});
+
+test("a shell call's name is followed by 3px and a space in the chat's font", () => {
+  assert.equal(decl('body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-name')['margin-right'], '-3px');
+  const sp = decl('body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-summary:not(:empty)::before');
+  assert.equal(sp['content'], '" "');
+  assert.equal(sp['white-space'], 'pre');
+  /* The row's gap the 3px is taken from. */
+  assert.match(read('chat.css'), /\.tool-head \{\s*display: flex;\s*align-items: baseline;\s*gap: 6px;/);
+});
+
+test('under a narrow box the count and Open in editor keep their words on a line, Open in editor wrapping to the right', () => {
+  assert.equal(decl('body:not([data-agent="Codex"]) .out-foot')['flex-wrap'], 'wrap');
+  assert.equal(decl('body:not([data-agent="Codex"]) .out-foot > :is(.out-more, .out-open), body:not([data-agent="Codex"]) .tool-out .out-fold > :is(.out-more, .out-open)')['white-space'], 'nowrap');
+  assert.equal(decl('body:not([data-agent="Codex"]) .tool-out .out-fold')['flex-wrap'], 'wrap');
+  assert.equal(decl('body:not([data-agent="Codex"]) .tool-out .out-fold > .out-open')['margin-left'], 'auto');
+  assert.match(read('chat.css'), /\.out-open \{\s*margin: 0 4px 0 auto;/);
+});

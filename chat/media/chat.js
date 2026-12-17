@@ -7188,6 +7188,8 @@
         /* On a Claude Code or OpenCode page a shell command of one row has its output follow it with no line between
            them, but not a call auto mode refused, whose row says why (claude-shell-box.js, claude-row-look.css). */
         if (AGENT !== 'Codex' && window.ClaudeShellBox) entry.inBox.classList.toggle('one-row', ccShell && !blocked && window.ClaudeShellBox.oneRow(shownInput(entry, item.input)));
+        /* A shell command without a line break marks the rows it wraps onto with an arrow (claude-call-marks.css). */
+        if (AGENT !== 'Codex') entry.inBox.classList.toggle('one-line', ccShell && !String(shownInput(entry, item.input) || '').trimEnd().includes('\n'));
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
         else entry.head.title = asking ? 'Answer it in the box above the message box' : entry.open ? 'Hide the input and result' : 'Show the input and result';
