@@ -68,7 +68,7 @@ test('the page loads the rule before chat.js, and a click on a row\'s file adds 
   assert.ok(order.at('claude-edit-search.js') >= 0, 'the page loads it');
   assert.ok(order.at('claude-edit-search.js') < order.at('chat.js'), 'before chat.js');
   assert.match(PAGE, /const EQ = AGENT === 'Claude Code' && window\.ClaudeEditSearch \? window\.ClaudeEditSearch : null;/, 'on a Claude Code page only');
-  assert.match(PAGE, /const file = target\.closest\('\.file-link'\);\n\s*if \(file && file\.dataset\.path\) \{\n\s*e\.preventDefault\(\);\n\s*api\.postMessage\(\{ type: 'openFile', path: file\.dataset\.path, line: Number\(file\.dataset\.line\) \|\| 0, col: Number\(file\.dataset\.col\) \|\| 0,\n\s*\.\.\.\(EQ \? EQ\.searchFor\(AGENT, file, \(id\) => nodes\.get\(id\)\) : \{\}\) \}\);/);
+  assert.match(PAGE, /const file = target\.closest\('\.file-link'\);\n\s*if \(file && file\.dataset\.path\) \{\n\s*e\.preventDefault\(\);\n\s*api\.postMessage\(\{ type: 'openFile', path: file\.dataset\.path, line: Number\(file\.dataset\.line\) \|\| 0, col: Number\(file\.dataset\.col\) \|\| 0,\n\s*\.\.\.\(file\.dataset\.end \? \{ end: Number\(file\.dataset\.end\) \|\| 0 \} : \{\}\), \.\.\.\(EQ \? EQ\.searchFor\(AGENT, file, \(id\) => nodes\.get\(id\)\) : \{\}\) \}\);/);
 });
 
 test('the extension takes the text from a Claude Code conversation only, up to the length the page keeps', () => {
@@ -152,7 +152,7 @@ const sel = (e) => [e.selection.start.line, e.selection.start.character, e.selec
 const lines = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1)).join('');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'claude-edit-search-'));
 
-test('the file opens beside the chat with the new text selected, from its start to its end, and in the middle', async () => {
+test('the file opens with the new text selected, from its start to its end, and in the middle', async () => {
   const root = tmp();
   const file = path.join(root, 'notes.txt');
   fs.writeFileSync(file, lines(160, (i) => (i === 80 ? 'line 080 changed\nline 080 added\n' : `line ${String(i).padStart(3, '0')}\n`)));
@@ -160,7 +160,7 @@ test('the file opens beside the chat with the new text selected, from its start 
   try {
     await s.chat.openFile(file, 0, 0, 'line 080 changed\nline 080 added');
     assert.deepEqual(s.shown.map((x) => x.path), [file]);
-    assert.deepEqual(s.shown[0].options, { preview: true, viewColumn: -2 }, 'beside the chat, in a preview tab, as any file opens');
+    assert.deepEqual(s.shown[0].options, { preview: true }, 'in a preview tab, in the active group for a conversation in no editor group, as any file opens');
     const e = s.docs.get(file).editor;
     assert.deepEqual(sel(e), [79, 0, 80, 14]);
     assert.ok(e.selection.anchor.isEqual(e.selection.start) && e.selection.active.isEqual(e.selection.end), 'the cursor at its end');
@@ -265,7 +265,7 @@ test('the openFile message selects on a Claude Code conversation only; a file th
       s.panel.fromPage({ type: 'ready' });
       s.panel.fromPage({ type: 'openFile', path: file, line: 0, col: 0, searchText: 'two' });
       await done;
-      assert.deepEqual(calls.pop(), [file, 0, 0, engine === 'claude' ? 'two' : '']);
+      assert.deepEqual(calls.pop(), [file, 0, 0, engine === 'claude' ? 'two' : '', 0]);
       const opened = s.vscode.rec.commands.filter((c) => c[0] === 'vscode.open');
       if (engine === 'claude') {
         assert.deepEqual(sel(s.docs.get(file).editor), [1, 0, 1, 3], 'Claude Code: selected');
@@ -278,7 +278,7 @@ test('the openFile message selects on a Claude Code conversation only; a file th
       s.refuseNext(true);
       await s.chat.openFile(file, 0, 0, 'two');
       assert.equal(s.vscode.rec.commands.filter((c) => c[0] === 'vscode.open').length, 1, 'the text editor cannot show it: opened as any other file');
-      assert.deepEqual(s.vscode.rec.commands.filter((c) => c[0] === 'vscode.open')[0][2], { preview: true, viewColumn: -2 });
+      assert.deepEqual(s.vscode.rec.commands.filter((c) => c[0] === 'vscode.open')[0][2], { preview: true });
       s.refuseNext(false);
       const warned = s.vscode.rec.warnings.length;
       const shownBefore = s.shown.length;

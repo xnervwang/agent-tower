@@ -1218,4 +1218,7 @@
 ,{ "id": "claude-usage-dialogs", "what": "The Context usage dialog of a Claude Code page sized as Claude Code's panel sizes it in its new look: at most 466px wide and the page less 32px, in the chat's font size with the count of tokens 1px larger in the strong ink, Compact 26px high and a bar 10px high on the stronger hairline, in Dark Modern and Light Modern",
   "steps": ["claude-usage-dialogs"], "looks": ["claude-usage-dialogs-01-context-dark", "claude-usage-dialogs-02-context-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-open-read-lines", "what": "A click on the file a Read's row names on a Claude Code page, as the Claude Code panel opens it: a limit of 5 selects lines 1-5 and an offset of 10 with a limit of 4 lines 10-13, an offset alone puts the cursor at its line and a whole file at line 1; with the chat alone in its group the file opens beside it, and open already in the second group with the focus there it opens there again, no third group",
+  "steps": ["claude-open-read-lines"], "looks": ["claude-open-read-lines-01-selected-dark", "claude-open-read-lines-02-same-group-dark"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
