@@ -389,7 +389,9 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
     out.elsewhere = row.elsewhere.slice(0, 8).filter((e) => e && typeof e === 'object').map((e) => ({ kind: String(e.kind || 'other'),
       label: String(e.label || '').slice(0, 80), detail: (Array.isArray(e.detail) ? e.detail : []).map((x) => String(x).slice(0, 200)), running: e.running === true,
       ...(e.official === 'claude' || e.official === 'codex' ? { official: e.official } : {}), ...(e.thisWindow === true ? { thisWindow: true } : {}),
-      ...(Number.isInteger(e.pid) && e.pid > 0 ? { pid: e.pid } : {}), ...(backgroundPlace(e) ? { background: true } : {}) }));
+      ...(Number.isInteger(e.pid) && e.pid > 0 ? { pid: e.pid } : {}), ...(backgroundPlace(e) ? { background: true } : {}),
+      /* The start of its process, from which the list says how long it has run (src/process-lines.js detailNow). */
+      ...(Number.isFinite(e.startedAt) && e.startedAt > 0 ? { startedAt: e.startedAt } : {}) }));
   }
   /* The official tab of this window holding it, as this window finds it (`official`): the engine's place for it marked
      as that tab, or a place of its own when the engine names none, as Codex does for its page here. */
