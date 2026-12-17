@@ -208,7 +208,7 @@ async function run(t) {
   f = back ? await until(previewPage, 10000) : null;
   const backState = f ? await until(async () => { const m = await marks(f, '#content'); return m.length === 1 ? { marks: m, active: await call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x ? x.label : "";') } : null; }, 5000) : null;
   check(!!back && back[0] === 'Add CSV export' && !!backState && backState.marks[0] === '1' && backState.active === 'Add CSV export',
-    "pressing the plan's line opens the tab again, in front with the focus, the comment still marked 1", { back, backState });
+    "pressing the plan's line opens the tab again in front with the focus, and the comment is still marked 1", { back, backState });
   if (!f) return;
   await shot('plan-preview-04-reopened', { features: ['plan preview'], part: '#workbench\\.parts\\.editor',
     expect: 'Two editor groups again. Right: the "Add CSV export" tab, opened again and in front, with the "Ready for review" banner and "write the rows" lit and followed by a blue round 1. Left: the plan request card still asking "Send 1 comment?" with its line "Claude’s plan Add CSV export".' });
@@ -257,13 +257,14 @@ async function run(t) {
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'permissionSettled', requestId: 'plan-2', decision: 'allowOnce' } });
   check(!!await until(async () => ((await previewTabs()).length === 0 ? true : null), 10000), 'an accepted plan closes the tab', await previewTabs());
 
-  // P6. As the Claude Code panel's new look draws them: the tab's head line, its text's size and its Add comment
-  // button; a comment on words that cut a word short, its number after the whole word; the card's list and its keys.
+  // P6. Drawn as in the Claude Code panel's new look: the tab's header line, its text size and its Add comment button;
+  // a comment on a selection that ends mid-word, with its number after the whole word; the card's list and its keys.
   await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: request('plan-3', PLAN) });
   check(!!await until(async () => { const l = await previewTabs(); return l && l.length === 1 ? l : null; }, 15000), 'a third plan opens the tab again', await previewTabs());
   f = await until(previewPage, 15000);
   if (f) {
-    /* The value `css` gives property `prop` on a probe in the tab's body: a theme variable worked out as the page has it. */
+    /* The value of property `prop` when `css` is set on a probe in the tab's body, so that a theme variable resolves as
+       it does on the page. */
     const look = await f.evaluate(() => {
       const probe = (css, prop) => { const d = document.createElement('div'); d.style.cssText = css; document.body.append(d); const v = getComputedStyle(d)[prop]; d.remove(); return v; };
       const b = getComputedStyle(document.getElementById('banner'));
@@ -276,8 +277,8 @@ async function run(t) {
     });
     check(look.bg === 'rgba(0, 0, 0, 0)' && look.top === '0px' && look.bottom === '1px' && look.edge === look.hairline,
       "the tab's Ready for review is a head line with the theme's hairline under it, not a box", look);
-    check(Math.abs(look.size - (look.chat + 1)) <= 0.5, "the plan's words are 1px over the chat text", look);
-    check(await select(f, '#content', 'read the expo'), 'words that cut a word short are selected in the tab');
+    check(Math.abs(look.size - (look.chat + 1)) <= 0.5, "the plan's text is 1px larger than the chat text", look);
+    check(await select(f, '#content', 'read the expo'), 'a selection that ends mid-word is made in the tab');
     const btn = await until(() => f.evaluate(() => {
       const b = document.querySelector('.plan-note-btn');
       if (!b || b.hidden) return null;
@@ -291,7 +292,7 @@ async function run(t) {
         line: parseFloat(cs.lineHeight), want };
     }), 5000);
     check(!!btn && btn.text === 'Add comment' && btn.size === btn.want.size && btn.weight === '600' && btn.pad === '4px 12px' && btn.bg === btn.want.bg
-      && Math.abs(btn.height - (btn.line + 10)) <= 0.5, "the Add comment button is the panel's: the chat text's size at 600, 4px 12px, the main button's fill", btn);
+      && Math.abs(btn.height - (btn.line + 10)) <= 0.5, "the Add comment button matches the panel's: the chat text's size at weight 600, 4px 12px padding, the main button's fill", btn);
     await f.click('.plan-note-btn');
     await f.fill('textarea.plan-note-input', 'Name the columns');
     await f.press('textarea.plan-note-input', 'Enter');
@@ -310,7 +311,7 @@ async function run(t) {
     }), 5000);
     check(!!mark && mark.text === '1' && mark.tag === 'SPAN' && mark.before.endsWith('exporter') && mark.after.startsWith(' and') && mark.role === 'img'
       && mark.label === 'Comment 1 on read the exporter' && mark.bg === mark.link,
-      "the comment's number is a pill of the link colour after the whole word it cut short, read as one picture, not inside the word", mark);
+      "the comment's number is a pill in the link colour after the whole word the selection cut short, read as one picture, not inside the word", mark);
     const card = await until(() => c.evaluate(() => {
       const ask = document.querySelector('#log .permission:not(.settled)');
       const box = ask && ask.querySelector('.plan-notes:not([hidden])');
@@ -330,7 +331,7 @@ async function run(t) {
     }), 5000);
     check(!!card && card.numbered && !card.title && card.group === 'Comments (1)' && card.n === '1' && card.nBg === card.link && card.quote === '“read the expo”'
       && card.style === 'normal' && card.remove === 'Remove comment 1',
-      'the card lists the comment as the panel does: no title shown, a pill numbered 1 of the link colour, the quote in curly quotation marks', card);
+      'the card lists the comment as the panel does: no title shown, a pill numbered 1 in the link colour, the quote in curly quotation marks', card);
     check(!!card && card.deny === '2' && JSON.stringify(card.shown) === JSON.stringify([['1', 'Send feedback and keep planning']]),
       'with the comment, Tell Claude what to do instead is the second answer, numbered 2', card);
     await c.focus('#input');

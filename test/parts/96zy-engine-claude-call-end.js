@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * How a Claude Code subagent's call ended, in the word Claude Code's panel writes among the subagent's tool calls
- * (src/engines/claude/call-end.js), and mapper.js putting it on the subagent's result events (`end`) where it is not
- * Done. The results and their tool_result_meta entries are shaped like those of Claude Code 2.1.347, with made-up ids.
+ * How a Claude Code subagent's call ended, in the word the Claude Code panel writes among the subagent's tool calls
+ * (src/engines/claude/call-end.js), and how mapper.js puts that word on the subagent's result events (`end`) when it
+ * is not Done. The results and their tool_result_meta entries are shaped like those of Claude Code 2.1.347, with
+ * made-up ids.
  */
 const path = require('path');
 
@@ -19,7 +20,7 @@ module.exports = async ({ eq, root }) => {
 
   eq([end('Bash', 'ok', false), end('SendMessage', '{"success":false}', false), end('SendMessage', '{"success":false,"delivery":"queued"}', false),
     end('SendMessage', '{"success":true}', false)], ['Done', 'Not delivered', 'Done', 'Done'],
-  'a result that is not an error is Done, but a SendMessage the program could not deliver');
+  'a result that is not an error is Done, except a SendMessage the program could not deliver');
   eq([end('Read', 'Read ran, and a plugin withheld its result: secrets', true), end('Bash', 'Bash ran, and a plugin withheld its result: x', true)],
     ['Withheld', 'Failed'], 'a plugin withheld the result of one of its tools');
   eq([end('Edit', SAID_NO, true, { id: 't', non_execution_kind: 'user-rejected' }), end('Edit', STOP, true, { id: 't', non_execution_kind: 'user-rejected' }),
@@ -31,16 +32,17 @@ module.exports = async ({ eq, root }) => {
   eq([end('Bash', 'Blocked: wait', true, { id: 't', non_execution_kind: 'blocked', remedy: { long_sleep: true } }),
     end('Write', 'x', true, { id: 't', non_execution_kind: 'automode-unavailable', remedy: { check_failure: 'timeout' } }),
     end('Grep', 'x', true, { id: 't', non_execution_kind: 'blocked', remedy: { long_sleep: true } })],
-  ['Not run', 'Not run', 'Blocked'], 'a long wait the program refused, and a call auto mode could not check, did not run; long_sleep counts for a shell only');
+  ['Not run', 'Not run', 'Blocked'], 'a long wait the program refused and a call auto mode could not check both did not run; long_sleep counts only for a shell');
   eq([end('Write', 'x', true, { id: 't', non_execution_kind: 'automode-blocked' }), end('Bash', 'x', true, { id: 't', non_execution_kind: 'permission-rule' }),
     end('Bash', 'denied by hook', true, { id: 't', refused_by: 'hook' }), end('Read', 'File is in a directory that is denied by your permission settings.', true),
     end('Bash', '<tool_use_error>Blocked: sleep 600 is not allowed; use run_in_background to work around this block.</tool_use_error>', true)],
   ['Blocked', 'Blocked', 'Blocked', 'Blocked', 'Blocked'], 'refused by auto mode, a rule, a hook, a deny rule on the file, or the long-wait block');
   eq([end('Bash', '<tool_use_error>Cancelled: parallel tool call Bash(ls) errored</tool_use_error>', true), end('Bash', 'Exit code 1', true)],
-    ['Stopped', 'Failed'], 'cancelled with a call that failed beside it; anything else that failed is Failed');
-  eq([notDelivered('not json'), notDelivered('[]')], [false, false], 'only an answer of SendMessage\'s own says it was not delivered');
+    ['Stopped', 'Failed'], 'cancelled when a call running alongside it failed; anything else that failed is Failed');
+  eq([notDelivered('not json'), notDelivered('[]')], [false, false], 'only SendMessage\'s own answer says it was not delivered');
 
-  /* mapper.js: a subagent's call that did not run is Not run on its result event; one that ran has no `end`. */
+  /* mapper.js: a subagent's call that did not run has `end` set to Not run on its result event; one that ran has no
+     `end`. */
   let clock = Date.parse('2026-12-17T10:00:00.000Z');
   const m = M.createMapper({ now: () => clock, durable: () => [], newTurnId: () => 'own-1', claudeDir: () => '', transcript: () => '' });
   const S = 'f6a7b8c9-d0e1-4f2a-8b3c-4d5e6f7a8b92';
@@ -56,5 +58,5 @@ module.exports = async ({ eq, root }) => {
     asked('tu-l', 'Bash', { command: 'ls' }, 'tu-a'),
     answer('tu-l', 'README.md', false, 'tu-a')]);
   const ends = evs.filter((e) => e.type === 'subagent' && e.event && e.event.type === 'toolResult').map((e) => [e.event.id, e.event.end]);
-  eq(ends, [['tu-s', 'Not run'], ['tu-l', undefined]], 'mapper.js puts the end on a subagent\'s result where it is not Done');
+  eq(ends, [['tu-s', 'Not run'], ['tu-l', undefined]], 'mapper.js sets `end` on a subagent\'s result when it is not Done');
 };

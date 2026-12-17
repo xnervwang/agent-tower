@@ -4,38 +4,40 @@
 
 'use strict';
 /*
- * An OpenCode page draws what it shares with a Claude Code page as the Claude Code panel's new look draws it, for
- * test/vscode/chat/run.js, in Dark Modern:
- *   ring box     hovered, the box over the context ring names OpenCode's model whole, wrapping a long name rather than
+ * An OpenCode page draws the parts it shares with a Claude Code page the way the Claude Code panel's new look draws
+ * them, for test/vscode/chat/run.js, in Dark Modern:
+ *   ring box     hovered, the box over the context ring names OpenCode's model in full, wrapping a long name rather than
  *                cutting it, has no line saying the usage could not load, and starts with how much is left until
  *                OpenCode compacts on its own ("88% of context remaining until auto-compact.", 20,000 tokens of the
  *                170,000 at which it compacts in a 200,000-token window), as the engine's `context` event gives that
  *                point (src/opencode/compaction-point.js); without one, with compaction.auto off, how much of the
  *                window is left ("90% of context remaining.")
- *   pressed fold a long output of a command that does not only list ("seq 1 60") shows its first 3 lines, a row with
- *                "52 more lines" and its last 5; its count pressed, 40 more of the middle, its last 5 still under the
- *                row, with Show less at the box's top right and beside the count, drawn as a Claude Code page draws
- *                them (no fill, the quiet ink at 0.85 of the chat's size), the box growing with what it shows
+ *   pressed fold a long output of a command that is not just a listing ("seq 1 60") shows its first 3 lines, a row with
+ *                "52 more lines" and its last 5; once its count is pressed, 40 more lines of the middle, its last 5
+ *                still under the row, with Show less at the box's top right and beside the count, drawn as a Claude
+ *                Code page draws them (no fill, the quiet ink at 0.85 of the chat's size), the box growing with what
+ *                it shows
  *   compaction   while it runs no line across the log, the working line saying Compacting…; once done the line between
  *                two wavy lines 7px high
- * Each part is a made-up conversation posted to the page of a new conversation of the run's OpenCode, the way the
- * extension posts one.
+ * Each part is a made-up conversation that the test posts, the way the extension posts one, to the page of a new
+ * conversation with the OpenCode the run starts.
  */
 const path = require('path');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
 
 const EDITOR = '#workbench\\.parts\\.editor';
-/* A model named as OpenCode names one through a provider that adds where it runs, longer than the box holds beside the
-   count at any font the run has. */
+/* A model name in the form OpenCode gives it through a provider that adds where the model runs; it is longer than the
+   box holds beside the count at any font size the run uses. */
 const MODEL = Object.freeze({ id: 'amazon-bedrock/global.anthropic.claude-haiku-4-5', name: 'Claude Haiku 4.5 (Global cross-region inference)', contextWindow: 200000 });
 const SIXTY = Array.from({ length: 60 }, (_, i) => String(i + 1)).join('\n');
 const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
 
-/* Where OpenCode 2.4.1 compacts in MODEL's window with no compaction buffer set: 15% under it. */
+/* The point at which OpenCode 2.4.1 compacts in MODEL's window when no compaction buffer is set: 15% below the window's
+   size. */
 const POINT = 170000;
 
-/* The view of an OpenCode conversation of turns `parts` ('fold', 'compacting', 'compacted'), its model MODEL with
-   20,000 of its 200,000 tokens in use, and where OpenCode compacts it unless `point` is false. */
+/* The view of an OpenCode conversation whose turns are `parts` ('fold', 'compacting', 'compacted') and whose model is
+   MODEL with 20,000 of its 200,000 tokens in use, with the point where OpenCode compacts it unless `point` is false. */
 function viewOf(now, part, point = true) {
   const at = (s) => now - 60000 + s * 1000;
   const events = [
@@ -59,8 +61,8 @@ function viewOf(now, part, point = true) {
   return vm.toView(s);
 }
 
-/* In the page: the box over the ring, the long output's box and its Show less buttons, the compaction's line and the
-   working line, with the quiet ink the page resolves there. */
+/* Read in the page: the box over the ring, the long output's box and its Show less buttons, the compaction's line and
+   the working line, and the colour the page gives its quiet ink. */
 function readLooks() {
   const body = document.body;
   const chat = parseFloat(getComputedStyle(body).getPropertyValue('--vscode-chat-font-size')) || 13;
@@ -128,7 +130,7 @@ async function run(t) {
     await chat.hover('#ring');
     const r = await when((x) => !!x.ring && !!x.ring.model);
     check(!!r.ring && !!r.ring.model && r.ring.model.text === MODEL.name && !r.ring.model.cut && r.ring.model.height > r.ring.model.line * 1.5,
-      'hovered, the box over the ring names OpenCode\'s long model whole, wrapping it rather than cutting it', r.ring);
+      'hovered, the box over the ring names OpenCode\'s long model in full, wrapping it instead of cutting it short', r.ring);
     check(!!r.ring && !!r.ring.model && near(r.ring.figuresTop, r.ring.model.top), 'the count at the right of the name\'s first line', r.ring);
     check(!!r.ring && r.ring.lines[0] === '88% of context remaining until auto-compact.', 'its first line says how much is left until OpenCode compacts on its own', r.ring && r.ring.lines);
     check(!!r.ring && !r.ring.status && !r.ring.lines.some((l) => /Couldn.t load/.test(l)), 'it has no line saying the context usage could not load', r.ring);
@@ -145,7 +147,7 @@ async function run(t) {
     await page.mouse.move(2, 2).catch(() => {});
     await post('fold');
 
-    // The long output, folded and pressed.
+    // The long output, folded and then with its count pressed.
     const f0 = await when((x) => !!x.fold && x.fold.count.length > 0);
     const lines0 = f0.fold.text.split('\n').map((l) => l.trim()).filter(Boolean);
     check(f0.fold.count[0] === '52 more lines' && ['1', '2', '3', '56', '57', '58', '59', '60'].every((n) => lines0.includes(n)) && !lines0.includes('4') && !lines0.includes('55'),
@@ -153,18 +155,18 @@ async function run(t) {
     await chat.evaluate(() => { const b = document.querySelector('#log .tool .tool-out .out-fold button.out-more'); if (b) b.scrollIntoView({ block: 'center' }); });
     await chat.click('#log .tool .tool-out .out-fold button.out-more');
     const f1 = await when((x) => !!x.fold && x.fold.tailed && x.fold.less.length > 0);
-    if (!check(!!f1.fold, 'its count pressed, the long output is still drawn', { tools: f1.tools, log: f1.log })) return;
+    if (!check(!!f1.fold, 'once its count is pressed, the long output is still drawn', { tools: f1.tools, log: f1.log })) return;
     const lines1 = f1.fold.text.split('\n').map((l) => l.trim()).filter(Boolean);
     check(['1', '43', '56', '57', '58', '59', '60'].every((n) => lines1.includes(n)) && !lines1.includes('44') && !lines1.includes('55'),
-      'pressed, lines 1 to 43 over the row and its last lines, 56 to 60, still under it', lines1);
+      'then lines 1 to 43 are over the row and its last lines, 56 to 60, still under it', lines1);
     const want = f1.chat * 0.85;
     check(f1.fold.tailed && f1.fold.count[0] === '12 more lines' && f1.fold.top && f1.fold.less.length === 2,
-      'its count pressed, 40 more of the middle show, with Show less at the box\'s top right and beside "12 more lines"', f1.fold);
-    /* One box, its caret after its words (b443), or a block where it floats at the box's top right. */
+      'with its count pressed, 40 more lines of the middle show, with Show less at the box\'s top right and beside "12 more lines"', f1.fold);
+    /* Either one box with the caret after its words (b443), or a block with the caret floating at the box's top right. */
     check(f1.fold.less.length > 0 && f1.fold.less.every((b) => b.text === 'Show less' && /rgba\(0, 0, 0, 0\)|transparent/.test(b.bg) && b.color === f1.fold.quiet && near(b.size, want) && /^(inline-)?(flex|block)$/.test(b.display) && b.radius === '6px'),
       'Show less drawn as on a Claude Code page: no fill, the quiet ink at 0.85 of the chat\'s size, 6px corners', { less: f1.fold.less, quiet: f1.fold.quiet, size: want });
-    check(f1.fold.less.some((b) => b.float === 'right'), 'the top one at the box\'s top right, the lines going round it', f1.fold.less);
-    check(f1.fold.maxHeight === 'none', 'the box grows with what it shows, not scrolling in itself', f1.fold.maxHeight);
+    check(f1.fold.less.some((b) => b.float === 'right'), 'the top Show less at the box\'s top right, with the lines flowing round it', f1.fold.less);
+    check(f1.fold.maxHeight === 'none', 'the box grows with what it shows instead of scrolling', f1.fold.maxHeight);
     await page.mouse.move(2, 2).catch(() => {});
     await chat.evaluate(() => { const r = document.querySelector('#log .tool .tool-out .out-midrow'); if (r) r.scrollIntoView({ block: 'center' }); });
     await shot('opencode-page-looks-02-fold', { features: ['opencode-page-looks'], part: EDITOR,

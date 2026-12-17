@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Tests for chat.css's box around your messages on every agent's page: the fill the Claude Code panel's new look
- * gives a message (the panel's text colour a tenth of the way into the page, 7% in a light theme, none in a high
- * contrast one) under Claude Code Plus's blue (18% of it, 12% in a light theme, none in a high contrast one), and the
- * room around the words (7px over and under them, 11px after them, 8px after the bar).
+ * Tests for chat.css's box around your messages on every agent's page. Its fill is the one the Claude Code panel's new
+ * look gives a message (10% of the panel's text colour over the page, 7% in a light theme, none in a high contrast
+ * one), laid under Claude Code Plus's blue (18% of it, 12% in a light theme, none in a high contrast one). The words
+ * have 7px of room above and below them, 11px after them, and 8px after the bar.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -51,7 +51,7 @@ test('the room around your message\'s words is the panel\'s', () => {
   assert.equal(7 + 19.5 + 7, 33.5);
 });
 
-test('the blue and the bar come from the box\'s base rule, which every page starts from', () => {
+test('the blue and the bar come from the box\'s base rule, which every page uses', () => {
   assert.match(CSS, /\.msg\.user, #pinned \{\n\s*--own: var\(--vscode-charts-blue, #3794ff\);\n\s*--own-bar: var\(--vscode-focusBorder, /);
   assert.ok(CSS.indexOf('.msg.user, #pinned {\n  --own:') < fillAt(), 'before the panel\'s fill');
 });

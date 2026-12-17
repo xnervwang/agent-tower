@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * A Codex goal achieved, as the engine keeps it for the page (src/engines/codex/goals.js achievedGoal(), which the
- * page's replay ends with to label the turn that achieved it): kept while the goal is cleared, as Codex's panel keeps
- * "Goal achieved in <time>" once it has cleared the goal it heard was complete, and forgotten once a goal that is not
- * complete is known, a new one set or the one set paused or resumed, as Codex's panel drops the label once it hears of
- * such a goal. Against the stand-in app-server with test/fake-codex/goals.js answering for goals.
+ * The achieved Codex goal the engine keeps for the page (src/engines/codex/goals.js achievedGoal(); the page's replay
+ * ends with it to label the turn that achieved the goal). It stays while the goal is cleared, as Codex's panel goes on
+ * showing "Goal achieved in <time>" after clearing a goal it heard was complete. It is forgotten once a goal that is
+ * not complete is known, a new goal set or the current goal paused or resumed, as Codex's panel drops the label when
+ * it hears of such a goal. Run against the stand-in app-server, with test/fake-codex/goals.js answering for goals.
  */
 const fs = require('fs');
 const path = require('path');
@@ -38,21 +38,21 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     /* ── achieved, then cleared ── */
     const first = await achieveOne(conv, evs, 'Keep the import tests green');
     eq([!!first, conv.goal(), conv.achievedGoal() && conv.achievedGoal().objective], [true, null, 'Keep the import tests green'],
-      'a goal the model marks complete is cleared, and the conversation keeps what was achieved for the turn it labels');
+      'a goal the model marks complete is cleared, and the conversation keeps the achievement to label the turn that achieved it');
 
-    /* ── a new goal set forgets it ── */
+    /* ── forgotten when a new goal is set ── */
     await engine.setGoal(conv.id, { objective: 'Tidy the categories', status: 'active' });
     eq([conv.goal() && conv.goal().status, conv.achievedGoal()], ['active', null],
       'once a new goal is set, the goal achieved before is forgotten, as Codex\'s panel drops its Goal achieved line');
     await conv.clearGoal();
     eq(conv.achievedGoal(), null, 'clearing the new goal does not bring the old achievement back');
 
-    /* ── achieved again, then a goal set paused forgets it too ── */
+    /* ── achieved again, then forgotten when the goal is paused ── */
     const second = await achieveOne(conv, evs, 'Keep the docs current');
     eq(conv.achievedGoal() && conv.achievedGoal().objective, second && second.achieved.objective,
-      'the goal achieved last is kept again once it is achieved');
+      'a goal achieved later is kept the same way');
     await engine.setGoal(conv.id, { objective: 'Shorten the readme', status: 'paused' });
-    eq(conv.achievedGoal(), null, 'a goal set paused is a goal that is not complete: the one achieved before is forgotten');
+    eq(conv.achievedGoal(), null, 'a goal set as paused counts as not complete, so the one achieved before is forgotten');
     await conv.clearGoal();
     conv.dispose();
   } catch (e) {

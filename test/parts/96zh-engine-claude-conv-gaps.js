@@ -263,7 +263,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const shape = evs.filter((e) => ['turnStart', 'turnEnd', 'userMessage', 'other'].includes(e.type))
       .map((e) => (e.type === 'other' ? `line: ${e.title}` : e.type === 'userMessage' ? `user: ${e.text}` : e.type === 'turnStart' ? `start${e.unsolicited ? ' on its own' : ''}${e.effort ? ` ${e.effort}` : ''}` : 'end'));
     eq(shape, ['start', 'user: One.', 'end', 'line: Set model to claude-fake-2', 'start', 'user: Two.', 'end'],
-      'the switch is a line between the turns, and the next message has a turn of its own; with no effort chosen here neither turn names the program\'s');
+      'the switch is a line between the turns, and the next message gets a turn of its own; with no effort chosen here, neither turn names the program\'s effort');
     eq(effortAfter, 'high', 'the effort option shows the effort the program applies to the new model');
     const items = VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...evs], null, () => T0).items;
     eq(items.filter((it) => it.kind === 'notice' && it.unsolicited).length, 0, 'the page has no line saying Claude Code began a turn on its own');
@@ -297,7 +297,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const c = conversation(fake);
     const evs = listen(c);
     await withTimeout(c.send('One.'), 5000, 'the message');
-    eq(evs.filter((e) => e.type === 'turnStart').map((e) => e.effort), [undefined], 'with no effort chosen here a turn names none, as Claude Code Plus writes none under a reply whose record names none, the program\'s own level aside');
+    eq(evs.filter((e) => e.type === 'turnStart').map((e) => e.effort), [undefined], 'when no effort is chosen here a turn names no effort, whatever the program\'s own level, as Claude Code Plus writes none under a reply whose record has none');
     eq(C.EFFORT_NAMES.medium, 'Medium', 'the model menu still names the level as Claude Code\'s panel does');
     c.dispose();
   }

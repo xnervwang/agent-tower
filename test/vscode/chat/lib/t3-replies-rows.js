@@ -190,7 +190,7 @@ async function run(t) {
     await c.f.click('#log .tool.mcp-row .tool-request');
     const shownIn = await until(async () => { const m = mcpOf(await rows()); return m && m.request && m.request.expanded === 'true' ? m : null; }, 5000);
     check(!!shownIn && shownIn.open && !!shownIn.input && shownIn.input.startsWith('IN') && shownIn.input.includes(`query ${MCP.input.query}`) && !shownIn.input.includes(':') && !!shownIn.output,
-      'Request shows the call\'s input (IN, read out) above its result, a field\'s name and value with no colon between, and the row stays open', shownIn || mcpOf(await rows()));
+      'Request shows the call\'s input (IN, read out) above its result, each field\'s name and value without a colon between them, and the row stays open', shownIn || mcpOf(await rows()));
 
     // R3. getDiagnostics asks first, in the Claude Code panel's words; each of its two calls is allowed once.
     const ask = await until(() => c.f.evaluate(readAsk), 20000);

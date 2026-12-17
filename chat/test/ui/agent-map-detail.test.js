@@ -65,11 +65,11 @@ test('times and sizes are written as the Claude Code panel writes them', () => {
   assert.deepEqual(D.taskNumbers(task({ startMs: 0 }), 95000), ['']);
 });
 
-test("a background task's details show a shell command's line, a Claude Code Monitor's too, and nothing for another kind or a line not known", () => {
+test("a background task's details show the command line of a shell command or a Claude Code Monitor, and nothing for another kind or an unknown line", () => {
   assert.equal(D.commandOf(task({ commandLine: 'sleep 400; echo bg-done' }), 'Claude Code'), 'sleep 400; echo bg-done');
   assert.equal(D.commandOf(task(), 'Claude Code'), '', "a Claude Code task's command is its description");
   assert.equal(D.commandOf(task({ command: 'sleep 25; echo bg-done' }), 'OpenCode'), 'sleep 25; echo bg-done');
-  assert.equal(D.commandOf(task({ taskKind: 'monitor', commandLine: 'tail -f x' }), 'Claude Code'), 'tail -f x', 'a Monitor that runs a script is a shell task to the Claude Code panel');
+  assert.equal(D.commandOf(task({ taskKind: 'monitor', commandLine: 'tail -f x' }), 'Claude Code'), 'tail -f x', 'the Claude Code panel treats a Monitor that runs a script as a shell task');
   assert.equal(D.commandOf(task({ taskKind: 'monitor', command: 'tail -f x' }), 'OpenCode'), '');
   assert.equal(D.commandOf(task({ taskKind: 'workflow', commandLine: 'x' }), 'Claude Code'), '');
   assert.equal(D.commandOf(sub(), 'Claude Code'), '');

@@ -103,7 +103,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([fake.starts[0].seen.filter((m) => m.type === 'control_request' && m.request.subtype === 'set_model').pop().request.model, asked.indexOf('get_settings', lastSwitch) > lastSwitch],
       ['default', true], 'the program is asked which level it applies after the switch to Default, as Claude Code\'s panel asks it');
     await withTimeout(c.send('One.'), 5000, 'the message after the switch');
-    eq(evs.filter((e) => e.type === 'turnStart').map((e) => e.effort), [undefined], 'the next turn names no effort, none being chosen here');
+    eq(evs.filter((e) => e.type === 'turnStart').map((e) => e.effort), [undefined], 'the next turn names no effort, since none is chosen here');
     c.stop('the check stops it');
     await withTimeout(c.stopped(), 5000, 'the program\'s exit');
     eq(effort(c), 'medium', 'with the program stopped, the effort option still shows the level a program last applied to Default');

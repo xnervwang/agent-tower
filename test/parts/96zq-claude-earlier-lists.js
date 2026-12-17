@@ -74,13 +74,13 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
     [[[{ name: 'Win', sessionIds: [ID(1)], collapsed: true }], [ID(2)]], [[], []]],
     'on Windows a folder\'s groups and unread marks are found whatever the case of its path, elsewhere only as written');
 
-  /* Claude Code's unread list as it reads it: session keys, a cloud conversation's marked remote:, repeats once, the
-     last 500 of them. */
+  /* Claude Code's unread list as Claude Code reads it: session keys, a cloud conversation's prefixed remote:, a key
+     that repeats taken once, and only the last 500. */
   const many = Array.from({ length: E.UNREAD_MAX + 3 }, (_, i) => ID(100 + i));
   eq([E.unreadIds([ID(1), `${E.REMOTE}${ID(2)}`, ID(3), ID(1), 'not-an-id', '', 7, null, `${ID(4)}x`, ID(5)]), E.unreadIds(many).length, E.unreadIds(many)[0],
     E.unreadIds([...many, ID(1)]).includes(ID(103)), E.unreadIds([...many, 'x'.repeat(201)]).includes(ID(103)), E.unreadIds({ [ID(1)]: true })],
   [[ID(1), ID(3), ID(5)], E.UNREAD_MAX, ID(103), false, true, []],
-    'an unread key is a conversation\'s session id, a cloud one\'s marked remote: is no conversation here; repeats count once, the last 500 are read, and a key longer than any is not counted');
+    'an unread key is a conversation\'s session id; a cloud conversation\'s key, prefixed remote:, is no conversation here; a repeated key counts once, only the last 500 are read, and a key longer than any id is not counted');
 
   const top = tmp('claude-earlier-lists');
   const proj = path.join(top, 'proj'), sub = path.join(proj, 'sub'), other = path.join(top, 'other');
@@ -123,9 +123,9 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
   put(path.join(p2, 'xnervwang.claude-code-extras', 'session-colors.json'), { colors: { [LEG]: 'orange', [GRP]: 'pink' } });
   put(path.join(p2, 'xnervwang.claude-code-extras', 'session-pins.json'), { pinned: [PRO] });
   const scope = E.scopeOf(proj);
-  /* The unread list holds session keys: PLAIN's is that of a cloud conversation with the same id, OUT is a conversation
-     of another folder, NONE one with no transcript; RED is unread only in another folder's list and in the other
-     profile, whose lists come after the default profile's. */
+  /* The unread list holds session keys: PLAIN's entry is the key of a cloud conversation with the same id, OUT is a
+     conversation of another folder, NONE one with no transcript; RED is unread only in another folder's list and in
+     the other profile. The other profile's lists come after the default profile's. */
   const NONE = ID(30);
   const official = {
     hiddenSessionIds: [ARC, OUT],
@@ -172,7 +172,7 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
     eq(got && got.pinned, want.pinned, 'its pins come over, the other profile\'s too, but not a conversation of another folder');
     eq(got && got.archived, want.archived, 'Claude Code\'s archive comes over for the project\'s conversations, not another extension\'s list');
     eq(got && got.groups, want.groups,
-      'the groups Claude Code keeps for the window\'s first folder come over with their members in the project and in folders below it and whether each is folded, a fold that is not true read as open; not a group left with none, nor another folder\'s groups, nor the other profile\'s');
+      'the groups Claude Code keeps for the window\'s first folder come over with their members in the project and in folders below it, each with whether it is folded (a fold that is not true is read as open); not a group left with no members, nor another folder\'s groups, nor the other profile\'s');
     eq(got && got.unread, want.unread,
       'Claude Code\'s unread marks for the window\'s first folder come over for the project\'s conversations, once each: not a cloud conversation\'s key, nor another folder\'s list, nor the other profile\'s, nor another extension\'s');
     eq(snapshot(user, storageDir), before, 'the import changes not one byte of Claude Code Plus\'s files or the state databases, and adds no file beside them');
@@ -232,9 +232,9 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
     eq([calls, second.st.groups().length, second.st.record('claude-code', PIN).pinned], [1, 4, true], 'a second list of the project does not import again, and no group is doubled');
     second.list.dispose();
 
-    /* A project imported before the session list read unread marks and folds: its record has the lists' import mark,
-       a group of a folded one's name whose fold was never set, one whose fold was set open here, a conversation seen
-       here and one marked read here. */
+    /* A project imported before the session list read unread marks and folds. Its record has the lists' import mark;
+       a group with the name of one Claude Code shows folded, its fold never set; a group whose fold was set open here;
+       and a conversation seen here and one marked read here. */
     shared = tmp('claude-earlier-shared-old');
     const { createStore, projectOf } = require(path.join(root, 'src', 'session-store.js'));
     const old = createStore({ dir: path.join(shared, 'session-list'), key: projectOf([proj], null).key });
@@ -253,7 +253,7 @@ module.exports = async ({ eq, bad, note, tmp, root }) => {
     eq([calls, [GRP, PIN, SUB].map((id) => r3(id).unreadMark), third.st.groups().map((x) => [x.id === away || x.id === open, x.name, x.folded, x.foldSet]),
       r3(GRP).group, r3(RED).color, third.st.imported(L.viewMark('claude-code')) > 0],
     [1, [true, false, false], [[true, 'folded AWAY', true, true], [true, 'Kept open', false, true]], null, null, true],
-      'a project imported before takes the unread marks and folds once: a fold for a group of the same name whose fold was never set, not over a fold set here, nor an unread mark over a conversation seen or marked read here; the lists are not imported again');
+      'a project imported before gets the unread marks and folds once: a group with the same name takes the fold if its own fold was never set, but no fold replaces one set here and no unread mark goes on a conversation seen or marked read here; the lists are not imported again');
     third.list.dispose();
   } catch (e) { bad(`the import through the session list: ${(e && e.stack) || e}`); }
 

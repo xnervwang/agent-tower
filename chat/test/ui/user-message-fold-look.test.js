@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * Tests for your messages' first line and fold, as the Claude Code panel draws them with Claude Code Plus: on every
- * agent's page the time is a box of its type on the words' baseline, which makes the first line a little taller than
- * the others (chat.css, a box of no width in that type before the time and the words); a message folds only when it
- * is more than half a line taller than agentTower.chat.foldedMessageLines lines (chat.js folds, eight by default),
- * so one of exactly that many lines is still shown whole; a folded one fades out over its last 1.2em, and Show more is
- * under its words at the right, at least 24px high, a pixel over them and 3px out at the right and the bottom, as the
- * panel's new look draws its fold. Its runs of blank lines are in spans of their own (chat.js blankRuns,
- * blankLinesApart), which a folded message hides, counted in its lines all the same, and one whose words all show
- * without them does not fade out (chat.js applyFold, chat.css).
+ * Tests for your messages' first line and fold, as the Claude Code panel draws them with Claude Code Plus. On every
+ * agent's page the time is a box in its own type on the words' baseline, which makes the first line a little taller
+ * than the others (chat.css puts a zero-width box in that type before the time and the words). A message folds only
+ * when it is more than half a line taller than agentTower.chat.foldedMessageLines lines (chat.js folds, eight by
+ * default), so one of exactly that many lines is still shown whole. A folded message fades out over its last 1.2em,
+ * and Show more sits under its words at the right, at least 24px high, one pixel up over them and 3px out at the right
+ * and the bottom, as the panel's new look draws its fold. Its runs of blank lines are in spans of their own (chat.js
+ * blankRuns, blankLinesApart), which a folded message hides, counted in its lines all the same, and one whose words
+ * all show without them does not fade out (chat.js applyFold, chat.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,14 +34,14 @@ test('a message folds when it is more than its slack taller than its lines', () 
   assert.equal(P.folds(8 * LINE, LINE, 8), false);
   assert.equal(P.folds(8 * LINE + 1, LINE, 8), false);
   assert.equal(P.folds(8 * LINE + 1.5, LINE, 8), true);
-  /* The page's half a line: eight lines with the first 2px taller stay whole, nine fold. */
+  /* With the page's half-line margin, eight lines (the first 2px taller) stay whole and nine fold. */
   assert.equal(P.folds(8 * LINE + 2, LINE, 8, LINE / 2), false);
   assert.equal(P.folds(9 * LINE + 2, LINE, 8, LINE / 2), true);
   assert.equal(P.folds(3 * LINE + 2, LINE, 3, LINE / 2), false);
   assert.equal(P.folds(4 * LINE + 2, LINE, 3, LINE / 2), true);
 });
 
-test('the page folds with half a line of slack on every agent\'s page, whose first line the time makes taller', () => {
+test('on every agent\'s page a message folds with half a line of slack, its first line made taller by the time', () => {
   assert.match(PAGE, /const long = P\.folds\(full, line, foldAt, line \/ 2\);/);
 });
 

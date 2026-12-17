@@ -4,16 +4,17 @@
 
 'use strict';
 /*
- * The mode menu of a Claude Code page and of an OpenCode page laid out as the Claude Code panel's new look lays out its
- * own, for test/vscode/chat/run.js, in Dark Modern at the chat's font size F (13px unless the run sets another):
+ * The mode menu of a Claude Code page and of an OpenCode page, laid out like the mode menu of the Claude Code panel's
+ * new look, for test/vscode/chat/run.js, in Dark Modern at the chat's font size F (13px unless the run sets another):
  *   rows   each mode F/2 - 1.5px over and under its words (43px in all at 13px: its name on an F + 5px line, its line
  *          on an F + 2px line at 0.85 F), each of Claude Code's four lines on one line at the menu's width, the line of
- *          the mode in use reaching under its check, as far as the row's words go, as wide as another mode's line
+ *          the mode in use reaching under its check as far as the row's words go, so that it is as wide as another
+ *          mode's line
  *   head   "Mode" at 12/13 F and weight 500 on an F + 5px line, 4px over and under, and the keys at 0.85 F and weight
- *          400, each key 1.35 of its text high in its 1px edge (16.9px at 13px), at weight 500 with 4px corners
+ *          400, each key 1.35 times its text high inside a 1px border (16.9px at 13px), at weight 500 with 4px corners
  *   pill   the mode pill as wide as its words and 31px more: 5px, its 16px icon and 4px before them, 6px after them
  * On a Claude Code page with its four modes the menu is 211px high at 13px, as the panel's. The Claude Code page runs
- * the stand-in claude program; the OpenCode page is a new conversation of the run's OpenCode.
+ * the stand-in claude program; the OpenCode page is a new conversation with the OpenCode the run starts.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
@@ -22,7 +23,7 @@ const { pointerAway } = require('./pointer-away');
 const EDITOR = '#workbench\\.parts\\.editor';
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 
-/* In the page: the mode menu's rows, head and keys as drawn, and the mode pill with the width of its words. */
+/* Read in the page: the mode menu's rows, head and keys as drawn, and the mode pill and the width of its words. */
 function readModeMenu() {
   const cs = (e) => getComputedStyle(e);
   const px = (v) => parseFloat(v) || 0;
@@ -71,14 +72,16 @@ function checkMenu(check, x, name) {
   const rows = m.rows.filter((r) => !r.off && r.desc);
   check(rows.length > 0 && rows.every((r) => near(r.name.size, F) && near(r.name.line, F + 5) && near(r.desc.size, F * 0.85) && near(r.desc.line, F + 2)),
     `${name}: a mode's name at ${F}px on ${F + 5}px lines, its line at ${(F * 0.85).toFixed(2)}px on ${F + 2}px lines`, rows.map((r) => [r.mode, r.name, r.desc && [r.desc.size, r.desc.line]]));
-  /* The panel's four modes' lines each fit on one line at its menu's width; OpenCode's are its own, one of them longer. */
-  if (name === 'Claude Code') check(rows.every((r) => r.desc.lines === 1), `${name}: every mode's line on one line`, rows.map((r) => [r.mode, r.desc.lines, r.desc.text]));
+  /* Each of the panel's four modes has its line unwrapped at its menu's width; OpenCode's lines are its own, and one of
+     them is longer. */
+  if (name === 'Claude Code') check(rows.every((r) => r.desc.lines === 1), `${name}: every mode's line unwrapped`, rows.map((r) => [r.mode, r.desc.lines, r.desc.text]));
   check(rows.every((r) => near(r.pad[0], F / 2 - 1.5) && near(r.pad[2], F / 2 - 1.5) && near(r.box.height, (F / 2 - 1.5) * 2 + (F + 5) + (F + 2) * r.desc.lines)),
-    `${name}: each mode ${F / 2 - 1.5}px over and under its words, ${(F / 2 - 1.5) * 2 + (F + 5) + (F + 2)}px high with its line on one line and ${F + 2}px more a line after`, rows.map((r) => [r.mode, r.pad, r.box.height]));
+    `${name}: each mode ${F / 2 - 1.5}px over and under its words, ${(F / 2 - 1.5) * 2 + (F + 5) + (F + 2)}px high when its line fits on one line, and ${F + 2}px more for each further line`, rows.map((r) => [r.mode, r.pad, r.box.height]));
   const cur = rows.find((r) => r.current);
   check(!!cur && near(cur.desc.box.right, cur.box.right - cur.pad[1]), `${name}: the line of the mode in use reaches under its check, as far as the row's words go`,
     cur && { desc: cur.desc.box.right, edge: cur.box.right - cur.pad[1] });
-  /* So a line that fits on one line beside no check (Auto's, the longest of Claude Code's) fits on one once checked. */
+  /* So a mode's line that stays unwrapped without the check (Auto's, the longest of Claude Code's) still does once its
+     mode is checked. */
   check(!!cur && rows.filter((r) => r !== cur).every((r) => near(r.desc.box.width, cur.desc.box.width)), `${name}: the line of the mode in use as wide as another mode's`,
     rows.map((r) => [r.mode, r.current, r.desc.box.width]));
   check(!!m.title && near(m.title.size, (F * 12) / 13) && m.title.weight === '500' && near(m.title.line, F + 5) && !!m.head && m.head.pad[0] === 4 && m.head.pad[1] === 4,
@@ -120,9 +123,9 @@ async function run(t) {
         checkMenu(check, x, 'Claude Code');
         const modes = x.menu.rows.filter((r) => !r.off).map((r) => r.mode).join(',');
         if (near(x.chat, 13, 0.01) && modes === 'default,acceptEdits,plan,auto') {
-          check(near(x.menu.box.height, 211, 1), 'Claude Code: with its four modes the menu is 211px high, as the panel\'s', x.menu.box);
+          check(near(x.menu.box.height, 211, 1), 'Claude Code: with its four modes the menu is 211px high, as the panel\'s menu is', x.menu.box);
         } else check(true, `Claude Code: the menu's height not compared (chat ${x.chat}px, modes ${modes})`);
-        check(!!x.pill && near(x.pill.width - x.pill.words, 31), 'Claude Code: the mode pill as wide as its words and 31px more', x.pill);
+        check(!!x.pill && near(x.pill.width - x.pill.words, 31), 'Claude Code: the mode pill 31px wider than its words', x.pill);
         await shot('mode-menu-rows-01-claude', { features: ['mode-menu-rows'], part: EDITOR,
           expect: 'A Claude Code chat tab in Dark Modern with the mode menu open over the message box: "Mode" with the keys Shift and Tab and "to switch" on one line at its top, then Manual, Accept edits, Plan and Auto, each name over a grey line on one line; Auto checked at its right, its line "Runs what it judges lower-risk, blocks the rest, rarely asks" on one line, running under the check\'s column. Not: Auto\'s line wrapping onto a second line.' });
         await page.keyboard.press('Escape').catch(() => {});
@@ -142,7 +145,7 @@ async function run(t) {
     const y = await open(f, 'OpenCode');
     if (y) {
       checkMenu(check, y, 'OpenCode');
-      check(!!y.pill && near(y.pill.width - y.pill.words, 31), 'OpenCode: the mode pill as wide as its words and 31px more', y.pill);
+      check(!!y.pill && near(y.pill.width - y.pill.words, 31), 'OpenCode: the mode pill 31px wider than its words', y.pill);
       await shot('mode-menu-rows-02-opencode', { features: ['mode-menu-rows'], part: EDITOR,
         expect: 'An OpenCode chat tab in Dark Modern with the mode menu open: "Mode" with Shift, Tab and "to switch" at its top, then Ask before edits, Edit automatically and Plan, each name over a grey line on one line, the mode in use checked at its right.' });
       await page.keyboard.press('Escape').catch(() => {});

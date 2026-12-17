@@ -44,7 +44,7 @@ function read() {
   const dot = dlg && dlg.querySelector('.map-main .map-dot');
   const ink = (v) => { const p = document.createElement('span'); p.style.color = v; document.body.append(p); const got = getComputedStyle(p).color; p.remove(); return got; };
   const s = dot ? getComputedStyle(dot) : null;
-  /* The ring: an inset shadow as claude-map-states.css draws this conversation's, or else the border. */
+  /* The ring: an inset shadow, the way claude-map-states.css draws this conversation's ring, or else the border. */
   const shadow = s && /^(.+?)\s+0px\s+0px\s+0px\s+([\d.]+)px\s+inset$/.exec(s.boxShadow);
   return {
     open: !!dlg,

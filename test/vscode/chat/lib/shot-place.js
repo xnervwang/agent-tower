@@ -11,21 +11,22 @@
  * retried while something covered the page can leave it scrolled, and from then on every picture of that window has
  * the page moved up by that much. It returns what it found scrolled ([] when nothing was) and puts each back at 0.
  *
- * cutPart(pg, el, image, { full }): the picture of one part of the window, written to `image`. When the window's
- * picture `full` (a PNG file) is drawnAtOne(), the part is cut out of it at one pixel per CSS pixel. Otherwise it is
+ * cutPart(pg, el, image, { full }): the picture of one part of the window, written to `image`. When drawnAtOne() holds
+ * for the window's picture `full` (a PNG file), the part is cut out of it at one pixel per CSS pixel. Otherwise it is
  * the element's own screenshot; when that throws (on a macOS window drawn at a scale, the element's box can fall
- * outside the image the screenshot is cut from), a clip of the window at the element's box held inside the window, at
- * device and then at CSS scale; when those throw too, nothing is written. It returns { image, note }: `image` is null
- * when nothing was written, and `note` says why the element's own screenshot was not used.
+ * outside the image the screenshot is cut from), it is a clip of the window at the element's box, kept inside the
+ * window, first at device scale and then at CSS scale; when those throw too, nothing is written. It returns
+ * { image, note }: `image` is null when nothing was written, and `note` says why the element's own screenshot was not
+ * used.
  */
 const fs = require('fs');
 const pixels = require('../../lib/pixels');
 
 /*
- * drawnAtOne(img, view): whether a window's picture, decoded (../../lib/pixels.js), is larger than the window's CSS size
- * `view` while what the window drew fills only that size at its top left and the rest is one plain colour. On a macOS
- * window drawn at a scale the picture can come at the screen's pixels with the content at its CSS pixels, and a part's
- * own screenshot, cut at the screen's pixels, then lands beside the part. Every second pixel is looked at.
+ * drawnAtOne(img, view): whether a decoded window picture (../../lib/pixels.js) is larger than the window's CSS size
+ * `view`, with the window's drawing filling only that size at its top left and the rest one plain colour. A macOS
+ * window drawn at a scale can give a picture at the screen's pixels whose content is laid out at CSS pixels; a part's
+ * own screenshot, cut at the screen's pixels, then lands beside the part. The check looks at every second pixel.
  */
 function drawnAtOne(img, view) {
   if (!img || !view || !(img.width > view.width + 1 || img.height > view.height + 1)) return false;
@@ -38,8 +39,8 @@ function drawnAtOne(img, view) {
   return false;
 }
 
-/* The part at `box` (CSS pixels), held inside the window's CSS size `view`, out of the decoded picture `img` at one pixel
-   per CSS pixel; null when nothing of it is inside. */
+/* Cuts the part at `box` (CSS pixels), clipped to the window's CSS size `view`, out of the decoded picture `img` at one
+   pixel per CSS pixel; returns null when no part of the box is inside the window. */
 function cutFrom(img, box, view) {
   const x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y));
   const x1 = Math.min(view.width, img.width, Math.ceil(box.x + box.width)), y1 = Math.min(view.height, img.height, Math.ceil(box.y + box.height));

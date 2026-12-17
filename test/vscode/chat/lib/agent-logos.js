@@ -12,8 +12,9 @@
  * the history list of a chat page, the empty pages of a new Claude Code and a new Codex conversation with the folder's
  * latest conversations under the wordmark, and the editor title bar's buttons while the Agent Tower button opens a tab
  * and while it opens the sidebar. Every one of them draws the agents' official logos packed with Agent Tower
- * (chat/src/host/logo.js logoFiles), and a Claude Code page's wordmark is Claude Code's official one beside them; the
- * title bar's Codex button draws Codex's logo in one colour and the Agent Tower button Agent Tower's own icon. Last, each agent's empty page at the width the Claude Code panel's was measured at, in
+ * (chat/src/host/logo.js logoFiles), and a Claude Code page's wordmark is Claude Code's official wordmark, packed with
+ * them; the title bar's Codex button draws Codex's logo in one colour and the Agent Tower button Agent Tower's own
+ * icon. Last, each agent's empty page at the width the Claude Code panel's was measured at, in
  * the eight themes it was measured in: the wordmark's name and Recent sessions in the inks, sizes and box the panel's
  * new look gives its own, worked out here from the theme's colours and the colour shown under the page as the panel
  * works them out, the same on the three agents' pages, and the wordmark at the height the panel puts its own at, which
@@ -95,8 +96,8 @@ function settings(root) {
   };
 }
 
-/* What a chat page shows of its empty view: its agent, the wordmark's mark (the whole drawing of a Claude Code page's
-   official wordmark), and the rows under it with their marks. */
+/* What a chat page shows of its empty view: its agent, the wordmark's mark (on a Claude Code page, the whole official
+   wordmark drawing), and the rows under it with their marks. */
 function readEmpty() {
   const art = document.querySelector('#welcome .wordmark-graphic');
   const mark = art || document.querySelector('#welcome .wordmark-mark');
@@ -311,9 +312,9 @@ function lookOff(v, which) {
   const color = (what, got, exp) => { if (!near(got, exp)) off.push(`${what} rgb(${got}), the panel's rgb(${exp})`); };
   const size = (what, got, exp, slack = 0.6) => { if (Math.abs(got - exp) > slack) off.push(`${what} ${got}, the panel's ${Math.round(exp * 100) / 100}`); };
   color('the wordmark\'s name', v.name, want.strong);
-  /* The wordmark's parts in the 24 units of the official one's height: Claude Code's official drawing 172 units wide;
-     another agent's logo where the official one has its starburst, its name's capitals from where the official name's
-     start down to the line its letters stand on. */
+  /* Where the wordmark's parts go, in units of the official wordmark's 24-unit height: Claude Code's official drawing
+     is 172 units wide; another agent's logo sits where the official one has its starburst, and its name's capitals run
+     from the top of the official name's capitals down to the official name's baseline. */
   const h = v.wordmark.h, u = (n) => h * n / 24;
   const part = (cls) => (v.parts.find((x) => x.cls === cls) || {}).box;
   if (v.agent === 'Claude Code') {
@@ -536,7 +537,7 @@ async function run(t) {
     // AL5. A new Claude Code and a new Codex conversation's empty pages: the wordmark's mark is the agent's packed logo,
     // and each of the latest conversations under it starts with its agent's.
     const wantMark = { claude: CLAUDE_PATH, codex: `d="${CODEX_PATH}"`, opencode: 'M180 60H60V240H180V60ZM240 300H0V0H240V300Z' };
-    /* A Claude Code page's own wordmark is the official one, its starburst first. */
+    /* A Claude Code page's wordmark is the official one, with the starburst first. */
     const ownMark = (a, e, ok) => (a === 'claude' ? e.art && e.markShown.length === 1 && e.markShown[0].startsWith(`<path d="${WORDMARK_STAR}" fill="#D97757">`) : !e.art && ok(a, e.markShown));
     const AGENT_OF = { 'Claude Code': 'claude', Codex: 'codex', OpenCode: 'opencode' };
     for (const [agent, command] of [['claude', 'newClaudeConversation'], ['codex', 'newCodexConversation']]) {
@@ -557,7 +558,7 @@ async function run(t) {
             && e.rows.every((r) => ok(AGENT_OF[r.agent], r.drawn)) && new Set(e.rows.map((r) => r.agent)).size >= 3 ? e : null;
         }, 20000);
         const seen = empty || await f.evaluate(readEmpty).catch(() => null);
-        check(!!empty, `logos, ${which} theme: a new ${NAMES[agent]} conversation's wordmark is ${agent === 'claude' ? 'Claude Code\'s official one' : 'its packed logo and its name'}, and each of the latest conversations under it starts with its agent's, ${which === 'light' ? 'Codex\'s in black' : 'Codex\'s in white'}`,
+        check(!!empty, `logos, ${which} theme: a new ${NAMES[agent]} conversation's wordmark is ${agent === 'claude' ? 'Claude Code\'s official one' : 'its packed logo and its name'}, and each of the latest conversations under it starts with its agent's logo, ${which === 'light' ? 'Codex\'s in black' : 'Codex\'s in white'}`,
           seen && { agent: seen.agent, mark: seen.markShown.map((d) => d.slice(0, 60)), rows: seen.rows.map((r) => ({ agent: r.agent, title: r.title, drawn: r.drawn.map((d) => d.slice(0, 60)) })) });
         const rows = seen ? seen.rows.map((r) => `"${r.title}" (${r.agent})`).join(', ') : '';
         const logo = agent === 'claude' ? 'Claude Code\'s official wordmark: its orange starburst followed by "Claude Code" in its own serif lettering'

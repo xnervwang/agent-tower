@@ -6,7 +6,8 @@
 /*
  * The two other answers in a permission request's diff, for test/vscode/chat/run.js after its other steps, on the fake
  * backend: in a new conversation the model asks to write a file twice; the first diff is answered with No in its title
- * bar and the file is not written, the second with Yes, and Don't Ask Again and it is. The fake backend's turn for "Use the
+ * bar and the file is not written, the second with "Yes, and Don't Ask Again" and it is. The fake backend's turn for
+ * "Use the
  * write tool to create a file named <name> containing the word <word>." asks before it writes (fake-backend.js PROMPTS).
  * Then a third request, for where the focus goes back to once the page has it again with nothing on it focused, as the
  * Claude Code panel puts it (lib/focus-back.js): from its No, on No; from the message box, in the box; once it is
@@ -74,7 +75,7 @@ async function run(t) {
     const agent = await chat.evaluate(() => document.body.dataset.agent);
     await chat.evaluate((sel) => document.querySelector(sel).focus(), DENY);
     const fromDeny = await awayAndBack(t, chat);
-    check(fromDeny.left && fromDeny.back && fromDeny.at === 'answer deny', `${agent}'s page: from the request's No, No has the focus again once the page has it back`, fromDeny);
+    check(fromDeny.left && fromDeny.back && fromDeny.at === 'answer deny', `${agent}'s page: when the focus left from the request's No, it is on No again once the page has it back`, fromDeny);
     await chat.evaluate(() => document.getElementById('input').focus());
     const fromBox = await awayAndBack(t, chat);
     check(fromBox.left && fromBox.back && fromBox.at === 'message box', `${agent}'s page: from the message box, with the request waiting, the message box`, fromBox);
@@ -82,7 +83,7 @@ async function run(t) {
     const SESSION = '#log .permission:not(.settled) .perm-actions > button[data-decision="allowSession"]';
     await chat.evaluate((sel) => document.querySelector(sel).focus(), DENY);
     const denyLit = await chat.evaluate(where);
-    check(denyLit.at === 'answer deny' && denyLit.lit === 'deny', `${agent}'s page: with the focus on No, No is the answer lit`, denyLit);
+    check(denyLit.at === 'answer deny' && denyLit.lit === 'deny', `${agent}'s page: with the focus on No, No is the lit answer`, denyLit);
     const onLog = await clickLog(t, chat);
     check(onLog.clicked && onLog.at === 'log' && onLog.lit === 'deny', `${agent}'s page: a click on the log's empty room gives the log the focus, No still lit`, onLog);
     await page.mouse.move(5, 5);

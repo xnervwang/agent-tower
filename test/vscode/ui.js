@@ -3839,8 +3839,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       check(imp.pinned && /green/i.test(imp.color) && /blue/i.test(oc.color) && term.section === 'ungrouped',
         "the imported conversation is pinned and green; the colour Agent Plus's list set stays blue, and the group it took away stays taken away", [imp, oc, term]);
     }
-    /* The earlier list's unread mark and fold: the imported conversation it showed unread has the unread dot, the one it did
-       not show unread has none, and the group it showed folded starts folded while the other is open. */
+    /* What the earlier list's unread marks and folds become: the imported conversation that list showed as unread gets
+       the unread dot and the other gets none, and the group it showed folded starts folded while the other starts open. */
     const looks = await until(() => sl.evaluate((x) => {
       const row = (title) => [...document.querySelectorAll('.sl-row')].find((r) => r.querySelector('.sl-title').textContent === title);
       const open = (title) => { const r = row(title); return r ? r.closest('.sl-section').classList.contains('sl-open') : null; };
@@ -3848,10 +3848,10 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       return a && b ? { unread: !!a.querySelector('.sl-unread-dot'), otherUnread: !!b.querySelector('.sl-unread-dot'), oldOpen: open(x[0]), foldOpen: open(x[1]) } : null;
     }, [IMP, FOLD]), 10000, 300);
     check(!!looks && looks.unread && !looks.otherUnread && looks.oldOpen === true && looks.foldOpen === false,
-      'the conversation the earlier list showed unread has the unread dot, and the group it showed folded starts folded', looks);
+      'the conversation the earlier list showed as unread gets the unread dot, and the group it showed folded starts folded', looks);
     const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
     check(+rec.imported[`agent-tower:${ocId}`] > 0 && +rec.imported[`agent-tower-view:${ocId}`] > 0 && +rec.imported[ocId] === old,
-      "Agent Tower marks its own import, its unread marks and folds as well, and leaves Agent Plus's mark as it was", rec.imported);
+      "Agent Tower records its own import, the unread marks and folds included, and leaves Agent Plus's import mark as it was", rec.imported);
     await sideBarWidth(420);
     await look('sessions-import', { expect: 'The Conversations side bar with a group KEPT BY AGENT PLUS holding one OpenCode conversation whose title is blue, and a group OLD LIST holding "Brought over from an earlier list" with a green title, the orange dot of an unread reply and a purple pin at its end. A group FOLDED LIST is folded, its chevron pointing right and none of its rows shown. The other OpenCode conversations are where they were.' }, sidebarBox());
     /* The record and OpenCode's source as they were before the step. */
@@ -5953,7 +5953,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
      sources registered. Before the window opens, lib/cc-earlier.js writes the conversations' transcripts into the
      window's Claude Code folder, Claude Code Plus's title colours and pins into its global storage folder, and Claude
      Code's archive, the project's groups (one folded) and its unread marks into its global state in VS Code's state
-     database. Nothing of Claude Code Plus is installed: only its files are there. */
+     database. Claude Code Plus itself is not installed; only its files are there. */
   if (!picked || picked.has('cc-earlier-lists')) {
     const ccEarlier = require('./lib/cc-earlier');
     const CCW = path.join(path.dirname(profile.folder), 'cc-earlier-project');
@@ -5985,8 +5985,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         check(!!of('archived') && of('archived').archived, 'one archived in Claude Code\'s panel is archived', of('archived'));
         check(!!of('grouped') && of('grouped').group === seeded.group, `one in the panel's group ${seeded.group} is in a group of that name`, of('grouped'));
         check(!!foldedOf(seen.secs) && !foldedOf(seen.secs).open, `the group ${seeded.folded}, folded in Claude Code's panel, starts folded`, seen.secs);
-        check(!!of('unread') && of('unread').unread, 'one Claude Code\'s panel showed unread is unread', of('unread'));
-        check(!!of('coloured') && !of('coloured').unread, 'and one whose id is marked unread only as a cloud conversation\'s key is not', of('coloured'));
+        check(!!of('unread') && of('unread').unread, 'a conversation the Claude Code panel showed as unread is unread', of('unread'));
+        check(!!of('coloured') && !of('coloured').unread, 'and one whose id is in the unread list only as a cloud conversation\'s key is not', of('coloured'));
       }
       check(!!of('renamed') && of('renamed').title === titles.renamed, 'one renamed in Claude Code Plus\'s list has its new title', of('renamed'));
       check(!!of('renamed') && !of('renamed').color, 'and a colour name that is no title colour is not taken', of('renamed'));

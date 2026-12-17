@@ -10,8 +10,9 @@
  * official ones. In both, the tabs carry the agents' official logos packed with Agent Tower (chat/src/host/logo.js), the
  * very same icon files in the one window as in the other. In each, one conversation of each
  * agent is open in a tab of one row: Claude Code's working, Codex's with a question in its plan for the user, OpenCode's
- * stopped, so that the row shows Claude Code's orange running ring, a red dot and none, in a light and a dark theme.
- * The fake backend's conversations are all OpenCode's, so Claude Code's and Codex's tabs are drawn as theirs (api.test.drawTabAs); which
+ * stopped. The row then shows Claude Code's orange running ring, a red dot and no mark, in a light and a dark theme.
+ * The fake backend's conversations are all OpenCode's, so Claude Code's and Codex's tabs are drawn as theirs
+ * (api.test.drawTabAs); which
  * agent a conversation is, the chat's checks cover (chat/test/host/codex-tab-dot.test.js).
  */
 const cp = require('child_process');

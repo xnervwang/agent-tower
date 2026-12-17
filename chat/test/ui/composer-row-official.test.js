@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Tests for the message box and its row of buttons on a Claude Code page, as the Claude Code panel's new look has them:
- * the focus keys after the placeholder once a message has been sent, the / button's and the model pill's tooltips, the
- * recent sessions' tooltips, the file pill's name kept to its extension, the queue row's buttons, the send button
- * alone with "Esc to stop" while a turn runs and the box holds words, the send button in Accept edits and Plan, and the
- * mode button's hover and focus ring; the words "Esc to stop" for a screen reader, the cold clock's line drawing, the
- * mode button's spacing and its width in Plan, and the warm clock kept through the model's "[1m]".
+ * Tests for the message box and its row of buttons on a Claude Code page, matching the Claude Code panel's new look:
+ * the keys that focus the box, shown after the placeholder once a message has been sent; the tooltips of the / button,
+ * the model pill and the recent sessions; a file pill's name cut before its extension; the queue row's buttons; the
+ * send button shown alone, with "Esc to stop", while a turn runs and the box has text; the send button in Accept edits
+ * and Plan; the mode button's hover and focus ring; "Esc to stop" for a screen reader; the cold clock drawn in lines;
+ * the mode button's spacing and its width in Plan; and the warm clock kept whether or not the model's name has "[1m]".
  */
 
 const test = require('node:test');
@@ -33,23 +33,23 @@ const MARKS = read('media/claude-footer-marks.css');
 const EXTRAS_CSS = read('media/claude-extras.css');
 const X = require('../../media/claude-extras.js');
 
-test('after a first message the idle box offers the keys that focus it while the page does not have the keyboard', () => {
+test('after a first message the idle box shows the keys that focus it while the page does not have keyboard focus', () => {
   assert.equal(C.focusHint({ sent: true, pageFocused: false, platform: 'Linux x86_64' }), 'Ctrl+Esc to focus');
   assert.equal(C.focusHint({ sent: true, pageFocused: false, platform: 'MacIntel' }), '⌘ Esc to focus');
   assert.equal(C.focusHint({ sent: true, pageFocused: false, platform: 'Win32' }), 'Alt+Y to focus');
-  assert.equal(C.focusHint({ sent: true, pageFocused: true, platform: 'Linux x86_64' }), '', 'not while the page has the keyboard');
+  assert.equal(C.focusHint({ sent: true, pageFocused: true, platform: 'Linux x86_64' }), '', 'not while the page has keyboard focus');
   assert.equal(C.focusHint({ sent: false, pageFocused: false, platform: 'Linux x86_64' }), '', 'not before a message was sent');
   assert.equal(C.focusHint({ sent: true, selection: true, pageFocused: false, platform: 'Linux x86_64' }), 'Ctrl+Esc to mention selection',
     'a selection in the editor takes the place');
 });
 
-test('the page keeps whether a message was sent, notes it as one is sent, and asks for it with the hint', () => {
+test('the page stores whether a message has been sent, records it when one is sent, and reads it for the hint', () => {
   assert.match(PAGE, /const SENT_KEY = 'agentTower\.sentOnce';/);
   assert.match(PAGE, /function submit\(how\) \{[\s\S]{0,600}?\n {4}noteSent\(\);/);
   assert.match(PAGE, /sent: sentOnce\(\) \}\)/);
 });
 
-test('the / button and the model pill say what the panel says', () => {
+test('the / button and the model pill have the panel\'s tooltips', () => {
   assert.match(PANEL, /id="slashBtn" class="tool-btn slash" type="button" title="\$\{engine === 'claude' \? 'Show command menu \(\/\)' : 'Commands \(\/\)'\}"/);
   assert.equal(C.modelPillTip('Opus 5.5', true), 'Switch model or effort (Opus 5.5)');
   assert.equal(C.modelPillTip('Opus 5.5', false), 'Switch model or effort');
@@ -81,7 +81,7 @@ test('a Claude Code page queue row has Remove from queue and Send now only', () 
   assert.match(PAGE, /if \(it\.typed && AGENT !== 'Claude Code'\) acts\.append\(act\('edit', 'edit', 'Edit', 'Edit'\)\);/);
 });
 
-test('while a turn runs a typed Claude Code box has the send button alone and the line says Esc stops it', () => {
+test('while a turn runs and the Claude Code box has text, the box shows only the send button and the line says Esc stops the turn', () => {
   assert.match(PAGE, /stopBtn\.hidden = !busy \|\| \(typed && AGENT === 'Claude Code'\);/);
   assert.match(PAGE, /words\.append\(el\('kbd', null, 'Esc'\), ' to stop'\);/);
   assert.match(PAGE, /document\.hasFocus\(\) && document\.activeElement === input;/);
@@ -93,14 +93,15 @@ test('while a turn runs a typed Claude Code box has the send button alone and th
 test('the send button follows Accept edits and Plan', () => {
   assert.match(MODES, /\[data-cl-mode="acceptEdits"\] \{\n {2}--cl-send-mode: var\(--vscode-foreground\);\n {2}--cl-send-tint: color-mix\(in srgb, var\(--vscode-foreground\) 10%, transparent\);\n {2}--cl-send-arrow: 40%;/);
   assert.match(MODES, /\[data-cl-mode="plan"\] \{\n {2}--cl-send-mode: var\(--cc-theme-accent\);\n {2}--cl-send-tint: color-mix\(in srgb, var\(--cc-theme-accent\) 18%, transparent\);\n {2}--cl-send-arrow: 70%;/);
-  /* The arrow is the mask claude-footer-marks.css fills with --send-mark, so the mode's arrow is set there. */
+  /* The arrow is a mask that claude-footer-marks.css fills with --send-mark, so a mode colours its arrow through
+     --send-mark. */
   assert.match(MODES, /#send\.send-btn\.empty \{\n {2}--send-mark: color-mix\(in srgb, var\(--cl-send-mode\) var\(--cl-send-arrow\), var\(--box-raised, var\(--at-raised\)\)\);\n {2}background: var\(--cl-send-tint\);\n {2}color: var\(--send-mark\);/);
   assert.match(MARKS, /#send > \.codicon \{\n {2}--mark: var\(--mark-arrow\);\n {2}background: var\(--send-mark, currentColor\);/);
   assert.match(PLAN, /\[data-cl-mode="plan"\] #stop\.send-btn:hover \{\n {2}background: var\(--vscode-textLink-foreground\);\n {2}border-color: transparent;/);
   assert.match(PLAN, /\[data-cl-mode="plan"\] #status\.working \{\n {2}--st-dots: var\(--cc-theme-accent\);/);
 });
 
-test('the mode button hovers as the others and is ringed whole; a recent row is ringed, not filled', () => {
+test('the mode button has the other buttons\' hover and a focus ring round all of it; a recent row gets a ring, not a fill', () => {
   assert.match(FOOTER, /#tools \.mode-pick:hover \{\n {2}background: var\(--at-fill-hover\);/);
   assert.match(FOOTER, /#tools \.mode-pick:has\(select:focus-visible\) \{\n {2}outline: var\(--at-focus-outline/);
   assert.match(CSS, /#recent \.recent-row:focus-visible \{\n {2}outline: var\(--at-focus-outline, 1px solid var\(--vscode-focusBorder\)\);\n {2}outline-offset: -1px;\n\}/);
@@ -112,16 +113,16 @@ test('the mode line has Learn more ringed on its edge and a dashed outline on th
   assert.match(LINE, /body\.vscode-high-contrast \.cl-mode-line-close:hover:not\(:focus-visible\) \{\n {2}outline: 1px dashed var\(--at-accent\);/);
 });
 
-test('a screen reader is told Esc stops the turn while the working line shows and Esc would stop it, the box with or without the keyboard', () => {
+test('a screen reader hears that Esc stops the turn while the working line shows and Esc would stop it, whether or not the box has keyboard focus', () => {
   assert.match(PAGE, /const escStopsTurn = \(\) => !openPermission\(\) && !dockedAsk\(\) && C\.escapeAction\(\{ box: !infoBox\.hidden \|\| bgEl\.open \|\| !subMenu\.hidden \|\| !ctxBox\.hidden,\n\s*menu: !!menu, outline: outlineOpen && !outlineEl\.hidden, status: running\(\) \? 'running' : 'idle', stops: composerSet\.escapeStops !== false \}\) === 'abort';/);
   assert.match(PAGE, /const said = typed && running\(\) && !!workingParts && workingParts\.dots\.parentNode === statusEl\n\s*&& statusEl\.classList\.contains\('working'\) && !statusEl\.hidden && escStopsTurn\(\);/);
   assert.match(PAGE, /stopSaid = el\('span', 'stop-said', 'Esc to stop'\);/);
-  assert.match(PAGE, /const shows = said && !composingInBox && workingParts\.word\.textContent !== 'Compacting…'\n\s*&& document\.hasFocus\(\) && document\.activeElement === input;/, 'the drawn words need the keyboard in the box as well');
+  assert.match(PAGE, /const shows = said && !composingInBox && workingParts\.word\.textContent !== 'Compacting…'\n\s*&& document\.hasFocus\(\) && document\.activeElement === input;/, 'the drawn words also need keyboard focus in the box');
   assert.match(STOP, /#status \.stop-said \{\n {2}position: absolute;\n {2}width: 1px;\n {2}height: 1px;\n {2}overflow: hidden;\n {2}clip-path: inset\(50%\);/);
   assert.match(STOP, /#status \.stop-said\[hidden\] \{\n {2}display: none;/);
 });
 
-test('the cold clock is the panel\'s 16px line clock, a ring 12.75px across in a 1.25px line, and the warm one keeps its small face', () => {
+test('the cold clock is the panel\'s 16px line clock, a 12.75px ring drawn in a 1.25px line, and the warm clock keeps its small face', () => {
   const rule = EXTRAS_CSS.match(/body:not\(\[data-agent="Codex"\]\) \.cl-cache\.cold > \.codicon-watch::before \{([\s\S]*?)\}/);
   assert.ok(rule, 'a rule for the cold clock');
   for (const mask of rule[1].match(/mask: url\("([^"]+)"\) center \/ 16px 16px no-repeat;/g)) {
@@ -135,7 +136,7 @@ test('the cold clock is the panel\'s 16px line clock, a ring 12.75px across in a
   assert.match(EXTRAS_CSS, /\.cl-cache > \.codicon-watch::before \{[\s\S]*?r='4\.06'/, 'the warm face');
 });
 
-test('the mode button is spaced as the panel\'s and in Plan takes the width Auto would', () => {
+test('the mode button has the panel\'s spacing and in Plan takes the width it has in Auto', () => {
   assert.match(FOOTER, /body:not\(\[data-agent="Codex"\]\) #tools \.send-group > \.mode-pick \{\n {2}padding: 0 6px 0 5px;\n\}/);
   assert.match(FOOTER, /\[data-cl-mode="plan"\] #tools \.send-group > \.mode-pick:not\(:has\(> #mode\[hidden\]\)\) \{\n {2}display: inline-grid;\n {2}grid-template-columns: auto auto;\n {2}justify-content: start;\n {2}column-gap: 4px;/);
   assert.match(FOOTER, /\[data-cl-mode="plan"\] #tools \.send-group > \.mode-pick > #mode \{\n {2}grid-area: 1 \/ 2;/);
@@ -143,7 +144,7 @@ test('the mode button is spaced as the panel\'s and in Plan takes the width Auto
   assert.match(CSS, /\.mode-pick:has\(#mode\[hidden\]\) \{\n {2}display: none;/, 'a hidden mode keeps its button out');
 });
 
-/* Just enough of a document for the prompt cache's clock (as test/ui/claude-extras.test.js builds its page). */
+/* Just enough of a document for the prompt cache's clock, built as in test/ui/claude-extras.test.js. */
 function clockPage(now) {
   class Node {
     constructor(tag) {

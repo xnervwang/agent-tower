@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The mode menu of a Claude Code or OpenCode page laid out as the Claude Code panel's new look lays out its own
- * (media/claude-menu-inks.css, the head's keys in media/chat.js renderModeMenu): "Mode" and the keys on one line as
- * high as the menu's lines (the chat's size and 5px), 4px over and under, on one baseline; the keys at 0.85 of the
- * chat's size and weight 400 with a space between them, each key in its edge with 4px corners, 1.35 of its text high and
- * at least 1.55em wide; the check of the mode in use 16px wide and its line running on under it, so that it is as wide
- * as another mode's line, broken where it reads best. A Codex page keeps Codex's menu.
+ * The mode menu of a Claude Code or OpenCode page, laid out like the mode menu of the Claude Code panel's new look
+ * (media/claude-menu-inks.css, the head's keys in media/chat.js renderModeMenu). "Mode" and the keys share one line as
+ * high as the menu's lines (the chat's size plus 5px), with 4px above and below, on one baseline. The keys are at 0.85
+ * of the chat's size and weight 400, with a space between them; each key has a border with 4px corners, is 1.35 times
+ * its text high and at least 1.55em wide. The check of the mode in use is 16px wide and that mode's line runs on under
+ * it, so that the line is as wide as another mode's, broken where it reads best. A Codex page keeps Codex's menu.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -37,7 +37,7 @@ test('the head: "Mode" and the keys on one line of the menu\'s height, 4px over 
   assert.ok(at('claude-menu-inks.css') > at('chat.css'));
 });
 
-test('the keys at 0.85 of the chat\'s size and weight 400, a space between them, each 1.35 of its text high with 4px corners', () => {
+test('the keys at 0.85 of the chat\'s size and weight 400, with a space between them, each 1.35 times its text high with 4px corners', () => {
   const keys = set(`${CC} .mode-menu-keys`);
   assert.deepEqual(keys, { display: 'inline', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 0.85)', 'font-weight': '400' });
   const kbd = set(`${CC} .mode-menu-keys kbd`);

@@ -45,7 +45,7 @@ const CODEX = { group: 'navigation', title: 'Open Codex Sidebar' };
 const CODEX_PLUS = { group: 'navigation', title: 'Codex Plus: New Codex Conversation in a Tab' };
 const GITLENS = { group: 'navigation@97', title: 'Open Changes with Previous Revision' };
 
-/* The buttons a proposed change's tab shows, in package.json: a Codex request's three, or an OpenCode request's. */
+/* The buttons package.json gives a proposed change's tab: three for a Codex request and three for an OpenCode one. */
 const button = (id) => {
   const m = pkg.contributes.menus['editor/title'].find((x) => x.command === id);
   return { group: m.group, title: pkg.contributes.commands.find((c) => c.command === id).title };

@@ -76,7 +76,7 @@ async function run(t) {
     check(r.inert > 0 && r.inert === r.others, 'the conversation\'s page under it is out of reach', r);
     const wm = r.wordmark, high = wm ? Math.min(1.5 * wm.fs, 0.11 * wm.vw) : 0;
     check(!!wm && Math.abs(wm.h - high) <= 0.5 && Math.abs(wm.w - high * 172 / 24) <= 0.5 && Math.abs(wm.under - 14) <= 0.5 && wm.ink === wm.strong,
-      `in the view too its heading is Claude Code's official wordmark, ${Math.round(high * 100) / 100}px high, with 14px under it, as the Claude Code panel's`, wm);
+      `in the view too its heading is Claude Code's official wordmark, ${Math.round(high * 100) / 100}px high, with 14px under it, as in the Claude Code panel`, wm);
     await k.still(f);
     await shot('claude-sidebar-signin-01', { features: ['claude-sidebar-signin'], part,
       expect: 'The side bar holds the chat view, whose whole page is the sign-in page, narrower than in a tab: the Claude Code panel\'s welcome art (a pixel-art night scene: an orange figure standing on a dotted ground line, grey clouds, a white crescent moon and small stars), under it the heading, Claude Code\'s official wordmark (its orange starburst and "Claude Code" in its own serif lettering), "How do you want to sign in?", the filled card "Claude.ai subscription" with "Individual, Team, or Enterprise", the bordered box with "Anthropic Console" (its line wrapping in the narrow view) and "Bedrock, Foundry, or Vertex" with "Setup guide" and an arrow-out-of-a-box icon, and the outlined "Cancel" button. No "Chats" heading, no "Do anything" box and no message box. The view\'s title bar, "Agent Tower Chat", has the history (a clock) and plus buttons, and after a divider the side bar\'s own maximize and × buttons; no button that closes a conversation.' });

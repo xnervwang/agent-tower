@@ -169,12 +169,12 @@ test('240 pixels wide with nothing selected, the same three lines without the pi
 });
 
 /*
- * The row of a page in a side bar 262 pixels wide, as it is laid out in the window: its inner edges at 22 and 240
- * pixels, its parts 26 wide with gaps of 2, the send button 4 after the mode. The buttons' line: +, / and the ring, the
- * spacer, the information, Focus view and sound buttons, the mode (`mode` wide as its words need, 32 of it besides the
- * words) and the send button. The model's name (`model` wide) over it, then what went up in the page's order (/, the
- * ring, the other buttons), each on a line over the name's where the line it would go on has no room for it.
- * `look(steps)` reads it as composer-fit.js reads the page, with its lines from the name's up.
+ * The row of a page in a side bar 262 pixels wide, as the window lays it out: inner edges at 22 and 240 pixels, parts
+ * 26 wide with gaps of 2, and the send button 4 after the mode. The buttons' line holds +, / and the ring, the spacer,
+ * the information, Focus view and sound buttons, the mode (`mode` wide, enough for its words, 32 of it besides the
+ * words) and the send button. Over it is the model's name (`model` wide), then whatever went up, in the page's order
+ * (/, the ring, the other buttons); each starts a new line above when the line it would go on is full. `look(steps)`
+ * reads the row as composer-fit.js reads the page, its lines counted from the name's up.
  */
 function sideCellOf({ left = 22, right = 240, model, mode }) {
   const MODE_OWN = 32;
@@ -198,20 +198,22 @@ function sideCellOf({ left = 22, right = 240, model, mode }) {
   };
 }
 
-test('262 pixels wide an OpenCode page in Ask before edits takes the ring and then / with the buttons beside it, as the panel takes them for any mode cut by more than it shows there, its own Manual too; only a mode as short as Auto stays cut short on the buttons\' line', () => {
-  /* An OpenCode page as the window has it: its name with its variant 197.4px, Ask before edits 121.3px, which the
-     buttons' line leaves no room for, the send button pushed off it. The ring has no room after the name and goes up
-     even so, the mode losing all of its words; then / and the buttons beside it, the mode cut by more than it shows,
-     onto a line over the name, which has no room for them either: three lines, the mode whole. */
+test('at 262 pixels an OpenCode page in Ask before edits moves up the ring and then / with the buttons beside it, as the panel does there for any mode that loses more than it still shows, its own Manual included; only a mode as short as Auto stays shortened on the buttons\' line', () => {
+  /* An OpenCode page as the window lays it out: its name with its variant is 197.4px and Ask before edits 121.3px, too
+     wide for the buttons' line, so the send button is pushed off it. The ring has no room after the name but goes up
+     anyway, leaving the mode none of its words; then / and the buttons beside it go up, because the mode still loses
+     more than it shows, onto a line over the name, since the name's line has no room for them either. That makes three
+     lines, with the mode whole. */
   const opencode = sideCellOf({ model: 197.4, mode: 121.3 });
   assert.equal(opencode([]).off, true, 'the send button off the buttons\' line before any step');
   const steps = F.lower(opencode);
   assert.deepEqual(steps, ['readings', 'menu']);
   assert.deepEqual(opencode(steps).lines, [['model'], ['slash', 'ring', 'info', 'focus', 'sound']]);
   assert.equal(opencode(steps).modeCut, 0, 'Ask before edits whole');
-  /* A Claude Code page at the same width, its name 109.7px: Manual (72.2px) takes the same two steps and three lines,
-     the buttons after the name and the rest over it, as the panel's footer does with its Manual; Auto (57.7px) only the
-     ring's, two lines, the mode cut to its first letter, by no more than it shows, as the panel's footer in Auto. */
+  /* A Claude Code page at the same width, with a 109.7px name. Manual (72.2px) takes the same two steps and three
+     lines, some buttons after the name and the rest over it, as the panel's footer does in Manual. Auto (57.7px) takes
+     only the ring's step and two lines; the mode is cut to its first letter, losing no more than it still shows, as in
+     the panel's footer in Auto. */
   const manual = sideCellOf({ model: 109.7, mode: 72.2 });
   assert.deepEqual(F.lower(manual), ['readings', 'menu']);
   assert.deepEqual(manual(['readings', 'menu']).lines, [['model', 'slash', 'ring', 'info'], ['focus', 'sound']]);
@@ -219,9 +221,9 @@ test('262 pixels wide an OpenCode page in Ask before edits takes the ring and th
   assert.deepEqual(F.lower(auto), ['readings']);
   const a = auto(['readings']);
   assert.deepEqual(a.lines, [['model', 'ring']]);
-  assert.ok(a.modeCut > 0 && a.modeCut <= a.modeShown && a.modeShown === 14, `Auto cut by no more than it shows (${a.modeCut} of ${a.modeCut + a.modeShown})`);
+  assert.ok(a.modeCut > 0 && a.modeCut <= a.modeShown && a.modeShown === 14, `Auto loses no more than it still shows (${a.modeCut} of ${a.modeCut + a.modeShown})`);
   /* The same OpenCode name with a mode as short as Auto: the ring has no room after the name and goes up over it,
-     the mode then cut by no more than it shows, as the panel lays out its own footer with so long a name. */
+     and the mode then loses no more than it still shows, as the panel lays out its own footer with so long a name. */
   const shortMode = sideCellOf({ model: 197.4, mode: 57.7 });
   assert.deepEqual(F.lower(shortMode), ['readings']);
   assert.deepEqual(shortMode(['readings']).lines, [['model'], ['ring']]);

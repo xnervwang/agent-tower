@@ -10,11 +10,11 @@
  * box a line says "Auto mode is now the default · Runs what it judges lower-risk, blocks the rest, rarely asks", with
  * Learn more and a close button. Learn more puts the longer description and a Permission modes link in its place and
  * becomes Show less. The mode pill under the box opens the Mode menu, each mode with its line and auto mode checked,
- * the focus left on the pill; Esc there closes it, picking nothing, and gives the keys back to the message box. The
+ * the focus left on the pill; Esc closes it without picking a mode and gives the keys back to the message box. The
  * close button takes the line away, and the extension keeps it closed for the pages opened later.
  *
- * A closed line stays closed on this computer (lib/claude-mode-line-closed.js), so the pages' storage of it and the
- * extension's file are put back as the step found them, for the steps after it that look at the line.
+ * A closed line stays closed on this computer (lib/claude-mode-line-closed.js), so this step puts the pages' storage of
+ * it and the extension's file back as it found them, for the later steps that look at the line.
  */
 const C = require('./t2-cards');
 const LC = require('./claude-mode-line-closed');
@@ -82,7 +82,8 @@ async function run(t) {
     await C.tap(f, '.cl-mode-line .cl-mode-line-close');
     const closed = await until(async () => { const m = await f.evaluate(readMode); return !m.line ? m : null; }, 5000, 200);
     check(!!closed && closed.mode === 'auto', 'the close button takes the line away, the conversation still in auto mode', closed || await f.evaluate(readMode));
-    /* Closing the default's line closes the other one too, kept in the extension's file once the page has told it. */
+    /* Closing the line about the default closes the other kind of line too; the extension keeps both closed in its file
+       once the page has told it. */
     const kept = await until(async () => { const k = await LC.closedKinds(call); return k.includes('fromDefault') && k.includes('on') ? k : null; }, 5000, 200);
     check(!!kept, 'the extension keeps the default\'s line and the other one closed for the pages opened later', kept || await LC.closedKinds(call));
   } finally {

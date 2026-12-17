@@ -61,7 +61,7 @@ test('the words give way after the room over them, in columns as wide as the pag
   assert.deepEqual(declsOf('#welcome .welcome-words.has-recent > p'), { display: 'none' });
   /* The wordmark's row takes the room of the panel's wordmark and the 14px under it; the list is 10px under that. */
   assert.deepEqual(declsOf('#welcome .welcome-words > .wordmark'), { 'margin-bottom': 'calc(min(var(--vscode-chat-font-size, 13px) * 1.6, 11vw) + 14px - var(--wordmark))' });
-  assert.deepEqual(declsOf('#welcome:has(> #learn:not([hidden])) .welcome-words > .wordmark'), { 'margin-bottom': '20px' }, 'over Learn Claude Code the 20px the panel keeps over its checklist');
+  assert.deepEqual(declsOf('#welcome:has(> #learn:not([hidden])) .welcome-words > .wordmark'), { 'margin-bottom': '20px' }, '20px over Learn Claude Code, as the panel leaves over its checklist');
   assert.deepEqual(declsOf('#welcome .welcome-words > #recent'), { 'margin-top': '10px' });
   assert.equal(declsOf('#welcome .wordmark')['--wordmark'], '24px');
   /* At the chat's 13px: 20.8px and 14px for the wordmark, 10px, the three rows' 109.6px and the 1px end, as the panel's. */

@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A command whose request the user answered with Deny ends with a result that says so (`outcome` 'declined',
- * src/engines/codex/conversation.js respondPermission and emit), for the page to mark the call Declined as the Claude
- * Code panel marks a call it denied; a command that ends declined with no answer of the user's (automatic review's),
- * or one the user allowed, says nothing of it. Codex's notifications are given to the conversation one by one.
+ * A command whose request the user answered with Deny ends with a result marked declined (`outcome` 'declined',
+ * src/engines/codex/conversation.js respondPermission and emit), so that the page marks the call Declined, as the
+ * Claude Code panel marks a call it denied. A command declined without an answer from the user (by automatic review),
+ * or one the user allowed, has no such mark. The test gives Codex's notifications to the conversation one at a time.
  */
 const path = require('path');
 
@@ -34,11 +34,11 @@ module.exports = async ({ eq, root }) => {
   };
   try {
     const denied = await run('c-deny', 'deny', 'declined');
-    eq([!!denied, denied && denied.outcome, denied && denied.isError], [true, 'declined', true], 'a command the user denied ends with a result that says it was declined');
+    eq([!!denied, denied && denied.outcome, denied && denied.isError], [true, 'declined', true], 'a command the user denied ends with a result marked declined');
     const choice = await run('c-decline', 'decline', 'declined');
-    eq(choice && choice.outcome, 'declined', 'and so does one denied through Codex\'s own Deny choice');
+    eq(choice && choice.outcome, 'declined', 'and so does one denied with Codex\'s own Deny option');
     const auto = await run('c-auto', null, 'declined');
-    eq([!!auto, auto && auto.outcome], [true, undefined], 'one that ended declined with no answer of the user\'s says nothing of it');
+    eq([!!auto, auto && auto.outcome], [true, undefined], 'one declined without an answer from the user has no such mark');
     const allowed = await run('c-allow', 'allowOnce', 'completed');
     eq([!!allowed, allowed && allowed.outcome], [true, undefined], 'nor does one the user allowed');
   } finally {
