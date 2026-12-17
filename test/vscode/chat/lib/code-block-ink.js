@@ -49,7 +49,8 @@ function readInk() {
 /* The parts of a page the Claude Code panel's new look gives shapes of their own: the copy button of the reply's first
    code block (the panel's icon of two squares, or a codicon), your last one-line message's box (its padding, height,
    line and fill, beside the fill the panel's rule gives it as the page resolves it), and the row under the message
-   box (the room between its lines, its break before the buttons' line and the tops of its lines). */
+   box (the room between its lines, its break before the buttons' line and the tops of its lines, with the height a box
+   4px high is laid out at in this page). */
 function readShapes() {
   const btn = document.querySelector('#log .msg.reply .code > .copy');
   const svg = btn && btn.querySelector('svg.copy-squares');
@@ -63,6 +64,16 @@ function readShapes() {
   const tc = getComputedStyle(tools), bc = getComputedStyle(tools, '::before');
   const tb = tools.getBoundingClientRect();
   const tops = [...tools.children].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height > 0).map((e) => Math.round(e.getBoundingClientRect().top - tb.top));
+  /* A zoomed-out window lays boxes out on a grid of its screen pixels, where a 4px box is 3.98px high at level -2: the
+     height a box of 4px gets here, out of sight, is what the break is compared with. */
+  const four = (() => {
+    const d = document.createElement('div');
+    d.style.cssText = 'position: absolute; visibility: hidden; left: 0; top: 0; width: 1px; height: 4px;';
+    document.body.append(d);
+    const h = parseFloat(getComputedStyle(d).height);
+    d.remove();
+    return h;
+  })();
   return {
     copy: btn ? { squares: !!svg, codicon: !!btn.querySelector('.codicon'), check: !!btn.querySelector('.codicon-check'), w: sb ? Math.round(sb.width) : 0, h: sb ? Math.round(sb.height) : 0,
       stroke: svg ? svg.getAttribute('stroke-width') : '', caps: svg ? `${svg.getAttribute('stroke-linecap')} ${svg.getAttribute('stroke-linejoin')}` : '',
@@ -86,7 +97,7 @@ function readShapes() {
       })(),
       want: probe('color-mix(in srgb, var(--own) 18%, color-mix(in srgb, oklab(from var(--vscode-foreground) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 10%, var(--page-bg)))'),
       was: probe('color-mix(in srgb, var(--own) 18%, var(--vscode-input-background, var(--page-bg)))') } : null,
-    tools: { width: Math.round(tb.width), rowGap: tc.rowGap, pad: [parseFloat(tc.paddingTop), parseFloat(tc.paddingBottom)], brk: bc.content !== 'none' ? bc.height : '', pull: bc.marginBottom,
+    tools: { width: Math.round(tb.width), rowGap: tc.rowGap, pad: [parseFloat(tc.paddingTop), parseFloat(tc.paddingBottom)], brk: bc.content !== 'none' ? bc.height : '', four, pull: bc.marginBottom,
       lines: [...new Set(tops)].sort((a, b) => a - b), h: Math.round(tb.height * 2) / 2 },
     theme: document.body.dataset.vscodeThemeId || '',
   };
@@ -129,7 +140,8 @@ async function checkShapes(t, f, who, pics) {
   const narrow = await until(async () => { const y = await f.evaluate(readShapes); return y.tools.width <= 262 && y.tools.lines.length >= 2 ? y : null; }, 8000, 200);
   await sleep(300);
   const n = narrow ? await f.evaluate(readShapes) : await f.evaluate(readShapes);
-  check(n.tools.width <= 262 && n.tools.rowGap === '0px' && n.tools.brk === '4px' && n.tools.pull === '0px' && footerLines(n.tools),
+  /* The break is as high as a 4px box in this page, give or take a 64th of a screen pixel. */
+  check(n.tools.width <= 262 && n.tools.rowGap === '0px' && Math.abs(parseFloat(n.tools.brk) - n.tools.four) <= 0.03 && n.tools.pull === '0px' && footerLines(n.tools),
     `${who}: in a 262px page the row under the message box has no room between its lines and a 4px break before the buttons' line`, n.tools);
   await pics.footer({ features: ['code-block-ink'], part: '#workbench\\.parts\\.editor',
     expect: `The Dark 2026 theme, a ${who} page squeezed to a narrow column: under the message box its buttons on two or three lines, the lowest holding the + button and the mode with the send button at the right; the lines above it touch each other with no gap between them, and a thin gap of a few pixels separates them from the lowest line.` });
