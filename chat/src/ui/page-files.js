@@ -62,6 +62,9 @@ const STYLES = Object.freeze([
   /* A command's output line by line on a Claude Code or OpenCode page, after chat.css, whose rule for the box's text
      wraps every line. */
   ['media', 'claude-out-lines.css'],
+  /* What a failed command printed line by line on a Claude Code or OpenCode page, its errors in claude-error-ink.css's
+     ink, after chat.css, whose rules for the box's text and height it replaces. */
+  ['media', 'claude-failed-out.css'],
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
   ['media', 'claude-ended-fold.css'],
@@ -268,6 +271,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-file-name-link.js'],
   /* A command's output line by line, which chat.js draws its box with. */
   ['media', 'claude-out-lines.js'],
+  /* What a failed command printed, line by line, which chat.js draws its box with. */
+  ['media', 'claude-failed-out.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],
   ['media', 'claude-command-edit.js'],

@@ -1,0 +1,48 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* What a failed command printed on a Claude Code or OpenCode page, line by line as the Claude Code panel's new look
+   draws it (claude-failed-out.js marks the box out-failed and fills it with a block per line). Every line wraps anywhere,
+   the rows after its first set in by --hang, two characters unless the line starts with spaces; the parts that report
+   the failure are in the panel's error ink (--cc-error-text, claude-error-ink.css). The box grows with its lines, as
+   the panel's box of a failed call does, over chat.css's height for a call's box. In a box whose output opens in an
+   editor (out-held) each line is held to rows, the last of them cut short with "…": two, the first line six, the next
+   two and a line with an error four, a line that sets its own --out-rows that many; one row more with out-spare. The
+   exit code, where the row does not say it at its end, is the box's first line in the quiet ink. A Codex page keeps
+   its own box. */
+body:not([data-agent="Codex"]) .tool-out.out-failed pre {
+  max-height: none;
+}
+body:not([data-agent="Codex"]) .tool-out.out-failed .out-fail {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-indent: max(var(--hang, 2ch), 2ch) hanging;
+}
+body:not([data-agent="Codex"]) .tool-out.out-failed .out-exit {
+  display: block;
+  color: var(--cc-quiet);
+}
+body:not([data-agent="Codex"]) .tool-out.out-failed .out-error {
+  color: var(--cc-error-text);
+}
+body:not([data-agent="Codex"]) .tool-out.out-held .out-fail {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: calc(var(--out-rows, 2) + var(--out-spare, 0));
+  line-clamp: calc(var(--out-rows, 2) + var(--out-spare, 0));
+  overflow: hidden;
+}
+body:not([data-agent="Codex"]) .tool-out.out-held .out-fail.out-erring,
+body:not([data-agent="Codex"]) .tool-out.out-held .out-fail.out-near {
+  -webkit-line-clamp: calc(var(--out-rows, 4) + var(--out-spare, 0));
+  line-clamp: calc(var(--out-rows, 4) + var(--out-spare, 0));
+}
+body:not([data-agent="Codex"]) .tool-out.out-held .out-fail.out-first {
+  -webkit-line-clamp: calc(var(--out-rows, 6) + var(--out-spare, 0));
+  line-clamp: calc(var(--out-rows, 6) + var(--out-spare, 0));
+}
+body:not([data-agent="Codex"]) .tool-out.out-held pre.out-spare {
+  --out-spare: 1;
+}
