@@ -250,9 +250,19 @@ async function run(t) {
   const settingsOpen = clicked && await until(async () => { const tabs = await call(SETTINGS_TABS).catch(() => []); return tabs.length > settingsBefore.length ? tabs : null; }, 10000);
   const foldedAfter = await chat.evaluate(() => { const r = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice')); return r ? r.classList.contains('cx-folded') : null; }).catch(() => null);
   check(!!settingsOpen && foldedAfter === foldedBefore, 'a click on Hook feedback opens the Codex settings, and the feedback stays as it was', { clicked, settingsOpen, settingsBefore, foldedBefore, foldedAfter });
-  if (settingsOpen) {
-    await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /codexSettings/i.test(x.input.viewType));
+  const closeSettings = () => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /codexSettings/i.test(x.input.viewType));
       if (t.length) await vscode.window.tabGroups.close(t); return t.length;`).catch(() => {});
+  if (settingsOpen) {
+    await closeSettings();
+    /* Opened again from a Settings entry, which names no section, the tab shows General, as each Settings entry of
+       Codex's page goes to its General section: not Hooks, where Hook feedback had it. */
+    await call('return vscode.commands.executeCommand("agentTower.chat.openCodexSettings");').catch(() => {});
+    const again = await t.frameWith(t.page, '.nav-fold', 15000);
+    const head = () => again.evaluate(() => { const h = document.querySelector('#main header.head h1'); const on = document.querySelector('.nav-item[aria-current="page"]');
+      return { title: h ? h.textContent.trim() : '', on: on ? on.getAttribute('aria-label') : '' }; });
+    const opened = again ? await until(async () => { const h = await head(); return h.title ? h : null; }, 10000) || await head() : null;
+    check(!!opened && opened.title === 'General' && opened.on === 'General', 'Codex Settings opened again with no section asked for shows General, not Hooks where Hook feedback had it', opened);
+    await closeSettings();
   }
   await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.toString() === arg);
     if (t) await vscode.window.tabGroups.close(t); return true;`, uri).catch(() => {});
