@@ -157,8 +157,12 @@ const fork = require('./fork');
 const trust = require('./trust');
 const { createExtras } = require('./extras');
 const replyFigures = require('./reply-figures');
+const earlierLists = require('./earlier-lists');
 
 const LIST_MAX = 200;
+/* How many times in one run the import answers null for a state database it cannot read, so that the session list asks
+   again, before it answers without that database's archive and groups. */
+const IMPORT_TRIES = 3;
 /* How old a reading of what the conversations left running may be before a list asks for another (leftOf). */
 const LEFT_ROW_MS = 60000;
 const HOVER_MAX = 6;
@@ -952,6 +956,8 @@ function createEngine(ctx = {}) {
   };
   /* A transcript a list leaves out because it cannot be read; the rest are listed as before. */
   const skipped = (file, why) => log(`${file} is left out of the conversation list: ${why}`);
+  /* How many imports answered null for a state database they could not read (importSessions). */
+  let importFails = 0;
 
   const summary = (t) => {
     const key = `${t.size}:${t.mtimeMs}`;
@@ -1066,7 +1072,7 @@ function createEngine(ctx = {}) {
     reportsPending: true,
     /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host,
        and asks it to delete a temporary conversation (temporary.js). */
-    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', 'accountChanged', 'refreshUsage', ...extras.callNames],
+    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', 'accountChanged', 'refreshUsage', 'importSessions', ...extras.callNames],
     /* The plugins a channel's program has, and the dialog kinds the pages draw (extras.js). */
     ...extras.engineCalls,
     /* A window's Python environments for its folders, [{ folder, sysPrefix }] (python-env.js). */
@@ -1086,6 +1092,25 @@ function createEngine(ctx = {}) {
       try { settings = (typeof ctx.claudeSettings === 'function' && ctx.claudeSettings()) || {}; } catch (_) { settings = {}; }
       const notices = typeof settings.detachedEndNotices === 'boolean' ? { detachedEndNotices: settings.detachedEndNotices } : {};
       try { return [...own, ...require('../../../chat/src/claude-workplan/status').lines(homes().map((h) => h.dir), notices)]; } catch (e) { return [...own, `Claude Code work plan plugin: not read here: ${String((e && e.message) || e).split('\n')[0]}`]; }
+    },
+    /* The session list's one-time import of a project (docs/protocol.md importSessions): Claude Code's archive and
+       groups, and the pins and title colours of Claude Code Plus's list (earlier-lists.js), for the conversations whose
+       transcripts are in the project folders of `folders` and of the folders below them, in each channel's Claude Code
+       folder; for every conversation without folders. null while it cannot all be read: past earlier-lists.js's wait,
+       or for a state database that does not answer, the first IMPORT_TRIES times. */
+    importSessions: async (opts = {}) => {
+      const folders = Array.isArray(opts && opts.folders) ? [...new Set(opts.folders.filter((f) => typeof f === 'string' && f))] : [];
+      let ids = null;
+      if (folders.length) {
+        ids = new Set();
+        for (const h of homes()) for (const f of folders) for (const t of sessions.transcriptsIn(sessions.folderProjects(f, { env: h.env }).map((p) => p.dir), { skipped })) ids.add(t.id);
+      }
+      const got = await earlierLists.read({ storageDir: ctx.storageDir, folders, ids });
+      if (!got) { log(`import: not read within ${earlierLists.WAIT_MS} ms`); return null; }
+      if (got.unreadable.length && ++importFails <= IMPORT_TRIES) { log(`import: could not read ${got.unreadable.join(', ')}`); return null; }
+      const l = got.lists;
+      log(`import: ${l.archived.length} archived, ${l.groups.length} group(s), ${l.pinned.length} pinned, ${Object.keys(l.colors).length} title colour(s)`);
+      return l;
     },
     loginArgs: ['auth', 'login'],
     program,
