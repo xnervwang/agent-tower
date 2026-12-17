@@ -33,7 +33,7 @@
 }
 
 /* The prompt cache's clock, with its words on hover: while the cache is warm in the buttons' colour with the minutes
-   left after it, once it has gone cold alone in the error colour. Sized as the Claude Code panel's new look sizes its
+   left after it, once it has gone cold alone, in the error colour on a Codex page and the quiet ink on another. Sized as the Claude Code panel's new look sizes its
    clock: the icon alone in a box 20px wide, so that in a narrow message box it has room after the context ring; with
    the minutes as wide as they need, 2px before the icon and 4px after them. */
 .cl-cache {
@@ -56,6 +56,11 @@
    error colour, as the panel's clock does then. */
 body:not([data-agent="Codex"]) .cl-cache.cold.compacted {
   color: inherit;
+}
+/* Gone cold for being idle, the clock on a Claude Code or OpenCode page is in the quiet ink, a grey line drawing, as the
+   panel's new look draws its cold clock in its footer, not in the error colour. */
+body:not([data-agent="Codex"]) .cl-cache.cold:not(.compacted) {
+  color: var(--at-ink-quiet, var(--vscode-descriptionForeground));
 }
 body:not([data-agent="Codex"]) .cl-cache > .codicon-watch {
   width: 20px;
