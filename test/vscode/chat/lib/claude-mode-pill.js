@@ -16,7 +16,7 @@
  *                 mode: 5 + 16 + 4 + the width of "Auto" + 6
  *   Bypass        the words and the icon in the panel's error label (the error text a quarter of the way to the text
  *                 colour, in a dark theme at a lightness of .85 and a chroma of at most .11) turned from orange to red
- *                 as the box's mode colour is; the icon a drawn shield struck through, not the warning codicon; the
+ *                 as the box's mode colour is; the icon the panel's shield struck through, not the warning codicon; the
  *                 send button with nothing to send the mode's colour at 16% with its arrow 70% of the way from the
  *                 raised surface to it (in a high contrast theme no fill, its edge dashed and its arrow in the disabled
  *                 ink 60% of the way over the raised surface), and with words to send filled in
@@ -124,7 +124,7 @@ async function run(t) {
       const b = await read((r) => r.mode === 'bypassPermissions' && r.send.empty && !!r.icon && r.icon.mode === 'bypassPermissions');
       check(!!b && same(b.wordsColor, b.want.label) && same(b.color, b.want.label),
         `${name}: in Bypass permissions the mode's words and icon are in the panel's error label turned to red`, b && { words: b.wordsColor, pick: b.color, want: b.want.label });
-      check(!!b && b.icon.tag === 'svg' && !b.icon.codicon && b.icon.paths === 3, `${name}: Bypass permissions' icon is a drawn shield struck through, not the warning codicon`, b && b.icon);
+      check(!!b && b.icon.tag === 'svg' && !b.icon.codicon && b.icon.paths === 1, `${name}: Bypass permissions' icon is the panel's shield struck through, not the warning codicon`, b && b.icon);
       const emptyOk = !!b && b.send.opacity === '1' && (name === 'hc'
         ? b.send.edge === 'dashed' && same(b.send.color, b.want.hcArrow) && b.send.bg[3] === 0
         : same(b.send.color, b.want.arrow) && same(b.send.bg, b.want.tint));

@@ -122,13 +122,14 @@ test('while permissions are bypassed the send and stop buttons are filled in the
   }
 });
 
-test('Bypass permissions has its own drawn icon, a shield struck through, in place of the warning sign', () => {
+test("Bypass permissions has the panel's struck-through shield in place of the warning sign, its source named", () => {
   assert.match(chatJs, /bypassPermissions: 'shield-off', 'build:bypass': 'shield-off',/);
   assert.doesNotMatch(chatJs, /bypassPermissions: 'warning'/);
-  const m = /\n {4}'shield-off': \[((?:'[^']+'(?:, )?)+)\],\n/.exec(chatJs);
+  const m = /\n {4}'shield-off': \['([^']+)'\],\n/.exec(chatJs);
   assert.ok(m, 'no drawn shield');
-  assert.equal(m[1].split("', '").length, 3, 'the shield in two parts and the stroke across it');
-  assert.match(m[1], /'M2\.5 2\.5l11 11'/, 'the stroke from corner to corner');
+  assert.equal(m[1], 'M5.9 3.05c.75-.25 1.45-.6 2.1-1.05 1.4 1 3 1.5 5 1.6v4.1c0 .9-.18 1.72-.52 2.47M10.95 12.2C10.13 12.95 9.13 13.56 8 14c-3-1.1-5-3.3-5-6.3V4.3M2.25 2.25l11.5 11.5', "the panel's ShieldSlash path as it is");
+  const notices = fs.readFileSync(path.join(ROOT, '..', 'ThirdPartyNotices.txt'), 'utf8');
+  assert.match(notices, /Claude Code shield icon\n\nThe struck-through shield that chat\/media\/chat\.js draws for Bypass permissions/);
 });
 
 test("the model button's effort is 4px after the name, the space its words start with left out of the drawing", () => {

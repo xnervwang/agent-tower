@@ -12770,8 +12770,8 @@
       'M10.3 7.6V5.4a.8.8 0 0 1 1.6 0v4.2c0 2.6-1.6 4.4-4 4.4-1.5 0-2.6-.7-3.4-2L2.7 9.4a.8.8 0 0 1 1.3-.9l1.5 1.7'],
     auto: ['M8 1.9a6.1 6.1 0 1 1 0 12.2A6.1 6.1 0 0 1 8 1.9z', 'M5.7 11 8 5l2.3 6', 'M6.5 9.1h3'],
     plan: ['M4 2.2h8a.8.8 0 0 1 .8.8v10a.8.8 0 0 1-.8.8H4a.8.8 0 0 1-.8-.8V3a.8.8 0 0 1 .8-.8z', 'M5.6 2.2v11.6', 'M7.6 5.6h3.2', 'M7.6 8h3.2', 'M7.6 10.4h2'],
-    /* Bypass permissions: a shield struck through, its outline broken where the stroke crosses it. */
-    'shield-off': ['M5.7 2.9 8 1.9c1.45.95 3.05 1.5 4.8 1.6v3.95c0 .85-.16 1.65-.5 2.4', 'M11.15 12.15c-.85.8-1.9 1.45-3.15 1.95-3-1.15-4.8-3.4-4.8-6.35V4.4', 'M2.5 2.5l11 11'],
+    /* Bypass permissions: the Claude Code panel's ShieldSlash, a shield struck through (ThirdPartyNotices.txt). */
+    'shield-off': ['M5.9 3.05c.75-.25 1.45-.6 2.1-1.05 1.4 1 3 1.5 5 1.6v4.1c0 .9-.18 1.72-.52 2.47M10.95 12.2C10.13 12.95 9.13 13.56 8 14c-3-1.1-5-3.3-5-6.3V4.3M2.25 2.25l11.5 11.5'],
   });
   function modeIcon(value) {
     const name = MODE_ICONS[value] || 'robot';
