@@ -5054,6 +5054,14 @@ async function main() {
        not drawn where a long folder runs up to them, the pointer there finding the folder's words, in a dark, a light
        and a high contrast theme, on the stand-in claude program (lib/claude-open-diff-wide.js). */
     if (!real && step('claude-open-diff-wide')) await require('./lib/claude-open-diff-wide').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Grep's and a Glob's count that opens the whole result, a NotebookEdit's link to its notebook and a background
+       command's Show output, on the stand-in claude program (lib/claude-call-entries.js). */
+    if (!real && step('claude-call-entries')) await require('./lib/claude-call-entries').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A long shell command of one line folded to four rows of its box with Show more and Open in editor under it, the
+       command that ran and the same one declined, in a dark, a light and a high contrast theme; Show more and Show less,
+       Open in editor opening the command alone; and a subagent's report formatted under Show as written in its details,
+       on the stand-in claude program (lib/claude-command-fold.js). */
+    if (!real && step('claude-command-fold')) await require('./lib/claude-command-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A click on a call row's head where the row's state is the button that folds it (Declined, Failed, a count, a
        write's lines, Command while a command waits): only the button opens and shuts the row, a click on the head's
        name, folder or empty room does nothing and the pointer there is the page's own, on a Claude Code page in a dark

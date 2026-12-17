@@ -1,0 +1,49 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A subagent's report in its details on a Claude Code or OpenCode page (claude-report-view.js), as the Claude Code
+   panel's new look sets it: 12px under what is over it (the details' 8px gap and 4px more), as wide as the details, in
+   the reading ink at a line height of 1.5; as written it keeps its spaces and line breaks and breaks a long word, and
+   formatted its blocks are laid out as a reply's. A Codex page keeps its report in chat.css's box. */
+body:not([data-agent="Codex"]) .map-report {
+  align-self: stretch;
+  margin-top: 4px;
+  color: var(--cc-ink-read, inherit);
+  line-height: 1.5;
+}
+body:not([data-agent="Codex"]) .map-report-body.as-written {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+body:not([data-agent="Codex"]) .map-report-body.md {
+  white-space: normal;
+}
+/* The button over it, Show as written or Show formatted: in a dialog's quiet ink, the chat's text at .85 of its size,
+   at least 24px high and 2px in from its words, underlined in 75% of their ink (the whole of it in a high contrast
+   theme), its words in the strong ink under the pointer, its focus ring 2px inside its edge; its words are not
+   selected with the report's. */
+body:not([data-agent="Codex"]) .map-report-view {
+  color: var(--cc-dialog-quiet, var(--vscode-descriptionForeground));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+  user-select: none;
+}
+body:not([data-agent="Codex"]) .map-report-view > button {
+  min-height: 24px;
+  margin: 0;
+  padding: 0 2px;
+  border: none;
+  border-radius: 4px;
+  outline-offset: -2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline color-mix(in srgb, currentColor 75%, transparent);
+  cursor: pointer;
+}
+body:not([data-agent="Codex"]).vscode-high-contrast .map-report-view > button {
+  text-decoration-color: currentColor;
+}
+body:not([data-agent="Codex"]) .map-report-view > button:hover {
+  color: var(--cc-ink-strong, var(--vscode-foreground));
+}

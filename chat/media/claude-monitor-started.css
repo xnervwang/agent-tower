@@ -69,3 +69,13 @@ body[data-agent="Claude Code"] .tool .tool-out.started-line pre .notice-id {
   font-family: var(--vscode-editor-font-family, monospace);
   overflow-wrap: anywhere;
 }
+/* A background command's line (claude-bg-started.js) keeps what the program said after its words, out of sight but read
+   out by a screen reader, as the panel keeps it past the box's right edge. */
+body[data-agent="Claude Code"] .tool .tool-out.started-line pre .notice-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}

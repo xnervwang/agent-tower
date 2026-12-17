@@ -1740,9 +1740,9 @@ function todoSummary(todos) {
    that a row still finds its file at their start, however deep the folder the file is in. */
 const FILE_PATH_MAX = 1024;
 
-/* The file a call reads or writes: { path, line? }. */
+/* The file a call reads or writes: { path, line? }; a notebook a Claude Code NotebookEdit edits is its file too. */
 function fileOf(input, change) {
-  const where = input && typeof input === 'object' ? pick(input, PATH_KEYS) : undefined;
+  const where = input && typeof input === 'object' ? pick(input, [...PATH_KEYS, 'notebook_path']) : undefined;
   const p = where || (change && change.path) || '';
   if (!p || p.length > FILE_PATH_MAX || /[\n\0]/.test(p)) return null;
   const from = input && Number(input.offset);
