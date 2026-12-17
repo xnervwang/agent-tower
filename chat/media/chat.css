@@ -4304,9 +4304,6 @@ body:not([data-agent="Codex"]) #dropCover span {
   animation: none;
   color: var(--vscode-charts-red, var(--vscode-errorForeground));
 }
-#status.retry {
-  color: var(--vscode-editorWarning-foreground);
-}
 @keyframes spin {
   to { transform: rotate(360deg); }
 }

@@ -1,0 +1,38 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The working line of a turn whose model call is retried, on a Claude Code or OpenCode page, as the Claude Code
+   panel's new look draws its spinner row and the note under it (media/retry-note.js paint), after chat.css, whose rules
+   for the line it adds to: the line wraps so that the note takes a line of its own under the row; the note is in the
+   quiet ink at 12/13 of the chat's size in figures of one width, starting where the row's words start (its dots 13px
+   and 7px after them); a row that names a reason has its dots in the quiet ink, or in the warning colour with its
+   words in the strong ink for no answer from the server, and its dots stand still, as with reduced motion, until the
+   retry is under way. */
+body:not([data-agent="Codex"]) #status[data-retry-note] {
+  flex-wrap: wrap;
+}
+body:not([data-agent="Codex"]) #status > .st-note {
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  padding-left: 20px;
+  color: var(--cc-quiet);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-variant-numeric: tabular-nums;
+}
+body:not([data-agent="Codex"]) #status.working[data-retry] {
+  --st-dots: var(--cc-quiet);
+}
+body:not([data-agent="Codex"]) #status.working[data-retry="warns"] {
+  --st-dots: var(--cc-warning-mark);
+}
+body:not([data-agent="Codex"]) #status.working[data-retry="warns"] > .st-word {
+  color: var(--cc-ink-strong);
+}
+body:not([data-agent="Codex"]) #status[data-retry-still] .st-dots i {
+  animation: none;
+  transform: scale(0.65);
+}
+body:not([data-agent="Codex"]) #status[data-retry-still] .st-dots i:nth-child(2) {
+  transform: scale(1.3);
+}

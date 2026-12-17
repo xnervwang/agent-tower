@@ -892,6 +892,10 @@
  *                    says which reconnect of how many as its page reads them from the message (`attempt`,
  *                    `maxAttempts`, null when the message says none), `serverBusy` when the server is overloaded or out
  *                    of capacity, Codex's own `message` and `details`, and `errorInfo`, its error kind as given.
+ *                    Claude Code's carries `maxAttempts`, the attempts the program allows, when it says them;
+ *                    `reason`, why it retries when the program's words name it ('noAnswer' for no answer from the
+ *                    server, 'overloaded', 'serverError' for a status of 500 or above); and `hears` once the program
+ *                    has said it sends a model request, so that it will also say when the retried one goes out.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
  *   compaction       the agent compacting the conversation: 'running', then 'completed' with the summary it wrote,
@@ -1042,7 +1046,7 @@
  *     autoReviewStats?: object, memoryCitations?: object[], skills?: Array<{ name: string, path: string }>, kept?: true, unsure?: true } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number, maxAttempts?: number | null, serverBusy?: boolean, message?: string,
- *     details?: string, errorInfo?: any } |
+ *     details?: string, errorInfo?: any, reason?: 'noAnswer' | 'overloaded' | 'serverError', hears?: true } |
  *   { type: 'options', options: ConfigOption[] } |
  *   { type: 'commands', commands: Array<{ name: string, description: string, aliases?: string[] }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string,

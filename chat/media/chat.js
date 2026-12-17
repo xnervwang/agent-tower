@@ -2823,6 +2823,9 @@
   /* A failed edit's or write's row on a Claude Code or OpenCode page, as the Claude Code panel's new look draws it: Failed
      at its right, its result's words above its change (claude-edit-failure.js). */
   const EF = AGENT !== 'Codex' && window.ClaudeEditFailure ? window.ClaudeEditFailure : null;
+  /* The working line's words and the note under it while the agent retries a model call, on a Claude Code or OpenCode
+     page, as the Claude Code panel's new look writes them (retry-note.js). */
+  const RN = AGENT !== 'Codex' && window.ChatRetryNote ? window.ChatRetryNote : null;
   /* Where an MCP tool's question and what the second answer allows may wrap, as the panel's new look breaks a name
      (claude-name-breaks.js). */
   const NB = AGENT === 'Claude Code' && window.ClaudeNameBreaks ? window.ClaudeNameBreaks : null;
@@ -11659,6 +11662,7 @@
          nothing of them under the conversation. */
       const asked = !!head && head.asking > 0 && AGENT !== 'Codex';
       statusEl.hidden = !asked;
+      if (RN) { RN.speech(retrySaid, null); RN.paint(statusEl, null, 0); }
       if (asked) {
         statusEl.className = 'waiting';
         statusEl.textContent = 'Waiting for your answer';
@@ -11666,20 +11670,23 @@
       return;
     }
     worked = P.turnWorked(worked.kept, head.turnStartedAt, head.status === 'waiting', hostNow());
-    /* Codex's panel says nothing of a retry under the conversation, so a Codex page's line says what the turn does. */
-    const r = AGENT === 'Codex' ? null : head.retry;
+    /* Codex's panel says nothing of a retry under the conversation, so a Codex page's line says what the turn does. On
+       another page a retry is the turn's working line with a note under it, naming why when the program says, as the
+       Claude Code panel's new look writes its spinner row (media/retry-note.js); it is over 2 seconds after it was due
+       from a program that does not say when it sends. */
+    const now = hostNow();
+    const r = AGENT === 'Codex' || !RN || !head.retry || RN.lapsed(head.retry, now) ? null : head.retry;
+    const said = RN && RN.speech(retrySaid, r);
+    if (said) sayToReader(said);
     statusEl.hidden = head.status === 'waiting' && !r;
-    if (r) {
-      const left = Math.ceil((r.at + r.waitMs - hostNow()) / 1000);
-      statusEl.className = 'retry';
-      statusEl.textContent = `Retrying, attempt ${r.attempt}${left > 0 ? ` in ${left}s` : ''} · ${r.error}`;
-    } else if (head.status === 'waiting') {
+    if (!r && head.status === 'waiting') {
+      if (RN) RN.paint(statusEl, null, now);
       statusEl.className = 'waiting';
       statusEl.textContent = head.waitingFor === 'question' ? 'Waiting for your answer' : 'Waiting for you to allow or deny a request';
     } else {
       statusEl.className = 'working';
-      const asleep = CC ? CC.status() : '';
-      if (asleep) { statusEl.textContent = asleep; return; }
+      const asleep = !r && CC ? CC.status() : '';
+      if (asleep) { RN && RN.paint(statusEl, null, now); statusEl.textContent = asleep; return; }
       /* The calls still running whose rows are not in view, by name and since when. In Focus view, which hides them
          all, the line's right end says instead which call runs and since when, or when the last one ended, as Claude
          Code Plus writes it beside the panel's spinner (media/focus-view.js clockWords). */
@@ -11708,13 +11715,18 @@
       };
       /* While the conversation is compacted, the Claude Code panel's new look says so. */
       const compacting = lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running');
-      const lead = compacting ? 'Compacting…' : AGENT === 'Claude Code' ? ccLead() : `${word}…`;
+      /* A retry whose reason the program names says it instead of the word and the time. */
+      const why = r ? RN.reasonOf(r, now) : null;
+      const lead = why ? why.words : compacting ? 'Compacting…' : AGENT === 'Claude Code' ? ccLead() : `${word}…`;
       /* While Claude Code thinks without showing it, the panel adds "thinking · N tokens" after the time. */
       const thinking = AGENT === 'Claude Code' && Number.isInteger(head.thinkingTokens) ? P.thinkingWords(head.thinkingTokens) : '';
-      paintWorking(lead, [P.workedWords(worked.ms), thinking].filter(Boolean).join(' · '), tail);
+      paintWorking(lead, why ? '' : [P.workedWords(worked.ms), thinking].filter(Boolean).join(' · '), tail);
       paintFocusClock(right);
+      if (RN) RN.paint(statusEl, r, now);
     }
   }
+  /* What the working line last told a screen reader of a retry (media/retry-note.js speech). */
+  const retrySaid = { attempt: Infinity, reason: '' };
   /* The calls of the turn that runs, in order, a subagent's left out. */
   function turnCalls() {
     const from = head && head.turnStartedAt;

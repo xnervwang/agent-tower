@@ -1301,4 +1301,7 @@
 ,{ "id": "claude-worktree-follow", "what": "The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, as the Claude Code panel follows it: once the turn that entered it ends, the bar at the top reads In worktree and its name, with Open (Open worktree for a screen reader, its tip Open <name> in a new window), for a worktree Claude Code made inside the folder too; a turn that left it takes the bar away",
   "steps": ["claude-worktree-follow"], "looks": ["claude-worktree-follow-01-entered"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-retry-note", "what": "The working line of a Claude Code turn whose model call is retried, as the Claude Code panel's new look writes its spinner row: the reason when the program names one (No answer from the server in the strong ink with its dots in the warning colour and standing still, Server overloaded, Server error) instead of the word and the time, and under it in small quiet figures Retrying in 15s · attempt 7 of 15, lined up with the row's words; without a reason the turn's word stays, the note under it",
+  "steps": ["claude-retry-note"], "looks": ["claude-retry-note-01-dark", "claude-retry-note-02-light"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]

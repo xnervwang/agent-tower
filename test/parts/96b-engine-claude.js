@@ -565,7 +565,8 @@ async function mapperPart({ eq, ok, bad, tmp, wait, root }) {
       { type: 'system', subtype: 'hook_started', hook_name: 'SessionStart:startup' },
     ]);
     eq(evs, [{ type: 'commands', commands: [{ name: 'review', description: 'Review' }] }, { type: 'compaction', status: 'running', at: AT },
-      { type: 'compaction', status: 'completed', id: 'cb1', at: AT }, { type: 'retry', attempt: 2, at: AT, waitMs: 4000, error: { kind: 'unavailable', message: 'Claude Code ended the turn with an error.' } },
+      { type: 'compaction', status: 'completed', id: 'cb1', at: AT }, { type: 'retry', attempt: 2, at: AT, waitMs: 4000, error: { kind: 'unavailable', message: 'Claude Code ended the turn with an error.' },
+        reason: 'serverError', hears: true },
       { type: 'notice', level: 'warning', text: 'Model "x" is restricted. Using y instead.', at: AT,
         line: { type: 'other', kind: 'localCommand', title: 'Model "x" is restricted. Using y instead.', text: 'Model "x" is restricted. Using y instead.', status: 'done', at: AT, level: 'warning',
           id: `informational:${T}:${require('crypto').createHash('sha1').update('Model "x" is restricted. Using y instead.').digest('hex').slice(0, 12)}` } }],
