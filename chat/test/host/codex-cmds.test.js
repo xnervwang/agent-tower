@@ -371,6 +371,9 @@ test('with agentTower.chat.reopenDroppedTabs off, the record of the chat tabs st
   assert.equal(cmds.droppedNote(3, ['codex', 'codex', 'codex']), 'Reopened 3 Codex tabs VS Code did not restore', 'all of them Codex\'s, as Codex\'s own words');
   assert.equal(cmds.droppedNote(1, ['codex']), 'Reopened 1 Codex tab VS Code did not restore');
   assert.equal(cmds.droppedNote(2, ['codex', 'claude']), 'Reopened 2 conversation tabs VS Code did not restore', 'with another agent\'s among them');
+  assert.equal(cmds.droppedNote(2, ['claude', 'claude']), 'Reopened 2 Claude Code tabs VS Code did not restore', 'all of them Claude\'s, as Claude Code Plus words it');
+  assert.equal(cmds.droppedNote(1, ['claude']), 'Reopened 1 Claude Code tab VS Code did not restore');
+  assert.equal(cmds.droppedNote(2, ['opencode', 'opencode']), 'Reopened 2 conversation tabs VS Code did not restore', 'an agent with no words of its own');
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(index, /tabRecord\.restore\(\{ reopen: vscode\.workspace\.getConfiguration\(brand\.prefix\)\.get\('reopenDroppedTabs'\) !== false \}\)/);
   assert.match(index, /setStatusBarMessage\(droppedNote\(opened\.length, engines\), 10000\)/);
@@ -517,7 +520,7 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   assert.match(codexSide.when, /agentTower\.chat\.codexFound && config\.agentTower\.chat\.tabBarButton == 'sidebar'/);
   /* With sidebar the Codex button runs a command of its own, named as Claude Code names its title bar buttons: Codex's
      extension always has a button named Open Codex Sidebar on that bar. The Command Palette keeps Open Codex Sidebar. */
-  assert.equal(command('agentTower.chat.tabBarOpenCodexSidebar').title, 'Agent Tower: Open Codex in Side Bar');
+  assert.equal(command('agentTower.chat.tabBarOpenCodexSidebar').title, 'Agent Tower: Open Codex Sidebar');
   assert.equal(palette('agentTower.chat.tabBarOpenCodexSidebar').when, 'false', 'the button\'s command is not in the Command Palette');
   assert.deepEqual(title.map((m) => command(m.command)).filter((x) => x && x.title === 'Open Codex Sidebar'), [],
     'no button on the title bar has the name of the Codex extension\'s own');

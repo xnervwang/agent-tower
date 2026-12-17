@@ -48,11 +48,18 @@ test('a Claude Code page in a tab has the panel\'s header: the title button, the
   const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
   assert.doesNotMatch(header, /codicon/, 'its marks drawn in lines, not the icon font\'s');
   assert.match(head.MARKS.bookmark, /class="mark-line"[^>]*\/><path class="mark-fill"/, 'a bookmark with a filled one for the open panel');
-  for (const engine of ['opencode', 'codex']) {
-    const other = pageOf(engine);
-    assert.match(other, /<header id="pageHead"><h1 class="page-title"><\/h1>/, `${engine} keeps its header`);
-    assert.match(other, /title="Open another conversation of this folder"/, engine);
-  }
+  const codex = pageOf('codex');
+  assert.match(codex, /<header id="pageHead"><h1 class="page-title"><\/h1>/, 'a Codex page keeps its header');
+  assert.match(codex, /title="Open another conversation of this folder"/);
+});
+
+test('an OpenCode page in a tab has the same buttons and marks, its title a heading where the title button\'s words start', () => {
+  const html = pageOf('opencode');
+  assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head"><h1 class="page-title"><\/h1><div class="page-acts">/);
+  const acts = (h) => h.slice(h.indexOf('<div class="page-acts">'), h.indexOf('</header>'));
+  assert.equal(acts(html), acts(pageOf('claude')), 'the buttons, their words and marks as on a Claude Code page');
+  assert.doesNotMatch(acts(html), /codicon|Open another conversation/);
+  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) #pageHead\.cc-head > \.page-title \{\n {2}padding-left: 6px;\n\}/);
 });
 
 test('the header is 35px high with the buttons 3px from its top, 2px apart, as large as the words make them', () => {

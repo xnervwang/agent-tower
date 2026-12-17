@@ -85,5 +85,18 @@ module.exports = async ({ eq, tmp, root }) => {
   const after = list.model();
   eq([after.sections.find((s) => s.key === 'closed').rows.map((r) => r.title).sort(), (after.sections.find((s) => s.key === 'ungrouped').rows.find((r) => r.title === 'Alpha') || {}).stripe],
     [['Alpha', 'Beta', 'Gamma'], 'closed'], 'once its agent no longer runs it, it is in Recently closed with the closed stripe, from when its tab closed');
+  /* Kept by its agent with its tab closed: waiting in it, it is not closed; idle, it is closed from when its tab closed,
+     as the Claude Code panel's conversation is once its process leaves with the tab. */
+  const state = async (o) => {
+    codex.sessions[0] = conv('a', { title: 'Alpha', live: true, lastActiveAt: now0 - 2 * DAY, ...o });
+    await list.refresh({ relist: true });
+    const mm = list.model();
+    const row = (mm.sections.find((s) => s.key === 'ungrouped').rows.find((r) => r.title === 'Alpha') || {});
+    return [mm.sections.find((s) => s.key === 'closed').rows.some((r) => r.title === 'Alpha'), row.stripe];
+  };
+  eq([await state({ activity: 'waiting' }), await state({ activity: 'stopped' })], [[false, 'live'], [true, 'closed']],
+    'one its agent keeps waiting is not in Recently closed; one it keeps idle is, with the closed stripe');
+  eq([R.stripeOf({ title: 'x', live: true, closedAt: 5 }), R.isOpen({ title: 'x', live: true, closedAt: 5 }), R.isOpen({ title: 'x', live: true })], ['closed', false, true],
+    'a row the list counts closed is drawn and ordered as closed though its agent keeps it');
   list.dispose();
 };

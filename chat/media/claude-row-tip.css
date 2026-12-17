@@ -1,0 +1,54 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The tip of Open diff on a call's row of a Claude Code or OpenCode page (claude-row-tip.js), drawn as the Claude Code
+   panel's new look draws a tip, the same as the tip of a place (claude-place-tip.css): on the raised surface inside the
+   control's edge, corners of 8px and a menu's shadow, in the read ink at 12/13 of the chat's text, lines 1.4 high, 5px
+   over and under its words and 10px at their sides; as wide as its words, up to 26em and 16px less than the page;
+   taking no pointer; faded in over 0.12s unless motion is reduced. A Codex page keeps the browser's tooltip. */
+
+body:not([data-agent="Codex"]) .cc-row-tip {
+  position: fixed;
+  z-index: 1000;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(26em, 100vw - 16px);
+  max-height: calc(100vh - 16px);
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--cc-control-border);
+  border-radius: 8px;
+  background: var(--at-raised);
+  box-shadow: var(--cc-menu-shadow);
+  color: var(--cc-ink-read);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-weight: 400;
+  line-height: 1.4;
+  direction: ltr;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-wrap-style: pretty;
+  unicode-bidi: isolate;
+  pointer-events: none;
+  user-select: none;
+  animation: cc-row-tip-in 0.12s cubic-bezier(0.165, 0.84, 0.44, 1);
+}
+body:not([data-agent="Codex"]) .cc-row-tip[hidden],
+body[data-agent="Codex"] .cc-row-tip {
+  display: none;
+}
+body.vscode-reduce-motion:not([data-agent="Codex"]) .cc-row-tip {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  body:not([data-agent="Codex"]) .cc-row-tip {
+    animation: none;
+  }
+}
+@keyframes cc-row-tip-in {
+  from {
+    opacity: 0;
+  }
+}

@@ -25,6 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const { helpers } = require('./window');
+const { pointerAway } = require('./pointer-away');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const MESSAGE = '[turn:claude-stopped-request] Count each item in the total.';
@@ -162,7 +163,7 @@ async function run(t) {
         check(near(e.dotTop, 5 + e.line / 2 - 3.5) && e.dot === w.want.dot, `${name}: its dot is on the middle of its line, in the panel's quiet ink`, { e, want: w.want });
         if (e.steps === 'last') check(near(e.rail, e.line / 2), `${name}: the line from the step above ends half a line down it`, e);
       }
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       if (!light) await shot('claude-declined-again-01-dark', { features: ['claude-declined-again'], part: C.EDITOR,
         expect: 'Three turns, each the message "[turn:claude-stopped-request] Count each item in the total.", the line "I will count each item in the total." and a row "Edit total.js" with its lines, then a smaller "Interrupted" row with a hollow dot. The first Edit row ends in a pill "Interrupted", the second and third in a pill "Declined". The message box is empty; no diff tab is open. Not: a card still open, or an Interrupted row in the size of the reply text.' });
       else await shot('claude-declined-again-02-light', { features: ['claude-declined-again'], part: C.EDITOR,
@@ -195,7 +196,7 @@ async function run(t) {
     if (!check(!!f && held === true, 'in the host: the conversation opens again in a tab of its own', { id, held })) return;
     v = await until(async () => { const x = await f.evaluate(readEnds); return x.rows.length === 1 && x.rows[0] !== 'Running…' ? x : null; }, 30000, 300) || await f.evaluate(readEnds);
     check(v.rows.length === 1 && v.rows[0] === 'Declined', 'in the host: opened again, the Edit stopped while its request waited ends in Declined, as the panel reads it from the transcript', v.rows);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('claude-declined-again-03-reopened', { features: ['claude-declined-again'], part: C.EDITOR,
       expect: 'The conversation opened again while the conversation host still holds it: one turn, the message "[turn:claude-stopped-request] Count each item in the total.", its "Edit total.js" row ending in a pill "Declined", then a small "Interrupted" row. Not: "Interrupted" at the end of the Edit row, or a card.' });
   } finally {

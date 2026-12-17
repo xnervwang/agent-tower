@@ -62,6 +62,8 @@ const STYLES = Object.freeze([
   /* A Claude Code call's box edge, its command's program names and odd characters, its folder's odd characters and a
      Monitor's fields, after claude-row-look.css, whose rules for a call's box it adds to. */
   ['media', 'claude-call-parts.css'],
+  /* Open diff's tip, drawn by the page (claude-row-tip.js). */
+  ['media', 'claude-row-tip.css'],
   /* A command's output line by line on a Claude Code or OpenCode page, after chat.css, whose rule for the box's text
      wraps every line. */
   ['media', 'claude-out-lines.css'],
@@ -277,6 +279,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-time-line.css'],
   /* The "plan" of a Claude Code row of Claude's plan file, after chat.css, whose link's underline it replaces at rest. */
   ['media', 'claude-plan-link.css'],
+  /* Your pinned message, a reply's table in a light theme and the focus ring in a reply on a Claude Code or OpenCode
+     page, after chat.css and claude-row-look.css, whose rules for them it replaces. */
+  ['media', 'claude-reply-ring.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
@@ -348,6 +353,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],
+  ['media', 'claude-row-tip.js'],
   ['media', 'claude-read-lines.js'],
   ['media', 'claude-read-row.js'],
   ['media', 'claude-status-room.js'],

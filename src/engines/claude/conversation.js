@@ -2355,7 +2355,12 @@ function createConversation(opts) {
   conv.respondQuestion = (requestId, answer) => {
     const ask = pendingAsks.get(requestId);
     if (!ask || !ask.isQuestion) return false;
-    if (!answer || answer.action !== 'accept') return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: NOT_ANSWERED });
+    /* A question the user cancels on its card stops the turn, as on the Claude Code panel: the program is told so
+       (interrupt), and the turn is marked stopped, so that its end says Interrupted. */
+    if (!answer || answer.action !== 'accept') {
+      mapper.interrupted();
+      return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: NOT_ANSWERED, interrupt: true });
+    }
     const input = ask.req.input || {};
     const answers = {};
     /* An answer of the user's own (q<i>_custom, Other) stands for the question when no option was chosen, and joins

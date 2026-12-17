@@ -1066,8 +1066,9 @@ class ChatPanel {
        header (codex-chrome.js). A Codex conversation's header takes Codex's own buttons beside the others
        (codex-chrome.js). */
     const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
-    /* A Claude Code conversation's header is the panel's new look's (claude-page-head.js). */
-    const pageHead = engine === 'claude' ? claudePageHead.html()
+    /* A Claude Code conversation's header is the panel's new look's (claude-page-head.js); an OpenCode one's has the
+       same buttons, its title a heading. */
+    const pageHead = engine === 'claude' ? claudePageHead.html() : engine === 'opencode' ? claudePageHead.heading()
       : `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
@@ -2982,9 +2983,10 @@ ${files.scripts}
       case 'image': {
         const id = String(msg.id || '').slice(0, 40);
         const src = String(msg.src || '').slice(0, 4096);
-        /* A picture you sent (`own`) is drawn whatever agentTower.chat.replyImages says, as the agents' own panels draw it. */
+        /* A picture you sent (`own`) is drawn whatever agentTower.chat.replyImages says, as the agents' own panels draw it;
+           a Codex page reads it up to CODEX_MAX_BYTES. A reply's image is read up to MAX_BYTES on every page. */
         if (!id || !(msg.own === true ? !!this.loadImage : this.drawsImages())) break;
-        Promise.resolve().then(() => this.loadImage(src, this.conversation && this.conversation.engine === 'codex' ? { maxBytes: CODEX_MAX_BYTES } : {})).then(
+        Promise.resolve().then(() => this.loadImage(src, msg.own === true && this.conversation && this.conversation.engine === 'codex' ? { maxBytes: CODEX_MAX_BYTES } : {})).then(
           (r) => this.post(r && r.ok ? { type: 'image', id, ok: true, dataUrl: r.dataUrl } : { type: 'image', id, ok: false, reason: (r && r.reason) || 'The image could not be read.' }),
           (err) => this.post({ type: 'image', id, ok: false, reason: (err && err.message) || String(err) }));
         break;

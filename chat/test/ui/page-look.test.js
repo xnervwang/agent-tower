@@ -66,7 +66,7 @@ test("a long command output shows its first five lines, a count of the rest and 
   const lines = (n) => Array.from({ length: n }, (_, i) => `l${i + 1}`).join('\n');
   assert.equal(P.headFold(lines(P.HEAD_SHOWN + 3)), null, 'up to three lines past the five it shows whole');
   assert.deepEqual(P.headFold(`${lines(29)}\n`), { head: 'l1\nl2\nl3\nl4\nl5', hidden: 24 }, 'as the Claude Code panel shows a grep of 29 lines: 24 more lines');
-  /* A Claude Code page folds a command that did not fail as its panel does (claude-out-fold.test.js). */
+  /* A Claude Code or OpenCode page folds a command that did not fail as the Claude Code panel does (claude-out-fold.test.js). */
   assert.match(PAGE, /const foldOf = \(text\) => \(CF \? CF\.foldOf\(command, text\) : P\.headFold\(text\)\);/, "any other page's, and a failed command's");
   assert.match(PAGE, /const fold = shell && !entry\.outAll && !live \? foldOf\(result\) : null;/, "a Codex page's too, only a command, until the button shows it all");
   assert.ok(!PAGE.includes('outTail'), 'no last lines after the count');

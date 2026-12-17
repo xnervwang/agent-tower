@@ -70,7 +70,8 @@
  *   ownerOf { id }                        the engine a conversation belongs to
  *   restart { opencode }                  OpenCode starts again with these options (context.js pack)
  *   conversations                         [{ key, id, engine, title, state, waitingFor, attached, keeps }]: `keeps`
- *                                         says that its engine leaves its program running for the next host
+ *                                         says that its engine leaves its program running for the next host. One
+ *                                         made for a page that waits for its first message (standsBy) is not listed
  *   info { key }                          the conversation's info() rows for its information box, or null
  *   runInBackground { key, toolId }       moves a call running in the foreground to the background ('moved', 'notFound', ...)
  *   commandOutput { key, toolId }         what a call running in the foreground has printed so far, or null
@@ -348,6 +349,22 @@ function createHost(deps) {
     return w;
   };
 
+  /* When the user last wrote in the conversation. An engine's lastUserAt may count the messages that were not the
+     user's as well (Codex's does): once the host has seen one (another conversation's, a notice, a wake-up:
+     turn-owner.js), in its history or since, it is the latest of the user's own messages the host has seen, or the
+     engine's lastUserAt as the host took the conversation up where that is later than every message that was not. */
+  function userAtOf(rec) {
+    return rec.otherAt > 0 ? rec.userAt : Math.max(Number(rec.conv.lastUserAt) || 0, rec.userAt);
+  }
+  /* Takes a userMessage of the conversation into userAtOf's times, by whose it is (turn-owner.js); `at` for one that
+     gives no time. */
+  function noteMessage(rec, ev, owner, at) {
+    if (!ev || ev.type !== 'userMessage') return;
+    const t = Number(ev.at) || at;
+    if (owner === 'other') rec.otherAt = Math.max(rec.otherAt, t);
+    else if (owner === 'user') rec.userAt = Math.max(rec.userAt, t);
+  }
+
   function snapOf(rec) {
     const c = rec.conv;
     const read = (f, dflt) => { try { const v = f(); return v === undefined ? dflt : v; } catch (_) { return dflt; } };
@@ -435,6 +452,11 @@ function createHost(deps) {
     if (!turnOver(rec.conv) && !keepsPrograms(rec.engine)) return true;
     return !keepsPrograms(rec.engine) && stateOf(rec) !== 'stopped';
   }
+  /* Whether `rec` was made for a page that waits for its first message, with no thread (a Codex conversation's
+     standsBy(), createSession opts.standby): it is no conversation yet, as Codex lists none before that message, so the
+     host lists it nowhere it lists its conversations (conversations, the state file's `standby`, module-api.js
+     sessions()). The one that message starts is listed. */
+  const standsBy = (rec) => { try { return !!rec && !!rec.conv && typeof rec.conv.standsBy === 'function' && rec.conv.standsBy() === true; } catch (_) { return false; } };
   function noteState(rec) {
     if (records.get(rec.key) !== rec) return;
     /* A conversation that does something only while a window shows it (Codex's wake-ups) is told whether one does. */
@@ -457,6 +479,7 @@ function createHost(deps) {
     if (row.state === 'waiting') row.waitingFor = waitingOf(rec.conv);
     if (rec.pending && rec.pending.length) row.pending = rec.pending;
     else if (rec.background.size) row.pending = [...rec.background.values()];
+    if (standsBy(rec)) row.standby = true;
     state.set(rec.key, row);
     review(rec);
     handoff.review();
@@ -587,7 +610,7 @@ function createHost(deps) {
     rec.journal.append(seq, ev, json);
     if (ev.type === 'turnEnd') for (const fn of rec.endWaiters.splice(0)) fn(ev);
     if (handedAt.size && HANDED_OVER.has(ev.type) && ev.synthetic !== true) handedOver(rec);
-    rec.owner.event(ev);
+    noteMessage(rec, ev, rec.owner.event(ev), now());
     if (ev.type === 'turnEnd') rec.lastTurnByUser = rec.owner.byUser();
     rec.quiet.event(ev);
     /* A turn after one that said something: the engine's lastReplyAt is now that reply as the engine gives it, which
@@ -643,10 +666,14 @@ function createHost(deps) {
       held: new Set(), queuedItems: 0,
       /* The quiet check of its turns, when the latest that ended was quiet (0 when it said something), and its last reply
          that said something, for noteState. */
-      quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0 };
+      quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0,
+      /* When the user last wrote in it (userAtOf), and the latest message in it that was not the user's. */
+      userAt: 0, otherAt: 0 };
     /* Whose its latest turn is, from its history and the events an earlier host took, as a chat page tells it. */
-    for (const ev of base) rec.owner.event(ev);
-    if (saved) for (const x of saved.events) rec.owner.event(x.ev);
+    for (const ev of base) noteMessage(rec, ev, rec.owner.event(ev), 0);
+    if (saved) for (const x of saved.events) noteMessage(rec, x.ev, rec.owner.event(x.ev), 0);
+    const userAt = Number(conv.lastUserAt) || 0;
+    if (userAt > rec.otherAt) rec.userAt = Math.max(rec.userAt, userAt);
     rec.lastTurnByUser = rec.owner.byUser();
     /* What the history says still runs counts as background work until an event says otherwise. */
     for (const ev of base) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) track(rec, ev);
@@ -1184,7 +1211,7 @@ function createHost(deps) {
       return r === undefined ? null : r;
     },
     conversations() {
-      return [...records.values()].map((rec) => {
+      return [...records.values()].filter((rec) => !standsBy(rec)).map((rec) => {
         const o = { key: rec.key, id: rec.id, engine: rec.engine, title: String(rec.conv.title || ''), state: stateOf(rec), attached: rec.clients.size,
           keeps: keepsPrograms(rec.engine) };
         if (o.state === 'waiting') o.waitingFor = waitingOf(rec.conv);
@@ -1337,7 +1364,7 @@ function createHost(deps) {
 
   function parts() {
     if (!moduleParts) {
-      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, recordOut,
+      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, standsBy, userAtOf, recordOut,
         send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log,
         listSessions: (opts) => listings.run(listingKey(null, opts), () => backendOrThrow().listSessions(opts)),
         hand: (key, text, extra) => { const rec = records.get(String(key || '')); return rec ? hand(rec, String(text || ''), extra && Object.keys(extra).length ? extra : undefined) : null; } });

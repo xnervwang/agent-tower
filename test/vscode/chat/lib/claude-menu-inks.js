@@ -18,6 +18,7 @@
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'dark'], ['hc', 'Default High Contrast', 'high-contrast']]);
 
@@ -111,7 +112,7 @@ async function run(t) {
       await theme(id);
       await when((x) => x.theme === kind);
       await esc();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
 
       // The model menu.
       await f.click('#model');

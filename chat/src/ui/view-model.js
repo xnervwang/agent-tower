@@ -616,16 +616,16 @@ function unmarkShown(s, to) {
   return out;
 }
 /* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
-   replies: the cost to three places below a dollar, and the model without the claude- in front of its name or the
-   geography after it, then the effort level as the agent gives it and `fast` when the reply came in fast mode,
-   "opus-5-5 medium fast". */
+   replies, the cost to three places below a dollar. In a Claude Code or OpenCode conversation the model as that panel
+   names it, without the claude- in front of its name or the geography after it, then the effort level as the agent
+   gives it and `fast` when the reply came in fast mode, "opus-5-5 medium fast". */
 function figuresText(f, engine) {
   const cc = engine === 'claude';
   const parts = [showsDuration(f, engine) ? fmtDuration(f.durationMs) : ''];
   if (f.contextUsed > 0 && f.contextPct != null) parts.push(`ctx ${f.contextPct}%`);
   else if (f.contextUsed > 0) parts.push(`ctx ${fmtTokens(f.contextUsed)}`);
   if (f.costUsd != null) parts.push(`cost ${cc && f.costUsd > 0 && f.costUsd < 1 ? `$${f.costUsd.toFixed(3)}` : fmtCost(f.costUsd)}`);
-  const model = cc ? String(f.model || '').replace(/ \([^)]*\)$/, '').replace(/^claude-/, '') : f.model;
+  const model = engine !== 'codex' ? String(f.model || '').replace(/ \([^)]*\)$/, '').replace(/^claude-/, '') : f.model;
   if (model) parts.push([model, f.effort, f.fast === true ? 'fast' : ''].filter(Boolean).join(' '));
   return parts.filter(Boolean).join(' · ');
 }
@@ -669,20 +669,22 @@ function rowModel(s) {
   return figuresText({ durationMs: 0, contextUsed: 0, costUsd: null, model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true }, s.engine);
 }
 
-/* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a Claude Code page
-   they are those of a call (callFigures), kept in `rowModel` with `callFacts` while the window is not known, as Claude
-   Code Plus writes the context share, the cost and the model over each row of its panel, a row of words between two
-   calls of the turn included: the official panel draws each block of a reply as a message of its own. Elsewhere the
-   model with its effort (rowModel). */
+/* The engines whose pages write a call's figures over each row of words and thinking (rowFigures). */
+const ROW_FIGURES = new Set(['claude', 'opencode']);
+/* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a Claude Code or
+   OpenCode page they are those of a call (callFigures), kept in `rowModel` with `callFacts` while a Claude Code turn's
+   window is not known, as Claude Code Plus writes the context share, the cost and the model over each row of its panel,
+   a row of words between two calls of the turn included: the official panel draws each block of a reply as a message
+   of its own. Elsewhere the model with its effort (rowModel). */
 function rowFigures(s) {
-  if (s.engine !== 'claude') return { rowModel: rowModel(s) };
+  if (!ROW_FIGURES.has(s.engine)) return { rowModel: rowModel(s) };
   const f = callFigures(s);
   return { rowModel: f.callFigures, ...(f.callFacts ? { callFacts: f.callFacts } : {}) };
 }
 /* Row `id`, given `fields` by rowFigures(), taking the figures of the reply it came from with the calls made since the
-   last usage (case 'usage'), on a Claude Code page. */
+   last usage (case 'usage'), on a Claude Code or OpenCode page. */
 function awaitsUsage(s, id, fields) {
-  if (s.engine !== 'claude' || !s.turn) return s;
+  if (!ROW_FIGURES.has(s.engine) || !s.turn) return s;
   return { ...s, turn: { ...s.turn, sinceUsage: [...(s.turn.sinceUsage || []), id], ...(fields.callFacts ? { unwindowed: true } : {}) } };
 }
 /* The patch that gives row `id` the figures `figures` of callFigures(): a call's in its callFigures, a row of words or
@@ -1202,8 +1204,11 @@ function endTurn(s, ev, at) {
     /* `cause`: the error's kind on a Claude Code or OpenCode conversation, by which its page offers Switch model or Try
        again under the error, as the Claude Code panel's new look does (chat.js P.errorWays). */
     const cause = s.engine !== 'codex' && ev.error && typeof ev.error.kind === 'string' ? { cause: ev.error.kind } : {};
+    /* A Codex turn refused for want of a sign-in (Codex's `unauthorized`) is of kind auth, under which Codex's page
+       says so and offers Sign in. */
+    const auth = !limit && !busy && s.engine === 'codex' && !!ev.error && ev.error.kind === 'auth';
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
-      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : {}), ...cause }) }).s;
+      ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : auth ? { errorKind: 'auth' } : {}), ...cause }) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && STOP_ROW_ENGINES.has(s.engine))) {
     const [level, text] = END_NOTICES[ev.reason];
     s = append(s, { kind: 'notice', turn: turn.id, at, level, text }).s;
@@ -2030,6 +2035,12 @@ function onOther(s, ev, at) {
   const run = ev.detail && typeof ev.detail === 'object' ? ev.detail : null;
   /* The new problems the editor reported after Claude Code changed a file (its Editor problems line): how many. */
   if (otherKind === 'ideDiagnostics' && run && Array.isArray(run.problems)) patch.problemCount = run.problems.length;
+  /* A Codex review started in a conversation of its own (reviewDelivery 'detached'): the row opens that conversation
+     (`reviewChat`, its session id) rather than showing what names it. */
+  if (otherKind === 'review' && run && typeof run.sessionId === 'string' && run.sessionId) {
+    patch.reviewChat = run.sessionId.slice(0, 200);
+    patch.detail = '';
+  }
   if (otherKind === 'localCommand' && !s.turn && run && run.command === 'model' && typeof run.args === 'string' && oneLine(run.args.trim(), 200)) {
     patch.switchedTo = oneLine(run.args.trim(), 200);
   }

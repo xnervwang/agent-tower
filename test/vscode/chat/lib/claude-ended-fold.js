@@ -152,6 +152,16 @@ async function run(t) {
         const over = await c.f.evaluate(readRows);
         const o = over.rows.find((r) => r.summary === name(DECLINED));
         check(!!o && (o.before === 'none' || o.before === 'normal'), 'Dark 2026: pointed at, the declined Edit draws no arrow before its pill', o && o.before);
+        /* As the Claude Code panel's row of an edit you declined: it keeps its change, and Open diff with it. */
+        const diffBtn = await c.f.evaluate((n) => {
+          const head = [...document.querySelectorAll('#log .tool.tl > .tool-head')].find((h) => (h.querySelector('.tool-summary') || {}).textContent === n);
+          const b = head && head.querySelector(':scope > .tool-open-diff');
+          if (!b) return null;
+          const cs = getComputedStyle(b), r = b.getBoundingClientRect();
+          return { hidden: b.hidden, display: cs.display, opacity: cs.opacity, width: Math.round(r.width), title: b.title, over: head.matches(':hover') };
+        }, name(DECLINED));
+        check(!!diffBtn && diffBtn.over && !diffBtn.hidden && diffBtn.display !== 'none' && diffBtn.opacity === '1' && diffBtn.width === 24 && diffBtn.title === 'Open diff',
+          'Dark 2026: pointed at, the declined Edit shows Open diff, a 24px button', diffBtn);
         await away();
 
         const button = c.f.getByRole('button', { name: 'Declined, diff', exact: true });
