@@ -18,6 +18,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
+const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
 
 /* The declarations of the rule whose selector list is `selector`, '' when there is none. */
 function rule(selector) {
@@ -70,4 +71,13 @@ test('no rule of it reaches a Codex page', () => {
   for (const line of SHEET.split('\n').filter((l) => l.includes('q-declined') && /\{\s*$|,\s*$/.test(l))) {
     assert.ok(line.startsWith('body[data-agent="Claude Code"]'), line);
   }
+});
+
+test('in a high contrast theme the header shown among several is underlined 3px in its own ink, with no line of 1px over it', () => {
+  const sel = 'body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active {';
+  const at = LOOK.indexOf(sel);
+  assert.ok(at >= 0);
+  const body = LOOK.slice(at + sel.length, LOOK.indexOf('}', at));
+  assert.match(body, /border-bottom: 3px solid currentColor;/);
+  assert.doesNotMatch(body, /box-shadow/);
 });

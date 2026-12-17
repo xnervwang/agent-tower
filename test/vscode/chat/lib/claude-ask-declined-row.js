@@ -7,7 +7,8 @@
  * A Claude Code question cancelled from its card's close button, as the Claude Code panel's new look draws its row in
  * the log (media/chat.js marks it `q-declined`, media/claude-row-look.css), for test/vscode/chat/run.js on the stand-in
  * claude program (helper/stand-in-turns/claude-ask-count.js). The turn stops there, "Interrupted" under the row and no
- * reply after it, as on the panel. Then in Dark Modern, Light Modern and Default High Contrast:
+ * reply after it, as on the panel. While the card waits, in Default High Contrast and Default High Contrast Light, the
+ * header shown is underlined 3px in its own ink. Then in Dark Modern, Light Modern and Default High Contrast:
  *   pill   "Declined" at the right of the title's line, on it, as a pill: the reading ink on 17% of itself (the strong
  *          ink on 15% in a light theme), round ends; in high contrast no fill, the contrast border round it
  *   dot    a ring in the quiet ink with nothing inside it, not the red of a failure
@@ -86,6 +87,25 @@ async function run(t) {
     await c.send('[turn:claude-ask-count] Ask two questions.');
     const waiting = await until(async () => (await c.f.evaluate(() => !!document.querySelector('.question.cc-ask.docked:not(.settled) .q-card-close'))) || null, 30000, 150);
     if (!check(!!waiting, 'the turn asks two questions on the card over the message box', waiting)) return;
+    /* While it waits, in a dark and a light high contrast theme, the header shown is underlined 3px in its own ink. */
+    for (const [id, kind] of [['Default High Contrast', 'vscode-high-contrast'], ['Default High Contrast Light', 'vscode-high-contrast-light']]) {
+      await theme(id);
+      const tab = await until(async () => c.f.evaluate((k) => {
+        if (!document.body.classList.contains(k)) return null;
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 1;
+        const cx = cv.getContext('2d', { willReadFrequently: true });
+        const rgba = (v) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = v; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+        const t = document.querySelector('.question.cc-ask.docked:not(.settled) .q-tab.active');
+        if (!t) return null;
+        const s = getComputedStyle(t);
+        return { width: parseFloat(s.borderBottomWidth), style: s.borderBottomStyle, line: rgba(s.borderBottomColor), ink: rgba(s.color), shadow: s.boxShadow };
+      }, kind), 15000, 200);
+      check(!!tab && near(tab.width, 3, 0.05) && tab.style === 'solid' && same(tab.line, tab.ink) && tab.shadow === 'none',
+        `${id}: the header shown is underlined 3px in its own ink, and nothing else under it`, tab);
+    }
+    await theme('Default Dark Modern');
+    await until(async () => (await c.f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
     await c.f.locator('.question.cc-ask.docked:not(.settled) .q-card-close').first().click();
     /* The turn stops there, as on the Claude Code panel: "Interrupted" under the declined row, no reply after it. */
     const stopped = await until(async () => c.f.evaluate(() => {

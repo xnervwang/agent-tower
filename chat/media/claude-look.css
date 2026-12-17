@@ -1340,8 +1340,10 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .pe
 body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .perm-actions button.q-submit:focus-visible {
   outline-offset: 2px;
 }
+/* The header shown, among several, is underlined 3px in its own ink in a dark or a light high contrast theme, as the
+   panel's new look marks it there, in place of the theme's active panel title line. */
 body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-tabs:has(.q-tab + .q-tab) .q-tab.active {
-  box-shadow: inset 0 -1px;
+  border-bottom: 3px solid currentColor;
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .model-menu-title {
   color: var(--cc-quiet);
