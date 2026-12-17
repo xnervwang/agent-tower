@@ -85,6 +85,41 @@ test('the body has data-standing-bars while the bar takes some of the probe\'s w
   assert.equal(S.standing({ clientWidth: 42, offsetWidth: 50 }), true);
 });
 
+test('a change the observer is told of is set before the next frame, not in its callback, once for all told of in a frame', () => {
+  const p = fakePage();
+  const probe = p.doc.createElement('div');
+  p.doc.createElement = (tag) => (tag === 'div' && !probe.used ? (probe.used = true, probe) : new Node(tag));
+  probe.offsetWidth = 50; probe.clientWidth = 42;
+  const frames = [];
+  S.follow(p.doc, p.Observer, (fn) => frames.push(fn));
+  assert.equal(p.body.hasAttribute(S.ATTR), true, 'set at once as the page starts');
+  probe.clientWidth = 50;
+  p.observers[0].cb([]);
+  assert.equal(p.body.hasAttribute(S.ATTR), true, 'not taken away in the observer\'s callback');
+  p.observers[0].cb([]);
+  assert.equal(frames.length, 1, 'two changes before a frame ask for one');
+  frames.shift()();
+  assert.equal(p.body.hasAttribute(S.ATTR), false, 'gone before the next frame once the bar floats');
+  probe.clientWidth = 35;
+  p.observers[0].cb([]);
+  assert.equal(frames.length, 1, 'a later change asks for a frame again');
+  frames.shift()();
+  assert.equal(p.body.hasAttribute(S.ATTR), true, 'back before the frame after it');
+});
+
+test('the page waits for the window\'s next frame where it has one', () => {
+  const p = fakePage();
+  const frames = [];
+  p.doc.defaultView = { requestAnimationFrame: (fn) => { frames.push(fn); return frames.length; } };
+  const probe = S.follow(p.doc, p.Observer);
+  probe.offsetWidth = 50; probe.clientWidth = 42;
+  p.observers[0].cb([]);
+  assert.equal(p.body.hasAttribute(S.ATTR), false, 'nothing set in the callback');
+  assert.equal(frames.length, 1);
+  frames.shift()();
+  assert.equal(p.body.hasAttribute(S.ATTR), true, 'set in the frame');
+});
+
 test('without a body or a ResizeObserver it does nothing', () => {
   const p = fakePage();
   assert.equal(S.follow({ body: null, createElement: p.doc.createElement }, p.Observer), null);

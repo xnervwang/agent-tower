@@ -25,8 +25,9 @@
  * chat.editor.fontFamily), which is, and puts the setting back after. A box 700 pixels wide draws its lines at the
  * editor's size where that is over 12/13 of the chat's, as VS Code's own 14px is off a Mac; where the machine's is not
  * (a Mac's own 12px, where such a box draws at 12/13 of the chat's size and reckons its rows' characters at the small
- * size), the step sets the editor's size to WIDE_SIZE for that width, as a user who chose it, and puts it back.
- * The theme, the layout, the font, the editor's size and the clipboard are put back.
+ * size), the step sets the chat's code size (chat.editor.fontSize, the size the page takes as the editor's) to
+ * WIDE_SIZE for that width, as a user who chose it, and puts it back.
+ * The theme, the layout, the font, the code size and the clipboard are put back.
  */
 const fs = require('fs');
 const path = require('path');
@@ -215,7 +216,7 @@ async function run(t) {
   const clipWas = await call('return await vscode.env.clipboard.readText();').catch(() => '');
   const fontWas = await call('return vscode.workspace.getConfiguration().inspect("chat.editor.fontFamily").globalValue;').catch(() => undefined);
   let fontSet = false;
-  const sizeWas = await call('return vscode.workspace.getConfiguration().inspect("editor.fontSize").globalValue;').catch(() => undefined);
+  const sizeWas = await call('return vscode.workspace.getConfiguration().inspect("chat.editor.fontSize").globalValue;').catch(() => undefined);
   let sizeSet = false;
   await theme(WIDTHS[0][1]);
   const c = await common.open(t, 'long-words');
@@ -277,14 +278,14 @@ async function run(t) {
     for (const [px, name, tag, want] of WIDTHS) {
       await theme(name);
       /* The wide box draws its lines at the editor's size only where that is over 12/13 of the chat's; where the
-         machine's is not, the editor's size is set to the one the panel's rows were measured at. */
+         machine's is not, the chat's code size is set to the one the panel's rows were measured at. */
       if (px === 700 && !sizeSet) {
         const r = await c.f.evaluate(readWords, ROWS[0]).catch(() => null);
         if (r && smallEditor(r.editorFont, r.font)) {
           sizeSet = true;
-          await call('await vscode.workspace.getConfiguration().update("editor.fontSize", arg, vscode.ConfigurationTarget.Global); return true;', WIDE_SIZE);
+          await call('await vscode.workspace.getConfiguration().update("chat.editor.fontSize", arg, vscode.ConfigurationTarget.Global); return true;', WIDE_SIZE);
           const sized = await until(async () => { const x = await c.f.evaluate(readWords, ROWS[0]).catch(() => null); return x && x.editorFont === WIDE_SIZE ? x : null; }, 20000, 200);
-          check(!!sized, `${tag} at ${px}px: the editor's size set to ${WIDE_SIZE}px, the machine's ${r.editorFont}px being no more than 12/13 of the chat's ${r.font}px`, sized && sized.editorFont);
+          check(!!sized, `${tag} at ${px}px: the chat's code size set to ${WIDE_SIZE}px, the machine's ${r.editorFont}px being no more than 12/13 of the chat's ${r.font}px`, sized && sized.editorFont);
         }
       }
       const got = await sizeTo(px);
@@ -395,7 +396,7 @@ async function run(t) {
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     if (fontSet) await call('await vscode.workspace.getConfiguration().update("chat.editor.fontFamily", arg, vscode.ConfigurationTarget.Global); return true;', fontWas === undefined ? null : fontWas).catch(() => {});
-    if (sizeSet) await call('await vscode.workspace.getConfiguration().update("editor.fontSize", arg, vscode.ConfigurationTarget.Global); return true;', sizeWas === undefined ? null : sizeWas).catch(() => {});
+    if (sizeSet) await call('await vscode.workspace.getConfiguration().update("chat.editor.fontSize", arg, vscode.ConfigurationTarget.Global); return true;', sizeWas === undefined ? null : sizeWas).catch(() => {});
     await call('await vscode.env.clipboard.writeText(arg); return true;', clipWas || '').catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await c.close();
