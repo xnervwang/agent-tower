@@ -525,6 +525,32 @@ function createCodexCmds(deps) {
       if (signSub && typeof signSub.dispose === 'function') subs.push(signSub);
     } catch (_) { signSub = null; }
   }
+  /* Codex's account changed: once it wants a sign-in where it did not, as after Log out, the sidebar's empty view is
+     drawn again while Codex is the agent of new conversations, so that it shows Codex's sign-in page, as Codex's page
+     goes to its sign-in page; signed in again, followSignIn() draws it back. */
+  let accountSub = null;
+  let wanted = false;
+  let wantSeq = 0;
+  function followAccount() {
+    if (accountSub) return;
+    const e = codexEngine();
+    if (!e || typeof e.onDidChangeAccountInfo !== 'function' || typeof e.signInState !== 'function') return;
+    try {
+      accountSub = e.onDidChangeAccountInfo(() => { void signInWanted(e); }) || null;
+      if (accountSub && typeof accountSub.dispose === 'function') subs.push(accountSub);
+    } catch (_) { accountSub = null; }
+  }
+  async function signInWanted(e) {
+    const n = ++wantSeq;
+    let needed = false;
+    try { needed = (await e.signInState({})).needed === true; } catch (_) { return; }
+    if (n !== wantSeq) return;
+    const was = wanted;
+    wanted = needed;
+    if (!needed || was) return;
+    followSignIn();
+    if (newEngineNow() === 'codex' && deps.sidebar && typeof deps.sidebar.signInWanted === 'function') deps.sidebar.signInWanted();
+  }
   /* The kinds of the home page's Share feedback dialog: Codex's, else the six its page has. */
   async function feedbackKinds() {
     const e = codexEngine();
@@ -636,7 +662,8 @@ function createCodexCmds(deps) {
     let signIn = false;
     try {
       const e = typeof deps.codexEngine === 'function' ? deps.codexEngine() : null;
-      if (e && typeof e.signInState === 'function') { signIn = (await e.signInState({})).needed === true; if (signIn) followSignIn(); }
+      followAccount();
+      if (e && typeof e.signInState === 'function') { signIn = (await e.signInState({})).needed === true; wanted = signIn; if (signIn) followSignIn(); }
     } catch (err) { log(`codex commands: whether Codex is signed in: ${(err && err.message) || err}`); }
     return { modes, mode: given && typeof given.mode === 'string' ? given.mode : '', title: CHROME.APPROVAL_TITLE, learn: CHROME.APPROVAL_LEARN,
       ...(model && typeof model.model === 'string' && model.model ? { model: modelForPage(model) } : {}), ...(modelState ? { modelState } : {}), ...(later ? { later } : {}),
@@ -711,7 +738,7 @@ function createCodexCmds(deps) {
   };
   if (vscode.window.tabGroups && typeof vscode.window.tabGroups.onDidChangeTabs === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabs(noteTab));
   if (deps.sidebar && typeof deps.sidebar.onDidChangeLook === 'function') subs.push(deps.sidebar.onDidChangeLook(noteSidebar));
-  if (deps.manager && typeof deps.manager.onDidChange === 'function') subs.push(deps.manager.onDidChange(() => { noteTab(); noteSidebar(); }));
+  if (deps.manager && typeof deps.manager.onDidChange === 'function') subs.push(deps.manager.onDidChange(() => { noteTab(); noteSidebar(); followAccount(); }));
   noteTab();
   noteSidebar();
   noteFocus();
