@@ -107,7 +107,6 @@ test('a listing\'s whole box is as tall as its lines; Show less only changes its
     ['-1px 0 -4px -4px', '3px 5px 3px 7px', '1px solid transparent', '1.5', 'var(--at-ink-quiet)', 'nowrap'], 'a listing\'s drawn as its count is');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out .out-foot > .out-more:not([hidden]) + button.out-less-list')['margin-left'], '-6px',
     '2px after the count\'s edge, as the panel spaces them');
-  /* Under a shell call's box, whose foot sets its buttons 10px apart (b443), the same 2px after the count's edge. */
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow) > .out-more:not([hidden]) + button.out-less-list')['margin-left'], '-8px',
     'under a shell call\'s box, whose foot sets its buttons 10px apart, 2px after the count\'s edge too');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow)')['column-gap'], '10px');

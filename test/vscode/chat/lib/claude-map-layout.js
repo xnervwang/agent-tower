@@ -80,8 +80,6 @@ function readRun() {
     const left = Math.min(...bs.map((b) => b.left)), top = Math.min(...bs.map((b) => b.top)), right = Math.max(...bs.map((b) => b.right)), bottom = Math.max(...bs.map((b) => b.top + b.height));
     return { left, top, right, width: right - left, height: bottom - top }; };
   const cs = (n) => (n ? getComputedStyle(n) : null);
-  /* A ring's colour: of the inset shadow it is drawn with on a Claude Code page (claude-map-states.css), else of its border. */
-  const ringOf = (c) => (c.boxShadow && c.boxShadow !== 'none' ? c.boxShadow.replace(/\s+-?[\d.]+px.*$/, '') : c.borderTopColor);
   const probe = document.createElement('span');
   document.body.append(probe);
   const ink = (v) => { probe.style.color = ''; probe.style.color = v; return getComputedStyle(probe).color; };
@@ -91,9 +89,12 @@ function readRun() {
   const q = (sel) => (dlg ? dlg.querySelector(sel) : null);
   const main = q('.map-tree > .map-card.map-main');
   const sub = q('.map-children .map-card.map-row');
+  /* A dot's ring: an inset shadow as claude-map-states.css draws this conversation's, or else its border. */
+  const ringOf = (c) => { const m = c && /^(.+?)\s+0px\s+0px\s+0px\s+([\d.]+)px\s+inset$/.exec(c.boxShadow);
+    return m ? { border: `${m[2]}px`, ring: m[1] } : { border: c ? c.borderTopWidth : '', ring: c ? c.borderTopColor : '' }; };
   const dot = (row) => { const d = row ? row.querySelector('.map-line > .map-dot') : null; const c = cs(d);
     return d ? { cls: [...d.classList].find((x) => x.startsWith('dot-')) || '', box: box(d), fill: c.backgroundColor, opacity: c.opacity, mask: c.maskImage || c.webkitMaskImage || '',
-      border: c.borderTopWidth, ring: ringOf(c) } : null; };
+      ...ringOf(c) } : null; };
   const headDot = q('.map-top > .map-dot');
   const hc = cs(headDot);
   const dc = cs(dlg);
@@ -111,8 +112,8 @@ function readRun() {
     /* The subagent filter's button under the message box while the subagent runs. */
     filter: (() => { const b = document.getElementById('subBtn'); if (!b || b.hidden) return null; const r = b.getBoundingClientRect(), s = getComputedStyle(b);
       return { label: text(b), runs: b.classList.contains('runs'), h: r.height, fill: s.backgroundColor, margin: s.margin }; })(),
-    headDot: headDot ? { cls: [...headDot.classList].find((x) => x.startsWith('dot-')) || '', fill: hc.backgroundColor, opacity: hc.opacity, border: hc.borderTopWidth,
-      ring: ringOf(hc) } : null,
+    headDot: headDot ? { cls: [...headDot.classList].find((x) => x.startsWith('dot-')) || '', fill: hc.backgroundColor, opacity: hc.opacity,
+      ...ringOf(hc) } : null,
     want: { raised: fill('var(--at-raised)'), edge: ink('var(--at-float-border)'), strong: ink('var(--cc-ink-strong)'), read: ink('var(--cc-ink-read)'), quiet: ink('var(--cc-dialog-quiet)'),
       icon: parseFloat(getComputedStyle(document.body).getPropertyValue('--cc-icon')) || 16 },
   };

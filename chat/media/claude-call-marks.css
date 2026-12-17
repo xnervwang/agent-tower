@@ -105,8 +105,9 @@ body[data-agent] .tool.cc-shell .tool-in.one-line pre::after {
   pointer-events: none;
 }
 /* A word with a hyphen in it that the page wrote as one piece (claude-shell-words.js breaks) stays on one row, as the
-   panel keeps it, so that the command wraps before it or after a slash rather than at its hyphen. */
-body:not([data-agent="Codex"]) .tool.cc-shell .tool-in pre .cmd-word {
+   panel keeps it, so that the command wraps before it or after a slash rather than at its hyphen, on a Codex page's
+   shell call too, whose command's box is drawn as here. */
+body[data-agent] .tool.cc-shell .tool-in pre .cmd-word {
   white-space: pre;
 }
 

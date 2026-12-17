@@ -4,7 +4,7 @@ In the **Conversations** sidebar, use the buttons at the end of a row or its rig
 
 Your pins, groups, title colours, archived state and read marks appear in all VS Code windows on this machine that have the same project open. The project is the window's saved workspace file, or its first folder if it has none.
 
-The first time you use the list for a project, it imports archived conversations from Codex and OpenCode. It also imports your Codex pins and uses its sections as groups.
+Agent Tower replaces Agent Plus, Codex Plus, OpenCode Agent Plus and Claude Code Plus. Agent Plus and Agent Tower use the same conversation list record on this machine, so your Agent Plus pins, groups, title colours and archived state are already there without a copy. The first time Agent Tower lists a project, it copies archived conversations from Codex and OpenCode, pins and sections from Codex (the sections become groups), and title colours from earlier Codex Plus releases. This copy runs only once per project and fills only settings the list has never held for a conversation: any pin, group, title colour or archived state you set or cleared stays as it is, and Agent Tower writes nothing back to the earlier extensions, Codex or OpenCode.
 
 ![A row's right-click menu in the Conversations sidebar](../images/shots/conversations-menu.png)
 

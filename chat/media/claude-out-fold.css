@@ -129,6 +129,10 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(
   align-items: baseline;
   column-gap: 10px;
   row-gap: 0;
+}
+/* The 3px only where the foot shows a button: an output folded in its middle has its count and Open in editor in the
+   fold's row (claude-out-lines.js dock), and nothing under its box, as the panel's has. */
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow):has(> :not([hidden])) {
   margin-top: 3px;
 }
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined:is(.out-unfolded, .out-whole, .out-tailed) .out-foot:not(.out-midrow) {
@@ -137,11 +141,6 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined:is(.out-unfold
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow) > :is(.out-more, .out-less) {
   margin: -4px 0 -4px -4px;
   padding: 3px 5px 3px 7px;
-}
-/* A pressed listing's Show less (out-less-list) stays 2px after the count's edge on its row there, as the panel spaces
-   its buttons of more and fewer lines: the 10px between the foot's buttons less 8px. */
-body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow) > .out-more:not([hidden]) + button.out-less-list {
-  margin-left: -8px;
 }
 body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow) > .out-open {
   margin-top: 0;

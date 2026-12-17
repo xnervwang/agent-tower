@@ -1643,4 +1643,6 @@
   "commands": [], "views": [] }
 ,{ "id": "claude-terminal-icon-themes", "what": "The tab of the terminal Open Claude Code in Terminal opens draws Claude Code's logo 16px wide in Default High Contrast and Default High Contrast Light, as the Claude Code panel's terminal does; in Light Modern it draws the logo where VS Code's style sheet of the file icon theme comes before its sheet of terminals' icons, and the file icon theme's light icon where it comes after, as in the first start of a new profile, the same as the Claude Code panel's terminal there",
   "steps": ["claude-page-menu"], "looks": ["claude-page-menu-06-terminal-icon-hc-light"], "settings": ["agentTower.chat.claude.channels"], "commands": ["agentTower.chat.openClaudeInTerminal"], "views": [] }
+,{ "id": "codex-request-one-at-a-time", "what": "A Codex page shows one request at a time, as Codex's page draws the one a turn's requests give: a question of Codex's own and an approval waiting at once, the question alone over the message box and its Question row in the log, the approval's card out of the page; once the question is answered the approval's card alone.",
+  "steps": ["cx-cx101settings"], "looks": ["cxst-5-ask-first", "cxst-6-approval-next"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ]

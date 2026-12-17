@@ -3784,6 +3784,71 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(!!await slWait((r) => !Object.values(R).some((t) => slFind(r, t))), 'the three are gone from the list again');
   });
 
+  /* The one import of what an earlier list kept, into the record Agent Plus's list shares (src/session-list.js
+     importOnce): the record is put back as Agent Plus left it for OpenCode, with its own mark of the import, a group and a
+     colour it set and a group it took away; then OpenCode's source comes again with what its earlier list kept. */
+  await step('sessions-import', async () => {
+    needs('sessions-rows');
+    await showSessions('agentTower.sessions');
+    const dir = path.join(profile.shared, 'session-list');
+    /* The project's record, the one the list's first pass swept (as listSwept reads it). */
+    const file = fs.readdirSync(dir).filter((n) => /^[0-9a-f]{16}\.json$/.test(n)).map((n) => path.join(dir, n))
+      .find((f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')).sweepAt > 0; } catch (_) { return false; } });
+    check(!!file, "the project's record of the session list is found", dir);
+    if (!file) return;
+    const ocId = (() => { try { const d = JSON.parse(fs.readFileSync(path.join(profile.shared, 'source-ids.json'), 'utf8')); return ['opencode', 'opencode-plus'].includes(d.opencode) ? d.opencode : 'opencode-plus'; } catch (_) { return 'opencode-plus'; } })();
+    const key = (id) => JSON.stringify([ocId, id]);
+    const lock = `${file}.lock`;
+    /* Written under the store's lock, as a window writes it. */
+    const writeRecord = async (fn) => {
+      for (let i = 0; i < 100; i++) { try { fs.mkdirSync(lock); break; } catch (_) { await sleep(50); } }
+      try {
+        const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const next = fn(d);
+        fs.writeFileSync(`${file}.test-tmp`, JSON.stringify(next));
+        fs.renameSync(`${file}.test-tmp`, file);
+      } finally { try { fs.rmdirSync(lock); } catch (_) { /* gone */ } }
+    };
+    const before = fs.readFileSync(file, 'utf8');
+    const old = Date.now() - 20 * DAY;
+    await src('return src.removeThird();');
+    await writeRecord((d) => {
+      d.imported = Object.assign({}, d.imported);
+      delete d.imported[`agent-tower:${ocId}`];
+      d.imported[ocId] = old;
+      d.groups = Object.assign({}, d.groups, { 'ap-kept': { n: 'Kept by Agent Plus', o: 90, at: old } });
+      d.s = Object.assign({}, d.s);
+      d.s[key('oc-1')] = Object.assign({}, d.s[key('oc-1')], { g: ['ap-kept', old], c: ['blue', old] });
+      d.s[key('oc-term')] = Object.assign({}, d.s[key('oc-term')], { g: [null, old] });
+      return d;
+    });
+    const IMP = 'Brought over from an earlier list';
+    const t = Date.now();
+    const fresh = conv('oc-imp', IMP, 'idle', 'stopped', false, { running: false, lastActiveAt: t - 3 * DAY });
+    await src('return src.addThird(arg[0], arg[1]);', [[...slOpenCode(slAt), fresh],
+      { archived: [], groups: [{ name: 'Old list', sessionIds: ['oc-1', 'oc-term', 'oc-imp'] }], pinned: ['oc-imp'], colors: { 'oc-1': 'red', 'oc-imp': 'green' } }]);
+    const rows = await slWait((r) => slFind(r, IMP) && slFind(r, IMP).label === 'Old list' && slFind(r, SLT.oc) && slFind(r, SLT.oc).label === 'Kept by Agent Plus', 20000);
+    check(!!rows, "a group kept by Agent Plus's list stays, and the earlier list's group is made for the conversation the record never had a group for",
+      rows ? rows.filter((r) => [IMP, SLT.oc, SLT.ocTerm].includes(r.title)) : await slRows().catch(() => null));
+    if (rows) {
+      const imp = slFind(rows, IMP), oc = slFind(rows, SLT.oc), term = slFind(rows, SLT.ocTerm);
+      check(imp.pinned && /green/i.test(imp.color) && /blue/i.test(oc.color) && term.section === 'ungrouped',
+        "the imported conversation is pinned and green; the colour Agent Plus's list set stays blue, and the group it took away stays taken away", [imp, oc, term]);
+    }
+    const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
+    check(+rec.imported[`agent-tower:${ocId}`] > 0 && +rec.imported[ocId] === old,
+      "Agent Tower marks its own import, and leaves Agent Plus's mark as it was", rec.imported);
+    await sideBarWidth(420);
+    await look('sessions-import', { expect: 'The Conversations side bar with a group KEPT BY AGENT PLUS holding one OpenCode conversation whose title is blue, and a group OLD LIST holding "Brought over from an earlier list" with a green title and a purple pin at its end. The other OpenCode conversations are where they were.' }, sidebarBox());
+    /* The record and OpenCode's source as they were before the step. */
+    await src('return src.removeThird();');
+    await writeRecord(() => JSON.parse(before));
+    await src('return src.addThird(arg[0], arg[1]);', [slOpenCode(slAt),
+      { archived: [{ sessionId: 'oc-old', at: slAt - 60 * DAY }], groups: [], pinned: [], colors: {} }]);
+    check(!!await slWait((r) => !slFind(r, IMP) && !r.some((x) => x.label === 'Old list' || x.label === 'Kept by Agent Plus') && slFind(r, SLT.oc, 'ungrouped'), 15000),
+      'once the record is put back, the list is as it was before the step');
+  });
+
   let slGroup = '';
   await step('sessions-groups', async () => {
     needs('sessions-rows');
@@ -5868,6 +5933,46 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       page.locator('#workbench\\.parts\\.panel'));
   });
   await shut();
+
+  /* ═══ cc-earlier: what Claude Code's panel and Claude Code Plus kept, imported by the session list ═══ */
+  /* A project folder of its own, so the session list imports its Claude Code conversations afresh, with the chat pages'
+     sources registered. Before the window opens, lib/cc-earlier.js writes the conversations' transcripts into the
+     window's Claude Code folder, Claude Code Plus's title colours and pins into its global storage folder, and Claude
+     Code's archive and the project's group into its global state in VS Code's state database. Nothing of Claude Code
+     Plus is installed: only its files are there. */
+  if (!picked || picked.has('cc-earlier-lists')) {
+    const ccEarlier = require('./lib/cc-earlier');
+    const CCW = path.join(path.dirname(profile.folder), 'cc-earlier-project');
+    const seeded = ccEarlier.seed({ home: profile.home, user: profile.user, folder: CCW });
+    writeSettings({ 'security.workspace.trust.enabled': false, 'agentTower.webviewRequestLimit': 'leave' });
+    await open('cc-earlier', [], { profile: { ...profile, folder: CCW } });
+    await step('cc-earlier-lists', async () => {
+      await showSessions('agentTower.sessions');
+      const { ids, titles } = seeded;
+      const rows = () => sl.evaluate(() => [...document.querySelectorAll('.sl-row')].filter((r) => r._row).map((r) => ({ s: r._row.s, id: r._row.id, title: r._row.title,
+        color: r._row.color || '', pinned: !!r._row.pinned, archived: !!r._row.archived, group: r.closest('.sl-section').querySelector('.sl-head-label').textContent }))).catch(() => []);
+      const want = (r) => {
+        const by = (k) => r.find((x) => x.s === 'claude-code' && x.id === ids[k]) || {};
+        return by('coloured').color === 'charts.red' && by('pinned').pinned && by('archived').archived && by('grouped').group === seeded.group && by('renamed').title === titles.renamed;
+      };
+      const got = await until(async () => { const r = await rows(); return want(r) ? r : null; }, 30000, 500) || await rows();
+      const of = (k) => got.find((x) => x.s === 'claude-code' && x.id === ids[k]) || null;
+      check(!!of('coloured') && of('coloured').color === 'charts.red', 'a conversation Claude Code Plus coloured red has the red title colour in the session list', of('coloured'));
+      check(!!of('pinned') && of('pinned').pinned, 'one it pinned is pinned', of('pinned'));
+      if (!seeded.by) note('cc-earlier-lists: neither node:sqlite nor a Python with sqlite3 could write VS Code\'s state database here; Claude Code\'s archive and groups are not checked');
+      else {
+        check(!!of('archived') && of('archived').archived, 'one archived in Claude Code\'s panel is archived', of('archived'));
+        check(!!of('grouped') && of('grouped').group === seeded.group, `one in the panel's group ${seeded.group} is in a group of that name`, of('grouped'));
+      }
+      check(!!of('renamed') && of('renamed').title === titles.renamed, 'one renamed in Claude Code Plus\'s list has its new title', of('renamed'));
+      check(!!of('renamed') && !of('renamed').color, 'and a colour name that is no title colour is not taken', of('renamed'));
+      const changed = ccEarlier.unchanged(seeded.files);
+      check(!changed.length, 'Claude Code Plus\'s files are left as they were', changed);
+      await page.mouse.move(5, 5);
+      await look('cc-earlier-lists', { expect: `The Conversations side bar of Agent Tower with five Claude Code conversations of the project. A group named ${seeded.group} holds ${titles.grouped}; under Ungrouped, ${titles.coloured} has its title in red, ${titles.pinned} has the pin mark and ${titles.renamed} shows that title, not its first prompt (titles cut short in a narrow side bar); ${titles.archived} is not among those rows, and Archived counts 1.` }, sidebarBox());
+    });
+    await shut();
+  }
 
   /* ═══ codex: the chat pages' own Codex engine, on the stand-in app-server ═══ */
   /* The chat pages' sources stay registered here, and their Codex engine's program is the stand-in app-server

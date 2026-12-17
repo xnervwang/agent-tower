@@ -44,11 +44,11 @@ function read() {
   const dot = dlg && dlg.querySelector('.map-main .map-dot');
   const ink = (v) => { const p = document.createElement('span'); p.style.color = v; document.body.append(p); const got = getComputedStyle(p).color; p.remove(); return got; };
   const s = dot ? getComputedStyle(dot) : null;
+  /* The ring: an inset shadow as claude-map-states.css draws this conversation's, or else the border. */
+  const shadow = s && /^(.+?)\s+0px\s+0px\s+0px\s+([\d.]+)px\s+inset$/.exec(s.boxShadow);
   return {
     open: !!dlg,
-    /* The ring is drawn as an inset shadow (claude-map-states.css), its colour and width read from it, else from the border. */
-    dot: s ? ((inset) => ({ cls: [...dot.classList].filter((x) => x.startsWith('dot-')), fill: s.backgroundColor, ring: inset ? inset[1] : s.borderTopColor,
-      ringWidth: inset ? `${inset[2]}px` : s.borderTopWidth }))(/^(.*?)\s+0px 0px 0px (-?[\d.]+)px inset$/.exec(s.boxShadow || '')) : null,
+    dot: s ? { cls: [...dot.classList].filter((x) => x.startsWith('dot-')), fill: s.backgroundColor, ring: shadow ? shadow[1] : s.borderTopColor, ringWidth: shadow ? `${shadow[2]}px` : s.borderTopWidth } : null,
     red: ink('var(--vscode-charts-red, #ef4444)'),
     pending: [...document.querySelectorAll('#log .permission button[data-decision="allowOnce"]')].filter((b) => b.offsetParent !== null).length,
   };
