@@ -1,0 +1,57 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A call's box on a Claude Code or OpenCode page, as the Claude Code panel's new look draws every call's box, after
+   chat.css, claude-row-look.css and claude-diff-box-edge.css, whose rules for it it adds to. A Codex page keeps
+   chat.css's.
+
+   Every call's box has the edge a shell call's has (claude-row-look.css --cc-well-border): 1px, in a dark theme the
+   page's background at a lightness of .32 shown only while the page is darker than .2, in a light theme the page's
+   hairline, in a high contrast one the contrast border. Where the change's box draws that edge itself
+   (claude-diff-box-edge.css) it takes this colour from the body. A failed call and a high contrast box under the pointer
+   keep their own edge (claude-edit-failure.css, claude-line-cut.css). The box starts 6px under its row. */
+body:not([data-agent="Codex"]) .tool:where(:not(.has-prompt)) > .tool-body {
+  margin-top: 6px;
+  border-width: 1px;
+  border-color: var(--cc-well-border);
+}
+
+/* In a dark theme's side bar an MCP call's box, the editor's problems' too, is the page's well, as the command's and the
+   change's boxes are there (chat.css). */
+:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) .tool.mcp-call > .tool-body {
+  background: var(--cc-well);
+}
+
+/* What an MCP call got, while its Request is folded, and the editor's problems: no OUT column and no code block fill,
+   6px above and below and 10px at the sides inside the edge. The MCP call's result is in the page's font at the text's
+   size, its lines 1.5 high, as the panel writes it; the problems keep their 12px (chat.css). OUT is still read out. */
+body:not([data-agent="Codex"]) .tool.mcp-call:not(.req-open) > .tool-body > .tool-out {
+  padding: 6px 10px;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call:not(.req-open) > .tool-body > .tool-out > .tool-row-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call:not(.req-open) > .tool-body > .tool-out pre {
+  padding: 0;
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .tool.mcp-call:not(.diag-row):not(.req-open) > .tool-body > .tool-out pre {
+  font-family: var(--at-page-font);
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.5;
+}
+
+/* An MCP call's Request in 12px at the usual font size, underlined in a high contrast theme, as on the panel. */
+body:not([data-agent="Codex"]) .tool-head > .tool-request {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-request > .tool-request-words {
+  text-decoration: underline;
+}
