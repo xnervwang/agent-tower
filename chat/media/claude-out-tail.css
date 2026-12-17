@@ -74,6 +74,11 @@ body[data-agent="Claude Code"] .tool-out .out-less-top {
   margin: -3px -6px -8px 6px;
   padding: 3px 5px 3px 7px;
 }
+/* The box grows with what it shows, as the panel's does, with no scrolling of its own. */
+body[data-agent="Claude Code"] .tool-out:is(.out-tailed, .out-unfolded) .out-wrap > pre {
+  max-height: none;
+  overflow: visible;
+}
 /* An unfolded line longer than the rows the presses show, cut to them. */
 body[data-agent="Claude Code"] .tool-out.out-lined .out-rows {
   display: -webkit-box;

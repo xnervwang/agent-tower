@@ -52,6 +52,7 @@ function readOutput(command) {
     ink: { more: getComputedStyle(more).color, want: probe(foot, 'var(--at-ink-quiet)') },
     words: [...foot.children].filter(shown).map((b) => b.textContent),
     top: shown(tool.querySelector('.out-less-top')),
+    scrolls: pres.some((p) => p.scrollHeight - p.clientHeight > 1 || p.scrollWidth - p.clientWidth > 1),
   };
 }
 
@@ -158,9 +159,10 @@ async function run(t) {
         const left = open && /^(\d+) more lines$/.exec(open.words[0] || '');
         check(!!open && open.top && (left ? Number(left[1]) < 22 && open.words.join('|') === `${left[1]} more lines|Show less|Open in editor` : open.words.join('|') === 'Show less|Open in editor'),
           'pressed, more of the middle shows, Show less at the top right and beside the count or under the lines', open && open.words);
+        check(!!open && !open.scrolls, 'the box grows with what it shows, its parts not scrolling in themselves', open && open.scrolls);
         await away();
         await shot('claude-long-folds-02-output-open-dark', { features: ['claude-long-folds'], part: common.EDITOR,
-          expect: 'The same row pressed: "Show less" with an arrow up at the box\'s top right, the first lines wrapping onto several rows each, further down a grey count of the lines left, or none when all show, then "Show less" and "Open in editor". Not: the three first lines alone above the count.' });
+          expect: 'The same row pressed: "Show less" with an arrow up at the box\'s top right, the first lines wrapping onto several rows each, further down a grey count of the lines left, or none when all show, then "Show less" and "Open in editor". Not: the three first lines alone above the count, or a scroll bar inside the box.' });
         await c.f.locator('#log .tool.cc-shell', { hasText: LONG }).locator('.out-less-top').click();
         const again = await outIn(LONG, (v) => !v.top && v.fold);
         check(!!again && again.boxes[0].length === 3 && again.words.join('|') === '22 more lines|Open in editor', 'Show less folds it again', again && again.words);

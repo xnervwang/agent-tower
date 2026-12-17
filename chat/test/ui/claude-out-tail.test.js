@@ -105,6 +105,7 @@ test('an output that does not fold is left to the page, and the box is put back 
   entry.outAll = true;
   assert.equal(T.footOf(entry, () => {}), true, 'once its Show more was pressed');
   assert.deepEqual([entry.outMore.hidden, entry.outTailParts.beside.hidden, entry.outOpen.hidden], [true, false, false], 'Show less and Open in editor under it');
+  assert.equal(entry.outBox.classList.has('out-unfolded'), true, 'and it grows with the whole output');
 });
 
 test('the page folds a command that does not only list this way on a Claude Code page, and the button presses it', () => {
@@ -125,6 +126,7 @@ test('the row looks as the panel\'s: 1px above, 2px below, a hairline across, Op
   assert.match(rule(`${C} .tool-out.out-tailed .out-foot.out-fold::after`), /content: '';\n  flex: 1;\n  margin-left: -6px;\n  border-top: 1px solid var\(--at-hairline\);/);
   assert.match(rule(`${C} .tool-out.out-tailed .out-foot.out-fold > .out-open`), /order: 1;/);
   assert.match(rule(`${C} .tool-out .out-less-top`), /float: right;\n  margin: -3px -6px -8px 6px;/);
+  assert.match(rule(`${C} .tool-out:is(.out-tailed, .out-unfolded) .out-wrap > pre`), /max-height: none;\n  overflow: visible;/, 'it grows, not scrolling in itself');
   assert.ok(!/:has\(/.test(css), 'no :has in the log');
   assert.ok(pageFiles.SCRIPTS.some((e) => e[1] === 'claude-out-tail.js') && at('claude-out-tail.js') > at('claude-out-lines.js'));
   assert.ok(at('claude-out-tail.css') > at('claude-out-lines.css') && at('claude-out-tail.css') > at('chat.css'));

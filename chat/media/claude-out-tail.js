@@ -161,7 +161,7 @@
     parts.beside.hidden = true;
     entry.outMore.parentElement.classList.remove('out-fold', 'out-folded');
     entry.outPre.classList.remove('out-head');
-    entry.outBox.classList.remove('out-tailed');
+    entry.outBox.classList.remove('out-tailed', 'out-unfolded');
     entry.outTailKey = '';
   }
 
@@ -231,6 +231,7 @@
   function footOf(entry, redraw) {
     if (!entry.outAll) return false;
     const parts = partsOf(entry, redraw);
+    entry.outBox.classList.add('out-unfolded');
     entry.outMore.hidden = true;
     parts.beside.hidden = false;
     entry.outOpen.hidden = false;
