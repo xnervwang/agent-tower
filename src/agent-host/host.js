@@ -347,6 +347,14 @@ function createHost(deps) {
     return w;
   };
 
+  /* When the user last wrote in the conversation. An engine's lastUserAt may count the messages that were not the
+     user's as well (Codex's does): once the host has seen one (another conversation's, a notice, a wake-up:
+     turn-owner.js), it is the engine's lastUserAt when the host took the conversation up, or the latest message of the
+     user's since. */
+  function userAtOf(rec) {
+    return rec.otherAt > 0 ? rec.userAt : Math.max(Number(rec.conv.lastUserAt) || 0, rec.userAt);
+  }
+
   function snapOf(rec) {
     const c = rec.conv;
     const read = (f, dflt) => { try { const v = f(); return v === undefined ? dflt : v; } catch (_) { return dflt; } };
@@ -586,7 +594,9 @@ function createHost(deps) {
     rec.journal.append(seq, ev, json);
     if (ev.type === 'turnEnd') for (const fn of rec.endWaiters.splice(0)) fn(ev);
     if (handedAt.size && HANDED_OVER.has(ev.type) && ev.synthetic !== true) handedOver(rec);
-    rec.owner.event(ev);
+    const owner = rec.owner.event(ev);
+    if (ev.type === 'userMessage' && owner === 'other') rec.otherAt = Math.max(rec.otherAt, Number(ev.at) || now());
+    else if (ev.type === 'userMessage' && owner === 'user') rec.userAt = Math.max(rec.userAt, Number(ev.at) || now());
     if (ev.type === 'turnEnd') rec.lastTurnByUser = rec.owner.byUser();
     rec.quiet.event(ev);
     /* A turn after one that said something: the engine's lastReplyAt is now that reply as the engine gives it, which
@@ -642,7 +652,9 @@ function createHost(deps) {
       held: new Set(), queuedItems: 0,
       /* The quiet check of its turns, when the latest that ended was quiet (0 when it said something), and its last reply
          that said something, for noteState. */
-      quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0 };
+      quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0,
+      /* When the user last wrote in it (userAtOf), and the latest message in it that was not the user's. */
+      userAt: Number(conv.lastUserAt) || 0, otherAt: 0 };
     /* Whose its latest turn is, from its history and the events an earlier host took, as a chat page tells it. */
     for (const ev of base) rec.owner.event(ev);
     if (saved) for (const x of saved.events) rec.owner.event(x.ev);
@@ -1331,7 +1343,7 @@ function createHost(deps) {
 
   function parts() {
     if (!moduleParts) {
-      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, recordOut,
+      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, userAtOf, recordOut,
         send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log,
         listSessions: (opts) => listings.run(listingKey(null, opts), () => backendOrThrow().listSessions(opts)),
         hand: (key, text, extra) => { const rec = records.get(String(key || '')); return rec ? hand(rec, String(text || ''), extra && Object.keys(extra).length ? extra : undefined) : null; } });
