@@ -38,14 +38,14 @@ module.exports = async ({ eq, root }) => {
   {
     const OFF = "Feedback is turned off by your organization's policy or this environment's settings.";
     const off = fb.feedbackOf({ account: { apiProvider: 'bedrock' }, feedback_mode: { kind: 'disabled' } });
-    eq([off.offered, off.turnedOff, off.offNotice], [false, true, OFF], 'a program that refuses reports for the session says so, in Claude Code\'s words');
+    eq([off.offered, off.turnedOff, off.offNotice, 'productDisabled' in off], [false, true, OFF, false], 'a program that refuses reports for the session says so, in Claude Code\'s words');
     const bedrock = { account: { apiProvider: 'bedrock' }, feedback_mode: { kind: 'bundle' } };
     const org = fb.feedbackOf(bedrock, true);
-    eq([org.offered, org.turnedOff, org.offNotice], [false, true, OFF], 'as an organization that refuses feedback does');
+    eq([org.offered, org.turnedOff, org.offNotice, org.productDisabled], [false, true, OFF, true], 'as an organization that refuses feedback does, which Report a problem leaves the menu for');
     const taken = fb.feedbackOf(bedrock);
     eq([taken.offered, 'turnedOff' in taken, 'offNotice' in taken], [true, false, false], 'a report that is taken is not turned off');
     const older = fb.feedbackOf({ account: {} });
-    eq([older.offered, 'turnedOff' in older], [false, false], 'a program older than feedback_mode says neither, and its /feedback stays its own');
+    eq([older.offered, 'turnedOff' in older, older.offNotice], [false, false, OFF], 'a program older than feedback_mode says neither, and Report a problem says reports are off');
 
     const F = fb.createFeedback();
     const c = { programInfo: () => bedrock };

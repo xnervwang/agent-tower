@@ -170,9 +170,11 @@ async function run(t) {
   check(!!s1 && !!mine && s1.timeShown && mine.timeShown && s1.tint === mine.tint && s1.words === mine.words
     && s1.bar === PURPLE && s1.barWidth === after1.bar3 && mine.barWidth === after1.bar3,
   "it is drawn in the user's own box: the same fill and words' colour, its time, and a purple bar as wide as the user's blue one", { s1, mine });
-  /* With agentTower.chat.userMessageEdge off the user's own messages lose their bar; the supervisor's keeps it. */
+  /* With agentTower.chat.userMessageEdge off the user's own messages lose their bar; the supervisor's keeps it. A Claude
+     Code or OpenCode page leaves a clear 1px edge where the bar was, as the panel draws a message's edge. */
   await helpers.setting('agentTower.chat.userMessageEdge', false);
-  const edgeOff = await until(async () => { const l = await look(chat); return l.own[0] && l.own[0].barWidth === '0px' ? l : null; }, 5000);
+  const barless = (o) => !!o && (o.barWidth === '0px' || /^(?:transparent|rgba\(0, 0, 0, 0\))$/.test(o.bar));
+  const edgeOff = await until(async () => { const l = await look(chat); return barless(l.own[0]) ? l : null; }, 5000);
   check(!!edgeOff && edgeOff.sups[0].bar === PURPLE && edgeOff.sups[0].barWidth === edgeOff.bar3,
     "with agentTower.chat.userMessageEdge off the user's own message has no bar and the supervisor's keeps its 3px purple one",
     edgeOff ? { own: [edgeOff.own[0].bar, edgeOff.own[0].barWidth], sup: [edgeOff.sups[0].bar, edgeOff.sups[0].barWidth] } : await look(chat));

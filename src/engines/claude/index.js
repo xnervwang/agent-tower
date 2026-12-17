@@ -457,8 +457,9 @@ function createEngine(ctx = {}) {
       rewound: () => { const k = o.sessionId ? choices.get(o.sessionId) : null; return k && k.rewindAt && k.rewindBefore ? { at: k.rewindAt, before: k.rewindBefore } : null; },
       keepRewound: (r) => choices.set(c.id, { rewindAt: r ? r.at : '', rewindBefore: r ? r.before : '' }),
       program: ownProgram, ownPids, processes, onChange: () => changed({ sessionId: c.id }), onModels: (models) => keepModels(c.channel(), models),
-      /* Its row's `live` follows whether its program runs; ctx.idleStopMs, for checks, shortens the idle stop. */
-      onProcess: () => changed({ sessionId: c.id }), idleStopMs: ctx.idleStopMs,
+      /* Its row's `live` follows whether its program runs; ctx.idleStopMs and ctx.relaunchSettleMs, for checks, shorten
+         the idle stop and the wait after background work before a relaunch. */
+      onProcess: () => changed({ sessionId: c.id }), idleStopMs: ctx.idleStopMs, relaunchSettleMs: ctx.relaunchSettleMs,
       trust: () => folders.startOf(c),
       projectTrusted: () => folders.trustedNow(c.cwd, c.channel()),
       onApplied: (a) => choices.keepShown(c.id, { model: remember.model ? keptModel(a.model) : '', effort: remember.effort && EFFORTS.includes(a.effort) ? a.effort : '' }),
@@ -1062,7 +1063,7 @@ function createEngine(ctx = {}) {
     reportsPending: true,
     /* A window keeps its session list's conversations from the transcript cleanup while this engine runs in the host,
        and asks it to delete a temporary conversation (temporary.js). */
-    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', 'accountChanged', ...extras.callNames],
+    remoteCalls: ['keepFromCleanup', 'describeDeletion', 'setRemember', 'answerEditor', 'statusRows', 'setPythonEnvironments', 'deleteTemporary', 'accountChanged', 'refreshUsage', ...extras.callNames],
     /* The plugins a channel's program has, and the dialog kinds the pages draw (extras.js). */
     ...extras.engineCalls,
     /* A window's Python environments for its folders, [{ folder, sysPrefix }] (python-env.js). */
@@ -1407,6 +1408,10 @@ function createEngine(ctx = {}) {
     },
     defaultModel: async () => null,
     accountInfo: (sessionId) => account.accountInfo(sessionId),
+    /* Asks the program of conversation `sessionId` for its figures again (account.js refresh()), for the Account and
+       usage dialog as it opens; resolves with accountInfo(sessionId) once that has the answer. One of the remoteCalls,
+       so that a window reads the answer from the host that runs the conversation rather than its own earlier copy. */
+    refreshUsage: async (sessionId) => { await account.refresh(String(sessionId || '')); return account.accountInfo(String(sessionId || '')); },
     /*
      * Gives the transcripts of `ids` a later modification time before Claude Code's cleanup reaches them
      * (retention.js), in every Claude Code folder the channels use. `folders` are the folders a claude process may be

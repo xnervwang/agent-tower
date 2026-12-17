@@ -90,7 +90,7 @@ test('an OpenCode page matches "/" as Claude Code\'s panel does', () => {
 test('both pages load the matcher, and a conversation\'s page tells it the agent', () => {
   assert.ok(pageAt('slash-match.js') > 0 && pageAt('slash-match.js') < pageAt('composer.js'), 'before composer.js');
   assert.match(read('src', 'host', 'chat-sidebar.js'), /\['kit\.js', 'codex-composer\.js', 'codex-chrome\.js', 'slash-match\.js', 'codex-home\.js'[,\]]/);
-  assert.match(read('media', 'chat.js'), /C\.slashItems\(commands, pageCommands\(\), query, \{ agentName: AGENT, titleOf: CH \? CH\.slashTitle : null, idOf: CH \? CH\.slashId : null, box \}\)/);
+  assert.match(read('media', 'chat.js'), /C\.slashItems\(commands, pageCommands\(\), query, \{ agentName: AGENT, titleOf: CH \? CH\.slashTitle : null, idOf: CH \? CH\.slashId : null, box, afterSlash \}\)/);
 });
 
 test('a Codex page finds Goal by "goo" and "gooal", as Codex takes the words for it', () => {

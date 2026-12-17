@@ -192,6 +192,8 @@ For a Claude Code conversation, turn on `agentTower.chat.rememberModelPerConvers
 
 When a supervisor changes the model of a conversation shown in a window, the model picker shows the new model and effort. The window says `Supervisor "<supervisor>" changed the model of "<conversation>" to <model>, effort <effort>, as you asked.` If no window shows the conversation, the change applies from its next message, and the next window to show it tells you.
 
+When the conversation's agent does not offer the model, the supervisor's `Not done:` reply names the first 40 models it can switch to. For an OpenCode or Claude Code conversation, it also says how many more there are.
+
 ## Supervisors in the background
 
 `agentTower.chat.runInBackground` is on by default. It runs the Claude Code, Codex and OpenCode conversations you open in Agent Tower's own chat pages in its background process. See [Conversations in the background](background.md).
