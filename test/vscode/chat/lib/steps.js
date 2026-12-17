@@ -431,6 +431,7 @@ const NEEDS = {
   'cx-mapquiet': [],
   'cx-configopen': [],
   'opencode-map-me-dot': [],
+  'cx-upgrade': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

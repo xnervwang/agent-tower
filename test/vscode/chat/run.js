@@ -5192,6 +5192,9 @@ async function main() {
     /* An OpenCode conversation's own row in its Agent map takes its tab's dot: ringed while only a command it left in
        the background runs, red while its subagent's request waits on you (lib/opencode-map-me-dot.js). */
     if (!real && step('opencode-map-me-dot')) await require('./lib/opencode-map-me-dot').run({ page, call, ext, check, shot, until });
+    /* A Codex conversation signed in with ChatGPT on the free plan has Upgrade for higher limits in its Settings menu,
+       which asks VS Code to open ChatGPT's pricing page; on the Plus plan it has none (lib/cx-upgrade.js). */
+    if (!real && step('cx-upgrade')) await require('./lib/cx-upgrade').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
