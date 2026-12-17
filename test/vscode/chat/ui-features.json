@@ -1189,4 +1189,7 @@
 ,{ "id": "claude-box-light-focus", "what": "A Claude Code page's message box as the Claude Code panel's new look draws its own: in Light Modern its ground is white 40% into the editor's ground in the side bar too, and the line docked on top of it works its edge at rest in plan mode out from the same ground; a button in the box focused from the keyboard takes the box's edge and the line's back to their edge at rest, in Dark Modern and Light Modern",
   "steps": ["claude-trust-line-mode"], "looks": ["claude-trust-line-mode-05-light-button-focus"], "settings": ["agentTower.chat.claude.channels", "agentTower.chat.engine"],
   "commands": ["agentTower.chat.openSidebar"], "views": [] }
+,{ "id": "claude-asked-box-edges", "what": "The box of what else a Claude Code request is about, on a WebFetch's card, spaced as the Claude Code panel's new look spaces it: 2px under what is over it and 5px over and under the address, nothing over the boxes besides and 6px under them on the whole group, and under 400 the box 1px over and under once under 360 and the boxes as the last block before the answers keeping nothing under them.",
+  "steps": ["claude-view-under"], "looks": ["claude-view-under-03-fetch"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
