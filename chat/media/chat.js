@@ -4090,24 +4090,33 @@
     /* A long output folds as the Claude Code panel's new look folds it (P.headFold), with Open in editor beside the
        button and after the whole output once it shows. */
     const shell = P.isShell(it.name);
-    /* A command still running on a Codex page shows all it printed so far, which the Codex timeline keeps to its end
-       (CodexTimeline paintLiveOutput): it is written once, not first folded here. */
-    const live = !!CT && shell && it.state === 'running';
-    const fold = shell && !entry.outAll && !live ? P.headFold(result) : null;
     /* On a Claude Code or OpenCode page, what a command that did not fail printed is drawn line by line, as the panel's
        new look draws it (window.ClaudeOutLines). */
     const OL = AGENT !== 'Codex' && shell && it.state !== 'error' ? window.ClaudeOutLines : null;
+    /* On a Claude Code page it also folds as the panel's new look folds it: a listing's first lines over the count of
+       the rest, any other command's first and last lines about a row with the count (ClaudeOutLines.foldOf). */
+    const CF = OL && AGENT === 'Claude Code' ? OL : null;
+    const command = P.commandOf(it.input);
+    if (CF) result = CF.trimmed(result);
+    const foldOf = (text) => (CF ? CF.foldOf(command, text) : P.headFold(text));
+    /* A command still running on a Codex page shows all it printed so far, which the Codex timeline keeps to its end
+       (CodexTimeline paintLiveOutput): it is written once, not first folded here. */
+    const live = !!CT && shell && it.state === 'running';
+    const fold = shell && !entry.outAll && !live ? foldOf(result) : null;
     if (!OL) {
       if (window.ClaudeOutLines) window.ClaudeOutLines.clear(entry);
       setText(entry, 'outShown', entry.outPre, fold ? fold.head : result);
     }
     entry.outMore.hidden = !fold;
-    entry.outOpen.hidden = !(shell && (fold || (entry.outAll && P.headFold(result))));
+    entry.outOpen.hidden = !(shell && (fold || (entry.outAll && foldOf(result))));
     if (fold) {
-      put(entry.outMore, `${fold.hidden} more line${fold.hidden === 1 ? '' : 's'}`);
+      put(entry.outMore, CF ? CF.moreWords(fold.hidden) : `${fold.hidden} more line${fold.hidden === 1 ? '' : 's'}`);
       entry.outMore.title = 'Show the whole output';
     }
-    if (OL) OL.paint(entry, fold ? fold.head : result, P.commandOf(it.input), !!fold, !!entry.outAll);
+    if (OL) {
+      OL.paint(entry, fold ? fold.head : result, command, !!fold, !!entry.outAll,
+        CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest } : undefined);
+    }
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
      each comment with its number, the words it is on, cut to 80 characters, and what it says. */
@@ -4418,7 +4427,8 @@
     box.addEventListener('mouseenter', () => { const on = cut(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });
     box.addEventListener('click', (e) => {
       const pre = e.target.closest && e.target.closest('pre');
-      if (!pre || !box.contains(pre) || e.offsetX > pre.clientWidth || e.offsetY > pre.clientHeight || !cut()) return;
+      /* A button in the box is its own: the count and Open in editor in the row of a fold (ClaudeOutLines.dock). */
+      if (!pre || !box.contains(pre) || e.target.closest('button') || e.offsetX > pre.clientWidth || e.offsetY > pre.clientHeight || !cut()) return;
       const sel = window.getSelection && window.getSelection();
       if (sel && !sel.isCollapsed && box.contains(sel.anchorNode)) return;
       if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part });

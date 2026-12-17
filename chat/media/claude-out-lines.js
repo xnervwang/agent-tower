@@ -23,6 +23,14 @@
  * it, as the panel does; Show more has the page show the whole output, every line wrapping. That is worked out again
  * whenever the box changes size (watch).
  *
+ * On a Claude Code page a long output folds as the panel folds it (foldOf), the output first without its blank lines
+ * at the start and its blanks at the end (trimmed). Of more than HEAD_SHOWN + HEAD_SPARE lines from a command that
+ * lists what it found, the first HEAD_SHOWN show (more when a line of dashes under a table's heads comes among them)
+ * over a count of the rest. Any other command's shows its first HEAD_KEPT lines, a row with the count of the lines
+ * left out and Open in editor at its right, then its last TAIL_SHOWN lines, the last of them wrapping onto two rows
+ * at most; past HEAD_SHOWN + HEAD_SPARE lines, while more than HEAD_SPARE would be left out, and with no blank lines
+ * at the edges of what is left out. The page's count and Open in editor stand in that row while it shows (dock).
+ *
  * Its functions but paint, clear and the box's foot have no DOM, so the tests can require it. The pages load it as
  * window.ClaudeOutLines.
  */
@@ -54,6 +62,15 @@
   const ALL_WRAP = 3;
   /* The words under a box that is not folded and has something cut. */
   const SHOW_MORE = 'Show more';
+  /* How a Claude Code page folds a long output (foldOf): the lines that show over the count of a listing's rest, those
+     that may stay unfolded past them, those kept over the count of what another command's output leaves out, and
+     those under it. */
+  const HEAD_SHOWN = 5;
+  const HEAD_SPARE = 3;
+  const HEAD_KEPT = 3;
+  const TAIL_SHOWN = 5;
+  /* The line of dashes under a table's heads, which keeps the first lines of a listing over its count. */
+  const TABLE_RULE = /^-+ +-/;
 
   /* Whether `step`, a GitHub CLI step, its words `w`, views or lists something: a search, an api call that reads a path
      other than a run's logs, or a view, a list, a diff or a status of an issue, a pull request and the like, without
@@ -65,8 +82,9 @@
   }
 
   /* Whether `step`, one step of a command with its quoted words taken out, lists what it found. Its words are parted
-     by single spaces, as a command is typed. */
-  function listingStep(step) {
+     by single spaces, as a command is typed. A GitHub CLI step counts only for an output that folds (`long`), as
+     the Claude Code panel counts it; `long` left out counts it always. */
+  function listingStep(step, long) {
     const w = step.split(' ');
     if (LISTS.has(w[0])) return true;
     if (w[0] === 'sed') return w[1] === '-n';
@@ -80,29 +98,81 @@
       }
       return GIT_OPTED_VIEWS.has(w[i]);
     }
-    if (w[0] === 'gh') return ghViews(w, step);
+    if (w[0] === 'gh') return long !== false && ghViews(w, step);
     return false;
   }
 
   /* Whether every step of `command` lists what it found, so that each line of what it printed is a record of its own:
-     false for no command, for one whose steps are unsure, and for one with an empty step (a trailing ;, a ||). */
-  function listsOnly(command) {
+     false for no command, for one whose steps are unsure, and for one with an empty step (a trailing ;, a ||). `long`
+     as listingStep takes it. */
+  function listsOnly(command, long) {
     const c = String(command || '');
     if (!c.trim() || UNSURE.test(c)) return false;
     const bare = c.trim().replace(QUOTED, '_');
     if (/['"]/.test(bare)) return false;
-    return bare.split(STEPS).every((s) => listingStep(s.trim()));
+    return bare.split(STEPS).every((s) => listingStep(s.trim(), long));
   }
 
   /* The index of the first line of `lines` that wraps, lines.length for none, for the output of `command` shown in a
-     box that is `folded` or not. */
-  function wrapsFrom(command, lines, folded) {
+     box that is `folded` or not. `total`, on a Claude Code page, is how many lines the whole output has, of which
+     `lines` may be the last (those under the row of a fold); left out, `lines` is all of it and a GitHub CLI step
+     lists always. */
+  function wrapsFrom(command, lines, folded, total) {
     const n = lines.length;
-    if (folded || listsOnly(command)) return n;
+    const all = total == null ? n : total;
+    if (folded || listsOnly(command, total == null ? undefined : all > HEAD_SHOWN + HEAD_SPARE)) return n;
     const last = lines.slice(-ALL_WRAP).map((l) => COLUMNS.test(l));
     if (last.length >= 2 && last[last.length - 1] && last[last.length - 2]) return n;
-    return n > ALL_WRAP || last.includes(true) ? n - 1 : 0;
+    return all > ALL_WRAP || last.includes(true) ? n - 1 : 0;
   }
+
+  /* An output as a Claude Code page draws and folds it: without the blank lines it starts with and the blanks it ends
+     with. */
+  const trimmed = (text) => String(text || '').replace(/^(?:[ \t]*\n)+/, '').trimEnd();
+
+  /* The index of the first of the last TAIL_SHOWN lines of `lines`, past any blank ones; 0 for lines that do not fold,
+     HEAD_SPARE or fewer before those. */
+  function tailFrom(lines) {
+    let at = lines.length - TAIL_SHOWN;
+    if (at <= HEAD_SPARE) return 0;
+    while (at < lines.length && !lines[at].trim()) at++;
+    return at;
+  }
+
+  /* How many of the first lines of `lines` show over the row of a fold whose hidden lines end before line `from`: the
+     first HEAD_KEPT, without blank ones at their end, while more than HEAD_SPARE are left out; `from` (nothing left
+     out) otherwise. */
+  function keptOver(lines, from) {
+    if (from - HEAD_KEPT <= HEAD_SPARE) return from;
+    let kept = HEAD_KEPT;
+    while (kept > 0 && !lines[kept - 1].trim()) kept--;
+    return kept;
+  }
+
+  /*
+   * How a Claude Code page folds `text`, what `command` printed: null when it shows whole; else { head, hidden, total }
+   * for a listing, `head` the lines over the count under the box, `hidden` how many are left out, `total` how many the
+   * output has; and for any other command { head, hidden, rest, tail, total }, `rest` the lines left out and `tail`
+   * those under the row with the count. The output is trimmed first.
+   */
+  function foldOf(command, text) {
+    const lines = trimmed(text).split('\n');
+    const from = tailFrom(lines);
+    const total = lines.length;
+    if (listsOnly(command, from > 0)) {
+      const rule = lines.slice(0, HEAD_SHOWN).findIndex((l) => TABLE_RULE.test(l));
+      const shown = Math.max(HEAD_SHOWN, rule + 1 + HEAD_SPARE);
+      if (total <= shown + HEAD_SPARE) return null;
+      return { head: lines.slice(0, shown).join('\n'), hidden: total - shown, total };
+    }
+    if (!from) return null;
+    const kept = keptOver(lines, from);
+    if (kept >= from) return null;
+    return { head: lines.slice(0, kept).join('\n'), hidden: from - kept, rest: lines.slice(kept, from).join('\n'), tail: lines.slice(from).join('\n'), total };
+  }
+
+  /* The count on the button over `n` lines left out, as a Claude Code page words it. */
+  const moreWords = (n) => `${Number(n).toLocaleString('en-US')} more line${n === 1 ? '' : 's'}`;
 
   /* How many characters the rows of `line` after its first are set in by when it wraps. */
   function hang(line) {
@@ -114,13 +184,16 @@
   const linesOf = (text) => String(text || '').replace(/\n$/, '').split('\n');
 
   /* The lines of `text` as the box draws them: each with whether it wraps, is cut to two rows, and its hang. Of the
-     `whole` output, shown after Show more or its count of more lines, every line wraps. */
-  function lineShapes(command, text, folded, whole) {
+     `whole` output, shown after Show more or its count of more lines, every line wraps. `total` as wrapsFrom takes
+     it: lines that end an output longer than they are, under the row of a fold, are in a box that folds, so a line of
+     them that wraps is cut to two rows. */
+  function lineShapes(command, text, folded, whole, total) {
     const lines = linesOf(text);
-    const from = whole ? 0 : wrapsFrom(command, lines, folded);
+    const from = whole ? 0 : wrapsFrom(command, lines, folded, total);
+    const under = total != null && total > lines.length;
     return lines.map((line, i) => {
       const wraps = i >= from;
-      return { line, wraps, clamp: wraps && from > 0, hang: wraps ? hang(line) : 2 };
+      return { line, wraps, clamp: wraps && (from > 0 || under), hang: wraps ? hang(line) : 2 };
     });
   }
 
@@ -168,26 +241,61 @@
     observer.observe(pre);
   }
 
+  /* Puts the box's count of more lines and its Open in editor (entry.outMore, entry.outOpen) in `row`, the row of a
+     fold, or back where the page put them, under the box, for no row: a marker is left where each was. */
+  function dock(entry, row) {
+    const parts = [entry.outMore, entry.outOpen].filter(Boolean);
+    if (!entry.outSpots) {
+      if (!row) return;
+      entry.outSpots = parts.map((p) => {
+        const spot = p.ownerDocument.createComment('');
+        p.before(spot);
+        return spot;
+      });
+    }
+    if (row) { row.append(...parts); return; }
+    parts.forEach((p, i) => { const spot = entry.outSpots[i]; if (spot && spot.parentNode) spot.replaceWith(p); });
+    entry.outSpots = null;
+  }
+
   /*
    * Draws `text`, what a command printed as far as the box shows it, in the box of `entry` (its outPre, outBox,
    * outMore and outOpen), for the command `command`: `folded` when the rest is behind the box's count of more lines,
    * `whole` when it is all of the output, shown after Show more or that count. Called after the page has set the box's
    * foot for the output; a box that is neither keeps the Show more it last had until it is measured again.
+   *
+   * `page`, on a Claude Code page: { total }, how many lines the whole output has, and for a fold over the middle of it
+   * { tail, rest } too, `text` then the lines over the row of the fold, `tail` those under it and `rest` those left
+   * out, which the row holds (outRest) for the page's search; the row has the box's count and Open in editor (dock).
    */
-  function paint(entry, text, command, folded, whole) {
+  function paint(entry, text, command, folded, whole, page) {
     const pre = entry.outPre;
     const short = !folded && !whole;
-    const key = `${folded ? 1 : 0}${whole ? 1 : 0}\u0000${command}\u0000${text}`;
+    const middle = !!page && typeof page.tail === 'string';
+    const total = page ? page.total : undefined;
+    const key = `${folded ? 1 : 0}${whole ? 1 : 0}${page ? total : ''}\u0000${command}\u0000${text}\u0000${middle ? page.tail : ''}`;
     if (!entry.outLined || entry.outLined.key !== key) {
       const doc = pre.ownerDocument;
-      const shapes = lineShapes(command, text, folded, whole);
-      pre.replaceChildren(...shapes.map((s, i) => {
-        const span = doc.createElement('span');
-        span.className = s.wraps ? `out-line out-wraps${s.clamp ? ' out-clamp' : ''}` : 'out-line';
-        if (s.hang !== 2) span.style.setProperty('--hang', `${s.hang}ch`);
-        span.textContent = i < shapes.length - 1 ? `${s.line}\n` : s.line;
-        return span;
-      }));
+      const span = (s, end) => {
+        const out = doc.createElement('span');
+        out.className = s.wraps ? `out-line out-wraps${s.clamp ? ' out-clamp' : ''}` : 'out-line';
+        if (s.hang !== 2) out.style.setProperty('--hang', `${s.hang}ch`);
+        out.textContent = end ? s.line : `${s.line}\n`;
+        return out;
+      };
+      if (middle) {
+        const head = lineShapes(command, text, true, false, total);
+        const tail = lineShapes(command, page.tail, false, false, total);
+        const row = doc.createElement('span');
+        row.className = 'out-fold';
+        row.outRest = String(page.rest || '');
+        pre.replaceChildren(...head.map((s) => span(s, false)), row, ...tail.map((s, i) => span(s, i === tail.length - 1)));
+        dock(entry, row);
+      } else {
+        dock(entry, null);
+        const shapes = lineShapes(command, text, folded, whole, total);
+        pre.replaceChildren(...shapes.map((s, i) => span(s, i === shapes.length - 1)));
+      }
       entry.outLined = { key, watched: short };
       entry.outCut = false;
       watch(entry, short);
@@ -203,9 +311,11 @@
     }
   }
 
-  /* The box of `entry` back to its text as one run, for the page to write: no lines, not watched. */
+  /* The box of `entry` back to its text as one run, for the page to write: no lines, not watched, its count and Open in
+     editor back under it. */
   function clear(entry) {
     if (!entry.outLined) return;
+    dock(entry, null);
     entry.outLined = null;
     entry.outCut = false;
     entry.outShown = null;
@@ -213,5 +323,6 @@
     watch(entry, false);
   }
 
-  return { listsOnly, listingStep, wrapsFrom, hang, lineShapes, linesOf, cuts, foot, paint, clear, HANG_MOST, ALL_WRAP, SHOW_MORE };
+  return { listsOnly, listingStep, wrapsFrom, hang, lineShapes, linesOf, cuts, foot, paint, clear, dock, trimmed, tailFrom, keptOver, foldOf,
+    moreWords, HANG_MOST, ALL_WRAP, SHOW_MORE, HEAD_SHOWN, HEAD_SPARE, HEAD_KEPT, TAIL_SHOWN };
 }));

@@ -1,0 +1,41 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* On a Claude Code page, the row of a fold over the middle of an output (claude-out-lines.js paint), as the panel's new
+   look draws it: the count of the lines left out, its words where the box's lines start, then a hairline across to Open
+   in editor at the box's right; in the quiet ink and the chat's font at 0.85 of its size, a row and a half high, 1px
+   under the lines over it and 2px over those under it. Its words are not copied with the box's. */
+body[data-agent="Claude Code"] .tool-out.out-lined .out-fold {
+  display: flex;
+  align-items: center;
+  column-gap: 8px;
+  margin-block: 1px 2px;
+  color: var(--at-ink-quiet);
+  font-family: var(--at-page-font);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  white-space: nowrap;
+  user-select: none;
+}
+body[data-agent="Claude Code"] .tool-out.out-lined .out-fold::after {
+  content: "";
+  flex: 1;
+  margin-left: -6px;
+  border-top: 1px solid var(--at-hairline);
+}
+body[data-agent="Claude Code"] .tool-out.out-lined .out-fold > .out-more {
+  align-self: auto;
+  margin: -1px 0 -1px -8px;
+  padding: 0 5px 0 7px;
+  border: 1px solid transparent;
+  font-size: inherit;
+  line-height: inherit;
+}
+body[data-agent="Claude Code"] .tool-out.out-lined .out-fold > .out-open {
+  order: 1;
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}

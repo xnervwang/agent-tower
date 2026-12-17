@@ -62,6 +62,9 @@ const STYLES = Object.freeze([
   /* A command's output line by line on a Claude Code or OpenCode page, after chat.css, whose rule for the box's text
      wraps every line. */
   ['media', 'claude-out-lines.css'],
+  /* The row of a fold over the middle of a long output on a Claude Code page, after chat.css, whose rules for the count
+     and Open in editor under the box it sets again in the row. */
+  ['media', 'claude-out-fold.css'],
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
   ['media', 'claude-ended-fold.css'],
