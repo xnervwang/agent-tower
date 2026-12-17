@@ -5,14 +5,15 @@
 'use strict';
 /*
  * A temporary Codex conversation renamed, for test/vscode/chat/run.js, against the stand-in app-server
- * (test/fake-codex-app-server.js) as the first Codex channel, whose requests are logged: with the session list's
- * hourglass on, New in tab with Codex picked starts it in a tab titled with the hourglass. Before its first message its
- * tab's context menu has no Rename Conversation and its header's Chat actions no Rename, and Codex is asked for no
- * name. Once a message is sent and answered, Rename Conversation in its tab's menu and Rename in Chat actions each
- * rename it: Codex is asked to keep each name (thread/name/set) without the hourglass, its tab still draws the hourglass
- * before the new title, and Agent Tower's session list still leaves it out. Its tab closed, Delete Now deletes it in
- * Codex (thread/delete) and Agent Tower no longer has it registered as temporary. The channel setting and the New bar's
- * agent go back as they were.
+ * (test/fake-codex-app-server.js, with test/fake-codex/cxtemprename.js listing the threads sent a message) as the first
+ * Codex channel, whose requests are logged: with the session list's hourglass on, New in tab with Codex picked starts
+ * it in a tab titled with the hourglass. Before its first message its tab's context menu has no Rename Conversation,
+ * Rename in its header's Chat actions and the rename command are refused, saying why, and Codex is asked for no name.
+ * Once a message is sent and answered, Rename Conversation in its tab's menu and Rename in Chat actions each rename it:
+ * Codex is asked to keep each name (thread/name/set) without the hourglass, its tab still draws the hourglass before
+ * the new title, and Agent Tower's session list still leaves it out. Its tab closed, Delete Now deletes it in Codex
+ * (thread/delete) and Agent Tower no longer has it registered as temporary. The channel setting and the New bar's agent
+ * go back as they were.
  */
 const fs = require('fs');
 const os = require('os');
@@ -21,6 +22,8 @@ const sessionList = require('./session-list');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+/* Codex's list of the conversations sent a message, which the session list reads to tell one closed. */
+const LISTED = path.join(ROOT, 'test', 'fake-codex', 'cxtemprename.js');
 const CHANNEL = 'Codex stand-in';
 const CORE = 'xnervwang.agent-tower';
 const HOURGLASS = '⏳';
@@ -55,8 +58,9 @@ async function run(t) {
     await page.locator('.monaco-menu .action-label').first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
     return (await page.locator('.monaco-menu .action-label').allTextContents()).map((x) => x.trim()).filter(Boolean);
   };
+  /* Types `title` in the rename box and resolves with what the box held first, or null when no box came. */
   const typeTitle = async (title) => {
-    await page.waitForSelector('.quick-input-widget input', { state: 'visible', timeout: 10000 });
+    if (!await page.waitForSelector('.quick-input-widget input', { state: 'visible', timeout: 10000 }).then(() => true, () => false)) return null;
     const was = await page.inputValue('.quick-input-widget input').catch(() => null);
     await page.fill('.quick-input-widget input', title);
     await page.keyboard.press('Enter');
@@ -88,7 +92,7 @@ async function run(t) {
     const coreHas = await call(`const e = vscode.extensions.getExtension(${JSON.stringify(CORE)}); const a = e && e.exports && e.exports.agentTower;
       return !!a && Array.isArray(a.features) && a.features.includes("temporary");`).catch(() => false);
     if (!check(coreHas, 'Agent Tower keeps temporary conversations')) return;
-    await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: LOG } }]);
+    await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: LOG, FAKE_CODEX_EXTRA: LISTED } }]);
     await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     if (!check(!!await h.show(), "Agent Tower's session list opens") || !h.sl) return;
     agentBefore = await agentNow();
@@ -114,9 +118,18 @@ async function run(t) {
     const early = await tabMenu(HOURGLASS);
     await page.keyboard.press('Escape');
     check(early.length > 0 && !early.includes('Rename Conversation'), "before its first message its tab's menu has no Rename Conversation", early);
+    /* The page offers Rename in Chat actions once the conversation has a title, which the tab's placeholder gives it;
+       the host refuses it there as it refuses the command. */
     const earlyActions = await actions(chat);
-    await closeActions(chat);
-    check(!!earlyActions && !earlyActions.includes('Rename'), "and its header's Chat actions no Rename", earlyActions);
+    if (earlyActions && earlyActions.includes('Rename')) {
+      await chat.evaluate(() => { [...document.querySelectorAll('.cx-pop:not(.cx-sub) .cx-pop-item')].find((x) => x.textContent.trim() === 'Rename').click(); });
+      check(await until(() => toast(REFUSAL).isVisible().catch(() => false), 10000), "Rename in its header's Chat actions is refused, saying why");
+      check(!await page.locator('.quick-input-widget input:visible').count().catch(() => 0), 'without asking for a title');
+      await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+    } else {
+      await closeActions(chat);
+      check(!!earlyActions, "its header's Chat actions opens", earlyActions);
+    }
     const refused = await call('return vscode.commands.executeCommand("agentTower.chat.renameConversation", arg, "Too early");', id).catch((e) => String(e));
     check(refused === false, 'the rename command refuses it', refused);
     check(await until(() => toast(REFUSAL).isVisible().catch(() => false), 10000), 'saying why');
