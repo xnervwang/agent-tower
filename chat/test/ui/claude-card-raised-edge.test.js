@@ -61,6 +61,9 @@ test('a light page raises its card and message box off the editor background, no
   const r = ruleOf(LOOK, 'body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"])');
   assert.ok(r, 'a light, not high contrast, non-Codex rule sets the raised surface');
   assert.equal(r.decl['--at-raised'], 'color-mix(in srgb, white 40%, var(--vscode-editor-background))');
+  /* The message box takes the same surface rather than its own, so that its edge and the mode line's agree. */
+  assert.equal(valueOf(LOOK, 'body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) #composer', '--box-raised'), 'var(--at-raised)');
+  assert.equal(valueOf(CHAT, 'body.vscode-light #composer', '--box-raised'), 'color-mix(in srgb, white 40%, var(--page-bg))');
   /* The page-wide light rule it overrides lifts the page background, the side bar's in the side bar. */
   assert.equal(valueOf(CHAT, 'body.vscode-light', '--at-raised'), 'color-mix(in srgb, white 40%, var(--at-bg))');
   /* On a side-bar ground the side bar's background stands in for the editor's, so the raised surface follows it. */

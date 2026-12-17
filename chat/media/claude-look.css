@@ -113,6 +113,9 @@ body.vscode-light:not([data-agent="Codex"]) {
 body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) {
   --at-raised: color-mix(in srgb, white 40%, var(--vscode-editor-background));
 }
+body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) #composer {
+  --box-raised: var(--at-raised);
+}
 body.vscode-high-contrast:not([data-agent="Codex"]) {
   --cc-primary: var(--vscode-foreground);
   --cc-quiet: var(--vscode-descriptionForeground);
