@@ -313,7 +313,8 @@ async function run(t) {
     check(!!back && Math.abs(back.box - 10) <= 1, 'it lands where the pin stood, as the panel\'s Previous Prompt leaves a message at the top of its turn, so it is not pinned over itself', back);
   }
   /* Your message one pixel short of where the pin stands is not pinned; one pixel past it, it is, its box still in
-     sight under the pin, with its turn going on below. */
+     sight under the pin, with its turn going on below. A zoomed-out window scrolls by whole screen pixels, so the box
+     lands within one of where it was asked to be, still on that side of the pin. */
   const atPin = (dy) => chat.evaluate(async (dy) => {
     const l = document.getElementById('log');
     const us = [...document.querySelectorAll('#log .msg.user')];
@@ -331,10 +332,10 @@ async function run(t) {
   }, dy);
   const short = await atPin(-1);
   const notYet = await pinState();
-  check(!!short && Math.abs(short.top - 11) <= 0.5 && !notYet.shown, 'your message a pixel short of where the pin stands is not pinned', { short, notYet });
+  check(!!short && SP.near(short.top, 11, PX) && short.top > 10 && !notYet.shown, 'your message a pixel short of where the pin stands is not pinned', { short, notYet });
   const over = await atPin(1);
   const pinnedOver = await pinState();
-  check(!!over && Math.abs(over.top - 9) <= 0.5 && pinnedOver.shown && pinnedOver.item === over.id && Math.abs(pinnedOver.top - 10) <= 0.5,
+  check(!!over && SP.near(over.top, 9, PX) && over.top < 10 && pinnedOver.shown && pinnedOver.item === over.id && Math.abs(pinnedOver.top - 10) <= 0.5,
     'a pixel past it, the message is pinned at once, its box still in sight under the pin', { over, pinnedOver });
   /* The next message 50 px from the top: the one before it stays pinned, pushed up so that its bottom keeps 24px above
      the next message's box, cut off at the top of the log. */
