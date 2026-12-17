@@ -4999,6 +4999,9 @@ async function main() {
     /* A Codex request to change one file with a Claude Code page's file line and change box: the folder and the lines
        added and removed under the question, the change in the card's well, its lines' left edge (lib/cx-cx101shared7.js). */
     if (!real && step('cx-cx101shared7')) await require('./lib/cx-cx101shared7').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex request card's lines added and removed filled as the other pages fill them, and its long line cut with its
+       words (lib/cx-cx101shared8.js). */
+    if (!real && step('cx-cx101shared8')) await require('./lib/cx-cx101shared8').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
