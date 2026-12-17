@@ -85,16 +85,66 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const rec = (s, i) => st.record(s, i);
     const g = st.groups();
     eq([g.map((x) => x.name), rec('codex', 'c-0002').group === g[0].id, rec('codex', 'c-0001').archived, rec('codex', 'c-0001').archivedAt,
-      rec('codex', 'c-0001').group, rec('codex', 'c-0003').pinned, rec('codex', 'c-0004').color, st.imported('codex') > 0, st.imported('claude-code')],
+      rec('codex', 'c-0001').group, rec('codex', 'c-0003').pinned, rec('codex', 'c-0004').color, st.imported(L.importMark('codex')) > 0, st.imported(L.importMark('claude-code'))],
     [['Plugins'], true, true, now0 - 50 * DAY, null, true, 'green', true, 0],
     'the import is done once and puts groups, pins, colours and archived conversations (with when, and out of their group) in the store; a source that answers null is asked again');
     await list.refresh({ relist: true });
     st.flush();
-    eq([st.imported('claude-code'), st.groups().length], [0, 1], 'a source that still cannot read its list\'s state is not counted imported');
+    eq([st.imported(L.importMark('claude-code')), st.groups().length], [0, 1], 'a source that still cannot read its list\'s state is not counted imported');
     codex.sessions.push(conv('c-late', { title: 'Read late' }));
     await list.refresh({ relist: true });
     eq([rec('codex', 'c-late').archived, list.model().sections.find((x) => x.key === 'archived').rows.some((r) => r.title === 'Read late')], [true, true],
       'a conversation the import names as archived before the source lists it is archived once it shows up');
+    list.dispose();
+  }
+
+  /* ── The import into a record Agent Plus's list kept ── */
+  {
+    const t = setup();
+    /* The record as Agent Plus left it: its own import marks, a group, a colour, a pin, a group taken away and an archive
+       undone. */
+    const { createStore, projectOf } = require(path.join(root, 'src', 'session-store.js'));
+    const project = projectOf([t.folder], null);
+    clock = now0 - 30 * DAY;
+    const old = createStore({ dir: path.join(t.shared, 'session-list'), key: project.key, now });
+    old.markImported('claude-code');
+    old.markImported('codex');
+    const kept = old.newGroup('Kept');
+    old.setGroup([['claude-code', 'k-grouped']], kept);
+    old.color([['claude-code', 'k-colored']], 'blue');
+    old.setGroup([['claude-code', 'k-ungrouped']], kept);
+    old.setGroup([['claude-code', 'k-ungrouped']], null);
+    old.archive([['claude-code', 'k-unarchived']], true);
+    old.archive([['claude-code', 'k-unarchived']], false);
+    old.dispose();
+    clock = now0;
+    const ids = ['k-grouped', 'k-colored', 'k-ungrouped', 'k-unarchived', 'k-new', 'k-new2', 'k-gone'];
+    let asked = 0;
+    const claude = source('claude-code', ids.slice(0, 6).map((i) => conv(i)), { imported: () => {
+      asked++;
+      return { archived: [{ sessionId: 'k-unarchived', at: now0 - 60 * DAY }, { sessionId: 'k-new2', at: now0 - 60 * DAY }],
+        groups: [{ name: 'Old', sessionIds: ['k-grouped', 'k-ungrouped', 'k-new'] }, { name: 'Nobody', sessionIds: ['k-grouped', 'k-ungrouped'] }],
+        pinned: ['k-colored', 'k-new'], colors: { 'k-colored': 'red', 'k-new': 'purple', 'k-gone': 'green' } };
+    } });
+    t.entries.push({ id: 'claude-code', source: claude });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    const st = list.store();
+    st.flush();
+    const rec = (i) => st.record('claude-code', i);
+    const groups = st.groups();
+    const byName = (n) => (groups.find((g) => g.name === n) || {}).id;
+    eq([asked, groups.map((g) => g.name), rec('k-new').group === byName('Old'), rec('k-new').pinned, rec('k-new').color, rec('k-new2').archived, rec('k-gone').color],
+      [1, ['Kept', 'Old'], true, true, 'purple', true, 'green'],
+      "Agent Tower imports once though Agent Plus's list marked the source imported, and fills what the record never had");
+    eq([rec('k-grouped').group === kept, rec('k-colored').color, rec('k-colored').pinned, rec('k-ungrouped').group, rec('k-unarchived').archived],
+      [true, 'blue', true, null, false],
+      'what the record already had, or had cleared, stays: a group, a colour, a group taken away, an archive undone; a pin is added');
+    st.color([['claude-code', 'k-new']], 'cyan');
+    await list.refresh({ relist: true });
+    st.flush();
+    eq([asked, rec('k-new').color, st.imported(L.importMark('claude-code')) > 0], [1, 'cyan', true],
+      'the import is not done again, and a change made after it stays');
     list.dispose();
   }
 

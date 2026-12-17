@@ -32,6 +32,10 @@ const sources = require('./sources');
 const rules = require('./session-rules');
 const { createStore, projectOf, keyOf, COLORS } = require('./session-store');
 const sourceIds = require('./source-ids');
+/* The mark the store keeps for Agent Tower's one import from a source (importOnce), apart from the one Agent Plus's list
+   kept for its own; and the time an imported value is stamped with, older than any change. */
+const importMark = (sourceId) => `agent-tower:${sourceIds.canonical(String(sourceId))}`;
+const IMPORT_AT = 1;
 const { elsewhere: otherWindows, windowLabel } = require('./session-windows');
 const processLines = require('./process-lines');
 const { sharedHome } = require('./files');
@@ -360,36 +364,48 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     await importOnce(e);
   }
 
+  /*
+   * The one import of a source's own list state for this project (docs/protocol.md importSessions): what the agent's own
+   * list, or the extension it replaces, kept. It is copied once, from there into this list, and never back. Agent Tower
+   * keeps its own mark of it (importMark), since the record is shared with Agent Plus, whose list marked its sources
+   * imported in its time; what Agent Plus's list kept is in the same record already. Every value is stamped as older
+   * than any change (IMPORT_AT), so it fills only a field never set here: a group, pin, colour or archive the user set
+   * or cleared in this list, or in Agent Plus's, stays as it is.
+   */
   async function importOnce(e) {
-    if (store.imported(e.id)) return;
+    const mark = importMark(e.id);
+    if (store.imported(mark)) return;
     const fn = gated(e.source, 'sessionImport', 'importSessions');
     if (fn) {
       let got = null;
       try { got = await settle(fn({ folders: folders() }), pageMs, null); } catch (_) { got = null; }
       if (!got) return;
+      const at = IMPORT_AT;
       /* Any id the source names, listed yet or not: one the source has not read yet when the list first sees it, as an
          archived conversation in a folder read later, would otherwise miss the one import it has. */
       const mine = (id) => sources.usableId(id);
       for (const a of Array.isArray(sources.get(got, 'archived')) ? sources.get(got, 'archived') : []) {
         const id = sources.get(a, 'sessionId');
-        if (mine(id)) store.archive([[e.id, id]], true, { since: moment(sources.get(a, 'at')), keepPin: true });
+        if (mine(id)) store.archive([[e.id, id]], true, { since: moment(sources.get(a, 'at')), keepPin: true, at });
       }
       const byName = new Map(store.groups().map((g) => [g.name.toLowerCase(), g.id]));
       for (const g of Array.isArray(sources.get(got, 'groups')) ? sources.get(got, 'groups') : []) {
         const name = str(sources.get(g, 'name'), 100).trim();
-        const members = (Array.isArray(sources.get(g, 'sessionIds')) ? sources.get(g, 'sessionIds') : []).filter(mine);
+        /* Only the members whose group was never set here and that are not archived: a group none of them takes is not
+           made. */
+        const members = (Array.isArray(sources.get(g, 'sessionIds')) ? sources.get(g, 'sessionIds') : []).filter(mine)
+          .filter((m) => { const r = store.record(e.id, m); return !r.archived && !r.setAt.group; });
         if (!name || !members.length) continue;
         let id = byName.get(name.toLowerCase());
         if (!id) { id = store.newGroup(name); if (!id) continue; byName.set(name.toLowerCase(), id); }
-        const archived = new Set(members.filter((m) => store.record(e.id, m).archived));
-        store.setGroup(members.filter((m) => !archived.has(m)).map((m) => [e.id, m]), id);
+        store.setGroup(members.map((m) => [e.id, m]), id, { at });
       }
       const pinned = (Array.isArray(sources.get(got, 'pinned')) ? sources.get(got, 'pinned') : []).filter(mine);
-      if (pinned.length) store.pin(pinned.map((m) => [e.id, m]), true);
+      if (pinned.length) store.pin(pinned.map((m) => [e.id, m]), true, { at });
       const colors = sources.get(got, 'colors');
-      if (colors && typeof colors === 'object') for (const id of Object.keys(colors)) if (mine(id) && COLORS.includes(colors[id])) store.color([[e.id, id]], colors[id]);
+      if (colors && typeof colors === 'object') for (const id of Object.keys(colors)) if (mine(id) && COLORS.includes(colors[id])) store.color([[e.id, id]], colors[id], { at });
     }
-    store.markImported(e.id);
+    store.markImported(mark);
   }
 
   /* ── rows ── */
@@ -1756,4 +1772,4 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 }
 
 module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, SWEEP_EVERY_MS, CLOSED_KEY, LAST_NEW_KEY,
-  NEW_ORDER, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS };
+  NEW_ORDER, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS, importMark, IMPORT_AT };
