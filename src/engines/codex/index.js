@@ -1414,9 +1414,11 @@ function createEngine(ctx = {}) {
       if (thread && thread.cwd && thread.cwd !== recorded) { folderNow.delete(String(id)); fireSessions({ sessionId: id }); }
       const conv = wrap(s, channel.name, thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null,
         memories: memoriesOfConfig(await folderRead) });
-      /* Its last activity is that of its record, as its row of the session list has it (mapper.js sessionInfoOf), until
-         a message is sent or answered: opening it again is no activity of its own. */
-      const since = secondsToMs(thread && thread.recencyAt) || secondsToMs(thread && thread.updatedAt);
+      /* Its last activity is when its last turn read ended, as its row of the session list has it (session-list.js), or
+         that of its record when none is read, until a message is sent or answered: opening it again is no activity of
+         its own. */
+      const ends = (thread && Array.isArray(thread.turns) ? thread.turns : []).map((x) => secondsToMs(x && x.completedAt)).filter((x) => x > 0);
+      const since = (ends.length ? Math.max(...ends) : 0) || secondsToMs(thread && thread.recencyAt) || secondsToMs(thread && thread.updatedAt);
       if (since && !('lastActiveAt' in conv)) {
         Object.defineProperty(conv, 'lastActiveAt', { get: () => Math.max(since, Number(conv.lastUserAt) || 0, Number(conv.lastReplyAt) || 0), enumerable: true, configurable: true });
       }
