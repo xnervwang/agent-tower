@@ -4946,6 +4946,9 @@ async function main() {
        light theme, and Tab through the row in the order it is seen with the model's name over the buttons, on the
        stand-in claude program (lib/claude-footer-marks.js). */
     if (!real && step('claude-footer-marks')) await require('./lib/claude-footer-marks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Codex conversation's agent map pill for a paused and a blocked goal on a line of its own under the row of buttons,
+       at its right end, at widths from 262 to 786px (lib/cx-goalpill.js). */
+    if (!real && step('cx-goalpill')) await require('./lib/cx-goalpill').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
