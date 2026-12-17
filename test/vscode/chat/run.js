@@ -4962,6 +4962,10 @@ async function main() {
     /* A Codex conversation's agent map pill for a paused and a blocked goal on a line of its own under the row of buttons,
        at its right end, at widths from 262 to 786px (lib/cx-goalpill.js). */
     if (!real && step('cx-goalpill')) await require('./lib/cx-goalpill').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex sub-agent that asks to run a command once its parent's turn is over: answered, the background agents panel
+       lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
+       nothing (lib/cx-bgstop.js). */
+    if (!real && step('cx-bgstop')) await require('./lib/cx-bgstop').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
