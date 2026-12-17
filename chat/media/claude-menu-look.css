@@ -1,0 +1,68 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The / list and the @ list of a Claude Code or OpenCode page as the Claude Code panel's new look draws its menus: the
+   corners of a large control (8px) and the menu's shadow (none in a high contrast theme), as the model menu has them
+   (claude-look.css). The / list's rows in the menu's ink, the words beside a name in the menu's quiet ink, the theme's
+   own ink in a high contrast theme. Its lit row, by the keys or under the pointer, on the menu's light fill inside a
+   1px ring of the focus colour, its name in the menu's ink and its words in the quiet ink as they are unlit. The sheet
+   comes after chat.css, claude-look.css, claude-command-rows.css, claude-command-sections.css and
+   claude-menu-hover.css, whose rules for the lists it replaces, and uses claude-look.css's inks. A Codex page keeps
+   its own lists. */
+body:not([data-agent="Codex"]) #menu:is([data-kind="slash"], [data-kind="at"]) {
+  border-radius: 8px;
+  box-shadow: var(--cc-menu-shadow);
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] {
+  --muted: var(--cc-menu-quiet);
+  color: var(--cc-menu-ink);
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item {
+  color: var(--cc-menu-ink);
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item :is(.menu-desc, .menu-trail, .menu-effort-now) {
+  color: var(--cc-menu-quiet);
+  opacity: 1;
+}
+body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash"] .menu-item.active {
+  background: var(--at-fill);
+  color: var(--cc-menu-ink);
+  outline: 1px solid var(--at-accent);
+  outline-offset: -1px;
+}
+
+/* The / list's names and the words beside them laid out as the panel's command rows: the name at least 8.6em wide (30%
+   of the view in a narrow one) and wrapped onto up to four lines rather than cut, the words 10px after it on the
+   name's baseline, 2px higher than the font's size a line, cut with an ellipsis down to 3em and put under the name when
+   even that does not fit. An action's words (data-noted="hint", chat.js panelRow) show whole or not at all: words that
+   do not fit after the name go to a line the row clips away. A switch's row keeps its own layout. */
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch):has(> .menu-desc) {
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 0;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch) > .menu-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  min-width: min(8.6em, 30vw);
+  flex-shrink: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch) > .menu-desc {
+  flex: 1 1 8em;
+  min-width: 3em;
+  line-height: calc(var(--vscode-chat-font-size, 13px) + 2px);
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel[data-noted="hint"] {
+  overflow: clip;
+  overflow-clip-margin: content-box;
+}
+body:not([data-agent="Codex"]) #menu[data-kind="slash"] .menu-item.panel[data-noted="hint"] > .menu-desc {
+  flex-basis: auto;
+  margin-bottom: -2em;
+}

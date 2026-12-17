@@ -98,7 +98,7 @@ test('a Codex conversation\'s / list has of the page\'s buttons only Plan mode a
 
 test('a failed file search reaches the @ list as its error, and a Codex $ list with no match stays open and says so', () => {
   assert.match(PAGE, /\.\.\.\(typeof m\.error === 'string' && m\.error \? \{ error: m\.error \} : \{\}\) \};/);
-  assert.match(PAGE, /menu\.loading \? 'Looking for files…' : menu\.error \? 'Unable to search files' : 'No file matches'/);
+  assert.match(PAGE, /menu\.loading \? 'Looking for files…' : menu\.error \? 'Unable to search files' : \(AGENT === 'Codex' \? 'No file matches' : 'No files found'\)/);
   assert.match(PAGE, /if \(!got\.items\.length && !got\.loading && !got\.error && AGENT !== 'Codex'\) \{ closeMenu\(\); return; \}/);
   assert.match(PAGE, /if \(!rows\.length && menu\.kind === 'skill'\) rows\.push\(el\('div', 'menu-empty', 'No skills or apps found'\)\);/);
   assert.match(PAGE, /if \(!rows\.length && menu\.kind === 'slash' && CH\) rows\.push\(el\('div', 'menu-empty', 'No commands'\)\);/,

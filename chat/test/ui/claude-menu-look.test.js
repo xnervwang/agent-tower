@@ -1,0 +1,88 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The / and @ lists of a Claude Code or OpenCode page as the Claude Code panel's new look draws its menus
+ * (media/claude-menu-look.css): their corners and shadow, the / list's inks and lit row, the layout of a command's
+ * name and the words beside it, with the sheet's place among the page's style sheets and the page's marking of an
+ * action's words (chat.js panelRow); and the words of an empty list of files.
+ */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const { rulesOf, of } = require('./css-rules');
+const { at } = require('./page-order');
+
+const MEDIA = path.join(__dirname, '..', '..', 'media');
+const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
+const CSS = read('claude-menu-look.css');
+const RULES = rulesOf(CSS);
+const PAGE = read('chat.js');
+const NOT_CODEX = 'body:not([data-agent="Codex"])';
+
+test('the sheet comes after the sheets whose rules for the lists it replaces', () => {
+  const me = at('claude-menu-look.css');
+  assert.ok(me > 0, 'the page loads the sheet');
+  for (const f of ['chat.css', 'claude-look.css', 'claude-command-rows.css', 'claude-command-sections.css', 'claude-menu-hover.css', 'claude-file-rows.css']) {
+    assert.ok(at(f) >= 0 && at(f) < me, `after ${f}`);
+  }
+});
+
+test('both lists have the corners of a large control and the menu shadow, as the model menu', () => {
+  const d = of(RULES, `${NOT_CODEX} #menu:is([data-kind="slash"], [data-kind="at"])`);
+  assert.strictEqual(d['border-radius'], '8px');
+  assert.strictEqual(d['box-shadow'], 'var(--cc-menu-shadow)');
+  /* The shadow the model menu has, none in a high contrast theme. */
+  const look = read('claude-look.css');
+  assert.match(look, /--cc-menu-shadow: 0 1px 3px #0003, 0 8px 24px #00000052;/);
+  assert.match(look, /--cc-menu-shadow: 0 1px 3px #00000014, 0 8px 24px #0000001a;/);
+  assert.match(look, /--cc-menu-shadow: none;/);
+});
+
+test('the / list is in the menu ink, the words beside a name in the quiet ink at full strength', () => {
+  assert.strictEqual(of(RULES, `${NOT_CODEX} #menu[data-kind="slash"]`).color, 'var(--cc-menu-ink)');
+  assert.strictEqual(of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item`).color, 'var(--cc-menu-ink)');
+  const words = of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item :is(.menu-desc, .menu-trail, .menu-effort-now)`);
+  assert.strictEqual(words.color, 'var(--cc-menu-quiet)');
+  assert.strictEqual(words.opacity, '1');
+});
+
+test('the lit row of the / list is on the light fill inside a 1px ring of the focus colour, its name unchanged', () => {
+  const d = of(RULES, `${NOT_CODEX}:not(.vscode-high-contrast) #menu[data-kind="slash"] .menu-item.active`);
+  assert.strictEqual(d.background, 'var(--at-fill)');
+  assert.strictEqual(d.color, 'var(--cc-menu-ink)');
+  assert.strictEqual(d.outline, '1px solid var(--at-accent)');
+  assert.strictEqual(d['outline-offset'], '-1px');
+});
+
+test('a command name is at least min(8.6em, 30vw) wide and wraps onto up to four lines', () => {
+  const row = of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch):has(> .menu-desc)`);
+  assert.strictEqual(row['flex-wrap'], 'wrap');
+  assert.strictEqual(row['align-items'], 'baseline');
+  assert.strictEqual(row['column-gap'], '10px');
+  const name = of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch) > .menu-name`);
+  assert.strictEqual(name['min-width'], 'min(8.6em, 30vw)');
+  assert.strictEqual(name['white-space'], 'normal');
+  assert.strictEqual(name['-webkit-line-clamp'], '4');
+  const words = of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel:not(.menu-switch) > .menu-desc`);
+  assert.strictEqual(words.flex, '1 1 8em');
+  assert.strictEqual(words['min-width'], '3em');
+  assert.strictEqual(words['line-height'], 'calc(var(--vscode-chat-font-size, 13px) + 2px)');
+});
+
+test('an action\'s words show whole or not at all', () => {
+  const row = of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel[data-noted="hint"]`);
+  assert.strictEqual(row.overflow, 'clip');
+  assert.strictEqual(row['overflow-clip-margin'], 'content-box');
+  const words = of(RULES, `${NOT_CODEX} #menu[data-kind="slash"] .menu-item.panel[data-noted="hint"] > .menu-desc`);
+  assert.strictEqual(words['flex-basis'], 'auto');
+  assert.strictEqual(words['margin-bottom'], '-2em');
+  assert.match(PAGE, /if \(!it\.trail && it\.note\) row\.dataset\.noted = 'hint';/);
+});
+
+test('an empty list of files says No files found on a Claude Code or OpenCode page, Codex keeping its words', () => {
+  assert.match(PAGE, /'Unable to search files' : \(AGENT === 'Codex' \? 'No file matches' : 'No files found'\)/);
+});
