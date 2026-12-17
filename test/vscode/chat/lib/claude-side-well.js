@@ -35,12 +35,14 @@
  * light; the text of the Write call's lines, of the command's output and of the code block in the page's ink, not the
  * strong ink of its other text; and the rail's buttons at the right edge on the page's raised surface, their marks in
  * its accent, not the theme's white widget with a blue mark. The engine for new conversations, the theme, the colours
- * set on it and the channel setting are put back as they were.
+ * set on it, the channel setting and the secondary side bar, closed again when it was before the step, are put back as
+ * they were.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
 const SP = require('./screen-px');
 const { pointerAway } = require('./pointer-away');
+const { sideShown } = require('./editor-room');
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -208,6 +210,9 @@ async function run(t) {
   const engine = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg, vscode.ConfigurationTarget.Global); return true;', v);
   const log = path.join(root, 'claude-side-well.jsonl');
   let tab = '';
+  /* Whether the side bar the conversation opens in was shown before the step: left open, it narrows the editor area
+     for the steps after this one. */
+  const sideWas = await sideShown(page);
   /* The frame of conversation `id`'s page with the message box whose webview lies over the side bar. */
   const inSide = (id, ms) => until(async () => {
     const area = await page.locator(SIDE).first().boundingBox().catch(() => null);
@@ -325,7 +330,21 @@ async function run(t) {
     /* The code block's copy button of page `p` at rest, with the pointer on the block, on the button and pressed. At rest
        neither the pointer nor the focus is in the block: the focus a press leaves there draws it as the pointer does. */
     const copyStates = async (p, where, pictured) => {
-      const neutral = () => p.locator('#log .msg.reply .md p').last().hover();
+      /* The pointer on the words of the reply's last line of prose, above the code block: the middle of that line's
+         first word, as the time line that starts the reply's first line floats over the left of the paragraph's box,
+         over the box's middle where the column is narrow. */
+      const neutral = async () => {
+        const para = p.locator('#log .msg.reply .md p').last();
+        const at = await para.evaluate((el) => {
+          const rg = document.createRange();
+          rg.selectNodeContents(el);
+          const rows = [...rg.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+          const last = rows[rows.length - 1];
+          const box = el.getBoundingClientRect();
+          return last ? { x: last.left - box.left + Math.min(8, last.width / 2), y: last.top - box.top + last.height / 2 } : null;
+        });
+        return para.hover(at ? { position: at } : {});
+      };
       const quiet = (x, how) => !!x && x.fill.color === 'rgba(0, 0, 0, 0)' && x.fill.image === 'none' && x.edge === 'rgba(0, 0, 0, 0)' && x.radius === '4px' && x.opacity === '1' && x.ink === x.want.quiet && how;
       await neutral();
       await p.evaluate(() => { if (document.activeElement && document.activeElement.closest('.code')) document.activeElement.blur(); });
@@ -438,6 +457,10 @@ async function run(t) {
     await page.keyboard.press('Escape').catch(() => {});
     if (tab) await k.close(tab);
     await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+    if (!sideWas && await sideShown(page)) {
+      await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
+      await until(async () => !(await sideShown(page)) || null, 10000, 100);
+    }
     await engine(engineWas).catch(() => {});
     await k.putBack(was).catch(() => {});
     await custom(customWas === undefined ? null : customWas).catch(() => {});

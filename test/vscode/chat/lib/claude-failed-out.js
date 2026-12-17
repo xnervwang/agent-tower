@@ -27,7 +27,9 @@
  * (pages): on the OpenCode page, whose program ends a failed command's output with "Exit code: N", the five long lines
  * are held and the missing file's words are in the error ink as on the Claude Code page, its box edged in that ink in
  * Default High Contrast; the Codex page keeps its own box, the output's text as one run with nothing in the error ink.
- * The theme, the layout and the tabs are put back as they were.
+ * Each page is laid out to its width once the layout under it is done, the secondary side bar shown first, as a step
+ * before may leave it, and closed while the pages are laid out (lib/editor-room.js). The theme, the layout, the side
+ * bar and the tabs are put back as they were.
  */
 const path = require('path');
 const common = require('./t3-replies-common');
@@ -36,6 +38,10 @@ const { INK } = require('./claude-error-ink');
 const { FAILED } = require('../helper/stand-in-turns/claude-failed-out');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
 const { pointerAway } = require('./pointer-away');
+const { sideBarAway, sideShown, widthTo } = require('./editor-room');
+
+/* The chat view of the secondary side bar, whose focus command shows the side bar. */
+const SIDE_VIEW = 'agentTower.chat.sidebarSecondary';
 
 /* The chat's page this wide, as the panel's page in a window 1100 pixels wide with the side bar beside it. */
 const WIDTH = 742;
@@ -94,27 +100,37 @@ const rowsHigh = (l, n, lh) => !!l && near(l.h, n * lh);
 /* How many characters a row of box `b` holds, as the panel counts them: its width less four, none past a hundred. */
 const columnsOf = (b) => { const n = b.width / (b.font * 0.6) - 4; return n < 100 ? Math.max(n, 10) : Infinity; };
 
-/* t: { page, call, check, shot, until, sleep, folder, root } */
+/* t: { page, call, check, shot, until, sleep, frameWith, folder, root }. The secondary side bar shown first, as a step
+   before this one that opens a conversation there and closes only the conversation leaves it; closed while the pages
+   are WIDTH wide, and shown again after them (lib/editor-room.js); then as it was before the step. */
 async function run(t) {
+  const { page, call, check, until } = t;
+  const sideWas = await sideShown(page);
+  if (!sideWas) await call(`await vscode.commands.executeCommand("${SIDE_VIEW}.focus"); return true;`).catch(() => {});
+  const left = sideWas || !!(await until(async () => (await sideShown(page)) || null, 10000, 100));
+  check(left, 'the secondary side bar is shown before the pages are laid out, as a step before this one may leave it', { sideWas });
+  const putSide = await sideBarAway(t);
+  check(!(await sideShown(page)), 'it is closed while the pages are laid out to their width', true);
+  try { await claudePage(t); } finally {
+    await putSide();
+    check(!left || !!(await sideShown(page)), 'and shown again after them', left);
+    if (!sideWas && await sideShown(page)) {
+      await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
+      await until(async () => !(await sideShown(page)) || null, 10000, 100);
+    }
+  }
+}
+
+async function claudePage(t) {
   const { page, call: api, check, shot, until } = t;
   const themeWas = await api('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => api('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const c = await common.open(t, 'failed-out');
   if (!c) return;
   try {
-    /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it; each
-       time it waits for the page to take its new width. */
-    const layout = (left) => api('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-    const widthNow = () => c.f.evaluate(() => innerWidth).catch(() => 0);
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    let share = area > 0 ? Math.min(0.9, Math.max(0.15, WIDTH / area)) : 0.6;
-    for (let i = 0; i < 4; i++) {
-      const was = await widthNow();
-      await layout(share);
-      const w = await until(async () => { const n = await widthNow(); return n && (n !== was || Math.abs(n - WIDTH) <= 1) ? n : null; }, 10000, 100) || await widthNow();
-      if (!w || Math.abs(w - WIDTH) <= 1) break;
-      share = Math.min(0.9, Math.max(0.15, share * WIDTH / w));
-    }
+    /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it. */
+    const sized = await widthTo(t, c.f, WIDTH);
+    if (Math.abs(sized.width - WIDTH) > 1) console.log(`  note  claude failed out: the page laid out ${sized.width}px wide of ${WIDTH} ${JSON.stringify(sized)}`);
     await c.again();
 
     // FO1. The turn's six calls, each failing with its output.
@@ -272,15 +288,14 @@ function failingView(engine) {
   return vm.toView(vm.reduceAll(events, vm.initialState(), t0 + 10000));
 }
 
-/* t: { page, call, check, shot, until, sleep, frameWith } */
+/* t: { page, call, check, shot, until, frameWith } */
 async function pages(t) {
-  const { page, call: api, check, shot, until, sleep, frameWith } = t;
+  const { page, call: api, check, shot, until, frameWith } = t;
   const themeWas = await api('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => api('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const chatTabs = () => api(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
     .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));`).then((x) => x || [], () => []);
   const closeChat = (id) => api('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => false);
-  const layout = (left) => api('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const list = [
     { engine: 'opencode', agent: 'OpenCode',
       open: async () => {
@@ -304,17 +319,10 @@ async function pages(t) {
       if (!check(!!opened && !!opened.id, `${p.agent}: a new conversation opens in a tab`, opened)) { if (opened) await opened.done(); continue; }
       try {
         /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it. */
-        let chat = null, vw = 0;
-        const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-        for (let i = 0, left = area > 0 ? Math.min(0.9, Math.max(0.15, WIDTH / area)) : 0.6; i < 4; i++) {
-          await layout(left);
-          await sleep(800);
-          chat = await frameWith(page, `body[data-agent="${p.agent}"] #input`, 20000, opened.id);
-          vw = chat ? await chat.evaluate(() => innerWidth).catch(() => 0) : 0;
-          if (!vw || Math.abs(vw - WIDTH) <= 1) break;
-          left = Math.min(0.9, Math.max(0.15, left * WIDTH / vw));
-        }
-        if (!check(!!chat && Math.abs(vw - WIDTH) <= 2, `${p.agent}: the page is about ${WIDTH} pixels wide`, { vw })) continue;
+        const chat = await frameWith(page, `body[data-agent="${p.agent}"] #input`, 20000, opened.id);
+        const sized = chat ? await widthTo(t, chat, WIDTH) : null;
+        const vw = sized ? sized.width : 0;
+        if (!check(!!chat && Math.abs(vw - WIDTH) <= 2, `${p.agent}: the page is about ${WIDTH} pixels wide`, { vw, sized })) continue;
         await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), failingView(p.engine));
         for (const [name, cls, kind] of [THEMES[0], THEMES[2]]) {
           await theme(name);
