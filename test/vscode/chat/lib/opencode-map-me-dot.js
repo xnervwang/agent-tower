@@ -46,7 +46,9 @@ function read() {
   const s = dot ? getComputedStyle(dot) : null;
   return {
     open: !!dlg,
-    dot: s ? { cls: [...dot.classList].filter((x) => x.startsWith('dot-')), fill: s.backgroundColor, ring: s.borderTopColor, ringWidth: s.borderTopWidth } : null,
+    /* The ring is drawn as an inset shadow (claude-map-states.css), its colour and width read from it, else from the border. */
+    dot: s ? ((inset) => ({ cls: [...dot.classList].filter((x) => x.startsWith('dot-')), fill: s.backgroundColor, ring: inset ? inset[1] : s.borderTopColor,
+      ringWidth: inset ? `${inset[2]}px` : s.borderTopWidth }))(/^(.*?)\s+0px 0px 0px (-?[\d.]+)px inset$/.exec(s.boxShadow || '')) : null,
     red: ink('var(--vscode-charts-red, #ef4444)'),
     pending: [...document.querySelectorAll('#log .permission button[data-decision="allowOnce"]')].filter((b) => b.offsetParent !== null).length,
   };

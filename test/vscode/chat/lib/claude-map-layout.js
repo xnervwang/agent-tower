@@ -80,6 +80,8 @@ function readRun() {
     const left = Math.min(...bs.map((b) => b.left)), top = Math.min(...bs.map((b) => b.top)), right = Math.max(...bs.map((b) => b.right)), bottom = Math.max(...bs.map((b) => b.top + b.height));
     return { left, top, right, width: right - left, height: bottom - top }; };
   const cs = (n) => (n ? getComputedStyle(n) : null);
+  /* A ring's colour: of the inset shadow it is drawn with on a Claude Code page (claude-map-states.css), else of its border. */
+  const ringOf = (c) => (c.boxShadow && c.boxShadow !== 'none' ? c.boxShadow.replace(/\s+-?[\d.]+px.*$/, '') : c.borderTopColor);
   const probe = document.createElement('span');
   document.body.append(probe);
   const ink = (v) => { probe.style.color = ''; probe.style.color = v; return getComputedStyle(probe).color; };
@@ -91,7 +93,7 @@ function readRun() {
   const sub = q('.map-children .map-card.map-row');
   const dot = (row) => { const d = row ? row.querySelector('.map-line > .map-dot') : null; const c = cs(d);
     return d ? { cls: [...d.classList].find((x) => x.startsWith('dot-')) || '', box: box(d), fill: c.backgroundColor, opacity: c.opacity, mask: c.maskImage || c.webkitMaskImage || '',
-      border: c.borderTopWidth, ring: c.borderTopColor } : null; };
+      border: c.borderTopWidth, ring: ringOf(c) } : null; };
   const headDot = q('.map-top > .map-dot');
   const hc = cs(headDot);
   const dc = cs(dlg);
@@ -110,7 +112,7 @@ function readRun() {
     filter: (() => { const b = document.getElementById('subBtn'); if (!b || b.hidden) return null; const r = b.getBoundingClientRect(), s = getComputedStyle(b);
       return { label: text(b), runs: b.classList.contains('runs'), h: r.height, fill: s.backgroundColor, margin: s.margin }; })(),
     headDot: headDot ? { cls: [...headDot.classList].find((x) => x.startsWith('dot-')) || '', fill: hc.backgroundColor, opacity: hc.opacity, border: hc.borderTopWidth,
-      ring: hc.borderTopColor } : null,
+      ring: ringOf(hc) } : null,
     want: { raised: fill('var(--at-raised)'), edge: ink('var(--at-float-border)'), strong: ink('var(--cc-ink-strong)'), read: ink('var(--cc-ink-read)'), quiet: ink('var(--cc-dialog-quiet)'),
       icon: parseFloat(getComputedStyle(document.body).getPropertyValue('--cc-icon')) || 16 },
   };
