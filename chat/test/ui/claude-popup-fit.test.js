@@ -75,13 +75,14 @@ test("Status's labels take the widest word among them, up to 40%", () => {
 test("a dialog's add button in the title bar, its mark alone on a narrow page", () => {
   assert.equal(rule(FIT, `${SCOPE}.cl-cover`)['container-type'], 'inline-size');
   const b = rule(FIT, `${SCOPE}.cl-dialog-head-slot > .cl-hook-add`);
-  assert.deepEqual([b.gap, b.padding, b['font-weight'], b['line-height'], b.color, b['border-radius']], ['2px', '3px 6px 3px 3px', '500', 'max(18px, 1.4em)', 'var(--cc-primary)', '6px']);
+  assert.deepEqual([b.gap, b.margin, b.padding, b['font-weight'], b['line-height'], b.color, b['border-radius']],
+    ['2px', 'calc((max(24px, 1lh + 3px) - 1lh - 6px) / 2) -4px 0 0', '3px 6px 3px 3px', '500', 'max(18px, 1.4em)', 'var(--cc-primary)', '6px']);
   assert.equal(rule(FIT, `${SCOPE}.cl-dialog-head-slot > .cl-hook-add:hover`).background, 'var(--at-fill-hover)');
   assert.equal(rule(FIT, 'body.vscode-high-contrast:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add > span')['text-decoration'], 'underline');
   assert.equal(rule(FIT, 'body.vscode-high-contrast:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add:hover:not(:focus-visible)').outline, '1px dashed var(--at-accent)');
   const narrow = /@container \(width <= 22em\) \{(.*?\}) \}/.exec(flat(FIT));
   assert.ok(narrow, 'a query for a page at most 22em wide');
-  assert.match(narrow[1], /\.cl-hook-add \{ margin-right: -6px; padding: calc\(14px - var\(--cc-icon\) \/ 2\); \}/);
+  assert.match(narrow[1], /\.cl-hook-add \{ margin: calc\(\(max\(24px, 1lh \+ 3px\) - 28px\) \/ 2\) -7px -2px 0; padding: calc\(14px - var\(--cc-icon\) \/ 2\); \}/);
   assert.match(narrow[1], /\.cl-hook-add > span \{ position: absolute; overflow: hidden; clip-path: inset\(50%\); white-space: nowrap; width: 1px; height: 1px; \}/);
   /* The words are in a span of their own and the button has them as its title, for Add server and Add hook alike. */
   for (const words of ['Add server', 'Add hook']) {
@@ -131,7 +132,7 @@ test("the hues are the panel's: Claude's orange turned, at three lightnesses by 
     assert.equal(dark[`--context-${k}`], `oklch(from var(--cu-orange) var(--cu-${v}))`, k);
     assert.equal(rule(HUES, `${SCOPE}.cu-c-${k}`).background, `var(--context-${k})`, k);
   }
-  assert.equal(dark['--context-buffer'], 'var(--cc-quiet)');
+  assert.equal(dark['--context-buffer'], 'var(--cc-dialog-quiet)');
   assert.equal(rule(HUES, `${SCOPE}.cu-c-buffer`).background, 'var(--context-buffer)');
   const light = rule(HUES, 'body:is(.vscode-light, .vscode-high-contrast-light):not([data-agent="Codex"])');
   assert.deepEqual([light['--cu-deep'], light['--cu-mid'], light['--cu-pale']], ['.44', '.56', '.65']);

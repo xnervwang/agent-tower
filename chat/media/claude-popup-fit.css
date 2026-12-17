@@ -14,9 +14,10 @@
    - Status's labels in a column as wide as the widest word among them, up to 40% of the rows, and the values in the
      rest, as the panel's new look lays its rows.
    - a dialog's Add server and Add hook in the title bar: the mark and the words 2px apart and 500 heavy, 3px over and
-     under them and 6px after, on a ghost button's fill under the pointer; in a high contrast theme the words
-     underlined and the dashed ring of the focus colour under the pointer. On a page at most 22em wide the mark alone
-     in a 28px square against the close button, the words left for a screen reader.
+     under them and 6px after, centred on a title line of at least 24px, 3px before the close button, on a ghost
+     button's fill under the pointer; in a high contrast theme the words underlined and the dashed ring of the focus
+     colour under the pointer. On a page at most 22em wide the mark alone in a 28px square against the close button,
+     the words left for a screen reader.
    - the MCP servers dialog's link in the panel's link colour, at a lightness of at least .76 in a dark theme and at
      most .52 in a light one, and in a high contrast theme underlined at 75% of its colour, 2px under the words.
    After chat.css, claude-extras.css, claude-look.css and claude-file-rows.css, whose rules for these it replaces. A
@@ -51,7 +52,7 @@ body:not([data-agent="Codex"]) .cl-cover {
 }
 body:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add {
   gap: 2px;
-  margin: 0 -3px 0 0;
+  margin: calc((max(24px, 1lh + 3px) - 1lh - 6px) / 2) -4px 0 0;
   padding: 3px 6px 3px 3px;
   border-radius: 6px;
   color: var(--cc-primary);
@@ -72,7 +73,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-h
 }
 @container (width <= 22em) {
   body:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add {
-    margin-right: -6px;
+    margin: calc((max(24px, 1lh + 3px) - 28px) / 2) -7px -2px 0;
     padding: calc(14px - var(--cc-icon) / 2);
   }
   body:not([data-agent="Codex"]) .cl-dialog-head-slot > .cl-hook-add > span {

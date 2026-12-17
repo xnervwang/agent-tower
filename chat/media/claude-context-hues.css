@@ -3,12 +3,12 @@
    All rights reserved. */
 
 /* On a Claude Code or OpenCode page the categories take the colours of the panel's new look: one Claude Code names
-   (context-usage.js swatches, .cu-c-<name>) a colour of Claude's orange turned round the hue, at a lightness of .62, .72
-   or .83 in a dark and a dark high contrast theme and .44, .56 or .65 in a light and a light high contrast one; the
-   buffer kept for compacting the quiet ink, in a high contrast theme the text colour 55% into the page; a category it
-   does not name one of the panel's eight chart colours by its place in the table (.cu-chart-1 to .cu-chart-8); free
-   space the stronger hairline the bar lies on. The box over the ring colours them alike. After chat.css and
-   context-usage.css, whose colours of the categories it replaces there; a Codex page keeps those. */
+   (context-usage.js swatches, .cu-c-<name>) a colour of Claude's orange turned round the hue, at a lightness of .62,
+   .72 or .83 in a dark and a dark high contrast theme and .44, .56 or .65 in a light and a light high contrast one;
+   the buffer kept for compacting a dialog's quiet ink, in a high contrast theme the text colour 55% into the page; a
+   category it does not name one of the panel's eight chart colours by its place in the table (.cu-chart-1 to
+   .cu-chart-8); free space the stronger hairline the bar lies on. The box over the ring colours them alike. After
+   chat.css and context-usage.css, whose colours of the categories it replaces there; a Codex page keeps those. */
 body:not([data-agent="Codex"]) {
   --cu-deep: .62;
   --cu-mid: .72;
@@ -22,7 +22,7 @@ body:not([data-agent="Codex"]) {
   --context-agents: oklch(from var(--cu-orange) var(--cu-deep) .07 calc(h + 25));
   --context-memory: oklch(from var(--cu-orange) var(--cu-mid) .14 calc(h + 95));
   --context-skills: oklch(from var(--cu-orange) var(--cu-mid) .15 calc(h + 315));
-  --context-buffer: var(--cc-quiet);
+  --context-buffer: var(--cc-dialog-quiet);
 }
 body:is(.vscode-light, .vscode-high-contrast-light):not([data-agent="Codex"]) {
   --cu-deep: .44;

@@ -14,8 +14,8 @@
  *   @ list     its rows end 5px from its right edge while nothing scrolls and run up to its bar while it scrolls
  *   colours    in Dark Modern, Light Modern and Default High Contrast each category of the Context usage dialog Claude
  *              Code names has the colour of its id, worked out from Claude's orange as the panel's are, the one it
- *              gives no known id the chart colour of its place, the buffer the quiet ink (in high contrast the text
- *              colour 55% into the page), free space the stronger hairline
+ *              gives no known id the chart colour of its place, the buffer a dialog's quiet ink (in high contrast
+ *              the text colour 55% into the page), free space the stronger hairline
  *   Status     262 pixels wide, Environment's labels take "Organization", wider than 40% of the rows, whole
  *   MCP        262 pixels wide, Add server is its mark alone, 28px square, its words for a screen reader and its title,
  *              and the title stays on one line; 400 pixels wide its words show, 500 heavy; the link in the panel's link
@@ -106,7 +106,7 @@ function readHues(arg) {
   const charts = ['rgb(from var(--vscode-charts-orange, #f97316) r g b / 1)', 'var(--vscode-charts-blue, #3b82f6)', 'var(--vscode-charts-green, #22c55e)',
     'var(--vscode-charts-yellow, #eab308)', 'var(--vscode-charts-purple, #a855f7)', 'var(--vscode-charts-red, #ef4444)', 'var(--vscode-terminal-ansiCyan)',
     'var(--vscode-charts-foreground, #888)'].map((v) => resolve(v));
-  return { open: true, rows, want, vars, charts, quiet: resolve('var(--cc-quiet)'), hcBuffer: resolve('color-mix(in srgb, var(--cc-primary) 55%, var(--at-bg))'),
+  return { open: true, rows, want, vars, charts, quiet: resolve('var(--cc-dialog-quiet)'), hcBuffer: resolve('color-mix(in srgb, var(--cc-primary) 55%, var(--at-bg))'),
     hairline: resolve('var(--at-hairline-strong)', box) };
 }
 
@@ -134,12 +134,13 @@ function readMcp() {
   const title = box.querySelector('.cl-dialog-title');
   const link = box.querySelector('.cl-link');
   const words = add && add.querySelector('span');
-  const rect = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { width: r.width, height: r.height }; };
+  const rect = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { width: r.width, height: r.height, top: r.top, right: r.right, left: r.left }; };
+  const close = box.querySelector('.cl-dialog-head [aria-label="Close"]');
   const dark = document.body.classList.contains('vscode-dark');
   const light = document.body.classList.contains('vscode-light');
   const linkWant = dark ? resolve('oklab(from rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2)) max(l, .76) a b / 1)')
     : light ? resolve('oklab(from var(--vscode-textLink-foreground) min(l, .52) a b / 1)') : resolve('var(--vscode-textLink-foreground)');
-  return { open: true, add: rect(add), addTitle: add ? add.title : '', addWeight: add ? getComputedStyle(add).fontWeight : '', words: rect(words),
+  return { open: true, add: rect(add), close: rect(close), addTitle: add ? add.title : '', addWeight: add ? getComputedStyle(add).fontWeight : '', words: rect(words),
     wordsLine: words ? getComputedStyle(words).textDecorationLine : '', titleHeight: title ? title.getBoundingClientRect().height : 0,
     titleLine: title ? parseFloat(getComputedStyle(title).lineHeight) : 0, link: link ? rgba(getComputedStyle(link).color) : null, linkWant,
     linkLine: link ? getComputedStyle(link).textDecorationLine : '' };
@@ -289,7 +290,7 @@ async function run(t) {
       const buffer = u.rows.find((x) => x.name === 'Autocompact buffer');
       const bufferWant = name === 'hc' ? u.hcBuffer : u.quiet;
       check(!!buffer && same(buffer.bg, bufferWant) && same(buffer.bg, u.vars.buffer),
-        `the buffer kept for compacting is ${name === 'hc' ? "the text colour 55% into the page" : 'the quiet ink'} (${name})`, { row: buffer, want: bufferWant });
+        `the buffer kept for compacting is ${name === 'hc' ? "the text colour 55% into the page" : "a dialog's quiet ink"} (${name})`, { row: buffer, want: bufferWant });
       const free = u.rows.find((x) => x.name === 'Free space');
       check(!!free && (name === 'hc' ? free.bg[3] === 0 : same(free.bg, u.hairline)), `free space ${name === 'hc' ? 'has no fill' : 'is the stronger hairline'} (${name})`, { row: free, hairline: u.hairline });
       const hues = (ink, free) => `The secondary side bar in ${ink} with the Context usage dialog over a Claude Code page: a table of categories, each with a small square: System prompt a pale yellow, System tools a purple, MCP tools a teal, MCP server instructions a pale green, Custom agents a muted brown, Memory files a green, Skills a pink, Messages a blue, Plugins a colour of the theme's charts, Free space ${free} and Autocompact buffer grey last. The bar under the model's name shows the same colours in that order.`;
@@ -329,11 +330,14 @@ async function run(t) {
         check(near(m.add.width, 28) && near(m.add.height, 28) && !!m.words && m.words.width <= 1 && m.words.height <= 1,
           'on a page at most 22em wide Add server is its mark alone in a 28px square, its words left for a screen reader', m);
         check(m.titleHeight <= m.titleLine * 1.5, 'the title "MCP servers" stays on one line', m);
+        check(!!m.close && near(m.close.left - m.add.right, 0) && near(m.add.top + m.add.height / 2, m.close.top + m.close.height / 2),
+          'the square stands against the close button, centred on its line', { add: m.add, close: m.close });
         await pointerAway(page, f, until);
         await shot('claude-popup-fit-06-mcp-narrow', { features: ['claude-popup-fit'], part: SIDE,
           expect: 'The narrow secondary side bar in Dark Modern with the MCP servers dialog: the title "MCP servers" on one line, at its right a "+" mark alone with no words, then the close "×"; under them "No MCP servers configured" and "Learn more about MCP" in a light blue.' });
       } else {
         check(!!m.words && m.words.width > 20 && m.addWeight === '500', `wider, Add server shows its words, 500 heavy (${name})`, m);
+        check(!!m.close && near(m.close.left - m.add.right, 3), `Add server ends 3px before the close button (${name})`, { add: m.add, close: m.close });
       }
       check(same(m.link, m.linkWant), `the link is in the panel's link colour (${name})`, { link: m.link, want: m.linkWant });
       check(name === 'hc' ? m.linkLine === 'underline' && m.wordsLine === 'underline' : m.linkLine === 'none',
