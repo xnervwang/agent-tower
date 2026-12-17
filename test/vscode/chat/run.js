@@ -4956,6 +4956,11 @@ async function main() {
     /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
        turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
     if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The lists and fenced code of a message you typed on a Claude Code page as the Claude Code panel's new look draws
+       them: each list item's mark a dot, the block filled with its language at its top right and its fences taking no
+       room, every character kept, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-user-marks.js). */
+    if (!real && step('claude-user-marks')) await require('./lib/claude-user-marks').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
