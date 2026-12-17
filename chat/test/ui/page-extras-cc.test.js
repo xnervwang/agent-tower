@@ -83,7 +83,9 @@ test('while a call runs the line says what it does, as the panel words its folde
 });
 
 test('the page places the line in Focus view and opens the turn on a click', () => {
-  assert.match(PAGE, /const out = view\.focus \? P\.focusHidden\(entries\.map\(\(e\) => e\.item\)\) : null;\n\s*focusOut = out;\n\s*placeFocusLines\(out\);/);
+  /* Not while one subagent is shown, whose rows show alone (claude-subagent-only-rows.test.js). */
+  assert.match(PAGE, /const focusing = view\.focus && \(subView === 'all' \|\| subView === 'main'\);/);
+  assert.match(PAGE, /const out = focusing \? P\.focusHidden\(entries\.map\(\(e\) => e\.item\)\) : null;\n\s*focusOut = out;\n\s*placeFocusLines\(out\);/);
   assert.match(PAGE, /out\.has\(e\.item\.id\) && !focusOpen\.has\(e\.item\.turn\)/, "an opened turn's rows show");
   assert.match(FOCUS, /if \(r\.bg\.nextElementSibling !== anchor\.el\) anchor\.el\.before\(r\.bg\);\n\s*if \(r\.bg\.previousElementSibling !== r\.el\) r\.bg\.before\(r\.el\);/);
   assert.match(PAGE, /if \(!out\) focusOpen\.clear\(\);/, 'the turns opened are forgotten when Focus view goes off');
