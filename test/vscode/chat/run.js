@@ -4510,7 +4510,7 @@ async function main() {
     /* The ring round the request card's box for other words and the question card's box for an answer of one's own
        while the focus is in them: the edge in the focus colour inside a 2px ring of it in both high contrast themes,
        the page's accent 1px in a dark and a light one, on the stand-in claude program, and an OpenCode page's request
-       card's box ringed the same way on the fake backend (lib/claude-hc-box-ring.js). */
+       card without the box on the fake backend (lib/claude-hc-box-ring.js). */
     if (!real && step('claude-hc-box-ring')) await require('./lib/claude-hc-box-ring').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The folder a Claude Code Write's request card names when the path has two separators or a "." name between two
        of its names, written with one separator as the Claude Code panel writes it, its hover the path as asked, in a
@@ -4621,9 +4621,9 @@ async function main() {
        at rest and with the focus in the box, in a dark, a light and both high contrast themes, on the stand-in claude
        program (lib/claude-trust-line-mode.js). */
     if (!real && step('claude-trust-line-mode')) await require('./lib/claude-trust-line-mode').run({ page, call, ext, check, shot, until, reload: w.reload, folder: p.folder, root });
-    /* An OpenCode request card left by Stop, by Esc in its box for other words and by Esc on its answers, as on a Claude
-       Code page: Stop stops the turn, Esc denies the request, and the box's words go to the message box, on the fake
-       backend (lib/opencode-request-escape.js). */
+    /* An OpenCode request card left by Esc on its answers, by Esc in the message box and by Stop, as on a Claude Code
+       page: Esc on the card denies the request, the other two stop the turn, on the fake backend
+       (lib/opencode-request-escape.js). */
     if (!real && step('opencode-request-escape')) await require('./lib/opencode-request-escape').run({ page, call, check, shot, until });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
