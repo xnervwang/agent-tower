@@ -48,6 +48,7 @@ const { createTurnEnds } = require('../supervisors/turn-ends');
 const { createLastTyped } = require('../supervisors/typed');
 const processStop = require('../supervisors/process-stop');
 const { sharedHome } = require('../files');
+const sessionStore = require('../session-store');
 const windowEntries = require('../../chat/src/shared/window-entries');
 const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
 
@@ -216,11 +217,30 @@ function createHostSupervisors(api, deps) {
     return out;
   }
 
+  /* Archived in the session list, as the windows' tables give it (src/supervisors/window.js): a supervisor that is gives
+     up its leads at once (service.js). The host has no session list, so it reads every project's record. */
+  const storeDir = path.join(deps.shared || sharedHome(), sessionStore.STORE_DIR);
+  const archivedOn = (rows) => {
+    let marked = new Set();
+    try { marked = sessionStore.archivedIn(storeDir); } catch (_) { marked = new Set(); }
+    if (!marked.size || !Array.isArray(rows)) return rows;
+    return rows.map((r) => (r && marked.has(sessionStore.storeKey(r.sourceId, r.sessionId)) ? Object.assign({}, r, { archived: true }) : r));
+  };
+
+  /* Open while a window shows it, as that window's own table has it (src/supervisors/window.js `here`), the windows'
+     entries beside the table listing what each shows: a tab VS Code put back after a reload is shown before its page is
+     built and before the host runs its conversation again, and All takes it in like any other a window shows. */
+  const shownOn = (rows) => {
+    const shown = new Set(entries().flatMap((e) => (Array.isArray(e.sessions) ? e.sessions : [])));
+    if (!shown.size || !Array.isArray(rows)) return rows;
+    return rows.map((r) => (r && r.open !== true && shown.has(r.key) ? Object.assign({}, r, { open: true }) : r));
+  };
+
   function make() {
     fs.mkdirSync(path.join(dir, 'relay'), { recursive: true });
     return service.create({
       dir, pid: process.pid, now: deps.now, log: say,
-      sessions: () => ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId)),
+      sessions: () => shownOn(archivedOn(ends.annotate(api.sessions(), (r) => api.hostKeyOf(r.sourceId, r.sessionId)))),
       actsFor: (k) => running && ours(k),
       lastTyped: (k) => typedLast.of(hostKey(k)),
       latestOf: (k, before) => typedLast.latest(hostKey(k), before),

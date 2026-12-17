@@ -80,7 +80,8 @@ function takeWhy(r) {
 const STALE_WHY = 'Reload the window first: it runs an earlier build of Agent Tower than the one that wrote the supervisors\' list, so a change made here would not be saved';
 const MANAGED_WHY = 'Another supervisor manages this conversation, so it cannot be a supervisor until it leaves that supervisor\'s list';
 const SUPERVISOR_WHY = 'This conversation is a supervisor, and a supervisor is not managed by another';
-const FULL_WHY = 'In use: open, at work, waiting for you, asking you a question in its plan, running background work it started, or put on the list in the last hour.';
+const FULL_WHY = 'In use: open, at work, waiting for you, asking you a question in its plan, running background work it started, or put on the list in the last hour. '
+  + 'Another agent\'s closed conversation also keeps its place.';
 const ALL_WHY = 'Ticks every conversation listed and every one opened later. Supervisors are never ticked.';
 const NEW_WHY = 'Ticks every conversation that starts from now on, except supervisors. Conversations open now keep their ticks.';
 /* An eye at the row's text size, in the colour of the text around it (.eyes sets a fainter one). */

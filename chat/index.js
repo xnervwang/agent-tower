@@ -896,10 +896,12 @@ function start(context, log, gate, channel, core) {
     active: () => chats.size > 0,
     own: () => linkRows(),
     openCore: (target) => vscode.commands.executeCommand('agentTower.openConversation', target),
-    openOwn: async (id, handOff) => {
+    openOwn: async (id, handOff, onlyOpen) => {
       const p = manager.panelOf(id);
       if (p) { p.reveal(p.viewColumn); return true; }
       if (handOff && locks.holder(id) && !locks.ownWindow(id)) return false;
+      /* A supervisor's label or badge opens here only one this window has (conversation-links.js openSession). */
+      if (onlyOpen === true && !(locks.holder(id) && locks.ownWindow(id))) return false;
       return openSession(id);
     },
     log,
@@ -916,7 +918,7 @@ function start(context, log, gate, channel, core) {
   const supervisorsMoved = new Set();
   const supervisor = {
     badge: () => ({ mode: String(vscode.workspace.getConfiguration(brand.prefix).get('supervisorBadgeLanguage') || 'auto'), ui: vscode.env.language }),
-    open: (sessionId, title, from, sourceId) => links.openSession(sessionId, { from, sourceId }),
+    open: (sessionId, title, from, sourceId) => links.openSession(sessionId, { from, sourceId, onlyOpen: true }),
     of: (id) => supervisorsOf(id),
     onDidChange: (fn) => { supervisorsMoved.add(fn); return { dispose: () => supervisorsMoved.delete(fn) }; },
   };

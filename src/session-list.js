@@ -126,7 +126,10 @@ function sessionOf(raw) {
     const pid = Number(sources.get(p, 'pid')), at = moment(sources.get(p, 'startedAt')), host = Number(sources.get(p, 'host'));
     const kind = PROC_KINDS.includes(sources.get(p, 'kind')) ? sources.get(p, 'kind') : 'other';
     return { pid, startedAt: at, kind, label: str(sources.get(p, 'label'), 80), host: (kind === 'here' || kind === 'vscode') && Number.isInteger(host) && host > 0 ? host : 0,
-      ...(sources.get(p, 'idle') === true ? { idle: true } : {}) };
+      ...(sources.get(p, 'idle') === true ? { idle: true } : {}),
+      /* Which copy of the transcript it runs, when the processes run copies in different folders: the Supervisor
+         panel's Stop the old process stops the one on the old copy (src/supervisors/process-stop.js oldOne). */
+      ...(['stale', 'current'].includes(sources.get(p, 'copy')) ? { copy: sources.get(p, 'copy') } : {}) };
   }).filter((p) => Number.isInteger(p.pid) && p.pid > 0);
   /* The background work its engine follows, [{ key, running, why }], `why` only on one that ended without finishing;
      absent when the source does not list it. */
