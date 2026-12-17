@@ -1,0 +1,159 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The list of the files a Grep or a Glob found, which its count at the row's right folds (claude-search-count.js), on a
+   Claude Code page, as the Claude Code panel's new look draws it; after chat.css, claude-row-look.css and
+   claude-call-box.css, whose rules for the call's box it replaces there.
+
+   The box has the page's well (claude-look.css --cc-well) inside a call's edge (claude-call-box.css). Its list is 6px
+   from the edge above and below and 10px at the sides, with no OUT column, which is still read out, and no code fill:
+   a row for each file, 1.6 times the list's size high, rounded to the pixel, in the page's font at 12/13 of the chat's
+   size; the file's name in the colour of links, underlined under the pointer and always in a high contrast theme, at
+   most 70% of the row while its folder follows it, 7px on; the folder in the quiet ink, cut at its start. The list is
+   as tall as its rows and a click on it opens the result, so it takes the pointer's hand. Held by the keyboard, the
+   list draws the page's focus ring round its row of the box, 2px inside it, and Open in editor takes the text's
+   colour. Under the list, 3px down, the button of the rest at the left and Open in editor at the right, both in the
+   quiet ink at the size of the box's other buttons (chat.css --small). */
+body[data-agent="Claude Code"] .tool.search-listed > .tool-body {
+  background: var(--cc-well);
+}
+body[data-agent="Claude Code"] .tool.search-listed > .tool-body > .tool-out.search-list {
+  padding: 6px;
+  border-top: none;
+  border-radius: 7px;
+}
+body[data-agent="Claude Code"] .tool.search-listed > .tool-body > .tool-out.search-list:has(pre:focus-visible) {
+  outline: var(--at-focus-outline);
+  outline-offset: -2px;
+}
+body[data-agent="Claude Code"] .tool-out.search-list > .tool-row-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+body[data-agent="Claude Code"] .tool-out.search-list pre {
+  max-height: none;
+  padding: 0 4px;
+  overflow: visible;
+  border-radius: 4px;
+  background: transparent;
+  font-family: var(--at-page-font);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  white-space: normal;
+  cursor: pointer;
+}
+body[data-agent="Claude Code"] .tool-out.search-list pre:focus-visible {
+  outline: none;
+}
+body[data-agent="Claude Code"] .tool-out.search-list .search-file {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  line-height: round(1.6em, 1px);
+}
+body[data-agent="Claude Code"] .tool-out.search-list .search-name {
+  flex: none;
+  max-width: 100%;
+  margin-inline: -2px;
+  padding-inline: 2px;
+  border-radius: 4px;
+  outline-offset: -1px;
+  color: var(--cc-ink-read, var(--vscode-foreground));
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-decoration: none;
+}
+body[data-agent="Claude Code"] .tool-out.search-list .search-name:not(:last-child) {
+  max-width: 70%;
+}
+body[data-agent="Claude Code"] .tool-out.search-list a.search-name {
+  color: var(--vscode-textLink-foreground);
+  cursor: pointer;
+}
+body.vscode-dark[data-agent="Claude Code"] .tool-out.search-list a.search-name {
+  color: rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2));
+}
+body[data-agent="Claude Code"] .tool-out.search-list a.search-name:hover,
+body.vscode-high-contrast[data-agent="Claude Code"] .tool-out.search-list a.search-name {
+  text-decoration: underline;
+}
+body[data-agent="Claude Code"] .tool-out.search-list .search-place {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--cc-quiet, var(--at-ink-quiet));
+  direction: rtl;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body[data-agent="Claude Code"] .tool-out.search-list .search-place > bdi {
+  direction: ltr;
+}
+body[data-agent="Claude Code"] .tool-out.search-list .out-foot {
+  margin: 3px 4px 0;
+}
+body[data-agent="Claude Code"] .tool-out.search-list .out-foot > .out-open {
+  margin: 0 0 0 auto;
+  line-height: 1.5;
+  text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
+  text-underline-offset: 2px;
+}
+body.vscode-high-contrast[data-agent="Claude Code"] .tool-out.search-list .out-foot > .out-open {
+  text-decoration-color: currentColor;
+}
+body[data-agent="Claude Code"] .tool-out.search-list:has(pre:focus-visible) .out-foot > .out-open {
+  color: var(--cc-primary, var(--vscode-foreground));
+}
+
+/* "N more files" and Show less: its words and a chevron 3px after them, the chevron the panel's small icon in lines
+   1.67 wide, down for the rest, up for Show less; in a 1px edge that shows nothing, its words where the files' names
+   start. Pointed at, its words take the text's colour; in a high contrast theme a dashed line 1px inside it too.
+   Held by the keyboard, it draws the page's focus ring 2px inside its edge. */
+body[data-agent="Claude Code"] .tool-out.search-list .search-more {
+  display: inline-flex;
+  align-items: center;
+  margin: -4px -10px -4px -8px;
+  padding: 3px 5px 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cc-quiet, var(--at-ink-quiet));
+  font: inherit;
+  font-size: var(--small);
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body[data-agent="Claude Code"] .tool-out.search-list .search-more[hidden] {
+  display: none;
+}
+body[data-agent="Claude Code"] .tool-out.search-list .search-more > .search-caret {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-left: 3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.67;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  rotate: 90deg;
+}
+body[data-agent="Claude Code"] .tool-out.search-list .search-more.less > .search-caret {
+  rotate: -90deg;
+}
+body[data-agent="Claude Code"] .tool-out.search-list .search-more:hover {
+  color: var(--cc-primary, var(--vscode-foreground));
+}
+body.vscode-high-contrast[data-agent="Claude Code"] .tool-out.search-list .search-more:hover:not(:focus-visible) {
+  outline: 1px dashed var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+body[data-agent="Claude Code"] .tool-out.search-list .search-more:focus-visible {
+  outline: var(--at-focus-outline);
+  outline-offset: -2px;
+}

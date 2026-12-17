@@ -2846,7 +2846,8 @@
   /* The same line, with its Show output, for a Bash or PowerShell call that runs on in the background
      (claude-bg-started.js). */
   const BGS = MST && window.ClaudeBgStarted ? window.ClaudeBgStarted : null;
-  /* What a Grep or a Glob found, at its row's right, a button that opens its whole result (claude-search-count.js). */
+  /* What a Grep or a Glob found, at its row's right, a button that opens its whole result or folds the list of files it
+     found under the row (claude-search-count.js). */
   const SCT = AGENT === 'Claude Code' && window.ClaudeSearchCount ? window.ClaudeSearchCount : null;
   /* A NotebookEdit's row named as the panel names it, its notebook and cell a link (claude-notebook-row.js). */
   const NBR = AGENT === 'Claude Code' && window.ClaudeNotebookRow ? window.ClaudeNotebookRow : null;
@@ -7659,6 +7660,10 @@
         entry.state.classList.toggle('read-lines', !!entry.readLines);
         /* What a Grep or a Glob found, at its row's right (SCT). */
         entry.countEnd = SCT && !declined ? SCT.endOf(item) : null;
+        /* Its count of the files it found folds their list under the row, in place of its input and output (SCT.folds,
+           which is undeclared where a check runs this on its own). */
+        const listed = typeof SCT !== 'undefined' && !!SCT && SCT.folds(entry.countEnd);
+        entry.el.classList.toggle('search-listed', listed);
         if (declined) entry.state.textContent = declined.label;
         /* On a Claude Code or OpenCode page Command stays while its request waits with the row open on the command, as
            the panel's button that shows the command does; not on the row the card folded to its title opened (heldShut),
@@ -7777,7 +7782,7 @@
         }
         entry.reviewBox.hidden = !findings;
         if (reviewed && (findings || review.view.output) && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
-        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed;
+        entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed || listed;
         /* An MCP call's input shows only under Request, as on the Claude Code panel's new look (paintRequest). */
         if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
@@ -7847,9 +7852,15 @@
         /* Any other closed row gets its input and output once it is opened. */
         if (entry.open || prompt != null) {
           setText(entry, 'inShown', entry.inPre, prompt != null ? prompt : shownInput(entry, item.input));
+          /* The list a search's count folds, in the OUT box in place of its output (SCT.paintList); the output again once
+             there is none. */
+          if (!listed && typeof SCT !== 'undefined' && SCT) SCT.clearList(entry);
           if (problems && problems.rows.length) showProblems(entry, problems);
           else if (feedback) showPlanFeedback(entry, feedback);
-          else showOutput(entry, result);
+          else if (listed) {
+            SCT.paintList(entry, entry.countEnd, { openFile: (path) => api.postMessage({ type: 'openFile', path, line: 0, col: 0 }),
+              openResult: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'output' }); } });
+          } else showOutput(entry, result);
           /* A Claude Code page writes a shell call's command as the panel does (SW), a PowerShell's without its programs,
              and a Monitor's box has its fields under its command (MR). */
           if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');
@@ -7883,7 +7894,8 @@
            arrow back, as this hides the row's arrow for the caret's. */
         if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })
           || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, waiting, change })
-          || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting }), entry.open);
+          || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting })
+          || (listed && SCT.foldOf(entry.countEnd)), entry.open);
         /* The head is then no button of its own, as the panel's: Tab reaches that button, not the head before it. */
         if (EFOLD) EFOLD.headOf(entry.head, entry.state);
         /* A Read's row is a line whose head opens nothing, without the call's input; after HR, which gives a row its

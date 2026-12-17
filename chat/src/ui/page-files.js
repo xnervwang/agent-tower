@@ -277,6 +277,9 @@ const STYLES = Object.freeze([
   /* Every call's box with a shell call's edge and 6px under its row, and an MCP call's box as the panel draws it, after
      chat.css, claude-row-look.css and claude-diff-box-edge.css, whose rules for the box it adds to. */
   ['media', 'claude-call-box.css'],
+  /* The list of the files a Grep or a Glob found under its row, after chat.css, claude-row-look.css and
+     claude-call-box.css, whose rules for the call's box it replaces there. */
+  ['media', 'claude-search-count.css'],
   /* A failed command's exit code, edge and output, the underline of the words that open something and a row's file link
      on a Claude Code or OpenCode page, after chat.css, claude-row-look.css and claude-edit-failure.css, whose rules for
      them it replaces and whose error inks it takes. */
