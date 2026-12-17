@@ -14,7 +14,8 @@
  *   the ring        the theme's focus colour at a lightness between .64 and .8 (.4 and .56 in a light theme), with
  *                   nothing let through whatever that colour's own alpha; the focus colour itself in a high contrast
  *                   theme; 1px wide, 2px in a high contrast theme
- *   a button        a request card's fold button and the / button under the message box: the ring 1px outside it
+ *   a button        a request card's fold button: the ring 1px outside it; the / button under the message box,
+ *                   as the panel rings its footer's buttons: 2px inside it
  *   the answers     a request card's answer with the keys on it ringed 1px inside it, where the lit answer's own ring
  *                   is (2px outside it in a high contrast theme)
  *   a link          a link in a reply ringed 1px inside it, its corners 4px, and underlined while it has the focus
@@ -129,7 +130,7 @@ async function run(t) {
       const want = await inTheme(name, tag);
       const wide = tag.startsWith('high-contrast') ? 2 : 1;
       const ring = `a ring of ${tag.startsWith('high-contrast') ? 'the focus colour' : "the theme's accent with nothing let through"}, ${wide}px wide`;
-      for (let [what, out, words] of [['fold', 1, "the request card's fold button"], ['slash', 1, 'the / button under the message box'],
+      for (let [what, out, words] of [['fold', 1, "the request card's fold button"], ['slash', -2, 'the / button under the message box'],
         ['lit', 0, "the request card's first answer"], ['other', 0, "the request card's second answer"], ['link', -1, 'the link in the reply']]) {
         /* An answer with the keys on it: 1px inside it, 1px outside it in a high contrast theme. */
         if (!out) out = tag.startsWith('high-contrast') ? 1 : -1;
@@ -210,7 +211,7 @@ async function run(t) {
       for (const [name, tag] of THEMES) {
         const want = await inTheme(name, tag, o);
         const p = await keyed(o, 'slash');
-        check(ringed(p, want, tag, 1), `${name}: on an OpenCode page, with the keys on it, the / button under the message box is ringed the same way, 1px outside it`, { part: p, want: want.ring });
+        check(ringed(p, want, tag, -2), `${name}: on an OpenCode page, with the keys on it, the / button under the message box is ringed the same way, 2px inside it`, { part: p, want: want.ring });
       }
     }
   } finally {

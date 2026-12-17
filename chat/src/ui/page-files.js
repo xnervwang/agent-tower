@@ -184,6 +184,10 @@ const STYLES = Object.freeze([
   /* The context ring, the editor's pill and the squeezed row under the message box of a Claude Code or OpenCode page,
      after chat.css, whose rules for them it replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-composer-footer.css'],
+  /* The marks of that row and of the notice line over the message box drawn in the panel's lines, the box's raised
+     ground in a light theme and the focus ring of the row's buttons, after chat.css, claude-permission-mode.css and
+     claude-composer-footer.css, whose rules for them it replaces. */
+  ['media', 'claude-footer-marks.css'],
   /* A call's row held while its own permission request waits with its card open, after chat.css, whose pointer for a
      call's head it replaces. */
   ['media', 'claude-row-waits.css'],
@@ -389,6 +393,8 @@ const SCRIPTS = Object.freeze([
   /* After claude-command-cap.js, whose view of a card it uses; chat.js reads it as window.ClaudeAskRoom. */
   ['media', 'claude-ask-room.js'],
   ['media', 'claude-pointer-leads.js'],
+  /* Tab through the row under the message box in the order it is seen; it listens on the page for itself. */
+  ['media', 'claude-footer-tab.js'],
   /* The program's version at the foot of the command menu, which chat.js reads as window.ClaudeVersionRow. */
   ['media', 'claude-version-row.js'],
   ['media', 'claude-file-name-link.js'],

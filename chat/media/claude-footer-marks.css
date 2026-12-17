@@ -1,0 +1,81 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The marks of the row under the message box of a Claude Code or OpenCode page and of the notice line over it, drawn
+   as the Claude Code panel's new look draws its own: lines of 1.25 in a mark's size (--cc-icon) with round ends, in
+   place of the font's glyphs. The add button's plus, the commands button's slash in a box with round corners, the
+   send button's arrow in lines of 1.56, the notice's info sign and its ×. After claude-composer-footer.css; a Codex
+   page keeps chat.css's. */
+body:not([data-agent="Codex"]) {
+  --mark-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Cpath d='M8 2.6v10.8M2.6 8h10.8'/%3E%3C/svg%3E");
+  --mark-slash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.1' y='2.1' width='11.8' height='11.8' rx='3.2'/%3E%3Cpath d='M9.9 5.4L6.1 10.6'/%3E%3C/svg%3E");
+  --mark-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.56' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 13.4V3M4 7l4-4 4 4'/%3E%3C/svg%3E");
+  --mark-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.4'/%3E%3Cpath d='M8 7.9v3.2'/%3E%3Ccircle cx='8' cy='5' r='.4' fill='%23000'/%3E%3C/svg%3E");
+  --mark-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Cpath d='M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8'/%3E%3C/svg%3E");
+}
+body:not([data-agent="Codex"]) :is(#attach, #send, .cl-mode-line, .cl-mode-line-close) > .codicon,
+body:not([data-agent="Codex"]) #slashBtn > span {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--cc-icon, 16px);
+  height: var(--cc-icon, 16px);
+  border: none;
+  border-radius: 0;
+  font-size: 0;
+  background: currentColor;
+  -webkit-mask: var(--mark) center / 100% 100% no-repeat;
+  mask: var(--mark) center / 100% 100% no-repeat;
+}
+body:not([data-agent="Codex"]) :is(#attach, #send, .cl-mode-line, .cl-mode-line-close) > .codicon::before {
+  content: none;
+}
+/* The mark takes the button's ink: the mask cuts the box's fill, which is that ink. */
+body:not([data-agent="Codex"]) #attach > .codicon {
+  --mark: var(--mark-plus);
+}
+body:not([data-agent="Codex"]) #slashBtn > span {
+  --mark: var(--mark-slash);
+}
+body:not([data-agent="Codex"]) #send > .codicon {
+  --mark: var(--mark-arrow);
+  background: var(--send-mark, currentColor);
+}
+body:not([data-agent="Codex"]) .cl-mode-line > .codicon-info {
+  --mark: var(--mark-info);
+  background: var(--cl-info-mark);
+}
+body:not([data-agent="Codex"]) .cl-mode-line-close > .codicon {
+  --mark: var(--mark-cross);
+}
+
+/* With nothing to send, the arrow is the box's mode colour 70% of the way over the box's raised ground, as the panel
+   draws its empty send button's arrow; the button is no longer dimmed as a whole. */
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty {
+  --send-mark: color-mix(in srgb, var(--cc-edge) 70%, var(--box-raised));
+}
+
+/* In a light theme the message box is white 40% into the editor's background, or into the side bar's on a page drawn
+   on the side bar's ground, as the panel's raised surface is; not into the page's own ground, which in a side bar is
+   the side bar's. */
+body.vscode-light:not([data-agent="Codex"]) #composer {
+  --box-raised: color-mix(in srgb, white 40%, var(--vscode-editor-background, var(--page-bg)));
+}
+body.vscode-light[data-ground="side-bar"]:not([data-agent="Codex"]) #composer {
+  --box-raised: color-mix(in srgb, white 40%, var(--vscode-sideBar-background, var(--page-bg)));
+}
+
+/* The keyboard's focus ring on a button of the row is drawn 2px inside it, as the panel draws its footer buttons'; the
+   send and stop buttons keep theirs 1px outside. While a button of the row has the focus, the message box's edge is
+   its edge at rest: the mode's colour marks the box only while the typing has the focus. */
+body:not([data-agent="Codex"]) #tools :is(button, summary):not(.send-btn):not(.ctx-drop):focus-visible,
+body:not([data-agent="Codex"]) #tools select:focus-visible {
+  outline-offset: -2px;
+}
+body:not([data-agent="Codex"]) #composer:focus-within:has(#tools :focus-visible) {
+  border-color: var(--box-at-rest, var(--at-hairline-strong));
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) #composer:focus-within:has(#tools :focus-visible) {
+  outline-color: var(--box-at-rest, var(--at-hairline-strong));
+}
