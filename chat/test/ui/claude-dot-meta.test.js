@@ -51,7 +51,7 @@ test('the heights are watched only where anchor-scope is not supported, on a Cla
   assert.equal(DM.start(windowOf({ scope: true }).win), null, 'and nothing starts there');
 });
 
-test('a row has its time line\'s height, written only when it changes and taken off while the line shows nothing', () => {
+test('a row carries its time line\'s height, written only when it changes and removed while the line is empty', () => {
   const { row, meta } = rowOf();
   const log = { querySelectorAll: (sel) => (sel === DM.ROWS ? [row] : []) };
   const { win, made } = windowOf({ log });
@@ -71,7 +71,7 @@ test('a row has its time line\'s height, written only when it changes and taken 
   assert.ok(sizes.off && made.adds[0].off, 'stopping lets both observers go');
 });
 
-test('a row added to the log later is watched once, and nothing inside a reply\'s words is looked through', () => {
+test('a row added to the log later is watched once, and the inside of a reply\'s text is not searched', () => {
   const log = { querySelectorAll: () => [] };
   const { win, made } = windowOf({ log });
   DM.watch(win, log);

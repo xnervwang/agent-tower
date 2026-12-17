@@ -39,7 +39,7 @@ const doc = (p) => ({
   querySelector: (sel) => (sel === '#welcome .welcome-words > p' ? p : null),
 });
 
-test('the tips are the Claude Code panel\'s eleven, in its order, with its words', () => {
+test('the tips are the Claude Code panel\'s eleven tips, in its order and wording', () => {
   assert.equal(T.TIPS.length, 11);
   const plain = T.TIPS.map((t, i) => T.partsOf(i, false).map((p) => (typeof p === 'string' ? p : p.keys ? `[${p.keys.join('+')}]` : '|')).join(''));
   assert.deepEqual(plain, [
@@ -76,7 +76,7 @@ test('before a message has been sent the first line stays; after one a tip is pi
   assert.doesNotThrow(() => T.sent(broken));
 });
 
-test('paint draws a tip on a Claude Code page and the host\'s line again once the storage forgets', () => {
+test('paint draws a tip on a Claude Code page and the host\'s line again once the storage is cleared', () => {
   const p = new Node('P', FIRST);
   const d = doc(p);
   const store = memory();
@@ -113,7 +113,7 @@ test('the page loads the tips before chat.js, which draws them on start and reco
   assert.ok(STYLES.some((f) => f[1] === 'claude-empty-page.css'));
 });
 
-test('the key caps are drawn as the panel draws them', () => {
+test('the key caps look as they do in the panel', () => {
   const css = read('media', 'claude-empty-page.css');
   const rule = (sel) => { const i = css.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return css.slice(i, css.indexOf('}', i)); };
   const row = rule('body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p .empty-keys');

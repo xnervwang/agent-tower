@@ -85,7 +85,7 @@ test('in the new look the page lists comments this way, and with comments the "T
   assert.match(PAGE, /entry\.notesBox\.classList\.toggle\('numbered', NEW_LOOK\);\n\s*if \(NEW_LOOK\) entry\.notesBox\.replaceChildren\(\.\.\.PN\.cardList\(document, notes, \(n\) => noteRemove\(entry\.item\.requestId, n\.id\)\)\.childNodes\);/);
   assert.match(PAGE, /planDenyKey\(entry, notes\.length > 0\);/);
   assert.match(PAGE, /if \(commented\) \{\n\s*if \(!\('keyBeforeNotes' in entry\)\) entry\.keyBeforeNotes = entry\.denyKey;\n\s*entry\.denyKey = '2';/,
-    'numbered 2 with comments, each time the card is drawn, after the answers were numbered for a command (commandKeys)');
+    'set to 2 when there are comments, each time the card is drawn, after commandKeys has numbered the answers');
   assert.match(PAGE, /const shown = entry\.denyKey \|\| '4';\n\s*if \(key && key\.textContent !== shown\) key\.textContent = shown;/, 'and back to 4 without');
   assert.match(PAGE, /if \(entry && entry\.denyKey === '2' && \/\^\[2-4\]\$\/\.test\(e\.key\)\) \{ if \(e\.key === '2' && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); \} return; \}/,
     '2 takes the focus to the box, 3 and 4 answer nothing');
@@ -98,7 +98,7 @@ function rule(css, selector) {
   return css.slice(at, css.indexOf('\n}', at));
 }
 
-test('the pills, the list and the Add comment button are drawn as the panel draws them', () => {
+test('the pills, the list and the Add comment button look as they do in the panel', () => {
   const mark = rule(CSS, '.plan-note-mark');
   for (const d of ['display: inline;', 'margin: 0 2px 0 4px;', 'padding: 0.1em 0.42em;', 'border-radius: 0.75em;', 'background: var(--vscode-textLink-foreground);',
     'color: var(--vscode-editor-background);', 'font: 600 calc(var(--vscode-chat-font-size, 13px) * 0.85) / 1 var(--at-page-font);', 'vertical-align: 0.08em;', 'user-select: none;']) {

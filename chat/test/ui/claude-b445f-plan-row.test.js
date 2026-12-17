@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * /* In media/claude-plan-states.css, a long Claude Code plan title starts on the same line as "Claude's plan". When
+ * In media/claude-plan-states.css, a long Claude Code plan title starts on the same line as "Claude's plan". When
  * nothing follows the title, it wraps to the start of the row. In a narrow log, any trailing content sits at the row's
  * right edge. The claude-plan-row-wrap window step checks this layout (test/vscode/chat/lib/claude-plan-row-wrap.js).
  * On hover, the plan bar uses its own focus-coloured border. No page rule keeps the resting border in place.

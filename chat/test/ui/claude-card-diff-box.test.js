@@ -5,11 +5,11 @@
 'use strict';
 /*
  * In media/claude-look.css, the diff box in a file request card matches the Claude Code panel's design. The card's dark
- * background extends under the box's transparent 1px border. High contrast themes use their contrast border color
+ * background extends under the box's transparent 1px border. High contrast themes use their contrast border colour
  * there. The box has an 8px corner radius, with 2px between it and the content above and 6px between it and the answers
  * below. Lines sit 6px inside the top and bottom edges. If the diff starts or ends with a changed line, its addition or
- * deletion color fills the padding at that edge. The rules reach every page, a Codex page's request card too, and they
- * win over chat.css's for the same box.
+ * deletion colour fills the padding at that edge. The rules reach every page, a Codex page's request card too, and they
+ * win over chat.css's rules for the same box.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -237,7 +237,7 @@ test('in a high contrast theme an answered card and a Codex link card keep the g
   const without = RULES.filter((r) => r.selector !== HC_RULE);
   for (const [, classes] of THEMES.filter((x) => x[2] === '8px')) {
     const codex = answerRow([...classes, 'cx-tl'], 'Codex', ['permission']);
-    assert.ok(matches(complex(HC_RULE), codex, codex.length - 1), 'the rule reaches a Codex request card');
+    assert.ok(matches(complex(HC_RULE), codex, codex.length - 1), 'the rule applies to a Codex request card');
     assert.equal(cascaded(codex, 'gap').value, '8px', 'a Codex request card');
     for (const [chain, what] of [
       [answerRow(classes, 'Claude Code', ['permission', 'settled']), 'an answered request card'],

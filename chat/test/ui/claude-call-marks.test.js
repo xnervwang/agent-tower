@@ -115,7 +115,7 @@ test('clickable text is underlined at 75% of its colour, in a high contrast them
   assert.equal(decl('body[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens])')['text-decoration-color'],
     'color-mix(in srgb, currentColor 75%, transparent)');
   assert.equal(decl('body.vscode-high-contrast[data-agent] .tool-head > .tool-state:is(.fetched-open, [data-opens])'), null,
-    'no rule of a high contrast theme takes that back');
+    'no high contrast rule undoes that');
 });
 
 test("a row's file link in a dark theme keeps the page's link colour under the pointer", () => {

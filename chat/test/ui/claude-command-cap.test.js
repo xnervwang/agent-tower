@@ -296,7 +296,7 @@ test('its button, its label and the end take the panel\'s sizes, weights and ink
 test('a high contrast theme draws the row\'s top edge, no fades, and underlines the button', () => {
   const HC = 'body.vscode-high-contrast[data-agent] .permission:not(.settled)';
   assert.equal(declOf(CAP, `${HC} > .cmd-row`)['border-top-color'], 'var(--vscode-contrastBorder)');
-  assert.equal(declOf(CAP, `${HC} > .cmd-row:not([data-sliver])::before`).display, 'none', 'but the card\'s ground over a sliver of the box');
+  assert.equal(declOf(CAP, `${HC} > .cmd-row:not([data-sliver])::before`).display, 'none', 'but the card\'s background over a sliver of the box');
   assert.equal(declOf(CAP, `${HC} > .cmd-row > .cmd-top-fade`).display, 'none');
   assert.equal(declOf(CAP, `${HC} .cmd-more:not([aria-disabled])`)['text-decoration'], 'underline');
 });

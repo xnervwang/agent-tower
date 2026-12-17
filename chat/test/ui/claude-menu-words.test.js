@@ -113,8 +113,8 @@ test('the tooltips of the Effort row, the "/" button and Extension settings are 
 });
 
 test('the slider\'s tooltip is the page\'s: the slider\'s title, which claude-page-tip.js draws as the page\'s tip', () => {
-  /* The page draws the tip of anything with a title, the slider's too (claude-page-tip.js); the slider keeps the
-     panel's words in its title for it. */
+  /* The page draws the tooltip of anything with a title, the slider included (claude-page-tip.js); the slider's title
+     holds the panel's tooltip text for it. */
   const box = fakeEl('div');
   const e = { values: [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }], value: 'low', name: 'Low', fixed: '' };
   ES.attach(box, e, {});

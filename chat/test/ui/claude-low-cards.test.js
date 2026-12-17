@@ -134,10 +134,10 @@ test('the focus on a row of the log keeps the card down and takes a rise off, th
   assert.ok(p.card.hasAttribute('data-rises'), 'raised with the focus on its answers');
   p.doc.activeElement = other;
   for (const f of p.doc.listeners.focusin) f();
-  assert.ok(!p.card.hasAttribute('data-rises'), 'the focus going to a row takes the rise off');
+  assert.ok(!p.card.hasAttribute('data-rises'), 'moving focus to a row cancels the rise');
 });
 
-test('claude-command-cap.js raises a card as it marks its last block, and takes the rise off with its steps', () => {
+test('claude-command-cap.js raises a card as it marks its last block, and cancels the rise with its steps', () => {
   const C = require('../../media/claude-command-cap.js');
   const p = page();
   p.card.children = [p.row, p.actions];
@@ -282,7 +282,7 @@ test('a question\'s row over its waiting card writes its name in the text\'s col
   const row = of(sheet('claude-row-look.css'), 'body:not([data-agent="Codex"]) .tool.asking > .tool-head > .tool-lead > .tool-name');
   assert.deepEqual([row['font-weight'], row.color], ['500', 'var(--cc-primary, var(--at-ink-read))']);
   const quiet = 'body:where(:not([data-agent="Codex"])) .tool-head .tool-name';
-  assert.ok(compare(specificity('body:not([data-agent="Codex"]) .tool.asking > .tool-head > .tool-lead > .tool-name'), specificity(quiet)) > 0, 'over the quiet ink of a row\'s name');
+  assert.ok(compare(specificity('body:not([data-agent="Codex"]) .tool.asking > .tool-head > .tool-lead > .tool-name'), specificity(quiet)) > 0, 'more specific than the quiet text colour of a row\'s name');
 });
 
 test('the stop button alone beside a card over the message box keeps 32px before it', () => {

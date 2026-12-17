@@ -30,7 +30,7 @@ const JUMP = `${CC} #bottom.cc-holds-card #toBottom`;
 
 /* ---------- the card's 6px, to a fraction of a pixel ---------- */
 
-test('the card and the button to the latest message take in what the bar has over the log\'s padding', () => {
+test('the card and the button to the latest message absorb the part of the bar\'s height beyond the log\'s padding', () => {
   const rules = rulesOf(read('claude-card-gap.css'));
   const card = of(rules, CARD);
   assert.equal(card.bottom, 'calc(var(--cc-card-gap) - var(--fade) + var(--cc-bar-rest, 0px))');
