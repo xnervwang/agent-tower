@@ -15,7 +15,9 @@
  * start at that margin from the left; they end at it from the right, or, while the rail shows, at least the rail's 35px
  * and the scrollbar from the right, as Claude Code Plus keeps beside the panel's; the message box keeps the margin at both sides and the header's title starts at it. Measured in a dark
  * theme at every width and in a light and a high contrast theme at two, the pinned message's words in the page's strong
- * ink, as the panel writes a message; then, with agentTower.chat.conversationNavigation
+ * ink, as the panel writes a message, with no drop shadow, the page's background over the strip above it and beside it,
+ * a 12px fade under it (none in a high contrast theme) and, in a high contrast theme, its arrow 24px square framed 1px
+ * inside in the contrast border; then, with agentTower.chat.conversationNavigation
  * off, the rail is gone and the column ends at the margin at a narrow width too. While the Edit's request waits, its card
  * is as wide as the message box and over it. The side bars, the layout, the zoom, the theme and the setting are put back
  * as they were.
@@ -76,7 +78,25 @@ function readColumn(has) {
     pinned: pin && !pin.hidden ? box(pin) : null, composer: box(document.getElementById('composer')),
     ink: pinWords ? { words: paint(getComputedStyle(pinWords).color), strong: paint(probe('var(--at-ink-strong)')) } : null,
     card: box(document.querySelector('#log .permission:not(.settled)')),
+    look: pin && !pin.hidden ? pinLook(pin, paint, probe) : null,
     head: title && title.getClientRects().length ? { title: box(title).left, padLeft: parseFloat(getComputedStyle(head).paddingLeft), padRight: parseFloat(getComputedStyle(head).paddingRight) } : null,
+  };
+}
+
+/* The pinned message's look: its shadows, the band under it (its ::after) and its arrow's size, colour and frame, with
+   the theme's page background, text colour and contrast border painted for comparing. The arrow is read as styled
+   whether or not it shows. */
+function pinLook(pin, paint, probe) {
+  const s = getComputedStyle(pin);
+  const band = getComputedStyle(pin, '::after');
+  const more = pin.querySelector('.pin-more');
+  const m = more ? getComputedStyle(more) : null;
+  const lead = (x) => (String(x).match(/^(rgba?|oklab|oklch|color)\([^)]*\)/) || [''])[0];
+  return {
+    shadow: s.boxShadow, pageBg: paint(probe('var(--page-bg)')), shadowInk: paint(lead(s.boxShadow) || 'transparent'),
+    band: { image: band.backgroundImage, height: band.height },
+    more: m ? { width: m.width, height: m.height, ink: paint(m.color), frame: m.boxShadow, frameInk: /inset/.test(m.boxShadow) ? paint(lead(m.boxShadow)) : null } : null,
+    fg: paint(probe('var(--vscode-foreground)')), contrast: paint(probe('var(--vscode-contrastBorder)')),
   };
 }
 
@@ -113,6 +133,24 @@ function columnAs(check, v, tag) {
   check(!v.head || (near(v.head.title, m) && near(v.head.padLeft, m) && near(v.head.padRight, m)), `${tag}: the header's title starts at the column and its buttons keep the margin`, detail);
   if (rail) check(v.rail.left >= end + 8 - NEAR, `${tag}: no line of the column runs under the rail`, detail);
   if (v.pinned) check(!!v.ink && v.ink.words.every((x, i) => Math.abs(x - v.ink.strong[i]) <= 1), `${tag}: the pinned message's words in the page's strong ink, as the panel writes a message`, v.ink);
+  if (v.pinned) pinLookAs(check, v, tag);
+}
+
+/* The pinned message drawn as the panel's sticky message is: no drop shadow, the page's background above and beside it
+   only, and under it a 12px fade of that background (none in a high contrast theme); in a high contrast theme its arrow
+   24px square in the text's colour, framed 1px inside in the contrast border. */
+function pinLookAs(check, v, tag) {
+  const L = v.look;
+  if (!check(!!L, `${tag}: the pinned message's look is read`, v.look)) return;
+  const same = (a, b) => !!a && !!b && a.every((x, i) => Math.abs(x - b[i]) <= 1);
+  const hc = /\bvscode-high-contrast\b/.test(v.body);
+  check(/^(rgba?|oklab|oklch|color)\([^)]*\) 0px -5px 0px 5px$/.test(L.shadow) && same(L.shadowInk, L.pageBg),
+    `${tag}: the pinned message casts no shadow; the page's background is over the strip above it and beside it, not under it`, L);
+  if (hc) check(L.band.image === 'none', `${tag}: nothing fades under the pinned message in a high contrast theme`, L.band);
+  else check(/^linear-gradient\(/.test(L.band.image) && /transparent|rgba\([^)]*, 0\)/.test(L.band.image) && near(parseFloat(L.band.height), 12),
+    `${tag}: the rows under the pinned message fade out over 12px`, L.band);
+  if (hc) check(!!L.more && near(parseFloat(L.more.width), 24) && near(parseFloat(L.more.height), 24) && same(L.more.ink, L.fg) && same(L.more.frameInk, L.contrast) && /0px 0px 0px 1px inset/.test(L.more.frame),
+    `${tag}: the pinned message's arrow is 24px square in the text colour, framed 1px inside in the contrast border`, L.more);
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -254,7 +292,7 @@ async function run(t) {
         const narrow = marginOf(want) < RAIL_ROOM + (v ? v.sb : 0);
         await page.mouse.move(5, 5);
         await other(which, want, { features: ['claude-column'], ...partFor(want),
-          expect: `The same conversation about ${want} pixels wide in a ${which} theme${want > 1000 ? ', the window zoomed out (the picture larger than the window, the rest blank)' : ''}, scrolled to its end: the pinned message and the list of fruit start where the header's title and the message box start, and the pinned message ends ${narrow ? 'just left of the rail\'s buttons at the right edge' : 'level with the message box\'s right edge'}. Not: a pinned message past the message box's right edge, or under the rail.` });
+          expect: `The same conversation about ${want} pixels wide in a ${which} theme${want > 1000 ? ', the window zoomed out (the picture larger than the window, the rest blank)' : ''}, scrolled to its end: the pinned message and the list of fruit start where the header's title and the message box start, and the pinned message ends ${narrow ? 'just left of the rail\'s buttons at the right edge' : 'level with the message box\'s right edge'}; the pinned message casts no shadow, ${which === 'high contrast' ? 'and nothing faded under it' : 'and a line of the list just under it shows faded'}. Not: a pinned message past the message box's right edge, or under the rail, or a dark shadow under it.` });
       }
     }
     await update('workbench', 'colorTheme', themeWas);
