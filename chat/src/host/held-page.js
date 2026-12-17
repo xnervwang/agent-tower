@@ -55,7 +55,7 @@ function createHeldPage(deps) {
     const respond = answer ? (requestId, decision, more) => {
       const o = more && typeof more === 'object' ? more : {};
       return answered('respondPermission', { requestId, decision, ...['message', 'input', 'destination'].reduce((a, k) => (o[k] !== undefined ? { ...a, [k]: o[k] } : a), {}),
-        ...(o.readToEnd === true ? { readToEnd: true } : {}) });
+        ...(o.readToEnd === true ? { readToEnd: true } : {}), ...(o.byEscape === true ? { byEscape: true } : {}) });
     } : refused;
     const respondQuestion = answer ? { respondQuestion: (requestId, a) => answered('respondQuestion', { requestId, answer: a }) } : {};
     const conversation = { id, engine, cwd, ...(surface.conversation || {}), on: () => () => {}, send: refused, abort: () => {}, setModel: refused, ...respondQuestion };

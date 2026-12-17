@@ -68,7 +68,7 @@ const WORDS = Object.freeze({
 const NO_HOST = 'The Agent Tower background process did not answer, so this could not be answered from here.';
 const NO_KEY = 'The Agent Tower background process running this conversation is an older one, which takes no answers from this tab. To answer it, turn agentTower.chat.runInBackground on again and reload the window.';
 /* The methods of the host answer() takes, and what of `params` goes with each. */
-const ANSWERS = Object.freeze({ respondPermission: ['requestId', 'decision', 'message', 'input', 'destination', 'readToEnd'], respondQuestion: ['requestId', 'answer'] });
+const ANSWERS = Object.freeze({ respondPermission: ['requestId', 'decision', 'message', 'input', 'destination', 'readToEnd', 'byEscape'], respondQuestion: ['requestId', 'answer'] });
 
 /* The error opening conversation `id` fails with while the host has it, doing `state`. */
 function backgroundError(state, engine) {

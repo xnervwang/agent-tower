@@ -848,6 +848,8 @@ const END_NOTICES = {
 /* The outcomes a toolResult may carry (src/engines/contract.js): the user declined the call, stopped it, approved a plan
    or kept the agent planning. */
 const TOOL_OUTCOMES = Object.freeze(['declined', 'interrupted', 'approved', 'kept']);
+/* What can refuse a call without asking the user, as Claude Code's engine names it (toolResult `refusedBy`). */
+const REFUSERS = Object.freeze(['rule', 'hook', 'auto_mode', 'dont_ask']);
 
 /* ---------- state helpers ---------- */
 
@@ -2299,6 +2301,9 @@ function reduce(s, ev, now) {
         if (typeof refusal.suggestion === 'string') patch.fileRefusal.suggestion = clip(refusal.suggestion, 1000);
       }
       if (ev.inputChanged === true) patch.inputChanged = true;
+      /* What refused the call without asking the user, when the engine says (Claude Code's `refusedBy`: a hook, a rule,
+         Don't ask mode or auto mode), whose row keeps the line over the reason (media/claude-shell-box.js). */
+      if (REFUSERS.includes(ev.refusedBy)) patch.refusedBy = ev.refusedBy;
       let itemId = s.turn && s.turn.tools[ev.id];
       if (!itemId) {
         const found = lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);

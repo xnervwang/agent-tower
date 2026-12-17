@@ -322,6 +322,7 @@ const diffGroup = require('../host/diff-group');
 const codexFiles = require('../host/codex-files');
 const missingFile = require('../host/claude-missing-file');
 const editSearch = require('../host/claude-edit-search');
+const { drawnAgain } = require('../host/claude-drawn-again');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
 const { openContent, asChangedParts, partWraps } = require('../host/open-content');
@@ -452,22 +453,33 @@ function contextEventOf(u) {
 }
 
 /* Forgets the diffs of `panel`'s request `requestId`, or of all its requests but those `keep` (an object by request id,
-   such as a view's `pending`) has, and closes their tabs. */
-function forgetDiffs(panel, requestId, keep) {
+   such as a view's `pending`) has, and closes their tabs; with `focusBack`, the page takes the focus back from a tab
+   of them in front of the active group (closeDiffTabs()), unless the request was answered in that tab's title bar. */
+function forgetDiffs(panel, requestId, keep, focusBack = false) {
   let gone = false;
   const closed = [];
   const goes = (v) => v.panel === panel && (requestId === undefined || v.requestId === requestId) && !(keep && Object.prototype.hasOwnProperty.call(keep, v.requestId));
-  for (const [k, v] of openDiffs) if (goes(v)) { openDiffs.delete(k); closed.push(k); gone = true; }
+  let fromDiff = false;
+  for (const [k, v] of openDiffs) if (goes(v)) { openDiffs.delete(k); closed.push(k); gone = true; if (answeredInDiff.delete(k)) fromDiff = true; }
   for (const [k, v] of reviews) if (goes(v)) { reviews.delete(k); gone = true; }
   if (gone) publishDiffs();
-  if (closed.length) closeDiffTabs(closed);
+  if (closed.length) closeDiffTabs(closed, focusBack && !fromDiff ? panel : null);
 }
-function closeDiffTabs(paths) {
+/* The right sides of the diffs whose request was answered in the diff's title bar (answerFromDiff()), until forgetDiffs()
+   closes them. */
+const answeredInDiff = new Set();
+/* Closes the diff tabs whose right side has one of `paths`. When one of them is in front of the active group, the
+   focus is in it, and VS Code leaves it nowhere once the tab closes: `panel`, when given, takes it back then
+   (ChatPanel.focusAfterDiff()), as Claude Code's panel has the focus in its message box once a request whose diff
+   opened in front is answered there. */
+function closeDiffTabs(paths, panel = null) {
   const vscode = diffKeyVscode;
   if (!vscode || !vscode.window || !vscode.window.tabGroups || typeof vscode.TabInputTextDiff !== 'function') return;
   const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs)
     .filter((t) => t.input instanceof vscode.TabInputTextDiff && t.input.modified && t.input.modified.scheme === DIFF_SCHEME && paths.includes(t.input.modified.path));
-  if (tabs.length) Promise.resolve(vscode.window.tabGroups.close(tabs, true)).catch(() => {});
+  if (!tabs.length) return;
+  const inFront = !!panel && tabs.some((t) => t.isActive && t.group && t.group.isActive);
+  Promise.resolve(vscode.window.tabGroups.close(tabs, true)).then(() => { if (inFront) panel.focusAfterDiff(); }).catch(() => {});
 }
 /* The tab of an open diff whose right side is `right`, or null. */
 function diffTabOf(vscode, right) {
@@ -532,9 +544,10 @@ function answerFromDiff(uri, decision) {
   if (!d || !PERMISSION_DECISIONS.includes(decision)) return false;
   const input = decision === 'deny' ? null : reviewedInput(d.panel, d.requestId);
   if (input) d.panel.showReviewed(d.requestId);
+  answeredInDiff.add(key);
   Promise.resolve().then(() => (input ? d.panel.respond(d.requestId, decision, { input }) : d.panel.respond(d.requestId, decision)))
     .then((taken) => {
-      if (taken === false) return;
+      if (taken === false) { answeredInDiff.delete(key); return; }
       forgetDiffs(d.panel, d.requestId);
       /* Allowed in its title bar: the user is going through the diffs still (watchReview()). */
       if (decision !== 'deny') watchReview(diffKeyVscode, d.panel, uri);
@@ -1356,10 +1369,10 @@ ${files.scripts}
        gives it back. */
     const blocked = ev && ev.type === 'other' && ev.kind === 'promptBlocked' && ev.detail && typeof ev.detail.prompt === 'string' ? ev.detail.prompt : '';
     if (blocked.trim() && this.ready) this.post({ type: 'draft', text: blocked });
-    if (ev && ev.type === 'permissionSettled') forgetDiffs(this, ev.requestId);
+    if (ev && ev.type === 'permissionSettled') forgetDiffs(this, ev.requestId, undefined, true);
     /* The end of a turn cancels its requests but a Claude Code subagent's, which outlives it (view-model endTurn) and keeps
        its diff. */
-    if (ev && ev.type === 'turnEnd') forgetDiffs(this, undefined, this.state.pending);
+    if (ev && ev.type === 'turnEnd') forgetDiffs(this, undefined, this.state.pending, true);
     if (ev && ev.type === 'permission') this.previewPlan(ev);
     if (ev && ev.type === 'permissionSettled') this.planSettled(String(ev.requestId || ''), ev.decision);
     if (headBefore !== null) this.followQueue(headBefore, ev);
@@ -1710,6 +1723,7 @@ ${files.scripts}
      not be the one the conversation uses now (`model`, a ModelInfo); the head and the model list then show `model`. */
   replay(events, model) {
     if (this.disposed) return;
+    events = this.savedEvents(events);
     this.replaying = true;
     try {
       /* The view's items are copied once for the whole replay (view-model inBatch, as reduceAll does), not once for each
@@ -1752,11 +1766,17 @@ ${files.scripts}
     this.post({ type: 'historyFailed', failed: false });
   }
 
+  /* A conversation's saved events as this page draws them again: on a Claude Code page, a call stopped while its request
+     waited is declined (host/claude-drawn-again.js), as Claude Code's panel reads it from the transcript. */
+  savedEvents(events) {
+    return this.conversation && this.conversation.engine === 'claude' ? drawnAgain(events) : events;
+  }
+
   /* After a rewind: rebuilds the view from `events`, sends it whole, and offers `draft` for the input. */
   replaceHistory(events, draft) {
     if (this.disposed) return;
     const now = this.now();
-    const list = (Array.isArray(events) ? events : []).filter((e) => e && typeof e.type === 'string')
+    const list = (Array.isArray(events) ? this.savedEvents(events) : []).filter((e) => e && typeof e.type === 'string')
       .map((e) => (typeof e.at === 'number' && isFinite(e.at) ? e : { ...e, at: now }));
     const model = this.state.model;
     let state = this.rebuilt(list);
@@ -2042,6 +2062,18 @@ ${files.scripts}
   focusInput() {
     if (this.disposed) return;
     if (this.ready) this.post({ type: 'focus' }); else this.waiting.push({ type: 'focus' });
+  }
+
+  /* A request's diff in front of the active group closed as the request was answered here (closeDiffTabs()): on a
+     Claude Code page whose tab is then in front of the active group, the page takes the focus, into its message box,
+     as Claude Code's panel has it. */
+  focusAfterDiff() {
+    if (this.disposed || this.state.engine !== 'claude' || this.panel.inSidebar === true || !this.panel.visible) return;
+    const groups = this.vscode.window && this.vscode.window.tabGroups;
+    const front = groups && groups.activeTabGroup;
+    if (!front || front.viewColumn !== this.panel.viewColumn || !diffGroup.isChatTab(this.vscode, front.activeTab)) return;
+    this.panel.reveal(this.panel.viewColumn, false);
+    this.focusInput();
   }
 
   /* A key of the page's that a command gives it: { type: 'step', dir } for Go to Next or Previous Prompt, { type:
@@ -3046,8 +3078,11 @@ ${files.scripts}
           const input = command !== null ? { ...(reviewed || {}), command } : reviewed;
           /* Where the page's second answer keeps its grant, when the user changed it (allowSession.places). */
           const destination = msg.decision === 'allowSession' && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
-          /* An allow the page gives after the user read a request's message to its end says so (readToEnd). */
-          const opts = message ? { message } : { ...(input ? { input } : {}), ...(destination ? { destination } : {}), ...(msg.readToEnd === true ? { readToEnd: true } : {}) };
+          /* An allow the page gives after the user read a request's message to its end says so (readToEnd), and a deny
+             a Claude Code page gives with Esc says that (byEscape), as Claude Code's own card says it. */
+          const escaped = msg.decision === 'deny' && msg.byEscape === true && !!this.conversation && this.conversation.engine === 'claude';
+          const opts = message ? { message, ...(escaped ? { byEscape: true } : {}) } : { ...(input ? { input } : {}), ...(destination ? { destination } : {}), ...(msg.readToEnd === true ? { readToEnd: true } : {}),
+            ...(escaped ? { byEscape: true } : {}) };
           Promise.resolve().then(() => (Object.keys(opts).length ? this.respond(requestId, msg.decision, opts) : this.respond(requestId, msg.decision)))
             .catch((err) => this.showError(err));
         }
@@ -3589,7 +3624,7 @@ ${files.scripts}
     }
     /* Answered while its tab opened (at once from the page, or an edit allowed without asking): the tab, whose title
        bar has no answers now, goes again. */
-    if (open && !openDiffs.has(right.path)) { closeDiffTabs([right.path]); return; }
+    if (open && !openDiffs.has(right.path)) { closeDiffTabs([right.path], this); return; }
     /* Focus from a webview leaves its editor group the active one, and VS Code draws editor actions only in the
        active group: the diff's group is made the active one. */
     if (focus && !behind) await focusGroupOf(this.vscode, right);

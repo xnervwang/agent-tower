@@ -188,6 +188,9 @@ const STYLES = Object.freeze([
   /* The line across the log where the model switched between turns, in chat.css's inks; the date line keeps chat.css's
      rules. */
   ['media', 'switch-line.css'],
+  /* The row that ends a stopped turn on a Claude Code page, after chat.css, whose rules for its type and dot it
+     replaces. */
+  ['media', 'claude-interrupted.css'],
   /* The room Copy and Bookmark keep under a Claude Code reply that is not the last one, after chat.css, whose rules for
      the reply's room and your message's it replaces there. */
   ['media', 'claude-reply-room.css'],
