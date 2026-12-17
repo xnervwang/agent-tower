@@ -70,6 +70,9 @@ function hooksForPage(list) {
 /*
  * The part for one chat page: `conversation` its Codex conversation, `engine()` the Codex engine (or null), `post(msg)`
  * posts to the page, `vscode` runs Codex Settings. Returns { ready(), onMessage(msg), dispose() }.
+ * With the conversation host the engine is the host's as the window sees it (src/agent-host/remote.js engineView):
+ * hookList and setHookState go to the app-server that holds the conversation there, and onDidChangeCodexSettings is
+ * the host's, so reading, trusting and reading again after a config reload go as they do without the host.
  */
 function createCodexHooks({ conversation, engine, post, vscode, log = () => {} } = {}) {
   const sid = () => String((conversation && conversation.id) || '');
