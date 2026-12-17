@@ -3881,7 +3881,8 @@ ${files.scripts}
   /* Once a Claude Code request's diff opened with its group made the active one and the focus kept: should the
      conversation become the active editor again within KEEP_AHEAD_MS while the diff is in front of its group and the
      request waits, as VS Code may make it a moment later (claude-request-diff.js reactivate()), the diff's group is made
-     the active one again, once. */
+     the active one again, once. A request answered in the diff's title bar no longer waits there: closing its tab gives
+     the conversation the active place, and that is not undone. */
   keepDiffAhead(right) {
     if (this.aheadWatch) this.aheadWatch();
     if (typeof this.panel.onDidChangeViewState !== 'function') return;
@@ -3896,6 +3897,7 @@ ${files.scripts}
     timer = this.setTimer(stop, KEEP_AHEAD_MS);
     sub = this.panel.onDidChangeViewState(() => {
       if (this.disposed || !openDiffs.has(right.path)) { stop(); return; }
+      if (answeredInDiff.has(right.path)) { stop(); return; }
       if (this.panel.active !== true) return;
       stop();
       this.reactivateDiff(right);
@@ -3904,8 +3906,10 @@ ${files.scripts}
 
   /* The diff whose right side is `right`, in front of its group in another group than the conversation's while the
      conversation is the active editor: its group made the active one again, the focus kept in the conversation, so that
-     its title bar shows its answers (claude-request-diff.js reactivate()). */
+     its title bar shows its answers (claude-request-diff.js reactivate()). Not once its request was answered in that
+     title bar: its tab is closing, and opening the diff again would bring it back with no answers. */
   reactivateDiff(right) {
+    if (answeredInDiff.has(right.path) || !openDiffs.has(right.path)) return;
     const tab = diffTabOf(this.vscode, right);
     if (this.disposed || !tab || !tab.isActive || !tab.group || this.panel.active !== true || tab.group.viewColumn === this.panel.viewColumn) return;
     const left = this.vscode.Uri.from({ scheme: DIFF_SCHEME, path: right.path.replace(/^(\/[^/]+)\/after\//, '$1/before/') });
