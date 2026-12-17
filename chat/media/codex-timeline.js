@@ -2091,11 +2091,53 @@
     /* A sub-agent's row is the Claude Code panel's new look's Agent row with its box (chat.js fillChild); what only
        Codex has is the sub-agent's own conversation, which a button at the right of the row opens in a tab of its own,
        the sub-agent's dot on it (media/codex-dots.js), and a message sent to or from one, which says so in the box. */
-    function paintChild(entry, child) {
+    /* A sub-agent the log knows no spawning call for (Codex reports some only by their activity) is the same Agent row
+       as one under its call: the time line over it, Agent and its name, its state at the end; clicking the row opens
+       its box, which for one that ended says its start and end times and how it ended, with Its steps when it has
+       any. */
+    function agentRow(entry, c) {
+      const box = entry.childC;
+      let r = entry.cxAgent;
+      if (!r) {
+        r = { meta: el('div', 'meta'), time: el('span', 'time'), head: el('div', 'tool-head'), name: el('span', 'tool-name', 'Agent'),
+          summary: el('span', 'tool-summary'), state: el('span', 'tool-state'), open: false };
+        r.meta.append(r.time);
+        r.head.setAttribute('role', 'button');
+        r.head.tabIndex = 0;
+        r.head.append(r.name, r.summary, r.state, el('span', 'chev'));
+        const toggle = () => { r.open = !r.open; shown(); };
+        r.head.addEventListener('click', toggle);
+        r.head.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+        entry.cxAgent = r;
+      }
+      const shown = () => {
+        box.box.hidden = !r.open;
+        r.head.setAttribute('aria-expanded', r.open ? 'true' : 'false');
+        entry.el.classList.toggle('open', r.open);
+      };
+      if (r.head.parentNode !== entry.el) { box.box.before(r.meta); box.box.before(r.head); }
+      entry.el.classList.add('cx-agent-row');
+      put(r.time, box.time ? box.time.textContent : '');
+      r.meta.hidden = !r.time.textContent;
+      put(r.summary, String(c.title || '').trim());
+      put(r.state, box.state ? box.state.textContent : '');
+      const ended = !!c.status && c.status !== 'running';
+      if (box.time && box.end && box.details) {
+        const want = ended ? [box.time, box.end, box.last, box.list] : [box.head, box.last, box.details, box.list];
+        if (ended && box.details.parentNode !== box.end) box.end.append(box.details);
+        const now = box.box.children;
+        if (now.length !== want.length || want.some((n, i) => now[i] !== n)) box.box.replaceChildren(...want);
+        box.box.classList.toggle('ended', ended);
+      }
+      shown();
+      return r.head;
+    }
+    function paintChild(entry, child, ownCard) {
       const c = child && typeof child === 'object' ? child : {};
       const message = c.said === 'message';
       const canOpen = !!c.childId && !message;
-      const host = entry.head || (entry.childC && entry.childC.head);
+      const own = !!ownCard && !entry.head && !message && !!entry.childC;
+      const host = own ? agentRow(entry, c) : entry.head || (entry.childC && entry.childC.head);
       if (!host) return;
       entry.el.classList.add('cx-child');
       if (!entry.cxChildOpen) {
@@ -2128,7 +2170,7 @@
       if (item.kind === 'permission' || item.kind === 'question') paintRequest(entry, item);
       else if (item.kind === 'compaction') paintCompaction(entry, item);
       else if (item.kind === 'notice') paintNotice(entry, item);
-      else if (item.kind === 'subagent') paintChild(entry, item);
+      else if (item.kind === 'subagent') paintChild(entry, item, true);
       else if (item.kind === 'tool' && item.child && entry.childC) paintChild(entry, item.child);
       else if (item.kind === 'other' && entry.forked) paintForked(entry);
     }
