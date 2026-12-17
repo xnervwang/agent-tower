@@ -309,3 +309,16 @@ test('a file card\'s note of a review is written as the panel\'s notes on its ca
   const cut = of(sheet('claude-box-cap.css'), `${CARD} > .cc-file-note.cc-cut-note`);
   assert.deepEqual([cut.margin, cut.color, cut['font-size']], ['2px 0', 'var(--cc-ink-read)', note['font-size']]);
 });
+
+test('a shell call\'s name and what it does are one run of words from the row\'s start, 3px and a space apart', () => {
+  const rules = sheet('claude-call-marks.css');
+  const ROW = 'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead';
+  const lead = of(rules, ROW);
+  assert.deepEqual([lead.display, lead.flex, lead['min-width']], ['block', '1 1 auto', '0']);
+  assert.equal(of(rules, `${ROW} > :is(.tool-name, .tool-summary)`).display, 'inline');
+  assert.equal(of(rules, `${ROW} > .tool-summary:not(:empty)`)['margin-left'], '3px', 'the 3px the row\'s gap less 3px gave it before');
+  assert.equal(of(rules, 'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before').content, '" "');
+  const generic = of(sheet('tool-file-row.css'), 'body:not([data-agent="Codex"]) .tool-lead');
+  assert.equal(generic.display, 'contents', 'every other row keeps its name and words as parts of the row');
+  assert.ok(compare(specificity(ROW), specificity('body:not([data-agent="Codex"]) .tool-lead')) > 0);
+});

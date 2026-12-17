@@ -12,7 +12,8 @@
  * its ends round, 12/13 of the chat's text, in the panel's failure label on its error mark (a ring of the error text in
  * high contrast); its output is three lines, the last in the error text's colour and the others not; in high contrast
  * its box's edge is the error text's colour. The long command's rows after its first start under its first word, with an
- * arrow before each; its row's "Bash" is followed by 3px and a space before "Count lines". Colours as the theme's
+ * arrow before each; its row's "Bash" is followed by 3px and a space before "Count lines", the two one run of words from
+ * the row's start, whose second line would start under "Bash". Colours as the theme's
  * variables resolve, sizes within half a pixel. The theme and the tab are put back.
  */
 const common = require('./t3-replies-common');
@@ -71,7 +72,10 @@ function readMarks(cmds) {
     const space = ctx.measureText(' ').width;
     long = { cls: l.querySelector('.tool-in').className, lh: parseFloat(ps.lineHeight), padLeft: parseFloat(ps.paddingLeft), preLeft: r2(pb.left), rows: rects,
       after: { content: a.content, mask: a.maskImage || a.webkitMaskImage, bg: a.backgroundColor, width: parseFloat(a.width), top: parseFloat(a.top) },
-      nameRight: r2(name.right), wordsLeft: words ? r2(words.left) : null, space: r2(space), chat };
+      nameRight: r2(name.right), wordsLeft: words ? r2(words.left) : null, space: r2(space), chat,
+      /* The row's name and words as one run: the lead a block from the name's start, its words inline in it, so that a
+         second line of them starts under the name. */
+      lead: (() => { const ld = l.querySelector('.tool-head > .tool-lead'); const b = ld.getBoundingClientRect(); return { display: getComputedStyle(ld).display, left: r2(b.left), nameLeft: r2(name.left), words: ss.display }; })() };
   }
   return { classes: [...document.body.classList], err, label, failed, long, chat };
 }
@@ -131,6 +135,28 @@ async function run(t) {
       // CM5. "Bash" and "Count lines".
       check(L.wordsLeft != null && near(L.wordsLeft - L.nameRight, 3 + L.space),
         `${tag}: "Bash" is followed by 3px and a space in the chat's font before what the command does`, { gap: L.wordsLeft - L.nameRight, space: L.space });
+      check(!!L.lead && L.lead.display === 'block' && L.lead.words === 'inline' && near(L.lead.left, L.lead.nameLeft),
+        `${tag}: "Bash" and what the command does are one run of words from the row's start, so that their second line starts under "Bash"`, L.lead);
+      /* The row held narrow for a moment, so that what the command does wraps: its second line starts under "Bash". */
+      if (cls === 'vscode-dark') {
+        const wrap = await c.f.evaluate((cmd) => {
+          const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd);
+          const head = r.querySelector('.tool-head');
+          head.style.maxWidth = '100px';
+          r.scrollIntoView({ block: 'center' });
+          const name = head.querySelector('.tool-name').getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(head.querySelector('.tool-summary'));
+          const lines = [...range.getClientRects()].map((x) => ({ left: Math.round(x.left * 100) / 100, top: Math.round(x.top * 100) / 100 }));
+          return { nameLeft: Math.round(name.left * 100) / 100, nameTop: Math.round(name.top * 100) / 100, lines };
+        }, OUT.long.command);
+        const second = wrap.lines.filter((x) => x.top > wrap.nameTop + 2);
+        check(second.length > 0 && second.every((x) => near(x.left, wrap.nameLeft)), `${tag}: held narrow, what the command does wraps onto lines that start under "Bash"`, wrap);
+        await pointerAway(page, c.f, until);
+        await shot('claude-call-marks-04-wrapped', { features: ['claude-bash-row-run'], part: common.EDITOR,
+          expect: `A Claude Code conversation in Dark Modern with a call row held narrow: "Bash ${OUT.long.description}" on two or more short lines, every line after the first starting right under the B of "Bash", at the row's left edge. Not: the lines after the first starting under the first word after "Bash", indented.` });
+        await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.querySelector('.tool-head').style.maxWidth = ''; }, OUT.long.command);
+      }
 
       await c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); r.scrollIntoView({ block: 'start' }); }, OUT.failed.command);
       await pointerAway(page, c.f, until);
