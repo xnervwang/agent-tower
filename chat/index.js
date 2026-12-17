@@ -789,6 +789,10 @@ function start(context, log, gate, channel, core) {
   writeZone(timeZone);
 
   const chats = new Set();
+  /* Once the work plan lists other hooks waiting for trust, the open Codex pages read Review hooks again, but for those
+     with a message waiting for the first pass or the trust dialog (src/host/codex-hooks.js followPlan). */
+  subs.push(require('./src/host/codex-hooks').followPlan(codexPlan, () => chats,
+    (conv) => { const st = codexTrustWait.state(conv); return !!(st.question || st.checking); }));
   /* The conversation host gave a conversation's events anew (it restarted, or reloaded it for another window): its
      pages draw it again from them. */
   subs.push(backend.onDidReset(({ id, events }) => {
@@ -1178,7 +1182,8 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code brings back gets its page after the tab came forward: the context keys of the tab in front now know
        its page. */
     noteRename();
-    /* A Codex page says so while a message the window sends it waits for the trust dialog (src/host/codex-turn-gate.js). */
+    /* A Codex page says so while a message to its conversation, the window's or one sent from its own box, waits for the
+       window's first pass to list the work plan hooks or for the trust dialog's answer (src/host/codex-turn-gate.js). */
     if (cxComposer) panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
