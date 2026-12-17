@@ -708,6 +708,15 @@ function createConversation(opts) {
     commandsSaid = key;
     emit({ type: 'commands', commands: list });
   }
+  /* The slash commands with the folder looked at again, for the page's / menu as it opens: Codex's panel offers /review
+     as soon as git init makes the folder a repository, not after the answer kept about it runs out. The list is the one
+     last given from now on, so that a turn's end says the list again only when it differs from this one. */
+  function refreshCommands() {
+    review.forgetRepository(thread.cwd);
+    const list = commandList();
+    if (!disposed) commandsSaid = JSON.stringify(list.map((c) => c.name));
+    return list;
+  }
 
   const emit = (ev) => {
     quietTurn.event(ev);
@@ -2374,6 +2383,7 @@ function createConversation(opts) {
         ...(policy.profile ? { profile: policy.profile } : {}) } : null;
     },
     commands: commandList,
+    refreshCommands,
     /* ideContext: a message may carry the IDE's state for the model (contextOf). `text`: a text file goes as a file
        Codex reads (documents.js); no `pdf`, since Codex cannot read one. */
     attachments: () => ({ images: true, files: true, selection: true, ideContext: true, text: true }),

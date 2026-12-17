@@ -32,15 +32,11 @@
   const TAIL = 5;
   const HEAD = 3;
   const LEAST = 3;
-  /* The lines the button shows the first time, then 3 STEP, 7 STEP... in all. */
-  const STEP = 40;
-  /* A character's width in ems, and the columns a box's width is taken to hold fewer than it measures. */
-  const CHAR_EM = 0.6;
-  const SPARE_COLUMNS = 2;
-  /* A line longer than WIDE_ROWS rows of the box counts among those that share the rows a press shows, SHARERS of
-     them at most. */
-  const WIDE_ROWS = 10;
-  const SHARERS = 4;
+  /* The lines the button shows the first time, then 3 STEP, 7 STEP... in all; a character's width in ems, and the
+     columns a box's width is taken to hold fewer than it measures; a line longer than WIDE_ROWS rows of the box counts
+     among those that share the rows a press shows, SHARERS of them at most: as a listing's count counts them
+     (claude-out-lines.js). */
+  const { STEP_SHOWN: STEP, CHAR_EM, SPARE_COLUMNS, WIDE_ROWS, SHARERS } = OL;
   const SHOW_LESS = 'Show less';
 
   /* The lines of output `text` as the panel takes them: without the blank lines it starts with and the spaces it ends
@@ -68,26 +64,11 @@
     return head > 0 && tail > head ? { lines, head, tail } : null;
   }
 
-  /* The columns a line of a box whose text is `width` pixels wide holds at text `fontSize` pixels high. */
-  function columnsOf(width, fontSize) {
-    const x = width / ((fontSize || 13) * CHAR_EM) - SPARE_COLUMNS;
-    return x > 1 ? Math.floor(x) : STEP;
-  }
-  /* How many of all `lines` share the rows a press shows, at `columns` a row. */
-  function sharersOf(lines, columns) {
-    return Math.min(lines.filter((l) => l.length > WIDE_ROWS * columns).length || 1, SHARERS);
-  }
-  /* The rows `presses` pressings of the button show in all. */
-  const rowsOf = (presses) => STEP * (2 ** presses - 1);
-  /* How many of the middle's lines `middle`, from its top, `presses` pressings show at `columns` a row, `sharers` of
-     all the lines sharing; all of them once no more than LEAST are left. */
-  function shownOf(middle, presses, columns, sharers) {
-    let n = 0;
-    for (let rows = presses > 0 ? rowsOf(presses) : 0; rows > 0 && n < middle.length; n++) {
-      rows -= Math.min(Math.ceil(middle[n].length / columns) || 1, rowsOf(1) / sharers);
-    }
-    return n > 0 && middle.length - n <= LEAST ? middle.length : n;
-  }
+  /* The columns a line of a box `width` pixels wide holds, how many lines share the rows a press shows, the rows
+     `presses` pressings show in all, and how many of the middle's lines, from its top, they show: a listing's count
+     counts them the same way (claude-out-lines.js). */
+  const { columnsOf, sharersOf, shownOf } = OL;
+  const rowsOf = OL.stepShown;
 
   /* ---------- the page ---------- */
 
@@ -187,6 +168,8 @@
     if (entry.outTailKey === key && entry.outBox.classList.contains('out-tailed')) return true;
     entry.outTailKey = key;
     OL.clear(entry);
+    /* An output that folds is long: its box stays a stop of the Tab key. */
+    OL.stops(entry, true);
     entry.outShown = null;
     entry.outBox.classList.add('out-lined', 'out-tailed');
     /* Every line wrapping, one longer than the rows shown cut to them, Show less at the top right; while lines are left,

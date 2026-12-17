@@ -876,6 +876,8 @@ class ChatPanel {
     this.startingAnew = false;
     /* recent() and openRecent(id): the folder's latest other conversations, listed on an empty page. */
     this.recent = typeof opts.recent === 'function' ? opts.recent : null;
+    /* The latest conversations last given to the page (postRecent), as JSON. */
+    this.recentGiven = '';
     this.openRecent = typeof opts.openRecent === 'function' ? opts.openRecent : null;
     /* modelsChanged(): the agent's model list changed (its modelsChanged event), for the other tabs to list it again. */
     this.modelsChanged = typeof opts.modelsChanged === 'function' ? opts.modelsChanged : null;
@@ -1406,9 +1408,7 @@ ${files.scripts}
       return;
     }
     if (ev && ev.type === 'commands') {
-      this.commands = Array.isArray(ev.commands) ? ev.commands : [];
-      if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
-      if (this.ready) this.postCommands();
+      this.takeCommands(ev.commands);
       return;
     }
     const now = this.now();
@@ -2230,6 +2230,24 @@ ${files.scripts}
     } catch (_) { return fallback; }
   }
 
+  /* The agent's slash commands are now `list`: kept for its folder on its channel, and given to the page. */
+  takeCommands(list) {
+    this.commands = Array.isArray(list) ? list : [];
+    if (this.commands.length && this.commandsStore) { try { this.commandsStore.set(this.conversation.engine || 'opencode', this.commands.slice(0, KNOWN_COMMANDS), this.commandsPlace()); } catch (_) { /* not kept */ } }
+    if (this.ready) this.postCommands();
+  }
+
+  /* The page's / menu has opened: a conversation that can say its commands again (Codex's, whose /review follows
+     whether its folder is a repository) is asked once, and the page hears of the list only when it changed. */
+  refreshCommands() {
+    if (typeof this.conversation.refreshCommands !== 'function') return;
+    let list;
+    try { list = this.conversation.refreshCommands(); } catch (_) { return; }
+    if (!Array.isArray(list)) return;
+    const names = (l) => JSON.stringify((Array.isArray(l) ? l : []).map((c) => [c && c.name, c && c.description]));
+    if (names(list) !== names(this.commands)) this.takeCommands(list);
+  }
+
   postCommands() {
     let page = [];
     try { page = this.pageCommands ? this.pageCommands() : []; } catch (_) { page = []; }
@@ -2383,13 +2401,23 @@ ${files.scripts}
     return null;
   }
 
+  /* What goes with a message automatically: selection.js context(), { selection, file }, or null. A file with no path on
+     disk, an untitled document, goes on a Claude Code page alone, where the engine names it as the Claude Code panel
+     does; OpenCode takes a file by its path. */
+  editorContext() {
+    let ctx = null;
+    try { ctx = this.selection && typeof this.selection.context === 'function' ? this.selection.context() : null; } catch (_) { ctx = null; }
+    if (!ctx) return null;
+    const file = ctx.file && ((this.conversation && this.conversation.engine) === 'claude' || path.isAbsolute(String(ctx.file.path || ''))) ? ctx.file : null;
+    return { selection: ctx.selection || null, file };
+  }
+
   /* The selection the page's button adds, and what goes with a message automatically: { selection, file }
-     (selection.js context()). */
+     (editorContext()). */
   postSelection() {
     let label = '';
     try { const d = this.selection && this.selection.describe(); label = d && d.label ? String(d.label) : ''; } catch (_) { /* none */ }
-    let context = { selection: null, file: null };
-    try { if (this.selection && typeof this.selection.context === 'function') context = this.selection.context() || context; } catch (_) { /* none */ }
+    const context = this.editorContext() || { selection: null, file: null };
     /* A selection's lines too, which the page counts as the Claude Code panel's new look does ("3 lines selected"). */
     const pick = (x) => (x ? { path: String(x.path), name: String(x.name), label: String(x.label), key: String(x.key),
       ...(Number(x.startLine) > 0 ? { startLine: Number(x.startLine), endLine: Math.max(Number(x.startLine), Number(x.endLine) || 0) } : {}) } : null);
@@ -2603,8 +2631,7 @@ ${files.scripts}
      `opened`: it goes by itself, not added by the user, and the engine says so to the agent its own way. */
   addContext(want, files) {
     if (!want || typeof want.key !== 'string' || !this.selection) return;
-    let ctx = null;
-    try { ctx = typeof this.selection.context === 'function' ? this.selection.context() : null; } catch (_) { ctx = null; }
+    const ctx = this.editorContext();
     if (!ctx) return;
     if (want.kind === 'selection' && ctx.selection && ctx.selection.key === want.key) {
       let item = null;
@@ -3028,13 +3055,15 @@ ${files.scripts}
       case 'cancelSideQuestion':
         if (this.sideAsking && this.sideAsking.id === String(msg.id || '')) this.sideAsking.ctl.abort();
         break;
-      /* The work plan's line of the information box, for the box over the context ring. */
+      /* The work plan's line of the agent's information, for the box over the context ring: the rows' plan, which is not
+         a row of the information box (src/host/info-rows.js engineRows), else a Work plan row among them. */
       case 'meterInfo':
         if (!this.info) break;
         Promise.resolve().then(() => this.info()).then(
           (rows) => {
             const row = (Array.isArray(rows) ? rows : []).find((r) => r && r.label === 'Work plan');
-            this.post({ type: 'meterInfo', plan: row && row.value != null ? String(row.value).slice(0, 400) : '' });
+            const plan = rows && typeof rows.plan === 'string' && rows.plan ? rows.plan : row && row.value != null ? row.value : '';
+            this.post({ type: 'meterInfo', plan: String(plan).slice(0, 400) });
           },
           () => this.post({ type: 'meterInfo', plan: '' }));
         break;
@@ -3289,6 +3318,9 @@ ${files.scripts}
         this.models = null;
         this.modelsError = '';
         this.loadModels();
+        break;
+      case 'refreshCommands':
+        this.refreshCommands();
         break;
       case 'connectProvider':
         if (this.connectProvider) Promise.resolve().then(() => this.connectProvider()).catch((err) => this.showError(err));
@@ -3809,12 +3841,26 @@ ${files.scripts}
     }, () => {});
   }
 
-  /* The latest conversations under an empty page's mark. */
-  postRecent() {
+  /* The latest conversations under an empty page's mark. With `changed`, only when they differ from the ones last
+     given, so that the rows are not drawn again (and a focused row does not lose the focus) for nothing. */
+  postRecent(changed = false) {
     if (!this.recent) return;
     Promise.resolve().then(() => this.recent()).then((items) => {
-      if (!this.disposed && Array.isArray(items)) this.post({ type: 'recent', items: items.slice(0, 5) });
+      if (this.disposed || !Array.isArray(items)) return;
+      const shown = items.slice(0, 5);
+      const words = JSON.stringify(shown);
+      if (changed && words === this.recentGiven) return;
+      this.recentGiven = words;
+      this.post({ type: 'recent', items: shown });
     }, () => {});
+  }
+
+  /* The folder's conversations changed: a ready page with nothing of its conversation in it, where the list shows
+     under the mark, is given the latest ones again, as Claude Code's panel lists one made since the page opened. */
+  recentChanged() {
+    if (this.disposed || !this.ready || !this.recent) return;
+    if (this.state && (this.state.earlier || (Array.isArray(this.state.items) && this.state.items.length))) return;
+    this.postRecent(true);
   }
 
   /* The banner of a page that shows a history only (the readOnly option); a page that has none is not given one. */

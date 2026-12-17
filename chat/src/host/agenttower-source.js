@@ -48,6 +48,7 @@ const { withoutEnvelope } = require('../shared/title-marks');
 const ownId = require('./source-id');
 const { reasonOf } = require('../../../src/wait-reason');
 const { outcomeOf } = require('../../../src/delivery-receipt');
+const { sourceAnswer } = require('./set-model');
 
 const PROTOCOL = 1;
 const CORE_ID = 'xnervwang.agent-tower';
@@ -488,13 +489,7 @@ function createAgentTowerSource(deps) {
   if (typeof deps.setModel === 'function') {
     /* Never rejects, and always answers with every field Agent Tower reads. */
     source.setModel = (sessionId, args) => {
-      const end = (r) => {
-        const o = r && typeof r === 'object' ? r : {};
-        const t = (v) => (typeof v === 'string' ? v.slice(0, 200) : '');
-        const from = o.from && typeof o.from === 'object' ? o.from : {};
-        return { outcome: ['set', 'unchanged', 'refused', 'failed'].includes(o.outcome) ? o.outcome : 'failed', reason: t(o.reason) || (o.outcome ? '' : 'no answer'),
-          model: t(o.model), effort: t(o.effort), label: t(o.label), from: { model: t(from.model), effort: t(from.effort) } };
-      };
+      const end = sourceAnswer;
       if (!trusted()) return Promise.resolve(end({ outcome: 'refused', reason: 'the workspace is not trusted' }));
       return Promise.resolve().then(() => deps.setModel(sessionId, args)).then(end,
         (e) => end({ outcome: 'failed', reason: String((e && e.message) || e) }));

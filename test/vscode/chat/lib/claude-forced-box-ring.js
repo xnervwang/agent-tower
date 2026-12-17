@@ -7,13 +7,14 @@
  * The ring round the request card's box for other words and round Other's box on a question card while the focus is in
  * them, with the system's colours forced, on a Claude Code page, for test/vscode/chat/run.js, on the stand-in claude
  * program (lib/t3-replies-common.js, helper/stand-in-turns/claude-hc-box-ring.js), as the Claude Code panel's new look
- * rings them then (chat/media/claude-look.css): 2px of the selection colour, 1px over the box's edge. With the focus
- * elsewhere neither has that ring. The forced colours are put back as they were, the request allowed, the question
+ * rings them then (chat/media/claude-look.css): 2px of the selection colour, 1px over the box's edge, both in whole screen
+ * pixels in a zoomed-out window (lib/screen-px.js). With the focus elsewhere neither has that ring. The forced colours are put back as they were, the request allowed, the question
  * answered and the turn ended.
  */
 const common = require('./t3-replies-common');
 const { RING } = require('../helper/stand-in-turns/claude-hc-box-ring');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
 
 const CARD = '.permission:not(.settled)';
 const DENY = `${CARD} .perm-deny-row`;
@@ -40,12 +41,13 @@ function readRing(sel) {
 /* t: { page, check, shot, until } */
 async function run(t) {
   const { page, check, shot, until } = t;
+  const PX = await SP.screenPx(page);
   const c = await common.open(t, 'forced-box-ring');
   if (!c) return;
   const read = (sel, want, ms = 20000) => until(async () => { const r = await c.f.evaluate(readRing, sel); return r && want(r) ? r : null; }, ms, 150);
   const blur = () => c.f.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
   const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
-  const ringed = (r) => !!r && r.ring.style === 'solid' && near(r.ring.width, 2) && r.ring.colour === r.highlight && near(r.ring.offset, -1);
+  const ringed = (r) => !!r && r.ring.style === 'solid' && SP.isEdge(r.ring.width, 2, PX) && r.ring.colour === r.highlight && near(r.ring.offset, -SP.edge(1, PX));
   try {
     await pointerAway(page, c.f, until);
     await c.send('[turn:claude-hc-box-ring] Read the problems.');

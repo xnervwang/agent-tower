@@ -105,9 +105,9 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([late.outcome, late.reason], ['failed', 'OpenCode did not answer within 0 seconds; the model may have changed'], 'a source that does not answer in time gives failed');
     answer = () => { throw new Error('no such model'); };
     eq([(await set('here')).outcome, (await set('here')).reason], ['failed', 'no such model'], 'a source that throws gives failed with its message');
-    answer = () => ({ outcome: 'moved', reason: 'r'.repeat(400), model: 'm'.repeat(300), label: 5, from: 'x' });
+    answer = () => ({ outcome: 'moved', reason: 'r'.repeat(4400), model: 'm'.repeat(300), label: 5, from: 'x' });
     const odd = await set('here');
-    eq([odd.outcome, odd.reason.length, odd.model.length, odd.label, odd.from], ['failed', 300, 200, '', { model: '', effort: '' }],
+    eq([odd.outcome, odd.reason.length, odd.model.length, odd.label, odd.from], ['failed', 4000, 200, '', { model: '', effort: '' }],
       'an outcome it does not know reads as failed, strings are cut and a field of another type reads as empty');
     answer = () => ({ outcome: 'refused', reason: 'it can switch to: m/a, m/b' });
     eq((await set('here', { model: 'm/z' })).reason, 'it can switch to: m/a, m/b', 'a refusal from the source keeps its reason');

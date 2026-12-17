@@ -30,7 +30,8 @@
  * The figures are those of the conversation in front, while a chat tab of this window has it open: the estimated cost,
  * the time spent in API calls, the time the conversation has run, and the lines added and removed, as Claude Code's own
  * session list shows them. They come from the program's get_usage answer (conv.usage()), asked once the process has
- * answered initialize and after every turn, as Claude Code's extension asks; a conversation without usage() has the cost
+ * answered initialize and after every turn, as Claude Code's extension asks, and again each time a chat page's Account
+ * and usage dialog opens on the conversation (refresh()), as that dialog asks; a conversation without usage() has the cost
  * of its turns' usage events. Once the process has ended, the cost-state record the program writes at the end of the
  * transcript has them too, and it counts when it comes after the newest reply: it is what a resumed process starts from.
  * The cost is left out with a claude.ai account, as the program leaves it out for a subscription. With a claude.ai
@@ -567,13 +568,13 @@ function createAccount(deps = {}) {
   const current = (e) => (e && e.info && e.info !== e.stale ? e.info : null);
 
   /* Asks the program for its figures; an answer that comes after a later ask, or after the conversation was let go, is
-     dropped. */
+     dropped. Resolves once the answer is kept, or dropped, never rejecting. */
   const ask = (e) => {
-    if (typeof e.conv.usage !== 'function') return;
+    if (typeof e.conv.usage !== 'function') return Promise.resolve();
     const n = ++e.asked;
     let p;
-    try { p = Promise.resolve(e.conv.usage()); } catch (_) { return; }
-    p.then((r) => {
+    try { p = Promise.resolve(e.conv.usage()); } catch (_) { return Promise.resolve(); }
+    return p.then((r) => {
       const session = r && typeof r === 'object' && r.session && typeof r.session === 'object' ? r.session : null;
       if (session && typeof deps.onReport === 'function') safe(() => deps.onReport(e.conv, session), null);
       if (n !== e.asked || entries.get(e.conv.id) !== e) return;
@@ -732,6 +733,15 @@ function createAccount(deps = {}) {
        { channel, cwd }, the conversation's channel and folder. */
     variable,
     closed(id) { const e = entries.get(id); if (!e || !e.open) return; e.open = false; e.asked++; fire(); },
+    /* The Account and usage dialog opens on conversation `id`: its program is asked for its figures again, as Claude
+       Code's dialog asks get_usage each time it opens, so that the time the conversation has run is as of now.
+       Resolves once that answer is kept (accountInfo() then gives it), at once for a conversation not open here or
+       with no process running, whose figures stay those kept before; never rejects. */
+    refresh(id) {
+      const e = entries.get(id);
+      if (!e || !e.open || !safe(() => e.conv.running(), false)) return Promise.resolve();
+      return ask(e);
+    },
     forget(id) { const e = entries.get(id); if (!e) return; try { e.unsub(); } catch (_) { /* gone */ } entries.delete(id); transcripts.delete(id); fire(); },
     changed: fire,
     /* Conversation `id`'s process is to be started otherwise (conversation.js launchChanged): its answer to initialize

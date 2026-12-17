@@ -15,7 +15,10 @@
  *                                             Codex's Rollout, On disk, and Details when info() failed. Its other
  *                                             rows (the program, its version, the model, the context and the
  *                                             account) are not in the box: Show Status, the model button, the
- *                                             context ring and Account & usage have them.
+ *                                             context ring and Account & usage have them. The work plan's row
+ *                                             (Codex's Work plan) is not a row of the box either: its value is the
+ *                                             rows' `plan` ('' when the engine gives none), which is not one of
+ *                                             the rows, for the box over the context ring (chat-panel.js meterInfo)
  *   openCodeRows({ id, cwd, pid, version, db, mode })
  *                                             an OpenCode conversation's: `pid` the acp process of this window, 0 when
  *                                             none runs, `version` what that OpenCode's --version printed, '' when none
@@ -39,7 +42,7 @@ const row = (label, value) => (value ? [{ label, value }] : []);
 
 function engineRows({ id, cwd, own, mode }) {
   const size = valueOf(own, 'On disk');
-  return [
+  const rows = [
     { label: 'Session', value: String(id) },
     { label: 'Process', value: processText(valueOf(own, 'Process')) },
     ...row('Project', cwd),
@@ -48,6 +51,9 @@ function engineRows({ id, cwd, own, mode }) {
     ...row('Details', valueOf(own, 'Details')),
     ...row('Token mode', mode),
   ];
+  /* Not enumerable, so that a copy of the rows or a comparison with a list of them has the box's rows alone. */
+  Object.defineProperty(rows, 'plan', { value: valueOf(own, 'Work plan') });
+  return rows;
 }
 
 function openCodeRows({ id, cwd, pid, version, db, mode }) {

@@ -8,7 +8,10 @@
  * has data-standing-bars while they do (Linux, Windows, and macOS set to show scroll bars always) and not while they
  * float over the page (macOS's default), where claude-scrollbar-colors.css gives the log the system's own thin bar.
  * follow() puts a hidden block on the page that always shows a thin bar and watches its box: the attribute is set
- * while the bar takes some of the block's width. The tests require this file; the page loads it as
+ * while the bar takes some of the block's width. Once the block's box changes, the attribute is set in the next frame:
+ * it changes the log's bar, and so the size of boxes the page's other ResizeObservers watch, and a change made while
+ * the observer delivers would leave theirs for the frame after with a "ResizeObserver loop completed with undelivered
+ * notifications" error. The tests require this file; the page loads it as
  * window.ClaudeStandingBars, near the start of its scripts, and it starts itself there on a Claude Code page.
  */
 (function (root, factory) {
@@ -27,8 +30,9 @@
   /* Whether a bar takes room in `probe`: its inner width is less than its outer. */
   const standing = (probe) => probe.clientWidth < probe.offsetWidth;
 
-  /* Puts the probe on `doc`'s body and sets the attribute now and whenever the probe's inner box changes size, as it
-     does when the system's setting changes. Returns the probe, or null without a body or a ResizeObserver. */
+  /* Puts the probe on `doc`'s body and sets the attribute now and in the frame after the probe's inner box changes size,
+     as it does when the system's setting changes (at once where the page has no requestAnimationFrame). Returns the
+     probe, or null without a body or a ResizeObserver. */
   function follow(doc, Observer) {
     const body = doc && doc.body;
     if (!body || typeof Observer !== 'function') return null;
@@ -39,7 +43,13 @@
     body.append(probe);
     const paint = () => body.toggleAttribute(ATTR, standing(probe));
     paint();
-    new Observer(paint).observe(inner);
+    const view = doc.defaultView;
+    const frame = view && typeof view.requestAnimationFrame === 'function' ? (fn) => view.requestAnimationFrame(fn) : null;
+    let asked = 0;
+    new Observer(() => {
+      if (!frame) { paint(); return; }
+      if (!asked) asked = frame(() => { asked = 0; paint(); });
+    }).observe(inner);
     return probe;
   }
 
