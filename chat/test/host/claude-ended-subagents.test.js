@@ -127,3 +127,13 @@ test('another engine\'s conversation keeps only the background subagents that en
     assert.equal(mapOf(s, null), NO_MAP, `${engine || 'no engine'}: and there is no map`);
   }
 });
+
+test("on a Claude Code page the pill's dot once nothing runs is the quiet ink at three quarters, as the panel's idle dot", () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../../media/claude-map-states.css'), 'utf8');
+  const sel = 'body[data-agent="Claude Code"] #background[data-dot="idle"] > summary::before';
+  const at = css.indexOf(sel);
+  assert.ok(at >= 0, 'the rule is there, for a Claude Code page only');
+  const body = css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+  assert.match(body, /background:\s*var\(--cc-quiet\)/);
+  assert.match(body, /opacity:\s*\.75/);
+});
