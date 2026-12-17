@@ -1095,6 +1095,7 @@ async function oneFileCard(t, chat, now) {
   check(!!shown.at && shown.name && shown.name.join() === 'budget.py' && Math.abs(shown.at.bottom - shown.card.top) <= 2 && Math.abs(shown.at.width - (shown.card.width - 64)) <= 2
     && shown.before === false && shown.after !== null && shown.after >= 790,
     "once the pointer has stayed 800 ms on the card's head, and not before, its file's diff is over the page, right above the card and 64px narrower than it", shown);
+  console.log(`  note  the one-file card's preview opened ${shown.after} ms after the pointer came on the card`);
   check(!!shown.at && shown.radius === '12px' && shown.fill === shown.dropDown && /\+2/.test(shown.text || '') && /-0/.test(shown.text || '') && !/new file mode/.test(shown.text || ''),
     'the box is rounded 12px on the drop-downs\' colour, its file +2 -0, git\'s new file mode line not among its lines', shown);
   /* In the counts' place meanwhile, View changes and Codex's arrow up and out after it, 14px (lib/cx-icons.js). */
