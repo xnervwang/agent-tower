@@ -280,7 +280,7 @@ function rulesOf(css) {
       const colon = part.indexOf(':');
       if (colon > 0) decl[part.slice(0, colon).trim()] = part.slice(colon + 1).trim().replace(/\s+/g, ' ');
     }
-    for (const selector of m[1].split(',').map((s) => s.trim().replace(/\s+/g, ' '))) out.push({ selector, decl });
+    for (const selector of m[1].split(/,(?![^(]*\))/).map((s) => s.trim().replace(/\s+/g, ' '))) out.push({ selector, decl });
   }
   return out;
 }
@@ -310,6 +310,27 @@ test('the card\'s lines are laid out by the rules of a call row\'s', () => {
   const { cursor, ...end } = declOf(CUT, `${ROW} .diff-cut-end`);
   assert.equal(cursor, 'pointer');
   assert.deepEqual(declOf(CAP, `${BOX} .diff-cut-end`), end, 'its end words open nothing on the card, as on the panel\'s');
+});
+
+test('a changed line on the card keeps its spaces where it wraps and has its cut words in the main ink, as the panel\'s box', () => {
+  assert.equal(declOf(CAP, `${BOX} :is(.d-add, .d-del) > .diff-text`)['white-space'], 'break-spaces');
+  assert.equal(declOf(CAP, `${BOX} :is(.d-add, .d-del) .diff-cut`).color, 'var(--cc-primary)');
+  assert.equal(declOf(CUT, `${ROW} .diff-cut`).color, 'var(--cc-quiet)', 'the quiet ink elsewhere');
+});
+
+test('the note over the box and its button are the panel\'s notes on the card', () => {
+  const NOTE = `${CARD} > .cc-file-note.cc-cut-note`;
+  const OPEN = `${CARD} > .cc-cut-note > .cc-cut-open`;
+  assert.deepEqual(declOf(CAP, NOTE), { flex: 'none', margin: '2px 0', color: 'var(--cc-ink-read)', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)',
+    'line-height': '1.5', 'overflow-wrap': 'anywhere' });
+  const b = declOf(CAP, OPEN);
+  assert.deepEqual([b.padding, b.border, b['border-radius'], b.background, b['box-shadow'], b.color, b.font, b['font-weight']],
+    ['0 6px', 'none', '4px', 'var(--at-fill-control)', 'inset 0 0 0 1px var(--at-hairline-strong)', 'var(--cc-ink-read)', 'inherit', '500']);
+  assert.equal(declOf(CAP, `${OPEN}::after`).inset, '-4px 0', 'found by the pointer 4px over and under it');
+  assert.equal(declOf(CAP, `${OPEN}:hover`).background, 'var(--at-fill-hover)');
+  assert.equal(declOf(CAP, `${OPEN}:focus-visible`)['outline-offset'], '-1px');
+  assert.equal(declOf(CAP, `body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .cc-cut-note > .cc-cut-open:hover`)['box-shadow'],
+    'inset 0 0 0 1px var(--at-accent)');
 });
 
 test('the page lays out the card\'s lines once its folder line is drawn and before the box is held', () => {
