@@ -15,7 +15,9 @@
  * sorted by key as Codex's composer sorts them. 'codexTrustHooks' { keys } trusts the ones named with setHookState,
  * each with the currentHash hookList gave for it, and is answered by 'codexHooksDone' { ok } or { ok: false, error:
  * 'overridden' | 'failed' } ('overridden' when another layer of Codex's configuration overrides the setting);
- * 'codexHooksSettings' opens Codex Settings at its Hooks section. 'codexHooksRead' reads them again: the page says it
+ * 'codexHooksSettings' { sources? } opens Codex Settings at its Hooks section, at the one layer of Codex's configuration
+ * that `sources` (the sources of the hooks that gave a hook's feedback) are in, if they are in one (codex-settings.js
+ * hooksLayer). 'codexHooksRead' reads them again: the page says it
  * once the line over its box about the work plan hooks goes (chat/media/codex-composer.js), as the window may have
  * installed the work plan plugin meanwhile with another app-server, whose hooks a trust dialog then left untrusted.
  * The window asks the same of the open pages with no such line (followPlan, below) each time the work plan lists
@@ -31,6 +33,7 @@
  *              reads its hooks again; a page whose message waits reads them once the wait ends. Returns a disposable
  */
 const brand = require('../brand');
+const { hooksLayer } = require('../../media/codex-settings');
 
 const MAX_HOOKS = 100;
 const str = (v, max = 400) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -127,7 +130,8 @@ function createCodexHooks({ conversation, engine, post, vscode, log = () => {} }
       if (msg.type === 'codexTrustHooks') { trust(msg.keys); return true; }
       if (msg.type === 'codexHooksRead') { if (loaded) read(); return true; }
       if (msg.type === 'codexHooksSettings') {
-        Promise.resolve(vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: sid(), section: 'hooks' }))
+        const source = hooksLayer(Array.isArray(msg.sources) ? msg.sources.slice(0, 50).map((x) => str(x, 80)) : []);
+        Promise.resolve(vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`, { sessionId: sid(), section: 'hooks', ...(source ? { source } : {}) }))
           .catch((err) => log(`opening Codex Settings: ${messageOf(err)}`));
         return true;
       }

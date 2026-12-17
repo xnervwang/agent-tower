@@ -213,7 +213,8 @@ function createCodexCommands(deps) {
         vscode.commands.registerCommand(COMMANDS.openSettings, (arg) => {
           const o = targetOf(arg);
           const section = arg && typeof arg === 'object' && typeof arg.section === 'string' ? arg.section : '';
-          settings.open({ sessionId: o.sessionId || '', channel: o.channel || '', section });
+          const source = arg && typeof arg === 'object' && typeof arg.source === 'string' ? arg.source : '';
+          settings.open({ sessionId: o.sessionId || '', channel: o.channel || '', section, source });
           return true;
         }),
         vscode.commands.registerCommand(COMMANDS.openConfig, (arg) => openConfig(targetOf(arg)).catch((err) => {

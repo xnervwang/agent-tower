@@ -2554,6 +2554,28 @@
       for (const [id, r] of reviewLines) if (!kept.has(id)) { r.el.remove(); reviewLines.delete(id); }
       for (const e of entries) if (out.has(e) || (e.el.cxMarks && e.el.cxMarks['cx-review-work-out'])) mark(e.el, 'cx-review-work-out', out.has(e));
     }
+    /* Where the hooks that gave a hook's feedback (`entry`) come from, as Codex's page finds them for its Hook feedback
+       link: the source of each Stop hook run whose feedback is the feedback's words, among the runs its turn ended with
+       (the turn's figures' hookRuns), or, for feedback that came between turns, those the turn before it ended with.
+       [] when none is known, such as while its turn still runs. */
+    function hookSources(entry) {
+      const item = (entry && entry.item) || {};
+      const words = String(item.text || '').trim();
+      const list = typeof deps.entries === 'function' ? deps.entries() || [] : [];
+      const figuresOf = (e) => (e && e.item && e.item.kind === 'figures' ? e.item : null);
+      let fig = item.turn != null ? list.map(figuresOf).find((f) => f && f.turn === item.turn) : null;
+      if (!fig) {
+        const at = list.indexOf(entry);
+        for (let i = (at < 0 ? list.length : at) - 1; i >= 0 && !fig; i--) fig = figuresOf(list[i]);
+      }
+      const out = [];
+      for (const r of fig && Array.isArray(fig.hookRuns) ? fig.hookRuns : []) {
+        if (!r || r.eventName !== 'stop' || !words) continue;
+        const said = (Array.isArray(r.entries) ? r.entries : []).some((x) => x && x.kind === 'feedback' && String(x.text || '').trim() === words);
+        if (said && r.source && !out.includes(r.source)) out.push(String(r.source));
+      }
+      return out;
+    }
     /* A hook's feedback, which made the turn go on, and a notice Agent Tower sent the agent: their words on the right, as
        Codex's page draws a message from the user's side, folded to one dim line (asideFold) that a click opens on all of
        them and folds again, a click that selects words aside. A hook's feedback has its time on a line over its words,
@@ -2605,15 +2627,16 @@
         const anchor = el('span', 'cx-hook-anchor');
         anchor.setAttribute('aria-hidden', 'true');
         anchor.innerHTML = ANCHOR_SVG;
-        /* A link to the hooks' settings, as on Codex's page, where it goes to the Hooks settings of the source the
-           hook came from: here the Codex settings open at Hooks, which lists each source. */
+        /* A link to the hooks' settings, as on Codex's page: the Codex settings open at Hooks, at the layer of the
+           hooks that gave this feedback (hookSources) when they are of one. */
         const link = el('a', 'cx-hook-link');
         link.setAttribute('href', '#');
         link.append(anchor, el('span', null, 'Hook feedback'));
         link.addEventListener('click', (e) => {
           if (e && typeof e.preventDefault === 'function') e.preventDefault();
           if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-          if (deps.api) deps.api.postMessage({ type: 'codexHooksSettings' });
+          const sources = hookSources(entry);
+          if (deps.api) deps.api.postMessage({ type: 'codexHooksSettings', ...(sources.length ? { sources } : {}) });
         });
         entry.cxHookLabel.append(copy, link);
         entry.el.append(entry.cxHookLabel);

@@ -290,6 +290,44 @@ async function chatStep(t) {
     check(!!drawn && drawn.head.same && !drawn.head.codicon && pair(drawn.head.box, 14, 14)
       && drawn.buttons.map((b) => b.name).join(' ') === 'clear pause edit' && drawn.buttons.every((b) => b.same && !b.codicon && pair(b.box, 14, 14)),
     "the goal's row draws Codex's icons at 14px: its target, and the trash, the pause in a ring and the pencil", drawn);
+    /* Their colours are Codex's: the target at 70% of the colour of descriptions, the buttons' icons as bright as the
+       objective. A button pressed while the extension answers turns Codex's spinner, and Goal achieved's icon is Codex's
+       check in a ring: the extension answers at once here, and no turn achieves a goal, so each is read off what the page
+       puts there (goal-bar.js draw, chat.js paintAchieved), a button with the codicon of a press and a line with
+       codicon pass. */
+    const goalLook = await chat.evaluate(() => {
+      const g = document.querySelector('.goal-bar');
+      if (!g) return null;
+      const tone = (v) => { const t = document.createElement('span'); t.style.color = v; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; };
+      const buttons = [...g.querySelectorAll('.goal-buttons button')].map((b) => getComputedStyle(b).color);
+      const turn = document.createElement('button');
+      turn.className = 'codicon codicon-loading codicon-modifier-spin';
+      g.querySelector('.goal-buttons').append(turn);
+      const tb = getComputedStyle(turn), tm = getComputedStyle(turn, '::before');
+      const spin = { mask: tm.webkitMaskImage || tm.maskImage || '', box: [Math.round(parseFloat(tm.width)), Math.round(parseFloat(tm.height))], content: tm.content,
+        name: tm.animationName, time: tm.animationDuration, steps: tm.animationTimingFunction, still: tb.animationName };
+      turn.remove();
+      const line = document.createElement('span');
+      line.className = 'goal-achieved';
+      const pass = document.createElement('i');
+      pass.className = 'codicon codicon-pass';
+      line.append(pass);
+      document.getElementById('log').append(line);
+      const am = getComputedStyle(pass, '::before');
+      const achieved = { mask: am.webkitMaskImage || am.maskImage || '', box: [Math.round(pass.getBoundingClientRect().width), Math.round(pass.getBoundingClientRect().height)], content: am.content };
+      line.remove();
+      return { head: getComputedStyle(g.querySelector('.goal-icon')).color, dim: tone('color-mix(in oklab, var(--vscode-descriptionForeground) 70%, transparent)'),
+        objective: getComputedStyle(g.querySelector('.goal-objective')).color, buttons, spin, achieved };
+    });
+    check(!!goalLook && goalLook.head === goalLook.dim && goalLook.buttons.length === 3 && goalLook.buttons.every((c) => c === goalLook.objective),
+      "the goal's target is at 70% of the colour of descriptions and its buttons' icons are as bright as the objective, as on Codex's panel", goalLook && { head: goalLook.head, dim: goalLook.dim, objective: goalLook.objective, buttons: goalLook.buttons });
+    const spinOf = goalLook && ICONS.against(ICONS.maskSvg(goalLook.spin.mask), 'spinner');
+    check(!!spinOf && spinOf.same && goalLook.spin.content === '""' && pair(goalLook.spin.box, 12, 12) && goalLook.spin.name === 'codicon-spin'
+      && goalLook.spin.time === '2s' && /^steps\(60(, end)?\)$/.test(goalLook.spin.steps) && goalLook.spin.still === 'none',
+    "a button pressed while the extension answers turns Codex's spinner at 12px, once in 2 s in 60 steps, the button itself still", goalLook && { spin: { ...goalLook.spin, mask: goalLook.spin.mask.slice(0, 60) }, spinOf });
+    const achievedOf = goalLook && ICONS.against(ICONS.maskSvg(goalLook.achieved.mask), 'achieved');
+    check(!!achievedOf && achievedOf.same && goalLook.achieved.content === '""' && pair(goalLook.achieved.box, 16, 16),
+      "Goal achieved's icon is Codex's check in a ring at 16px", goalLook && { achieved: { ...goalLook.achieved, mask: goalLook.achieved.mask.slice(0, 60) }, achievedOf });
     /* The objective sent as the goal is marked Sent as goal under it, with Codex's target 8px before the words. */
     const sentGoal = await until(() => chat.evaluate(() => {
       const m = document.querySelector('#log .sent-goal');

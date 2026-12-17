@@ -48,6 +48,7 @@
 const path = require('path');
 const crypto = require('crypto');
 const brand = require('../brand');
+const { HOOK_LAYERS } = require('../../media/codex-settings');
 
 const VIEW_TYPE = 'agentTower.codexSettings';
 const TITLE = 'Codex Settings';
@@ -164,7 +165,9 @@ function columnFor(vscode, sessionId) {
  * deps: { vscode, extensionUri (the chat pages' folder), engine() (the Codex engine or null), channels() (the names of
  * Codex's channels, the default first), conversation(sessionId) ({ title, cwd, channel } of a Codex conversation open in
  * this window, or null), folder() (the workspace's first folder or ''), openConfig(target) (the Open config.toml
- * command), log }. Returns { open({ sessionId?, channel?, section? }), dispose() }.
+ * command), log }. Returns { open({ sessionId?, channel?, section?, source? }), dispose() }; `source`, with section 'hooks',
+ * is a layer of Codex's configuration (HOOK_LAYERS' values), whose lists of hooks the page then opens, as Codex's page
+ * goes to that layer from Hook feedback.
  */
 function createCodexSettings(deps) {
   const { vscode } = deps;
@@ -172,6 +175,9 @@ function createCodexSettings(deps) {
   let panel = null;
   let target = { sessionId: '', channel: '' };
   let section = 'general';
+  /* The layer the Hooks section opens at, until the page has been told. */
+  let layer = '';
+  const show = () => post({ type: 'show', section, ...(section === 'hooks' && layer ? { source: layer } : {}) });
   let off = null;
   /* The hooks as last read, for Trust: the page names hooks by key, and the hash trusted is the one read. */
   let hooksRead = [];
@@ -351,7 +357,8 @@ function createCodexSettings(deps) {
     if (!msg || typeof msg.type !== 'string') return;
     switch (msg.type) {
       case 'ready':
-        post({ type: 'show', section });
+        show();
+        layer = '';
         postTarget();
         await Promise.all([read(section), postNav()]);
         break;
@@ -613,14 +620,19 @@ function createCodexSettings(deps) {
 
   return {
     VIEW_TYPE,
-    /* Opens the tab, or brings it to the front, for the Codex of conversation `sessionId` or of `channel`. */
-    open({ sessionId = '', channel = '', section: want = '' } = {}) {
+    /* Opens the tab, or brings it to the front, for the Codex of conversation `sessionId` or of `channel`, at section
+       `want`; with none, a tab in front keeps the section it shows and a new tab opens at General, as Codex's settings
+       open. */
+    open({ sessionId = '', channel = '', section: want = '', source = '' } = {}) {
       target = { sessionId: typeof sessionId === 'string' ? sessionId : '', channel: typeof channel === 'string' ? channel : '' };
       if (SECTIONS.includes(want)) section = want;
+      else if (!panel) section = 'general';
+      layer = want === 'hooks' && Object.values(HOOK_LAYERS).includes(source) ? source : '';
       try { deps.engine(); } catch (_) { /* read when the page asks */ }
       if (panel) {
         panel.reveal();
-        post({ type: 'show', section });
+        show();
+        layer = '';
         postTarget();
         read(section);
         follow();
@@ -642,7 +654,7 @@ function createCodexSettings(deps) {
         unfollow();
         if (watch) { try { watch.dispose(); } catch (_) { /* gone */ } }
       });
-      post({ type: 'show', section });
+      show();
       follow();
       return panel;
     },

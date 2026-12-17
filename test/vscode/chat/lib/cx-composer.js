@@ -469,7 +469,12 @@ async function pageStep(t) {
     document.body.append(probe);
     const page = getComputedStyle(probe).color;
     probe.remove();
-    return { w: Math.round(r.width), h: Math.round(r.height), iconW: Math.round(ir.width), iconH: Math.round(ir.height),
+    const tone = (v) => { const t = document.createElement('span'); t.style.color = v; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; };
+    const xs = x && x.querySelector('svg');
+    const cross = x ? { svg: xs ? xs.outerHTML : '', box: xs ? [Math.round(xs.getBoundingClientRect().width), Math.round(xs.getBoundingClientRect().height)] : null,
+      text: x.textContent.trim(), color: getComputedStyle(x).color, image: getComputedStyle(x).backgroundImage, fill: getComputedStyle(x).backgroundColor,
+      desc: tone('var(--vscode-descriptionForeground)'), drop: tone('var(--vscode-dropdown-background)') } : null;
+    return { cross, w: Math.round(r.width), h: Math.round(r.height), iconW: Math.round(ir.width), iconH: Math.round(ir.height),
       iconFill: icon ? getComputedStyle(icon).backgroundColor : '', nameSize: name ? getComputedStyle(name).fontSize : '',
       mark: mark ? mark.webkitMaskImage || mark.maskImage || '' : '', markBox: mark ? [Math.round(parseFloat(mark.width)), Math.round(parseFloat(mark.height))] : null,
       markContent: mark ? mark.content : '', shade: getComputedStyle(card).backgroundImage, opens: card.classList.contains('opens'),
@@ -491,6 +496,11 @@ async function pageStep(t) {
   await chat.hover('#dock .att-paste .att-name, #composer .att-paste .att-name', { timeout: 5000 }).catch(() => {});
   const hovered = await pasteLook();
   check(!!hovered && hovered.x === '1' && hovered.xPointer === 'auto', 'its × shows while the pointer is on the card, and takes the pointer', brief(hovered));
+  const cross = hovered && hovered.cross;
+  const crossOf = cross && ICONS.against(cross.svg, 'remove');
+  check(!!crossOf && crossOf.same && cross.text === '' && cross.box && cross.box.join() === '12,12'
+    && cross.image.includes(cross.desc) && cross.fill === cross.drop && cross.color === cross.drop,
+    "its × is Codex's 12px cross in the drop-downs' colour on a disc in the colour of descriptions, as Codex's card draws it", { cross: cross && { ...cross, svg: cross.svg.slice(0, 60) }, crossOf });
   check(!!looks && !!hovered && looks.opens && looks.shade === 'none' && /linear-gradient/.test(hovered.shade),
     "the card, its file written, is a shade lighter while the pointer is on it, as Codex's card is", { off: looks && looks.shade, on: hovered && hovered.shade.slice(0, 120) });
   await pasteOff();

@@ -20,7 +20,8 @@
  *                       over the question
  *   cx-chrome-settings  the Codex Settings tab with a ChatGPT sign-in: the sections with their names and the button that
  *                       folds them, the choices as small buttons with a list, Speed in General, Codex instructions,
- *                       Reload hooks only in Hooks, Usage & billing as Codex's page has it; in groups 390 and 250
+ *                       Reload hooks only in Hooks, Hooks opened at a layer with that layer's lists open and the
+ *                       others folded, Usage & billing as Codex's page has it; in groups 390 and 250
  *                       pixels wide the list of sections still unfolded, giving way in the narrower one, and no section
  *                       scrolling sideways or with a button past its column, Review delivery's choice under its words;
  *                       the banner of a retiring model naming both models as Codex's composer names them; and the tab
@@ -749,6 +750,20 @@ async function runSettings(t) {
     for (const label of ['Configuration', 'MCP servers', 'Hooks', 'Plugins']) { const s = await visit(label); heads[label] = s ? s.refresh : null; }
     check(heads.Hooks && heads.Hooks.join(', ') === 'Reload hooks' && ['Configuration', 'MCP servers', 'Plugins'].every((l) => heads[l] && !heads[l].length),
       'Reload hooks is in the head of Hooks alone, the other sections having no refresh button', heads);
+    /* Opened at a layer of Codex's configuration, as Hook feedback opens it for the hooks that gave the feedback, Hooks
+       opens that layer's lists and folds the others: the user's, then the plugins'. */
+    const hookFolds = () => tab.evaluate(() => {
+      const text = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
+      return { title: text(document.querySelector('header.head h1')), folds: [...document.querySelectorAll('main button.fold')].map((b) => [text(b.querySelector('.row-title')), b.getAttribute('aria-expanded')]) };
+    });
+    const atLayer = async (source, want) => {
+      await call('return vscode.commands.executeCommand("agentTower.chat.openCodexSettings", arg);', { section: 'hooks', source }).catch(() => {});
+      return until(() => hookFolds().then((f) => (f.title === 'Hooks' && f.folds.length && f.folds.every(([n, x]) => (x === 'true') === want(n)) ? f : null)), 10000);
+    };
+    const userLayer = await atLayer('user', (n) => n === 'User config');
+    check(!!userLayer && userLayer.folds.length === 2, "Codex Settings opened at the user's layer opens User config's hooks and folds the plugin's", userLayer || await hookFolds());
+    const pluginLayer = await atLayer('plugin', (n) => n !== 'User config');
+    check(!!pluginLayer, "and opened at the plugins' layer, the plugin's open and User config folded", pluginLayer || await hookFolds());
 
     /* Usage & billing, as Codex's page has it for a ChatGPT sign-in. */
     const usageHead = await visit('Usage & billing');

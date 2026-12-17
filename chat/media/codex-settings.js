@@ -121,13 +121,30 @@
   const needsReview = (h) => !!h && !h.isManaged && (h.trustStatus === 'untrusted' || h.trustStatus === 'modified');
   const reviewReason = (h) => (h.trustStatus === 'modified' ? 'Hook changed since last trusted' : h.trustStatus === 'untrusted' ? 'New hook' : '');
 
+  /* The layer of Codex's configuration a hook's source is in, as Codex's settings page sorts hooks into its layers: a
+     plugin's, the user's, the admin's (the system's and the managed ones), a project's, the session's flags, and an
+     unknown one. */
+  const HOOK_LAYERS = Object.freeze({ plugin: 'plugin', user: 'user', admin: 'admin', system: 'admin', mdm: 'admin', cloudRequirements: 'admin',
+    cloudManagedConfig: 'admin', legacyManagedConfigFile: 'admin', legacyManagedConfigMdm: 'admin', project: 'project', sessionFlags: 'sessionFlags',
+    unknown: 'unknown' });
+  const layerOf = (source) => (Object.prototype.hasOwnProperty.call(HOOK_LAYERS, source) ? HOOK_LAYERS[source] : 'unknown');
+  /* The one layer hooks of `sources` (their source names) are all in, as Codex's Hook feedback link opens it; '' for
+     none or more than one. */
+  function hooksLayer(sources) {
+    const layers = new Set((Array.isArray(sources) ? sources : []).filter((x) => typeof x === 'string' && x).map(layerOf));
+    return layers.size === 1 ? [...layers][0] : '';
+  }
+  /* A hook's layer (layerOf), a plugin's hook being in the plugins' whatever its source says. */
+  const hookLayer = (h) => (h && (h.pluginId || h.source === 'plugin') ? 'plugin' : layerOf(h && h.source));
+
   /* The hooks by where they come from, in Codex's order: each plugin's, the user's config, the projects', the rest. */
   function hookGroups(hooks, pluginNames = {}) {
     const groups = new Map();
     const add = (key, title, kind, h) => {
-      if (!groups.has(key)) groups.set(key, { key, title, kind, hooks: [], review: 0 });
+      if (!groups.has(key)) groups.set(key, { key, title, kind, hooks: [], review: 0, layers: [] });
       const g = groups.get(key);
       g.hooks.push(h);
+      if (!g.layers.includes(hookLayer(h))) g.layers.push(hookLayer(h));
       if (needsReview(h)) g.review++;
     };
     for (const h of Array.isArray(hooks) ? hooks : []) {
@@ -913,6 +930,12 @@
       hooks(d) {
         const out = [];
         const groups = hookGroups(d.hooks, d.pluginNames || {});
+        /* Opened at a layer (show { source }, from Hook feedback): that layer's lists open and the others fold, as
+           Codex's page goes to that layer's hooks. */
+        if (state.hookLayer) {
+          for (const g of groups) state.open[g.key] = g.layers.includes(state.hookLayer);
+          state.hookLayer = '';
+        }
         /* Codex reads the hooks of one folder: each source counts that folder's load problems. */
         const problems = loadIssues(d);
         const issueCount = problems.warnings.length + problems.errors.length;
@@ -1083,6 +1106,7 @@
       const m = e.data || {};
       if (m.type === 'show' && SECTIONS.some((s) => s.id === m.section)) {
         state.section = m.section;
+        state.hookLayer = m.section === 'hooks' && Object.values(HOOK_LAYERS).includes(m.source) ? m.source : '';
         drawNav();
         draw();
       } else if (m.type === 'target') {
@@ -1123,7 +1147,7 @@
     send({ type: 'ready' });
   }
 
-  return { SECTIONS, EVENTS, eventName, needsReview, reviewReason, hookGroups, pluginName, pluginGroups, serverState, serverHow, serverGroups, instructionsShown,
+  return { SECTIONS, EVENTS, eventName, needsReview, reviewReason, HOOK_LAYERS, layerOf, hooksLayer, hookGroups, pluginName, pluginGroups, serverState, serverHow, serverGroups, instructionsShown,
     INSTRUCTIONS_TITLE, SPEED_WORDS, speedChoices, userSkills, pluginSkillPath, loadIssues, loadIssueCount, ownMarketplaces,
     SEND_CHOICES, sendChoices, sendDescription, followUpDescription, keyLabel, tabCounts, tabsShown, marketplacesOf, matchesQuery, hookLine, HOOKS_DOCS,
     CONFIG_DOCS, AGENTS_DOCS, MEMORY_DOCS, MCP_DOCS, HOST_NAME, warningFile, visibleSections, mcpForm, mcpConfig, mcpFormTitle,
