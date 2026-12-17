@@ -4701,6 +4701,10 @@ async function main() {
        once it is answered, the next request opened after one answered there, with their views, groups, focus and keys, in
        a dark and a light theme, on the stand-in claude program (lib/claude-card-states.js). */
     if (!real && step('claude-card-states')) await require('./lib/claude-card-states').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code reply's Copy and Bookmark (24px, 16px icon, no gap, 5px left of the words, quiet ink), its time line
+       at the start of the words' line at 600 and 500 pixels, a heading-first reply's time in the strong ink and an image's
+       4px corner, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-tail.js). */
+    if (!real && step('claude-reply-tail')) await require('./lib/claude-reply-tail').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
