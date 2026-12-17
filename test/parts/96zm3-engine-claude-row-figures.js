@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The figures over a Claude Code page's rows of words and thinking, as Claude Code Plus writes them over every row of
+ * The figures over a Claude Code or OpenCode page's rows of words and thinking, as Claude Code Plus writes them over every row of
  * the official panel: the official panel draws each block of a reply as a message of its own, so the context share,
  * the cost and the model stand over each row, a row of words between two calls included, as they stand over each
  * call. From the view model (chat/src/ui/view-model.js rowFigures) and the page's code (chat/media/chat.js), with
- * made-up ids. The rows of the other agents' pages keep the model alone.
+ * made-up ids. The rows of a Codex page keep the model alone.
  */
 const fs = require('fs');
 const path = require('path');
@@ -99,7 +99,19 @@ module.exports = async ({ eq, root }) => {
     'a cost that comes while the next reply\'s words are coming goes on those words, the newest row, and not on the calls before them');
 
   /* ---------- the other agents' pages ---------- */
-  for (const [engine, model] of [['opencode', 'claude-opus-5-5 medium'], ['codex', 'claude-opus-5-5 medium']]) {
+  /* An OpenCode page writes the figures of each reply over its rows of words and thinking as over its calls. */
+  const oc = reduce('opencode', first);
+  eq(lines(oc), [
+    ['text:Step one.', 'ctx 2% · claude-opus-5-5 medium'], ['Read', 'ctx 2% · claude-opus-5-5 medium'], ['Read', 'ctx 2% · claude-opus-5-5 medium'],
+    ['reasoning:', 'ctx 3% · claude-opus-5-5 medium'], ['text:Step two.', 'ctx 3% · claude-opus-5-5 medium'], ['Bash', 'ctx 3% · claude-opus-5-5 medium'],
+    ['text:Done.', 'ctx 3% · claude-opus-5-5 medium'], ['turn', 'ctx 3% · cost $0.05 · claude-opus-5-5 medium']],
+  'on an OpenCode page each row of words and thinking has the figures of the reply it came from, as each call of that reply has');
+  const ocSecond = reduce('opencode', [...first, start('T2', 3000),
+    { type: 'text', delta: 'Again.', replyId: 'm4', at: 3100 },
+    { type: 'toolCall', id: 'r2', name: 'Read', input: { file_path: '/w/a.txt' }, replyId: 'm4', at: 3200 }, use(33000),
+    { type: 'toolResult', id: 'r2', content: 'alpha', isError: false, at: 3300 }]);
+  eq(lines(ocSecond).slice(8, 10).map(([, f]) => f), lines(ocSecond).slice(8, 10).map(() => lines(ocSecond)[9][1]), 'in a later turn an OpenCode row of words has what the call beside it has');
+  for (const [engine, model] of [['codex', 'claude-opus-5-5 medium']]) {
     const s = reduce(engine, first);
     const words = s.items.filter((it) => it.kind === 'text' || it.kind === 'reasoning');
     eq(words.slice(1).map((it) => it.rowModel), words.slice(1).map(() => model), `on a page of ${engine} the rows of words and thinking keep the model alone`);
@@ -108,16 +120,16 @@ module.exports = async ({ eq, root }) => {
   }
 
   /* ---------- the page ---------- */
-  eq(/if \(AGENT === 'Claude Code'\) P\.figuresInto\(entry\.rowModel, \{ text, durationMs: 0 \}, partsOff\(\)\);\n\s*else put\(entry\.rowModel, text\);/.test(PAGE), true,
-    'a Claude Code page writes a thinking row\'s figures part by part, without those a setting turns off, as a call\'s; other pages write the model as it was');
-  eq(PAGE.includes("if (AGENT === 'Claude Code') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);"), true,
+  eq(/if \(AGENT !== 'Codex'\) P\.figuresInto\(entry\.rowModel, \{ text, durationMs: 0 \}, partsOff\(\)\);\n\s*else put\(entry\.rowModel, text\);/.test(PAGE), true,
+    'a Claude Code or OpenCode page writes a thinking row\'s figures part by part, without those a setting turns off, as a call\'s; a Codex page writes the model as it was');
+  eq(PAGE.includes("if (AGENT !== 'Codex') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);"), true,
     'and writes them again when a setting turns a part off or on');
   eq(/\ndetails\.reasoning:not\(\.aside\) > summary > \.call-figures > \.fig-sep::after \{\n\s*content: '\\200b';\n\s*white-space: normal;\n\}/.test(CSS), true,
     'a thinking row whose figures are written part by part may break after the dot that follows each of them');
   const narrow = CSS.indexOf('\n@container (max-width: 600px) {\n  body .msg.reply.tl > .meta {');
   const words = narrow >= 0 ? CSS.slice(narrow, CSS.indexOf('\n}\n', narrow)) : '';
-  eq(/\n  body\[data-agent="Claude Code"\] \.msg\.reply\.tl > \.meta:not\(\.with-figures\) \{\n\s*line-height: 16px;\n\s*\}/.test(words), true,
-    'in a narrow log a Claude Code page\'s row of words has its line\'s lines as far apart as a call\'s (.tool > .meta), the turn\'s line under the last reply as it was');
+  eq(/\n  body:is\(\[data-agent="Claude Code"\], \[data-agent="OpenCode"\]\) \.msg\.reply\.tl > \.meta:not\(\.with-figures\) \{\n\s*line-height: 16px;\n\s*\}/.test(words), true,
+    'in a narrow log a Claude Code or OpenCode page\'s row of words has its line\'s lines as far apart as a call\'s (.tool > .meta), the turn\'s line under the last reply as it was');
   eq(/\n\.tool > \.meta \{\n\s*float: none;\n\s*display: block;\n\s*line-height: 16px;/.test(CSS), true, 'a call\'s line is 16px a line');
   eq(/const text = String\(\(item && \(item\.kind === 'text' \? item\.rowModel : item\.callFigures\)\) \|\| ''\);/.test(PAGE), true,
     'a row of words writes its figures where a call writes its own');

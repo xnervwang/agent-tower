@@ -566,14 +566,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await list.act('copyId', [k('b'), k('a')]);
     const copyItem = list.model().menu.find((x) => x.name === 'copyId') || {};
     eq([t.control.state.clipboard, copyItem.title, copyItem.plural, copyItem.when, list.model().sections.flatMap((x) => x.rows).every((r) => r.copyable)],
-      ['b\na', 'Copy Session ID', 'Copy {n} Session IDs', 'row', true], 'Copy Session ID puts the ids of the rows picked on the clipboard, one a line, on every row');
+      ['b\na', 'Copy Session ID', undefined, 'row && single', true], 'Copy Session ID puts the ids of the rows it is given on the clipboard, one a line; the menu offers it on every row, one at a time');
     await list.act('archive', [k('a')]);
     eq([rec('a').archived, rec('a').pinned, rec('a').group], [true, false, null], 'archiving by hand unpins and takes it out of its group');
     await list.rename(k('a'), 'Renamed while archived');
-    eq([codex.calls.pop(), rec('a').archived, (list.model().menu.find((x) => x.name === 'rename') || {}).when], [['rename', ['a'], { title: 'Renamed while archived', by: 'user' }], true, 'row && renamable'],
+    eq([codex.calls.pop(), rec('a').archived, (list.model().menu.find((x) => x.name === 'rename') || {}).when], [['rename', ['a'], { title: 'Renamed while archived', by: 'user' }], true, 'row && single && renamable'],
       'renaming an archived conversation keeps it archived, and the menu offers Rename on archived rows too');
     const colour = list.model().menu.find((x) => x.name === 'color') || {};
-    eq([colour.title, colour.submenu, colour.when], ['Title Color', 'color', 'row'],
+    eq([colour.title, colour.submenu, colour.when], ['Title Color', 'color', 'row && single'],
       'a row\'s menu has a Title Color item, with the colours in a submenu');
     await list.rename(k('a'), 'A');
     eq(codex.calls.pop(), ['rename', ['a'], { title: 'A', by: 'user' }], 'a rename back to the old title before the next listing still goes to the source');
@@ -642,7 +642,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await list.refresh();
     const menu = list.model().menu;
     eq([menu.filter((x) => x.name === 'own:fork').map((x) => [x.title, x.when]), menu.filter((x) => x.name === 'own:goal.pause').length],
-      [[['Fork Conversation', 'row && own_fork']], 1], 'an action three sources offer is one item in the menu, and one that a single source offers is there once too');
+      [[['Fork Conversation', 'row && single && own_fork']], 1], 'an action three sources offer is one item in the menu, for one row at a time, and one that a single source offers is there once too');
     const rowsBy = list.model().sections.flatMap((s) => s.rows);
     eq(['cc', 'cx', 'oc'].map((id) => (rowsBy.find((r) => r.id === id) || { ctx: {} }).ctx.own_fork), [true, true, true],
       'and it shows for the rows of each of the three');

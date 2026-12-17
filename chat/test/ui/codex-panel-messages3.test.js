@@ -7,7 +7,7 @@
  * Tests for parts of a Codex conversation's page as Codex's own page draws them (media/chat.js,
  * media/codex-messages.js): the Code review menu with no heading over no branches and no icons on its rows, Review
  * mode as a line under the message, the hover card of a review comment's row, a plugin named in a message you sent,
- * and the message box's long-paste cards gone (a long paste stays in the box).
+ * and a long paste sent with a message as its card on the message.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,7 +17,6 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-const CM_SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-messages.js'), 'utf8');
 const CM_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-messages.css'), 'utf8');
 const T = require('../../media/codex-turn.js');
 const M = require('../../media/codex-messages.js');
@@ -271,14 +270,8 @@ test('a plugin you named in a message is its icon and its name in the link colou
   assert.match(CM_CSS.slice(at, CM_CSS.indexOf('}', at)), /color: var\(--vscode-textLink-foreground\);/);
 });
 
-test('the message box has no long-paste cards of its own any more; a paste sent with an older message still shows', () => {
+test('a paste sent with a message shows as its card on the message; the editor\'s whole files go with the message', () => {
   const cm = M.create({ el, icon, api: { postMessage() {} } });
-  for (const k of ['onPaste', 'pasteAnswered', 'pasteChips', 'hasPastes']) assert.equal(cm[k], undefined, k);
-  for (const k of ['pasteAttaches', 'pastePreview', 'PASTE_ATTACH_CHARS', 'PASTE_RESTORE_MAX', 'PASTE_SHOW']) assert.equal(M[k], undefined, k);
-  for (const word of ['PASTE_ADDING', 'PASTE_REMOVE', 'PASTE_PREVIEW_CHARS', 'function insertText', 'function takeBack', 'function pasteCard', 'Show in text field', 'pasteSeq']) {
-    assert.ok(!CM_SRC.includes(word), word);
-  }
-  assert.ok(!CM_CSS.includes('.cx-paste-show'), 'no Show in text field rule');
   assert.equal(M.PASTE_NAME, 'Pasted text.txt');
   const att = el('div', 'att');
   cm.userAttachments({ att }, [{ kind: 'paste', name: 'a long paste', path: '/h/Pasted text.txt' }], () => el('span', 'att-card'));

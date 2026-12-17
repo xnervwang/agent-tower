@@ -795,14 +795,17 @@ a.relay-name:focus-visible {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
-/* The colours of the sentences the supervisor added of its own, as Claude Code Plus marks them. */
+/* The colours of the sentences the supervisor added of its own, as Claude Code Plus marks them: its highlight's words, and
+   the fill it shows, which is its highlight (24% purple) over its message's purple fill (10%, 6% in a light theme) over
+   the page, so here one fill of the page with 31.6% of that purple (18.2% in a light theme) on top of your message's
+   own fill. */
 .msg.user.supervisor, .chip.chip-sup, #pinned.supervisor {
-  --sup-own-bg: color-mix(in srgb, #a855f7 21%, var(--page-bg));
-  --sup-own-fg: #d8b4fe;
+  --sup-own-bg: color-mix(in srgb, #c084fc 31.6%, var(--page-bg));
+  --sup-own-fg: #e9d5ff;
 }
 body.vscode-light .msg.user.supervisor, body.vscode-light .chip.chip-sup, body.vscode-light #pinned.supervisor {
-  --sup-own-bg: color-mix(in srgb, #7c3aed 13%, var(--page-bg));
-  --sup-own-fg: #5b21b6;
+  --sup-own-bg: color-mix(in srgb, #7c3aed 18.2%, var(--page-bg));
+  --sup-own-fg: #4c1d95;
 }
 /* In a high contrast theme the supervisor's sentences keep a purple fill, as Claude Code Plus highlights them there; a
    high contrast light theme takes the fill and words of a light one. */
@@ -8870,9 +8873,10 @@ body .msg.reply.tl > .reply-acts {
     height: auto;
     margin: 0;
   }
-  /* On a Claude Code page a row of words' line has the context share and the cost before the model (view-model
-     rowFigures) and may wrap there: its lines are as far apart as a call's, as Claude Code Plus spaces its stamp's. */
-  body[data-agent="Claude Code"] .msg.reply.tl > .meta:not(.with-figures) {
+  /* On a Claude Code or OpenCode page a row of words' line has the context share and the cost before the model
+     (view-model rowFigures) and may wrap there: its lines are as far apart as a call's, as Claude Code Plus spaces its
+     stamp's. */
+  body:is([data-agent="Claude Code"], [data-agent="OpenCode"]) .msg.reply.tl > .meta:not(.with-figures) {
     line-height: 16px;
   }
 }
