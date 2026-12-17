@@ -37,7 +37,8 @@ const SCOPED = rulesOf((() => {
 /* A Claude Code or an OpenCode page; not a Codex page, whose timeline is Codex's own. */
 const CC = 'body:not([data-agent="Codex"])';
 const ROW = `${CC} :is(.tool:not(.subagent), .question.settled).tl`;
-const NAMES = [`${CC} .tool.tl:not(.subagent) > .tool-head .tool-name`, `${CC} .question.settled.tl > .perm-title > .perm-label`];
+/* The call's name and the answered question's label, in one rule. */
+const NAMES = [`${CC} :is(.tool.tl:not(.subagent) > .tool-head .tool-name, .question.settled.tl > .perm-title > .perm-label)`];
 const ANCHOR = '--cc-row-name';
 const MID = `anchor(${ANCHOR} center, 14.5px)`;
 

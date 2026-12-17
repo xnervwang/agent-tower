@@ -8782,8 +8782,7 @@ body .tl[data-steps="last"]::after {
   body:not([data-agent="Codex"]) :is(.tool:not(.subagent), .question.settled).tl {
     anchor-scope: --cc-row-name;
   }
-  body:not([data-agent="Codex"]) .tool.tl:not(.subagent) > .tool-head .tool-name,
-  body:not([data-agent="Codex"]) .question.settled.tl > .perm-title > .perm-label {
+  body:not([data-agent="Codex"]) :is(.tool.tl:not(.subagent) > .tool-head .tool-name, .question.settled.tl > .perm-title > .perm-label) {
     anchor-name: --cc-row-name;
   }
 }
