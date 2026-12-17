@@ -423,7 +423,7 @@ test('a Codex page draws none of these boxes, and a box of its own underlines no
   assert.match(PAGE, /const CD = AGENT !== 'Codex' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;/);
   assert.match(PAGE, /entry\.diffBox\.classList\.toggle\('cc-row', !!CD\);/, 'a row is a cc-row only where the painter is');
   assert.match(PAGE, /const RC = AGENT === 'Claude Code' && window\.ClaudeRequestCard \? window\.ClaudeRequestCard : null;/);
-  assert.match(PAGE, /const file = RC && NEW_LOOK && !decided \? fileCardOf\(entry, req, change\) : null;/);
+  assert.match(PAGE, /const file = RC && NEW_LOOK && !decided \? fileCardOf\(entry, req, change\) \|\| RC\.readCard\(req, winCwds\.length > 0\) : null;/);
   assert.match(PAGE, /entry\.cardDiff\.classList\.toggle\('cc-card', !!file\);/, 'a card is a cc-card only on a Claude Code page');
   for (const theme of HIGH) {
     for (const w of words({ agent: 'Codex', theme, box: ['tool-diff'] })) assert.notEqual(underlineOf(w).line, 'underline', `Codex, ${theme}: "${w.text}"`);

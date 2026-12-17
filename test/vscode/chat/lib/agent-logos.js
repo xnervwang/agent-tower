@@ -70,6 +70,8 @@ const ASKS = { claude: 'Look around the project.', codex: 'Say hello.', opencode
 const SOURCE = { claude: ['claude-code'], codex: ['codex'], opencode: ['opencode', 'opencode-plus'] };
 /* A drawing's path data, by which a picture of it is told. */
 const CLAUDE_PATH = /<path d="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'logos', 'claude.svg'), 'utf8'))[1];
+/* The first stroke of the Claude Code panel's drawn wordmark, which a Claude Code page's empty page shows. */
+const CLAUDE_WORDMARK_PATH = /<path d="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'claude-code-wordmark.svg'), 'utf8'))[1];
 const CODEX_PATH = /<path\s+d="([^"]+)"/.exec(fs.readFileSync(path.join(CHAT_ROOT, 'images', 'logos', 'codex.svg'), 'utf8'))[1];
 
 /* The data: URI the session list and the history list draw a packed logo file with (src/session-list-view.js logoUri). */
@@ -95,11 +97,13 @@ function settings(root) {
 
 /* What a chat page shows of its empty view: its agent, the wordmark's mark, and the rows under it with their marks. */
 function readEmpty() {
-  const mark = document.querySelector('#welcome .wordmark-mark');
+  const mark = document.querySelector('#welcome .wordmark-mark'), graphic = document.querySelector('#welcome .wordmark-graphic');
   const shown = (e) => !!e && getComputedStyle(e).display !== 'none';
   const drawn = (svg) => (svg ? [...svg.querySelectorAll(':scope > svg')].filter(shown).map((s) => s.innerHTML) : []);
   return { agent: document.body.dataset.agent || '', light: document.body.classList.contains('vscode-light'),
     mark: mark ? mark.innerHTML : '', markShown: drawn(mark),
+    graphic: graphic && shown(graphic) && graphic.getBoundingClientRect().width > 0 ? { label: graphic.getAttribute('aria-label') || '', html: graphic.innerHTML,
+      w: graphic.getBoundingClientRect().width, h: graphic.getBoundingClientRect().height } : null,
     rows: [...document.querySelectorAll('#recent .recent-row')].map((r) => { const m = r.querySelector('.recent-mark');
       return { agent: m ? m.getAttribute('data-agent') : '', title: (r.querySelector('.recent-title') || {}).textContent || '', drawn: drawn(m) }; }) };
 }
@@ -118,7 +122,7 @@ function readLook() {
   const textX = (e) => { const g = document.createRange(); g.selectNodeContents(e); return r1(g.getBoundingClientRect().x); };
   const root = getComputedStyle(document.documentElement);
   const welcome = document.getElementById('welcome'), recent = document.getElementById('recent');
-  const name = document.querySelector('#welcome .wordmark-name'), head = document.querySelector('#recent .recent-head');
+  const name = document.querySelector('#welcome .wordmark-name, #welcome .wordmark-graphic'), head = document.querySelector('#recent .recent-head');
   const mark = document.querySelector('#welcome .wordmark'), pageHead = document.getElementById('pageHead'), form = document.getElementById('composer');
   const px = (e, k) => (e ? parseFloat(getComputedStyle(e).getPropertyValue(k)) || 0 : 0);
   const rows = [...document.querySelectorAll('#recent .recent-row')];
@@ -526,14 +530,18 @@ async function run(t) {
           const e = await f.evaluate(readEmpty).catch(() => null);
           const fill = which === 'light' ? 'fill="black"' : 'fill="white"';
           const ok = (a, drawn) => drawn.length === 1 && drawn[0].includes(wantMark[a]) && (a !== 'codex' || drawn[0].includes(fill));
-          return e && e.light === (which === 'light') && ok(agent, e.markShown) && e.rows.length >= 3
+          /* A Claude Code page's wordmark is the panel's drawn one, read as Claude Code, 172 by 24 units drawn at the
+             wordmark's height; the other agents' are their mark beside their name. */
+          const own = agent === 'claude' ? !!e && !!e.graphic && e.graphic.label === 'Claude Code' && e.graphic.html.includes(CLAUDE_WORDMARK_PATH)
+            && e.graphic.html.includes('fill="#D97757"') && Math.abs(e.graphic.w / e.graphic.h - 172 / 24) < 0.05 : !!e && ok(agent, e.markShown);
+          return e && e.light === (which === 'light') && own && e.rows.length >= 3
             && e.rows.every((r) => ok(AGENT_OF[r.agent], r.drawn)) && new Set(e.rows.map((r) => r.agent)).size >= 3 ? e : null;
         }, 20000);
         const seen = empty || await f.evaluate(readEmpty).catch(() => null);
         check(!!empty, `logos, ${which} theme: a new ${NAMES[agent]} conversation's wordmark is its packed logo, and each of the latest conversations under it starts with its agent's, ${which === 'light' ? 'Codex\'s in black' : 'Codex\'s in white'}`,
-          seen && { agent: seen.agent, mark: seen.markShown.map((d) => d.slice(0, 60)), rows: seen.rows.map((r) => ({ agent: r.agent, title: r.title, drawn: r.drawn.map((d) => d.slice(0, 60)) })) });
+          seen && { agent: seen.agent, mark: seen.markShown.map((d) => d.slice(0, 60)), graphic: seen.graphic && { label: seen.graphic.label, w: seen.graphic.w, h: seen.graphic.h }, rows: seen.rows.map((r) => ({ agent: r.agent, title: r.title, drawn: r.drawn.map((d) => d.slice(0, 60)) })) });
         const rows = seen ? seen.rows.map((r) => `"${r.title}" (${r.agent})`).join(', ') : '';
-        const logo = agent === 'claude' ? 'the orange starburst of Claude Code\'s logo' : `the knot of six interlaced loops of Codex's logo, in ${which === 'light' ? 'black' : 'white'}`;
+        const logo = agent === 'claude' ? 'Claude Code\'s drawn wordmark, the orange starburst followed by the letters "Claude Code" in the page\'s strong ink, with no separate serif name beside it' : `the knot of six interlaced loops of Codex's logo, in ${which === 'light' ? 'black' : 'white'}`;
         await page.mouse.move(5, 5);
         await clear();
         const expect = `A new ${NAMES[agent]} conversation's chat tab in a ${which} theme, empty: in the middle the wordmark, ${logo} followed by "${NAMES[agent]}" in large serif letters; under it the folder's latest conversations, ${rows}, each row starting with its agent's logo (Claude Code's orange starburst, Codex's knot in ${which === 'light' ? 'black' : 'white'}, OpenCode's upright frame ${which === 'light' ? 'near black' : 'near white'}) and ending with how long ago. Nowhere a rounded box holding ">_" or curly braces round a dot. The message box is at the bottom.`;

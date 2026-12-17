@@ -20,8 +20,9 @@
  *       change, one on Show more does not.
  *   OB3 light and high contrast   the ring in the theme's accent, 2px wide in high contrast; there the box's edge dashed
  *       in the accent under the pointer.
- *   OB4 a request that waits   while its card is open, and with the card folded to its title, the Edit's box takes no
- *       focus and says nothing of opening; once allowed it does.
+ *   OB4 a request that waits   while its card is open the Edit's box takes no focus and says nothing of opening; with the
+ *       card folded to its title it takes the focus and says what Enter does, as the panel's does then (its dialog is
+ *       lib/claude-diff-preview.js); once allowed it does too.
  * Colours are compared as the page resolves its variables, lengths within half a pixel. The theme, the layout and the
  * tabs are put back.
  */
@@ -328,7 +329,7 @@ async function run(t) {
     await c.close();
   }
 
-  // OB4. A request that waits: the box takes no focus while its card is open or folded to its title; allowed, it does.
+  // OB4. A request that waits: the box takes no focus while its card is open; folded to its title, or allowed, it does.
   const { LEVELS, DONE: FOLDED_DONE } = C.turnOf('claude-row-folds');
   C.putFiles(folder, { [LEVELS.file]: LEVELS.before });
   const conv = await C.open(t, { channel: FOLDS });
@@ -348,7 +349,7 @@ async function run(t) {
     check(!!waiting && waiting.running && !waiting.shown && waiting.tabindex === null && waiting.hint === null, 'while the card is open the Edit\'s box is not drawn and takes no focus', waiting);
     await C.tap(f, '#log .permission:not(.settled) button.perm-fold');
     const freed = await editWhen((v) => v.running && v.shown) || await editBox();
-    check(!!freed && freed.shown && freed.tabindex === null && freed.hint === null, 'with the card folded to its title the box shows its change and still takes no focus, says nothing of opening', freed);
+    check(!!freed && freed.shown && freed.tabindex === '0' && freed.hint === EDIT_HINT, 'with the card folded to its title the box shows its change, takes the focus and says what Enter does', freed);
     await C.tap(f, '#log .permission:not(.settled) button.perm-fold');
     await C.tap(f, `#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${card.request}"]`);
     const ran = await editWhen((v) => !v.running && v.tabindex === '0', 30000) || await editBox();
