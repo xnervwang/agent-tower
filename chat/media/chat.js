@@ -2729,6 +2729,9 @@
   /* How a call ended and the arrow after it as one button that folds the row's change, on a Claude Code or OpenCode page
      (claude-ended-fold.js). */
   const EFOLD = AGENT !== 'Codex' && window.ClaudeEndedFold ? window.ClaudeEndedFold : null;
+  /* How long a change's row runs with no request waiting and no result before it opens on its own, on a Claude Code or
+     OpenCode page, as the Claude Code panel's row of an edit or a write does. */
+  const CHANGE_OPENS_AFTER = 3200;
   /* The columns of a change's numbers and signs on a Claude Code or OpenCode page, as the Claude Code panel's new look
      lays them out (claude-diff-columns.js, drawChange). */
   const DC = AGENT !== 'Codex' && window.ClaudeDiffColumns ? window.ClaudeDiffColumns : null;
@@ -7027,6 +7030,16 @@
         /* A list is read at once, so its row starts open. */
         if (todos && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         if (change && !entry.shownOnce && item.state !== 'running') { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }
+        /* On a Claude Code or OpenCode page one that runs with no request waiting opens once CHANGE_OPENS_AFTER has gone
+           by without its result, unless the user opened or shut it by then. */
+        if (EFOLD && change && item.state === 'running' && !waiting && !entry.shownOnce && !entry.opensLater && !(own && own.planFile)) {
+          entry.opensLater = setTimeout(() => {
+            if (entry.shownOnce || entry.touched || !entry.item || entry.item.state !== 'running') return;
+            entry.shownOnce = true;
+            setOpen(entry, true);
+            fill(entry, entry.item);
+          }, CHANGE_OPENS_AFTER);
+        }
         /* So does one whose request still waits once its card is folded to its title, as the panel's does (HR.freed),
            and one whose request was answered, before its result comes (HR.answered); shut by the user, it stays shut. */
         if (freed && change && !entry.shownOnce) { entry.shownOnce = true; if (!(own && own.planFile)) setOpen(entry, true); }
@@ -13654,7 +13667,7 @@
     const toolHead = target.closest('.tool-head');
     if (toolHead) {
       const entry = nodes.get(toolHead.closest('[data-id]').dataset.id);
-      if (entry && entry.head === toolHead && !entry.el.classList.contains('asking') && (!HR || HR.opens(entry))) { setOpen(entry, !entry.open); fill(entry, entry.item); }
+      if (entry && entry.head === toolHead && !entry.el.classList.contains('asking') && (!HR || HR.opens(entry))) { entry.touched = true; setOpen(entry, !entry.open); fill(entry, entry.item); }
     }
   });
   log.addEventListener('keydown', (e) => {

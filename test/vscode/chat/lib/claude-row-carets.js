@@ -16,7 +16,8 @@
  *                               folds the change and turns the caret right
  *   an Edit that went through   its count's button; the button takes no part in a selection, its figures do
  *   a Write while it writes     its count of lines ("3 lines") and the caret one button "3 lines, diff", expanded with
- *                               the row, while no request waits and the call has no result yet
+ *                               the row, while no request waits and the call has no result yet; with no result after
+ *                               3.2 seconds the row opens on its own
  *   a command waiting on its request
  *                               Command and the caret one button "Command", folded, its words in the quiet ink; a
  *                               click shows the command, Command stays and the caret points down
@@ -99,8 +100,12 @@ async function run(t) {
     const icon = Math.min(24, Math.max(10, Math.floor((writing.chat - 1) / 2) * 2));
     check(!!w && w.carets === 1 && !!w.caret && near(w.caret.width, icon) && w.stroke === writing.quiet && !!w.chev && w.chev.hidden,
       `the Write's caret is the panel's small icon, ${icon}px, in the quiet ink, the row's own arrow not drawn`, w && { caret: w.caret, stroke: w.stroke, quiet: writing.quiet, chev: w.chev });
+    /* With no result 3.2 seconds after it started, the row opens on its own on the lines it writes, the caret down. */
+    const opened = await readWhen((v) => { const r = rowOf(v, WRITING); return !!r && r.running && r.open; }, 15000);
+    const wo = rowOf(opened, WRITING);
+    check(!!wo && wo.running && wo.open && wo.expanded === 'true' && wo.turn === '90deg', 'still writing, with no result after a while, the Write\'s row opens on its own on its lines, the caret pointing down', wo);
     await shot('claude-row-carets-01-writing-dark', { features: ['claude-row-carets'], part: common.EDITOR,
-      expect: `A Claude Code conversation in a dark theme. The row "Write ${name(WRITING)}", still running, ends in the small grey words "3 lines" with a thin grey caret just after them, and its three lines "alpha", "beta", "gamma" under it if it is open. Not: "3 lines" with nothing after it, or a heavier chevron of the icon font.` });
+      expect: `A Claude Code conversation in a dark theme. The row "Write ${name(WRITING)}", still running, ends in the small grey words "3 lines" with a thin grey caret just after them pointing down, and its three lines "alpha", "beta", "gamma" under it. Not: "3 lines" with nothing after it, or a heavier chevron of the icon font.` });
 
     for (const [themeName, tag] of THEMES) {
       await theme(themeName);
