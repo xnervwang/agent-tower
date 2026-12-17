@@ -31,7 +31,8 @@ test("the caret is the panel's: a right-pointing chevron in a 16-unit box, drawn
   assert.match(fn, /svg\.setAttribute\('class', 'thought-caret'\);/);
   assert.match(fn, /svg\.setAttribute\('viewBox', '0 0 16 16'\);/);
   assert.match(fn, /svg\.setAttribute\('aria-hidden', 'true'\);/);
-  assert.match(fn, /line\.setAttribute\('d', 'M6 4L10 8L6 12'\);/, "the panel's CaretRight");
+  assert.match(fn, /line\.setAttribute\('d', 'M6 4l4 4-4 4'\);/, "the panel's caret's shape, through (6,4), (10,8) and (6,12)");
+  assert.doesNotMatch(fn, /'M[-\d. ]+L[-\d. ]/, 'written in relative lines, as the page draws its other chevrons');
   const body = rule('details.reasoning > summary > .thought-caret');
   assert.match(body, /fill: none;/);
   assert.match(body, /stroke: currentColor;/);

@@ -341,6 +341,7 @@ const NEEDS = {
   'claude-whole-folder': [],
   'claude-view-under': [],
   'claude-card-states': [],
+  'opencode-request-escape': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

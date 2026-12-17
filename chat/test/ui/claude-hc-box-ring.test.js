@@ -67,11 +67,12 @@ function simples(c) {
 /* The body's classes in each theme. */
 const BODY = Object.freeze({ hc: ['vscode-high-contrast'], hcl: ['vscode-high-contrast', 'vscode-high-contrast-light'], dark: ['vscode-dark'], light: ['vscode-light'] });
 
-/* Whether simple selector `s` of the body's compound holds on a Claude Code page in theme `theme`: true, false, or null
-   for one this reader does not know (its rule is then left out). */
-function bodyHolds(s, theme) {
-  if (s === 'body' || s === ':not([data-agent="Codex"])' || s === '[data-agent="Claude Code"]') return true;
-  if (s === '[data-agent="Codex"]' || s === '[data-agent="OpenCode"]' || s === ':not([data-agent="Claude Code"])') return false;
+/* Whether simple selector `s` of the body's compound holds on page `agent` ('Claude Code' or 'OpenCode') in theme
+   `theme`: true, false, or null for one this reader does not know (its rule is then left out). */
+function bodyHolds(s, theme, agent = 'Claude Code') {
+  if (s === 'body' || s === ':not([data-agent="Codex"])') return true;
+  const named = /^(:not\()?\[data-agent="([^"]+)"\]\)?$/.exec(s);
+  if (named) return (named[2] === agent) !== !!named[1];
   const cls = /^\.(vscode-[\w-]+)$/.exec(s);
   if (cls) return BODY[theme].includes(cls[1]);
   const not = /^:not\(\.(vscode-[\w-]+)\)$/.exec(s);
@@ -81,15 +82,15 @@ function bodyHolds(s, theme) {
 
 /*
  * Whether `sel` reaches box `kind` ('deny': the request card's row for other words, 'other': the question card's box
- * for an answer of one's own) on an open card of a Claude Code page in theme `theme` ('hc', 'hcl', 'dark', 'light')
- * with the focus in the box, the box empty, the pointer elsewhere and the box not lit: true, false, or null where a
- * part of the body's compound is one this reader does not know.
+ * for an answer of one's own) on an open card of page `agent` (a Claude Code page by default) in theme `theme` ('hc',
+ * 'hcl', 'dark', 'light') with the focus in the box, the box empty, the pointer elsewhere and the box not lit: true,
+ * false, or null where a part of the body's compound is one this reader does not know.
  */
-function reaches(sel, kind, theme) {
+function reaches(sel, kind, theme, agent) {
   const parts = compounds(sel);
   let rest = parts;
   if (/^body(?![\w-])/.test(parts[0]) && parts.length > 1) {
-    for (const s of simples(parts[0])) { const k = bodyHolds(s, theme); if (k !== true) return k; }
+    for (const s of simples(parts[0])) { const k = bodyHolds(s, theme, agent); if (k !== true) return k; }
     rest = parts.slice(1);
   }
   const ss = simples(rest[rest.length - 1]);
@@ -125,11 +126,11 @@ function longhands(decl) {
   return out;
 }
 
-/* What the box `kind` gets in theme `theme` with the focus in it: each longhand's winning value and the rule it is
-   from, an !important declaration over the others, then the more specific rule, then the later one. */
-function cascade(kind, theme) {
+/* What the box `kind` gets in theme `theme` on page `agent` with the focus in it: each longhand's winning value and the
+   rule it is from, an !important declaration over the others, then the more specific rule, then the later one. */
+function cascade(kind, theme, agent) {
   const got = {};
-  for (const r of RULES.filter((x) => reaches(x.selector, kind, theme) === true)) {
+  for (const r of RULES.filter((x) => reaches(x.selector, kind, theme, agent) === true)) {
     const spec = specificity(r.selector);
     for (const [k, decl] of Object.entries(r.decl)) {
       const important = /!important$/.test(decl);
@@ -217,4 +218,18 @@ test('the rule reaches a Claude Code or OpenCode page, not a Codex one, and only
   assert.ok(!DENY_RING.includes('[data-agent="Claude Code"]'), 'an OpenCode page shares the card and its ring');
   assert.ok(DENY_RING.includes('.permission:not(.settled) '), 'an answered card is left as it is');
   assert.equal(topLevel(DENY_RING).length, 1);
+});
+
+test("an OpenCode page's request card has no box for other words for the rule to ring, its agent taking no words with a denial", () => {
+  const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
+  const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+  assert.match(PANEL, /const DENY_MESSAGE_ENGINES = new Set\(\['claude'\]\);/, 'only Claude Code takes words with a denial');
+  assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;\n\s*entry\.denyBox\.disabled = !open \|\| !!entry\.sent;\n\s*if \(entry\.denyRow\) entry\.denyRow\.hidden = entry\.denyBox\.hidden;/, 'the row goes with the box');
+});
+
+test("an OpenCode page's question card, without the new look's tabs, is not reached by the rule for Other's box", () => {
+  const ring = RULES.filter((r) => /\.q-other:focus$/.test(r.selector) && /vscode-high-contrast/.test(r.selector) && r.decl['outline-width'] === '2px');
+  assert.ok(ring.length >= 1, "a high contrast rule rings Other's box");
+  for (const r of ring) assert.ok(r.selector.includes('.cc-tabs'), `only the new look's card, which only a Claude Code page has (${r.selector})`);
+  assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8'), /entry\.ccTabs = AGENT === 'Claude Code' && NEW_LOOK;/);
 });
