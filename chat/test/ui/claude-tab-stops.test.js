@@ -11,7 +11,9 @@
  *   stop before the change's box: the head is no button of its own then, out of the tab order with no aria-expanded,
  *   and is a button again once its state no longer folds anything;
  * - with the row's permission request still waiting and its card folded to its title, the change's box takes the focus
- *   and says what Enter does, as the panel's does then; with the card open it takes none.
+ *   and says what Enter does, as the panel's does then; with the card open it takes none;
+ * - the row's file name, once linked, is a link of its own that Tab reaches before the count, Enter opening it
+ *   (media/claude-name-link.js, claude-name-link.css), a Read's and a plan file's left to the files that have them.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +22,10 @@ const path = require('path');
 const EF = require('../../media/claude-ended-fold.js');
 const HR = require('../../media/claude-row-waits.js');
 const F = require('../../media/claude-diff-fold.js');
+const NL = require('../../media/claude-name-link.js');
 const { fakeEl } = require('./codex-fake-page');
+const { at } = require('./page-order');
+const { rulesOf, of } = require('./css-rules');
 
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 /* The page's document for the caret. */
@@ -152,4 +157,92 @@ test('with its request waiting and its card folded to its title, the change\'s b
   assert.equal(HR.opensDiff(EDIT, { decided: false, folded: true }, 'Codex'), false, 'not on a Codex page');
   assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, AGENT\)\);\n\s*if \(entry\.diffAct && WO\) WO\.paint\(entry\.diffAct, item, \{ agent: AGENT, wf: WF \}\);\n\s*if \(DF\) DF\.recheck\(entry\.diffBox\);/,
     'the page shows Open diff so on such a row and checks the box again after');
+});
+
+/* A call row's linked file name as chat.js paintToolFile leaves it, in a row of class `cls`. */
+function named(cls = 'tool tl', linked = true) {
+  const el = fakeEl('div');
+  el.className = cls;
+  const summary = fakeEl('span');
+  summary.className = linked ? 'tool-summary file-link' : 'tool-summary';
+  summary.hasAttribute = (k) => summary.getAttribute(k) !== null;
+  return { el, summary };
+}
+const linkOf = (n) => [n.getAttribute('role'), n.getAttribute('tabindex'), n.getAttribute(NL.NAME)];
+
+test("a call's linked file name is a link of its own in the tab order on a Claude Code or OpenCode page, not on Codex's", () => {
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const r = named();
+    NL.paint(r, agent);
+    assert.deepEqual(linkOf(r.summary), ['link', '0', ''], `on ${agent}'s page`);
+    r.summary.className = 'tool-summary';
+    NL.paint(r, agent);
+    assert.deepEqual(linkOf(r.summary), [null, null, null], 'and no longer once its link is gone');
+  }
+  const cx = named();
+  NL.paint(cx, 'Codex');
+  assert.deepEqual(linkOf(cx.summary), [null, null, null], "not on Codex's page");
+  const bare = named('tool tl', false);
+  NL.paint(bare, 'Claude Code');
+  assert.deepEqual(linkOf(bare.summary), [null, null, null], 'nor a name that is not linked');
+  bare.summary.setAttribute('role', 'img');
+  NL.paint(bare, 'Claude Code');
+  assert.equal(bare.summary.getAttribute('role'), 'img', 'a name it never marked is left alone');
+});
+
+test("a Read's name and a plan file's are left to their own files, which keep their link when this lets go", () => {
+  const read = named();
+  NL.paint(read, 'Claude Code');
+  /* claude-read-row.js then paints the row a Read's, its name a link of its own. */
+  read.el.className = 'tool tl read-row';
+  read.summary.setAttribute('data-read-link', '');
+  NL.paint(read, 'Claude Code');
+  assert.deepEqual(linkOf(read.summary), ['link', '0', null], "the Read's link kept, this file's mark gone");
+  const plan = named();
+  plan.summary.setAttribute('data-plan-link', '');
+  plan.summary.setAttribute('role', 'link');
+  plan.summary.setAttribute('tabindex', '0');
+  NL.paint(plan, 'Claude Code');
+  assert.deepEqual(linkOf(plan.summary), ['link', '0', null], "the plan's link, never marked by this file");
+  NL.paint(null, 'Claude Code');
+  NL.paint({}, 'Claude Code');
+});
+
+test('Enter on such a name opens it as a click does; no key on it goes to the head', () => {
+  const r = named();
+  NL.paint(r, 'Claude Code');
+  let clicks = 0;
+  r.summary.addEventListener('click', () => { clicks++; });
+  const key = (k, target = r.summary) => ({ key: k, target, prevented: false, preventDefault() { this.prevented = true; } });
+  const enter = key('Enter');
+  assert.equal(NL.linkKey(enter), true);
+  assert.deepEqual([enter.prevented, clicks], [true, 1], 'Enter clicks it');
+  const space = key(' ');
+  assert.equal(NL.linkKey(space), true, "Space is its own too, not the row's");
+  assert.deepEqual([space.prevented, clicks], [false, 1], 'and is left to the page');
+  const other = named();
+  assert.equal(NL.linkKey(key('Enter', other.summary)), false, 'any other element is not');
+  assert.equal(NL.linkKey(null), false);
+});
+
+test('the page links the name after the plan link and after claude-read-row.js, takes its keys before the head, and loads it in its order', () => {
+  assert.match(PAGE, /const NL = AGENT !== 'Codex' && window\.ClaudeNameLink \? window\.ClaudeNameLink : null;/, 'not on a Codex page');
+  assert.match(PAGE, /if \(PL\) PL\.paint\(entry, AGENT\);\n\s*if \(NL\) NL\.paint\(entry, AGENT\);\n\s*\}/, 'each time the file is linked or unlinked, after the plan link');
+  const read = PAGE.indexOf('        if (RR) RR.paint(entry, item, AGENT);');
+  const name = PAGE.indexOf('        if (NL) NL.paint(entry, AGENT);', read);
+  assert.ok(read > 0 && name > read && name < PAGE.indexOf("case 'subagent':", read), "in the call's part of fill, after a Read's row is painted");
+  const keyAt = PAGE.indexOf('    if (NL && NL.linkKey(e)) return;');
+  assert.ok(keyAt > PAGE.indexOf('    if (PL && PL.linkKey(e)) return;') && keyAt < PAGE.indexOf("const toolHead = e.target.closest && e.target.closest('.tool-head');"), 'before the head takes the key');
+  assert.ok(at('claude-name-link.js') >= 0 && at('claude-name-link.js') < at('chat.js'), 'loaded before chat.js');
+  assert.ok(at('claude-name-link.css') > at('chat.css') && at('claude-name-link.css') < at('claude-view-under.css'), 'after chat.css, before the last sheet');
+});
+
+test("its focus ring is a Read's name's: the page's ring on its own edge, a link's corners, underlined", () => {
+  const sheet = rulesOf(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-name-link.css'), 'utf8'));
+  const ring = of(sheet, 'body:not([data-agent="Codex"]) .tool-head .tool-summary.file-link[data-name-link]:focus-visible');
+  const readRing = of(rulesOf(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-read-row.css'), 'utf8')),
+    'body:not([data-agent="Codex"]) .tool.read-row > .tool-head .tool-summary.file-link[data-read-link]:focus-visible');
+  assert.deepEqual(ring, { outline: 'var(--at-focus-outline)', 'outline-offset': '-1px', 'border-radius': '4px', 'text-decoration': 'underline' });
+  assert.deepEqual(ring, readRing, "the same as a Read's name's");
+  for (const r of sheet) assert.doesNotMatch(r.selector, /[+~]/, 'no sibling selector in the log');
 });

@@ -292,6 +292,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-time-line.css'],
   /* The "plan" of a Claude Code row of Claude's plan file, after chat.css, whose link's underline it replaces at rest. */
   ['media', 'claude-plan-link.css'],
+  /* The ring of a call's file name that is a link of its own on a Claude Code or OpenCode page, after chat.css. */
+  ['media', 'claude-name-link.css'],
   /* Your pinned message, a reply's table in a light theme and the focus ring in a reply on a Claude Code or OpenCode
      page, after chat.css and claude-row-look.css, whose rules for them it replaces. */
   ['media', 'claude-reply-ring.css'],
@@ -442,6 +444,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-page-head.js'],
   /* The "plan" of a row of Claude's plan file as a link of its own, which chat.js reads as window.ClaudePlanLink. */
   ['media', 'claude-plan-link.js'],
+  /* A call's file name as a link of its own in the tab order, which chat.js reads as window.ClaudeNameLink. */
+  ['media', 'claude-name-link.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
