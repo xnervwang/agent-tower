@@ -14,7 +14,8 @@
  * paints (media/chat.js), in place of the title button: an OpenCode conversation's, whose buttons are the panel's too.
  */
 
-const svg = (cls, body) => `<svg class="${cls}" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${body}</svg>`;
+/* Each svg carries its own size and each path its fill, as every svg the page draws before its style sheets apply. */
+const svg = (cls, body) => `<svg class="${cls}" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">${body.replace(/<path /g, '<path fill="none" ')}</svg>`;
 const BOOKMARK = 'M4.5 1.75h7a1.75 1.75 0 0 1 1.75 1.75v9.85a.75.75 0 0 1-1.16.63L8 11.3l-4.09 2.68a.75.75 0 0 1-1.16-.63V3.5A1.75 1.75 0 0 1 4.5 1.75z';
 /* A bookmark, filled while the Bookmarks panel is open. */
 const MARKS = {
