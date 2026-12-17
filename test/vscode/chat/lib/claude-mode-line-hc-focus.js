@@ -51,6 +51,8 @@ function readRing() {
     focused: box.matches(':focus-within'), inLine: line.matches(':focus-within'), settled: box.getAnimations({ subtree: true }).every((x) => x.playState !== 'running'),
     box: rect(box), line: rect(line), boxOutline: b.outlineStyle, boxEdges: edges(b), boxBorder: [b.borderTopWidth, b.borderLeftWidth].map(parseFloat),
     lineEdges: edges(l), lineWidths: [l.borderTopWidth, l.borderRightWidth, l.borderBottomWidth, l.borderLeftWidth].map(parseFloat),
+    /* The box's own top edge under the line, which its ::before draws from the line's bottom edge. */
+    underEdge: rgba(getComputedStyle(box, '::before').borderTopColor),
     ring: { content: a.content, position: a.position, outline: [a.outlineStyle, parseFloat(a.outlineWidth), rgba(a.outlineColor), parseFloat(a.outlineOffset)],
       inset: [a.top, a.right, a.bottom, a.left].map(parseFloat), radius: [a.borderTopLeftRadius, a.borderTopRightRadius, a.borderBottomRightRadius, a.borderBottomLeftRadius] },
     boxRadius: b.borderBottomLeftRadius };
@@ -238,8 +240,8 @@ async function run(t) {
     const m = await until(async () => { const x = await now(); return x && x.hc && !x.light && x.inLine && x.settled ? x : null; }, 20000, 300) || await now();
     if (check(!!m && m.inLine, 'with the focus on the line\'s Learn more the focus is in the line', m && { inLine: m.inLine, focused: m.focused })) {
       const want = await f.evaluate(inks, FORMULAS);
-      check(m.ring.content === 'none' && m.boxOutline === 'none' && ['left', 'right', 'bottom'].every((k) => same(m.boxEdges[k], want.hairline)) && same(m.lineEdges.bottom, want.hairline),
-        'with the focus on Learn more the box has no ring and its edges, the one under the line too, are the contrast border at rest', { ring: m.ring.content, outline: m.boxOutline, edges: m.boxEdges, lineBottom: m.lineEdges.bottom, want: want.hairline });
+      check(m.ring.content === 'none' && m.boxOutline === 'none' && ['left', 'right', 'bottom'].every((k) => same(m.boxEdges[k], want.hairline)) && same(m.underEdge, want.hairline),
+        'with the focus on Learn more the box has no ring and its edges, the one under the line too, are the contrast border at rest', { ring: m.ring.content, outline: m.boxOutline, edges: m.boxEdges, underLine: m.underEdge, want: want.hairline });
       const px = await grab(page, f, m);
       if (px && PX > 1) {
         /* One screen pixel of the contrast border at the box's side, and nothing of the focus colour outside it. */

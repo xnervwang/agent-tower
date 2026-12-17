@@ -33,8 +33,9 @@ const LABEL = Object.freeze({ dark: 'oklch(from var(--cc-error-text) .85 min(c, 
 const TURN = (c) => `oklch(from ${c} l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)))`;
 
 /* In the page: the mode button's parts, the send button and the model button's name and effort, with the colours the
-   panel's formulas give from the theme's colours (`label`), each [r, g, b, a]. */
-function readRow(label) {
+   panel's formulas give from the theme's colours (`labelInk`, the error label's formula turned to red), each
+   [r, g, b, a]. */
+function readRow(labelInk) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
   const cx = cv.getContext('2d', { willReadFrequently: true });
@@ -60,7 +61,7 @@ function readRow(label) {
     room: tools.style.getPropertyValue('--cl-plan-room'),
     send: { empty: send.classList.contains('empty'), bg: rgba(ss.backgroundColor), color: rgba(ss.color), opacity: ss.opacity, edge: ss.borderTopStyle },
     name: box(name), effort: box(effort),
-    want: { primary: ink('var(--cc-primary)'), label: ink(TURN(label)), mode: ink('var(--box-mode)'), raised: ink('var(--box-raised)'),
+    want: { primary: ink('var(--cc-primary)'), label: ink(labelInk), mode: ink('var(--box-mode)'), raised: ink('var(--box-raised)'),
       tint: ink('color-mix(in srgb, var(--box-mode) 16%, transparent)'), arrow: ink('color-mix(in srgb, var(--box-mode) 70%, var(--box-raised))'),
       hcArrow: ink('color-mix(in srgb, var(--vscode-disabledForeground) 60%, var(--box-raised))') },
   };
@@ -96,7 +97,7 @@ async function run(t) {
       await setting('workbench.colorTheme', id);
       if (!check(!!await until(() => c.evaluate((k) => document.body.classList.contains(k), cls), 15000), `the page takes ${id}`)) continue;
       await sleep(400);
-      const label = name === 'dark' ? LABEL.dark : LABEL.other;
+      const label = TURN(name === 'dark' ? LABEL.dark : LABEL.other);
       const read = (test) => until(async () => { const r = await c.evaluate(readRow, label); return r && test(r) ? r : null; }, 10000).then(async (r) => r || c.evaluate(readRow, label));
 
       // The mode the conversation is in, then Plan.
