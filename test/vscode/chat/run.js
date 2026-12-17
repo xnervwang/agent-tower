@@ -4741,6 +4741,10 @@ async function main() {
        box copying the text it wrote, the lines read laid out for a screen reader, and a Python parameter's self coloured
        as every self, in a dark and a light theme, on the stand-in claude program (lib/claude-diff-copy.js). */
     if (!real && step('claude-diff-copy')) await require('./lib/claude-diff-copy').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* /reset lighting Clear session, /copy's words, a table's long words breaking, Needs input's pill, the sidebar's +
+       reading New Session and Ctrl+Esc from the sidebar's message box to the file editor, on the stand-in claude
+       program (lib/claude-y6-misc.js). */
+    if (!real && step('claude-y6-misc')) await require('./lib/claude-y6-misc').run({ page, call, ext, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

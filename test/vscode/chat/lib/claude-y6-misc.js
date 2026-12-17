@@ -1,0 +1,153 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A few things of a Claude Code page as the Claude Code panel's new look has them, for test/vscode/chat/run.js, on the
+ * stand-in claude program (helper/claude-stand-in.js) of a channel of agentTower.chat.claude.channels:
+ *   /reset lights Clear session; /copy is described "Copy the last response to clipboard (/copy 2 for the one before)";
+ *   a table of long snake_case words, once the page's word breaks are in it, is no wider than the reply (media/
+ *       claude-word-breaks.js);
+ *   Needs input in the empty page's list of recent conversations is a pill: weight 500, its ends round (1em), half its
+ *       size wide each side, the reading ink on 17% of itself;
+ *   the + in the chat sidebar's title bar reads New Session; Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in the
+ *       sidebar's message box puts the focus in the file editor.
+ * The channel setting, the engine setting and the tabs are put back.
+ */
+const fs = require('fs');
+const path = require('path');
+const { kit, litRow, EDITOR } = require('./t1-menu');
+
+const SIDE = '#workbench\\.parts\\.auxiliarybar';
+const VIEW = 'agentTower.chat.sidebarSecondary';
+const COPY = 'Copy the last response to clipboard (/copy 2 for the one before)';
+const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const rows = (m) => (m ? m.sections.flatMap((s) => s.rows) : []);
+
+/* In the page: a table of eight columns of long snake_case words in a reply-like box `width` wide, measured without and
+   with the page's word breaks; then taken away. */
+function tableWidths(width) {
+  const box = document.createElement('div');
+  box.className = 'md';
+  box.style.cssText = `position:absolute;left:0;top:0;width:${width}px;visibility:hidden`;
+  const words = Array.from({ length: 8 }, (_, i) => `quarterly_revenue_region_${i}_total_amount`);
+  box.innerHTML = `<table><tr>${words.map((w) => `<th>${w}</th>`).join('')}</tr><tr>${words.map((w) => `<td>${w}</td>`).join('')}</tr></table>`;
+  document.body.append(box);
+  const table = box.querySelector('table');
+  const before = table.getBoundingClientRect().width;
+  const added = window.ClaudeWordBreaks ? window.ClaudeWordBreaks.apply(box) : -1;
+  const after = table.getBoundingClientRect().width;
+  const wbr = box.querySelectorAll('wbr[aria-hidden="true"]').length;
+  const text = table.textContent;
+  box.remove();
+  return { before, after, added, wbr, same: text === words.join('').repeat(2) };
+}
+
+/* In the page: the computed style of a Needs input mark in the list of recent conversations, and the reading ink. */
+function needsStyle() {
+  let list = document.getElementById('recent');
+  const made = !list;
+  if (made) { list = document.createElement('div'); list.id = 'recent'; document.body.append(list); }
+  const b = document.createElement('b');
+  b.className = 'recent-needs';
+  b.textContent = 'Needs input';
+  list.append(b);
+  const ink = document.createElement('span');
+  ink.style.color = 'var(--cc-ink-read, var(--at-ink-read))';
+  document.body.append(ink);
+  const cs = getComputedStyle(b);
+  const out = { font: parseFloat(cs.fontSize), weight: cs.fontWeight, padL: parseFloat(cs.paddingLeft), padR: parseFloat(cs.paddingRight),
+    radius: parseFloat(cs.borderTopLeftRadius), color: cs.color, background: cs.backgroundColor, ink: getComputedStyle(ink).color };
+  b.remove();
+  ink.remove();
+  if (made) list.remove();
+  return out;
+}
+
+/* t: { page, call, ext, check, shot, until, folder, root } */
+async function run(t) {
+  const { page, call, ext, check, shot, until, folder, root } = t;
+  const k = kit(t);
+  const was = await k.channels();
+  const engineWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("engine").globalValue;');
+  const engine = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', v);
+  const log = path.join(root, 'claude-y6-misc.jsonl');
+  const ids = [];
+  try {
+    await k.standIn('Stand-in y6', 't1-menu-picks', log);
+    const trust = await k.trust(folder);
+    check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
+    const a = await k.open();
+    if (a.id) ids.push(a.id);
+    if (!check(!!a.f, 'New Claude Code Conversation opens a chat page in a tab of its own', a.id)) return;
+    const f = a.f;
+
+    // Y1. /reset lights Clear session; /copy's words are the panel's.
+    const reset = await k.menuFor(f, '/reset', (x) => x.open && (litRow(x) || {}).name === 'Clear session', 15000);
+    check(!!reset, '/reset lights Clear session, as the Claude Code panel finds its /clear by reset', rows(reset || await f.evaluate(() => null)).map((r) => [r.name, r.active]));
+    if (reset) {
+      await shot('claude-y6-misc-01-reset', { features: ['claude-y6-misc'], part: EDITOR,
+        expect: 'A Claude Code chat tab, the message box holding "/reset" with the command menu open over it: the row "Clear session" lit (highlighted), with "Start a new session" at its right in grey, under the grey heading "Session".',
+        avoid: 'No menu with no row lit, and no "/deep-research" or "/batch" row lit in its place.' });
+    }
+    const copy = await k.menuFor(f, '/copy', (x) => x.open && rows(x).some((r) => r.name === '/copy'), 15000);
+    const copyRow = rows(copy).find((r) => r.name === '/copy');
+    check(!!copyRow && copyRow.note === COPY, `/copy is described "${COPY}", as on the Claude Code panel`, copyRow || rows(copy));
+    await f.fill('#input', '');
+
+    // Y2. Long words in a table break where the panel lets them.
+    const widths = await f.evaluate(tableWidths, 700);
+    check(widths.added > 0 && widths.wbr === widths.added && widths.same, 'the page puts a <wbr> the screen reader skips at each break of the long words, the text unchanged', widths);
+    check(widths.after <= 700 + 0.5 && widths.after < widths.before, 'with the breaks the table of eight long snake_case words is no wider than its 700px box, narrower than without', widths);
+
+    // Y3. Needs input is the panel's pill.
+    const pill = await f.evaluate(needsStyle);
+    check(pill.weight === '500' && near(pill.padL, pill.font / 2) && near(pill.padR, pill.font / 2) && near(pill.radius, pill.font) && pill.color === pill.ink
+      && /^rgba\(/.test(pill.background) && pill.background !== 'rgba(0, 0, 0, 0)',
+    'Needs input in the list of recent conversations is a pill: weight 500, half its size of room at each side, its ends round, in the reading ink on a fill of it', pill);
+    await k.close(a.id);
+
+    // Y4. The sidebar's + reads New Session; Ctrl+Esc in its message box goes to the file editor.
+    const file = path.join(folder, 'claude-y6-misc.txt');
+    fs.writeFileSync(file, 'one\ntwo\n');
+    await call('const d = await vscode.workspace.openTextDocument(arg); await vscode.window.showTextDocument(d); return true;', file);
+    await engine('claude');
+    await call(`await vscode.commands.executeCommand("${VIEW}.focus"); return true;`).catch(() => {});
+    const before = ((await ext('return api.test.sidebar();')) || {}).current || '';
+    await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");');
+    const side = await until(async () => { const s = (await ext('return api.test.sidebar();')) || {}; return s.current && s.current !== before ? s.current : null; }, 30000);
+    const plus = await until(async () => ((await page.locator(`${SIDE} .action-label[aria-label^="New Session"]`).count()) > 0) || null, 10000);
+    check(!!plus, 'the + in the chat sidebar\'s title bar reads New Session, as the Claude Code panel\'s', await page.evaluate((s) => [...document.querySelectorAll(`${s} .action-label`)].map((x) => x.getAttribute('aria-label')), SIDE));
+    let sf = null;
+    if (side) {
+      sf = await until(async () => {
+        for (const fr of page.frames()) {
+          try { if ((await fr.$('#input')) && (await fr.evaluate(() => document.body.dataset.conversation || '')) === side) return fr; } catch (_) { /* detached */ }
+        }
+        return null;
+      }, 30000);
+    }
+    if (check(!!sf, 'New Conversation in the Sidebar shows a conversation in the side bar', side)) {
+      await sf.click('#input');
+      const key = process.platform === 'darwin' ? 'Meta+Escape' : process.platform === 'win32' ? 'Alt+y' : 'Control+Escape';
+      const inBox = await until(() => sf.evaluate(() => document.activeElement === document.getElementById('input') || null), 5000);
+      check(!!inBox, 'the side bar\'s message box has the focus', inBox);
+      await page.keyboard.press(key);
+      const went = await until(async () => (await call('const e = vscode.window.activeTextEditor; return !!e && e.document.uri.toString() === vscode.Uri.file(arg).toString();', file))
+        && (await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('.part.editor .monaco-editor'))) || null, 10000);
+      check(!!went, `${key} in the side bar's message box puts the focus in the file editor, as the Claude Code panel's does`,
+        await page.evaluate(() => (document.activeElement ? `${document.activeElement.tagName}.${document.activeElement.className}` : '')));
+      await shot('claude-y6-misc-02-side-esc', { features: ['claude-y6-misc'],
+        expect: 'The VS Code window with claude-y6-misc.txt open in the editor, its cursor blinking in the editor, and the secondary side bar showing a Claude Code chat page whose title bar has a history button, a + and a close button.',
+        avoid: 'No focus ring on the side bar\'s message box; the editor is not dimmed as unfocused.' });
+    }
+  } finally {
+    for (const id of ids) await k.close(id).catch(() => {});
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
+    await engine(engineWas === undefined ? null : engineWas).catch(() => {});
+    await k.putBack(was);
+  }
+}
+
+module.exports = { run };
