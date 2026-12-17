@@ -158,7 +158,7 @@ async function run(t) {
         }
         if (name === 'high contrast') {
           await shot('claude-card-controls-02-fold-hover-hc', { features: ['claude-card-controls'], part: EDITOR,
-            expect: 'The same request card in Default High Contrast, black with a light blue edge. The caret button at the card\'s top right is framed by a thin dashed orange square with nothing filled inside it. Answer 1 "Yes" has a solid orange ring round it.' });
+            expect: 'The same request card in Default High Contrast, black with a light blue edge. The caret button at the card\'s top right is framed by a thin dashed orange square with nothing filled inside it. Answer 1 "Yes", which has the keys\' focus, is a white bar with black words inside a solid orange ring.' });
         }
       }
 
