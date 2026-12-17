@@ -16,7 +16,10 @@
  * calls Focus view folds under their turn's line, a call's box that is not open (its input and output, which the page
  * draws only once the box opens, are read from the call), the rest of a long output behind its button, a thinking row
  * or any other closed box, a long message folded to its first lines, and a plan card folded to its title or cut short
- * at its height. What the page never shows is not looked in: the box of a call drawn as a line with nothing to open
+ * at its height. On a page that asks for it (create's untilFound), so is what it hides until found (hidden="until-found",
+ * the lines a call's row leaves out of its change, claude-diff-fold.js), which then shows where it is, as the panel's
+ * find shows it: the rest of the change as text of its own under the lines drawn, the button for them left as it is.
+ * What the page never shows is not looked in: the box of a call drawn as a line with nothing to open
  * (its head or the arrow on it put out of sight, as for a command in Codex's everyday detail mode), and a closed box
  * that is out of sight itself. An MCP call's input that its row shows only under Request is not looked in while Request
  * is folded, open box or not, as the panel draws no input there then: what the bar finds in a box is what opening the
@@ -266,9 +269,10 @@
    * The bar on a page whose conversation is `log`.
    *   item(id)   the item a row draws (its data-id), for the words of a call's box the page has not drawn
    *   back()     where the keyboard goes when the bar closes and the element it came from is gone
+   *   untilFound whether what the page hides until found is looked in, and shown when gone to
    * Returns null where the page cannot light words (no CSS highlights): VS Code's find box stays the page's.
    */
-  function create({ log, item = () => null, back = () => {}, doc = typeof document === 'object' ? document : null,
+  function create({ log, item = () => null, back = () => {}, untilFound = false, doc = typeof document === 'object' ? document : null,
     win = typeof window === 'object' ? window : null } = {}) {
     if (!log || !doc || !win || !win.CSS || !win.CSS.highlights || typeof win.Highlight !== 'function') return null;
     const mac = /^Mac/.test((win.navigator && win.navigator.platform) || '');
@@ -318,8 +322,11 @@
     let left = -1;
     let settle = 0;
 
+    /* Whether `a` is hidden until found where the bar looks in that (untilFound). */
+    const waits = (a) => untilFound && typeof a.getAttribute === 'function' && a.getAttribute('hidden') === 'until-found';
     /* Whether the text in `el` is the row's to search: drawn and not put out of sight, or out of sight only in folds the
-       bar opens (Focus view's, a closed box that shows itself, a plan card folded to its title). */
+       bar opens (Focus view's, a closed box that shows itself, a plan card folded to its title, what is hidden until
+       found). */
     function shown(el, row) {
       const cs = win.getComputedStyle(el);
       if (cs.visibility === 'hidden' || /^inset\(50%/.test(String(cs.clipPath || ''))) return false;
@@ -327,6 +334,7 @@
       let folded = false;
       for (let a = el; a && a !== log; a = a.parentElement) {
         if (a === row && has(a, 'focus-out')) return true;
+        if (waits(a)) { folded = true; continue; }
         if (a.hidden && a !== el && foldedPlan(a)) { folded = true; continue; }
         if (a.hidden || (a === el ? cs : win.getComputedStyle(a)).display === 'none') return false;
         if (a !== el && a.tagName === 'DETAILS' && !a.open) folded = true;
@@ -475,7 +483,8 @@
       return null;
     };
     /* Opens what keeps match `m` out of sight: Focus view's fold of its turn, the closed boxes around it, the box of a
-       call that is not open, the rest of an output, a message folded to its first lines. Whether anything opened. */
+       call that is not open, the rest of an output, a message folded to its first lines, what is hidden until found
+       around it. Whether anything opened. */
     function reveal(m) {
       let did = false;
       const row = m.row;
@@ -488,6 +497,13 @@
       for (let d = up(el, (a) => a.tagName === 'DETAILS' && !a.open, log); d; d = up(d.parentElement, (a) => a.tagName === 'DETAILS' && !a.open, log)) {
         const sum = kid(d, (c) => c.tagName === 'SUMMARY');
         if (!(sum && sum.contains(el))) { d.open = true; did = true; }
+      }
+      /* What is hidden until found shows, told first as a browser's find tells it (beforematch), as the panel's find
+         shows it. */
+      for (let a = up(el, waits, log); a; a = up(a.parentElement, waits, log)) {
+        if (typeof a.dispatchEvent === 'function' && typeof win.Event === 'function') a.dispatchEvent(new win.Event('beforematch', { bubbles: true }));
+        a.removeAttribute('hidden');
+        did = true;
       }
       if (!m.drawn) {
         if (m.from.more) { m.from.box.click(); return true; }

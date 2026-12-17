@@ -273,9 +273,9 @@
    * rest's text and the buttons under what is drawn, `draw` drawing the change again; foldRow(box, r) the row drawn for
    * a row in place of removed lines (k 'r') of what a held box shows; recheck(box) draws it again once
    * whether it is applied has changed; showAll(box) draws all its lines, as its button does pressed till the end, and
-   * says whether it had any left out (for a search of the page to show a match in them). A held box's width is
-   * followed: its change is drawn again when what it shows would change. `widthOf(box)`, where given, is the width of a
-   * box not laid out yet.
+   * says whether it had any left out (for a search of the page to show a match in them); hideRest(box) hides again the
+   * rest's text a find showed, as the panel's goes once its row folds. A held box's width is followed: its change is
+   * drawn again when what it shows would change. `widthOf(box)`, where given, is the width of a box not laid out yet.
    */
   function folds(win, widthOf = null) {
     const doc = win.document;
@@ -496,13 +496,18 @@
       row.appendChild(b);
       return row;
     }
+    const UNTIL_FOUND = 'until-found';
+    function hideRest(box) {
+      const rest = box && box.querySelector(':scope > .diff-rest');
+      if (rest && rest.getAttribute('hidden') !== UNTIL_FOUND) rest.setAttribute('hidden', UNTIL_FOUND);
+    }
     function foot(box, kept, draw) {
       const s = state.get(box);
       if (!s) return;
       s.draw = draw;
       if (kept.rest) {
         const rest = make('div', 'diff-rest', kept.rest);
-        rest.setAttribute('hidden', 'until-found');
+        rest.setAttribute('hidden', UNTIL_FOUND);
         box.appendChild(rest);
       }
       const w = footWords(kept);
@@ -568,7 +573,7 @@
       return LC.painterOf(doc, change.rows, painter, !!whole,
         { longest: longestOf(width, z.wordSize || z.fontSize), path: typeof change.path === 'string' ? change.path : '', bare: true });
     }
-    return { hold, opens, fold: foldBox, foot, foldRow, recheck, showAll, painterOf, dressOf, capOf, cutWordsOf, cardDressOf };
+    return { hold, opens, fold: foldBox, foot, foldRow, recheck, showAll, hideRest, painterOf, dressOf, capOf, cutWordsOf, cardDressOf };
   }
 
   /* The painter (media/chat.js drawChange's: the rows to what paints row i's text) of the rows a fold `kept` shows of a

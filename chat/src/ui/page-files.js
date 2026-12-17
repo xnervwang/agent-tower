@@ -59,6 +59,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-row-look.css'],
   /* Open diff on an edit's or a write's row, after claude-row-look.css, whose placing of it it adds to. */
   ['media', 'claude-open-diff.css'],
+  /* Open diff's tip, drawn by the page (claude-row-tip.js). */
+  ['media', 'claude-row-tip.css'],
   /* A command's output line by line on a Claude Code or OpenCode page, after chat.css, whose rule for the box's text
      wraps every line. */
   ['media', 'claude-out-lines.css'],
@@ -348,6 +350,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],
+  ['media', 'claude-row-tip.js'],
   ['media', 'claude-read-lines.js'],
   ['media', 'claude-read-row.js'],
   ['media', 'claude-status-room.js'],
