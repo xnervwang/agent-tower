@@ -15,8 +15,12 @@
    The title is a button that renames the conversation (claude-page-head.js): its words in the strong ink and bold once
    the conversation has a title; "Untitled" before that, drawn only under the pointer and with the keyboard's focus.
    Under the pointer and with the keyboard's focus a pencil in the quiet ink follows the words. While the title is being
-   renamed its box takes the rest of the header, on the dark well in a dark theme, with the focus ring 2px inside it. */
-body:not([data-agent="Codex"]) #pageHead.cc-head {
+   renamed its box takes the rest of the header, on the dark well in a dark theme, with the focus ring 2px inside it.
+
+   An OpenCode or a Codex conversation's header in a tab is the same but for its title (below); a Codex one's has Codex's
+   own More and Settings first among its buttons, drawn as the others (codex-chrome.js). Each rule is on body[data-agent],
+   which every chat page's body has, so that it weighs what it weighed when it left a Codex page out. */
+body[data-agent] #pageHead.cc-head {
   --cc-head-button: max(28px, round(var(--vscode-chat-font-size, 13px) * 1.1 + 6px, 2px));
   --cc-head-icon: max(16px, min(round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px), round(down, var(--vscode-chat-font-size, 13px), 2px));
   height: auto;
@@ -26,7 +30,7 @@ body:not([data-agent="Codex"]) #pageHead.cc-head {
   color: var(--cc-primary);
 }
 @media (max-height: 350px) {
-  body:not([data-agent="Codex"]) #pageHead.cc-head {
+  body[data-agent] #pageHead.cc-head {
     height: auto;
     min-height: 31px;
     padding-top: 1px;
@@ -135,19 +139,19 @@ body.vscode-high-contrast #pageHead.cc-head .title-group:has(> .title-text:enabl
   color: var(--cc-ink-strong);
 }
 
-/* An OpenCode conversation's title is a heading (src/ui/claude-page-head.js heading()), its words where the title
-   button's start, 6px in from the header's padding. */
-body:not([data-agent="Codex"]) #pageHead.cc-head > .page-title {
+/* An OpenCode or a Codex conversation's title is a heading (src/ui/claude-page-head.js heading()), its words where the
+   title button's start, 6px in from the header's padding. */
+body[data-agent] #pageHead.cc-head > .page-title {
   padding-left: 6px;
 }
 
 /* ---------- the buttons ---------- */
 
-body:not([data-agent="Codex"]) #pageHead.cc-head .page-acts {
+body[data-agent] #pageHead.cc-head .page-acts {
   gap: 2px;
   margin-right: 0;
 }
-body:not([data-agent="Codex"]) #pageHead.cc-head .head-btn {
+body[data-agent] #pageHead.cc-head .head-btn {
   position: relative;
   width: var(--cc-head-button);
   height: var(--cc-head-button);
@@ -156,28 +160,28 @@ body:not([data-agent="Codex"]) #pageHead.cc-head .head-btn {
   background: transparent;
   color: var(--vscode-icon-foreground, var(--cc-primary));
 }
-body[data-ground]:not([data-agent="Codex"]) #pageHead.cc-head .head-btn {
+body[data-ground][data-agent] #pageHead.cc-head .head-btn {
   color: var(--cc-primary);
 }
-body:not([data-agent="Codex"]) #pageHead.cc-head .head-btn:is(:hover:not(:disabled), :focus-visible, [aria-expanded="true"], [aria-pressed="true"]) {
+body[data-agent] #pageHead.cc-head .head-btn:is(:hover:not(:disabled), :focus-visible, [aria-expanded="true"], [aria-pressed="true"]) {
   background: var(--cc-ghost-hover);
   color: var(--cc-ink-strong);
 }
-body:not([data-agent="Codex"]) #pageHead.cc-head .head-btn:focus-visible {
+body[data-agent] #pageHead.cc-head .head-btn:focus-visible {
   outline: var(--at-focus-outline);
   outline-offset: -2px;
 }
-body:not([data-agent="Codex"]) #pageHead.cc-head .head-btn:active {
+body[data-agent] #pageHead.cc-head .head-btn:active {
   opacity: 0.8;
 }
-body:not([data-agent="Codex"]) #pageHead.cc-head .head-btn:disabled {
+body[data-agent] #pageHead.cc-head .head-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #pageHead.cc-head .head-btn:is([aria-expanded="true"], [aria-pressed="true"]) {
+body.vscode-high-contrast[data-agent] #pageHead.cc-head .head-btn:is([aria-expanded="true"], [aria-pressed="true"]) {
   box-shadow: inset 0 0 0 1px var(--at-hairline);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) #pageHead.cc-head .head-btn:hover:not(:focus-visible) {
+body.vscode-high-contrast[data-agent] #pageHead.cc-head .head-btn:hover:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }

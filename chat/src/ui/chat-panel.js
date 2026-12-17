@@ -1061,15 +1061,12 @@ class ChatPanel {
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
     const place = this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab';
     /* The header over the conversation of a page in a tab, as the Claude Code panel's new look has one: the
-       conversation's title (chat.js paintPageHead), and Bookmarks, the folder's other conversations and a new
-       conversation. In the sidebar the view's title bar has those buttons, and a Codex page there draws Codex's own
-       header (codex-chrome.js). A Codex conversation's header takes Codex's own buttons beside the others
+       conversation's title (chat.js paintPageHead), and Bookmarks, Session history and New session. In the sidebar the
+       view's title bar has those buttons, and a Codex page there draws Codex's own header (codex-chrome.js). */
+    /* A Claude Code conversation's header is the panel's new look's (claude-page-head.js); an OpenCode or Codex one's has
+       the same buttons, its title a heading, and a Codex one's takes Codex's own More and Settings before them
        (codex-chrome.js). */
-    const headBtn = (id, name, words) => `<button id="${id}" class="head-btn" type="button" title="${words}" aria-label="${words}">${icon(name)}</button>`;
-    /* A Claude Code conversation's header is the panel's new look's (claude-page-head.js); an OpenCode one's has the
-       same buttons, its title a heading. */
-    const pageHead = engine === 'claude' ? claudePageHead.html() : engine === 'opencode' ? claudePageHead.heading()
-      : `<header id="pageHead"><h1 class="page-title"></h1><div class="page-acts">${headBtn('headMarks', 'bookmark', 'Bookmarks')}${headBtn('headHistory', 'history', 'Open another conversation of this folder')}${headBtn('headNew', 'add', 'New conversation')}</div></header>\n`;
+    const pageHead = engine === 'claude' ? claudePageHead.html() : claudePageHead.heading();
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
