@@ -764,10 +764,10 @@ async function cards(t) {
     };
     return { icon: over(c.querySelector('.changes-icon .codicon')), undo: over(c.querySelector('.changes-undo:not([hidden]) .codicon')) };
   });
-  const cardIcon = drawnOver.icon && { ...drawnOver.icon, ...ICONS.against(ICONS.maskSvg(drawnOver.icon.mask), 'changes') };
+  const cardIcon = drawnOver.icon && { ...ICONS.against(ICONS.maskSvg(drawnOver.icon.mask), 'changes'), ...drawnOver.icon };
   check(!!cardIcon && cardIcon.same && cardIcon.content === '""' && cardIcon.width === '24px' && cardIcon.height === '24px' && cardIcon.fill === cardIcon.colour,
     'its icon is Codex\'s square with a plus over a minus, 24px, in the icon\'s colour, no codicon glyph', cardIcon && { ...cardIcon, mask: undefined });
-  const undoArrow = drawnOver.undo && { ...drawnOver.undo, ...ICONS.against(ICONS.maskSvg(drawnOver.undo.mask), 'undo') };
+  const undoArrow = drawnOver.undo && { ...ICONS.against(ICONS.maskSvg(drawnOver.undo.mask), 'undo'), ...drawnOver.undo };
   check(!!undoArrow && undoArrow.glyph === 'codicon-discard' && undoArrow.same && undoArrow.content === '""' && undoArrow.width === '14px' && undoArrow.height === '14px',
     'Undo\'s arrow is Codex\'s, turning back to the left, 14px', undoArrow && { ...undoArrow, mask: undefined });
   /* Narrow, the title and the counts give up their room before Undo and View changes, cut at the card's edge rather
