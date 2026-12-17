@@ -90,5 +90,5 @@ test('chat.js writes a file\'s untidy path whole, and escapes, on a Claude Code 
   assert.match(block, /const at = whole \? item\.file\.path : where;/);
   assert.match(block, /put\(entry\.summary, FR\.escaped\(kept \? kept\.name \+ kept\.rest : shown\)\);/);
   assert.match(block, /FR\.paintFolder\(entry\.dir, entry\.dirWords, kept \? kept\.dir : '', !!kept && \(whole \|\| FR\.isWhole\(item\.file\.path, at\)\), true\);/);
-  assert.match(block, /const tip = FR\.escaped\(item\.summary \|\| ''\);/);
+  assert.match(block, /const tip = FL && FL\.TIPLESS && FL\.TIPLESS\.has\(item\.name\) \? '' : FR\.escaped\(item\.summary \|\| ''\);/);
 });
