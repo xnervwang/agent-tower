@@ -36,7 +36,8 @@ function readPreview() {
   document.body.appendChild(probe);
   const resolve = (prop, v) => { probe.style[prop] = v; const out = getComputedStyle(probe)[prop]; probe.style[prop] = ''; return out; };
   const vars = { scrim: resolve('backgroundColor', 'var(--cc-scrim)'), bg: resolve('backgroundColor', 'var(--vscode-editor-background)'), edge: resolve('borderTopColor', 'var(--at-float-border)'),
-    strong: resolve('color', 'var(--cc-ink-strong)'), shadow: (() => { probe.style.boxShadow = 'var(--at-float-shadow)'; const v = getComputedStyle(probe).boxShadow; probe.style.boxShadow = ''; return v; })() };
+    strong: resolve('color', 'var(--cc-ink-strong)'), added: resolve('color', 'var(--cc-added-text)'), removed: resolve('color', 'var(--cc-removed-text)'),
+    editorSize: (() => { probe.style.fontSize = 'var(--vscode-editor-font-size, 12px)'; const v = parseFloat(getComputedStyle(probe).fontSize); probe.style.fontSize = ''; return v; })(), shadow: (() => { probe.style.boxShadow = 'var(--at-float-shadow)'; const v = getComputedStyle(probe).boxShadow; probe.style.boxShadow = ''; return v; })() };
   probe.remove();
   const at = document.activeElement;
   const out = { box: box ? { shown: vis(box), tabindex: box.getAttribute('tabindex'), hint: box.getAttribute('aria-description'), focused: at === box } : null,
@@ -55,6 +56,8 @@ function readPreview() {
     counts: [...dialog.querySelectorAll('.cc-preview-counts > span')].map((s) => s.textContent), said: (dialog.querySelector('.cc-preview-counts') || { getAttribute: () => '' }).getAttribute('aria-label'),
     close: r(close), closeLabel: close.getAttribute('aria-label'), closeRadius: getComputedStyle(close).borderTopLeftRadius,
     lines: [...dialog.querySelectorAll('.cc-preview-body .diff-text')].map((d) => d.textContent),
+    rows: [...dialog.querySelectorAll('.cc-preview-body .diff-row')].map((d) => { const st = getComputedStyle(d); return { h: d.getBoundingClientRect().height, size: parseFloat(st.fontSize), line: parseFloat(st.lineHeight) }; }),
+    countInks: [...dialog.querySelectorAll('.cc-preview-counts > span')].map((c) => getComputedStyle(c).color),
     focus: at === close ? 'close' : at && at.classList.contains('cc-preview-body') ? 'body' : at ? at.tagName.toLowerCase() : '',
   };
   return out;
@@ -94,6 +97,8 @@ async function run(t) {
       check(d.label.startsWith('levels.py') && d.modal === 'true' && d.counts.join(' ') === '+1 −1' && d.said === '1 line added, 1 removed' && d.closeLabel === 'Close',
         `${name}: named by the file, its counts "+1 −1" and Close in its head`, d);
       check(d.lines.join('|').includes(LEVELS.old) && d.lines.join('|').includes(LEVELS.new), `${name}: the change's lines under them`, d.lines);
+      check(d.rows.length > 0 && d.rows.every((r) => near(r.size, x.vars.editorSize, 0.05) && near(r.line, 1.5 * r.size, 0.05)) && d.countInks.join('|') === [x.vars.added, x.vars.removed].join('|'),
+        `${name}: the lines at the editor's size on lines 1.5 high, the counts in the card's green and red`, { rows: d.rows, inks: d.countInks, vars: x.vars });
       check(near(d.rect.x, 16) && near(d.rect.w, Math.min(1400, x.width - 32)) && near(d.rect.y, 43) && d.radius === '12px' && d.edgeWidth === '1px',
         `${name}: 16px from the left, the page's width less 32px, 43px from the top, corners of 12px`, { rect: d.rect, width: x.width });
       check(d.dim === x.vars.scrim && near(d.dimRect.w, x.width) && near(d.dimRect.h, x.height) && d.bg === x.vars.bg && d.edge === x.vars.edge && d.shadow === x.vars.shadow,

@@ -98,22 +98,26 @@ body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-word {
   display: inline-block;
   text-indent: 0;
 }
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value {
-  padding-left: 0;
-  text-indent: 0;
-}
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value::after {
-  content: none;
-}
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value > .cc-input-word {
-  display: inline;
-}
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list[data-long-names] > .cc-input-row {
-  display: flex;
-  flex-wrap: wrap;
-}
-body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list[data-long-names] > div > .cc-input-value {
-  margin-left: 12px;
+/* On a page of at most 22em, as the panel's: a row's value wraps under its name, 12px in, when the box has long names
+   and long values (data-long-names), else it runs on after the name with no hanging indent. */
+@container (width <= 22em) {
+  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value {
+    padding-left: 0;
+    text-indent: 0;
+  }
+  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value::after {
+    content: none;
+  }
+  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list:not([data-long-names]) > .cc-input-row > .cc-input-value > .cc-input-word {
+    display: inline;
+  }
+  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list[data-long-names] > .cc-input-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-inputs-list[data-long-names] > div > .cc-input-value {
+    margin-left: 12px;
+  }
 }
 
 .cc-inputs-caution {

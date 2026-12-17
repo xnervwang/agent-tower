@@ -106,6 +106,7 @@ function readAsk() {
         }) };
     })() : null,
     viewDiff: [...card.querySelectorAll('button.diff')].some(vis),
+    answersTop: (() => { const a = card.querySelector('.perm-actions > button[data-decision]'); return vis(a) ? a.getBoundingClientRect().top - cr.top : null; })(),
     second: vis(second) ? { text: words ? words.innerText.replace(/\s+/g, ' ').trim() : second.innerText.trim(), names: second.hasAttribute('data-names-rules'),
       desc: second.getAttribute('aria-description'), height: second.clientHeight, namesHeight, line: parseFloat(s2.lineHeight), arrow: !!second.querySelector('.perm-more'),
       bold: words ? [...words.querySelectorAll('b')].filter(vis).map((b) => [b.textContent, getComputedStyle(b).fontWeight]) : [] } : null,
@@ -213,7 +214,8 @@ async function run(t) {
       x = await ask('outside', (y) => y.title.includes('note.txt'));
       check(!!x && squash(x.title).startsWith('Allowreadingfromnote.txt?') && samePath(x.folder, outside) && !x.box && !x.json && !x.what,
         `${key}: a Read outside the folder: "Allow reading from note.txt?", the folder in full under it, and no box of its input`, x && { title: x.title, folder: x.folder, box: !!x.box, json: x.json });
-      check(!!x && !!x.folderRect && x.folderRect.y >= x.titleRect.y + x.titleRect.h - 0.5, `${key}: the folder line under the title`, x && { title: x.titleRect, folder: x.folderRect });
+      check(!!x && !!x.folderRect && x.folderRect.y >= x.titleRect.y + x.titleRect.h - 0.5 && near(x.answersTop - (x.folderRect.y + x.folderRect.h), 14),
+        `${key}: the folder line under the title, the answers 14px under it (its own 6px and their 8px)`, x && { title: x.titleRect, folder: x.folderRect, answers: x.answersTop });
       /* The program's rule is //<folder>/** on Linux and macOS; the stand-in writes no Windows form of it. */
       if (process.platform !== 'win32') {
         check(!!x && !!x.second && x.second.text === `Yes, allow reading from ${outside}/** for this session` && x.second.desc === `${KEYS}. Rules and folders, 1 in all: (1) "/${outside}/**"`,

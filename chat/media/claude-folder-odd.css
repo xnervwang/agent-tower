@@ -16,3 +16,9 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-dir .cc-file-o
 body:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-dir:has(.cc-file-odd) {
   padding-right: 3px;
 }
+
+/* A folder line with nothing after it but the answers (a Read's card) keeps 6px under it, as the panel's does when it
+   is the last part over them. */
+body:not([data-agent="Codex"]) .permission:not(.settled):has(> .perm-diff[hidden]):has(> .cc-file-note[hidden]) > .cc-file-line:not([hidden]) {
+  margin-bottom: 6px;
+}

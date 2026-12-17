@@ -116,3 +116,22 @@ body.vscode-high-contrast .cc-preview-close:focus-visible {
   border: 0;
   border-radius: 0;
 }
+/* The counts in the card's green and red; the lines at the editor's size on lines 1.5 high, as the panel's diff
+   editor has them, with no room over the first or under the last. */
+.cc-preview-counts > .n-add {
+  color: var(--cc-added-text);
+}
+.cc-preview-counts > .n-del {
+  color: var(--cc-removed-text);
+}
+.cc-preview-body > .tool-diff > .diff-rows {
+  max-height: none;
+  padding: 0;
+  font-size: var(--vscode-editor-font-size, 12px);
+  line-height: 1.5;
+}
+.cc-preview-body > .tool-diff > .diff-rows > .diff-row {
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
