@@ -16,11 +16,15 @@
  * `location` 'bottom' opens it in the panel, as the command menu's row does; otherwise it opens beside the editor, as
  * the command does from the Command Palette.
  *
+ * The terminal's tab shows Claude Code's logo, as the panel's terminal does (its resources/claude-logo.svg, packed here
+ * as images/logos/claude.svg).
+ *
  *   vscode
- *   engine()    the Claude Code engine as src/engines/index.js engines() lists it: { id, label, channels(), program() },
- *               or null
- *   log(line)   optional
- *   isFolder(p) optional, for checks
+ *   engine()      the Claude Code engine as src/engines/index.js engines() lists it: { id, label, channels(), program() },
+ *                 or null
+ *   extensionPath the chat pages' folder, where images/ is; without it the tab has VS Code's own terminal icon
+ *   log(line)     optional
+ *   isFolder(p)   optional, for checks
  */
 const fs = require('fs');
 const path = require('path');
@@ -33,9 +37,12 @@ const NAME = 'Claude Code';
 /* VS Code's TerminalLocation.Panel, where the API object has no TerminalLocation. */
 const PANEL = 1;
 const folderOf = (p) => { try { return fs.statSync(p).isDirectory(); } catch (_) { return false; } };
+/* The tab's icon under the chat pages' folder. */
+const ICON = ['images', 'logos', 'claude.svg'];
 
-function createClaudeTerminal({ vscode, engine, log = () => {}, isFolder = folderOf }) {
+function createClaudeTerminal({ vscode, engine, extensionPath = '', log = () => {}, isFolder = folderOf }) {
   const warn = (text) => { Promise.resolve(noticeTime.warning(vscode, text)).catch(() => {}); return false; };
+  const iconPath = extensionPath && vscode.Uri ? vscode.Uri.file(path.join(extensionPath, ...ICON)) : undefined;
   return {
     async open({ cwd = '', channel = '', location = '' } = {}) {
       let e = null;
@@ -57,7 +64,8 @@ function createClaudeTerminal({ vscode, engine, log = () => {}, isFolder = folde
       if (!l) return warn('Claude Code was not found. Set the program of the channel in the settings.');
       const folder = typeof cwd === 'string' && path.isAbsolute(cwd) && isFolder(cwd) ? cwd : undefined;
       const where = location === 'bottom' ? (vscode.TerminalLocation ? vscode.TerminalLocation.Panel : PANEL) : { viewColumn: vscode.ViewColumn.Beside };
-      const t = vscode.window.createTerminal({ name: NAME, shellPath: l.command, shellArgs: l.args, env: l.env, ...(folder ? { cwd: folder } : {}), location: where, isTransient: true });
+      const t = vscode.window.createTerminal({ name: NAME, ...(iconPath ? { iconPath } : {}), shellPath: l.command, shellArgs: l.args, env: l.env, ...(folder ? { cwd: folder } : {}),
+        location: where, isTransient: true });
       t.show(false);
       log(`Claude Code in a terminal on ${c.name}${folder ? ` in ${folder}` : ''}: ${l.command} ${l.args.join(' ')}`);
       return true;
@@ -65,4 +73,4 @@ function createClaudeTerminal({ vscode, engine, log = () => {}, isFolder = folde
   };
 }
 
-module.exports = { createClaudeTerminal, COMMAND, NAME };
+module.exports = { createClaudeTerminal, COMMAND, NAME, ICON };

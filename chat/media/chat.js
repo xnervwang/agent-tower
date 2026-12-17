@@ -1640,12 +1640,17 @@
   }
   /* What the page's right-click menu is opened on, as its data-vscode-context, whose keys pick the menu's items
      (package.json webview/context): `file` the path a link names, `link` what Copy Link copies, `selected` words
-     selected in a reply, `session` the conversation. */
+     selected in a reply, `session` the conversation, `codex` whether the page is a Codex conversation's, whose
+     conversation items have places of their own in the menu. A link's menu has only the link's items, as Claude Code's
+     panel has it: VS Code's Cut, Copy and Paste are left out (preventDefaultContextMenuItems); a Codex page keeps them,
+     as Codex's own page does. */
   const QUOTE_MAX = 20000;
-  function menuContext({ file = '', link = '', selected = '', session = '', aside = false } = {}) {
+  function menuContext({ file = '', link = '', selected = '', session = '', aside = false, codex = false } = {}) {
     const ctx = { agentTowerChatSession: String(session || '') };
+    if (codex) ctx.agentTowerChatCodex = true;
     if (file) Object.assign(ctx, { agentTowerChatLink: true, agentTowerChatFile: true, link: String(link || file), path: String(file) });
     else if (/^https?:\/\//i.test(String(link || ''))) Object.assign(ctx, { agentTowerChatLink: true, agentTowerChatPage: true, link: String(link) });
+    if (ctx.agentTowerChatLink && !codex) ctx.preventDefaultContextMenuItems = true;
     const text = String(selected || '').slice(0, QUOTE_MAX);
     if (text.trim()) Object.assign(ctx, { agentTowerChatReplySelected: true, text }, aside ? { agentTowerChatSideQuestion: true } : {});
     return ctx;
@@ -2739,7 +2744,8 @@
     const selected = replyWords() || pressedWords;
     pressedWords = '';
     const file = fileEl && fileEl.dataset.path ? fileEl.dataset.path : to ? to.path : '';
-    document.body.dataset.vscodeContext = JSON.stringify(P.menuContext({ file, link: fileEl ? file : href, selected, session: menuSession, aside: asksAside() }));
+    document.body.dataset.vscodeContext = JSON.stringify(P.menuContext({ file, link: fileEl ? file : href, selected, session: menuSession, aside: asksAside(),
+      codex: document.body.dataset.agent === 'Codex' }));
   }, true);
   /* Words put into the message box as a quote, each line after "> ", by Quote Reply Text and the selection's Quote. */
   function quoteIntoBox(text) {

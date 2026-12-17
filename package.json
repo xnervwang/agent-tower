@@ -1387,23 +1387,33 @@
         },
         {
           "command": "agentTower.chat.addToGroup",
-          "when": "webviewId =~ /^agentTower\\.chat\\./ && !agentTowerChatLink && !agentTower.alone",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && !agentTowerChatLink && !agentTowerChatCodex && !agentTower.alone",
+          "group": "7_agentTower.session@3"
+        },
+        {
+          "command": "agentTower.chat.addToGroup",
+          "when": "webviewId =~ /^agentTower\\.chat\\./ && !agentTowerChatLink && agentTowerChatCodex && !agentTower.alone",
           "group": "1_agentTower.chat@4"
         },
         {
           "command": "agentTower.chat.forkConversation",
-          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canFork",
+          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canFork && !agentTowerChatLink && !agentTowerChatCodex",
+          "group": "7_agentTower.session@4"
+        },
+        {
+          "command": "agentTower.chat.forkConversation",
+          "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canFork && !agentTowerChatLink && agentTowerChatCodex",
           "group": "1_agentTower.chat@1"
         },
         {
           "command": "agentTower.chat.renameConversation",
           "when": "webviewId == 'agentTower.chat.chat' && agentTower.chat.canRename && !agentTowerChatLink && !agentTower.chat.codexInFront",
-          "group": "1_agentTower.chat@0"
+          "group": "7_agentTower.session@2"
         },
         {
           "command": "agentTower.chat.markUnread",
           "when": "webviewId == 'agentTower.chat.chat' && !agentTowerChatLink && !agentTower.chat.codexInFront",
-          "group": "1_agentTower.chat@3"
+          "group": "7_agentTower.session@1"
         },
         {
           "command": "agentTower.chat.newCodexConversationInSidebar",
