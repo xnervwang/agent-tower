@@ -186,3 +186,11 @@ test('in a view under 340px MCP servers keeps its title on one line and Add serv
   assert.equal(rule(EX, `${SCOPE}.cl-mcp-box > .cl-dialog-head > .cl-dialog-title`, '@media (max-width: 339.98px)')['white-space'], 'nowrap');
   assert.match(read('claude-extras.js'), /b\.append\(icon\('add'\), el\('span', 'cl-hook-add-words', 'Add server'\)\);/);
 });
+
+test('the Add MCP server form: a back button 28px square, the fields\' names a step smaller at 500 in the primary ink', () => {
+  const back = rule(EX, `${SCOPE}.cl-mcp-box .cl-dialog-head .cl-step-back`);
+  assert.deepEqual([back.width, back.height, back['border-radius']], ['28px', '28px', '6px']);
+  const label = rule(EX, `${SCOPE}.cl-mcp-box .cl-hook-label`);
+  assert.deepEqual([label['font-size'], label['font-weight'], label.color], ['calc(var(--vscode-chat-font-size, 13px) - 1px)', '500', 'var(--cc-primary)']);
+  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box :is(.cl-hook-label-more, .cl-hook-note)`)['font-size'], 'calc(var(--vscode-chat-font-size, 13px) - 1px)');
+});

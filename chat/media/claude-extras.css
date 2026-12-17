@@ -1840,6 +1840,22 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head-slot > .cl-hook-add:h
 body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-foot > .cl-link, .cl-dialog-head-slot > .cl-hook-add, .cl-text-btn.cl-mcp-tools-toggle) {
   text-decoration: underline;
 }
+/* The Add MCP server form and a server's page as the panel's new look draws them: the back button 28px square with
+   corners of 6px, as the dialog's close button; the fields' names a step under the chat's size at 500 in the primary
+   ink, and what is said about a field a step under the chat's size too. */
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-dialog-head .cl-step-back {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-label {
+  color: var(--cc-primary);
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+  font-weight: 500;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box :is(.cl-hook-label-more, .cl-hook-note) {
+  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+}
 /* In a view under 340px wide the title stays on one line and Add server shows its plus alone, its words kept for a
    screen reader, as the panel's narrow dialog has them. */
 @media (max-width: 339.98px) {
