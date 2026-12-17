@@ -12,8 +12,7 @@
  * - Once the box is laid out, the rows the whole command takes are counted (rowsOf): one row more than it shows is shown
  *   too (`--spare`); more than that puts a row under the command, Show more where its words start and Open in editor
  *   at the right (footOf).
- * - Show more shows STEP rows more at its first press, then 3 STEP, 7 STEP... in all (shownRows); while some of the
- *   command is still hidden Show less is beside it, and once all of it shows Show less alone folds it again.
+ * - Show more shows the whole command (shownRows), under Show less, which folds it again.
  * - Open in editor opens the command in an editor, as a click on its words does while some of it is hidden (chat.js
  *   partOpens).
  *
@@ -28,9 +27,9 @@
   /* A command of one line folds once it is longer than three rows of this many characters. */
   const ROW_CHARS = 40;
   const LONG = 3 * ROW_CHARS;
-  /* The rows a folded command shows, and the rows its first press of Show more adds. */
+  /* The rows a folded command shows, and the rows it is held to once Show more is pressed: all of them. */
   const ROWS = 4;
-  const STEP = 40;
+  const ALL = 99999;
   const SHOW_MORE = 'Show more';
   const SHOW_LESS = 'Show less';
   const OPEN = 'Open in editor';
@@ -41,22 +40,18 @@
     return !t.includes('\n') && t.length > LONG;
   }
 
-  /* The rows a folded command shows after `presses` presses of Show more: ROWS, then STEP, 3 STEP, 7 STEP... more. */
-  function shownRows(presses) {
-    const n = Math.max(0, Math.floor(Number(presses) || 0));
-    return ROWS + STEP * (2 ** n - 1);
-  }
+  /* The rows a folded command shows: ROWS, or all of them once Show more was pressed (`presses` over 0). */
+  const shownRows = (presses) => (Number(presses) > 0 ? ALL : ROWS);
 
   /*
-   * What a folded command of `rows` rows shows after `presses` presses: { spare, more, less }. One row past what it
-   * shows is shown with it (`spare`) while it was not pressed; more rows than that hidden give Show more, and a press
-   * gives Show less. `rows` 0 is a box not laid out, which shows nothing under it.
+   * What a folded command of `rows` rows shows, Show more pressed or not (`presses` over 0): { spare, more, less }. One
+   * row past what it shows is shown with it (`spare`); more rows than that hidden give Show more; once pressed, Show
+   * less. `rows` 0 is a box not laid out, which shows nothing under it.
    */
   function footOf(rows, presses) {
-    const shown = shownRows(presses);
-    const hidden = Math.max(0, (Number(rows) || 0) - shown);
-    const spare = !(presses > 0) && hidden === 1;
-    return { spare, more: hidden > (spare ? 1 : 0), less: presses > 0 };
+    if (Number(presses) > 0) return { spare: false, more: false, less: true };
+    const hidden = Math.max(0, (Number(rows) || 0) - ROWS);
+    return { spare: hidden === 1, more: hidden > 1, less: false };
   }
 
   /* The rows the whole of `pre`'s text takes, at its line height, without its padding: 0 for one not laid out. */
@@ -100,7 +95,7 @@
     /* The button pressed keeps the focus, or the one beside it once it is hidden, as the panel's do. */
     const focusOn = (b) => { if (b.isConnected && !b.hidden) b.focus({ preventScroll: true }); };
     const more = button(doc, 'cmd-more', SHOW_MORE, () => {
-      entry.cmdPresses = (entry.cmdPresses || 0) + 1;
+      entry.cmdPresses = 1;
       again();
       focusOn(entry.cmdMore.hidden ? entry.cmdLess : entry.cmdMore);
     });
@@ -166,5 +161,5 @@
   /* Whether a click on `entry`'s box opens the command, not the call's whole input: its command is folded. */
   const folds = (entry) => !!(entry && entry.inBox && entry.inBox.classList.contains('cmd-folds'));
 
-  return { ROW_CHARS, LONG, ROWS, STEP, SHOW_MORE, SHOW_LESS, OPEN, takes, shownRows, footOf, rowsOf, paint, clear, folds };
+  return { ROW_CHARS, LONG, ROWS, ALL, SHOW_MORE, SHOW_LESS, OPEN, takes, shownRows, footOf, rowsOf, paint, clear, folds };
 }));

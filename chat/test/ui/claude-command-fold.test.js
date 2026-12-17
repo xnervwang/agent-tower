@@ -6,8 +6,8 @@
 /*
  * A long shell command of one line folded in its call's box on a Claude Code or OpenCode page
  * (media/claude-command-fold.js and its sheet), as the Claude Code panel's new look folds it: its first four rows, one
- * more when that is all that is left, else Show more and Open in editor under it; Show more shows forty rows more,
- * then Show less folds it again; Open in editor and a click on the folded words open the command itself in an editor
+ * more when that is all that is left, else Show more and Open in editor under it; Show more shows the whole command,
+ * under Show less, which folds it again; Open in editor and a click on the folded words open the command itself in an editor
  * (chat/src/ui/chat-panel.js, part 'command').
  */
 const test = require('node:test');
@@ -44,18 +44,17 @@ test('a command of one line folds once it is longer than three rows of forty cha
   assert.equal(CF.takes(null), false);
 });
 
-test('it shows four rows, then forty more at the first press of Show more, then 120, 280... in all', () => {
-  assert.deepEqual([0, 1, 2, 3].map(CF.shownRows), [4, 44, 124, 284]);
+test('it shows four rows, and all of them once Show more is pressed', () => {
+  assert.deepEqual([0, 1, 2].map(CF.shownRows), [4, 99999, 99999]);
 });
 
-test('one row more than it shows is shown with it; more than that hidden gives Show more, and a press Show less', () => {
+test('one row more than it shows is shown with it; more than that hidden gives Show more, and a press Show less alone', () => {
   assert.deepEqual(CF.footOf(0, 0), { spare: false, more: false, less: false }, 'a box not laid out shows nothing under it');
   assert.deepEqual(CF.footOf(4, 0), { spare: false, more: false, less: false });
   assert.deepEqual(CF.footOf(5, 0), { spare: true, more: false, less: false }, 'its fifth row shows rather than a row of buttons');
   assert.deepEqual(CF.footOf(6, 0), { spare: false, more: true, less: false });
   assert.deepEqual(CF.footOf(20, 1), { spare: false, more: false, less: true }, 'all of it shows: Show less alone');
-  assert.deepEqual(CF.footOf(50, 1), { spare: false, more: true, less: true }, 'some still hidden: both');
-  assert.deepEqual(CF.footOf(45, 1), { spare: false, more: true, less: true }, 'no spare row once it was pressed');
+  assert.deepEqual(CF.footOf(500, 1), { spare: false, more: false, less: true }, 'however long it is');
 });
 
 /* Just enough of a page for paint(): elements with classes, a style of custom properties, children and click
@@ -134,8 +133,8 @@ test('a long command folds in its box, with Show more and Open in editor under i
 
   more.click();
   assert.equal(entry.cmdPresses, 1);
-  assert.equal(page.pre.style.getPropertyValue('--rows'), '44');
-  assert.deepEqual([more.hidden, less.hidden], [true, false], 'all twenty rows show: Show less alone');
+  assert.equal(page.pre.style.getPropertyValue('--rows'), '99999');
+  assert.deepEqual([more.hidden, less.hidden], [true, false], 'all its rows show: Show less alone');
   assert.equal(page.focused(), less, 'the focus goes to Show less once Show more is hidden');
   assert.ok(!page.box.classList.contains('cmd-cut'));
 

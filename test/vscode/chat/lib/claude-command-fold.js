@@ -145,7 +145,7 @@ async function run(t) {
     await theme(THEMES[0][1]);
     await when((r) => r.theme === 'dark' && both(r), 30000);
     check(await press(FOLD.declined, '.cmd-more:not(.cmd-less)'), 'Show more is pressed on the declined command');
-    const open = await when((r) => { const x = r.rows[FOLD.declined]; return !!x && x.pre.clamp === '44' && !!x.less; });
+    const open = await when((r) => { const x = r.rows[FOLD.declined]; return !!x && x.pre.clamp === '99999' && !!x.less; });
     const o = open && open.rows[FOLD.declined];
     check(!!o && near(o.pre.h, o.pre.rows * o.pre.line + o.pre.pad[0] + o.pre.pad[1]) && !o.pre.scrolls, 'the whole command shows, the box as tall as all its rows', o && o.pre);
     check(!!o && !!o.foot && o.foot.words.join('|') === 'Show less|Open in editor' && o.less.focused, 'Show less and Open in editor under it, Show less with the focus', o && { foot: o.foot, less: o.less });
