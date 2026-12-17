@@ -55,7 +55,8 @@
  * The page asks which paths in a reply are files ('checkPaths' { paths }, at most MAX_PATHS at a time) and
  * links those ('paths' { results: [{ path, ok }] }). A relative path counts only inside a workspace folder or the
  * conversation's folder, an absolute one anywhere; answers are kept for a while in FILE_CACHE, which the paths listed in
- * `fresh` skip. 'openFile' { path, line } opens one beside the chat, at that line, after checking it again.
+ * `fresh` skip. 'openFile' { path, line } opens one beside the chat, at that line, after checking it again; an Edit's
+ * row on a Claude Code page adds `searchText`, the call's new text, which is selected there (claude-edit-search.js).
  *   visibleModels  (list, current) => src/host/models.js visibleModels
  *   connectProvider   opens OpenCode's sign-in for a model provider; the model list offers it (reloadModels() lists
  *              the models again afterwards)
@@ -329,6 +330,7 @@ const { writeText, readsFile } = require('../host/write-text');
 const diffGroup = require('../host/diff-group');
 const codexFiles = require('../host/codex-files');
 const missingFile = require('../host/claude-missing-file');
+const editSearch = require('../host/claude-edit-search');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
 const { openContent, asChangedParts, partWraps } = require('../host/open-content');
@@ -2438,7 +2440,8 @@ ${files.scripts}
     if (typeof text === 'string' && text.trim()) this.post({ type: 'askAbout', text: text.slice(0, 20000) });
   }
 
-  async openFile(ref, line, col) {
+  /* `searchText`, from an Edit's row on a Claude Code page, is selected where the file holds it (claude-edit-search.js). */
+  async openFile(ref, line, col, searchText = '') {
     if (this.conversation && this.conversation.engine === 'codex') return codexFiles.openFile(this, ref, line, col);
     const file = ref ? await this.resolveFile(ref, true) : '';
     /* A file not there, also one a call waiting for its answer is to write, is said so as the Claude Code panel says it
@@ -2451,6 +2454,7 @@ ${files.scripts}
     const { Uri, Range, ViewColumn, commands } = this.vscode;
     const options = { preview: true };
     if (ViewColumn) options.viewColumn = ViewColumn.Beside;
+    if (searchText) return editSearch.openAt(this.vscode, Uri.file(file), options, searchText, () => commands.executeCommand('vscode.open', Uri.file(file), options));
     if (line > 0 && typeof Range === 'function') {
       const c = col > 0 ? col - 1 : 0;
       options.selection = new Range(line - 1, c, line - 1, c);
@@ -2970,7 +2974,7 @@ ${files.scripts}
         const line = Math.floor(Number(msg.line)) || 0;
         const col = Math.floor(Number(msg.col)) || 0;
         if (msg.transcript === true) { this.openTranscript(String(msg.path || '')).catch((err) => this.showError(err)); break; }
-        this.openFile(fileRef(msg.path), line, col).catch((err) => this.showError(err));
+        this.openFile(fileRef(msg.path), line, col, editSearch.searchTextOf(msg, this.conversation && this.conversation.engine)).catch((err) => this.showError(err));
         break;
       }
       case 'setFocusView':
@@ -3452,7 +3456,10 @@ ${files.scripts}
     const file = (item.file && item.file.path) || (item.change && item.change.path) || '';
     let now = null;
     if (file && path.isAbsolute(file)) { try { now = await fs.promises.readFile(file, 'utf8'); } catch (_) { now = null; } }
-    const sides = toolDiffSides(item, now);
+    /* A call whose request still waits, as a Claude Code page's row has Open diff then (claude-row-waits.js), opens
+       that request's change. */
+    const ask = item.permissionItem ? this.state.items.find((it) => it.id === item.permissionItem && it.kind === 'permission') : null;
+    const sides = toolDiffSides(item, now, ask && this.state.diffs ? this.state.diffs[ask.requestId] || null : null);
     if (!sides || this.disposed) return;
     const { Uri, commands } = this.vscode;
     const name = path.basename(file || 'file') || 'file';

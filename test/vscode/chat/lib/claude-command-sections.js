@@ -27,6 +27,9 @@
 const path = require('path');
 const { kit } = require('./t1-menu');
 const { VERSION } = require('../helper/claude-stand-in');
+const SP = require('./screen-px');
+/* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
+let PX = 1;
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
@@ -78,11 +81,12 @@ function readSections() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, folder, root } = t;
+  PX = await SP.screenPx(page);
   const k = kit(t);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');

@@ -62,6 +62,9 @@ const STYLES = Object.freeze([
   /* A command's output line by line on a Claude Code or OpenCode page, after chat.css, whose rule for the box's text
      wraps every line. */
   ['media', 'claude-out-lines.css'],
+  /* The row of a fold over the middle of a long output on a Claude Code page, after chat.css, whose rules for the count
+     and Open in editor under the box it sets again in the row. */
+  ['media', 'claude-out-fold.css'],
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
   ['media', 'claude-ended-fold.css'],
@@ -96,6 +99,9 @@ const STYLES = Object.freeze([
   /* A Claude Code Read's range after its file's name, after tool-file-row.css, whose rules for the row's words it adds
      to. */
   ['media', 'claude-read-lines.css'],
+  /* A Claude Code Read's row that opens nothing, after chat.css, whose pointer for a call's head it replaces, and
+     claude-file-name-link.css, whose link it adds the keyboard's ring to. */
+  ['media', 'claude-read-row.css'],
   /* The fill of a request card's command lines and boxes in a dark theme, which no other sheet sets. */
   ['media', 'claude-card-fill.css'],
   /* An edit's or a write's row's change folded to its first lines, after chat.css, whose rules for its lines it
@@ -104,6 +110,9 @@ const STYLES = Object.freeze([
   /* A row's long lines cut and the rows a line wraps onto indented, after chat.css, claude-whole-file.css and
      claude-diff-fold.css, whose rules for its lines it adds to. */
   ['media', 'claude-line-cut.css'],
+  /* The edge round a row's change drawn by its box rather than the row's body, after chat.css, whose edge of the body
+     it moves, and claude-line-cut.css, whose focus ring of the box it puts right inside that edge. */
+  ['media', 'claude-diff-box-edge.css'],
   /* A row's removed lines folded to a row of their own, after claude-diff-fold.css, whose rules for its button it adds
      to. */
   ['media', 'claude-removed-fold.css'],
@@ -191,6 +200,15 @@ const STYLES = Object.freeze([
   /* The title of a request card whose folder line names the file too, held to four lines, after claude-look.css, whose
      display of the title it replaces. */
   ['media', 'claude-file-named.css'],
+  /* A Claude Code row's folder written whole from the root and the words at the row's right, after tool-file-row.css,
+     claude-row-look.css, claude-ended-fold.css and claude-edit-failure.css, whose rules for these parts it replaces. */
+  ['media', 'claude-whole-folder.css'],
+  /* The message box out of the page while a Claude Code request is opened in its place, after chat.css and
+     claude-row-look.css, whose rules for the bar under the log it replaces there. */
+  ['media', 'claude-card-states.css'],
+  /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
+     after the sheets whose rules for the card and its blocks it replaces. */
+  ['media', 'claude-view-under.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -251,6 +269,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],
   ['media', 'claude-read-lines.js'],
+  ['media', 'claude-read-row.js'],
+  ['media', 'claude-status-room.js'],
   ['media', 'claude-diff-columns.js'],
   ['media', 'claude-row-context.js'],
   /* After claude-card-diff.js, whose partners it uses; before claude-diff-fold.js, which cuts with it. */
@@ -278,6 +298,10 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-grant-shown.js'],
   ['media', 'claude-thumb-colors.js'],
   ['media', 'claude-ended-fold.js'],
+  /* The new text a click on an Edit's file selects, which chat.js reads as window.ClaudeEditSearch. */
+  ['media', 'claude-edit-search.js'],
+  /* The states of the Claude Code request that waits first, which chat.js gives its cards. */
+  ['media', 'claude-card-states.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
