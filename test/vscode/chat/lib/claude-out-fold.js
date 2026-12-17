@@ -23,6 +23,10 @@ const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default 
 /* How far a measured size may be from the expected one. */
 const SLACK = 0.5;
 const FIND_KEY = process.platform === 'darwin' ? 'Meta+F' : 'Control+F';
+/* The key that copies a selection, and how a copy ends its lines: Chromium puts a copied selection on the clipboard
+   with CRLF line breaks on Windows. */
+const COPY_KEY = process.platform === 'darwin' ? 'Meta+C' : 'Control+C';
+const COPIED_EOL = process.platform === 'win32' ? '\r\n' : '\n';
 const call = (key) => OUT.calls.find((c) => c.key === key);
 const linesOf = (key) => call(key).output.split('\n');
 
@@ -155,9 +159,9 @@ async function run(t) {
       getSelection().addRange(range);
     }, call('long').command);
     await api('await vscode.env.clipboard.writeText(""); return true;');
-    await page.keyboard.press('Control+C');
+    await page.keyboard.press(COPY_KEY);
     const copied = await until(async () => { const x = await api('return vscode.env.clipboard.readText();'); return x ? x : null; }, 5000, 100);
-    check(copied === long.join('\n'), 'a copy of the folded box has its twelve lines whole, none of the row\'s words', copied);
+    check(copied === long.join(COPIED_EOL), 'a copy of the folded box has its twelve lines whole, none of the row\'s words', JSON.stringify(copied));
     const rehidden = await until(() => c.f.evaluate((cmd) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((x) => (x.querySelector('.tool-in pre') || {}).textContent === cmd); const e = r.querySelector('.out-rest'); return e && e.hidden ? true : null; }, call('long').command), 5000, 50);
     check(!!rehidden, 'and the lines left out are hidden again after it', rehidden);
     await c.f.evaluate(() => getSelection().removeAllRanges());

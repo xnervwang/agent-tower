@@ -7,7 +7,7 @@
  * The window tests copy, cut and paste with the keys of the system they run on: a press of Control+C, Control+X or
  * Control+V written as such does nothing on macOS, where those are Meta+C, Meta+X and Meta+V, and the clipboard the
  * step reads back is left as it was. The steps that read back a copy of two lines or more expect Windows' CRLF there
- * (claude-out-lines.js, claude-shared-indent.js).
+ * (claude-out-lines.js, claude-shared-indent.js, claude-out-fold.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -32,6 +32,7 @@ module.exports = ({ eq, root }) => {
 
   const lines = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
   const crlf = /process\.platform === 'win32' \? '\\r\\n' : '\\n'/;
-  eq(['test/vscode/chat/lib/claude-out-lines.js', 'test/vscode/chat/lib/claude-shared-indent.js'].map((rel) => crlf.test(lines(rel))), [true, true],
+  const multi = ['test/vscode/chat/lib/claude-out-lines.js', 'test/vscode/chat/lib/claude-shared-indent.js', 'test/vscode/chat/lib/claude-out-fold.js'];
+  eq(multi.map((rel) => crlf.test(lines(rel))), multi.map(() => true),
     'the steps that copy two lines or more expect CRLF between them on Windows, LF elsewhere');
 };
