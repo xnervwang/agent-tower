@@ -46,7 +46,7 @@ For Claude Code, the banner tells you where the conversation is open, for exampl
 
 When you reopen a window, VS Code restores its chat tabs only if Agent Tower was running there at the last tab save. VS Code saves tabs about once a minute and when it quits. Over Remote-SSH, a save while the connection is down drops the chat tabs.
 
-Agent Tower keeps its own list of each window's chat tabs in VS Code's workspace storage, except in windows with no folder open. About a second after the window opens, Agent Tower reopens up to 20 listed tabs that VS Code didn't restore. Each tab opens in its previous editor group without taking focus, and the status bar shows how many reopened.
+Agent Tower keeps its own list of each window's chat tabs in VS Code's workspace storage, except in windows with no folder open. About a second after the window opens, Agent Tower reopens up to 20 listed tabs that VS Code didn't restore. Each tab opens in its previous editor group without taking focus, and the status bar shows how many reopened. The tab that was in front of its group is in front again. The others open behind it, as VS Code restores tabs, and load only when you click them, so a reply you haven't read keeps the envelope on its tab and stays unread in the **Conversations** sidebar.
 
 Agent Tower skips [temporary conversations](temporary-conversations.md), the conversation shown in the **Agent Tower Chat** view and conversations open in another window. It reopens no tabs in Restricted Mode. To stop reopening dropped tabs, turn off `agentTower.chat.reopenDroppedTabs`.
 

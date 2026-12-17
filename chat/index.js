@@ -2669,8 +2669,22 @@ function start(context, log, gate, channel, core) {
     shown: (id) => sidebar.current() === id,
     elsewhere: (id) => !!locks.holder(id) && !locks.ownWindow(id),
     skip: (id) => temps.is(id),
-    reopen: (t) => Promise.resolve(vscode.commands.executeCommand('vscode.openWith', ap.uriOf(t.sessionId, t.title), ap.VIEW_TYPE,
-      { viewColumn: t.viewColumn || vscode.ViewColumn.Active, preview: false, preserveFocus: true })),
+    /* The tab that was in front of its group opens in front of it again, and its page is made there, as VS Code makes the
+       page of a tab it restores in front. One that was behind opens behind, as VS Code restores it: no page until it is
+       clicked, named as a restored tab is (restoredName below), with the envelope while its reply is unread; opened in
+       front, its page would take its reply for seen and the session list its row for read. */
+    reopen: (t, { later = [] } = {}) => {
+      if (t.active === true) {
+        return Promise.resolve(vscode.commands.executeCommand('vscode.openWith', ap.uriOf(t.sessionId, t.title), ap.VIEW_TYPE,
+          { viewColumn: t.viewColumn || vscode.ViewColumn.Active, preview: false, preserveFocus: true }));
+      }
+      const groups = vscode.window.tabGroups.all || [];
+      const group = t.viewColumn > 0 ? groups.find((g) => g.viewColumn === t.viewColumn) : vscode.window.tabGroups.activeTabGroup;
+      const tabs = (group && group.tabs) || [];
+      const next = tabs.findIndex((x) => ap.isChatTab(x) && later.includes(ap.sessionOfUri(x.input.uri)));
+      return Promise.resolve(vscode.commands.executeCommand('_workbench.openWith', ap.uriOfName(t.sessionId, restoredName(t.sessionId, t.title)), ap.VIEW_TYPE,
+        [t.viewColumn > 0 ? t.viewColumn - 1 : -1, { inactive: true, preserveFocus: true, pinned: true, index: next >= 0 ? next : tabs.length }]));
+    },
     onDidChangeTabs: (fn) => vscode.window.tabGroups.onDidChangeTabs(fn),
     log,
   });
