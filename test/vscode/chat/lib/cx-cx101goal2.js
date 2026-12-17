@@ -176,7 +176,8 @@ async function run(t) {
       'Work locally runs on under the message box\'s round top corners at least as far down as they are round, so that no notch shows there, and the box is drawn over it', rail);
 
     /* ── Goal achieved ── */
-    /* The goal as Codex would have counted it by then, as another process would write it. */
+    /* The goal's time as Codex would have counted it by the start of the turn that achieves it, written into the
+       stand-in's goals file by this step rather than by the stand-in. */
     try {
       const all = JSON.parse(fs.readFileSync(goals, 'utf8'));
       for (const k of Object.keys(all)) all[k] = { ...all[k], timeUsedSeconds: USED };
@@ -206,7 +207,7 @@ async function run(t) {
       expect: 'A Codex conversation tab whose page is 262px wide at its left. Under the last reply, "Step 0 of the goal.", is its row of small grey buttons (copy, bookmark, …, branch), and under that row, on a line of its own starting where the row starts, a faint thin rule, a check in a ring and "Goal achieved in 23m 25s" in grey, whole, not cut off at the right.' });
 
     /* ── a new goal takes it away ── */
-    /* The goal achieved is cleared first, as Codex's panel clears it, so the new one replaces none. */
+    /* The achieved goal is cleared first, as Codex's panel does, so the new goal does not replace one. */
     const cleared = await until(() => { try { return Object.keys(JSON.parse(fs.readFileSync(goals, 'utf8'))).length === 0 ? true : null; } catch (_) { return null; } }, 15000);
     check(!!cleared, 'the goal achieved is cleared in Codex', cleared);
     await chat.evaluate(widen, 541);

@@ -6,11 +6,12 @@
 /*
  * An MCP server's form on a Codex page stands in the message box's place while it waits, as Codex's own page draws
  * its requests there (codex-timeline.js settleForms):
- *  - a plain form goes under Work locally, right over the box, as the settings card does, its line in the log, and
- *    back in the log once answered;
- *  - one request at a time: of the forms that wait the latest is over the box, the others out of the page with their
- *    line in the log until it is their turn; an approval or a question of Codex's that waits goes first;
- *  - the dock's width and the box's row of buttons are the settings card's (codex-timeline.css).
+ *  - a form from any server but codex_settings goes under Work locally, right over the box, as the settings card does,
+ *    leaving a line in the log where it was asked, and back in the log once answered;
+ *  - one request at a time: when several forms wait, each keeps its line in the log, the latest is over the box, and
+ *    the others are out of the page (hidden in the log) until their turn comes; an approval or a question of Codex's
+ *    that waits goes first;
+ *  - the dock is as wide, and the box's row of buttons the same, as with the settings card (codex-timeline.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -76,14 +77,14 @@ function page() {
   const pg = CT.create({ el, icon, entries: () => entries, head: () => null, now: () => 0, api: { postMessage() {} }, dock: () => dock });
   const paint = (entry, item) => { entry.item = item; pg.paintRequest(entry, item); };
   const cards = () => dock.children.filter((n) => /\bquestion\b/.test(n.className));
-  /* The line in the log a waiting form has where it was asked. */
+  /* A waiting form's line in the log, where it was asked. */
   const waitLine = (entry) => { const i = log.children.indexOf(entry.el); const s = i > 0 ? log.children[i - 1] : null; return s && /\bq-slot\b/.test(s.className) && !s.hidden ? label(findIn(s, /\bcx-form-wait\b/)) : null; };
-  /* The lines of the forms that wait, in the log, top to bottom. */
+  /* The waiting forms' lines in the log, top to bottom. */
   const waitLines = () => log.children.filter((n) => /\bq-slot\b/.test(n.className) && !n.hidden).map((n) => label(findIn(n, /\bcx-form-wait\b/)));
   return { log, dock, where, box, entries, card, paint, cards, waitLine, waitLines, pg };
 }
 
-test("an MCP server's form waits in the message box's place, its line in the log, and goes back once answered", () => {
+test("an MCP server's form waits in the message box's place with its line in the log, and goes back once answered", () => {
   const p = page();
   const [asked] = itemsOf([formAsk('f1', 'docs', 3)]);
   const e = p.card(asked);
@@ -114,7 +115,7 @@ test("an MCP server's form waits in the message box's place, its line in the log
   }
 });
 
-test('the dock and the message box under a waiting form are the settings card\'s', () => {
+test('the dock and the message box under a waiting form look as they do under the settings card', () => {
   const S = 'body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer';
   const F = 'body.cx-tl #dock:has(> .question.cx-form.cx-asking:not([hidden])) > #composer';
   const all = rules(TL);
@@ -128,13 +129,13 @@ test('the dock and the message box under a waiting form are the settings card\'s
     assert.ok(decl.length > 0);
   }
   const dockRule = all.find(([sels]) => sels.includes('body.cx-tl #dock > .question.cx-settings.docked'));
-  assert.ok(dockRule && dockRule[0].includes('body.cx-tl #dock > .question.cx-form.docked'), 'as wide as the box in the dock, as the settings card is');
+  assert.ok(dockRule && dockRule[0].includes('body.cx-tl #dock > .question.cx-form.docked'), 'as wide as the box in the dock, like the settings card');
   assert.ok(selectorsWith(TL, 'display: none !important').includes('body.cx-tl #log .question.cx-form-queued'), 'a form waiting its turn is out of the page');
-  /* No rule picks an element out by its neighbour. */
+  /* No rule for the form or settings cards selects an element by a sibling (no + or ~ combinator). */
   for (const [sels] of all) for (const s of sels) if (/cx-form|cx-settings/.test(s)) assert.ok(!/[+~]/.test(s.replace(/:not\([^)]*\)/g, '')), s);
 });
 
-test('two forms waiting at once: the latest is over the box, the other waits its turn out of the page with its line in the log', () => {
+test('two forms waiting at once: the latest is over the box, the other is out of the page until its turn, with its line in the log', () => {
   for (const [first, second, names] of [
     [SETTINGS_ASK, formAsk('f2', 'docs', 3), ['codex_settings', 'docs']],
     [formAsk('f1', 'docs', 2), formAsk('f2', 'wiki', 3), ['docs', 'wiki']],
@@ -158,7 +159,7 @@ test('two forms waiting at once: the latest is over the box, the other waits its
     p.paint(e2, b2);
     assert.deepEqual(p.cards(), [e2.el], 'drawn again, the same');
     assert.equal(p.log.children.filter((n) => /\bq-slot\b/.test(n.className)).length, 2, 'one place kept for each');
-    /* The latest answered: the other one's turn. */
+    /* Once the latest is answered, it is the other one's turn. */
     const [c1, c2] = itemsOf([first, second, settled(second.requestId)]);
     p.paint(e2, c2);
     p.paint(e1, c1);
@@ -173,7 +174,7 @@ test('two forms waiting at once: the latest is over the box, the other waits its
   }
 });
 
-test('an approval or a question of Codex\'s that waits goes first; the form takes the box\'s place once it is answered', () => {
+test('an approval or a question of Codex\'s that waits goes first; the form takes the box\'s place once the approval or question is answered', () => {
   for (const kind of ['approval', 'question']) {
     const p = page();
     const other = kind === 'approval'
@@ -185,7 +186,7 @@ test('an approval or a question of Codex\'s that waits goes first; the form take
     const e = p.card(asked);
     p.paint(e, asked);
     assert.ok(!p.cards().includes(e.el), `${kind} waiting: the form is not over the box`);
-    assert.ok(e.el.classList.contains('cx-form-queued'), `${kind} waiting: the form waits its turn, out of the page`);
+    assert.ok(e.el.classList.contains('cx-form-queued'), `${kind} waiting: the form is out of the page until its turn`);
     assert.equal(p.waitLine(e), 'docs requests information', 'its line in the log');
     other.item = { ...other.item, decision: kind === 'approval' ? 'allow' : 'answered' };
     if (kind === 'question') other.el.remove();

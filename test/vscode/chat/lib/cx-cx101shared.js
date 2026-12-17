@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Where a Codex page differs from the other agents' pages in the parts the three share, for test/vscode/chat/run.js on
- * the fake backend: a new Codex conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with
- * made-up turns posted to its page the way the extension posts them.
+ * Where a Codex page differs from the other agents' pages in the parts the Codex, Claude Code and OpenCode pages share,
+ * for test/vscode/chat/run.js on the fake backend: a new Codex conversation in a tab on the stand-in app-server
+ * (lib/cx-timeline-rows.js), with made-up turns posted to its page the way the extension posts them.
  *
  *   cx-cx101shared   the header is the new look's, as a Claude Code or OpenCode page's: Codex's More and Settings,
  *                    then Bookmarks, Session history and New session, square buttons all of one size in one row with
@@ -79,7 +79,7 @@ function readFiles() {
   });
 }
 
-/* In the page: the rows of the / menu, each its name. */
+/* In the page: the name of each row of the / menu. */
 function readMenu() {
   const m = document.getElementById('menu');
   if (!m || m.hidden) return null;
@@ -123,7 +123,7 @@ async function run(t) {
 
     /* The header, and no heading on the new conversation's page. */
     const head = await until(async () => { const h = await chat.evaluate(readHead); return h.buttons.length >= 5 ? h : null; }, 15000) || await chat.evaluate(readHead);
-    check(/\bcc-head\b/.test(head.cls || ''), "the header is the new look's, as a Claude Code or OpenCode page's", head.cls);
+    check(/\bcc-head\b/.test(head.cls || ''), "the header has the new look, as on a Claude Code or OpenCode page", head.cls);
     check(JSON.stringify(head.buttons.map((b) => b.title || b.label)) === JSON.stringify(['Chat actions', 'Settings', 'Bookmarks', 'Session history', 'New session']),
       "Codex's More and Settings, then Bookmarks, Session history and New session", head.buttons);
     const d = Math.max(1, head.px || 1);
@@ -139,7 +139,7 @@ async function run(t) {
     await shot('cxs1-head', { features: ['codex page header'], part: EDITOR,
       expect: 'A new Codex conversation in an editor tab. Along the top a header with no title and, at its right, five square buttons of one size in one row: three dots, a gear, a bookmark, a clock with an arrow turning back and a plus, the last three drawn in thin lines. Under it Codex\'s empty page and the message box "Ask Codex".' });
 
-    /* Two turns: Copy and the others at rest under the last reply alone. */
+    /* Two turns: at rest, Copy and the other buttons show under the last reply only. */
     const now = Date.now();
     const at = (s) => now - 120000 + s * 1000;
     const two = cx.viewOf([
@@ -166,7 +166,7 @@ async function run(t) {
     /* A review: folded, its Worked line has no line running on under it to the rows it folds away. */
     await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), review.viewOf(Date.now()));
     const worked = await until(async () => { const w = await chat.evaluate(readWorked); return w && w.out > 0 ? w : null; }, 10000);
-    check(!!worked && worked.outShown === 0 && worked.next !== 'row', "folded, the Worked line's line goes on to the reply, not to the rows it folds away", worked || await chat.evaluate(readWorked));
+    check(!!worked && worked.outShown === 0 && worked.next !== 'row', "folded, the line from the Worked row goes on to the reply, not to the rows it folds away", worked || await chat.evaluate(readWorked));
     await cx.pointerAway(chat);
     await shot('cxs3-review-folded', { features: ['codex review worked line'], part: EDITOR,
       expect: 'A Codex conversation: "Draft a dry-run for the importer." answered "Here is the plan.", then a review prompt drawn as a message of yours, under it one line "Worked" with a chevron, then the reply "The check is right for categories that have a limit.". At the left of the rows no bit of vertical line hangs under "Worked" into the gap before the reply.' });
@@ -197,7 +197,7 @@ async function run(t) {
       'the two counts are on one line, apart and not over each other', counts);
     await cx.pointerAway(chat);
     await shot('cxs4-patch-files', { features: ['codex patch file rows'], part: EDITOR,
-      expect: 'A Codex conversation: "Tidy the notes." and a row of a change of three files, open on its lines. Inside it a row "Update NOTES.md" ending with a green "+2" and a red "-1", later "Add tests/test_notes.py" ending with "+2" and "-0", and "Delete old.md" with no numbers after it. No row writes a whole path from the root of the disk.' });
+      expect: 'A Codex conversation: "Tidy the notes." and a row for a change to three files, open to show its lines. Inside it a row "Update NOTES.md" ending with a green "+2" and a red "-1", later "Add tests/test_notes.py" ending with "+2" and "-0", and "Delete old.md" with no numbers after it. No row shows a whole path from the root of the disk.' });
 
     /* The / menu's Goal row as Codex's composer titles it. */
     const rowsFor = async (text) => {

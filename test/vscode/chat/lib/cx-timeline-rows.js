@@ -40,11 +40,11 @@
  *                    asks it, with no row once answered; a question Codex's model asks (request_user_input), while it
  *                    waits, a row "Question" with the ringed dot of a row waiting for an answer over its card, as the
  *                    Claude Code panel keeps one
- *   cx-tl-thinking  a thinking row whose words stream a few seconds after it starts has the time it started
+ *   cx-tl-thinking   a thinking row whose words stream a few seconds after it starts has the time it started
  *   cx-tl-gallery-live  the images a running turn looks at from one code-mode script stay one row, Viewed 2 images with
  *                    its chevron and the images under it, from the moment the script ends (the usage of the call that
  *                    ran it comes, and the looks' rows are drawn again) to the reply, with no row of each image's own;
- *                    a second look that comes while the turn runs rolls the count, as Codex's page rolls it: "an" goes
+ *                    a second look that comes while the turn runs rolls the count as on Codex's page: "an" goes
  *                    up as the 2 comes in, and the plural's s grows in and fades in
  */
 const fs = require('fs');
@@ -347,8 +347,8 @@ function readWords() {
   const mc = mode ? getComputedStyle(mode) : null;
   return { page: innerWidth, tools: Math.round((tools.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 100) / 100,
     icons: tools.dataset.cxIcons || '',
-    /* The room between the row's two groups (its spacer), the approval mode's button as it is drawn, the share after
-       the context ring, and each part's width. */
+    /* The room between the row's left and right groups (its spacer), the approval mode's button as it is drawn, the
+       share of the context window in use after the context ring, and each part's width. */
     room: spacer ? tenth(spacer.getBoundingClientRect().width) : null,
     modeBox: shown(mode) ? { w: tenth(mode.getBoundingClientRect().width), h: tenth(mode.getBoundingClientRect().height), pad: `${mc.paddingTop} ${mc.paddingRight}`,
       edge: `${mc.borderTopWidth} ${mc.borderTopStyle}`, radius: mc.borderTopLeftRadius, size: mc.fontSize } : null,
@@ -539,9 +539,9 @@ async function tabWords(t) {
   await post(chat, viewOf(events, now));
   await until(() => chat.evaluate(() => { const m = document.querySelector('#tools .cx-mode'); const model = document.getElementById('model'); return m && !m.hidden && model && !/Loading/.test(model.textContent) ? true : null; }), 20000);
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-  /* The side bar on the right, which an earlier step may have left open with the chat view in it, takes room the
-     editor area needs for the widest page beside an empty group, a group being no narrower than VS Code lets it be:
-     it is closed while the page is measured and opened again after. */
+  /* The side bar on the right, which an earlier step may have left open with the chat view in it, takes room the editor
+     area needs for the widest page beside an empty group, which VS Code keeps above a minimum width: it is closed while
+     the page is measured and opened again after. */
   const auxShown = () => page.locator(AUX).first().isVisible().catch(() => false);
   const auxWas = await auxShown();
   if (auxWas) {
@@ -777,10 +777,10 @@ async function sideFoot(t) {
       await quiet(call);
       if (want === SIDE_WIDE) {
         await shot('cx-tl-plan-side-289', { features: ['codex-narrow-approval-icon'], part: AUX,
-          expect: `The secondary side bar, ${SIDE_WIDE} pixels wide, with a new Codex conversation: "Work locally" over the message box, "Ask Codex" in it. Under its field two lines: on top the model's name with its effort and IDE context as its icon alone after it; under that one line of buttons, + at the left, then /, the round context ring, the information, Focus view and sound buttons, and the round send button at the right end with the approval mode right before it as a small hand icon alone, no words after it. All the buttons of that lower line stand on the same line, none on a line of its own, and the send button is whole inside the box's rounded border.` });
+          expect: `The secondary side bar, ${SIDE_WIDE} pixels wide, with a new Codex conversation: "Work locally" over the message box, "Ask Codex" in it. Under its field two lines: on top the model's name with its effort and IDE context as its icon alone after it; under that one line of buttons, + at the left, then /, the round context ring, the information, Focus view and sound buttons, and the round send button at the right end with the approval mode right before it as a small hand icon alone, no words after it. None of those buttons wraps onto a line of its own, and the send button is whole inside the box's rounded border.` });
       } else {
         await shot('cx-tl-plan-side-240', { features: ['codex-narrow-approval-icon'], part: AUX,
-          expect: `The secondary side bar, ${SIDE_NARROW} pixels wide, with a new Codex conversation. Under the message box's field two lines, not three: on top the model's name with its effort, then the context ring where it went up after it and IDE context as its icon alone; under it one line of buttons, + at the left, then / and the other buttons that have room, and the round send button at the right end with the approval mode right before it as a small hand icon alone, no words after it. No button stands on a line of its own over the model's name, and the send button is whole inside the box's rounded border.` });
+          expect: `The secondary side bar, ${SIDE_NARROW} pixels wide, with a new Codex conversation. Under the message box's field two lines, not three: on top the model's name with its effort, then the context ring, moved up there, and IDE context as its icon alone; under it one line of buttons, + at the left, then / and the other buttons that have room, and the round send button at the right end with the approval mode right before it as a small hand icon alone, no words after it. No button stands on a line of its own over the model's name, and the send button is whole inside the box's rounded border.` });
       }
     }
     /* Wider, at the widths the editor tab's row is read at, as far as the window lets the side bar go: the words whole
@@ -1211,8 +1211,8 @@ async function oneFileCard(t, chat, now) {
   await viewChangesRing(t, chat);
 }
 
-/* View changes as it is drawn now: its fill and edge, a tip over it, its title and words, and the theme's colour of a
-   list row under the pointer (VS Code's list.hoverBackground), which Codex's panel fills it with. */
+/* View changes as it is drawn now, and the theme's list hover colour (VS Code's list.hoverBackground), which Codex's
+   panel fills it with. */
 function readViewLit() {
   const v = document.querySelector('#log .changes-card .changes-view');
   const s = getComputedStyle(v);
@@ -1264,7 +1264,7 @@ async function viewChangesLight(t, chat) {
     for (const [id, want] of [['Light 2026', 'rgba(0, 0, 0, 0.08)'], ['Light Modern', 'rgb(242, 242, 242)']]) {
       await theme(id);
       const on = await until(() => chat.evaluate(readViewLit).then((r) => (r.light && r.listHover === want ? r : null)), 15000);
-      if (!check(!!on, `the page takes ${id}`, await chat.evaluate(readViewLit))) continue;
+      if (!check(!!on, `the page switches to ${id}`, await chat.evaluate(readViewLit))) continue;
       await pointerAway(chat);
       await sleep(200);
       const rest = await chat.evaluate(readViewLit);
@@ -1614,9 +1614,9 @@ async function requests(t) {
   check(!!gone3, 'declined, the link leaves no row of its own', await chat.evaluate(readRequest));
 
   /* A question Codex's model asks (request_user_input): Codex gives it as a request with no call of its own, and the
-     page's model gives it the call a Claude Code question has, so that while it waits the log has the row the Claude
-     Code panel keeps for AskUserQuestion, "Question" with the ringed dot of a row that waits for your answer (the page's
-     focus colour, Codex's green on this page, as the MCP call's above), over its card. */
+     page's view model gives it the call a Claude Code question has, so that while it waits the log has the row the
+     Claude Code panel keeps for AskUserQuestion, "Question" with the ringed dot of a row that waits for your answer
+     (the page's focus colour, Codex's green on this page, as the MCP call's dot above), over its card. */
   const ASK = 'Which date format should the report use?';
   const askSchema = { type: 'object', properties: { date_format: { type: 'string', title: 'Date format', description: ASK,
     oneOf: [{ const: 'ISO 8601', title: 'ISO 8601', description: 'Dates like 2024-03-09' }, { const: 'US', title: 'US', description: 'Dates like 03/09/2024' }] } } };
@@ -1640,7 +1640,7 @@ async function requests(t) {
     { ...(asking || await chat.evaluate(readAsk, ASK)), focusInk });
   await post(chat, viewOf([...askEvents, { type: 'questionSettled', requestId: 'rq-ask', action: 'accept', answer: { date_format: 'ISO 8601' }, at: at(3) }], now));
   const answered = await until(async () => { const r = await chat.evaluate(readAsk, ASK); return !r.row || !r.row.asking ? r : null; }, 5000);
-  check(!!answered, 'answered, no row of it waits any more', await chat.evaluate(readAsk, ASK));
+  check(!!answered, 'answered, no row for it waits any more', await chat.evaluate(readAsk, ASK));
   await closeTab(call, uri);
   await dropStandIn(call);
 }
@@ -1711,7 +1711,7 @@ function readLooks(reply) {
   };
 }
 /* The words of the gallery's row as they roll (codex-timeline.js paintCount): its parts, the count's box and its first
-   place (the digit, the word or digit it took the place of), the plural's ending, the animations each runs, and
+   place (the digit, and the word or digit it replaced), the plural's ending, the animations each runs, and
    whether motion is reduced. */
 function readRoll() {
   const row = [...document.querySelectorAll('#log .tool.cx-gallery')].find((r) => !r.hidden && getComputedStyle(r).display !== 'none');
@@ -1764,7 +1764,7 @@ async function galleryLive(t) {
   }, 15000);
   if (!check(!!looked, 'the two looks of the stand-in\'s script are one row, Viewed 2 images, its images under it', looked ? looked.r : null)) return;
   const chat = looked.f;
-  /* The count rolls as Codex's page rolls it while the turn runs: the 2 comes in where "an" stood, which goes up and
+  /* While the turn runs the count rolls as on Codex's page: the 2 comes in where "an" stood, which goes up and
      narrows to a digit's width, and the plural's s grows in and then fades in; where motion is reduced the words simply
      change, as on Codex's page. */
   const roll = await chat.evaluate(readRoll);

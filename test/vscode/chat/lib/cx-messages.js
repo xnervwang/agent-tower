@@ -23,8 +23,8 @@
  *                        the log is drawn again and goes once Retry has had them read again
  *   cx-messages-edit     only the latest message offers Edit message, "Please implement the plan." included and drawn
  *                        as it was sent, while a message that carries out a changed plan is drawn "Yes, implement this
- *                        plan" with no Edit; none does during a turn; code in your message's words is in the colour
- *                        of the words, as Codex's own page draws it; a long paste a message went with is the page's chip
+ *                        plan" with no Edit; none does during a turn; code in your message's words is in the colour of
+ *                        the words, as Codex's own page draws it; a long paste sent with a message is the page's chip
  *                        of a file named by the paste's first words, as Codex's page draws a pasted file on a message
  *   cx-messages-review   /review's menu with no branch to compare with is Review uncommitted changes alone, and with
  *                        branches or when they could not be read heads them with Review against a base branch, its rows
@@ -168,7 +168,7 @@ const MD_TITLE = 'Tests #1 fix';
 const MD_COPY = '# Tests \\#1 fix\n\n> Fix the tests\n\n<details><summary>2 previous messages</summary>\n\n> Looking at them.\n>\n> <details><summary>Ran a command</summary>\n>\n> - Ran `npm test`\n>\n> </details>\n</details>\n\nThey pass now.\n';
 const TABLE_REPLY = 'Totals by month:\nJanuary is up, February is down.\n\n| Month | Total |\n| --- | --- |\n| January | 12 |\n| February | 9 |';
 /* A table whose cells are long words that do not break, about 530px wide at the least: wider than the reply on a page
-   NARROW_PAGE wide, within it on one WIDE_PAGE wide or wider. */
+   300px wide (NARROW_PAGE), and within the reply on a page 700px wide (WIDE_PAGE) or wider. */
 const WIDE_TABLE_LAST = 'south_west_standby_zone';
 const WIDE_TABLE_REPLY = 'The hosts:\n\n| Host | Role | Region |\n| --- | --- | --- |\n'
   + '| primary_writer_node_one | read_write_primary_role | north_east_primary_zone |\n'
@@ -516,7 +516,7 @@ async function chatStep(t) {
         return all > 0 ? Math.min(0.85, Math.max(0.08, w / all)) : 0.25; }, px);
       await call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
     };
-    /* The page's frame once its width is within `ok`, found again after the layout moved it. */
+    /* The page's frame once `ok` accepts its width, found again after the layout moved it. */
     const sized = async (ok) => until(async () => {
       const f = (await again()) || chat;
       const w = await f.evaluate(() => document.documentElement.clientWidth).catch(() => 0);
@@ -540,11 +540,11 @@ async function chatStep(t) {
         chat = (await sized((w) => w >= WIDE_PAGE)) || chat;
         const wide = (await until(() => readFade(chat).then((x) => (x && !overflows(x) && !x.right ? x : null)), 5000, 200)) || await readFade(chat);
         check(!!wide && !overflows(wide) && !wide.right && !wide.left,
-          "the page made wide, the whole table fits and its fade goes, as Codex's panel measures its tables again when they change size", wide);
+          "the page made wide, the whole table fits and its fade goes", wide);
         await narrowLayout(NARROW_PAGE);
         chat = (await sized((w) => w <= NARROW_PAGE + 60)) || chat;
         const again2 = (await until(() => readFade(chat).then((x) => (overflows(x) && x.right ? x : null)), 5000, 200)) || await readFade(chat);
-        check(overflows(again2) && again2.right && !again2.left, 'made narrow again, the table is faded at its right again', again2);
+        check(overflows(again2) && again2.right && !again2.left, 'made narrow again, the table is faded at its right', again2);
       }
     } finally {
       await single();
@@ -677,13 +677,14 @@ async function editStep(t) {
     await shot('cxm15-user-code-ink', { features: ['codex user code ink'], part: EDITOR,
       expect: `Your message "Run ${USER_CODE} and say what it shows." with "${USER_CODE}" in the editor's font on a faint box, its letters the same colour as the words round it, not a greyer one. Under it the reply "It shows the first five rules."` });
 
-    // A long paste a message went with, as Codex's page draws a pasted file on a message of a conversation on this
-    // computer: a file it went with, named by the paste's first words, the same chip as the file beside it.
+    // A long paste sent with a message, as Codex's page draws a pasted file on a message of a conversation on this
+    // computer: a file sent with it, named by the paste's first words; the message also carries an ordinary file, and
+    // the two chips look alike.
     const pasteAt = path.join(t.folder || os.tmpdir(), 'attachments', '0b6f3c1e-5d2a-4c8e-9f10-2a3b4c5d6e7f', 'Pasted text.txt');
     const sentPaste = [{ user: 'Sum these up.', said: ['The total is 21.'],
       attachments: [{ kind: 'file', name: 'budgets.py', path: path.join(t.folder || os.tmpdir(), 'expenses', 'budgets.py') },
         { kind: 'paste', name: 'row 1: January 12 row 2: February 9', path: pasteAt }] }];
-    if (!check(!!(await draw(t, chat, viewOf(sentPaste, 'Totals'), 'The total is 21.')), 'the page draws a message that went with a file and a long paste', null)) return;
+    if (!check(!!(await draw(t, chat, viewOf(sentPaste, 'Totals'), 'The total is 21.')), 'the page draws a message sent with a file and a long paste', null)) return;
     const chips = await until(() => chat.evaluate(() => {
       const m = [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].pop();
       const cards = m ? [...m.querySelectorAll('.user-att .att-card')] : [];
@@ -697,9 +698,9 @@ async function editStep(t) {
     const [fileChip, pasteChip] = chips || [];
     check(!!pasteChip && pasteChip.cls.split(' ').includes('att-file') && pasteChip.cls.split(' ').includes('cx-sent-paste') && pasteChip.name === 'row 1: January 12 row 2: February 9'
       && !pasteChip.sub && pasteChip.path === pasteAt && /codicon-file\b/.test(pasteChip.icon),
-    "a long paste the message went with is a file's chip named by the paste's first words, with no Pasted text card, and opens the pasted file", chips);
+    "a long paste sent with the message is a file's chip named by the paste's first words, with no Pasted text card, and the chip opens the pasted file", chips);
     check(!!fileChip && !!pasteChip && fileChip.look === pasteChip.look && fileChip.icon === pasteChip.icon,
-      'its chip looks as the chip of the file beside it, as Codex\'s page draws a pasted file as any file the message went with', chips);
+      'its chip looks like the chip of the file beside it, as Codex\'s page draws a pasted file like any other file sent with the message', chips);
   });
 }
 

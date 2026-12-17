@@ -8,13 +8,13 @@
  * view model's items for a made-up Codex turn (chat/src/ui/view-model.js), posted to the page of a new Codex
  * conversation the way the extension posts them. The conversation is a Codex one whose program is the stand-in
  * app-server (lib/cx-timeline-rows.js codexPage, with Codex's settings methods of test/fake-codex/settings.js), so that
- * its page is a Codex page, as Codex's own page draws it.
+ * its page is a Codex page, drawn as Codex's own page is.
  * Codex's own rows (a warning; a whole turn's change card; the image it looked at; a command automatic review let run,
  * with no row of the review's own), its proposed plan as the row "Codex's plan <title>" whose title opens the plan's
  * tab, a review as a line across the log, the warning the turn's hooks gave above the message box with the turn's Hook
- * stats, the folded hook feedback, whose Hook feedback opens the Codex settings at its hook's layer, and Agent Tower
- * notice, the wake-up badge, a plan update's explanation, and a permission request with Codex's answers in its order,
- * which a number key answers.
+ * stats, the folded hook feedback, whose Hook feedback link opens the Codex settings at the layer of the hook that gave
+ * it, and Agent Tower notice, the wake-up badge, a plan update's explanation, and a permission request with Codex's
+ * answers in its order, which a number key answers.
  */
 const fs = require('fs');
 const os = require('os');
@@ -29,10 +29,10 @@ const DIFF = ['diff --git a/note.txt b/note.txt', '--- a/note.txt', '+++ b/note.
 /* The files of the turn's diff, as the engine names them with the diff (src/engines/codex/mapper.js). */
 const DIFF_FILES = [{ path: 'note.txt', kind: 'update', added: 1, removed: 0 }, { path: 'src/x.js', kind: 'update', added: 1, removed: 1 }];
 const PLAN = '# Fix x.js\n\n1. Fix `x.js`\n2. Run the tests';
-/* The words of the hook's feedback the second turn carries on with. */
+/* The text of the hook feedback that a second turn continues from. */
 const HOOK_FEEDBACK = 'Stop hook: the lint still fails.\nRun npm run lint and fix it.';
-/* The hook runs the first turn ends with: one that blocked a command, and the user's Stop hook, which warned as the turn
-   ended and gave the feedback the next turn carries on with. */
+/* The hook runs reported as the first turn ends: one that blocked a command, and the user's Stop hook, which warned as
+   the turn ended and gave the feedback the next turn continues from. */
 const HOOK_RUNS = [
   { id: 'h1', eventName: 'preToolUse', source: 'project', status: 'blocked', statusMessage: 'Checking the command', entries: [{ kind: 'feedback', text: 'rm -rf is not allowed here' }], durationMs: 12 },
   { id: 'h2', eventName: 'stop', source: 'user', status: 'completed', statusMessage: null,
@@ -163,7 +163,7 @@ const PLAN_TABS = `return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filt
 async function run(t) {
   const { call, check, shot, until } = t;
   /* The stand-in answers Codex's settings methods too (test/fake-codex/settings.js), its user's and plugin's hooks trusted
-     already, so that the Codex settings Hook feedback opens list them. */
+     already, so that the Codex settings that Hook feedback opens list them. */
   const settingsFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-own-')), 'settings.json');
   const SETTINGS = require(path.join(__dirname, '..', '..', '..', 'fake-codex', 'settings.js'));
   fs.writeFileSync(settingsFile, JSON.stringify({ config: { hooks: { state: { [SETTINGS.HOOK_KEY]: { trusted_hash: 'sha256:abc' }, 'user:hooks.json:stop:0:0': { trusted_hash: 'sha256:def' } } } } }));
@@ -258,8 +258,8 @@ async function run(t) {
   const pressed = await pressInPage(t, chat, '3');
   const answered = pressed && await until(async () => { const r = await chat.evaluate(readPage); return !r.answers.length || r.answers.every((a) => a.off) ? r : null; }, 5000);
   check(!!answered, 'the key 3 answers the request with the third of its answers', answered || { pressed, page: await chat.evaluate(readPage) });
-  /* A click on Hook feedback opens the Codex settings at Hooks, as Codex's page opens its hooks' settings from it; the
-     feedback stays as it was, folded or not. */
+  /* A click on Hook feedback opens the Codex settings at Hooks, as the same link does on Codex's page; the feedback
+     stays as it was, folded or not. */
   const SETTINGS_TABS = `return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((x) => x.input instanceof vscode.TabInputWebview && /codexSettings/i.test(x.input.viewType))
     .map((x) => ({ label: x.label, viewType: x.input.viewType, active: x.isActive })));`;
   const settingsBefore = await call(SETTINGS_TABS).catch(() => []);
@@ -268,8 +268,8 @@ async function run(t) {
   const settingsOpen = clicked && await until(async () => { const tabs = await call(SETTINGS_TABS).catch(() => []); return tabs.length > settingsBefore.length ? tabs : null; }, 10000);
   const foldedAfter = await chat.evaluate(() => { const r = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice')); return r ? r.classList.contains('cx-folded') : null; }).catch(() => null);
   check(!!settingsOpen && foldedAfter === foldedBefore, 'a click on Hook feedback opens the Codex settings, and the feedback stays as it was', { clicked, settingsOpen, settingsBefore, foldedBefore, foldedAfter });
-  /* It opens them at the layer of the hook that gave the feedback, as Codex's link does: the user's Stop hook, among the
-     runs the turn before it ended with. */
+  /* It opens them at the layer of the hook that gave the feedback, as Codex's link does: the user's Stop hook, one of
+     the hooks that ran as the turn before ended. */
   const settingsTab = settingsOpen ? await t.frameWith(t.page, '.nav-fold', 20000) : null;
   const hookFolds = () => settingsTab.evaluate(() => {
     const text = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
@@ -277,19 +277,19 @@ async function run(t) {
   }).catch(() => null);
   const layer = settingsTab ? await until(() => hookFolds().then((f) => (f && f.title === 'Hooks' && f.folds.length ? f : null)), 15000) : null;
   check(!!layer && layer.folds.some(([n, x]) => n === 'User config' && x === 'true') && layer.folds.filter(([n]) => n !== 'User config').every(([, x]) => x === 'false'),
-    "the Codex settings open at Hooks with the user's hooks open, the layer of the Stop hook that gave the feedback, and the others folded", layer || (settingsTab && await hookFolds()));
+    "the Codex settings open at Hooks with the user's hooks open, the layer of the Stop hook that gave the feedback, and the other layers folded", layer || (settingsTab && await hookFolds()));
   const closeSettings = () => call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /codexSettings/i.test(x.input.viewType));
       if (t.length) await vscode.window.tabGroups.close(t); return t.length;`).catch(() => {});
   if (settingsOpen) {
     await closeSettings();
     /* Opened again from a Settings entry, which names no section, the tab shows General, as each Settings entry of
-       Codex's page goes to its General section: not Hooks, where Hook feedback had it. */
+       Codex's page goes to its General section: not Hooks, where Hook feedback left it. */
     await call('return vscode.commands.executeCommand("agentTower.chat.openCodexSettings");').catch(() => {});
     const again = await t.frameWith(t.page, '.nav-fold', 15000);
     const head = () => again.evaluate(() => { const h = document.querySelector('#main header.head h1'); const on = document.querySelector('.nav-item[aria-current="page"]');
       return { title: h ? h.textContent.trim() : '', on: on ? on.getAttribute('aria-label') : '' }; });
     const opened = again ? await until(async () => { const h = await head(); return h.title ? h : null; }, 10000) || await head() : null;
-    check(!!opened && opened.title === 'General' && opened.on === 'General', 'Codex Settings opened again with no section asked for shows General, not Hooks where Hook feedback had it', opened);
+    check(!!opened && opened.title === 'General' && opened.on === 'General', 'Codex Settings opened again with no section asked for shows General, not Hooks, where Hook feedback left it', opened);
     await closeSettings();
   }
   await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.toString() === arg);

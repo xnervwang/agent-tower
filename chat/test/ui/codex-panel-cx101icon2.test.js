@@ -4,22 +4,25 @@
 
 'use strict';
 /*
- * The rest of a Codex page's icons are the ones Codex's own page draws, with the same paths in the same frames:
+ * The rest of a Codex page's icons (the others are in codex-panel-cx101icon.test.js), drawn with the same paths in the
+ * same frames (the SVG viewBox) as on Codex's own page:
  *
- *   the approval mode's button   its name alone where the row has room for it, and in its place, where it has not (a
- *                                row no wider than 440px, or one that gives the name up whole), Codex's icon for the
- *                                mode, 16px: a hand for Ask for approval, and for each other mode the icon its menu
- *                                row has, a gear for Custom and a named profile (media/codex-chrome.js paintMode and
- *                                modeButtonMark, media/codex-chrome.css); the sidebar's home page the same icons at the
- *                                width where it shows no words (media/codex-home.js, src/host/chat-sidebar.js)
- *   the approval mode's menu     the mode in use checked with Codex's checkmark, 16px at the row's right end, at three
- *                                quarters until its row is under the pointer or has the focus; a named profile's row
- *                                led by the gear, as Codex's menu leads it
- *   the change card              the arrow up and out after View changes in the counts' place while the pointer is on
- *                                the card's head, 14px (media/codex-timeline.css, over the codicon it is made with)
+ *   the approval mode's button   the mode's name alone where the row under the message box has room for it; where it
+ *                                has not (a row no wider than 440px, or a wider one that drops the name,
+ *                                data-cx-icons), Codex's 16px icon for the mode instead: a hand for Ask for approval,
+ *                                and for each other mode the icon its menu row has, a gear for Custom and a named
+ *                                profile (media/codex-chrome.js paintMode and modeButtonMark, media/codex-chrome.css);
+ *                                the sidebar's home page the same icons where the page is narrow enough for the button
+ *                                to show no words (472px or narrower) (media/codex-home.js, src/host/chat-sidebar.js)
+ *   the approval mode's menu     the mode in use checked with Codex's 16px checkmark at the row's right end, at
+ *                                three-quarter opacity until its row is under the pointer or has the focus; a named
+ *                                profile's row led by the gear, as in Codex's menu
+ *   the change card              the arrow up and out after View changes, in place of the head's added and removed line
+ *                                counts while the pointer is on the card's head, 14px (media/codex-timeline.css, over
+ *                                the codicon it is made with)
  *
- * Each icon is held as Codex's frame, its paths' count and a digest of its paths (test/vscode/chat/lib/cx-icons.js,
- * which the window steps read the page against too).
+ * Each icon is recorded as Codex's frame, the number of its paths and a digest of them
+ * (test/vscode/chat/lib/cx-icons.js, which the window steps read the page against too).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,7 +49,7 @@ function isOfficial(svg, key, what) {
   assert.ok(d.paths.every(([p]) => typeof p === 'string' && p.length > 20), `${what}: each path has its data`);
   assert.equal(digest(d.paths), want.digest, `${what}: the paths Codex's page draws`);
   assert.equal(against(svg, key).same, true);
-  assert.ok(!/stroke=/.test(svg), `${what}: filled, as Codex's`);
+  assert.ok(!/stroke=/.test(svg), `${what}: filled, as on Codex's page`);
   assert.match(svg, /^<svg [^>]*aria-hidden="true"/, `${what}: hidden from a screen reader`);
   return d;
 }
@@ -68,7 +71,7 @@ const blocks = (css, open) => {
   return out;
 };
 
-/* ---- a page of elements enough for create() ---- */
+/* ---- a stand-in page with the elements codex-chrome.js create() needs ---- */
 
 function matchOne(e, sel) {
   const m = /^([a-z]+)?(#[\w-]+)?((?:\.[\w-]+)*)(:not\(:disabled\))?$/i.exec(sel.trim());
@@ -181,7 +184,7 @@ const MODES = [
   { value: 'custom', name: 'Custom (config.toml)' },
 ];
 
-test("the approval mode's button has Codex's icon for each mode, 16px: the hand for Ask for approval, each other mode its menu row's", () => {
+test("the approval mode's button has Codex's 16px icon for each mode: the hand for Ask for approval, and for each other mode its menu row's icon", () => {
   for (const m of MODES) {
     const d = isOfficial(CH.modeButtonMark(m.value), BUTTON_KEYS[m.value], `${m.value}'s button`);
     assert.deepEqual([d.width, d.height], ['16', '16'], `${m.value}: 16px`);
@@ -193,7 +196,7 @@ test("the approval mode's button has Codex's icon for each mode, 16px: the hand 
     `${m.value}: the same drawing as its menu row's, but the hand`);
 });
 
-test("the button holds Codex's icon and the mode's name, and no codicon, whatever the mode", () => withPage({}, (p) => {
+test("for every mode the button holds Codex's icon and the mode's name, and no codicon", () => withPage({}, (p) => {
   for (const m of MODES) { const o = p.el('option'); o.value = m.value; o.textContent = m.name; o.title = m.description || ''; p.mode.append(o); }
   for (const m of MODES) {
     p.mode.value = m.value;
@@ -207,7 +210,7 @@ test("the button holds Codex's icon and the mode's name, and no codicon, whateve
   }
 }));
 
-test("codex-chrome.css: the button shows the name alone, and Codex's icon only where the name gives way, 16px", () => {
+test("codex-chrome.css: the button shows the name alone, and Codex's 16px icon only where the name gives way", () => {
   const box = rule(CHROME, '.cx-mode');
   assert.equal(value(box, 'padding'), '0 6px', 'as much room on either side of the name, with no icon before it, as Codex\'s permissions button');
   const mark = rule(CHROME, '.cx-mode .cx-mode-mark');
@@ -223,13 +226,13 @@ test("codex-chrome.css: the button shows the name alone, and Codex's icon only w
   const narrow = blocks(CHROME, '\n@container tools (max-width: 440px) {\n');
   assert.ok(narrow.some((b) => value(rule(b, 'body.cx-chrome #tools .cx-mode .cx-mode-mark'), 'display') === 'inline-flex'), 'the icon in a row no wider than 440px');
   assert.ok(narrow.some((b) => value(rule(b, 'body.cx-chrome #tools .cx-mode .cx-mode-words'), 'display') === 'none'), 'where the name is hidden');
-  assert.equal(value(rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-mark'), 'display'), 'inline-flex', 'and in a wider row that gives the name up');
-  assert.match(CHROME, /body\.cx-chrome #tools\[data-cx-icons~="mode"\] \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'where it is hidden there');
+  assert.equal(value(rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-mark'), 'display'), 'inline-flex', 'and in a wider row that drops the name');
+  assert.match(CHROME, /body\.cx-chrome #tools\[data-cx-icons~="mode"\] \.cx-mode \.cx-mode-words \{\n\s*display: none;/, 'with the name hidden there');
 });
 
 /* ---- the approval mode's menu ---- */
 
-test("the mode in use is checked with Codex's checkmark, 16px, and a named profile's row has the gear, as Codex's menu", () => {
+test("the mode in use is checked with Codex's 16px checkmark, and a named profile's row has the gear, as in Codex's menu", () => {
   const rows = CH.approvalRows([...MODES, { value: 'profile:team', name: 'team', kind: 'profile' }], 'auto-review');
   for (const r of rows) {
     const d = isOfficial(r.tick, 'tick', `${r.value}'s check`);
@@ -262,7 +265,7 @@ test("the opened menu draws the check of the mode in use as Codex's, at its row'
   });
 }));
 
-test('codex-chrome.css: the check is 16px at the row\'s right end, at three quarters, whole under the pointer or with the focus', () => {
+test('codex-chrome.css: the check is 16px at the row\'s right end, at three-quarter opacity, fully opaque under the pointer or with the focus', () => {
   const MENU = '.cx-pop.cx-modes';
   const tick = rule(CHROME, `${MENU} .cx-pop-tick`);
   assert.ok(tick, 'a rule for the check in the approval mode menu');
@@ -298,7 +301,7 @@ test("View changes' arrow over the card's head is Codex's, up and out to the rig
 
 /* ---- the sidebar's home page ---- */
 
-test("the sidebar's home page draws the approval mode's button with the same icons, Codex's, in the button's colour", () => {
+test("the sidebar's home page draws the approval mode's button with the same Codex icons, in the button's colour", () => {
   for (const m of MODES) isOfficial(HOME.modeMark(m.value), BUTTON_KEYS[m.value], `${m.value} on the home page`);
   isOfficial(HOME.modeMark('profile:team'), 'custom', 'a named profile on the home page: the gear');
   assert.equal(HOME.MODE_ICONS, undefined, 'no icons of the page\'s own for the modes');
