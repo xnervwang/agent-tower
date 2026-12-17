@@ -959,6 +959,10 @@ body[data-agent="Claude Code"] .tl::before {
   --done-dot: var(--cc-success-mark);
   --fail-dot: var(--cc-error-mark);
 }
+/* In a light high contrast theme that red is the error text's colour, as the panel's error mark is there. */
+body.vscode-high-contrast-light[data-agent="Claude Code"] .tl::before {
+  --fail-dot: var(--cc-error-text);
+}
 .tl.state-error::before, .tl.decision-deny::before, .tl.decision-dismissed::before {
   background: var(--fail-dot, var(--fail));
 }

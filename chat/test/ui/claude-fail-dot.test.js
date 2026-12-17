@@ -24,6 +24,7 @@ const ROW = rulesOf(read('claude-row-look.css'));
 const FAILED = ['.tl.state-error::before', '.tl.decision-deny::before', '.tl.decision-dismissed::before'];
 const BG_FAILED = 'body #log .tool.tl.state-done.bg-failed:not(.bg-runs)::before';
 const CC = 'body[data-agent="Claude Code"] .tl::before';
+const HCL = 'body.vscode-high-contrast-light[data-agent="Claude Code"] .tl::before';
 const RED = 'var(--fail-dot, var(--fail))';
 
 test("a row that went wrong takes its page's red for its dot, the theme's unless the page sets its own", () => {
@@ -37,10 +38,13 @@ test("on a Claude Code page that red is the panel's error mark, set on every row
   assert.equal(of(CHAT, CC)['--fail-dot'], 'var(--cc-error-mark)');
   assert.ok(Object.keys(of(CHAT, CC)).every((k) => k.startsWith('--')), 'no drawing in it');
   const setters = [...CHAT, ...LOOK, ...ROW].filter((r) => '--fail-dot' in r.decl).map((r) => r.selector);
-  assert.deepEqual(setters, [CC], 'neither a Codex nor an OpenCode page');
+  assert.deepEqual(setters, [CC, HCL], 'neither a Codex nor an OpenCode page');
   for (const f of fs.readdirSync(path.join(ROOT, 'media')).filter((n) => n.endsWith('.css'))) {
-    assert.equal((read(f).match(/--fail-dot\s*:/g) || []).length, f === 'chat.css' ? 1 : 0, f);
+    assert.equal((read(f).match(/--fail-dot\s*:/g) || []).length, f === 'chat.css' ? 2 : 0, f);
   }
+  /* In a light high contrast theme the panel's error mark is its error text's colour. */
+  assert.deepEqual(of(CHAT, HCL), { '--fail-dot': 'var(--cc-error-text)' });
+  assert.ok(CHAT.findIndex((r) => r.selector === HCL) > CHAT.findIndex((r) => r.selector === CC), 'after the rule for every theme');
   /* The mark is worked out for each theme from the panel's error colour (claude-look.css). */
   const marks = LOOK.filter((r) => '--cc-error-mark' in r.decl).map((r) => r.selector);
   assert.ok(marks.includes('body:not([data-agent="Codex"])'), marks.join('\n'));
