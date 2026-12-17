@@ -103,13 +103,14 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #tools #slashBtn[aria-expand
 }
 
 /* The Slash commands dialog's rows (claude-slash-dialog.js) as the panel's: where the list is 40em wide or more, each
-   command's name in a column 12.5em wide with its line and source beside it; narrower, the name on a line of its own
-   and its line under it across the row. */
+   command's name in a column 12.5em wide with its line and source beside it, the name and its line on one baseline;
+   narrower, the name on a line of its own and its line under it across the row. */
 body:not([data-agent="Codex"]) .cl-slash-box > .cl-dialog-content {
   container-type: inline-size;
 }
 body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words {
   grid-template-columns: minmax(0, 1fr);
+  align-items: baseline;
 }
 body:not([data-agent="Codex"]) .cl-slash-box .cl-skill-words .cl-skill-name {
   grid-row: auto;

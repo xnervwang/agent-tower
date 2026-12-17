@@ -181,7 +181,7 @@ test('the lists\' looks follow the panel\'s', () => {
   assert.match(rowsCss, /body:not\(\[data-agent="Codex"\]\)\.vscode-high-contrast \.input-marks \.mention \{[^}]*box-shadow: none;[^}]*text-decoration: underline;/);
   const filter = read('media', 'claude-command-filter.css');
   assert.match(filter, /\.cl-slash-box > \.cl-dialog-content \{\n\s*container-type: inline-size;\n\}/);
-  assert.match(filter, /\.cl-slash-box \.cl-skill-words \{\n\s*grid-template-columns: minmax\(0, 1fr\);\n\}/, 'narrow: the line under the name');
+  assert.match(filter, /\.cl-slash-box \.cl-skill-words \{\n\s*grid-template-columns: minmax\(0, 1fr\);\n\s*align-items: baseline;\n\}/, 'narrow: the line under the name; wide: on its baseline');
   assert.match(filter, /@container \(width >= 40em\) \{\n[^}]*\.cl-slash-box \.cl-skill-words \{\n\s*grid-template-columns: minmax\(0, 12\.5em\) minmax\(0, 1fr\);/, 'wide: a 12.5em column of names');
   assert.doesNotMatch(read('media', 'claude-slash-dialog.js'), /gridTemplateColumns/, 'no column set on the row itself');
   assert.match(read('media', 'claude-slash-dialog.js'), /const field = el\('div', 'cl-search-field'\);\n\s*field\.append\(filter\);\n\s*box\.append\(head, field, content\);/);
