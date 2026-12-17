@@ -84,5 +84,5 @@ test('a Claude Code or OpenCode page draws `code` in your words with its backquo
 });
 
 test('the sheet comes after chat.css and claude-row-look.css, whose rules for your message it replaces', () => {
-  for (const f of ['chat.css', 'claude-row-look.css', 'claude-view-under.css']) assert.ok(at(f) >= 0 && at(f) < at('claude-own-message.css'), f);
+  for (const f of ['chat.css', 'claude-row-look.css']) assert.ok(at(f) >= 0 && at(f) < at('claude-own-message.css'), f);
 });

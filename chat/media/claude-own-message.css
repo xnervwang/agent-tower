@@ -42,9 +42,9 @@ body:not(.vscode-high-contrast)[data-off~="userMessageEdge"]:not([data-agent="Co
   padding-left: 11px;
 }
 
-/* A folded message's Show more is on a row of its own under the faded lines, at the box's right, in the text colour on
-   the message's fill, rather than over the last of them; opened, the box with its edge is at most two fifths of the window high (224px at the least) and its words
-   scroll in it, Show less held 5px over its foot. */
+/* A folded message's Show more is on a row of its own under the faded lines, at the box's right, in the text colour
+   on the message's fill, rather than over the last of them; opened, the box with its edge is at most two fifths of
+   the window high (224px at the least) and its words scroll in it, Show less held 5px over its foot. */
 body:not([data-agent="Codex"]) .msg.user .fold {
   display: flow-root;
 }
@@ -112,8 +112,8 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .bubble code {
 }
 
 /* Fork or rewind, shown on pointing at your message, is a 24px square inside the box at its right, 6px from its edge
-   and three quarters of a line less 4px from its top, filled with the message's fill under a 16px arrow in the quiet ink three quarters of the way to the strong
-   one (three fifths in a light theme). */
+   and three quarters of a line less 4px from its top, filled with the message's fill under a 16px arrow in the quiet
+   ink three quarters of the way to the strong one (three fifths in a light theme). */
 body:not([data-agent="Codex"]) .msg.user > .user-actions {
   top: calc(0.75em - 4px);
   right: 6px;

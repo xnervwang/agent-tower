@@ -206,12 +206,12 @@ const STYLES = Object.freeze([
   /* The message box out of the page while a Claude Code request is opened in its place, after chat.css and
      claude-row-look.css, whose rules for the bar under the log it replaces there. */
   ['media', 'claude-card-states.css'],
-  /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
-     after the sheets whose rules for the card and its blocks it replaces. */
-  ['media', 'claude-view-under.css'],
   /* Your message's box, its fold, its code, its button and its pinned copy on a Claude Code or OpenCode page, after
      chat.css and claude-row-look.css, whose rules for them it replaces there. */
   ['media', 'claude-own-message.css'],
+  /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
+     after the sheets whose rules for the card and its blocks it replaces. */
+  ['media', 'claude-view-under.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
