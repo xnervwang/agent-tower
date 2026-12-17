@@ -4554,6 +4554,11 @@ async function main() {
        where it holds a long word, and the lines copied whole, in a dark and a light theme, on the stand-in claude
        program (lib/claude-shared-indent.js). */
     if (!real && step('claude-shared-indent')) await require('./lib/claude-shared-indent').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The room Copy and Bookmark keep under a Claude Code reply that is not the last one, as the Claude Code panel's new
+       look keeps it: your next message's box 37px under the words of the reply before it, the line saying the model
+       switched 22px under them, the last reply's room as before, and the pointer, the focus and a bookmark showing them
+       without moving anything, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-room.js). */
+    if (!real && step('claude-reply-room')) await require('./lib/claude-reply-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
