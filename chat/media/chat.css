@@ -8483,6 +8483,26 @@ body.read-only #welcome {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* An ordinary error's output (chat.js applyExit, `failed`), open 6px under its words as the panel's is, each line a row
+   that goes on under its own start once it is too long for the box. */
+.exit-failed .exit-detail {
+  margin-top: 6px;
+}
+/* On a page at least 400px high an open output reaches 20px further right, under the column of ×, as the panel's does. */
+@media (min-height: 400px) {
+  .exit-detail {
+    margin-right: -20px;
+  }
+}
+/* In a dark theme the output's well is the panel's for an error's output, a little fainter than other wells. */
+body.vscode-dark .exit-detail {
+  --at-well: rgb(0 0 0 / 0.24);
+}
+.exit-line {
+  display: block;
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
 .exit-acts {
   margin-top: 4px;
 }
