@@ -59,7 +59,7 @@ test('Ctrl+N on a chat page starts a conversation with the agent of the one show
   assert.strictEqual(await agentOf('agentTower.chat.newConversationFromPage', { where: 'sidebar' }), 'codex', 'an empty sidebar: as New Conversation');
 });
 
-test('the Ctrl+N and Cmd+N bindings hold only where a chat tab or the chat sidebar has focus, Ctrl+Shift+Esc anywhere unless the Claude Code panel was in front last, and the command stays out of the Command Palette', () => {
+test('the Ctrl+N and Cmd+N bindings hold with a chat tab in front or where the chat sidebar has focus, Ctrl+Shift+Esc anywhere unless the Claude Code panel was in front last, and the command stays out of the Command Palette', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   const all = pkg.contributes.keybindings.filter((k) => k.command === 'agentTower.chat.newConversationFromPage');
   const keys = all.filter((k) => k.key === 'ctrl+n');
@@ -69,7 +69,9 @@ test('the Ctrl+N and Cmd+N bindings hold only where a chat tab or the chat sideb
   const esc = all.filter((k) => k.key !== 'ctrl+n');
   assert.deepStrictEqual(esc.map((k) => [k.key, k.mac, k.linux, k.win, k.args && k.args.where]), [['cmd+shift+escape', 'cmd+shift+escape', 'ctrl+shift+escape', 'shift+alt+y', 'tab']]);
   assert.match(esc[0].when, /^isWorkspaceTrusted && \(activeCustomEditorId == 'agentTower\.chat\.chat' \|\| !agentTower\.chat\.otherChatLast\)$/);
-  assert.match(keys[0].when, /activeCustomEditorId == 'agentTower\.chat\.chat' && !editorTextFocus && !sideBarFocus && !panelFocus && !auxiliaryBarFocus/);
+  /* As Claude Code's for its panel in a tab: wherever the keyboard is outside a text editor. */
+  assert.match(keys[0].when, /activeCustomEditorId == 'agentTower\.chat\.chat' && !editorTextFocus && /);
+  assert.doesNotMatch(keys[0].when, /sideBarFocus|panelFocus|auxiliaryBarFocus/);
   /* As Claude Code's own: while the view is on the screen and neither an editor nor the panel has the focus. */
   assert.match(keys[1].when, /^isWorkspaceTrusted && agentTower\.chat\.sideBarActive && agentTower\.chat\.sidebarAhead && !editorFocus && !panelFocus && /);
   assert.ok(all.every((k) => /^isWorkspaceTrusted && /.test(k.when)));
