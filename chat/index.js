@@ -619,9 +619,11 @@ function start(context, log, gate, channel, core) {
       if ((inner.engine || 'opencode') !== 'codex') await listing;
       const conv = withModelChoice(inner, {
         /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
-           wants. A conversation that has had no turn yet asks, whatever else its history holds (its options, its model). */
-        needsChoice: (inner.engine || 'opencode') === 'opencode' && !named() && !hadTurn(events),
-        choose: () => models.pick(),
+           wants. A conversation that has had no turn yet asks, whatever else its history holds (its options, its model),
+           when the model setting names none of OpenCode's: it is empty, or names another agent's model, which the
+           conversation was not started with (newConversationId). */
+        needsChoice: (inner.engine || 'opencode') === 'opencode' && !(named() && engineOfModel(named()) === 'opencode') && !hadTurn(events),
+        choose: () => models.pick(undefined, { agent: 'opencode' }),
         tell,
       });
       if ((inner.engine || 'opencode') === 'codex') gateTurns(conv, () => codexReady.turn(), codexTrustWait);
