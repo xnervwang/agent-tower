@@ -36,7 +36,7 @@ body:not([data-agent="Codex"]) #attach > .codicon {
   --mark: var(--mark-plus);
 }
 /* On a screen of one device pixel to the CSS pixel the plus sits half a pixel right of and below the button's middle,
-   as the panel's add button's does there. */
+   as the plus of the panel's add button does there. */
 @media (max-resolution: 1.1dppx) {
   body:not([data-agent="Codex"]) #attach > .codicon {
     translate: 0.5px 0.5px;

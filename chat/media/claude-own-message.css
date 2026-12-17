@@ -5,8 +5,8 @@
 /* Your message on every agent's page, as the Claude Code panel's new look draws it: its box, a long one folded and
    opened, the code in it, the button shown on pointing at it, and its pinned copy. Last among the sheets, after
    chat.css and claude-row-look.css, whose rules for these parts it replaces. Each rule is on body[data-agent], which
-   every page's body has, so that the rules weigh as much over the sheets before this one as they always have. On a
-   Codex page the bar keeps Codex's green, the focus colour its colours give, and the code in it Codex's colour. */
+   every page's body has, so that their specificity over the sheets before this one stays what it was. On a Codex page
+   the bar keeps Codex's green, the focus colour Codex's theme gives, and the code in the message Codex's colour. */
 
 /* The panel's fill for a message is the text colour a tenth of the way into the colour under it (7% in a light theme,
    none in a high contrast one), so it follows the side bar's colour as well as the editor's; the bar's blue lies over
@@ -55,11 +55,10 @@ body:not(.vscode-high-contrast)[data-off~="userMessageEdge"][data-agent] .msg.us
   padding-left: 11px;
 }
 
-/* A folded message's Show more is on a row of its own under the faded lines, a pixel over them, at the box's right
-   and 3px out into its room there and at its foot, in the text colour on the box's own fill (the bar's blue in it
-   where agentTower.chat.userMessageEdge draws one), rather than over the last of them, as the panel's button sits;
-   opened, its words are at most two fifths of the window high (224px at the least) and scroll in the box, Show less
-   held 5px over its foot. */
+/* A folded message's Show more is on a row of its own under the faded lines, a pixel over them, at the box's right, 3px
+   out into the box's padding at that side and at its foot, in the text colour on the box's own fill (the bar's blue in
+   it where agentTower.chat.userMessageEdge draws one), rather than over the last of them, as the panel's button sits;
+   opened, its words scroll in the box (at the height given below), Show less held 5px over its foot. */
 body[data-agent] .msg.user .fold {
   display: flow-root;
 }
@@ -228,8 +227,8 @@ body[data-agent] #pinned > .pin-more .codicon {
   font-size: 16px;
 }
 /* Closed, its words run on as one paragraph, the line breaks and runs of spaces in them closed up, so the second line
-   is cut where the words reach the room's end and the ellipsis follows the last letter shown, as the panel pins a
-   message; opened, they keep their lines, as the panel then shows the message itself. */
+   is cut with an ellipsis right after the last letter that fits, as the panel pins a message; opened, they keep their
+   lines, as the panel then shows the message itself. */
 body[data-agent] #pinned:not(.open) .pinned-text {
   white-space: normal;
 }

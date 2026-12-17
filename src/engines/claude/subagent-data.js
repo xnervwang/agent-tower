@@ -6,10 +6,10 @@
 /*
  * What a Claude Code subagent's `subagent` events carry besides its steps (src/engines/contract.js): `tokens`, what it
  * has used so far; `transcript`, the absolute path of its own transcript; `model`, the model it runs on; and
- * `backgrounded`, whether its task runs in the background (true) or in the foreground (false), once the program says
- * which, as Claude Code's panel writes "background" or "foreground" in its details. mapper.js
- * learns them from the program's messages (createSubagentData()), history.js from the transcripts (tokensOf(),
- * modelOf()), and both put them on the events with decorate().
+ * `backgrounded`, true when its task runs in the background and false in the foreground, once the program says which,
+ * as Claude Code's panel writes "background" or "foreground" in its details. mapper.js learns them from the program's
+ * messages (createSubagentData()), history.js from the transcripts (tokensOf(), modelOf()), and both put them on the
+ * events with decorate().
  *
  * The program's messages (2.1.346):
  *   task_started       { task_id, tool_use_id, task_type: 'local_agent', is_backgrounded, … }: the task id is the
@@ -92,11 +92,11 @@ function decorate(events, of, at = 0) {
 
 /*
  * The subagents of a running conversation, by the id of the call that started each. see(msg, at) takes in one of the
- * program's messages, sent at `at`, and gives the ids of the calls whose subagent's tokens or transcript it changed, or
- * that it moved to the background, which their
- * events show as they change; its model, and where its task started, go with its next event. fields(id) gives what its events carry.
- * `transcript()` gives the conversation's own transcript, '' while it is not known; the subagent's is looked for again
- * at its next message until it is.
+ * program's messages, sent at `at`, and returns the ids of the calls whose subagent the message changed (its tokens or
+ * transcript) or moved to the background; their events show these changes as they happen, while a subagent's model and
+ * where its task started go with its next event. fields(id) gives those fields for one subagent. `transcript()` gives
+ * the conversation's own transcript, '' while it is not known; the subagent's is looked for again at its next message
+ * until it is.
  */
 function createSubagentData({ transcript = () => '' } = {}) {
   const subs = new Map();
@@ -142,7 +142,7 @@ function createSubagentData({ transcript = () => '' } = {}) {
         if (s === 'task_started' && msg.task_type === 'local_agent') {
           return change(id, (x) => { named(x, str(msg.task_id)); if (typeof msg.is_backgrounded === 'boolean') x.backgrounded = msg.is_backgrounded || x.backgrounded === true; });
         }
-        /* The program moved a subagent of the foreground to the background: its events show it at once. */
+        /* The program moved a foreground subagent to the background; its events show the change at once. */
         if (s === 'task_updated' && msg.patch && typeof msg.patch === 'object' && msg.patch.is_backgrounded === true) {
           const found = [...subs].find(([, x]) => x.agentId && x.agentId === str(msg.task_id));
           if (!found || found[1].backgrounded === true) return [];

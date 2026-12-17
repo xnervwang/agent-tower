@@ -4,18 +4,18 @@
 
 'use strict';
 /*
- * A Claude Code or OpenCode request card on a view under 360px, risen as the Claude Code panel's new look raises its card
- * there, for the chat page (media/claude-command-cap.js calls paint each time it marks a card's last block, for a card
- * with a command or without one; the look is media/claude-view-under.css). The tests require this file; the page loads
- * it as window.ClaudeCardRise before claude-command-cap.js.
+ * How a Claude Code or OpenCode request card in a view under 360px rises over the log, as the card does on the Claude
+ * Code panel's new look, for the chat page (media/claude-command-cap.js calls paint each time it marks a card's last
+ * block, for a card with a command or without one; the look is media/claude-view-under.css). The tests require this
+ * file; the page loads it as window.ClaudeCardRise before claude-command-cap.js.
  *
  * - A card rises (`data-rises`) while its view itself is under 360 (not the 360 a card under 400 is given while it is
  *   over its room), it is open and over the message box (not folded to its title, not in the box's place), the focus is
- *   not on a row of the log, and laid out within its room it is over that room, but would not be once what is over its
- *   answers gave way down to the least the panel keeps of it (lowestOf): the panel raises its card only while the part
- *   over its answers, which gives way first, takes what the card is over by. Risen, its height may reach up to 2px under
- *   the top of the log (`--risen`, worked out from its foot), as the panel's card reaches over its messages up to 2px
- *   under its head.
+ *   not on a row of the log, and, laid out within its room, it is taller than that room but would fit once the part
+ *   over its answers shrank to the least the panel keeps of it (lowestOf): the panel raises its card only when
+ *   shrinking that part, which gives way first, would absorb the whole excess. Risen, its height may reach up to 2px
+ *   under the top of the log (`--risen`, worked out from its foot), as the panel's card reaches over its messages up to
+ *   2px under its head.
  * - The card is given the height its answers take at its foot with the margin over them (`--answers`), for the row
  *   under a command's box to stop over them while what is over the answers scrolls.
  * - The focus going to a row of the log takes the rise off, as the panel's card stops rising once the focus is in its
@@ -32,9 +32,9 @@
   /* The view under which a card rises, at the chat's 13px; with a larger text the step grows with it, up to 600. */
   const LOW = 360;
 
-  /* Whether view `view` of a card whose text is `scale` times 13px is under the step a card rises under. */
+  /* Whether view `view` of a card whose text is `scale` times 13px is low enough for the card to rise. */
   const lowView = (view, scale = 1) => view > 0 && (view < LOW || view < Math.min(LOW * scale, 600));
-  /* Whether the focus on page `doc` is on a row of log `log` other than card `card`. */
+  /* Whether the focus in `doc` is on a row of `log` other than `card`. */
   function onRow(doc, log, card) {
     const active = doc.activeElement;
     return !!active && !!log && active !== log && log.contains(active) && !card.contains(active);
@@ -51,8 +51,8 @@
     return answers.offsetHeight + (parseFloat(win.getComputedStyle(answers).marginTop) || 0);
   }
   /* The least the panel keeps under 360 of the part of card `card` over its answers: its title with the room under it,
-     at most 7.5 of its lines, and for a command 1.8 lines or, more, the command's first rows up to four and its box's
-     edges, at most 3.85 lines. */
+     at most 7.5 of its lines, and for a command the larger of 1.8 lines and the command's first rows (up to four) with
+     its box's edges, at most 3.85 lines. */
   function lowestOf(card, win) {
     const px = (v) => parseFloat(v) || 0;
     const em = px(win.getComputedStyle(card).fontSize) || 13;
@@ -76,7 +76,7 @@
     return left >= lowestOf(card, win) - 0.5;
   }
   const listening = new WeakSet();
-  /* Takes the rise off the risen cards of page `doc` once the focus goes to a row of its log. */
+  /* Lowers the risen cards of page `doc` once the focus goes to a row of its log. */
   function listen(doc) {
     if (listening.has(doc) || typeof doc.addEventListener !== 'function') return;
     listening.add(doc);

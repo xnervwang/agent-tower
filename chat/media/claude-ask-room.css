@@ -23,8 +23,8 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[dat
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-view-under~="600"][data-view-under~="360"] {
   --around: 74px;
 }
-/* Under 360 the open card is 8px over and under what is in it rather than 10px, its room counted inside that, and its
-   hint is 6px under the main button, as the panel narrows its card there. */
+/* Under 360 the open card's padding above and below is 8px instead of 10px, with its room inside it, and its hint is
+   6px under the main button, as the panel narrows its card there. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled):not(.q-folded)[data-view-under~="360"] {
   padding-top: 8px;
   padding-bottom: 8px;
@@ -33,10 +33,10 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled):not
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-view-under~="360"] .prompt-hint {
   margin-top: 6px;
 }
-/* Under 300 the card that takes its room (claude-ask-room.js data-takes-room, a wide card under 330) leaves 64px
-   around it less what of three of the chat's lines it does not use (--unused: up to 9px, none at 10px text), its own
-   height no more than the room less that, so the questions' box gains it; and the card reaches 6px less the room under
-   the message box (--below-box, claude-view-under.css) nearer the box. */
+/* Under 300 the card that takes its room (claude-ask-room.js data-takes-room, a wide card under 330) leaves 64px around
+   it less --unused, three chat lines' height beyond 30px (up to 9px, none at 10px text), and its height stays within
+   the room less --unused, which goes to the questions' box. The card also sits nearer the message box by the room under
+   the box (--below-box, claude-view-under.css) less 6px. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled):not(.q-folded)[data-view-under~="300"][data-takes-room] {
   --unused: clamp(0px, 3 * var(--vscode-chat-font-size, 13px) - 30px, 9px);
   --around: calc(64px - var(--unused));
@@ -86,11 +86,11 @@ body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[dat
   height: var(--room);
 }
 /* A wide card under 330 (data-notes-beside) has each answer's words at the right of its name on the answer's one line,
-   the names in a column at most 30% of the card wide, as the panel lays its answers out there: 2px between answers and
-   3px over and under each (9.5px less half the text, at least 3px), its lines 5px over the text, the names 8px clear of
-   the words; an answer without words, and the box for one's own answer, take both columns. The answers share the
-   question's columns: the answer's 8px at either side, its number, its button and the gaps of 6px between them are
-   columns of their own, as a shared column takes no part of an answer's padding. */
+   the names in a column at most 30% of the card wide: 2px between answers and 3px over and under each (9.5px less half
+   the text, at least 3px), its lines 5px over the text, the names 8px clear of the words; an answer without words, and
+   the box for one's own answer, take both columns. The answers share the question's columns: the answer's 8px at either
+   side, its number, its button and the gaps of 6px between them are columns of their own, as a shared column takes no
+   part of an answer's padding. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-notes-beside] .q-field {
   --q-mark: max(16px, round(calc(var(--vscode-chat-font-size, 13px) * 1.1), 2px));
   display: grid;
@@ -186,11 +186,10 @@ body:not(.vscode-high-contrast)[data-agent="Claude Code"] .question.cc-ask.cc-ta
   }
 }
 
-/* The row under the box while answers are cut by it: 1.7 of the chat's lines less 8px, set over the box's 8px under
-   it, its button at .85 of the chat's text in a medium weight in the read ink, a pointer's target 4px above it and 2px
-   at its other sides, filled under the pointer, its arrow the panel's small one (claude-panel-icons.css) in the quiet
-   ink, as the request card's rows draw it (claude-command-cap.css); underlined in a high contrast theme, framed in
-   dashes under the pointer. Under a view of 360px there is no row. */
+/* The row under the box while the box cuts off answers: 1.7 chat lines high less 8px, set over the box's 8px under it.
+   Its button has a pointer target a little larger than itself, a fill under the pointer and the panel's small arrow
+   (claude-panel-icons.css), as the request card's rows draw theirs (claude-command-cap.css); in a high contrast theme
+   it is underlined and framed in dashes under the pointer. Under a view of 360px there is no row. */
 body[data-agent="Claude Code"] .question.cc-ask.cc-tabs.docked:not(.settled)[data-more-row] {
   --count-row: round(1.7 * var(--vscode-chat-font-size, 13px) - 8px, 1px);
 }

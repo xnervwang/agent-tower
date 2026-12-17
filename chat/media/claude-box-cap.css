@@ -2,9 +2,10 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The boxes of a request card held as the Claude Code panel's new look holds them, on every page (claude-box-cap.js
-   gives a card without a command its view, the change's box data-long and data-full, and the row under it). After
-   claude-look.css and claude-command-cap.css, whose rules for the card and the change's box these add to. */
+/* How the boxes of a request card are held to the view on every page, as on the Claude Code panel's new look
+   (claude-box-cap.js gives a card without a command its view, the change's box data-long and data-full, and the row
+   under it). After claude-look.css and claude-command-cap.css, whose rules for the card and the change's box these add
+   to. */
 
 /* A file's change: at most 40% of the view, or 13.5 of the chat's lines when that is less (11 for a long change), and
    1.85 lines more while its lines fit; without those once they do not, when it scrolls. Its lines are its own, not a

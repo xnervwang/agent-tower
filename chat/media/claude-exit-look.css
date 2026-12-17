@@ -7,9 +7,9 @@
    rules for the box it adds to. An OpenCode page keeps chat.css's. */
 
 /* The error mark 16px across, its left 11px in from the box's edge and its top level with the top of the words' first
-   line; the words 8px after it. × in its 24px button 6px in from the box's right edge and 6px after the words, its top
-   under the box's edge by half a line of the panel's 12/13 text less 4px (4.4px at a 13px chat font), as the panel's
-   dismiss button sits. */
+   line; the words 8px after it. The × sits in a 24px button 6px in from the box's right edge and 6px after the words,
+   its top under the box's edge by half a line of the panel's 12/13 text less 4px (4.4px at a 13px chat font), as the
+   panel's dismiss button sits. */
 body[data-agent="Claude Code"] .exit-box {
   padding-right: 6px;
   padding-left: 11px;
@@ -28,8 +28,8 @@ body[data-agent="Claude Code"] .exit-fold {
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
 
-/* The line of links is a line of their own size, 1.4 of it high, as the panel's: 3px under Details while its output is
-   folded, 7px under an open output. */
+/* The line of links has a line height of 1.4 at the links' own size, as on the panel: 3px under Details while its
+   output is folded, 7px under an open output. */
 body[data-agent="Claude Code"] .exit-acts {
   margin-top: 3px;
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
@@ -38,9 +38,8 @@ body[data-agent="Claude Code"] .exit-detail {
   margin-bottom: 7px;
 }
 
-/* Show logs and Troubleshooting at the panel's secondary size, 12/13 of the chat's text, in its quiet ink on a notice
-   (its quiet ink 65% over its reading ink), underlined 2px under the words in 75% of that ink, and in the strong ink
-   while pointed at. */
+/* Show logs and Troubleshooting at the panel's secondary size, in its quiet ink on a notice (its quiet ink 65% over its
+   reading ink), underlined 2px under the words in 75% of that ink, and in the strong ink while pointed at. */
 body[data-agent="Claude Code"] .exit-acts > :is(.exit-logs, .exit-help) {
   color: color-mix(in srgb, var(--cc-quiet, var(--at-ink-quiet)) 65%, var(--cc-ink-read, var(--at-ink-read)));
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);

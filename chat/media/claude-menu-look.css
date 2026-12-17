@@ -107,7 +107,7 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="slash
   color: color-mix(in oklab, var(--cc-quiet) 80%, var(--cc-menu-strong));
 }
 /* The @ list's folder of a file, where it does not fit, cut at its start so that its end stays in view ("…les/"), as
-   the panel cuts it; the mark after it keeps a trailing / at the end. */
+   the panel cuts it, and the trailing / stays. */
 body:not([data-agent="Codex"]) #menu[data-kind="at"] .menu-item > .menu-desc {
   direction: rtl;
   text-align: left;
@@ -168,7 +168,7 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast) #menu[data-kind="at"]:
 
 /* The rail at the page's right edge stands over the bar under the log, so that a list or menu opened over the message
    box goes under the rail's buttons where the two meet, as the panel's lists go under the navigation at its right edge.
-   The rail keeps 4px clear of the bar's own rows (chat.css #rail), so only what opens over them goes under it. */
+   The rail keeps 4px clear of the bar's own rows (chat.css #rail). */
 body:not([data-agent="Codex"]) #rail {
   z-index: 21;
 }

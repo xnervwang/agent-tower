@@ -1075,7 +1075,7 @@ function createConversation(opts) {
     /* The program has taken the first message after a rewind: the transcript goes on from there by itself. */
     if (ev.type === 'userMessage' && ev.synthetic !== true && !ev.held && goesOnFromRewind && rewound) { goesOnFromRewind = false; keepRewound(null); }
     if (ev.type === 'turnStart') {
-      /* The effort the turn names while it runs, for its rows' time lines: the one chosen here (effortNow). */
+      /* A turn that names no effort gets the one chosen here (effortNow), for its rows' time lines. */
       if (effortNow() && !ev.effort) ev.effort = effortNow();
       /* A turn the program began on its own is the turn in progress too: a message sent during it joins it. */
       if (!current || current.turnId !== ev.turnId) current = { turnId: ev.turnId, waiters: [], aborting: false, stopTimer: null, sent: true };

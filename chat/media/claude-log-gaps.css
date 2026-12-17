@@ -2,11 +2,11 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* Rows of the log on a Claude Code or OpenCode page placed as the Claude Code panel's new look places them, after
-   chat.css and retry-note.css, whose rules for these rows it changes there. */
+/* Rows of the log on a Claude Code or OpenCode page, spaced as on the Claude Code panel's new look. These rules come
+   after chat.css and retry-note.css and change theirs for these rows there. */
 
 /* A command that runs on in the background keeps 5px under its open box before a reply, over the 14.5px
-   claude-box-foot.css leaves under another call's (b403); a reply that remarks on it keeps its own room there too. */
+   claude-box-foot.css leaves under another call's; a reply that remarks on it keeps its own room there too. */
 body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[data-next="reply"]:not(:has(+ .msg.reply.remark)) {
   padding-bottom: 5px;
 }
@@ -41,17 +41,17 @@ body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way:hover {
   background: var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover));
 }
 
-/* A message a hook blocked: its title 7px under the block's top, the warning sign centred on the title's line, which
-   chat.css's sign as high as that line with the glyph in its middle (b415) already is. */
+/* A message a hook blocked: its title 7px under the block's top, the warning sign centred on the title's line, as
+   chat.css's sign, a line high with the glyph in its middle, already is. */
 body:not([data-agent="Codex"]) .notice.prompt-blocked {
   padding-top: 5px;
 }
 
-/* The bar of a conversation in another working tree, as the panel's new look draws its banner: a card 16px in from
-   each side, 8px under the header and 4px over the log, 1px edge, 12px corners on the page's own ground, its words at
-   12/13 of the chat's size in an ink between the quiet and the strong one, three parts quiet to one strong; the tree's
-   name in code type on a faint fill with 4px corners; Open a bordered button at weight 500 with 6px corners, 8px of
-   room at its sides, on the controls' faint fill in the reading ink, 5px in from the card's inner edge. */
+/* The bar of a conversation in another working tree, as the panel's new look draws its banner: a card 16px in from each
+   side, 8px under the header and 4px over the log, 1px edge, 12px corners on the page's own ground, its words at 12/13
+   of the chat's size in a mix of three parts quiet ink to one part strong ink; the tree's name in code type on a faint
+   fill with 4px corners; Open a bordered button at weight 500 with 6px corners, 8px of room at its sides, on the
+   controls' faint fill in the reading ink, 5px in from the card's inner edge. */
 body:not([data-agent="Codex"]) #worktreeBar {
   box-sizing: border-box;
   min-height: 36px;
@@ -104,10 +104,9 @@ body:not([data-agent="Codex"]) #worktreeBar .worktree-open:hover {
   background: color-mix(in srgb, var(--at-fg) 20%, transparent);
 }
 
-/* The words you gave when you declined a call, under its command: a box of your message's fill with a 1px edge and the
-   page's large corners, 8px under the command and 4px over what follows, in the strong ink at the chat's size on lines
-   1.5 high, 7px over and under them and 11px at their sides. "You:" before them is for a screen reader only, shown in a
-   high contrast theme and with forced colours. */
+/* The words you gave when you declined a call, under its command, in a box of your message's fill with a 1px edge and
+   the page's large corners. "You:" before them is for a screen reader only, shown in a high contrast theme and with
+   forced colours. */
 body:not([data-agent="Codex"]) .declined-words {
   position: relative;
   box-sizing: border-box;
@@ -151,8 +150,8 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .declined-lead {
   }
 }
 
-/* Open artifact ↗ of an Artifact call, in the call's body over its output: what the call did, a colon, then the link in
-   code type at 0.85 of the size, in the link colour with no line under it until the pointer is on it; the line at half
+/* Open artifact ↗ of an Artifact call, in the call's body over its output: the call's description and a colon, then the
+   link in code type at 0.85 of the size, in the link colour, underlined only under the pointer; the line at half
    strength, 4px over and under it. */
 body:not([data-agent="Codex"]) .tool-artifact-line {
   margin: 4px 0;
@@ -176,9 +175,8 @@ body:not([data-agent="Codex"]) .tool-artifact-line .tool-artifact:hover {
 }
 
 /* The line /copy leaves (chat.js fillOther, a note the host writes itself), as the panel's new look draws a note of its
-   own: no time, at 12/13 of the chat's size on lines 1.5 high in the quiet ink, 20px in from the log's column, 3px over
-   and 5px under its words, close under the reply; a 7px dash in the column of the dots, level with the middle of its
-   first line's capitals. */
+   own: no time, in the quiet ink, close under the reply; a short dash in the column of the dots, level with the middle
+   of its first line's capitals. */
 body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note {
   position: relative;
   margin: 4.75px 0 0;

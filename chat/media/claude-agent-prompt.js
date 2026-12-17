@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * The row of a Claude Code Agent call on a Claude Code page, as the Claude Code panel's new look draws one: opened, it
- * shows one box, the prompt the subagent was given after the quiet word Prompt, and not the call's fields or the
- * result the program handed back (its agent id and usage), which shows only when the call failed. A caret after the
- * row's description says the row opens, in place of the arrow at the row's end, while the pointer or the focus is on
- * the row or the row is open.
+ * The row of an Agent call on a Claude Code page, drawn as the Claude Code panel's new look draws it: opened, it shows
+ * one box, the prompt the subagent was given after the label Prompt, and not the call's fields or the result the
+ * program handed back (its agent id and usage), which shows only when the call failed. A caret after the row's
+ * description says the row opens, in place of the arrow at the row's end, while the pointer or the focus is on the row
+ * or the row is open.
  *
  * The page paints a row with it at the end of fill (media/chat.js); claude-sub-rows.css draws it. The tests require
  * this file; the page loads it as window.ClaudeAgentPrompt before chat.js.
@@ -23,9 +23,9 @@
   const CARET = 'agent-caret';
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
-  /* The prompt of Agent call `item` on the page of agent `agent` that is drawn so: a Claude Code Agent call (Task in
-     older versions) whose input has a prompt; '' for any other call. `field(input, name)` reads a field of a call's
-     input, a JSON text or an object (chat.js P.inputField). */
+  /* The prompt of call `item` when it is an Agent call (Task in older versions) on a Claude Code page (`agent`) and its
+     input has one; '' for any other call. `field(input, name)` reads a field of a call's input, a JSON text or an
+     object (chat.js P.inputField). */
   function promptOf(item, agent, field) {
     if (agent !== 'Claude Code' || !item || item.kind !== 'tool' || !/^(Agent|Task)$/.test(String(item.name || ''))) return '';
     const p = typeof field === 'function' ? field(item.input, 'prompt') : null;
@@ -45,9 +45,9 @@
 
   /*
    * Paints row `entry` (chat.js: el, summary, inBox, inPre, outBox) for `prompt`, promptOf()'s answer, and whether the
-   * call failed (`failed`). With a prompt the row is drawn so: its IN box holds the prompt alone, which `write(pre,
-   * text)` puts in its text, and its OUT box shows only for a failed call. Without one the row is left as it is drawn
-   * and anything this put on it taken off. Returns whether the row is drawn so.
+   * call failed (`failed`). With a prompt, its IN box holds the prompt alone, which `write(pre, text)` puts in its
+   * text, and its OUT box shows only for a failed call. Without one, it takes off its class and caret and leaves the
+   * rest of the row alone. Returns true when the row shows the prompt.
    */
   function paint(entry, prompt, { failed = false, write, doc } = {}) {
     if (!entry || !entry.el) return false;

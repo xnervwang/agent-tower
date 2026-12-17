@@ -165,7 +165,8 @@ const COMMANDS = Object.freeze([
   { name: 'context', kind: 'context', call: '', program: 'context', bare: true, description: 'Show current context usage', icon: 'pie-chart' },
   { name: 'usage', kind: 'usage', call: '', engineCall: 'accountInfo', bare: true, description: 'View account info and usage', icon: 'graph' },
   { name: 'feedback', kind: 'feedback', call: 'submitFeedback', hiddenBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
-  /* /bug a row of its own that opens the same box, listed once words are typed (`filterOnly`), as the panel's. */
+  /* /bug gets a row of its own that opens the same box, listed only once words are typed (`filterOnly`), as on the
+     panel. */
   { name: 'bug', kind: 'feedback', call: 'submitFeedback', hiddenBy: 'feedback', words: true, filterOnly: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
   { name: 'terminal', kind: 'terminal', call: '', description: 'Open a new Claude instance in the Terminal', icon: 'terminal' },
   { name: 'login', kind: 'login', call: '', account: true, bare: true, description: 'Sign in to Claude with another account', icon: 'account' },

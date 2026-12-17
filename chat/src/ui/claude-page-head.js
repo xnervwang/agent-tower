@@ -12,15 +12,15 @@
  *
  * html(): the header's markup. With { sideBar: true } it is the header of a page in the sidebar, as the panel's new
  * look draws its own there: marked data-side-bar, with Bookmarks alone after the title, the view's title bar having the
- * folder's other conversations and a new one (media/claude-side-head.css draws it, and only once the conversation has
- * a title). A Codex conversation's in a tab is html() too, renaming it through Codex. heading(): the same header with
- * the conversation's title as a heading, which the page paints (media/chat.js), in place of the title button: a Codex
- * sub-agent's; codex-chrome.js puts Codex's own More and Settings before the buttons.
+ * folder's other conversations and a new one (media/claude-side-head.css draws it, and only once the conversation has a
+ * title). A Codex conversation's header in a tab is also html(), and renaming it goes through Codex. heading(): the
+ * same header with the conversation's title as a heading, which the page paints (media/chat.js), in place of the title
+ * button: a Codex sub-agent's; codex-chrome.js puts Codex's own More and Settings before the buttons.
  */
 
-/* Each svg carries its own size and each path its fill, as every svg the page draws before its style sheets apply.
-   The marks are the Claude Code panel's new look's own: its header's bookmark is drawn on a 20px grid seen through
-   the 16px square at 2,2, the others on the 16px grid. */
+/* Each svg carries its own size and each path its fill, as every svg the page draws before its style sheets apply. The
+   marks are the Claude Code panel's own drawings from its new look: its header's bookmark is drawn on a 20px grid seen
+   through the 16px square at 2,2, the others on the 16px grid. */
 const svg = (cls, body, view = '0 0 16 16') => `<svg class="${cls}" viewBox="${view}" width="16" height="16" aria-hidden="true" focusable="false">${body.replace(/<path /g, '<path fill="none" ')}</svg>`;
 const BOOKMARK_VIEW = '2 2 16 16';
 const BOOKMARK = 'M12.175 3.625L7.825 3.625C6.705 3.625 6.145 3.625 5.717 3.843C5.341 4.035 5.035 4.341 4.843 4.717C4.625 5.145 4.625 5.705 4.625 6.825L4.625 14.27C4.625 15.23 4.625 15.709 4.825 15.976C5 16.209 5.267 16.354 5.557 16.373C5.89 16.396 6.293 16.134 7.097 15.611L9.128 14.291L9.128 14.291C9.443 14.085 9.601 13.983 9.771 13.943C9.922 13.907 10.078 13.907 10.229 13.943C10.399 13.983 10.557 14.085 10.872 14.291L12.903 15.611C13.707 16.134 14.11 16.396 14.443 16.373C14.733 16.354 15 16.209 15.175 15.976C15.375 15.709 15.375 15.23 15.375 14.27L15.375 6.825C15.375 5.705 15.375 5.145 15.157 4.717C14.965 4.341 14.659 4.035 14.283 3.843C13.855 3.625 13.295 3.625 12.175 3.625Z';

@@ -35,7 +35,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .md :not(pre, a) > code {
   background: var(--vscode-textPreformat-background, #7f7f7f26);
 }
 
-/* A code block's words not highlighted as a kind of code are in the panel's text colour, not the reply's reading
+/* Plain text in a code block (not highlighted as any language) is in the panel's text colour, not the reply's reading
    ink. */
 body:not([data-agent="Codex"]) .md pre {
   color: var(--cc-primary, inherit);
@@ -83,8 +83,8 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .msg.reply > .reply-acts > .
   outline-offset: -1px;
 }
 /* In a page no wider than 380px each is 20px wide, its 16px icon 2px in from each side, and the row starts 3px left of
-   the words, as the panel narrows them there. The class named twice weighs as much as claude-reply-room.css's rules
-   for a reply's row, which this sheet comes after, without reading their mark. */
+   the words, as the panel narrows them there. Naming the class twice gives these rules the specificity of
+   claude-reply-room.css's rules for a reply's row, which this sheet comes after, without matching their mark. */
 @media (max-width: 380px) {
   body:not([data-agent="Codex"]) .msg.reply > .reply-acts,
   body:not([data-agent="Codex"]) .msg.reply.tl.tl > .reply-acts {

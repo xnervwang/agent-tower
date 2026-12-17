@@ -1095,8 +1095,8 @@ function createEngine(ctx = {}) {
     },
     /* The session list's one-time import of a project (docs/protocol.md importSessions): Claude Code's archive, groups
        with their folds and unread marks, and the pins and title colours of Claude Code Plus's list (earlier-lists.js),
-       for the conversations whose transcripts are in the project folders of `folders` and of the folders below them, in
-       each channel's Claude Code folder; for every conversation without folders. null while it cannot all be read: past
+       for the conversations whose transcripts are in the project folders of `folders` or of their subfolders, in each
+       channel's Claude Code folder; for every conversation without folders. null while it cannot all be read: past
        earlier-lists.js's wait, or for a state database that does not answer, the first IMPORT_TRIES times. */
     importSessions: async (opts = {}) => {
       const folders = Array.isArray(opts && opts.folders) ? [...new Set(opts.folders.filter((f) => typeof f === 'string' && f))] : [];

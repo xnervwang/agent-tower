@@ -12,7 +12,7 @@
  *                        'blocked', 'permission-rule', 'automode-blocked', 'automode-unavailable',
  *                        'automode-parsing-error'
  *   refused_by           what refused it without asking: 'rule', 'hook', 'auto_mode', 'dont_ask'
- *   call_ended           how it ended, 'stopped_…' for one the user's stop ended
+ *   call_ended           how it ended; 'stopped_…' when the user stopped it
  *   remedy               { long_sleep: true } for a shell call refused as a long wait, { check_failure } for one auto
  *                        mode could not check
  * callEnd() is mapper.js's for each result of a subagent's call (its `end`, which the page draws).
@@ -22,7 +22,7 @@
 const DECLINED_HEAD = 'The user doesn\'t want to proceed with this tool use.';
 const STOP_HEAD = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing';
 const INTERRUPTED_HEAD = '[Request interrupted by user';
-/* The tools a plugin can withhold the result of, and how the result says so. */
+/* The tools whose result a plugin can withhold, and the words the result has then. */
 const WITHHELD_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode', 'Edit', 'Read', 'Write', 'Glob', 'Grep', 'NotebookEdit', 'TodoWrite', 'WebFetch', 'WebSearch']);
 const withheldHead = (tool) => `${tool} ran, and a plugin withheld its result: `;
 /* The program's refusals in the result's words alone: a long wait it blocked, a file the settings deny, and a call
@@ -37,7 +37,8 @@ const BLOCK_KINDS = new Set(['blocked', 'permission-rule', 'automode-blocked', '
 const REFUSERS = new Set(['rule', 'hook', 'auto_mode', 'dont_ask']);
 const SHELLS = new Set(['Bash', 'PowerShell']);
 
-/* Whether SendMessage's result says the message was not delivered: { success: false } with no delivery. */
+/* Whether SendMessage's result is { success: false } with no `delivery` field, which means the message was not
+   delivered. */
 function notDelivered(text) {
   try {
     const r = JSON.parse(String(text || ''));
@@ -45,7 +46,8 @@ function notDelivered(text) {
   } catch (_) { return false; }
 }
 
-/* The end of call `tool` whose result is `text`, an error or not, `entry` its tool_result_meta entry (null for none). */
+/* How call `tool` ended, given its result `text`, whether that is an error, and its tool_result_meta `entry` (null for
+   none). */
 function callEnd({ tool = '', text = '', isError = false, entry = null } = {}) {
   const t = String(text || '');
   const e = entry && typeof entry === 'object' ? entry : {};

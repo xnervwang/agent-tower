@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The room the mode's words take in plan mode on a Claude Code page, as the Claude Code panel's new look holds them: as
+ * The width of the mode button's words in plan mode on a Claude Code page, as on the Claude Code panel's new look: as
  * much as "Auto" takes where that is more than the plan mode's own name needs, so that the mode button keeps its width
  * as Shift+Tab moves between the two (claude-mode-pill.css). room() works it out from the two names' widths in the
  * words' font, in ems, so that it follows the chat's type size. follow() sets it on #tools as --cl-plan-room, again
@@ -20,13 +20,13 @@
     if (doc && doc.body && doc.body.dataset.agent === 'Claude Code') api.follow(doc, root);
   }
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* The name whose room plan mode's words keep. */
+  /* The mode name whose width plan mode's words keep. */
   const HOLD = 'Auto';
   const VAR = '--cl-plan-room';
 
   /* The room in ems: the wider of `hold` and `own` as `width(words)` measures them, over the font size `px`, rounded up
-     at the sixth place so that it never comes out narrower than the words; null where there is no font size or nothing
-     measures wider than nothing. */
+     at the sixth place so that it never comes out narrower than the words; null where there is no font size or both
+     widths are 0. */
   function room(width, px, own, hold = HOLD) {
     if (!(px > 0)) return null;
     const w = Math.max(width(hold) || 0, width(own || '') || 0);

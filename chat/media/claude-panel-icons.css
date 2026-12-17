@@ -3,11 +3,11 @@
    All rights reserved. */
 
 /* Icons of the Claude Code panel's new look that a Claude Code or OpenCode page draws as masks, each the panel's own
-   drawing from its icon table, unchanged: a 16-unit square of lines with round ends and joins, 1.25 units wide for an
-   icon at the size of a sign beside words (--cc-icon, 16px at the chat's 13px) and 1.67 for a small one (1px under the
-   chat's size, to an even number: 12px at 13px), as the panel strokes the two sizes. The sheets of the parts that show
-   them size and colour them, and say on which pages: a Codex page draws its own but where it shares a part's look
-   (claude-look.css's request card fold).
+   drawing from its icon table, unchanged: a 16-unit square of lines with round ends and joins, 1.25 units wide for a
+   full-size icon beside text (--cc-icon, 16px at the chat's 13px) and 1.67 for a small one (1px under the chat's size,
+   to an even number: 12px at 13px), as the panel strokes the two sizes. The sheets of the parts that show them size and
+   colour them, and say on which pages: a Codex page draws its own but where it shares a part's look (claude-look.css's
+   request card fold).
 
    --cc-sign-arrow-down, --cc-sign-arrow-up   small arrows, after the words of a row that shows more lines or options
    --cc-sign-caret-down, --cc-sign-caret-up   a card's fold button while it is open, and once it is folded

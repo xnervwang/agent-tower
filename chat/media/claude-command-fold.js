@@ -14,8 +14,9 @@
  *   shown too (`--spare`); more than that puts a row under the command, Show more where its words start and Open in
  *   editor at the right (footOf).
  * - Show more shows the whole command (shownRows), under Show less, which folds it again.
- * - Over its permission request's card folded to its title (lifted), any command of one line shows LIFTED_ROWS rows
- *   the same way, with Show more under them once more than one row more is hidden, as the panel's Bash row does then.
+ * - While its permission request's card is folded to its title (lifted), any one-line command shows LIFTED_ROWS rows
+ *   the same way, with Show more under them once two or more further rows are hidden, as the panel's Bash row does
+ *   then.
  *
  * A command of several lines whose box opens in an editor on a click whatever it shows, as the panel's does (opens:
  * longer than LONG characters, or of more than OPEN_LINES lines), each line a row block of its own in the box
@@ -112,10 +113,10 @@
   const lifted = (entry) => !!entry && !!entry.el && !!entry.el.classList && entry.el.classList.contains('waiting') && entry.held === false;
 
   /*
-   * What a folded command of one line of `rows` rows shows, Show more pressed or not (`presses` over 0), `least` rows
-   * shown before a press (ROWS, or LIFTED_ROWS over a folded card): { spare, more, less }. One row past what it shows
-   * is shown with it (`spare`); more rows than that hidden give Show more; once pressed, Show less. `rows` 0 is a box
-   * not laid out, which shows nothing under it.
+   * What a folded one-line command that wraps to `rows` rows shows: { spare, more, less }. `presses` over 0 means Show
+   * more was pressed, and `least` is how many rows show before a press (ROWS, or LIFTED_ROWS over a folded card). One
+   * row past what it shows is shown with it (`spare`); more rows than that hidden give Show more; once pressed, Show
+   * less. `rows` 0 is a box not laid out, which shows nothing under it.
    */
   function footOf(rows, presses, least = ROWS) {
     if (Number(presses) > 0) return { spare: false, more: false, less: true };

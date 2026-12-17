@@ -93,8 +93,8 @@
     const rows = list.filter((f) => f.one);
     return rows.some((f) => f.name[0].text.length > LONG_NAME) && rows.some((f) => f.value[0].text.length > LONG_VALUE);
   }
-  /* The value of the last field the box lists of input `input`, when it is a string on rows of its own: the text whose
-     end the row under the box shows once its lines are over (claude-box-cap.js paint); undefined for any other. */
+  /* The value of the last field the box lists for input `input`, when it is a multi-line string: the text whose end the
+     row under the box shows once its lines are over (claude-box-cap.js paint); undefined for any other. */
   function endOf(input) {
     const list = fields(input);
     const f = list[list.length - 1];

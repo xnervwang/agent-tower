@@ -7,10 +7,9 @@
    claude-own-message.css and claude-reply-prose.css, whose rules for them these replace or add to there. A Codex page
    keeps its own. */
 
-/* The pinned message casts no shadow. The page's background stays over the strip above it and beside it, as the
-   panel's sticky message has its background there, and 4px under it; then the rows scrolling up under it fade out
-   over 14px, as the panel's sticky message's header keeps its background 4px under the message and fades it out
-   over the 14px after. */
+/* The pinned message casts no shadow. The page's background stays over the strip above it and beside it, as the panel's
+   sticky message has its background there, and 4px under it; then the rows scrolling up under it fade out over 14px, as
+   under the panel's sticky message. */
 body:not([data-agent="Codex"]) #pinned {
   box-shadow: 0 -5px 0 5px var(--page-bg);
 }

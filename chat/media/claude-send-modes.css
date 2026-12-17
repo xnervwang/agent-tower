@@ -3,12 +3,12 @@
    All rights reserved. */
 
 /* A Claude Code page's send button in the permission mode in use (chat.js paintModePill names it on the body), as the
-   Claude Code panel's new look colours it: in Accept edits the text's ink, in Plan the theme's accent; Manual and
-   Auto keep Claude's orange (chat.css). Filled while there is something to send: in Accept edits in the text's ink,
-   lifted or deepened to stay clear of the page, with the page's ink for its arrow; in Plan in the theme's button
-   colour, kept from going too dark or too light. With nothing to send it has the mode's faint tint, 10% of the ink or
-   18% of the accent, and its arrow is the mode's colour 40% (Accept edits) or 70% (Plan) over the box's raised
-   background. High contrast themes keep their own outline (chat.css). */
+   Claude Code panel's new look colours it. The mode's colour is the text's ink in Accept edits and the theme's accent
+   in Plan; Manual and Auto keep Claude's orange (chat.css). With something to send the button is filled: in Accept
+   edits with that ink, lifted or deepened to stay clear of the page, its arrow in the page's ink; in Plan with the
+   theme's button colour, kept from going too dark or too light. With nothing to send it has the mode's faint tint, 10%
+   of the ink or 18% of the accent, and its arrow is the mode's colour at 40% in Accept edits or 70% in Plan, over the
+   box's raised background. High contrast themes keep their own outline (chat.css). */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast)[data-cl-mode="acceptEdits"] {
   --cl-send-mode: var(--vscode-foreground);
   --cl-send-tint: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);

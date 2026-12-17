@@ -136,7 +136,7 @@ body.vscode-high-contrast .cl-mode-line-more:hover {
   color: var(--at-fg, var(--vscode-foreground));
   background: var(--at-fill-hover, var(--vscode-list-hoverBackground));
 }
-/* In a high contrast theme the hovered × has the dashed outline of the accent the row's other buttons have there. */
+/* In a high contrast theme the hovered × gets the same dashed accent outline as the row's other buttons. */
 body.vscode-high-contrast .cl-mode-line-close:hover:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
@@ -149,9 +149,9 @@ body #composer:has(> .cl-mode-line:focus-within) {
 /* In a high contrast theme the panel draws the line as a box of its own over the message box: the contrast border over
    it and at its sides, out where the message box's edge is, and no edge under it. The message box's edge starts under
    the line, square at the top, as the panel's box under its notice: the box draws no edge of its own there but keeps
-   its room, and a box laid over it from the line's bottom edge draws the edge in the box's colours (its border colour,
-   which takes the focus colour while the focus is in the box), with its bottom corners. So no part of the box's edge
-   lies under the line's corners. */
+   its room, and an overlay starting at the line's bottom edge draws that edge in the box's border colour (the focus
+   colour while the focus is in the box), with the box's bottom corners. So no part of the box's edge lies under the
+   line's corners. */
 body.vscode-high-contrast .cl-mode-line {
   margin: -1px -1px 1px;
   border: 1px solid var(--at-hairline-strong, var(--vscode-contrastBorder));
@@ -181,9 +181,9 @@ body.vscode-high-contrast .cl-mode-line-link {
 }
 /* The focus ring of a high contrast theme goes round the message box under the line only, as the panel rings its input
    under a notice: 2px of the focus colour over the box's edge, one inside it and one outside, its top on the box's top
-   edge under the line, so the line keeps its own edge and the two meet in 2px of the focus colour. The ring is drawn on
-   a box laid over that part, from the line's bottom edge to the box's outer edge, with the box's bottom corners. While
-   the focus is in the line itself the box has no ring and its edges at rest. */
+   edge under the line, so the line keeps its own edge and the two meet in the ring. The ring is drawn on a box laid
+   over that part, from the line's bottom edge to the box's outer edge, with the box's bottom corners. While the focus
+   is in the line itself the box has no ring and its edges at rest. */
 body.vscode-high-contrast #composer:has(> .cl-mode-line) {
   position: relative;
 }

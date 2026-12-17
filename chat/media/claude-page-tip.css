@@ -2,13 +2,12 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The tip a Claude Code or OpenCode page draws for anything with a title (claude-page-tip.js), as the Claude Code
-   panel's new look draws a tip, the same as the tip of a place (claude-place-tip.css): on the raised surface inside the
-   control's edge, corners of 8px and a menu's shadow, in the read ink at 12/13 of the chat's text, lines 1.4 high, 5px
-   over and under its words and 10px at their sides; as wide as its words, up to 26em and 16px less than the page, and
-   up to the page less 16px for a tip taller than a third of the page; taking no pointer; faded in over 0.12s unless
-   motion is reduced. It is a popover, over everything else on the page; the page places it. A Codex page keeps the
-   browser's tooltip. */
+/* The tip a Claude Code or OpenCode page draws for anything with a title (claude-page-tip.js), drawn as the Claude Code
+   panel's new look draws a tip and the same as a place's tip (claude-place-tip.css): on the raised surface inside the
+   control's edge with a menu's shadow, in the read ink, as wide as its words up to 26em and 16px less than the page, or
+   up to the page less 16px for a tip taller than a third of the page. It takes no pointer and fades in unless motion is
+   reduced. It is a popover, over everything else on the page; the page places it. A Codex page keeps the browser's
+   tooltip. */
 
 body:not([data-agent="Codex"]) .cc-page-tip {
   position: fixed;

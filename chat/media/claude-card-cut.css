@@ -6,7 +6,7 @@
    the page does not fold), as the Claude Code panel's card writes it: in the page's font (the chat's on a Claude Code
    or OpenCode page, chat.css --at-page-font) at the meta size and the quiet ink, never broken, the end's words on a row
    of their own when they do not fit after the line, on every page's card (a Codex page's call rows do not cut their
-   lines). After claude-line-cut.css, whose words for a call's row these are. */
+   lines). They follow claude-line-cut.css, which draws the same words in a call's row. */
 body[data-agent] .tool-diff.perm-diff .diff-cut {
   color: var(--cc-quiet);
   font-family: var(--at-page-font);

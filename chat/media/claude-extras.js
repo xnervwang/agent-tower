@@ -169,9 +169,9 @@
       title: str(s.title), rows: s.rows.filter((r) => r && r.label).map((r) => ({ label: STATUS_LABELS[r.label] || str(r.label), value: str(r.value) })),
     }));
     const mcp = (Array.isArray(d.mcpServers) ? d.mcpServers : []).filter((m) => m && m.name);
-    /* Not a second time where the program's own sections have its MCP servers: a section of them, or a row of them in
-       another section (Environment's "MCP servers  1 connected · /mcp"), which is all Claude Code's panel shows of
-       them in Status; what is done to a server is on /mcp's pages. */
+    /* The MCP servers are not listed again where the program's own sections already list them: a section of them, or a
+       row of them in another section (Environment's "MCP servers 1 connected · /mcp"), which is all Claude Code's panel
+       shows of them in Status; what is done to a server is on /mcp's pages. */
     if (mcp.length && !out.some((x) => /^MCP\b/i.test(x.title) || x.rows.some((r) => /^MCP\b/i.test(r.label)))) {
       out.push({ title: 'MCP servers', rows: mcp.map((m) => ({
         label: str(m.name),
@@ -2789,13 +2789,13 @@
       out.push(mcpFoot());
       return out;
     }
-    /* Learn more about MCP under a hairline, at the end of every page of the dialog, as the panel's has it. */
+    /* Learn more about MCP under a hairline, at the end of every page of the dialog, as on the panel. */
     function mcpFoot() {
       const foot = el('div', 'cl-hook-foot');
       foot.append(webLink(el('a', 'cl-link', 'Learn more about MCP'), MCP_DOCS));
       return foot;
     }
-    /* A search box in a box of its own, which draws the panel's magnifier at its start (claude-extras.css). */
+    /* Wraps a search field in a box of its own, which draws the panel's magnifier at its start (claude-extras.css). */
     function searchBox(input) {
       const box = el('div', 'cl-search-box');
       box.append(input);
@@ -2835,7 +2835,8 @@
     function drawMcpServer(d, v, s) {
       const out = [stepHead(bidiSafe(mcpShownName(s)), () => { if (!v.busy) { mcpBack(v); paintDialog(); } }, !!v.busy)];
       out.push(...mcpLines(v, s));
-      /* Its error under its buttons, in the box with a crossed circle the panel's new look draws a failure in. */
+      /* Its error goes under its buttons, in the box with a crossed circle that the panel's new look uses for a
+         failure. */
       const error = !(dialog.mcpResult && dialog.mcpResult.warn && v.errorAt !== 'reading') && s.error ? el('div', 'cl-dialog-message warn cl-mcp-error', bidiSafe(mcpErrorLine(s.error))) : null;
       const head = el('div', 'cl-mcp-detail-head');
       head.append(mcpBadge(s));

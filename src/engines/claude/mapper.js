@@ -374,12 +374,12 @@ function planOf(id, input, at) {
 const localText = (raw) => String(raw || '').replace(/<\/?local-command-(?:stdout|stderr)>/g, '').trim();
 
 /*
- * The output of a command the program ran itself (/model, /rename and the like) as a line for the user: an `other` event
- * of kind 'localCommand', `title` its first line without Markdown code marks, `text` the whole of it, `detail` the
- * command and its arguments when the program names them, with the form the program gives the answer in (`form`, one
- * of NOTE_FORMS, by which Claude Code's panel draws it as a note), how the command came out when the program says
- * (`outcome`, its kind, such as 'unavailable_headless'), and `plugin` true for a command a plugin started; status
- * 'failed' for what it wrote to stderr. null for none.
+ * The output of a command the program ran itself (/model, /rename and the like) as a line for the user: an `other`
+ * event of kind 'localCommand', `title` its first line without Markdown code marks, `text` the whole of it, `detail`
+ * the command and its arguments when the program names them, with the answer's form (`form`, one of NOTE_FORMS, by
+ * which Claude Code's panel draws it as a note), its outcome when the program gives one (`outcome`, its kind, such as
+ * 'unavailable_headless'), and `plugin` true for a command a plugin started; status 'failed' for what it wrote to
+ * stderr. null for none.
  */
 const NOTE_FORMS = new Set(['note', 'note_and_more', 'columns']);
 function localCommandOf(raw, { command = '', args = '', form = '', outcome = null, plugin = '', id = '', at } = {}) {
@@ -950,7 +950,7 @@ function requestOf(req) {
   }
   if ((tool === 'Read' || tool === 'Glob' || tool === 'Grep') && req.blocked_path) {
     const out = { kind: 'read-outside', tool, summary, path: String(req.blocked_path), detail: req.decision_reason || undefined };
-    /* A search's card shows what it searches for, as for one inside the project. */
+    /* A search's card shows what it searches for, as it does for a search inside the project. */
     if (tool !== 'Read' && Object.keys(input).length) out.input = input;
     return out;
   }
@@ -1051,8 +1051,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   /* The compaction that ended last, until the message after its compact_boundary has come: that message carries its
      summary. null for none. */
   let compacted = null;
-  /* Why the program refused the compaction asked for last (a status message's compact_error), until its reply of its own
-     making that says so has come: that reply is drawn as a reply, as the Claude Code panel draws it, not as a line. */
+  /* Why the program refused the compaction asked for last (a status message's compact_error), until the program's own
+     reply saying so arrives; the Claude Code panel draws that reply as a reply, not as a line. */
   let refusedCompaction = '';
   const streamed = new Set();
   /* The model call each thread streams, by its parent ('' for the main thread): the message.id its message_start
@@ -1393,7 +1393,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       }
       /* A failed call whose words are for the model rather than the person (forClaudeOf()). */
       const entry = resultMetaOf(msg.tool_result_meta, id);
-      /* How a subagent's call ended, where not Done, in the word its details give it (call-end.js). */
+      /* How a subagent's call ended, where not Done, in the word its result details use (call-end.js). */
       if (msg.parent_tool_use_id) {
         const end = callEnd({ tool: toolNames.get(id) || '', text: ev.content, isError: ev.isError, entry });
         if (end !== 'Done') ev.end = end;

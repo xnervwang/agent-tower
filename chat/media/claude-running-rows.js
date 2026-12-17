@@ -12,9 +12,10 @@
  *                         claude-bg-started.js's (chat.js backgroundLine).
  *   a subagent's call     one line: Agent and the task's title, which is the row's button, with an arrow after it; at
  *                         the line's right what the subagent is at (agentEnd(): its last call while it works, Waiting
- *                         while it waits on work of its own, Needs input while a request of its waits, how long it took
- *                         once it finished, a pill for one that failed or was stopped), then the icon that opens its
- *                         details on the agent map, where the map lists it. Its start and end times are under the line.
+ *                         while it waits on work of its own, Needs input while one of its requests waits, how long it
+ *                         took once it finished, a pill for one that failed or was stopped), then the icon that opens
+ *                         its details on the agent map when the map lists it. Its start and end times are under the
+ *                         line.
  *                         The subagent's box (chat.js childBox) shows only once the row is opened (paintAgent()).
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeRunningRows before chat.js.
@@ -26,7 +27,7 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   const SHELLS = new Set(['Bash', 'PowerShell']);
   const SUBAGENT_CALL = /^(?:Agent|Task)$/;
-  /* The most characters of what a subagent is at that its row shows. */
+  /* The most characters of the subagent's current activity that its row shows. */
   const ACTIVITY_MOST = 120;
   /* The classes this file puts on a row and the parts it adds to it. */
   const ROW = 'agent-row';
@@ -111,7 +112,7 @@
     return svg;
   }
 
-  /* The parts this file adds to subagent call row `entry`, made once. */
+  /* The parts this file adds to subagent call row `entry`, created on first use. */
   function partsOf(entry) {
     let p = parts.get(entry);
     if (p) return p;
@@ -137,10 +138,10 @@
   }
 
   /*
-   * Draws call row `entry` of `item` as a subagent's call, where the call started one (`item.child`): `waits` whether a
-   * request of the subagent's waits, `parked` whether it waits on work of its own, `times` its start and end times as
-   * the row writes them, `show` what its icon does, null where the agent map does not list it. The title takes the
-   * row's button from its head, with the row's state of being open.
+   * Draws call row `entry` of `item` as a subagent's call when the call started a subagent (`item.child`): `waits`
+   * whether a request of the subagent's waits, `parked` whether it waits on work of its own, `times` its start and end
+   * times as the row writes them, `show` what its icon does, null where the agent map does not list it. The title takes
+   * over the row's button from its head, along with whether the row is open.
    */
   function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null } = {}) {
     if (!entry || !entry.el || !entry.head || !entry.summary) return false;

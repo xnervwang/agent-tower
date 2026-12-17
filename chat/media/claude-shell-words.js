@@ -194,15 +194,15 @@
     });
   }
 
-  /* A word with a hyphen in it, at most HYPHEN_SIDE characters on either side of the hyphen that are not blanks or
-     slashes: the panel keeps it on one row (`cmd-word`, claude-call-marks.css), so that a command wraps between words
-     and not at a hyphen, and a longer one in pieces of that size. */
+  /* A hyphenated word, at most HYPHEN_SIDE characters on either side of the hyphen that are not blanks or slashes: the
+     panel keeps it on one row (`cmd-word`, claude-call-marks.css), so that a command wraps between words and not at a
+     hyphen, and a longer one in pieces of that size. */
   const HYPHEN_SIDE = 12;
   const HYPHENED = new RegExp(`([^\\s\\\\/]{0,${HYPHEN_SIDE}}-[^\\s\\\\/]{0,${HYPHEN_SIDE}})`, 'u');
   /* A slash after three characters that are not blanks, or at the start, and before three that are neither blanks nor
-     slashes; a backslash too in a line that names a Windows drive: in a line with a run of at least RUN characters that
-     are not blanks, the panel lets a row break after it (a <wbr>), within the first SLASHES characters of each stretch
-     of text between the hyphenated words. */
+     slashes, and also a backslash in a line that names a Windows drive. In a line with a run of at least RUN non-blank
+     characters, the panel lets a row break after such a slash (a <wbr>), within the first SLASHES characters of each
+     stretch of text between the hyphenated words. */
   const SLASH = /((?:^|\S{3})\/)(?=[^\s\\/]{3})/;
   const DRIVE_SLASH = /((?:^|\S{3})[\\/])(?=[^\s\\/]{3})/;
   const DRIVE = /\b[A-Za-z]:\\/;
@@ -238,9 +238,9 @@
     });
   }
 
-  /* Writes `command` in `pre` as pieces() gives it, each stretch outside the odd characters, in the first LONG
-     characters of its line, and each program broken as breaks() gives it, unless `pre` still holds what it wrote there
-     last (`pre.dataset.words`, and its first node unchanged since). */
+  /* Writes `command` in `pre`, split by pieces() into stretches outside the odd characters (within the first LONG
+     characters of its line), with each program broken by breaks(), unless `pre` still holds what it wrote there last
+     (`pre.dataset.words`, and its first node unchanged since). */
   function paint(pre, command, marks = true) {
     const key = `${marks ? 1 : 0}${command == null ? '' : command}`;
     if (pre.dataset.words === key && pre.firstChild === pre.wordsFirst) return;

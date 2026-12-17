@@ -23,8 +23,8 @@ body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog,
 body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog {
   --map-working-mark: #22c55e;
 }
-/* A card's dot while what it shows runs (a detached command, a claude -p or claude --bg session), in the same green as
-   the tree's and the tasks' rows, as Claude Code Plus marks everything that runs in its map. */
+/* A card's dot while the thing it shows is running (a detached command, a claude -p or claude --bg session), in the
+   same green as the tree's and the tasks' rows, as Claude Code Plus marks everything that runs in its map. */
 body[data-agent="Claude Code"] .map-dialog .map-card .map-dot.dot-working {
   background: var(--map-working-mark);
 }

@@ -8,7 +8,7 @@
  * writes the row of a failed command and of an MCP call, for the chat page (media/chat.js; claude-call-heads.css lays
  * the run out):
  *
- * - about()    what an MCP call works on, the file the editor's problems are asked for among them, in a part of its
+ * - about()    what an MCP call works on (for the editor's problems, the file they are asked for), in a part of its
  *              own after the tool's words, a space before it, in the small size and the quiet ink: "Rates MCP · lookup
  *              rate  groceries".
  * - together() whether the tool's words keep together, moving whole to the next line when they do not fit after the
@@ -27,7 +27,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ClaudeCallHeads = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* How many characters an MCP tool's words are at most to keep together. */
+  /* The longest an MCP tool's words can be, in characters, and still be kept on one line. */
   const TOGETHER = 24;
 
   /* Writes `text`, what the call works on, in the span.tool-about after `summary`, the tool's words: made with a space
@@ -48,23 +48,23 @@
     return box;
   }
 
-  /* Marks `summary` data-together while its words, `words`, keep together (TOGETHER). */
+  /* Marks `summary` data-together while `words` is short enough to keep on one line (TOGETHER). */
   function together(summary, words) {
     const n = typeof words === 'string' ? [...words].length : 0;
     summary.toggleAttribute('data-together', n > 0 && n <= TOGETHER);
   }
 
-  /* Gives `lead`, the run of the row's words, the words at the right of its first line, `text`, as data-beside; none
-     while there are none. */
+  /* Sets data-beside on `lead` (the run of the row's words) to `text`, the words at the right of its first line;
+     removes it when there are none. */
   function beside(lead, text) {
     if (!lead) return;
     const words = typeof text === 'string' ? text : '';
     if (words) { if (lead.dataset.beside !== words) lead.dataset.beside = words; } else if ('beside' in lead.dataset) delete lead.dataset.beside;
   }
 
-  /* How many fields an input lists at most, how many of them it shows while it has more, how long a value is shown at
-     most before an ellipsis, how long a name is at most to stand in the column of names, and to stand in the wider
-     column of the names of up to WIDE characters, as the panel lists them. */
+  /* The panel's limits for an input's fields: it lists LISTED at most and shows SHOWN of them while there are more,
+     shows a value up to VALUE_MAX characters before an ellipsis, and keeps a name in the column of names up to
+     IN_COLUMN characters, or in the wider column up to WIDE. */
   const LISTED = 60;
   const SHOWN = 4;
   const VALUE_MAX = 1000;
@@ -100,16 +100,15 @@
   }
 
   /* Writes `raw`'s fields (plainFields) in `pre` as the panel lists them under Request: a field to a line, span.field,
-     its name in span.field-name with a space after it and then its value, the names in a column (columns(), in
-     --names and --all-names); a field whose name is longer than IN_COLUMN characters or not plain ASCII marked
-     data-past, and data-wide while it may stand in the wider column. Up to LISTED fields show whole; an input of more
-     shows its first SHOWN and folds the rest, the LISTED-th followed by an ellipsis, under a count of them ("56 more
-     fields") that unfolds them and then reads Show less, beside Open in editor (`open`), in a div.out-foot after `pre`;
-     each of its values is then on one row (data-one) until they unfold, its new lines and other characters that do
-     not show written as their pictures (`opts.visible`), a new line's with a space at each side, as the panel writes
-     them. `opts.measure` gives a name's width in em. Marks `pre` data-fields; leaves `pre` as it is, unmarked, for an
-     input that is not an object, and as it is when it holds these fields already. Gives back whether it holds
-     fields. */
+     its name in span.field-name, then its value, the names in a column (columns(), in --names and --all-names); a field
+     whose name is longer than IN_COLUMN characters or not plain ASCII marked data-past, and data-wide while it may
+     stand in the wider column. Up to LISTED fields show whole; an input of more shows its first SHOWN and folds the
+     rest, the LISTED-th followed by an ellipsis, under a count of them ("56 more fields") that unfolds them and then
+     reads Show less; the count and Open in editor (`open`) sit in a div.out-foot after `pre`. Each of its values is
+     then on one row (data-one) until they unfold, its new lines and other characters that do not show written as their
+     pictures (`opts.visible`), a new line's picture with a space at each side, as the panel writes them. `opts.measure`
+     gives a name's width in em. Marks `pre` data-fields; leaves `pre` as it is, unmarked, for an input that is not an
+     object, and as it is when it holds these fields already. Gives back whether it holds fields. */
   function fields(pre, raw, doc, opts = {}) {
     const all = plainFields(raw);
     const key = all ? JSON.stringify(all) : '';
@@ -185,8 +184,8 @@
     return true;
   }
 
-  /* A measure of names for fields(): a name's width in em of the page's font, as the panel measures the names of an
-     input's fields, at 11px on a canvas of `doc`; null where `doc` has no canvas. */
+  /* Measures names for fields(): a name's width in em of the page's font, measured at 11px on a canvas of `doc` as the
+     panel measures field names; null where `doc` has no canvas. */
   function nameWidth(doc) {
     const cv = doc && typeof doc.createElement === 'function' ? doc.createElement('canvas') : null;
     const cx = cv && typeof cv.getContext === 'function' ? cv.getContext('2d') : null;

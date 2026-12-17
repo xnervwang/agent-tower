@@ -23,7 +23,8 @@
  *             are dropped. A key is a conversation's session id, or REMOTE followed by the id for one that runs in the
  *             cloud, which has no transcript on this computer and is left out
  *
- * Claude Code Plus keeps no unread marks of its own: it marks a conversation unread through Claude Code's, above.
+ * Claude Code Plus keeps no unread marks of its own: it marks a conversation unread through Claude Code's unread list,
+ * above.
  *
  * Claude Code Plus kept its two files under the earlier id xnervwang.claude-code-extras until it copied them to its
  * own folder, so a file is read from the earlier folder only when its own has none. VS Code keeps an extension's global
@@ -121,8 +122,8 @@ function scopeOf(folder, { platform = process.platform, home = os.homedir(), rea
   return p.replace(WORKTREE, '');
 }
 
-/* The session ids of Claude Code's unread list `keys`, read as Claude Code reads it: the strings of up to KEY_MAX
-   UTF-16 units, repeats dropped, the last UNREAD_MAX; then the keys that are a conversation's session id. */
+/* The session ids of Claude Code's unread list `keys`, parsed the way Claude Code parses it: the strings of up to
+   KEY_MAX UTF-16 units, repeats dropped, the last UNREAD_MAX; then the keys that are a conversation's session id. */
 function unreadIds(keys) {
   const seen = new Set();
   for (const k of Array.isArray(keys) ? keys : []) if (typeof k === 'string' && k.length > 0 && k.length <= KEY_MAX) seen.add(k);

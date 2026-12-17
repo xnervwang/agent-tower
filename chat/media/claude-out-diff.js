@@ -28,14 +28,16 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ClaudeOutDiff = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* A hunk's head, with the counts of the lines it takes and gives; a line that names the file a hunk is of. */
+  /* A hunk's head, with the counts of the lines it removes and adds; and a line naming the file a hunk belongs to. */
   const HUNK = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/;
   const ABOUT = /^(?:diff|index|---|\+\+\+|(?:old|new|new file|deleted file) mode|(?:dis)?similarity|rename|copy) /;
   const SIGNS = new Map([['+', 'added'], ['-', 'removed']]);
   /* A diff of words rather than of lines. */
   const WORDS = /--(?:word-diff|color-words)/;
-  /* How many lines a diff has at least to fold its head; how far in its first change is at least; how many lines show
-     as they are at most past those a fold shows, and how many of the hunk show after its first change. */
+  /* A diff's head folds once the diff has at least FOLD_PAST lines and its first change is at least FIRST_CHANGE lines
+     in; up to SPARE lines past what a fold shows are shown as they are, and SHOWN lines of the hunk show after its
+     first change.
+     */
   const FOLD_PAST = 8;
   const FIRST_CHANGE = 5;
   const SPARE = 3;
@@ -43,7 +45,7 @@
   /* How long a line and the one it is paired with are at most for the characters it changed to be marked. */
   const MARKED_MOST = 500;
 
-  /* The kinds of `lines`, what `command` printed: an array with one for each line of a hunk or about one (holes for
+  /* The kinds of `lines`, the output of `command`: an array with one for each line of a hunk or about one (holes for
      the others), or null for an output with no hunk or a diff of words. */
   function kinds(command, lines) {
     if (WORDS.test(String(command || '')) || !lines.some((l) => l.startsWith('@@ -'))) return null;
@@ -65,9 +67,9 @@
     return out;
   }
 
-  /* The fold of `text`, what `command` printed, that keeps a diff's first line and its hunk in sight and folds the lines
-     about the file between them: { head, hidden, rest, tail, total, diff: true }, as the page draws a fold over the
-     middle, or `base`, the page's own fold, for any other output. */
+  /* The fold of `text`, the output of `command`, that keeps a diff's first line and its hunk in sight and folds the
+     lines about the file between them: { head, hidden, rest, tail, total, diff: true }, as the page draws a fold over
+     the middle, or `base`, the page's own fold, for any other output. */
   function fold(command, text, base) {
     const lines = String(text == null ? '' : text).split('\n');
     const k = kinds(command, lines);
@@ -94,10 +96,10 @@
     return [...Array(head).keys(), ...Array.from({ length: tail }, (_, i) => total - tail + i)];
   }
 
-  /* The characters each line of `lines` removed or added changed against the one it is paired with, by index:
-     { index: [[start, end], ...] } of the line's words after its sign, as `marksOf` (ClaudeCardDiff.marksOf) gives
-     them for rows { k, t }; a note of git's on a missing newline takes no place among the rows, and a line over
-     MARKED_MOST characters, or paired with one, has none. */
+  /* For each removed or added line of `lines`, by index, the characters it changed against the line it is paired with:
+     { index: [[start, end], ...] } of the line's words after its sign, as `marksOf` (ClaudeCardDiff.marksOf) gives them
+     for rows { k, t }; git's "No newline at end of file" note is not counted as a row, and a line over MARKED_MOST
+     characters, or paired with one, has none. */
   function marked(lines, k, marksOf) {
     const out = new Map();
     if (!k || typeof marksOf !== 'function') return out;
@@ -110,10 +112,10 @@
   }
 
   /* Marks the lines the page drew in `pre` (span.out-line, in order) with the kinds of the output's `lines` (kinds()),
-     the box showing them as `fold` folds them; a line of a hunk has its sign in span.diff-sign and --hang, the room
-     its words wrap under, as the panel's: five characters and the spaces they start with, eight at most, a tab two;
-     `pre` is out-diff while it holds such a line; the characters a line changed (marked(), with `marksOf`) are in
-     span.diff-word. Takes the marks away for `k` null. */
+     folded as `fold` says; a line of a hunk has its sign in span.diff-sign and --hang, the room its words wrap under,
+     as the panel's: five characters and the spaces they start with, eight at most, a tab two; `pre` is out-diff while
+     it holds such a line; the characters a line changed (marked(), with `marksOf`) are in span.diff-word. Takes the
+     marks away for `k` null. */
   function paint(pre, lines, k, fold, marksOf) {
     if (!pre) return;
     const spans = [...pre.children].filter((c) => c.classList.contains('out-line'));

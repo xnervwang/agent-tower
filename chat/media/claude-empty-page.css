@@ -6,8 +6,8 @@
    panel's new look draws its own, after chat.css, whose rules for them it replaces. A Codex page keeps chat.css's. */
 
 /* The wordmark as high as the panel's: 1.6 times the chat's text size, at most 11% of the page's width, and 1.9 times
-   it on a page at least 52 times the text size wide and 480px high, where the panel draws its own larger. The row of
-   the wordmark keeps the panel's 14px under it, so that what is under it moves down as the wordmark grows. Over Learn
+   it on a page at least 52 times the text size wide and 480px high, where the panel draws its own larger. The
+   wordmark's row keeps the panel's 14px below it, so the content below moves down as the wordmark grows. Over Learn
    Claude Code it is as high, with the room under it that chat.css gives it there. */
 body:not([data-agent="Codex"]) #welcome {
   --wordmark-h: min(var(--vscode-chat-font-size, 13px) * 1.6, 11vw);
@@ -76,9 +76,8 @@ body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words
   }
 }
 
-/* Keys a tip names (claude-empty-tips.js), as the panel draws them: a row of caps 6px apart and a line high, each in
-   the line's colour at 2px under the chat's text size, weight 500, at least 16px wide with 4px at its sides, its frame
-   1px of that colour (2px at its foot) with corners of 2px, starting 1px under the cap's top. */
+/* Keys a tip names (claude-empty-tips.js), as the panel draws them: a row of key caps, each in the line's colour and
+   framed in it, the frame thicker at its foot and starting 1px under the cap's top. */
 body:not([data-agent="Codex"])[data-agent="Claude Code"] #welcome .welcome-words > p .empty-keys {
   display: inline-flex;
   align-items: center;

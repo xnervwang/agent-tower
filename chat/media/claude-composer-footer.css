@@ -278,9 +278,9 @@ body[data-agent="OpenCode"] #ctxBox .ctx-model {
   overflow-wrap: anywhere;
 }
 
-/* Both lines wrap as the words of the panel's box do, its lines made pretty, so that a line too long for the box breaks
-   before "auto-compact." rather than at its hyphen. In a dark theme the line under the first is the quiet ink .03
-   lighter, as the panel's box has its secondary ink. */
+/* Both lines wrap as in the panel's box, with text-wrap pretty, so that a line too long for the box breaks before
+   "auto-compact." rather than at its hyphen. In a dark theme the line under the first is the quiet ink .03 lighter, as
+   the panel's box has its secondary ink. */
 body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining {
   text-wrap-style: pretty;
 }
@@ -288,10 +288,9 @@ body.vscode-dark:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {
   color: oklab(from var(--cc-quiet, var(--muted)) calc(l + 0.03) a b);
 }
 /* With the breakdown in it, the box as Claude Code Plus draws its own over the panel's ring: the hover widget's
-   background, edge and words, corners of 5px, 8px by 10px around the words, its shadow in every theme, the words 2px
-   under the chat's size; as wide as the view less 16px, up to 352px. The two lines of what is left and what a click
-   does run on as one paragraph, and those two, Free space and the shares are the words at 80% over the background.
-   A category's name is never cut short. */
+   colours, corners and shadow in every theme, the words 2px under the chat's size, as wide as the view less 16px, up to
+   352px. The two lines of what is left and what a click does run on as one paragraph; they, Free space and the shares
+   are in the words' colour at 80% over the background. A category's name is never cut short. */
 body:not([data-agent="Codex"]) #ctxBox:not(.ctx-brief) {
   --ctx-soft: color-mix(in srgb, var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground)) 80%, var(--vscode-editorHoverWidget-background, var(--at-raised)));
   width: max(160px, min(352px, 100vw - 16px));

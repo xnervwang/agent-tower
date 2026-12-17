@@ -260,8 +260,8 @@
       const name = r.kind === 'command' ? `/${r.command.name}` : r.name;
       const words = r.kind === 'command' ? button('cl-skill-words cl-option', null, () => { const c = r.command; close(); pick(c); }) : el('div', 'cl-skill-words');
       /* The names in a column of one width where the list is wide, so that the descriptions line up whether or not a
-         row has a state; the description under the name where it is narrow (claude-command-filter.css). A command's
-         shorter words for the menu where the program gives them (menuDescription), as the panel's (wordsOf). */
+         row has a state; the description under the name where it is narrow (claude-command-filter.css). A command uses
+         the shorter menu description where the program gives one (menuDescription), as the panel does (wordsOf). */
       words.append(el('span', 'cl-skill-name', name), el('span', 'cl-skill-desc', r.kind === 'command' ? wordsOf(r.command) : text(s.description)));
       if (v) words.append(el('span', 'cl-skill-source', v.source));
       if (r.kind === 'command' && r.command.description) words.title = r.command.description;

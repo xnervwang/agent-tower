@@ -3,9 +3,8 @@
    All rights reserved. */
 
 /* An MCP server's form on a Claude Code page (claude-extras.js fillMcp), as the Claude Code panel's new look draws it:
-   the server's words in the read ink, not the grey of a request's note, and Send and Decline side by side at the left,
-   8px apart, each at least 91px wide and 28px high with its words in the middle at the regular weight and corners of
-   4px; Send in the main button's colours, Decline in the quiet button's words on a control's fill inside the quiet
+   the server's words in the read ink, not the grey of a request's note, and Send and Decline side by side at the left;
+   Send in the main button's colours, Decline in the quiet button's text colour on a control's fill inside the quiet
    button's 1px edge (the strong hairline; the contrast border in a high contrast theme). After claude-look.css and
    claude-extras.css, whose rules for a request card's note and answers it replaces on this card. */
 body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) .cl-dialog-body > .cl-mcp-message {
@@ -44,8 +43,7 @@ body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .per
   border-color: var(--vscode-button-hoverBackground, var(--vscode-button-background));
 }
 /* A field's name in the primary ink at a weight of 500, a pixel under the chat's text, and "(optional)" after it in the
-   quiet ink at the regular weight, as the panel's new look names a form's fields, in place of claude-extras.css's
-   small grey bold name. */
+   quiet ink at the regular weight, as on the panel's new look, in place of claude-extras.css's small grey bold name. */
 body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) .cl-mcp-label {
   font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
   font-weight: 500;
