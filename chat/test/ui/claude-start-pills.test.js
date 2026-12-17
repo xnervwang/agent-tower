@@ -85,8 +85,12 @@ test('the sheet draws the buttons as the panel\'s new look does while the mode i
   assert.equal(of(`${P} #tools .model-pill #model .model-name[data-model-unknown]`).color, 'var(--cc-quiet)', 'an unknown model in the quiet ink');
   assert.equal(of(`${P} .mode-pick[data-pending] > .mode-icon`).visibility, 'hidden', 'Manual\'s icon hidden, its room kept');
   assert.equal(of(`${P} .mode-pick[data-pending] > select`).translate, '-8px', 'the word moved back by half the 16px icon');
-  assert.equal(of(`${P}:not(.vscode-high-contrast) .mode-pick[data-pending][aria-expanded="false"]:not(:hover):not(:focus-within)`).color, 'var(--cc-quiet)',
-    'the word in the quiet ink at rest, but for a high contrast theme');
+  const quiet = `${P}:not(.vscode-high-contrast) #tools .mode-pick[data-pending][aria-expanded="false"]:not(:hover):not(:focus-within)`;
+  assert.equal(of(quiet).color, 'var(--cc-quiet)', 'the word in the quiet ink at rest, but for a high contrast theme');
+  /* claude-mode-pill.css gives the button the text colour by a selector with #tools in it. */
+  const ink = 'body:not([data-agent="Codex"]) #tools .send-group .mode-pick';
+  assert.equal(css.of(css.rulesOf(read('media', 'claude-mode-pill.css')), ink).color, 'var(--cc-primary)', 'the mode button in the text colour otherwise');
+  assert.ok(css.compare(css.specificity(quiet), css.specificity(ink)) > 0, 'and the quiet ink wins over it while the mode is pending');
   assert.equal(of(`${P} .mode-pick[data-pending]`).animation, 'cl-wait-for-mode 0s step-end 3s backwards', 'not shown for its first 3 seconds');
   assert.match(read('media', 'claude-start-pills.css'), /@keyframes cl-wait-for-mode \{\s*0% \{ visibility: hidden; \}\s*\}/, 'hidden while the animation waits');
 });

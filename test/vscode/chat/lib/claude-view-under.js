@@ -109,7 +109,10 @@ function readCard() {
     return { line, l, c, floor, kept, sunk: l - kept, risen, covers: x.bottom - shows > 2, inView: Math.round(shows - Math.max(x.top, top)),
       rowTop: w.top, rowBottom: w.bottom, answersTop: a.top, cssInView: px(row.style.getPropertyValue('--in-view')), cssSunk: px(row.style.getPropertyValue('--sunk')),
       marks: { sunk: row.hasAttribute('data-sunk'), covers: row.hasAttribute('data-covers'), noFoot: row.hasAttribute('data-no-foot'), risen: row.dataset.risen || '' },
-      shadow: getComputedStyle(row).boxShadow, foot: getComputedStyle(row, '::after').content, tab: more.tabIndex };
+      shadow: getComputedStyle(row).boxShadow, foot: getComputedStyle(row, '::after').content, tab: more.tabIndex,
+      /* What the page reckons the row's place from (claude-command-cap.js measures), for a failure's report. */
+      seen: { boxTop: x.top, boxBottom: x.bottom, scroll: card.scrollTop, areaBottom: top + card.clientHeight, pad: px(getComputedStyle(card).paddingBottom),
+        stick: px(getComputedStyle(row).bottom), answers: card.style.getPropertyValue('--answers'), dpr: devicePixelRatio } };
   }
   return {
     page: innerHeight, width: innerWidth, view: px(card.style.getPropertyValue('--view')), under: card.getAttribute('data-view-under'),

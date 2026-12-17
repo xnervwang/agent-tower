@@ -62,6 +62,27 @@ function room(on) {
   w.scrollTop = 0;
   return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(w.scrollHeight > w.clientHeight && w.hasAttribute('data-overflows')))));
 }
+/* In the page: whether the last element it has under the pointer is the box `sel` or in it. */
+function pointerIn(sel) {
+  const box = document.querySelector(sel);
+  const under = [...document.querySelectorAll(':hover')].pop() || null;
+  return !!box && !!under && box.contains(under);
+}
+/* In the page, for a failure's report: what it has under the pointer, outermost first, what is at 12px into the box
+   `sel` halfway down, and whether it has the focus. */
+function pointerNow(sel) {
+  const name = (e) => (e ? `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${typeof e.className === 'string' && e.className ? `.${e.className.split(/\s+/).join('.')}` : ''}` : null);
+  const r = document.querySelector(sel).getBoundingClientRect();
+  return { hover: [...document.querySelectorAll(':hover')].map(name), at: name(document.elementFromPoint(r.left + 12, r.top + r.height / 2)), focus: document.hasFocus() };
+}
+/* In the window, for a failure's report: the element at point [x, y] and those around it, innermost first. */
+function windowAt([x, y]) {
+  const out = [];
+  for (let e = document.elementFromPoint(x, y); e && out.length < 6; e = e.parentElement) {
+    out.push(`${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className.trim() ? `.${e.className.trim().split(/\s+/).slice(0, 3).join('.')}` : ''}`);
+  }
+  return out;
+}
 /* In the page: whether the empty page is at its end, two frames on; to a screen pixel more in a zoomed-out window, which
    scrolls by whole screen pixels while its heights come back in whole page pixels. */
 function atEnd() {
@@ -155,7 +176,7 @@ async function run(t) {
         `(${name}) the block stays in the middle of the page between the two lanes`, s && { room: s.room, page: s.page, lanes: s.lanes });
       check(!!s && /calc\(100% - 24px\)/.test(s.mask) && /rgb\(0, 0, 0\) 0px/.test(s.mask),
         `(${name}) at its top the empty page's bottom ${PANEL.fade.bottom}px fade out and its top does not`, s && s.mask);
-      await pointerAway(page, f, until);
+      const away = await pointerAway(page, f, until);
       const top = s ? await thumbOf() : null;
       check(!!top && top.found && near(top.width, PANEL.thumb.width) && near(top.right, PANEL.thumb.right),
         `(${name}) the empty page's thumb is drawn ${PANEL.thumb.width}px wide, ${PANEL.thumb.right}px from the page's right, as the panel's column's`, top);
@@ -167,12 +188,26 @@ async function run(t) {
           expect: 'An empty Claude Code conversation in Dark Modern in a window about 320 pixels high. In the middle a square block with a thin grey outline, its lower part fading out above the message box; at the right edge of the page, a few pixels under the header, a narrow grey thumb about 4 pixels wide and 2 pixels from the edge. Not a block running on under the message box with no thumb beside it.' });
       }
 
-      // A turn of the wheel scrolls it to its end.
+      /* A turn of the wheel scrolls it to its end, turned once the page has the pointer over the empty page. A move into
+         the page can leave it with the pointer where it was (seen on Windows in the second theme), so the pointer is
+         moved again, a pixel to one side and back, until the page has it there. */
       const outer = await f.locator(BOX).first().boundingBox();
-      if (outer) { await page.mouse.move(outer.x + 12, outer.y + outer.height / 2); await page.mouse.wheel(0, 600); }
-      const ended = !!outer && !!(await until(async () => (await f.evaluate(atEnd)) || null, 15000, 100));
+      let pointed = false;
+      if (outer) {
+        let side = 0;
+        pointed = !!(await until(async () => {
+          await page.mouse.move(outer.x + 12 + side, outer.y + outer.height / 2);
+          side = 1 - side;
+          return (await f.evaluate(pointerIn, BOX).catch(() => false)) || null;
+        }, 5000, 100));
+        if (pointed) await page.mouse.wheel(0, 600);
+      }
+      check(pointed, `(${name}) the page has the pointer over the empty page before the wheel turns`,
+        pointed || { outer, away, page: await f.evaluate(pointerNow, BOX).catch((x) => String(x)),
+          window: outer && await page.evaluate(windowAt, [outer.x + 12, outer.y + outer.height / 2]).catch((x) => String(x)) });
+      const ended = pointed && !!(await until(async () => (await f.evaluate(atEnd)) || null, 15000, 100));
       const e = ended ? await f.evaluate(startPage) : null;
-      check(ended && !!e && e.top > 0, `(${name}) a turn of the wheel over the empty page scrolls it to its end`, e && { top: e.top, end: e.end });
+      check(ended && !!e && e.top > 0, `(${name}) a turn of the wheel over the empty page scrolls it to its end`, e ? { top: e.top, end: e.end } : await f.evaluate(startPage));
       check(!!e && /rgb\(0, 0, 0\) 16px/.test(e.mask) && /rgb\(0, 0, 0\) 100%/.test(e.mask),
         `(${name}) at its end the empty page's top ${PANEL.fade.top}px fade out and its bottom does not`, e && e.mask);
       await pointerAway(page, f, until);
