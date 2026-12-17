@@ -109,6 +109,7 @@ function readLine() {
     focused: box.matches(':focus-within'), settled: box.getAnimations({ subtree: true }).every((a) => a.playState !== 'running'), box: both, line: part(line),
     docked: line.parentElement === box.parentElement && line.nextElementSibling === box, boxTop: part(box).y, boxTopWidth: parseFloat(bs.borderTopWidth),
     boxCorners: [bs.borderTopLeftRadius, bs.borderTopRightRadius], lineCorners: [getComputedStyle(line).borderTopLeftRadius, getComputedStyle(line).borderTopRightRadius], text: part(q('.cl-mode-line-text')), lines: tops.size, sign: part(q('.codicon-info')), head: part(q('.cl-mode-line-head')),
+    title: (q('.cl-mode-line-head') || {}).textContent || '',
     clause: part(clause), clauseBottom: rects.length ? rects[rects.length - 1].bottom : 0, clauseRight: rects.length ? rects[rects.length - 1].right : 0, space,
     learn: part(q('.cl-mode-line-more')), learnText: (q('.cl-mode-line-more') || {}).textContent || '',
     close: part(q('.cl-mode-line-close')), link: part(q('.cl-mode-line-link')), input: part(box.querySelector('.input-wrap')),
@@ -182,6 +183,14 @@ async function look(t) {
   try {
     const shown = await until(async () => { const x = await lineNow(); return x && x.learn && x.box ? x : null; }, 30000, 300);
     if (!check(!!shown, 'a new conversation in auto mode as the default shows the auto mode line at the top of its message box', await lineNow())) return;
+    /* The panel titles the line by whether the program fell back to auto mode by itself: Auto picked on the first page is
+       the mode used last, which the second page's program starts in by name, so its line is "Auto mode is on". Otherwise
+       it is either, as the mode used last is Auto or none. The pictures' words are the title drawn. */
+    const title = shown.title;
+    const picked = !!modeWas && modeWas !== 'auto';
+    check(picked ? title === 'Auto mode is on' : ['Auto mode is now the default', 'Auto mode is on'].includes(title),
+      picked ? 'Auto picked on the first page and so the mode used last, the line\'s title is "Auto mode is on"' : 'the line\'s title is one of the panel\'s two',
+      { title, modeWas });
 
     // ML1. A page as wide as the tab: Learn more at the right end of the words' one line.
     await focus();
@@ -190,7 +199,7 @@ async function look(t) {
       'in a page as wide as the tab, Learn more is at the right end of the words\' one line, 36px from the box\'s right edge and 10px under its top',
       wide && { width: wide.width, lines: wide.lines, fromRight: round(wide.box.right - wide.learn.right), fromTop: round(wide.learn.y - wide.box.y), h: wide.learn.h, float: wide.learn.float });
     await shot('mode-line-look-01-wide-dark', { features: ['claude-mode-line-look'], part: C.EDITOR,
-      expect: 'An empty Claude Code chat tab in a dark theme. Docked right on top of its message box, one line in a box of its own that reads as part of the message box: a small blue info sign, "Auto mode is now the default" a little brighter than the rest, a small grey dot, "Runs what it judges lower-risk, blocks the rest, rarely asks", then at the right end of the line a small bordered button "Learn more" on a faint fill and a grey close cross after it. A hairline separates the line from "Ask Claude" under it. Not: the button straight after the words, or a grey info sign.' });
+      expect: `An empty Claude Code chat tab in a dark theme. Docked right on top of its message box, one line in a box of its own that reads as part of the message box: a small blue info sign, "${title}" a little brighter than the rest, a small grey dot, "Runs what it judges lower-risk, blocks the rest, rarely asks", then at the right end of the line a small bordered button "Learn more" on a faint fill and a grey close cross after it. A hairline separates the line from "Ask Claude" under it. Not: the button straight after the words, or a grey info sign.` });
 
     // ML2. The page WIDTH wide, in each theme.
     /* Laid out once the layout under the page is done (lib/editor-room.js), the page found again where VS Code built
@@ -200,7 +209,7 @@ async function look(t) {
     await live();
     const pictures = {
       dark: () => shot('mode-line-look-02-narrow-dark', { features: ['claude-mode-line-look'], part: C.EDITOR,
-        expect: 'The chat about 393px wide beside an empty editor group, in a dark theme. The message box\'s top line: a blue info sign, "Auto mode is now the default · Runs what it" on the first line with a grey close cross at its right end, "judges lower-risk, blocks the rest, rarely asks" on the second, and a small bordered button "Learn more" at the right: at the right end of that second line when the words leave room for it there, else on a third line of its own. The edge is Claude\'s orange around the line and the box together, a hairline between them. Not: Learn more at the left of its line, straight after "asks", or on a third line while the second has room for it.' }),
+        expect: `The chat about 393px wide beside an empty editor group, in a dark theme. The message box's top line: a blue info sign, "${title} · Runs what it" on the first line with a grey close cross at its right end, "judges lower-risk, blocks the rest, rarely asks" on the second, and a small bordered button "Learn more" at the right: at the right end of that second line when the words leave room for it there, else on a third line of its own. The edge is Claude's orange around the line and the box together, a hairline between them. Not: Learn more at the left of its line, straight after "asks", or on a third line while the second has room for it.` }),
       light: () => shot('mode-line-look-03-narrow-light', { features: ['claude-mode-line-look'], part: C.EDITOR,
         expect: 'The same in a light theme: the info sign a darker blue, the words dark grey with the title darker, "Learn more" a white button with a thin grey edge at the right, where it is in the dark picture. Not: a grey info sign, or the button at the left.' }),
       hc: () => shot('mode-line-look-04-narrow-hc', { features: ['claude-mode-line-look'], part: C.EDITOR,
@@ -272,7 +281,7 @@ async function look(t) {
     check(!!more && !!more.link && near(o.right - more.learn.right, 12) && near(more.learn.y - more.link.y, 2),
       'and Show less at the right end of that line, 12px from the box\'s right edge', more && more.link && { fromRight: round(o.right - more.learn.right), dy: round(more.learn.y - more.link.y) });
     await shot('mode-line-look-05-more-dark', { features: ['claude-mode-line-look'], part: C.EDITOR,
-      expect: 'The line now reads "Auto mode is now the default · Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call …" over several lines; under the last one, at the left, an underlined grey "Permission modes" link, and at the right end of the same line a bordered button "Show less". Not: the link blue, or the link straight after Show less.' });
+      expect: `The line now reads "${title} · Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call …" over several lines; under the last one, at the left, an underlined grey "Permission modes" link, and at the right end of the same line a bordered button "Show less". Not: the link blue, or the link straight after Show less.` });
     await C.tap(f, '.cl-mode-line .cl-mode-line-more');
   } finally {
     if (changedTheme) await theme(themeWas === undefined ? null : themeWas).catch(() => {});

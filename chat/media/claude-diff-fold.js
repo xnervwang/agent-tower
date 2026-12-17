@@ -580,15 +580,18 @@
      change whose rows are `rows`: the change's painter given all of them, each row shown painted as its row in them,
      its colours, where that painter gives those of rows as drawn (its colorsOf, claude-card-diff.js), those of the rows
      shown as the fold gives them, a line cut short coloured from what it keeps of it, as the panel's new look colours
-     the lines it draws. */
+     the lines it draws; where a line shown is cut short, the characters each line changed told from the lines as shown
+     (its marksOf), as the panel's new look tells them. */
   function painterOf(kept, painter, rows) {
     if (!painter) return null;
     return () => {
       const paint = painter(rows);
       if (!paint) return paint;
-      const drawn = typeof paint.colorsOf === 'function' ? paint.colorsOf(kept.change.rows) : null;
-      if (!drawn && kept.index.every((x, i) => x === i)) return paint;
-      return drawn ? (i, text) => paint(kept.index[i], text, drawn.get(i) || []) : (i, text) => paint(kept.index[i], text);
+      const shown = () => kept.change.rows;
+      const drawn = typeof paint.colorsOf === 'function' ? paint.colorsOf(shown()) : null;
+      const marks = typeof paint.marksOf === 'function' && shown().some((r) => r && r.cut) ? paint.marksOf(shown(), kept.index) : null;
+      if (!drawn && !marks && kept.index.every((x, i) => x === i)) return paint;
+      return (i, text) => paint(kept.index[i], text, drawn ? drawn.get(i) || [] : undefined, marks ? marks.get(kept.index[i]) || [] : undefined);
     };
   }
 

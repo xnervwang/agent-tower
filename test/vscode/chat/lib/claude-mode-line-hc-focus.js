@@ -19,10 +19,13 @@
  * are the contrast border. The colours are compared with the theme's colours worked out in the page, a channel off by
  * one at most; the places in the screenshot's pixels, the ring's box in getComputedStyle within half a pixel.
  *
- * The line's closed state kept on this computer by an earlier step is cleared first; the theme, the layout and the
- * channel setting are put back as they were.
+ * The line's closed state that an earlier step leaves on this computer is cleared first, both the pages' storage of it
+ * and the extension's file (lib/claude-mode-line-closed.js), and put back after the step, as are the theme, the layout
+ * and the channel setting. A mode used last other than Auto that an earlier step leaves is changed to Auto on a first
+ * page and picked again at the end.
  */
 const C = require('./t2-cards');
+const LC = require('./claude-mode-line-closed');
 const { inks } = require('./claude-styleset');
 const pixels = require('../../lib/pixels');
 const SP = require('./screen-px');
@@ -153,6 +156,17 @@ async function grab(page, f, v) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
+  /* The extension names a line closed with every auto mode message from its file, whatever the pages' storage holds,
+     so the file is emptied before the first page opens and put back once the step is done. */
+  const putFile = await LC.keepFile(t.call, { clear: true });
+  try {
+    await ringed(t);
+  } finally {
+    await putFile().catch(() => {});
+  }
+}
+
+async function ringed(t) {
   PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, frameWith } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -163,6 +177,16 @@ async function run(t) {
   const first = await C.open(t, { channel: 'Stand-in mode ring', profile: 't2-cards-auto' });
   if (!first) { await putBack(); return; }
   await clearPage(first.f);
+  /* The pages' own storage of a closed line too, put back at the end (lib/claude-mode-line-closed.js). */
+  const putPage = await LC.keepPage(first.f, { clear: true });
+  /* A mode used last other than Auto, which an earlier step may leave, is changed to Auto on the first page and picked
+     again at the end (LC.autoFirst()). */
+  const mode = await LC.autoFirst(first.f, until);
+  if (mode.picked && !check(mode.ok, `Auto picked on a first page, the mode used last being ${mode.was}, its line shows, for the conversation looked at to start in it`)) {
+    await first.close();
+    await putBack();
+    return;
+  }
   await first.close();
   const conv = await C.open(t, { channel: 'Stand-in mode ring', profile: 't2-cards-auto' });
   if (!conv) { await putBack(); return; }
@@ -251,6 +275,8 @@ async function run(t) {
     if (changedTheme) await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await page.mouse.move(5, 5).catch(() => {});
+    await putPage(f).catch(() => {});
+    if (mode.picked) await LC.modeBack(f, mode.was, until);
     await conv.close();
     await putBack();
   }

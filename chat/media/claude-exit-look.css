@@ -4,7 +4,8 @@
 
 /* The box over the log of a Claude Code or OpenCode page once its program quits while a turn runs (chat.js applyExit),
    laid out as the Claude Code panel's new look lays out its error banner, after chat.css and claude-row-look.css,
-   whose rules for the box it adds to. A Codex page keeps chat.css's. */
+   whose rules for the box it adds to, and claude-error-ink.css, whose error colour it takes. A Codex page keeps
+   chat.css's. */
 
 /* The error mark 16px across, its left 11px in from the box's edge and its top level with the top of the words' first
    line; the words 8px after it. × in its 24px button 6px in from the box's right edge and 6px after the words, its top
@@ -20,6 +21,41 @@ body:not([data-agent="Codex"]) .exit-box > .codicon-error {
 }
 body:not([data-agent="Codex"]) .exit-close {
   margin: calc(0.7 * var(--vscode-chat-font-size, 13px) * 12 / 13 - 12px) 0 0 -2px;
+}
+
+/* The error mark in the panel's ink for an error's mark, worked out from its error colour (claude-error-ink.css): at a
+   lightness of .7 to .78 and a chroma of at least .14; in a dark theme .65 to .68 and at least .19; in a light theme
+   at most .55 light; in a high contrast light one the error's words' colour. */
+body:not([data-agent="Codex"]) .exit-box > .codicon-error {
+  color: oklch(from var(--cc-error) clamp(.7, l, .78) max(c, .14) h / 1);
+}
+body.vscode-dark:not([data-agent="Codex"]) .exit-box > .codicon-error {
+  color: oklch(from var(--cc-error) clamp(.65, l, .68) max(c, .19) h / 1);
+}
+body.vscode-light:not([data-agent="Codex"]) .exit-box > .codicon-error {
+  color: oklab(from var(--cc-error) min(l, .55) a b / 1);
+}
+body.vscode-high-contrast-light:not([data-agent="Codex"]) .exit-box > .codicon-error {
+  color: var(--cc-error-text);
+}
+
+/* × under the pointer in the page's primary ink on the panel's hover fill, that ink at 14% (11% in a light theme), as
+   the panel's icon buttons are. A high contrast theme keeps the page's hover fill, none in a dark one and the list's
+   in a light one, and draws a dashed 1px line of the focus colour inside the button's edge unless the keys have put
+   the focus on it. */
+body:not([data-agent="Codex"]) .exit-close:hover {
+  color: var(--cc-primary, var(--vscode-foreground));
+  background: color-mix(in srgb, var(--cc-primary, var(--vscode-foreground)) 14%, transparent);
+}
+body.vscode-light:not([data-agent="Codex"]) .exit-close:hover {
+  background: color-mix(in srgb, var(--cc-primary, var(--vscode-foreground)) 11%, transparent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .exit-close:hover {
+  background: var(--at-fill-hover);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .exit-close:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
 }
 
 /* Details right under the words over it, at the panel's secondary size, 12/13 of the chat's text. */
@@ -45,14 +81,18 @@ body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) .exit-det
 }
 
 /* Show logs and Troubleshooting at the panel's secondary size, 12/13 of the chat's text, in its quiet ink on a notice
-   (its quiet ink 65% over its reading ink), underlined 2px under the words in 75% of that ink, and in the strong ink
-   while pointed at. */
+   (its quiet ink 65% over its reading ink), underlined 2px under the words in 75% of that ink (all of it in a high
+   contrast theme), and while pointed at in the strong ink, underlined in all of it. */
 body:not([data-agent="Codex"]) .exit-acts > :is(.exit-logs, .exit-help) {
   color: color-mix(in srgb, var(--cc-quiet, var(--at-ink-quiet)) 65%, var(--cc-ink-read, var(--at-ink-read)));
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
   text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
   text-underline-offset: 2px;
 }
+body.vscode-high-contrast:not([data-agent="Codex"]) .exit-acts > :is(.exit-logs, .exit-help) {
+  text-decoration-color: currentColor;
+}
 body:not([data-agent="Codex"]) .exit-acts > :is(.exit-logs, .exit-help):hover {
   color: var(--cc-ink-strong, var(--at-ink-strong, var(--vscode-foreground)));
+  text-decoration-color: currentColor;
 }

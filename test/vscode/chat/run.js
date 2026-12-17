@@ -5527,6 +5527,15 @@ async function main() {
     /* Review changes in the header of a Claude Code conversation, the first of its buttons, as the Claude Code panel's new
        look puts its own after the title (lib/claude-review-head.js). */
     if (!real && step('claude-review-head')) await require('./lib/claude-review-head').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The figure on the message box of a Claude Code conversation with nothing in it yet, as the Claude Code panel's new
+       look draws it (lib/claude-perch-box.js). */
+    if (!real && step('claude-perch-box')) await require('./lib/claude-perch-box').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A long line a Claude Code page's call row cuts short, marked as the Claude Code panel's new look marks it: by what the
+       row shows of it, so on a narrow page and not on a wide one (lib/claude-long-word-marks.js). */
+    if (!real && step('claude-long-word-marks')) await require('./lib/claude-long-word-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code turn stopped by refusing an MCP call with arguments: the MCP row's Declined clear of its name, the
+       Interrupted row, the next message, and what each width draws written out as a note (lib/claude-mcp-stopped.js). */
+    if (!real && step('claude-mcp-stopped')) await require('./lib/claude-mcp-stopped').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

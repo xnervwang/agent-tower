@@ -18,6 +18,9 @@
  *                  writes it then, and its lines those of the value written whole; its places to break back once the
  *                  mode is off, the dialog still open
  *
+ * Before that, each section's rows are held to twice the width of the widest word of its names: its names are then
+ * as wide as that word, past 40% of the section, as the panel's new look lays them out, and none runs out of its cell.
+ *
  * The dialog's values are first held to a little more than the width of the value's first piece (a style the test adds
  * to the page and takes away), so that the line has a slash to end at, and the value written whole none, whatever width
  * the page and the system's fonts give the dialog.
@@ -130,6 +133,36 @@ function holdWidth({ box, value, pieces, id }) {
   return { one, two, to };
 }
 
+/* In the page: each section of the dialog with its rows held, by a style of id `id`, to twice the width of the widest
+   word of its names, so that 40% of them is narrower than that word; the width of that word, of the rows, of their
+   first column, and how far the widest name reaches past its cell. The style is taken away before it returns. Null
+   while no section is drawn. */
+function labelColumns({ box, id }) {
+  const b = document.querySelector(box);
+  const dls = b ? [...b.querySelectorAll('dl.cl-rows')] : [];
+  if (!dls.length) return null;
+  const cv = document.createElement('canvas').getContext('2d');
+  const widest = (dl) => Math.max(...[...dl.querySelectorAll(':scope > dt')].flatMap((dt) => {
+    const cs = getComputedStyle(dt);
+    cv.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    return dt.textContent.split(/\s+/).filter(Boolean).map((w) => cv.measureText(w).width);
+  }));
+  const words = dls.map(widest);
+  dls.forEach((dl, i) => { dl.dataset.held = String(i); });
+  const st = document.createElement('style');
+  st.id = id;
+  st.textContent = dls.map((dl, i) => `${box} dl.cl-rows[data-held="${i}"] { box-sizing: border-box; width: ${Math.ceil(words[i] * 2)}px; }`).join('\n');
+  document.head.append(st);
+  const out = dls.map((dl, i) => {
+    const first = parseFloat(getComputedStyle(dl).gridTemplateColumns.split(' ')[0]);
+    const over = Math.max(...[...dl.querySelectorAll(':scope > dt')].map((dt) => dt.scrollWidth - dt.clientWidth));
+    return { word: words[i], rows: dl.getBoundingClientRect().width, first, over };
+  });
+  st.remove();
+  for (const dl of dls) delete dl.dataset.held;
+  return out;
+}
+
 /* The words of each line, and whether the lines of `a` sit where those of `b` do (left edge at the value's, widths
    within half a pixel). */
 const words = (lines) => (lines || []).map((l) => l.text.trimEnd());
@@ -161,7 +194,12 @@ async function run(t) {
     await f.press('#input', 'Enter');
     const first = await until(() => f.evaluate(readValue, ARG), 15000, 300);
     if (!check(!!first, "/status opens the Status dialog with the program's long value", first)) return;
-    const held = await f.evaluate(holdWidth, { ...ARG, id: HOLD });
+    /* As the panel's new look: a section's names as wide as their widest word even where that is past 40% of the
+       section, so that no name runs out of its cell. */
+    const cols = await f.evaluate(labelColumns, { box: BOX, id: `${HOLD}-names` });
+    check(!!cols && cols.length === 2 && cols.every((c) => c.word > c.rows * 0.4 + 1 && near(c.first, c.word, 1) && c.over <= 1),
+      "held to twice the width of their widest word, each section's names are as wide as that word, past 40% of the section, and none runs out of its cell", cols);
+    const held =await f.evaluate(holdWidth, { ...ARG, id: HOLD });
     if (!check(!!held && held.to < held.two, "the dialog's values are held to just past the width of the value's first piece", held)) return;
 
     for (const [name, idOf, kind] of THEMES) {

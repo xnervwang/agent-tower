@@ -11,7 +11,11 @@
  * it as the panel's words wrap it, with Show more and Open in editor under it; Show more shows all its rows and Show
  * less one again. The card
  * unfolded, the row is shut again. Declined, the command is held to four rows again, which it takes whole at this
- * width, its first row again "python3 -c ". The width and the layout are put back.
+ * width, its first row again "python3 -c ". The next call, a command of four lines two of which wrap, over its folded
+ * card shows each line on one row with Show more and Open in editor under them; Show more shows every row of every
+ * line, which they keep once the card is unfolded and the call declined, under Show less, as the panel's do. The last call, a command of one
+ * line too short to fold, shows all its rows over its folded card with nothing under them. The width and the layout
+ * are put back.
  */
 const C = require('./t2-cards');
 const { widthTo } = require('./editor-room');
@@ -65,7 +69,7 @@ function readRow(what) {
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
   const { check, shot, until, call } = t;
-  const { CMD, DONE, WHAT } = C.turnOf('claude-command-lifted');
+  const { CMD, LINES, SHORT, DONE, WHAT, WHAT_LINES, WHAT_SHORT } = C.turnOf('claude-command-lifted');
   const conv = await C.open(t, { channel: 'Stand-in command lifted' });
   if (!conv) return;
   const { f } = conv;
@@ -104,13 +108,56 @@ async function run(t) {
     check(!!held && held.fold === 'Collapse' && !held.open, 'the card unfolded, the row is shut again', held);
 
     // CL5. Declined: the command is held to four rows again, its first row "python3 -c " as the panel wraps it; this
-    // one takes four rows at this width, so no row is hidden and nothing is under it.
+    // one takes four rows at this width, so no row is hidden and nothing is under it. The next call asks.
     await C.tap(f, '.permission:not(.settled) button[data-decision="deny"]');
-    const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes(DONE) ? r : null; }, 30000, 200);
-    check(!!ended && !ended.cards.length && !ended.errors.length, 'declined, the card goes and the turn ends with its reply, the page logging no error', ended && { cards: ended.cards.length, errors: ended.errors });
-    const after = await until(async () => { const x = await read(); return x && x.open && x.rows && x.rows.length && !x.waiting ? x : null; }, 10000, 100) || await read();
+    const after = await until(async () => { const x = await read(); return x && x.open && x.rows && x.rows.length && !x.waiting ? x : null; }, 30000, 200) || await read();
     check(!!after && after.rowsVar === '4' && after.rows.length === 4 && after.rows[0] === 'python3 -c ' && after.rows.join('') === CMD && !after.buttons.includes('Show more'),
       'the declined command is held to four rows again, "python3 -c " alone on the first, all of it in them with no Show more', after);
+    const lines = () => f.evaluate(readLines, WHAT_LINES).catch(() => null);
+    const next = await until(async () => { const r = await f.evaluate(C.readCards); return r.cards.length === 1 ? r : null; }, 30000, 200);
+    if (!check(!!next && !next.errors.length, 'the next call, a command of four lines, asks with its card, the page logging no error', next && { cards: next.cards.length, errors: next.errors })) return;
+
+    // CL6. Its card folded to its title: each line of the command on one row, Show more and Open in editor under them.
+    await C.tap(f, '.permission:not(.settled) button.perm-fold');
+    const one = await until(async () => { const x = await lines(); return x && x.shown && x.lines.length === 4 && x.rowsVar === '1' ? x : null; }, 10000, 100) || await lines();
+    if (check(!!one && one.shown && one.byLines && one.text === LINES.replace(/\n/g, '') && one.lines.length === 4, 'the card folded, the row shows the four lines of its command again', one)) {
+      check(one.rowsVar === '1' && one.lines.every((l) => l.rows === 1), 'each line held to one row, as the panel holds every line over a folded card', one.lines);
+      check(one.lines[0].first === 'python3 -c ' && one.lines[2].first === 'echo three', 'the first row of each line as the panel wraps it', one.lines.map((l) => l.first));
+      check(JSON.stringify(one.buttons) === JSON.stringify(['Show more', 'Open in editor']), 'Show more and Open in editor under them', one.buttons);
+      await shot('claude-command-lifted-02-lines', { features: ['claude-command-lifted'], part: C.EDITOR,
+        expect: 'A Claude Code chat tab in a dark theme about 541 pixels wide: the row "Bash Print four test lines" with its box of four rows, "$ python3 -c" and "echo second-line-of-the-pair-..." each ending in "…", then "echo three" and "echo four", under them "Show more" with a small down caret and "Open in editor" at the right; at the bottom the card folded to its title. Not: a line on two rows or more, the row shut, the card open.' });
+    }
+
+    // CL7. Show more, the last Bash row's, shows every row of every line.
+    await C.tap(f, '#log .tool.cc-shell >> nth=-1 >> .cmd-foot button.cmd-more:not(.cmd-less)');
+    const whole = await until(async () => { const x = await lines(); return x && x.buttons.includes('Show less') ? x : null; }, 10000, 100) || await lines();
+    check(!!whole && whole.rowsVar === '' && whole.lines[0].rows >= 3 && whole.lines[1].rows === 2 && whole.lines[2].rows === 1 && JSON.stringify(whole.buttons) === JSON.stringify(['Show less', 'Open in editor']),
+      'Show more shows every row of every line, under Show less', whole);
+
+    // CL8. The card unfolded to answer it and the call declined, the lines stay as Show more left them, under Show
+    // less, as the panel's do once a call is answered.
+    await C.tap(f, '.permission:not(.settled) button.perm-fold');
+    await until(async () => { const r = await f.evaluate(readRow, WHAT_LINES).catch(() => null); return r && r.fold === 'Collapse' ? r : null; }, 10000, 100);
+    await C.tap(f, '.permission:not(.settled) button[data-decision="deny"]');
+    const kept = await until(async () => { const x = await lines(); return x && x.shown && !x.waiting ? x : null; }, 30000, 200) || await lines();
+    check(!!kept && kept.rowsVar === '' && !!whole && JSON.stringify(kept.lines.map((l) => l.rows)) === JSON.stringify(whole.lines.map((l) => l.rows)) && kept.buttons.includes('Show less'),
+      'declined, every row of every line still shows, under Show less', kept);
+
+    // CL9. The last call, a command of one line too short to fold: over its folded card all its rows show, nothing under
+    // them. Declined, the turn ends with its reply.
+    const shortRow = () => f.evaluate(readRow, WHAT_SHORT).catch(() => null);
+    const third = await until(async () => { const x = await shortRow(); return x && x.card && x.row && x.waiting ? x : null; }, 30000, 200);
+    if (check(!!third, 'the last call asks with its card', third || await shortRow())) {
+      await C.tap(f, '.permission:not(.settled) button.perm-fold');
+      const short = await until(async () => { const x = await shortRow(); return x && x.fold === 'Expand' && x.open && x.rows && x.rows.length ? x : null; }, 10000, 100) || await shortRow();
+      check(!!short && short.text === SHORT && short.rowsVar === '' && short.rows.length > 1 && short.rows.join('') === SHORT && !short.buttons.length,
+        'a command too short to fold shows all its rows over its folded card, with nothing under them, as the panel\'s does', short);
+      await C.tap(f, '.permission:not(.settled) button.perm-fold');
+      await until(async () => { const r = await shortRow(); return r && r.fold === 'Collapse' ? r : null; }, 10000, 100);
+      await C.tap(f, '.permission:not(.settled) button[data-decision="deny"]');
+    }
+    const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes(DONE) ? r : null; }, 30000, 200);
+    check(!!ended && !ended.cards.length && !ended.errors.length, 'the turn ends with its reply, the page logging no error', ended && { cards: ended.cards.length, errors: ended.errors });
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await t.page.mouse.move(5, 5).catch(() => {});
@@ -118,4 +165,37 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readRow };
+/* In the page: the lines of the Bash row named `what`, folded by its lines (`cmd-lines`), each { rows, first }: the
+   rows its block shows at the box's line height and the characters drawn on its first; the pre's --rows and the
+   buttons under the box that show; its text has no line breaks, each line a block of its own. */
+function readLines(what) {
+  const row = [...document.querySelectorAll('#log .tool')].find((r) => ((r.querySelector('.tool-head .tool-summary') || {}).textContent || '').trim() === what);
+  if (!row) return null;
+  const box = row.querySelector('.tool-in');
+  const pre = row.querySelector('.tool-in pre');
+  if (!box || !pre || !(pre.getClientRects().length > 0)) return { shown: false };
+  const lh = parseFloat(getComputedStyle(pre).lineHeight);
+  const visible = (b) => !!b && !b.hidden && b.getClientRects().length > 0;
+  const lines = [...pre.querySelectorAll(':scope > .cmd-row')].filter((r) => !r.hidden).map((r) => {
+    const rr = r.getBoundingClientRect();
+    let first = '';
+    const walker = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())) {
+      for (let i = 0; i < n.length; i++) {
+        const g = document.createRange();
+        g.setStart(n, i);
+        g.setEnd(n, i + 1);
+        const c = g.getClientRects()[0];
+        if (c && c.height > 0 && c.top < rr.top + lh - 1) first += n.data[i];
+      }
+    }
+    return { rows: Math.round(rr.height / lh), first };
+  });
+  const foot = row.querySelector('.cmd-foot');
+  return { shown: true, waiting: row.classList.contains('waiting'), byLines: box.classList.contains('cmd-lines'), folds: box.classList.contains('cmd-folds'),
+    rowsVar: pre.style.getPropertyValue('--rows'), lines, text: pre.textContent,
+    buttons: foot && !foot.hidden ? [...foot.querySelectorAll('button')].filter(visible).map((b) => b.textContent) : [] };
+}
+
+module.exports = { run, readRow, readLines };
