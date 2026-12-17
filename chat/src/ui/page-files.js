@@ -486,11 +486,13 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-word-breaks.js'],
   /* A call's file name as a link of its own in the tab order, which chat.js reads as window.ClaudeNameLink. */
   ['media', 'claude-name-link.js'],
+  /* The agent map's states and its new look on a Claude Code or OpenCode page, which chat.js reads as
+     window.ClaudeMapStates and window.ClaudeMapLook. */
+  ['media', 'claude-map-states.js'],
+  ['media', 'claude-map-look.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
-  ['media', 'claude-map-states.js'],
-  ['media', 'claude-map-look.js'],
   ['media', 'kit.js'],
   ['media', 'composer.js'],
   ['media', 'context-ring.js'],
