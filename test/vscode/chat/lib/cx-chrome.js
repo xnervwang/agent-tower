@@ -384,7 +384,8 @@ async function logOutRefused(t, { log, file, words, label }) {
 
 /* t: { page, call, ext, check, shot, until, sleep, root } */
 async function runSignIn(t) {
-  const { page, call, ext, check, shot, until, sleep, frameWith } = t;
+  const { page, call, ext, check, shot, until, sleep } = t;
+  const frameWith = t.frameWith || require('./window').frameWith;
   const dir = path.join(t.root, 'cx-chrome-signin');
   fs.mkdirSync(dir, { recursive: true });
   const log = path.join(dir, 'codex.jsonl');
