@@ -20,3 +20,53 @@ body[data-agent="Claude Code"] #log > .permission[data-card-state="opened"]:not(
   bottom: 0;
   margin-bottom: -1px;
 }
+/* The fold button of a request card with the keys' focus, as the panel's new look rings its icon buttons: on the faint
+   fill over the raised surface (the raised surface alone in a high contrast theme) in the primary ink, ringed inside
+   its edge, 2px in from it, by the focus outline. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold:focus-visible {
+  outline: var(--at-focus-outline);
+  outline-offset: -2px;
+  color: var(--cc-primary);
+  background: linear-gradient(var(--at-fill-hover), var(--at-fill-hover)), var(--at-raised);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold:focus-visible {
+  background: var(--at-raised);
+}
+/* Under the pointer in a high contrast theme the fold button of a request card and the fold and close buttons of a
+   question's card are on no fill, framed 1px inside their edge by a dashed line in the focus colour, as the panel's
+   new look frames them there; with the keys' focus on one its own ring is drawn instead. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-fold:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+  background: var(--at-raised);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .question.cc-ask.cc-tabs :is(.q-card-fold, .q-card-close):hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+  background: none;
+}
+/* In a high contrast theme the answer with the keys' focus is filled as the main button is there, the text colour in
+   a dark theme and the button colour in a light one, its words, what it allows and "Esc" in the main button's own ink,
+   framed inside its edge by the contrast border, as the panel's new look fills it; the pointer over it changes
+   nothing. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:focus:enabled {
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+  box-shadow: inset 0 0 0 1px var(--vscode-contrastBorder);
+}
+body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:focus:enabled {
+  background: var(--cc-main-fill);
+  color: var(--cc-main-text);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:focus:enabled .perm-words b,
+body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-esc="Esc"]:focus:enabled::after {
+  color: inherit;
+}
+/* The pointer over where an answer is kept, or over the arrow that opens the places, leaves the answer itself unlit and
+   lights the arrow's strip alone, as the panel's new look does; an answer lit or with the focus keeps its fill. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:not(.primary):not(:focus):has(.perm-place:hover, > .perm-more:hover) {
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:has(.perm-place:hover) > .perm-more {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}

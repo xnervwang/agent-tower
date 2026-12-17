@@ -5168,6 +5168,12 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* The states of a Claude Code request card's controls as the Claude Code panel's new look draws them: the fold button
+       with the keys' focus ringed inside its edge on the faint fill, under the pointer in a high contrast theme framed by a
+       dashed line; the answer with the keys' focus in a high contrast theme filled as the main button; the pointer over
+       where the second answer is kept lighting the arrow's strip and not the answer; on the stand-in claude program
+       (lib/claude-card-controls.js). */
+    if (!real && step('claude-card-controls')) await require('./lib/claude-card-controls').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
