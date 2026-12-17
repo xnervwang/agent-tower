@@ -127,6 +127,11 @@ async function run(t) {
     const first = await T2.open(t, { channel: `${CHANNEL} (clear)`, profile: PROFILE });
     if (!first) return;
     await first.f.evaluate((keys) => { for (const k of keys) localStorage.removeItem(k); }, Object.values(PM.KEYS));
+    /* A new conversation starts in the mode used last (chat/src/host/claude-settings.js), which an earlier step may have
+       left other than Auto: the first page picks Auto, as the user would, and the program on it takes it. */
+    await first.f.selectOption('#mode', 'auto');
+    const picked = await until(() => first.f.evaluate(() => (document.getElementById('mode').value === 'auto' && !!document.querySelector('#composer > .cl-mode-line')) || null), 15000, 100);
+    check(!!picked, 'Auto picked on the first page, its line shows, for the conversation the step opens to start in it', await first.f.evaluate(() => document.getElementById('mode').value));
     await first.close();
 
     await theme('Default Dark Modern');
