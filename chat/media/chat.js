@@ -6946,7 +6946,7 @@
         stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
         callFiguresInto(entry, item);
         /* Once answered, the question's row in its place carries the call's figures, as the call's row did. */
-        if (asked && asked.qBox && asked.time && !asking) callFiguresInto(asked, item);
+        if (asked && asked.qBox && asked.time && !asking) { asked.figuresFrom = item; callFiguresInto(asked, item); }
         const own = NEW_LOOK && AGENT === 'Claude Code' ? ownRow(item) : null;
         /* Claude Code's call of an MCP tool (ownRow, mcpRow) has the tool's words after a dot, and the tool's own name as
            the hover of its name. */
@@ -14536,7 +14536,8 @@
       if (agentMap) drawMap();
       /* The figures are written again without those turned off; with the subagent filter off every row shows. */
       for (const e of nodes.values()) if (e.item && e.item.kind === 'figures' && e.el) P.figuresInto(e.el, e.item, partsOff());
-      for (const e of nodes.values()) if (e.callFigures) callFiguresInto(e, e.item);
+      /* An answered question's row writes them from its call's item (figuresFrom), not from the question's own. */
+      for (const e of nodes.values()) if (e.callFigures) callFiguresInto(e, e.figuresFrom || e.item);
       if (AGENT === 'Claude Code') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);
       if (partsOff().includes('viewFilter') && subView !== 'all') { setSubView('all'); paintSubFilter([...nodes.values()]); }
     } else if (m.type === 'userColor') {

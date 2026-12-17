@@ -2623,9 +2623,10 @@ function reduce(s, ev, now) {
         /* The calls made since the last usage came from the reply this usage is of, and take its figures, as on a
            Claude Code page do its rows of words and thinking (awaitsUsage). A cost that comes after that reply's own
            usage, the program's count read as a request was answered or the turn's result, goes on the calls of the
-           newest reply (newestCalls()). */
+           newest reply (newestCalls()); on a Claude Code page only on the newest of them, as Claude Code Plus writes
+           it on the newest row alone. */
         const since = s.turn.sinceUsage || [];
-        const calls = since.length ? since : cost != null ? newestCalls(s) : [];
+        const calls = since.length ? since : cost != null ? newestCalls(s).slice(s.engine === 'claude' ? -1 : 0) : [];
         if (calls.length) {
           const figures = callFigures(s);
           for (const id of calls) s = replace(s, id, figuresPatch(s, id, figures));

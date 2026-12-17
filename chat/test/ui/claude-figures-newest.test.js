@@ -1,0 +1,46 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The figures over the rows of a Claude Code page. A cost the program counts after a reply's own usage, as when a
+ * request it waited on is answered, goes on the newest of that reply's calls alone, as Claude Code Plus writes it on
+ * the newest row only (view-model newestCalls). An answered question's row keeps its call's figures when a setting
+ * writes them again (chat.js figuresFrom).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('../../src/ui/view-model');
+
+const calls = (s) => s.items.filter((it) => it.kind === 'tool').map((it) => [it.input && it.input.file_path, it.callFigures]);
+const turn = (engine, names) => [
+  { type: 'ui.agent', engine },
+  { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5', effort: 'medium' },
+  ...names.map((n, i) => ({ type: 'toolCall', id: `e${i}`, name: 'Edit', input: { file_path: n }, at: 1100 + i })),
+  { type: 'usage', input: 10, output: 5, contextUsed: 20000, contextWindow: 1000000 },
+  { type: 'usage', input: 0, output: 0, costUsd: 0.12 },
+];
+
+for (const names of [['c.txt', 'd.txt'], ['b.txt', 'c.txt', 'd.txt']]) {
+  test(`a cost read once a request is answered goes on the newest of ${names.length} calls alone`, () => {
+    const s = vm.reduceAll(turn('claude', names), vm.initialState(), 2000);
+    const rows = calls(s);
+    assert.equal(rows.length, names.length);
+    for (const [name, figures] of rows.slice(0, -1)) assert.doesNotMatch(figures, /cost/, `${name} has no cost`);
+    assert.match(rows[rows.length - 1][1], /cost \$0\.120/, 'the newest call has the cost');
+  });
+}
+
+test("another agent's page keeps the cost on each of the newest reply's calls", () => {
+  const s = vm.reduceAll(turn('opencode', ['c.txt', 'd.txt']), vm.initialState(), 2000);
+  for (const [, figures] of calls(s)) assert.match(figures, /cost/);
+});
+
+test("a setting's change writes an answered question's figures from its call, not from the question", () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../media/chat.js'), 'utf8');
+  assert.match(src, /asked\.figuresFrom = item; callFiguresInto\(asked, item\)/, 'the question row records the call it shows');
+  assert.match(src, /if \(e\.callFigures\) callFiguresInto\(e, e\.figuresFrom \|\| e\.item\)/, 'the parts message writes from it');
+});
