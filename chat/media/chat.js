@@ -9015,7 +9015,7 @@
     const entries = ordered;
     markDays(entries);
     /* Your messages and the compactions, a Codex conversation's as rules timed to the minute, as Claude Code Plus lists
-       them. A page with no Bookmarks panel, one in the sidebar, lists its bookmarked replies here too. */
+       them. A page with no Bookmarks panel, a Codex one in the sidebar, lists its bookmarked replies here too. */
     const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), MP ? null : marked,
       AGENT === 'Codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : undefined);
     const users = rows.filter((r) => r.kind === 'user').length;
