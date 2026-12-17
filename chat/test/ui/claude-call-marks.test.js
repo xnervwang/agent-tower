@@ -118,7 +118,7 @@ test('clickable text is underlined at 75% of its colour, in a high contrast them
     'no high contrast rule undoes that');
 });
 
-test("a row's file link in a dark theme keeps the page's link colour under the pointer", () => {
+test("in a dark theme a row's file link keeps the page's link colour on hover", () => {
   /* On a Claude Code or OpenCode page claude-page-inks.css already lightens the theme's link colour, so doing it here
      too would lighten it twice. That sheet does not apply to a Codex page, so a Codex page is lightened here. */
   assert.equal(decl('body.vscode-dark:not([data-agent="Codex"])'), null);

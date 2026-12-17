@@ -88,7 +88,7 @@ test('a folder\'s invisible characters are written as the panel writes them, a d
   const family = `${ch(0x1f468)}${ch(0x200d)}${ch(0x1f469)}${ch(0x200d)}${ch(0x1f467)}`;
   assert.equal(FR.visible(`kids ${family}`), `kids ${family}`, 'an emoji keeps its joiners');
   assert.equal(FR.visible('plain/folder'), 'plain/folder', 'a folder with nothing odd stays as it is');
-  assert.equal(FR.visible(FR.escaped(`a${ch(0x202e)}b`)), 'a\\u202Eb', 'a direction turner is still its four-digit escape');
+  assert.equal(FR.visible(FR.escaped(`a${ch(0x202e)}b`)), 'a\\u202Eb', 'a direction turner is written as its four-digit escape');
 });
 
 test('paintFolder() boxes each escape of a Claude Code page\'s folder, and writes the hover the same way', () => {

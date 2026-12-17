@@ -39,7 +39,7 @@ test('the card and the button to the latest message absorb the part of the bar\'
   assert.equal(G.REST, '--cc-bar-rest');
 });
 
-test('with the rest, the card\'s foot is 6px over the box\'s top whatever fraction of a pixel the bar is high', () => {
+test('with the rest, the card\'s bottom is 6px above the box\'s top whatever fraction of a pixel the bar\'s height has', () => {
   /* Heights are measured up from the bottom of the page. The log's padding is the bar's offsetHeight, rounded to whole
      pixels; the card's bottom is that padding plus its sticky inset; the box's top is the bar's height minus the strip
      at the bar's top. */
@@ -88,7 +88,7 @@ function pageOf() {
   return { doc, log, bar, jump, sized, Mutations, Sizes, mutate, resize };
 }
 
-test('follow gives the held card and the button the bar\'s rest as the bar is resized, and takes it back', () => {
+test('follow gives the held card and the button the bar\'s leftover fraction as the bar is resized, and removes it again', () => {
   const p = pageOf();
   const g = G.follow(p.doc, p.Mutations, p.Sizes);
   assert.deepEqual(p.sized, [p.bar], 'the bar\'s size followed from the start');
@@ -174,7 +174,7 @@ test('the answer draws "this tool" as a span of its own with its tooltip, in the
 
 /* ---------- the folded question card's fold button ---------- */
 
-test('folded, the question card\'s fold button keeps no room after it, where the cancel button stood', () => {
+test('when folded, the question card\'s fold button has no space after it where the cancel button was', () => {
   const look = rulesOf(read('claude-look.css'));
   const sheet = rulesOf(read('claude-folded-ask.css'));
   const OPEN = 'body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs .q-card-fold';

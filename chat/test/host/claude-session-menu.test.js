@@ -77,7 +77,7 @@ const WINDOW = { webviewId: 'agentTower.chat.chat', 'agentTower.chat.canRename':
 const on = (page, extra = {}) => ({ ...WINDOW, ...extra, ...P.menuContext({ session: 'ses_menu', ...page }) });
 const SESSION = ['Mark Session as Unread', 'Rename Session Tab', 'Add Session Tab to Group', 'Fork Conversation'];
 
-test('the reader of conditions reads =~, && before || and the parentheses', () => {
+test('the condition parser handles =~, && before ||, and parentheses', () => {
   assert.equal(when("w =~ /^a\\.b\\./ && !c", { w: 'a.b.c' }), true);
   assert.equal(when("w =~ /^a\\.b\\./", { w: 'axb.c' }), false);
   assert.equal(when("(w == 'x' || w == 'y') && z", { w: 'y', z: true }), true);

@@ -169,7 +169,7 @@ test('Memory: the switch\'s row and the rows under it as high as the panel\'s, t
   assert.equal(rule(`${B} .cl-memory-list:last-child`)['margin-bottom'], '0');
 });
 
-test('Plugins: tabs 29px high and 16px apart, the search 26px high 12px under them, no line under Installed, Install 24px', () => {
+test('Plugins: tabs 29px tall and 16px apart, the search 26px tall and 12px below them, no line under Installed, Install 24px', () => {
   const B = `${SCOPE}.cl-cover > .cl-plugins-box`;
   assert.deepEqual([rule(`${B} .cl-tabs`).gap, rule(`${B} .cl-tabs`)['margin-bottom']], ['16px', '12px']);
   const tab = rule(`${B} .cl-tab`);
