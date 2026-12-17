@@ -60,25 +60,26 @@ function runCopy(engine, items, arg) {
     if (HOST[i] === '{') depth++;
     else if (HOST[i] === '}' && --depth === 0) { end = i + 1; break; }
   }
-  const said = { notes: [], lines: [], clip: [] };
-  const chat = { state: { items }, post: (m) => said.notes.push(m), noteLine: (t) => said.lines.push(t) };
+  const said = { notes: [], lines: [], clip: [], dispatched: [] };
+  const chat = { state: { items }, post: (m) => said.notes.push(m), noteLine: (t) => said.lines.push(t), dispatch: (m) => said.dispatched.push(m) };
   const vscode = { env: { clipboard: { writeText: (t) => { said.clip.push(t); return Promise.resolve(); } } } };
-  const { copyPick } = require('../../src/host/transcript.js');
+  const { copyPick, copiedLine } = require('../../src/host/transcript.js');
   // eslint-disable-next-line no-new-func
-  const run = new Function('name', 'text', 'conv', 'chat', 'vscode', 'copyPick', `${HOST.slice(at, end)}\nreturn undefined;`);
-  return Promise.resolve(run('copy', arg, { engine }, chat, vscode, copyPick)).then((r) => ({ r, ...said }));
+  const run = new Function('name', 'text', 'conv', 'chat', 'vscode', 'copyPick', 'copiedLine', `${HOST.slice(at, end)}\nreturn undefined;`);
+  return Promise.resolve(run('copy', arg, { engine }, chat, vscode, copyPick, copiedLine)).then((r) => ({ r, ...said }));
 }
 
-test('/copy on a Codex page leaves a grey line in the conversation; the other pages still show a note', async () => {
+test('/copy on a Codex page leaves a grey line in the conversation, a Claude Code page one in its log; an OpenCode page still shows a note', async () => {
   const items = [{ kind: 'text', id: 'a', turn: 1, text: 'first reply' }, { kind: 'text', id: 'b', turn: 2, text: 'two\nlines' }];
   const cx = await runCopy('codex', items, '');
   assert.deepEqual([cx.r, cx.clip, cx.lines, cx.notes], [true, ['two\nlines'], ['Copied to clipboard (9 characters, 2 lines)'], []]);
   const none = await runCopy('codex', [], '');
   assert.deepEqual([none.r, none.lines, none.notes], [false, ['No assistant message to copy'], []], 'what it could not copy, a line too');
-  for (const engine of ['claude', 'opencode']) {
-    const other = await runCopy(engine, items, '');
-    assert.deepEqual([other.lines, other.notes], [[], [{ type: 'note', text: 'Copied to clipboard (9 characters, 2 lines)' }]], engine);
-  }
+  /* A Claude Code page leaves its own grey line in its log, as the panel does (b448). */
+  const claude = await runCopy('claude', items, '');
+  assert.deepEqual([claude.lines, claude.notes, claude.dispatched.map((d) => [d.kind, d.title])], [[], [], [['localCommand', 'Copied to clipboard (9 characters, 2 lines)']]]);
+  const other = await runCopy('opencode', items, '');
+  assert.deepEqual([other.lines, other.notes], [[], [{ type: 'note', text: 'Copied to clipboard (9 characters, 2 lines)' }]], 'opencode');
   /* The grey line is no reply: /copy 2 after it copies the same reply as before. */
   const after = await runCopy('codex', [...items, { kind: 'other', otherKind: 'localCommand', title: 'Copied to clipboard (9 characters, 2 lines)' }], '2');
   assert.deepEqual(after.clip, ['first reply']);
