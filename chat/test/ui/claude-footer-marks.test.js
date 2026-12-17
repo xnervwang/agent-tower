@@ -39,12 +39,13 @@ test('the plus, the slash in its box, the arrow, the info sign and the x are dra
   assert.match(plus, /stroke-width='1.25'/);
   assert.match(plus, /stroke-linecap='round'/);
   assert.match(plus, /M8 2.6v10.8M2.6 8h10.8/);
+  /* The slash and the arrow are the panel's own SlashShortcutCommand and ArrowUp (chat/test/ui/claude-official-glyphs.test.js). */
   const slash = decoded(marks['--mark-slash']);
-  assert.match(slash, /<rect x='2.1' y='2.1' width='11.8' height='11.8' rx='3.2'\/>/);
-  assert.match(slash, /M9.9 5.4L6.1 10.6/);
+  assert.match(slash, /<path d='M10\.675 2\.125L5\.325 2\.125C4\.205 2\.125/);
+  assert.match(slash, /<line x1='9\.875' y1='5\.375' x2='6\.125' y2='10\.625'\/>/);
   const arrow = decoded(marks['--mark-arrow']);
   assert.match(arrow, /stroke-width='1.56'/);
-  assert.match(arrow, /M8 13.4V3M4 7l4-4 4 4/);
+  assert.match(arrow, /<path d='M8 13\.375L8 3M4 7L8 3L12 7'\/>/);
   assert.match(decoded(marks['--mark-info']), /<circle cx='8' cy='8' r='6.4'\/>/);
   assert.match(decoded(marks['--mark-cross']), /M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8/);
   assert.equal(css.of(RULES, `${P} #attach > .codicon`)['--mark'], 'var(--mark-plus)');

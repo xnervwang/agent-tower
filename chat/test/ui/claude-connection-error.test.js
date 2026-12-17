@@ -44,7 +44,7 @@ test('the error\'s first words are in the panel\'s error colour at 500, on any p
   assert.match(head, /font-weight: 500;/);
 });
 
-test('Copy\'s icon under the error is two squares 16px across, drawn in the text colour', () => {
+test('Copy\'s icon under the error is the panel\'s Copy, 16px across, drawn in the text colour', () => {
   const box = ruleOf('body:not([data-agent="Codex"]) .turn-error .error-copy > .codicon-copy');
   assert.match(box, /width: 16px;/);
   assert.match(box, /height: 16px;/);
@@ -55,8 +55,9 @@ test('Copy\'s icon under the error is two squares 16px across, drawn in the text
     const m = new RegExp(`\\n  ${prop}: url\\("data:image/svg\\+xml,([^"]+)"\\) center / 16px 16px no-repeat;`).exec(face);
     assert.ok(m, `${prop} draws the icon`);
     const svg = decodeURIComponent(m[1]);
-    assert.match(svg, /<rect x='5\.5' y='5\.5' width='7\.5' height='7\.5' rx='1\.5'\/>/, 'the front square');
-    assert.match(svg, /<path d='M3 10\.5V4\.5A1\.5 1\.5 0 0 1 4\.5 3h6'\/>/, 'the edge of the square behind it');
+    assert.match(svg, /stroke-width='1\.25'/, 'in lines of 1.25');
+    assert.match(svg, /<path d='M8\.775 2\.625L4\.225 2\.625C3\.665 2\.625/, 'the square behind');
+    assert.match(svg, /<path d='M10\.375 5\.625L11\.775 5\.625C12\.335 5\.625/, 'the edge of the square in front');
   }
 });
 

@@ -40,7 +40,8 @@ body:not([data-agent="Codex"]) .tool-out .sev-error {
 /* ---------- the error a turn ended with ---------- */
 
 /* Its first words ("API Error") in the panel's error colour at a weight of 500, as the panel's new look sets them in a
-   failed reply; and Copy's icon two squares, one over the other, 16px across, as the panel draws its copy icon there. */
+   failed reply; and Copy's icon 16px across, the panel's own Copy (ThirdPartyNotices.txt) in lines of 1.25, as the panel
+   draws its copy icon there. */
 body:not([data-agent="Codex"]) .turn-error .error-head {
   color: var(--cc-error);
   font-weight: 500;
@@ -55,8 +56,8 @@ body:not([data-agent="Codex"]) .turn-error .error-copy > .codicon-copy::before {
   width: 16px;
   height: 16px;
   background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1' stroke-linejoin='round'%3E%3Crect x='5.5' y='5.5' width='7.5' height='7.5' rx='1.5'/%3E%3Cpath d='M3 10.5V4.5A1.5 1.5 0 0 1 4.5 3h6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1' stroke-linejoin='round'%3E%3Crect x='5.5' y='5.5' width='7.5' height='7.5' rx='1.5'/%3E%3Cpath d='M3 10.5V4.5A1.5 1.5 0 0 1 4.5 3h6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.775 2.625L4.225 2.625C3.665 2.625 3.385 2.625 3.171 2.734C2.983 2.83 2.83 2.983 2.734 3.171C2.625 3.385 2.625 3.665 2.625 4.225L2.625 8.775C2.625 9.335 2.625 9.615 2.734 9.829C2.83 10.017 2.983 10.17 3.171 10.266C3.385 10.375 3.665 10.375 4.225 10.375L8.775 10.375C9.335 10.375 9.615 10.375 9.829 10.266C10.017 10.17 10.17 10.017 10.266 9.829C10.375 9.615 10.375 9.335 10.375 8.775L10.375 4.225C10.375 3.665 10.375 3.385 10.266 3.171C10.17 2.983 10.017 2.83 9.829 2.734C9.615 2.625 9.335 2.625 8.775 2.625Z'/%3E%3Cpath d='M10.375 5.625L11.775 5.625C12.335 5.625 12.615 5.625 12.829 5.734C13.017 5.83 13.17 5.983 13.266 6.171C13.375 6.385 13.375 6.665 13.375 7.225L13.375 11.775C13.375 12.335 13.375 12.615 13.266 12.829C13.17 13.017 13.017 13.17 12.829 13.266C12.615 13.375 12.335 13.375 11.775 13.375L7.225 13.375C6.665 13.375 6.385 13.375 6.171 13.266C5.983 13.17 5.83 13.017 5.734 12.829C5.625 12.615 5.625 12.335 5.625 11.775L5.625 10.375'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.775 2.625L4.225 2.625C3.665 2.625 3.385 2.625 3.171 2.734C2.983 2.83 2.83 2.983 2.734 3.171C2.625 3.385 2.625 3.665 2.625 4.225L2.625 8.775C2.625 9.335 2.625 9.615 2.734 9.829C2.83 10.017 2.983 10.17 3.171 10.266C3.385 10.375 3.665 10.375 4.225 10.375L8.775 10.375C9.335 10.375 9.615 10.375 9.829 10.266C10.017 10.17 10.17 10.017 10.266 9.829C10.375 9.615 10.375 9.335 10.375 8.775L10.375 4.225C10.375 3.665 10.375 3.385 10.266 3.171C10.17 2.983 10.017 2.83 9.829 2.734C9.615 2.625 9.335 2.625 8.775 2.625Z'/%3E%3Cpath d='M10.375 5.625L11.775 5.625C12.335 5.625 12.615 5.625 12.829 5.734C13.017 5.83 13.17 5.983 13.266 6.171C13.375 6.385 13.375 6.665 13.375 7.225L13.375 11.775C13.375 12.335 13.375 12.615 13.266 12.829C13.17 13.017 13.017 13.17 12.829 13.266C12.615 13.375 12.335 13.375 11.775 13.375L7.225 13.375C6.665 13.375 6.385 13.375 6.171 13.266C5.983 13.17 5.83 13.017 5.734 12.829C5.625 12.615 5.625 12.335 5.625 11.775L5.625 10.375'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
 }
 /* Its time stays at the start of its first line in any width, the words going on after it and wrapping back under it,
    as the panel draws a failed reply; in a narrow log the other rows' times take a line of their own (chat.css). */
