@@ -45,15 +45,22 @@ function cutOut(all, box, px = PX) {
 
 /* In the page: the log scrolled to its top or its end, once two frames are drawn and it stays there. Its heights come
    back in whole page pixels and a zoomed-out window scrolls by whole screen pixels, so there its end is up to a screen
-   pixel further off. */
+   pixel further off. The page takes a scroll for leaving the log's end only once it has seen the log at the end it
+   grew to (chat.js, the log's scroll listener): a log that was too short to scroll and has just been made long is
+   still followed to its end after a scroll to its top in the same frame, so it is scrolled to its end first, two
+   frames before, as a reader who scrolls up from there. */
 function logTo(end) {
   const log = document.getElementById('log');
-  log.scrollTop = end ? log.scrollHeight : 0;
-  return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+  const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const first = end ? Promise.resolve() : (log.scrollTop = log.scrollHeight, frames());
+  return first.then(() => {
+    log.scrollTop = end ? log.scrollHeight : 0;
+    return frames();
+  }).then(() => {
     const want = end ? log.scrollHeight - log.clientHeight : 0;
     const px = 1 / window.devicePixelRatio;
-    done(Math.abs(log.scrollTop - want) <= 1 + (px > 1 ? px : 0));
-  })));
+    return Math.abs(log.scrollTop - want) <= 1 + (px > 1 ? px : 0);
+  });
 }
 /* In the page: how far the log is scrolled and how far it can be. */
 function logAt() {
