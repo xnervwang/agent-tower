@@ -4956,6 +4956,27 @@ async function main() {
     /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
        turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
     if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* What a Claude Code request card says, as the Claude Code panel's new look says it: more than two rules named one
+       by one in the second answer while that takes five of its lines, and read out in full; a switch to plan mode alone
+       not named; a file's name in the title's lines, a backslash part of it on Linux and macOS; no View diff line; a
+       Read headed by its file, its folder in full under it; the box of the input's fields of a Monitor, a WebSocket
+       Monitor and an MCP tool's call, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-card-asks.js). */
+    if (!real && step('claude-card-asks')) await require('./lib/claude-card-asks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The dialog of the change a Claude Code call proposes while its request waits with its card folded to its title,
+       opened from the row's change by a click or Enter: its place, look, focus and how it closes, in a dark, a light and
+       a high contrast theme, on the stand-in claude program (lib/claude-diff-preview.js). */
+    if (!real && step('claude-diff-preview')) await require('./lib/claude-diff-preview').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
+    /* /reset lighting Clear session, /copy's words, a table's long words breaking, Needs input's pill, the sidebar's +
+       reading New Session and Ctrl+Esc from the sidebar's message box to the file editor, on the stand-in claude
+       program (lib/claude-y6-misc.js). */
+    if (!real && step('claude-y6-misc')) await require('./lib/claude-y6-misc').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* What a failed command printed, line by line on a Claude Code page about 742 pixels wide, as the new look draws
+       it: its errors in the panel's error ink, a PowerShell record's message among them, the lines of a long output
+       held to six, four, two or eight rows, Show more under them and every line whole after it, in a dark, a light
+       and a high contrast theme, where the box is edged in the error ink, on the stand-in claude program; then an
+       OpenCode page drawn the same, and a Codex page keeping its own box (lib/claude-failed-out.js). */
+    if (!real && step('claude-failed-out')) await require('./lib/claude-failed-out').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The agent map of a Claude Code conversation once a subagent its turn waited for has ended: listed while only a command
        left in the background runs, and the pill kept, grey, once nothing runs, on the stand-in claude program
        (lib/claude-ended-subagents.js). */

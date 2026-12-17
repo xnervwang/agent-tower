@@ -745,6 +745,10 @@ function grantOf(suggestions, at = '') {
 
 /* A rule as Claude Code's settings write it: Bash(npm test *), or the tool's name alone for the whole tool. */
 const ruleText = (r) => (r && r.toolName ? (r.ruleContent ? `${r.toolName}(${r.ruleContent})` : String(r.toolName)) : '');
+/* Whether rule `rule` (ruleText()) is a Read rule on a whole folder, Read(//<folder>/**), its folder without any
+   character the panel writes out. */
+const wholeFolderRule = (rule) => /^Read\(\/\/[^/*?[\]{}!\\<\u00ab][^*?[\]{}!\\<\u00ab]*\/\*\*\)$/.test(rule)
+  && !/[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/u.test(rule);
 
 /*
  * What allowing a call in the project grants (PermissionRequest.allowSession in src/engines/contract.js), from the
@@ -774,7 +778,9 @@ function allowSessionOf(suggestions, at = '') {
   if (!rules.length && !directories.length && !mode) return null;
   if (!destination) destination = (granted.find((s) => typeof s.destination === 'string') || {}).destination || 'session';
   const place = DESTINATIONS[destination] || { where: destination, file: '' };
-  const named = rules.length === 1 ? rules[0] : rules.length === 2 ? `${rules[0]} and ${rules[1]}` : rules.length ? `${rules[0]} and ${rules.length - 1} more` : '';
+  /* A Read rule on a whole folder is named after the other rules, as Claude Code's panel orders them. */
+  const ordered = [...rules.filter((r) => !wholeFolderRule(r)), ...rules.filter(wholeFolderRule)];
+  const named = ordered.length === 1 ? ordered[0] : ordered.length === 2 ? `${ordered[0]} and ${ordered[1]}` : ordered.length ? `${ordered[0]} and ${ordered.length - 1} more` : '';
   const folders = directories.length === 1 ? directories[0] : directories.length ? `${directories.length} directories` : '';
   const modeWords = mode === 'acceptEdits' ? 'all edits and deletes this session' : mode === 'default' ? 'switching back to normal mode' : mode ? `${mode} mode this session` : '';
   const access = destination === 'session' ? 'access' : 'lasting access';
@@ -869,7 +875,8 @@ const domainsOf = (v) => [v].flat().filter((d) => typeof d === 'string' && d.tri
  *   description      what a Bash or PowerShell call says its command does (its input's description), which the panel
  *                    shows under the command
  * `detail` is then that address, query or host rather than the call's whole input, and no input at all ({}) is no
- * detail.
+ * detail. Any other call's request carries its input as it is in `input`, beside its JSON in `detail`, and a Read's
+ * the file it reads in `path`.
  */
 function requestOf(req) {
   const tool = String(req.tool_name || '');
@@ -911,7 +918,9 @@ function requestOf(req) {
   else if (tool === 'EnterPlanMode') out.summary = 'Enter plan mode';
   else {
     const detail = JSON.stringify(input);
-    if (detail !== '{}') out.detail = detail;
+    if (detail !== '{}') Object.assign(out, { detail, input });
+    /* A Read names the file it reads, which the panel's card is headed by. */
+    if (tool === 'Read' && file) out.path = file;
   }
   return out;
 }

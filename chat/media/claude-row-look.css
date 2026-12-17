@@ -87,6 +87,17 @@ body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" 
 body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary:not(.file-link) > .tool-pattern {
   color: var(--cc-primary, var(--at-ink-read));
 }
+/* The pattern in quotes and the folder searched in brackets, "def load" (in expenses), as the panel writes them. */
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-pattern::before,
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-pattern::after {
+  content: '"';
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-folder::before {
+  content: '(';
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-folder::after {
+  content: ')';
+}
 
 /* The arrow that opens a row. The panel draws one only after the words that fold the row's box (a change's counts,
    Command while the request waits, a plan's +N), 3px after them and always; a row with no such words has none and
@@ -364,6 +375,14 @@ body:not([data-agent="Codex"]) .tool.cc-shell .out-more {
 body:not([data-agent="Codex"]) .tool.cc-shell .out-more::after {
   line-height: 1;
 }
+/* Under the pointer the count's words take the text's colour and nothing is drawn behind them; its focus ring is 2px
+   inside its edge; as the panel draws its buttons of more lines. */
+body:not([data-agent="Codex"]) .tool.cc-shell .out-more:hover {
+  background: transparent;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .out-more:focus-visible {
+  outline-offset: -2px;
+}
 body:not([data-agent="Codex"]) .tool.cc-shell .out-open {
   margin-top: 3px;
   line-height: 1.5;
@@ -426,6 +445,26 @@ body:not([data-agent="Codex"]) .cc-live-box > .cc-live-note {
   margin: 6px 10px;
   color: var(--cc-quiet, var(--at-ink-quiet));
   font-size: var(--small);
+}
+/* On a Claude Code or OpenCode page Request is pressed anywhere in a block 24px tall, or its line's height when that is
+   more, and 4px past its words either side, its words and caret in the middle of it, as the panel's new look makes it;
+   the row is laid out as with its words alone. Under the pointer and in the focus its words take the text's colour,
+   the focus ring 1px inside the block with the panel's round corners. */
+body:not([data-agent="Codex"]) .tool-head > .tool-request {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: max(24px, 1lh);
+  margin: calc((1lh - max(24px, 1lh)) / 2) -4px;
+  padding: 0 4px;
+  border-radius: 6px;
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-request:hover,
+body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible {
+  color: var(--vscode-foreground);
+}
+body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible {
+  outline-offset: -1px;
 }
 
 /* A question cancelled, or left without an answer by a stopped turn (chat.js marks its row `q-declined`), as the panel's

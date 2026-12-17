@@ -65,6 +65,7 @@
   const ALL_WRAP = 3;
   /* The words under a box that is not folded and has something cut. */
   const SHOW_MORE = 'Show more';
+  const SHOW_LESS = 'Show less';
   /* How the page folds a long output (foldOf): the lines that show over the count of a listing's rest, those
      that may stay unfolded past them, those kept over the count of what another command's output leaves out, and
      those under it. */
@@ -397,6 +398,26 @@
     }
   }
 
+  /* Show less over a listing's output on a Claude Code page, folded under its box until its count of more lines is
+     pressed, as the panel's new look shows it: a button floating at the right of the box's first line
+     (entry.outLess), drawn as claude-out-tail.css draws the one over an output unfolded from its middle and marked
+     `data-out-whole` for the page's press of it, its words drawn by claude-out-fold.css so that the box's words stay the
+     output's alone, and the box as tall as the lines it shows (`out-whole`). `on` false takes both away. */
+  function less(entry, on) {
+    const pre = entry.outPre;
+    if (on && !entry.outLess) {
+      const b = pre.ownerDocument.createElement('button');
+      b.type = 'button';
+      b.className = 'out-less out-less-top';
+      b.dataset.outWhole = '';
+      b.setAttribute('aria-label', SHOW_LESS);
+      entry.outLess = b;
+    }
+    entry.outBox.classList.toggle('out-whole', !!on);
+    if (!entry.outLess) return;
+    if (on) { if (pre.firstChild !== entry.outLess) pre.prepend(entry.outLess); } else entry.outLess.remove();
+  }
+
   /* The box of `entry` back to its text as one run, for the page to write: no lines, not watched, its count and Open in
      editor back under it. */
   function clear(entry) {
@@ -409,6 +430,6 @@
     watch(entry, false);
   }
 
-  return { listsOnly, listingStep, wrapsFrom, hang, lineShapes, linesOf, cuts, foot, paint, clear, dock, copiesRest, trimmed, tailFrom, keptOver,
-    foldOf, unfold, stepShown, moreWords, HANG_MOST, ALL_WRAP, SHOW_MORE, HEAD_SHOWN, HEAD_SPARE, HEAD_KEPT, TAIL_SHOWN };
+  return { listsOnly, listingStep, wrapsFrom, hang, lineShapes, linesOf, cuts, foot, paint, clear, less, dock, copiesRest, trimmed, tailFrom, keptOver,
+    foldOf, unfold, stepShown, moreWords, HANG_MOST, ALL_WRAP, SHOW_MORE, SHOW_LESS, HEAD_SHOWN, HEAD_SPARE, HEAD_KEPT, TAIL_SHOWN };
 }));

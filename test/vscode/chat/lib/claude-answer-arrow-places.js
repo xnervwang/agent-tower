@@ -10,7 +10,8 @@
  *   a choice      a grant the user may keep in any of several places ends in the arrow, in the 25px strip at the
  *                 answer's right end, the answer 26px in from that end for it; the arrow in the answer's own colour,
  *                 both resolved, and a click on it opens the menu of places
- *   no choice     a grant with no place to choose (a switch to plan mode for this session) has no arrow, no room kept
+ *   no choice     a grant with no place to choose (a switch to plan mode for this session, which the answer does not
+ *                 name: "Yes, and don't ask again", its words alone with no place in them) has no arrow, no room kept
  *                 for one (the answer 4px in from its right end, as the panel's), and its place is not a menu's anchor; in a
  *                 picture of the answer, its last 25px hold the arrow's ink on the first card and only the answer's
  *                 ground on the second
@@ -52,8 +53,8 @@ function readCard() {
   const strip = second.querySelector(':scope > .perm-more');
   const words = second.querySelector(':scope > .perm-words');
   const range = document.createRange();
-  if (words) range.selectNodeContents(words);
-  const ends = words ? [...range.getClientRects()].map((r) => r.right) : [];
+  range.selectNodeContents(words || second);
+  const ends = [...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.right);
   const place = second.querySelector('.perm-place');
   const colour = getComputedStyle(second).color;
   const a = strip ? getComputedStyle(strip, '::before') : null;
@@ -149,15 +150,15 @@ async function run(t) {
     await allow();
 
     // AP2. A grant with no place to choose: no arrow, no room for one.
-    const two = await cardWith('plan mode');
-    if (!check(!!two, `the turn then asks to run ${ARROW.fixed.command}, its second answer naming a switch to plan mode`, two || await f.evaluate(() => document.body.innerText.slice(-400)))) return;
+    const two = await cardWith("Yes, and don't ask again");
+    if (!check(!!two, `the turn then asks to run ${ARROW.fixed.command}, its second answer not naming the switch to plan mode it grants`, two || await f.evaluate(() => document.body.innerText.slice(-400)))) return;
     for (const [name, idOf, kind] of THEMES) {
       await inTheme(idOf, kind);
       const x = await f.evaluate(readCard);
       const at = `${name}, a grant with no choice of place`;
       if (!check(!!x, `${at}: the card is open`)) continue;
-      check(!x.strip && x.kids.length === 1 && x.kids[0] === 'perm-words', `${at}: the second answer is its words alone, with no arrow`, x.kids);
-      check(!!x.place && !x.place.turns && !x.place.anchored, `${at}: its place is not one the user can change, nor a menu's anchor`, x.place);
+      check(!x.strip && x.kids.length === 0 && /Yes, and don't ask again$/.test(x.text.trim()), `${at}: the second answer is its words alone, "Yes, and don't ask again", with no arrow`, { kids: x.kids, text: x.text });
+      check(!x.place, `${at}: no place in it the user could change, nor a menu's anchor`, x.place);
       check(near(x.answer.padRight, 4) && near(x.firstPadRight, 8),
         `${at}: no room kept for an arrow: the answer 4 pixels in from its right end, as the panel's second answer is without one (the first answer 8)`, { second: x.answer.padRight, first: x.firstPadRight });
       check(typeof x.wordsRight === 'number' && x.wordsRight < x.answer.right - STRIP, `${at}: its words end before the answer's last ${STRIP} pixels`, { words: x.wordsRight, right: x.answer.right });
@@ -165,10 +166,10 @@ async function run(t) {
       check(ink.peak < 0.15 && ink.bbox === null, `${at}: a picture of the answer's last ${STRIP} pixels holds only its ground, no arrow drawn there`, ink);
       if (name === 'dark') {
         await shot('claude-answer-arrow-places-02-fixed-dark', { features: ['claude-answer-arrow-places'], part: EDITOR,
-          expect: 'The next request card in Dark Modern, "Allow this bash command?" for "ls arrow-b2". Answer 2 reads "Yes, allow plan mode this session" and ends with its words: there is no caret, chevron or any other mark at its right end, which is empty to the answer\'s edge.' });
+          expect: 'The next request card in Dark Modern, "Allow this bash command?" for "ls arrow-b2". Answer 2 reads "Yes, and don\'t ask again" and ends with its words: there is no caret, chevron or any other mark at its right end, which is empty to the answer\'s edge.' });
       } else {
         await shot('claude-answer-arrow-places-03-fixed-light', { features: ['claude-answer-arrow-places'], part: EDITOR,
-          expect: 'The same card in Light Modern: answer 2 "Yes, allow plan mode this session" with nothing after its words, no caret or chevron at its right end.' });
+          expect: 'The same card in Light Modern: answer 2 "Yes, and don\'t ask again" with nothing after its words, no caret or chevron at its right end.' });
       }
     }
     await theme('Default Dark Modern');

@@ -73,6 +73,9 @@ const STYLES = Object.freeze([
   /* A long output folded between its first and last lines on a Claude Code page, after claude-out-lines.css, whose
      rules for its lines it adds to. */
   ['media', 'claude-out-tail.css'],
+  /* What a failed command printed line by line on a Claude Code or OpenCode page, its errors in claude-error-ink.css's
+     ink, after chat.css, whose rules for the box's text and height it replaces. */
+  ['media', 'claude-failed-out.css'],
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
   ['media', 'claude-ended-fold.css'],
@@ -242,6 +245,15 @@ const STYLES = Object.freeze([
   /* The title of a request card whose folder line names the file too, held to four lines, after claude-look.css, whose
      display of the title it replaces. */
   ['media', 'claude-file-named.css'],
+  /* The second answer's rules one by one or counted, after claude-look.css, whose names in bold it shows or hides. */
+  ['media', 'claude-grant-names.css'],
+  /* The box of a request's input on a Claude Code card, after chat.css and claude-box-cap.css, whose detail box it
+     replaces the look of, and command-lines.css and command-odd.css, whose arrow and warning colours it uses. */
+  ['media', 'claude-input-box.css'],
+  /* A character a card's folder line writes by its code, boxed, in command-odd.css's colour. */
+  ['media', 'claude-folder-odd.css'],
+  /* The dialog of a change a Claude Code call proposes, in claude-look.css's inks and chat.css's floating edge. */
+  ['media', 'claude-diff-preview.css'],
   /* A Claude Code row's folder written whole from the root and the words at the row's right, after tool-file-row.css,
      claude-row-look.css, claude-ended-fold.css and claude-edit-failure.css, whose rules for these parts it replaces. */
   ['media', 'claude-whole-folder.css'],
@@ -405,6 +417,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-lines.js'],
   /* After claude-out-lines.js, whose shapes of a line it uses. */
   ['media', 'claude-out-tail.js'],
+  /* What a failed command printed, line by line, which chat.js draws its box with. */
+  ['media', 'claude-failed-out.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],
   /* What a Claude Code command running in the foreground has printed so far, under its card, which chat.js asks for
@@ -413,6 +427,14 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-command-edit.js'],
   /* After claude-command-edit.js, whose «U+XXXX» it uses. */
   ['media', 'claude-grant-shown.js'],
+  /* What the second answer says of more than two rules and what a screen reader hears after it, which chat.js reads as
+     window.ClaudeGrantWords. */
+  ['media', 'claude-grant-words.js'],
+  /* After claude-grant-words.js, whose way of writing out a character it uses; which chat.js reads as
+     window.ClaudeInputBox. */
+  ['media', 'claude-input-box.js'],
+  /* The dialog of a change a Claude Code call proposes, which chat.js reads as window.ClaudeDiffPreview. */
+  ['media', 'claude-diff-preview.js'],
   ['media', 'claude-thumb-colors.js'],
   ['media', 'claude-ended-fold.js'],
   /* The new text a click on an Edit's file selects, which chat.js reads as window.ClaudeEditSearch. */
@@ -425,6 +447,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-page-head.js'],
   /* The "plan" of a row of Claude's plan file as a link of its own, which chat.js reads as window.ClaudePlanLink. */
   ['media', 'claude-plan-link.js'],
+  /* Where a long word in a reply may break, which chat.js renderMarkdown puts in. */
+  ['media', 'claude-word-breaks.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
