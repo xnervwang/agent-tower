@@ -45,8 +45,8 @@ test('Show more and Show less are on a row of their own, 24px high, in the text 
 });
 
 test('an opened message scrolls inside a box at most two fifths of the window high, Show less held at its foot', () => {
-  assert.strictEqual(rule(`${P} .msg.user .user-box:has(> .fold-less:not([hidden]))`), 'max-height: max(40vh, 224px); overflow-y: auto; padding-right: 3px; scrollbar-gutter: stable;');
-  assert.strictEqual(rule(`${P} .msg.user .user-box > .fold-less`), 'position: sticky; bottom: 0;');
+  assert.strictEqual(rule(`${P} .msg.user .user-box:has(> .fold-less:not([hidden]))`), 'box-sizing: border-box; max-height: max(40vh, 224px); overflow-y: auto; padding-right: 3px; scrollbar-gutter: stable;');
+  assert.strictEqual(rule(`${P} .msg.user .user-box > .fold-less`), 'position: sticky; bottom: -3px;');
 });
 
 test('code in your message is in the strong ink at nine tenths of the size, a high contrast theme giving the theme\'s code colours', () => {

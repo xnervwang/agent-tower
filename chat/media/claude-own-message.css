@@ -43,8 +43,8 @@ body:not(.vscode-high-contrast)[data-off~="userMessageEdge"]:not([data-agent="Co
 }
 
 /* A folded message's Show more is on a row of its own under the faded lines, at the box's right, in the text colour on
-   the message's fill, rather than over the last of them; opened, the box is at most two fifths of the window high (224px at the least) and its words scroll in
-   it, Show less held at its foot. */
+   the message's fill, rather than over the last of them; opened, the box with its edge is at most two fifths of the window high (224px at the least) and its words
+   scroll in it, Show less held 5px over its foot. */
 body:not([data-agent="Codex"]) .msg.user .fold {
   display: flow-root;
 }
@@ -84,6 +84,7 @@ body:not([data-agent="Codex"]) .msg.user .fold-less .codicon {
   transform: rotate(180deg);
 }
 body:not([data-agent="Codex"]) .msg.user .user-box:has(> .fold-less:not([hidden])) {
+  box-sizing: border-box;
   max-height: max(40vh, 224px);
   overflow-y: auto;
   padding-right: 3px;
@@ -91,7 +92,7 @@ body:not([data-agent="Codex"]) .msg.user .user-box:has(> .fold-less:not([hidden]
 }
 body:not([data-agent="Codex"]) .msg.user .user-box > .fold-less {
   position: sticky;
-  bottom: 0;
+  bottom: -3px;
 }
 
 /* Code in your message in the strong ink, at nine tenths of the words' size with 3px either side, on the text colour
