@@ -36,6 +36,13 @@ const WIDTH = 346;
 const AIMS = [640, 540, 440, 380, 345, 315, 285];
 /* The panel's steps, and the margin its room leaves under each. */
 const STEPS = [600, 480, 400, 360, 330, 300];
+/* The editor area as one group, the layout the step starts from. */
+const SINGLE = { orientation: 0, groups: [{}] };
+/* The editor area's layout with the chat's group `left` of its width and `high` of its height at its top left, its
+   first cell, an empty group under it while `high` is under 1, and an empty group at the right. */
+function layoutOf(left, high) {
+  return { orientation: 0, groups: [high < 1 ? { size: left, groups: [{ size: high }, { size: 1 - high }] } : { size: left }, { size: 1 - left }] };
+}
 
 /* In the page: the open command card and the measures this step checks. */
 function readCard() {
@@ -115,8 +122,7 @@ async function run(t) {
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
-  const layout = (left, high) => call(`const [l, h] = arg; await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0,
-    groups: [h < 1 ? { size: l, groups: [{ size: h }, { size: 1 - h }] } : { size: l }, { size: 1 - l }] }); return true;`, [left, high]);
+  const layout = (left, high) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", arg); return true;', layoutOf(left, high));
   const log = path.join(root, 'claude-view-under.jsonl');
   let id = '';
   try {
@@ -132,6 +138,10 @@ async function run(t) {
        of the places the layout below hands out. */
     await call('await vscode.commands.executeCommand("workbench.action.closePanel"); await vscode.commands.executeCommand("workbench.action.joinAllGroups"); return true;');
     await until(async () => (await page.evaluate(() => document.querySelectorAll('.editor-group-container').length === 1)) || null, 10000, 200);
+    /* The editor area's grid laid out anew as that one group: a step before this one that split and joined the groups
+       (claude-diff-cap) can leave a grid whose later splits keep the chat's cell at its least height. */
+    await call('await vscode.commands.executeCommand("vscode.setEditorLayout", arg); return true;', SINGLE);
+    await until(async () => (await f.evaluate(() => innerHeight)) > 200 || null, 10000, 200);
     const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
     let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
     for (let i = 0; i < 4; i++) {
@@ -162,6 +172,9 @@ async function run(t) {
     const layoutTo = async (high, want) => {
       let y = null;
       for (let i = 0; i < 3; i++) {
+        /* A try after the first splits the chat's column again from one whole group, rather than asking the grid for
+           the layout it already failed to give. */
+        if (i > 0 && high < 1) await layout(share, 1);
         await layout(share, high);
         y = await settle(want);
         if (want(y)) break;
@@ -341,4 +354,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readCard, readWrite, readFetch, stepsFor, aroundFor };
+module.exports = { run, readCard, readWrite, readFetch, stepsFor, aroundFor, layoutOf, SINGLE };
