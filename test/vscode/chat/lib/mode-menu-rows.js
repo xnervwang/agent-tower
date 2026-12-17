@@ -7,8 +7,8 @@
  * The mode menu of a Claude Code page and of an OpenCode page laid out as the Claude Code panel's new look lays out its
  * own, for test/vscode/chat/run.js, in Dark Modern at the chat's font size F (13px unless the run sets another):
  *   rows   each mode F/2 - 1.5px over and under its words (43px in all at 13px: its name on an F + 5px line, its line
- *          on an F + 2px line at 0.85 F), every mode's line on one line at the menu's width, the line of the mode in use
- *          reaching under its check, as far as the row's words go
+ *          on an F + 2px line at 0.85 F), each of Claude Code's four lines on one line at the menu's width, the line of
+ *          the mode in use reaching under its check, as far as the row's words go
  *   head   "Mode" at 12/13 F and weight 500 on an F + 5px line, 4px over and under, and the keys at 0.85 F and weight
  *          400, each key 1.35 of its text high in its 1px edge (16.9px at 13px), at weight 500 with 4px corners
  *   pill   the mode pill as wide as its words and 32px more: 5px, its 16px icon and 5px before them, 6px after them
@@ -71,9 +71,10 @@ function checkMenu(check, x, name) {
   const rows = m.rows.filter((r) => !r.off && r.desc);
   check(rows.length > 0 && rows.every((r) => near(r.name.size, F) && near(r.name.line, F + 5) && near(r.desc.size, F * 0.85) && near(r.desc.line, F + 2)),
     `${name}: a mode's name at ${F}px on ${F + 5}px lines, its line at ${(F * 0.85).toFixed(2)}px on ${F + 2}px lines`, rows.map((r) => [r.mode, r.name, r.desc && [r.desc.size, r.desc.line]]));
-  check(rows.every((r) => r.desc.lines === 1), `${name}: every mode's line on one line`, rows.map((r) => [r.mode, r.desc.lines, r.desc.text]));
+  /* The panel's four modes' lines each fit on one line at its menu's width; OpenCode's are its own, one of them longer. */
+  if (name === 'Claude Code') check(rows.every((r) => r.desc.lines === 1), `${name}: every mode's line on one line`, rows.map((r) => [r.mode, r.desc.lines, r.desc.text]));
   check(rows.every((r) => near(r.pad[0], F / 2 - 1.5) && near(r.pad[2], F / 2 - 1.5) && near(r.box.height, (F / 2 - 1.5) * 2 + (F + 5) + (F + 2) * r.desc.lines)),
-    `${name}: each mode ${F / 2 - 1.5}px over and under its words, ${(F / 2 - 1.5) * 2 + (F + 5) + (F + 2)}px high with its line on one line`, rows.map((r) => [r.mode, r.pad, r.box.height]));
+    `${name}: each mode ${F / 2 - 1.5}px over and under its words, ${(F / 2 - 1.5) * 2 + (F + 5) + (F + 2)}px high with its line on one line and ${F + 2}px more a line after`, rows.map((r) => [r.mode, r.pad, r.box.height]));
   const cur = rows.find((r) => r.current);
   check(!!cur && near(cur.desc.box.right, cur.box.right - cur.pad[1]), `${name}: the line of the mode in use reaches under its check, as far as the row's words go`,
     cur && { desc: cur.desc.box.right, edge: cur.box.right - cur.pad[1] });

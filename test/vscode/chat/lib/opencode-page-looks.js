@@ -21,7 +21,9 @@ const path = require('path');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
 
 const EDITOR = '#workbench\\.parts\\.editor';
-const MODEL = Object.freeze({ id: 'amazon-bedrock/global.anthropic.claude-haiku-4-5', name: 'Claude Haiku 4.5 (Global)', contextWindow: 200000 });
+/* A model named as OpenCode names one through a provider that adds where it runs, longer than the box holds beside the
+   count at any font the run has. */
+const MODEL = Object.freeze({ id: 'amazon-bedrock/global.anthropic.claude-haiku-4-5', name: 'Claude Haiku 4.5 (Global cross-region inference)', contextWindow: 200000 });
 const SIXTY = Array.from({ length: 60 }, (_, i) => String(i + 1)).join('\n');
 const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
 
@@ -61,7 +63,8 @@ function readLooks() {
   const ring = shown(box) ? {
     lines: [...box.querySelectorAll(':scope > .ctx-remaining')].map((x) => x.textContent),
     model: model ? { text: model.textContent, cut: model.scrollWidth > model.clientWidth + 0.5, height: model.getBoundingClientRect().height,
-      line: parseFloat(getComputedStyle(model).lineHeight) || 0 } : null,
+      line: parseFloat(getComputedStyle(model).lineHeight) || 0, top: model.getBoundingClientRect().top } : null,
+    figuresTop: box.querySelector('.ctx-figures') ? box.querySelector('.ctx-figures').getBoundingClientRect().top : null,
     figures: (box.querySelector('.ctx-figures') || {}).textContent || '',
     status: (box.querySelector('.ctx-status') || {}).textContent || '',
   } : null;
@@ -85,6 +88,8 @@ function readLooks() {
     compaction: comp ? { shown: shown(comp), label: (comp.querySelector('.compaction-label') || {}).textContent || '', before: line && shown(comp) ? pseudo('::before') : null,
       after: line && shown(comp) ? pseudo('::after') : null } : null,
     working: shown(status) ? status.textContent : '',
+    log: (document.getElementById('log') || {}).innerText ? document.getElementById('log').innerText.slice(0, 1200) : '',
+    tools: document.querySelectorAll('#log .tool').length,
   };
 }
 
@@ -113,13 +118,14 @@ async function run(t) {
     await page.mouse.move(2, 2).catch(() => {});
     await chat.hover('#ring');
     const r = await when((x) => !!x.ring && !!x.ring.model);
-    check(!!r.ring && !!r.ring.model && r.ring.model.text === MODEL.name && !r.ring.model.cut,
-      'hovered, the box over the ring names OpenCode\'s model whole, wrapping rather than cutting it', r.ring);
+    check(!!r.ring && !!r.ring.model && r.ring.model.text === MODEL.name && !r.ring.model.cut && r.ring.model.height > r.ring.model.line * 1.5,
+      'hovered, the box over the ring names OpenCode\'s long model whole, wrapping it rather than cutting it', r.ring);
+    check(!!r.ring && !!r.ring.model && near(r.ring.figuresTop, r.ring.model.top), 'the count at the right of the name\'s first line', r.ring);
     check(!!r.ring && r.ring.lines[0] === '90% of context remaining.', 'its first line says how much of the window is left', r.ring && r.ring.lines);
     check(!!r.ring && !r.ring.status && !r.ring.lines.some((l) => /Couldn.t load/.test(l)), 'it has no line saying the context usage could not load', r.ring);
-    check(!!r.ring && /^20(\.0)?k \/ 200(\.0)?k tokens \(10%\)$/.test(r.ring.figures), 'the count at the right of the model\'s first line', r.ring && r.ring.figures);
+    check(!!r.ring && /^20(\.0)?k \/ 200(\.0)?k tokens \(10%\)$/.test(r.ring.figures), 'the count says 20k of 200k tokens, 10%', r.ring && r.ring.figures);
     await shot('opencode-page-looks-01-ring', { features: ['opencode-page-looks'], part: EDITOR,
-      expect: 'An OpenCode chat tab with a turn that ran "seq 1 60"; over the left part of the message box, the box over the context ring: "90% of context remaining.", under it "Click to see usage or compact." or "Click to see usage.", then the model "Claude Haiku 4.5 (Global)" in full (on two lines if it does not fit beside the count) with "20.0k / 200.0k tokens (10%)" at the right of its first line. Not: the name cut short with an ellipsis, or a grey line "Couldn\'t load context usage…".' });
+      expect: 'An OpenCode chat tab with a turn that ran "seq 1 60"; over the left part of the message box, the box over the context ring: "90% of context remaining.", under it "Click to see usage or compact." or "Click to see usage.", then the model "Claude Haiku 4.5 (Global cross-region inference)" in full on two lines, with "20.0k / 200.0k tokens (10%)" at the right of its first line. Not: the name cut short with an ellipsis, or a grey line "Couldn\'t load context usage…".' });
     await page.mouse.move(2, 2).catch(() => {});
 
     // The long output, folded and pressed.
@@ -127,8 +133,10 @@ async function run(t) {
     const lines0 = f0.fold.text.split('\n').map((l) => l.trim()).filter(Boolean);
     check(f0.fold.count[0] === '52 more lines' && ['1', '2', '3', '56', '57', '58', '59', '60'].every((n) => lines0.includes(n)) && !lines0.includes('4') && !lines0.includes('55'),
       'the long output shows lines 1 to 3, a row with "52 more lines" and lines 56 to 60', { count: f0.fold.count, lines: lines0 });
-    await chat.evaluate(() => { const o = [...document.querySelectorAll('#log .tool .tool-out')].find((x) => x.textContent.includes('60')); const b = o && o.querySelector('.out-fold button.out-more'); if (b) { b.scrollIntoView({ block: 'center' }); b.click(); } });
+    await chat.evaluate(() => { const b = document.querySelector('#log .tool .tool-out .out-fold button.out-more'); if (b) b.scrollIntoView({ block: 'center' }); });
+    await chat.click('#log .tool .tool-out .out-fold button.out-more');
     const f1 = await when((x) => !!x.fold && x.fold.tailed && x.fold.less.length > 0);
+    if (!check(!!f1.fold, 'its count pressed, the long output is still drawn', { tools: f1.tools, log: f1.log })) return;
     const want = f1.chat * 0.85;
     check(f1.fold.tailed && f1.fold.count[0] === '12 more lines' && f1.fold.top && f1.fold.less.length === 2,
       'its count pressed, 40 more of the middle show, with Show less at the box\'s top right and beside "12 more lines"', f1.fold);
