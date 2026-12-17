@@ -170,6 +170,14 @@ test('a link is underlined under the pointer, and always in a high contrast them
   const hc = decl(`body.vscode-high-contrast:not([data-agent="Codex"]) .md a:not(.conv-link)`);
   assert.equal(hc['text-decoration'], 'underline');
   assert.equal(hc['text-decoration-color'], 'currentColor');
+  const D = 'body.vscode-dark:not([data-agent="Codex"]) .md a:not(.conv-link)';
+  assert.equal(decl(D).color, 'rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2))');
+  assert.equal(decl(`${D}:hover`).color, 'rgb(from color-mix(in srgb, var(--vscode-textLink-activeForeground), var(--cc-lift)) r g b / calc(alpha * 2))');
+  /* Dark+'s link colour (55, 148, 255) half and half with white at .156 on its side bar, the see-through doubled to
+     whole: (82, 163, 255), as the panel draws it there. */
+  const a = .156;
+  const lift = (c) => (c + 255 * a) / (1 + a);
+  assert.ok([55, 148, 255].map(lift).every((v, i) => Math.abs(v - [82, 163, 255][i]) <= 1), String([55, 148, 255].map(lift)));
 });
 
 test('a code block has a 1px edge, its code 10px in, its copy button 3px down and 6px in', () => {
