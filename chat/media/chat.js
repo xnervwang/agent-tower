@@ -1073,15 +1073,18 @@
     }
     return out.reverse();
   }
-  /* Of `rows`, the log's rows in order as { reply, ends, acts, user } (acts: a reply with Copy and Bookmark under it;
-     user: a message of the user's not still queued), the room each reply with Copy and Bookmark that lastReplies does
-     not pick keeps for them, by index: 'turn-end' when your next message comes right after it, as the Claude Code
-     panel's new look keeps it under the last row of a turn; 'in-turn' when another row comes first (the line saying
-     the model switched), as it keeps it under a reply that other rows of its turn follow; '' for any other row. */
+  /* Of `rows`, the log's rows in order as { reply, ends, acts, user, row } (acts: a reply with Copy and Bookmark under
+     it; user: a message of the user's not still queued; row: a row the log shows, not the working line nor a message
+     still queued), the room each reply with Copy and Bookmark keeps for them, by index, as the Claude Code panel's new
+     look keeps their row: under a reply lastReplies picks, 'last' when no row follows it, as under the last row of the
+     resting turn, and 'last-later' when one does (the line saying the model switched); under any other, 'turn-end'
+     when your next message comes right after it, as under the last row of a turn, and 'in-turn' when another row
+     comes first, as under a reply that other rows of its turn follow; '' for any other row. */
   function replyRooms(rows) {
     const last = new Set(lastReplies(rows));
     return rows.map((r, i) => {
-      if (!r.reply || !r.acts || last.has(i)) return '';
+      if (!r.reply || !r.acts) return '';
+      if (last.has(i)) return rows.slice(i + 1).some((x) => x.row) ? 'last-later' : 'last';
       return rows[i + 1] && rows[i + 1].user ? 'turn-end' : 'in-turn';
     });
   }
@@ -2758,6 +2761,8 @@
   const RL = AGENT === 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
   /* A Claude Code Read's row, a line that opens nothing, as the panel's new look draws it (claude-read-row.js). */
   const RR = AGENT === 'Claude Code' && window.ClaudeReadRow ? window.ClaudeReadRow : null;
+  /* The "plan" of a row of Claude's plan file, a link of its own with its tip on the keys (claude-plan-link.js). */
+  const PL = AGENT === 'Claude Code' && window.ClaudePlanLink ? window.ClaudePlanLink : null;
   const diffReviews = new Map();
   /* That card's lines in the colours of their code, with the characters a changed line changed marked
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
@@ -2969,6 +2974,7 @@
       delete entry.summary.dataset.path;
       delete entry.summary.dataset.line;
     }
+    if (PL) PL.paint(entry, AGENT);
   }
   /* A path that turns out to be a file is linked where the reply is already drawn; a reply is drawn again only to
      remove the link to a file that is gone. */
@@ -3297,7 +3303,8 @@
       const rooms = P.replyRooms(kids.map((n) => {
         const c = n.classList, reply = c.contains('msg') && c.contains('reply');
         return { reply, ends: c.contains('tl') || (c.contains('msg') && c.contains('user') && !c.contains('queued-msg')),
-          acts: reply && !!n.querySelector(':scope > .reply-acts'), user: c.contains('msg') && c.contains('user') && !c.contains('queued-msg') };
+          acts: reply && !!n.querySelector(':scope > .reply-acts'), user: c.contains('msg') && c.contains('user') && !c.contains('queued-msg'),
+          row: n !== earlierEl && n.id !== 'status' && !c.contains('queued-msg') && shown(n) };
       }));
       kids.forEach((n, i) => {
         if (rooms[i]) { if (n.dataset.actsRoom !== rooms[i]) n.dataset.actsRoom = rooms[i]; } else if (n.dataset.actsRoom !== undefined) delete n.dataset.actsRoom;
@@ -3455,9 +3462,17 @@
 
   /* ---------- items ---------- */
 
-  function metaRow(cls) {
+  /* With `stamped` on a Claude Code page (a reply's row or a call's), the time and what follows it on the line go in a
+     box of their own (`stamp`), as Claude Code Plus writes that line as one inline block (claude-time-line.css). */
+  function metaRow(cls, stamped) {
     const meta = el('div', `meta${cls ? ` ${cls}` : ''}`);
     const time = el('span', 'time');
+    if (stamped && AGENT === 'Claude Code') {
+      const stamp = el('span', 'stamp');
+      stamp.appendChild(time);
+      meta.appendChild(stamp);
+      return { meta, time, stamp };
+    }
     meta.appendChild(time);
     return { meta, time };
   }
@@ -4548,7 +4563,7 @@
       return;
     }
     entry.el = el('div', 'tool other tl');
-    const { meta, time } = metaRow();
+    const { meta, time } = metaRow('', true);
     entry.time = time;
     entry.head = el('div', 'tool-head');
     entry.head.setAttribute('role', 'button');
@@ -4719,7 +4734,7 @@
   function createProblems(entry) {
     entry.problems = true;
     entry.el = el('div', 'tool other tl other-bare ide-problems');
-    const { meta, time } = metaRow();
+    const { meta, time } = metaRow('', true);
     entry.time = time;
     const head = el('div', 'tool-head');
     entry.found = el('button', 'problems-found');
@@ -5799,9 +5814,10 @@
       }
       case 'text': {
         entry.el = el('div', 'msg reply tl');
-        const { meta, time } = metaRow();
+        const { meta, time, stamp } = metaRow('', true);
         entry.meta = meta;
         entry.time = time;
+        entry.stamp = stamp || null;
         entry.body = el('div', 'md');
         entry.el.append(meta, entry.body);
         break;
@@ -5821,7 +5837,7 @@
       }
       case 'tool': {
         entry.el = el('div', 'tool tl');
-        const { meta, time } = metaRow();
+        const { meta, time } = metaRow('', true);
         entry.time = time;
         entry.head = el('div', 'tool-head');
         entry.head.setAttribute('role', 'button');
@@ -6222,7 +6238,9 @@
     const host = unfigured(item) ? null : figuresHost(item);
     if (host) {
       host.meta.classList.add('with-figures');
-      if (entry.el.parentElement !== host.meta) host.meta.appendChild(entry.el);
+      /* On the reply's time line, in its stamp where it has one (metaRow). */
+      const line = host.stamp || host.meta;
+      if (entry.el.parentElement !== line) line.appendChild(entry.el);
       if (entry.row) { entry.row.remove(); entry.row = null; }
       replyActions(host);
       return;
@@ -7389,7 +7407,9 @@
         if (item.costUsd != null) parts.push(`Conversation so far: $${item.costUsd.toFixed(item.costUsd < 0.01 ? 3 : 2)}`);
         if (item.contextUsed) parts.push(`Context: ${item.contextUsed.toLocaleString('en-US')} tokens` +
           (item.contextWindow ? ` of ${item.contextWindow.toLocaleString('en-US')}` : ''));
-        if (item.modelId) parts.push(`Model: ${item.modelId}`);
+        /* A Claude Code page names the model as its line does (view-model figureModel), not by the engine's id. */
+        const named = AGENT === 'Claude Code' ? item.model || item.modelId : item.modelId;
+        if (named) parts.push(`Model: ${named}`);
         if (item.effort) parts.push(`Effort: ${item.effort}`);
         /* Codex Plus's figures have no hover. */
         entry.el.title = AGENT === 'Codex' ? '' : parts.join('\n');
@@ -13658,11 +13678,13 @@
     if (e.target.matches && e.target.matches('.msg.user .mention-chip') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     /* A Read's file name is a link: Enter opens it, and no key goes to its row's head (claude-read-row.js). */
     if (RR && RR.linkKey(e)) return;
+    if (PL && PL.linkKey(e)) return;
     const toolHead = e.target.closest && e.target.closest('.tool-head');
     if (!toolHead || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();
     toolHead.click();
   });
+  if (PL) PL.keyTips({ doc: document, el, root: log });
 
   /* ---------- scrolling ---------- */
 

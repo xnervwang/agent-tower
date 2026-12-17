@@ -188,12 +188,17 @@ const STYLES = Object.freeze([
   /* The line across the log where the model switched between turns, in chat.css's inks; the date line keeps chat.css's
      rules. */
   ['media', 'switch-line.css'],
-  /* The room Copy and Bookmark keep under a Claude Code reply that is not the last one, after chat.css, whose rules for
-     the reply's room and your message's it replaces there. */
+  /* The row of Copy and Bookmark under a Claude Code reply and the room it keeps, after chat.css, whose rules for the
+     row, its buttons, the reply's room and your message's it replaces there. */
   ['media', 'claude-reply-room.css'],
   /* The title of a request card whose folder line names the file too, held to four lines, after claude-look.css, whose
      display of the title it replaces. */
   ['media', 'claude-file-named.css'],
+  /* The time line of a Claude Code reply's row and of a call's, after chat.css, whose rules for those lines it
+     replaces there. */
+  ['media', 'claude-time-line.css'],
+  /* The "plan" of a Claude Code row of Claude's plan file, after chat.css, whose link's underline it replaces at rest. */
+  ['media', 'claude-plan-link.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -284,6 +289,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-ended-fold.js'],
   /* The new text a click on an Edit's file selects, which chat.js reads as window.ClaudeEditSearch. */
   ['media', 'claude-edit-search.js'],
+  /* The "plan" of a row of Claude's plan file as a link of its own, which chat.js reads as window.ClaudePlanLink. */
+  ['media', 'claude-plan-link.js'],
   ['media', 'mermaid-view.js', 'library'],
   ['markdown-it', 'markdown-it.umd.min.js'],
   ['highlight', 'highlight.min.js'],
