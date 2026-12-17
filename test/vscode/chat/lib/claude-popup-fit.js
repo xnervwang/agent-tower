@@ -278,7 +278,15 @@ async function run(t) {
        looked at on a second one, and the record put back after. */
     putBack = await clearKept(call);
     const first = await newInSide();
-    if (first.f) await clearPage(first.f);
+    if (first.f) {
+      await clearPage(first.f);
+      /* A new conversation starts in the mode used last (chat/src/host/claude-settings.js), which an earlier step may have
+         left other than Auto, and has no auto mode line then: the first page picks Auto, as the user would, so that the
+         next conversation starts in it. */
+      await first.f.selectOption('#mode', 'auto').catch(() => {});
+      check(!!(await until(() => first.f.evaluate(() => document.getElementById('mode').value === 'auto' || null), 15000, 100)),
+        'Auto picked on the first page, for the conversation the step looks at to start in it', await first.f.evaluate(() => document.getElementById('mode').value));
+    }
     const fresh = await newInSide();
     side = fresh.id;
     const f = fresh.f;
