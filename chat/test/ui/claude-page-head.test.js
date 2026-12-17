@@ -43,8 +43,8 @@ test('a Claude Code page in a tab has the panel\'s header: the title button, the
   const html = pageOf('claude');
   assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text" type="button" title="Untitled" aria-description="Rename session"><span class="title-inner">Untitled<\/span><svg class="title-edit" viewBox="0 0 16 16"[^>]*>/,
     'first on the page, the title a button, "Untitled" before the conversation has a title');
-  const buttons = [...html.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)" aria-label="([^"]+)"><svg class="head-mark" viewBox="0 0 16 16"/g)].map((m) => [m[1], m[2], m[3]]);
-  assert.deepEqual(buttons, [['headMarks', 'Bookmarks', 'Bookmarks'], ['headHistory', 'Session history', 'Session history'], ['headNew', 'New session', 'New session']]);
+  const buttons = [...html.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)" aria-label="([^"]+)"><svg class="head-mark" viewBox="([^"]+)"/g)].map((m) => [m[1], m[2], m[3], m[4]]);
+  assert.deepEqual(buttons, [['headMarks', 'Bookmarks', 'Bookmarks', '2 2 16 16'], ['headHistory', 'Session history', 'Session history', '0 0 16 16'], ['headNew', 'New session', 'New session', '0 0 16 16']]);
   const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
   assert.doesNotMatch(header, /codicon/, 'its marks drawn in lines, not the icon font\'s');
   assert.match(head.MARKS.bookmark, /class="mark-line"[^>]*\/><path class="mark-fill"/, 'a bookmark with a filled one for the open panel');
@@ -189,4 +189,18 @@ test('the page wires the title button to /rename with the title, and the host re
   const order = [...STYLES, ...SCRIPTS].map((e) => e[1]);
   assert.ok(order.indexOf('claude-page-head.css') > order.indexOf('claude-row-look.css'), 'after the sheet whose header padding it replaces');
   assert.ok(order.indexOf('claude-page-head.js') >= 0 && order.indexOf('claude-page-head.js') < order.indexOf('chat.js'), 'before the page script that reads it');
+});
+
+test('the header\'s marks are the Claude Code panel\'s new look\'s own drawings', () => {
+  /* Its bookmark on the 20px grid seen through the 16px square at 2,2; the clock and the plus on the 16px grid. */
+  assert.match(head.MARKS.bookmark, /class="mark-line" d="M12\.175 3\.625L7\.825 3\.625C6\.705 3\.625 /);
+  assert.match(head.MARKS.bookmark, /class="mark-fill" d="M4\.625 6\.825L4\.625 14\.27C/);
+  assert.equal(head.VIEWS.bookmark, '2 2 16 16');
+  assert.deepEqual([...head.MARKS.history.matchAll(/d="([^"]+)"/g)].map((m) => m[1].split(' ').slice(0, 2).join(' ')),
+    ['M1.836 6.38C2.587', 'M1.625 3.375L1.625', 'M8 4.625L8']);
+  assert.match(head.MARKS.add, /d="M8 2\.625L8 13\.375M2\.625 8L13\.375 8"/);
+  const html = pageOf('claude');
+  assert.match(html, /<svg class="title-edit" viewBox="0 0 16 16"[^>]*><path fill="none" d="M5\.915 12\.52L3\.825 13\.18C/, 'the rename pencil');
+  /* The auto mode's mark in the mode pill: a ring of 6.375 and the panel's A. */
+  assert.match(PAGE, /auto: \['M8 1\.625a6\.375 6\.375 0 1 1 0 12\.75A6\.375 6\.375 0 0 1 8 1\.625z', 'M5\.5 10\.625L8 4\.875L10\.5 10\.625M6\.375 8\.875L9\.625 8\.875'\],/);
 });

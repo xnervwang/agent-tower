@@ -54,7 +54,10 @@ function readHead() {
     edit: edit ? { rect: r(edit), display: k(edit).display, color: k(edit).color } : null,
     box: box ? { label: box.getAttribute('aria-label'), value: box.value, focused: document.activeElement === box } : null,
     buttons: [...head.querySelectorAll('.head-btn')].map((x) => ({ id: x.id, title: x.title, label: x.getAttribute('aria-label'), rect: r(x), radius: k(x).borderTopLeftRadius,
-      bg: k(x).backgroundColor, color: k(x).color, mark: r(x.querySelector('svg')), codicon: !!x.querySelector('.codicon'), stroke: x.querySelector('svg') ? k(x.querySelector('svg')).strokeWidth : '' })),
+      bg: k(x).backgroundColor, color: k(x).color, mark: r(x.querySelector('svg')), codicon: !!x.querySelector('.codicon'), stroke: x.querySelector('svg') ? k(x.querySelector('svg')).strokeWidth : '',
+      view: x.querySelector('svg') ? x.querySelector('svg').getAttribute('viewBox') : '',
+      paths: [...x.querySelectorAll('svg path')].map((q) => { const g = q.getBBox(); return { d: (q.getAttribute('d') || '').split(' ').slice(0, 2).join(' '), x: g.x, y: g.y, w: g.width, h: g.height }; }) })),
+    pencil: edit ? [...edit.querySelectorAll('path')].map((q) => (q.getAttribute('d') || '').split(' ').slice(0, 2).join(' ')) : [],
   };
 }
 
@@ -90,6 +93,15 @@ async function run(t) {
         `${b.label}: its mark a 16px square in its middle, drawn in lines 1.25px wide`, b);
     }
     const [m, hi, nw] = r.buttons;
+    /* The marks are the panel's new look's own drawings: its bookmark on a 20px grid seen through the square at 2,2,
+       its clock with the arrow turning back, a plus whose arms run from 2.625 to 13.375, and the rename pencil. */
+    check(m.view === '2 2 16 16' && !!m.paths[0] && m.paths[0].d === 'M12.175 3.625L7.825',
+      'Bookmarks: the panel\'s bookmark, drawn on its 20px grid', { view: m.view, paths: m.paths });
+    check(hi.view === '0 0 16 16' && hi.paths.map((q) => q.d).join('|') === 'M1.836 6.38C2.587|M1.625 3.375L1.625|M8 4.625L8',
+      'Session history: the panel\'s clock with its arrow turning back', hi.paths);
+    check(nw.view === '0 0 16 16' && !!nw.paths[0] && near(nw.paths[0].x, 2.625) && near(nw.paths[0].y, 2.625) && near(nw.paths[0].w, 10.75) && near(nw.paths[0].h, 10.75),
+      'New session: the panel\'s plus, its arms from 2.625 to 13.375', nw.paths);
+    check(r.pencil.length === 1 && r.pencil[0] === 'M5.915 12.52L3.825', 'the rename pencil is the panel\'s', r.pencil);
     check(near(hi.rect.x - m.rect.right, 2) && near(nw.rect.x - hi.rect.right, 2), 'the buttons 2px apart', r.buttons.map((b) => b.rect));
     check(near(r.width - nw.rect.right, r.col - 7), 'the last button ends 7px past the column\'s right edge', { right: nw.rect.right, width: r.width, col: r.col });
 
