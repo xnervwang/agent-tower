@@ -2516,8 +2516,8 @@
   else attachBtn.title = 'Add';
   /* A Codex page's file links, reply images and their larger view, a goal's message and long pastes, as Codex's own
      panel draws them (codex-messages.js). */
-  const CM = AGENT === 'Codex' && window.CodexMessages ? window.CodexMessages.create({ el, icon, linkFile: P.linkFile, api,
-    render: () => renderAttachments(), inFolder: (t) => inFolder(t) }) : null;
+  const CM = AGENT === 'Codex' && window.CodexMessages ? window.CodexMessages.create({ el, icon, linkFile: P.linkFile, api, input,
+    render: () => renderAttachments(), note: (t) => showNote(t), inFolder: (t) => inFolder(t) }) : null;
   /* A Codex page's message box as Codex's panel has it: the focus Ctrl+N reads, Enter's three behaviors, the send
      button's name and Resume, and Persistent mode's Sleeping (codex-cmds.js). */
   const CC = AGENT === 'Codex' && window.CodexCmds ? window.CodexCmds.create({ api, form, input, busy: () => !!head && head.status !== 'idle',
@@ -12258,8 +12258,8 @@
       chip.append(el('span', 'chip-label', 'Selection'), el('span', 'att-name', sel.label), x);
       chips.push(chip);
     }
-    /* A Codex page's own cards go with them: the file ranges an @ named. */
-    attachEl.replaceChildren(...(CM ? CM.rangeChips() : []), ...chips);
+    /* A Codex page's own cards go with them: the file ranges an @ named and a long paste sent as a file. */
+    attachEl.replaceChildren(...(CM ? CM.rangeChips() : []), ...chips, ...(CM ? CM.pasteChips() : []));
     renderCtx();
     paintSend();
   }
@@ -12529,6 +12529,7 @@
   });
 
   input.addEventListener('paste', (e) => {
+    if (CM && CM.onPaste(e)) return;
     const items = [...((e.clipboardData && e.clipboardData.items) || [])];
     const files = items.filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
     if (!files.length) { if (pasteText(e)) e.preventDefault(); return; }
@@ -14501,6 +14502,8 @@
         paintSend();
       }
       input.focus();
+    } else if (m.type === 'pastedFile') {
+      if (CM) CM.pasteAnswered(m);
     } else if (m.type === 'selection') {
       applySelection(m.label, m.context);
     } else if (m.type === 'selectionAdded' && m.item) {
