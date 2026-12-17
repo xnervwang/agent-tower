@@ -32,10 +32,13 @@ const fs = require('fs');
 const common = require('./t3-replies-common');
 const SP = require('./screen-px');
 const { STEPS3, STEPS5, LONG_NAME, OUTSIDE, DONE } = require('../helper/stand-in-turns/claude-card-asks');
+const room = require('./editor-room');
 
 const TAG = '[turn:claude-card-asks]';
 const THEMES = Object.freeze({ dark: ['Default Dark Modern', 'vscode-dark'], light: ['Default Light Modern', 'vscode-light'], hc: ['Default High Contrast', 'vscode-high-contrast'] });
 const KEYS = 'Left or Right arrow changes where this is saved';
+/* The window's record of the place a grant was last kept in (media/chat.js keptPlace), as the panel keeps its own. */
+const PLACE_KEY = 'agent-tower-claude-permission-destination';
 /* Words without their spaces: the space after a title's question is drawn by the style sheet, not in its text. */
 const squash = (s) => String(s || '').replace(/\s+/g, '');
 /* Whether paths `a` and `b` are the same, a Windows drive's letter in either case. */
@@ -128,28 +131,20 @@ async function run(t) {
   PX = await SP.screenPx(page);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const outside = path.join(path.dirname(folder), OUTSIDE);
   fs.mkdirSync(outside, { recursive: true });
   fs.writeFileSync(path.join(outside, 'note.txt'), 'outside\n');
   await theme(THEMES.dark[0]);
   const c = await common.open(t, 'card-asks');
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
+  let placeWas;
   try {
+    /* No place chosen yet, whatever a step before chose: each grant is kept where its request suggests, the commands'
+       in this project, the read's outside the folder for this session. */
+    placeWas = await c.f.evaluate((key) => { const v = localStorage.getItem(key); localStorage.removeItem(key); return v; }, PLACE_KEY);
     /* The chat's group the share of the editor area that leaves its page about `width` pixels wide, an empty group
-       beside it; the page's width once the layout has taken. */
-    const widthTo = async (width) => {
-      const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, common.EDITOR);
-      let share = area > 0 ? Math.min(0.85, Math.max(0.12, width / area)) : 0.3;
-      let w = 0;
-      for (let i = 0; i < 4; i++) {
-        await layout(share);
-        w = await until(async () => { const x = await c.f.evaluate(() => innerWidth); return Math.abs(x - share * area) < share * area * 0.2 ? x : null; }, 5000, 200) || await c.f.evaluate(() => innerWidth);
-        if (Math.abs(w - width) <= 1) break;
-        share = Math.min(0.85, Math.max(0.12, share * width / w));
-      }
-      return w;
-    };
+       beside it; the page's width once the layout under it is done (lib/editor-room.js). */
+    const widthTo = async (width) => (await room.widthTo(t, c.f, width, { most: 0.85, least: 0.12 })).width;
     const inTheme = (key) => theme(THEMES[key][0]).then(() => until(() => c.f.evaluate((x) => document.body.classList.contains(x) || null, THEMES[key][1]), 15000, 100));
     /* The open card once `ok(x)` holds of it (readAsk). */
     const cardWhen = async (ok) => (await until(async () => { const x = await c.f.evaluate(readAsk).catch(() => null); return x && ok(x) ? x : null; }, 20000, 200)) || c.f.evaluate(readAsk).catch(() => null);
@@ -285,6 +280,7 @@ async function run(t) {
       expect: 'A Claude Code chat tab in Dark Modern with the card "Allow MCP tool add_item from notes?" and a dark box of rows "title  Buy milk", "count  2", "tags  [\"home\", \"today\"]" with the names grey. Not wanted: JSON of the whole input.' });
     check(!!(await no()), 'No ends the turn');
   } finally {
+    if (c.f && placeWas !== undefined) await c.f.evaluate(([key, v]) => { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, v); }, [PLACE_KEY, placeWas]).catch(() => {});
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await c.close();

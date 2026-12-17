@@ -21,6 +21,7 @@ const path = require('path');
 const oc = require('./opencode-turns');
 const C = require('./t2-cards');
 const { readButton } = require('./claude-folded-open-diff');
+const { widthTo } = require('./editor-room');
 
 const LEVELS = Object.freeze({ file: 'oc-levels.py', before: '# Levels of the game.\nLEVEL = 3\nSPEED = 2\nLIVES = 5\n', old: 'LEVEL = 3', new: 'LEVEL = 4' });
 const NEW = Object.freeze({ file: 'oc-levels2.py', content: 'BONUS = 1\nSTAGES = 8\n' });
@@ -111,19 +112,11 @@ async function run(t) {
       const x = all.find((e) => e.uiTheme === "vs-dark" && /dark_modern|dark_plus/.test(e.path || "")); return x ? (x.id || x.label) : null;`);
     if (dark) { changedTheme = true; await setTheme(dark); }
     /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it, laid out
-       again after a tab the step opened there is closed, which can close that group with it. */
-    const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+       again after a tab the step opened there is closed, which can close that group with it; each time once the layout
+       under the page is done (lib/editor-room.js). */
     const widthNow = () => f.evaluate(() => innerWidth).catch(() => 0);
     const narrow = async () => {
-      const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-      let share = area > 0 ? Math.min(0.9, Math.max(0.15, WIDTH / area)) : 0.5;
-      for (let i = 0; i < 4; i++) {
-        const was = await widthNow();
-        await layout(share);
-        const w = await until(async () => { const n = await widthNow(); return n && (n !== was || Math.abs(n - WIDTH) <= 1) ? n : null; }, 10000, 100) || await widthNow();
-        if (!w || Math.abs(w - WIDTH) <= 1) break;
-        share = Math.min(0.9, Math.max(0.15, share * WIDTH / w));
-      }
+      await widthTo(t, f, WIDTH);
       return widthNow();
     };
     await narrow();

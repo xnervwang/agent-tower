@@ -45,6 +45,7 @@ const { learnPlace, learnTop } = require('./claude-mode-line-place');
 const SP = require('./screen-px');
 const { clearKept, clearPage } = require('./claude-mode-line-cleared');
 const { pointerAway } = require('./pointer-away');
+const { widthTo } = require('./editor-room');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -159,16 +160,11 @@ async function run(t) {
       expect: 'An empty Claude Code chat tab in a dark theme. Docked right on top of its message box, one line in a box of its own that reads as part of the message box: a small blue info sign, "Auto mode is now the default" a little brighter than the rest, a small grey dot, "Runs what it judges lower-risk, blocks the rest, rarely asks", then at the right end of the line a small bordered button "Learn more" on a faint fill and a grey close cross after it. A hairline separates the line from "Ask Claude" under it. Not: the button straight after the words, or a grey info sign.' });
 
     // ML2. The page WIDTH wide, in each theme.
-    const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
-    for (let i = 0; i < 3; i++) {
-      await layout(share);
-      const w = await until(async () => { const g = await frameWith(page, '#input', 15000, conv.id); const v = g ? await g.evaluate(() => innerWidth) : 0; return v && Math.abs(v - area * share) < 30 ? v : null; }, 15000, 300);
-      f = await frameWith(page, '#input', 15000, conv.id) || f;
-      if (!w || Math.abs(w - WIDTH) <= 1) break;
-      share = Math.min(0.8, Math.max(0.15, share * WIDTH / w));
-    }
+    /* Laid out once the layout under the page is done (lib/editor-room.js), the page found again where VS Code built
+       it again meanwhile. */
+    const live = async () => (f && !f.isDetached() ? f : (f = (await frameWith(page, '#input', 15000, conv.id)) || f));
+    await widthTo(t, live, WIDTH, { most: 0.8 });
+    await live();
     const pictures = {
       dark: () => shot('mode-line-look-02-narrow-dark', { features: ['claude-mode-line-look'], part: C.EDITOR,
         expect: 'The chat about 393px wide beside an empty editor group, in a dark theme. The message box\'s top line: a blue info sign, "Auto mode is now the default · Runs what it" on the first line with a grey close cross at its right end, "judges lower-risk, blocks the rest, rarely asks" on the second, and a small bordered button "Learn more" at the right: at the right end of that second line when the words leave room for it there, else on a third line of its own. The edge is Claude\'s orange around the line and the box together, a hairline between them. Not: Learn more at the left of its line, straight after "asks", or on a third line while the second has room for it.' }),

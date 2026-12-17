@@ -17,11 +17,13 @@
  *   the + in the chat sidebar's title bar reads New Session; Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in the
  *       sidebar's message box puts the focus in the file editor.
  * The channel setting, the engine setting and the tabs are put back.
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const fs = require('fs');
 const path = require('path');
 const { kit, litRow, readMenu, sentIn, EDITOR } = require('./t1-menu');
 const { helpers } = require('./window');
+const { sideLeftAsFound } = require('./editor-room');
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const VIEW = 'agentTower.chat.sidebarSecondary';
@@ -193,4 +195,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run };
+module.exports = { run: sideLeftAsFound(run) };

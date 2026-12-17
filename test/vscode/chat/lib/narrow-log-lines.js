@@ -21,6 +21,7 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const cx = require('./cx-timeline-rows');
 const t3 = require('./t3-replies-common');
+const { laidOut } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* The dialog the stand-in app-server's conversation brings up, put away with Cancel before a picture. */
@@ -149,9 +150,10 @@ async function run(t) {
     const opened = await p.open();
     if (!check(!!opened && !!opened.id, `a new ${p.agent} conversation opens in a tab for the narrow log`, opened)) { if (opened) await opened.done(); continue; }
     await besideFile();
-    await layout(await share(NARROW_GROUP));
-    await sleep(800);
-    let chat = await frameWith(page, `body[data-agent="${p.agent}"] #input`, 20000, opened.id);
+    /* The page read once the layout under it is done (lib/editor-room.js). */
+    const find = () => frameWith(page, `body[data-agent="${p.agent}"] #input`, 20000, opened.id);
+    await laidOut(t, find, async () => layout(await share(NARROW_GROUP)));
+    let chat = await find();
     if (!check(!!chat, `the ${p.agent} page is found beside the editor`)) { await closeFile(); await opened.done(); continue; }
     await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
     const drawn = await until(async () => {

@@ -37,6 +37,7 @@
  */
 const path = require('path');
 const C = require('./t2-cards');
+const { sideLeftAsFound } = require('./editor-room');
 
 const MESSAGE = '[turn:t2-cards-file] Update the settings, the list and the notes.';
 const MINUS = '−';
@@ -378,7 +379,8 @@ async function run(t) {
     await conv.close();
     await sleep(300);
   }
-  await sideBar(t);
+  /* The secondary side bar left shown or closed as this part found it (lib/editor-room.js). */
+  await sideLeftAsFound(sideBar)(t);
 }
 
 module.exports = { run };

@@ -21,12 +21,14 @@
  *   again    Review trust asks again; Cancel keeps the line
  * Colours are compared with what the page makes of the theme's tokens, lengths within half a pixel. The theme, the
  * engine for new conversations, the channel setting and the folder's record are put back as they were.
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const path = require('path');
 const { kit, startsIn } = require('./t1-menu');
 const SP = require('./screen-px');
 const { pointerAway } = require('./pointer-away');
 const { DRAWN, svgOf } = require('./claude-panel-icons');
+const { sideLeftAsFound } = require('./editor-room');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -227,4 +229,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readLine };
+module.exports = { run: sideLeftAsFound(run), readLine };

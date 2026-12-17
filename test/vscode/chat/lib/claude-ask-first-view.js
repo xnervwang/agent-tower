@@ -25,6 +25,7 @@ const { helpers } = require('./window');
 const T2 = require('./t2-cards');
 const { ASK } = require('../helper/claude-ask-first');
 const PM = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-permission-mode.js'));
+const { widthTo } = require('./editor-room');
 
 const ASK_FIRST = path.join(__dirname, '..', 'helper', 'claude-ask-first.js');
 const CHANNEL = 'Stand-in ask first';
@@ -74,7 +75,6 @@ async function run(t) {
   const was = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;');
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const tabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
     .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));`);
   const log = path.join(root, 'claude-ask-first-view.jsonl');
@@ -111,15 +111,11 @@ async function run(t) {
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', `New Claude Code Conversation opens a Claude Code chat tab on the ${CHANNEL} channel`, id)) return;
 
     /* The chat's group the share of the editor area that leaves its page WIDTH wide, an empty group beside it. */
-    const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, T2.EDITOR);
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
-    for (let i = 0; i < 4; i++) {
-      await layout(share);
-      const w = await until(async () => { const g = await frameWith(page, '#input', 15000, id); const v = g ? await g.evaluate(() => innerWidth) : 0; return v && Math.abs(v - area * share) < area * share * 0.2 ? v : null; }, 15000, 200);
-      f = await frameWith(page, '#input', 15000, id) || f;
-      if (!w || Math.abs(w - WIDTH) <= 1) break;
-      share = Math.min(0.8, Math.max(0.15, share * WIDTH / w));
-    }
+    /* Laid out once the layout under the page is done (lib/editor-room.js), the page found again where VS Code built
+       it again meanwhile. */
+    const live = async () => (f && !f.isDetached() ? f : (f = (await frameWith(page, '#input', 15000, id)) || f));
+    await widthTo(t, live, WIDTH, { most: 0.8 });
+    await live();
     await theme('Default Dark Modern');
     /* The card and the line, once the card is laid out for the blocks under it as they are. */
     const ready = (x) => asksAlone(x) && !!x.command && x.command.text.startsWith('echo abcdefghij') && !!x.line && near(x.viewSet, panelView(x));
