@@ -16,7 +16,10 @@
  *   SP3  in a dark theme and a light one; colours are compared with what the page makes of its quiet ink
  *   SP4  once the folder is trusted the program starts, lists its model and is switched to auto mode, and the mode
  *        button goes from "Mode" to "Auto" without ever reading "Manual" between them
- * The theme, the channel setting and the tab are put back as they were.
+ * A mode picked in an earlier step's conversation is the one new conversations start in (chat/src/host/claude-settings.js
+ * noteChoice), which would name the mode: it is forgotten for the step and kept again after it, through the window
+ * tests' handle (api.test.claudeLastMode) where the window has it. The theme, the channel setting and the tab are put
+ * back as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -78,6 +81,7 @@ async function run(t) {
   const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const was = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;');
+  const lastWas = await ext('return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null);
   const home = fs.mkdtempSync(path.join(root, 'start-pills-home-'));
   const log = path.join(root, 'claude-start-pills.jsonl');
   const tabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
@@ -88,6 +92,7 @@ async function run(t) {
   await setting('agentTower.chat.claude.channels', [{ name: CHANNEL, program: process.execPath, args: [STAND_IN],
     env: { CLAUDE_CONFIG_DIR: home, CLAUDE_STAND_IN_LOG: log, CLAUDE_STAND_IN_PROFILE: PROFILE, CLAUDE_STAND_IN_START_MS: String(START_MS) } }]);
   try {
+    if (lastWas) await ext('return api.test.claudeLastMode(arg);', '');
     /* A window that holds no answer about the folder: a step before may have answered the box in this one. */
     await reload();
     await until(() => ext('return !!(api && api.test);').catch(() => false), 60000);
@@ -142,6 +147,7 @@ async function run(t) {
     await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]))); return true;', opened).catch(() => false);
     await setting('agentTower.chat.claude.channels', was === undefined ? null : was).catch(() => {});
     await setting('workbench.colorTheme', themeWas === undefined ? null : themeWas).catch(() => {});
+    if (lastWas) await ext('return api.test.claudeLastMode(arg);', lastWas).catch(() => {});
   }
 }
 
