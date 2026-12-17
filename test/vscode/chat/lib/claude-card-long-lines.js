@@ -191,9 +191,12 @@ async function run(t) {
     const none = await until(async () => ((await proposed()) ? null : true), 10000, 200);
     const tapped = await C.tap(f, '#log .permission:not(.settled) > .cc-cut-note > .cc-cut-open');
     const opened = await until(async () => { const x = await proposed(); return x && x.active && x.text !== null ? x : null; }, 15000, 200);
-    check(!!none && tapped && !!opened && opened.text === want && opened.chat !== null && opened.column !== opened.chat && opened.scheme !== 'file' && opened.scheme !== 'untitled',
-      `${B.OPEN_WORDS} over the box opens the Edit's change as text titled ${B.PROPOSED}, in front beside the chat, its old text after "- " over its new after "+ "`,
-      { none: !!none, tapped, opened: opened && { ...opened, text: opened.text && opened.text.slice(0, 80), same: opened.text === want }, want: want.slice(0, 80), diffs: await C.diffTabs(call) });
+    const diffs = (await C.diffTabs(call)) || [];
+    const diff = diffs.find((x) => x.request === v.request) || null;
+    check(!!none && tapped && !!opened && opened.text === want && opened.chat !== null && opened.column !== opened.chat && opened.scheme !== 'file' && opened.scheme !== 'untitled'
+      && !!diff && opened.column === diff.column,
+      `${B.OPEN_WORDS} over the box opens the Edit's change as text titled ${B.PROPOSED}, in front in the group of its diff beside the chat, its old text after "- " over its new after "+ "`,
+      { none: !!none, tapped, opened: opened && { ...opened, text: opened.text && opened.text.slice(0, 80), same: opened.text === want }, want: want.slice(0, 80), diffs });
     await away();
 
     // CL3. 600px: the lines all fit; none cut, no note, the box holds 20 lines. Back at 393px they are cut again.

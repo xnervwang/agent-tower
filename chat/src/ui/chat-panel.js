@@ -2906,8 +2906,7 @@ ${files.scripts}
          (media/claude-box-cap.js proposedText). */
       case 'openProposedChange': {
         const text = typeof msg.text === 'string' ? msg.text : '';
-        const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
-        if (text) openContent(this.vscode, { title: 'Proposed change', text, named: this.state.engine === 'claude', column: beside }).catch((err) => this.showError(err));
+        if (text) this.openProposedChange(text).catch((err) => this.showError(err));
         break;
       }
       /* A Pasted text card in the message box, clicked: its words in an editor, named Attachment as Claude Code's panel
@@ -3574,6 +3573,21 @@ ${files.scripts}
     await commands.executeCommand('vscode.diff', left, right, `${name} (${who}\u2019s edit${sides.whole ? '' : ', changed parts'})`,
       { preview: true, ...(picks ? { override: false } : {}), ...(column !== undefined ? { viewColumn: column } : {}) });
     await focusGroupOf(this.vscode, right);
+  }
+
+  /* Open in editor over a Claude Code request card's cut lines: `text`, the call's own change, in a read-only editor
+     titled Proposed change, in the group beside the conversation that its change's diff opens in, as the Claude Code
+     panel opens it in VS Code (open-content.js). */
+  async openProposedChange(text) {
+    const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
+    let column = beside;
+    if (this.picksGroups()) {
+      const at = diffGroup.toolDiffColumn(this.vscode, this.chatTab(), null,
+        { ...this.groupOptions(), isRequestDiff: (t) => isOurDiffTab(this.vscode, t, { request: true }) });
+      column = at.column !== undefined ? at.column : at.inPage ? beside : undefined;
+    }
+    if (this.disposed) return;
+    await openContent(this.vscode, { title: 'Proposed change', text, named: this.state.engine === 'claude', column });
   }
 
   /* Open in editor on a write's row that shows its whole text (media/claude-write-open.js): that text in an editor tab

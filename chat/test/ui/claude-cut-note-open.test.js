@@ -62,9 +62,12 @@ test('the note\'s button posts the change\'s text to open, also while View diff 
 test('the host opens it titled Proposed change, read-only, in the group beside the conversation', async () => {
   const at = HOST.indexOf("case 'openProposedChange': {");
   assert.ok(at > 0);
-  const body = HOST.slice(at, HOST.indexOf('break;', at));
-  assert.match(body, /openContent\(this\.vscode, \{ title: 'Proposed change', text, named: this\.state\.engine === 'claude', column: beside \}\)/);
-  assert.match(body, /const beside = this\.vscode\.ViewColumn \? this\.vscode\.ViewColumn\.Beside : undefined;/);
+  assert.match(HOST.slice(at, HOST.indexOf('break;', at)), /this\.openProposedChange\(text\)/);
+  const m = HOST.indexOf('  async openProposedChange(text) {');
+  assert.ok(m > 0);
+  const body = HOST.slice(m, HOST.indexOf('\n  }\n', m));
+  assert.match(body, /diffGroup\.toolDiffColumn\(this\.vscode, this\.chatTab\(\), null,/, 'the group a diff beside the chat opens in');
+  assert.match(body, /openContent\(this\.vscode, \{ title: 'Proposed change', text, named: this\.state\.engine === 'claude', column \}\)/);
   const shown = [];
   const docs = new Map();
   const vscode = {
