@@ -4776,6 +4776,9 @@ async function main() {
        page: Esc on the card denies the request, the other two stop the turn, on the fake backend
        (lib/opencode-request-escape.js). */
     if (!real && step('opencode-request-escape')) await require('./lib/opencode-request-escape').run({ page, call, check, shot, until });
+    /* A message a UserPromptSubmit hook blocked, in three lines in the Claude Code panel's inks and warning colour, in a
+       dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-hook-blocked.js). */
+    if (!real && step('claude-hook-blocked')) await require('./lib/claude-hook-blocked').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
