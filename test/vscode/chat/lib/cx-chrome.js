@@ -104,7 +104,9 @@ function readCodexPage() {
     heads,
     more: more ? { label: more.getAttribute('aria-label'), title: more.getAttribute('title') || '', popup: more.getAttribute('aria-haspopup') } : null,
     hooks: hooks && shownEl(hooks) ? { label: hooks.getAttribute('aria-label'), title: hooks.title, dot: !!hooks.querySelector('.cx-hooks-dot') } : null,
-    title: ((document.querySelector('#pageHead .page-title') || {}).textContent || '').trim(),
+    /* A Codex conversation's title is the header's button that renames it; a sub-agent's is a heading (the hidden
+       .cx-page-child beside the button is that heading's place, empty on the conversation's own page). */
+    title: ((document.querySelector('#pageHead .title-text .title-inner') || document.querySelector('#pageHead .page-title') || {}).textContent || '').trim(),
     users: document.querySelectorAll('#log .msg.user').length, replies: document.querySelectorAll('#log .msg.reply').length,
     status: document.body.dataset.status || '',
   };

@@ -7,8 +7,10 @@
    answers, its menu of places and its box for other words), the question card, the model menu, the dialogs and the
    sign-in page's ground in a tab. The sheet comes after the page's others, so that these rules win over theirs for the
    same parts. A Codex page keeps its own (codex-*.css), but for a shell call's row and a request card's frame, title,
-   fold button, command box and the words under its question, drawn as here: the tokens below are given to that row and that card on a Codex page, so that the
-   rest of a Codex page keeps its own. */
+   fold button, command box, the words under its question, its file's line and its change's box, drawn as here: the
+   tokens below are given to that row and that card on a Codex page, so that the rest of a Codex page keeps its own. A
+   request card's answers are drawn as here on every page too, Codex's words on them, but for the side by side answers
+   of a Codex card that opens a link (.cx-link, codex-timeline.css). */
 
 /* ---------- tokens ---------- */
 
@@ -283,45 +285,48 @@ body[data-agent] .permission.folded:not(.settled) .perm-fold::before {
 }
 /* A file's folder line straight under the title in the quiet ink, what a write does in the text colour, and the lines
    added and removed in the panel's green and red. */
-body:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-line {
+body[data-agent] .permission:not(.settled) .cc-file-line {
   margin-top: 0;
   color: var(--cc-quiet);
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect {
+body[data-agent] .permission:not(.settled) .cc-file-effect {
   color: var(--cc-primary);
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-add {
+body[data-agent] .permission:not(.settled) .cc-file-effect .n-add {
   color: var(--cc-added-text);
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-del {
+body[data-agent] .permission:not(.settled) .cc-file-effect .n-del {
   color: var(--cc-removed-text);
 }
 /* On the card they are held to a lightness of at least .76 in a dark theme and at most .47 in a light one, to read on
    the raised surface. */
-body.vscode-dark:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-add {
+body.vscode-dark[data-agent] .permission:not(.settled) .cc-file-effect .n-add {
   color: oklab(from var(--cc-added-text) max(l, .76) a b);
 }
-body.vscode-dark:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-del {
+body.vscode-dark[data-agent] .permission:not(.settled) .cc-file-effect .n-del {
   color: oklab(from var(--cc-removed-text) max(l, .76) a b);
 }
-body.vscode-light:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-add {
+body.vscode-light[data-agent] .permission:not(.settled) .cc-file-effect .n-add {
   color: oklab(from var(--cc-added-text) min(l, .47) a b);
 }
-body.vscode-light:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-del {
+body.vscode-light[data-agent] .permission:not(.settled) .cc-file-effect .n-del {
   color: oklab(from var(--cc-removed-text) min(l, .47) a b);
 }
 /* The panel's green and red for the counts: the theme's colours of added and deleted files, the green turned towards
    the panel's own hue, mixed into the text colour. */
+body[data-agent="Codex"] .permission,
 body:not([data-agent="Codex"]) {
   --cc-diff-add: oklch(from oklab(from var(--vscode-gitDecoration-addedResourceForeground, #5fb983) l calc(a * 128) calc(b * 128)) l calc(c / 128) calc(h + clamp(0, 152 - h, 60) * clamp(0, h - 95, 1)));
   --cc-diff-del: var(--vscode-gitDecoration-deletedResourceForeground, oklch(from var(--vscode-errorForeground) clamp(.7, l, .78) max(c, .14) h / 1));
   --cc-added-text: color-mix(in srgb, var(--cc-diff-add) 75%, var(--cc-primary));
   --cc-removed-text: color-mix(in srgb, var(--cc-diff-del) 60%, var(--cc-primary));
 }
+body.vscode-dark[data-agent="Codex"] .permission,
 body.vscode-dark:not([data-agent="Codex"]) {
   --cc-diff-del: oklch(from var(--vscode-gitDecoration-deletedResourceForeground, oklch(from var(--vscode-errorForeground) clamp(.7, l, .78) max(c, .14) h / 1)) l c calc(h - clamp(0, h - 22, 25) * clamp(0, 46 - h, 1)));
   --cc-removed-text: oklab(from color-mix(in srgb, var(--cc-diff-del) 60%, var(--cc-primary)) max(l, .76) a b / 1);
 }
+body.vscode-light[data-agent="Codex"] .permission,
 body.vscode-light:not([data-agent="Codex"]) {
   --cc-added-text: oklab(from var(--cc-diff-add) min(l, .48) a b / 1);
   --cc-removed-text: color-mix(in srgb, var(--cc-diff-del) 85%, var(--cc-primary));
@@ -329,6 +334,8 @@ body.vscode-light:not([data-agent="Codex"]) {
 /* On a page drawn on the editor's background in a theme whose side bar's is on the other side of its kind, or by the
    other kind's rules (body[data-ground], media/page-ground.js), the green and red are the success and error marks, as
    the panel's are there. After the dark theme's red, which it takes the place of. */
+body[data-ground="editor"][data-agent="Codex"] .permission,
+body[data-ground="both"][data-agent="Codex"] .permission,
 body[data-ground="editor"]:not([data-agent="Codex"]),
 body[data-ground="both"]:not([data-agent="Codex"]) {
   --cc-diff-add: var(--cc-success-mark);
@@ -337,6 +344,7 @@ body[data-ground="both"]:not([data-agent="Codex"]) {
 /* In a dark high contrast theme the red is the panel's error ink: the theme's error colour .01 lighter at a chroma of
    at least .17, a hue under 61 held at 20 at most (17 at least for a grey), then kept between a lightness of .76 and .82
    at a chroma of at least .12. */
+body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-agent="Codex"] .permission,
 body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) {
   --cc-error-fg: oklch(from var(--vscode-errorForeground) calc(l + .01) max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1);
   --cc-error-text: oklch(from var(--cc-error-fg) clamp(.76, l, .82) max(c, .12) h / 1);
@@ -373,7 +381,7 @@ body[data-agent] .permission:not(.settled) .perm-desc {
    corners of 8px; its 1px edge is clear, the well showing through it, and in a high contrast theme the contrast
    border. Its lines are 6px in from its top and bottom, and a line added or removed first or last takes those 6px
    into its own fill, which so reaches the box's edge. */
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff {
+body[data-agent] .permission:not(.settled) .perm-diff {
   box-sizing: border-box;
   margin: 2px 0 6px;
   padding: 0;
@@ -381,17 +389,17 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff {
   border-radius: 8px;
   background: var(--cc-card-well) border-box;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff {
+body.vscode-high-contrast[data-agent] .permission:not(.settled) .perm-diff {
   border-color: var(--at-box-border);
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff .diff-rows {
+body[data-agent] .permission:not(.settled) .perm-diff .diff-rows {
   padding: 6px 0;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff .diff-row:is(.d-add, .d-del):first-child {
+body[data-agent] .permission:not(.settled) .perm-diff .diff-row:is(.d-add, .d-del):first-child {
   margin-top: -6px;
   padding-top: 6px;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-diff .diff-row:is(.d-add, .d-del):last-child {
+body[data-agent] .permission:not(.settled) .perm-diff .diff-row:is(.d-add, .d-del):last-child {
   margin-bottom: -6px;
   padding-bottom: 6px;
 }
@@ -400,16 +408,18 @@ body[data-agent] .permission:not(.settled) .perm-what.mono ~ .perm-desc {
 }
 /* The answers 4px apart, 8px under what the card asks: each 28px high, 30px in to its words after its number in the
    first 16px past 8px, its words in a medium weight and the read ink, corners of 6px; the lit one in the main button's
-   colours inside a 1px ring of the page's accent, the one under the pointer on the hover fill. */
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions {
+   colours inside a 1px ring of the page's accent, the one under the pointer on the hover fill. On every page, a Codex
+   page's answers being the ones Codex lists (chat.js paintChoices); not on a Codex card that opens a link, whose
+   answers stand side by side unnumbered (codex-timeline.css). */
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions {
   gap: 4px;
   margin-top: 8px;
 }
 /* In a high contrast theme the answers keep the card's usual 8px apart: the panel narrows the gap only outside one. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions {
+body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions {
   gap: 8px;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision] {
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision] {
   position: relative;
   gap: 6px;
   padding: 5px 8px;
@@ -422,7 +432,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[
 }
 /* The number stands at the top of the answer, level with its first line when the words wrap, as the panel places it
    at the button's top padding; the words, Esc and the arrow keep to the middle. */
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]::before {
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]::before {
   flex: none;
   align-self: flex-start;
   width: 16px;
@@ -431,31 +441,31 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[
   font-variant-numeric: tabular-nums;
   opacity: .8;
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:hover {
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]:hover {
   background: var(--at-fill-hover);
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.primary[data-decision],
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions:not([data-lit]) > button[data-decision]:first-child {
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.primary[data-decision],
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions:not([data-lit]) > button[data-decision]:first-child {
   background: var(--at-main-button-fill);
   color: var(--at-main-button-text);
   box-shadow: inset 0 0 0 1px var(--at-accent);
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:focus::before {
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]:focus::before {
   opacity: 1;
 }
 /* The lit answer keeps its fill and its ring under the pointer, as the panel's lit answer does: its rule for the lit
    one outweighs its rules for an answer under the pointer. */
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.primary[data-decision]:hover {
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.primary[data-decision]:hover {
   background: var(--at-main-button-fill);
   box-shadow: inset 0 0 0 1px var(--at-accent);
 }
 /* "Esc" at the right of No in the quiet ink, at .85 of the words; in the button's own colour on the lit one. */
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-esc="Esc"]::after {
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-esc="Esc"]::after {
   font-size: calc(var(--vscode-chat-font-size, 13px) * .85);
   font-weight: 400;
   color: var(--cc-quiet);
 }
-body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.primary[data-esc="Esc"]::after {
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.primary[data-esc="Esc"]::after {
   color: inherit;
 }
 /* The second answer: what it allows in bold in the strong ink, the button's own colour once lit; the arrow that opens
@@ -1467,31 +1477,31 @@ body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Code
   --at-main-button-fill: var(--cc-main-fill);
   --at-main-button-text: var(--cc-main-text);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision],
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions:not([data-lit]) > button[data-decision]:first-child {
+body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision],
+body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions:not([data-lit]) > button[data-decision]:first-child {
   background: transparent;
   color: var(--at-ink-read);
   box-shadow: inset 0 0 0 1px var(--at-hairline-strong);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.primary[data-decision] {
+body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.primary[data-decision] {
   background: transparent;
   color: var(--at-ink-read);
   box-shadow: inset 0 0 0 1px var(--cc-control-border);
   -webkit-text-stroke-width: .04em;
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:focus {
+body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]:focus {
   outline: 2px solid var(--vscode-focusBorder);
   outline-offset: 1px;
 }
 /* Under the pointer an answer is on the hover fill (none in the dark theme, the list's in the light one) and framed in
    the focus colour, as the panel's request draws it there. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:hover:enabled {
+body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]:hover:enabled {
   background: var(--at-fill-hover);
   box-shadow: inset 0 0 0 1px var(--at-accent);
 }
 /* The answer the focus is on is ringed 1px inside it in the accent, as the panel rings its request's answers, where the
    lit answer's own ring is; no ring outside it. A high contrast theme rings it 2px outside it (above). */
-body:not([data-agent="Codex"]):not(.vscode-high-contrast) .permission:not(.settled) .perm-actions > button[data-decision]:focus {
+body[data-agent]:not(.vscode-high-contrast) .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]:focus {
   outline: 1px solid var(--at-accent);
   outline-offset: -1px;
 }

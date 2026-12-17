@@ -77,7 +77,9 @@ test('in a high contrast theme the answer with the keys focus is filled as the m
   assert.equal(dark.background, 'var(--cc-main-fill)');
   assert.equal(dark.color, 'var(--cc-main-text)');
   /* It outweighs the high contrast rules for every answer, the lit one and the one under the pointer. */
-  for (const over of [`${HC} ${ANSWER}`, `${HC} .perm-actions > button.primary[data-decision]`, `${HC} ${ANSWER}:hover:enabled`]) {
+  /* claude-look.css gives those rules to every page but a Codex page's link card (codex-101-all). */
+  const LOOK_HC = 'body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link)';
+  for (const over of [`${LOOK_HC} ${ANSWER}`, `${LOOK_HC} .perm-actions > button.primary[data-decision]`, `${LOOK_HC} ${ANSWER}:hover:enabled`]) {
     assert.ok(LOOK.some((r) => r.selector === over), over);
     assert.ok(compare(specificity(sel), specificity(over)) >= 0, over);
   }

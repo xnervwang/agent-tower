@@ -9,7 +9,8 @@
  * its answers, its menu of places and its box for other words; the question card; the model menu (with its left edge
  * on the model button's, media/chat.js openModels); the dialogs and the Slash commands dialog's width
  * (media/claude-slash-dialog.js) and the Status dialog's facts (media/claude-extras.js); and the sign-in page's ground in a
- * tab. The sheet comes after the sheets whose rules it replaces, and none of its rules reaches a Codex page.
+ * tab. The sheet comes after the sheets whose rules it replaces, and none of its rules reaches a Codex page but those
+ * of a shell call's row and of the parts of a request card it shares with the other pages.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -74,9 +75,11 @@ const P = 'body:not([data-agent="Codex"])';
 const CARD = `${P} .permission:not(.settled)`;
 /* The open card's rules that every page has: its frame, title and fold button, and its room. */
 const OPEN = 'body[data-agent] .permission:not(.settled)';
+/* The open card's answers, which every page has but a Codex card that opens a link (its own, side by side). */
+const ANSWERS = 'body[data-agent] .permission:not(.settled, .cx-link)';
 const ASK = `${P} .question.cc-ask.cc-tabs.docked:not(.settled)`;
 
-test('the sheet is loaded after the sheets whose rules it replaces, and no rule of it reaches a Codex page but the open request card\'s frame, title, fold button, command box and words under its question', () => {
+test('the sheet is loaded after the sheets whose rules it replaces, and no rule of it reaches a Codex page but the open request card\'s frame, title, fold button, command box, words under its question, answers, file line and change box', () => {
   const styles = pageFiles.STYLES.map((s) => s[1]);
   const at = styles.indexOf('claude-look.css');
   assert.ok(at >= 0, 'the page loads it');
@@ -85,6 +88,8 @@ test('the sheet is loaded after the sheets whose rules it replaces, and no rule 
   }
   const loose = RULES.filter((r) => !/^(:root(\[data-place="tab"\]|:not\(\[data-place="tab"\]\)) )?body(\.[a-z-]+|\[[a-z-]+(="[^"]*")?\])*(:not\([^)]*\))*:not\(\[data-agent="Codex"\]\)/.test(r.selector) && !r.selector.includes('.signin-root.cl-signin')
     && !r.selector.startsWith(`${OPEN}`) && !r.selector.startsWith('body[data-agent] .permission.folded:not(.settled)')
+    && !/^body(\.vscode-high-contrast)?\[data-agent\](:not\(\.vscode-high-contrast\))? \.permission:not\(\.settled, \.cx-link\) \.perm-actions/.test(r.selector)
+    && !/^body\.vscode-(dark|light|high-contrast)\[data-agent\] \.permission:not\(\.settled\) (\.cc-file-effect \.n-(add|del)|\.perm-diff)$/.test(r.selector)
     && r.selector !== 'body.vscode-high-contrast[data-agent="Codex"] .permission:not(.settled) .perm-what.mono');
   assert.deepEqual(loose.map((r) => r.selector), [], 'every rule names a page that is not Codex\'s, or the Claude Code sign-in page');
 });
@@ -151,19 +156,19 @@ test('its title is one run of words a step over the chat\'s size with room for t
 });
 
 test('the answers: 4px apart and 8px under what is asked, 28px high with their words 30px in, the lit one inside a ring of the accent', () => {
-  assert.deepEqual([of(`${CARD} .perm-actions`).gap, of(`${CARD} .perm-actions`)['margin-top']], ['4px', '8px']);
-  const b = of(`${CARD} .perm-actions > button[data-decision]`);
+  assert.deepEqual([of(`${ANSWERS} .perm-actions`).gap, of(`${ANSWERS} .perm-actions`)['margin-top']], ['4px', '8px']);
+  const b = of(`${ANSWERS} .perm-actions > button[data-decision]`);
   assert.equal(b.padding, '5px 8px');
   assert.equal(b.border, '0');
   assert.equal(b['line-height'], 'calc(1em + 5px)');
   assert.equal(b['font-weight'], '500');
   assert.equal(b.color, 'var(--at-ink-read)');
   assert.equal(5 + (TEXT + 5) + 5, 28, '28px high at the usual size');
-  const n = of(`${CARD} .perm-actions > button[data-decision]::before`);
+  const n = of(`${ANSWERS} .perm-actions > button[data-decision]::before`);
   assert.equal(n.width, '16px');
   assert.equal(8 + parseFloat(n.width) + parseFloat(b.gap), 30, 'the words 30px in, after the number in the first 16px past 8px');
-  assert.equal(of(`${CARD} .perm-actions > button.primary[data-decision]`)['box-shadow'], 'inset 0 0 0 1px var(--at-accent)');
-  assert.equal(of(`${CARD} .perm-actions > button[data-decision]:focus::before`).opacity, '1');
+  assert.equal(of(`${ANSWERS} .perm-actions > button.primary[data-decision]`)['box-shadow'], 'inset 0 0 0 1px var(--at-accent)');
+  assert.equal(of(`${ANSWERS} .perm-actions > button[data-decision]:focus::before`).opacity, '1');
   const more = of(`${CARD} .perm-actions > button[data-decision] > .perm-more`);
   assert.deepEqual([more.position, more.width, more['border-radius']], ['absolute', '25px', '0 6px 6px 0']);
 });
@@ -183,13 +188,13 @@ test('the box for other words: 28px high, 8px under No, in the card\'s dark well
 });
 
 test('a file\'s folder line straight under the title in the quiet ink; a command 2px under it in the card\'s dark well with corners of 8px', () => {
-  const line = of(`${CARD} .cc-file-line`);
+  const line = of(`${OPEN} .cc-file-line`);
   assert.deepEqual([line['margin-top'], line.color], ['0', 'var(--cc-quiet)']);
-  assert.equal(of(`${CARD} .cc-file-effect`).color, 'var(--cc-primary)');
-  assert.equal(of(`${CARD} .cc-file-effect .n-add`).color, 'var(--cc-added-text)');
-  assert.equal(of(`${CARD} .cc-file-effect .n-del`).color, 'var(--cc-removed-text)');
-  assert.equal(of(`body.vscode-dark:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-add`).color, 'oklab(from var(--cc-added-text) max(l, .76) a b)', 'held to at least .76 on a dark card');
-  assert.equal(of(`body.vscode-light:not([data-agent="Codex"]) .permission:not(.settled) .cc-file-effect .n-del`).color, 'oklab(from var(--cc-removed-text) min(l, .47) a b)', 'and at most .47 on a light one');
+  assert.equal(of(`${OPEN} .cc-file-effect`).color, 'var(--cc-primary)');
+  assert.equal(of(`${OPEN} .cc-file-effect .n-add`).color, 'var(--cc-added-text)');
+  assert.equal(of(`${OPEN} .cc-file-effect .n-del`).color, 'var(--cc-removed-text)');
+  assert.equal(of(`body.vscode-dark[data-agent] .permission:not(.settled) .cc-file-effect .n-add`).color, 'oklab(from var(--cc-added-text) max(l, .76) a b)', 'held to at least .76 on a dark card');
+  assert.equal(of(`body.vscode-light[data-agent] .permission:not(.settled) .cc-file-effect .n-del`).color, 'oklab(from var(--cc-removed-text) min(l, .47) a b)', 'and at most .47 on a light one');
   const cmd = of(`${OPEN} .perm-what.mono`);
   assert.deepEqual([cmd.margin, cmd.padding, cmd['border-radius'], cmd.background, cmd.color], ['2px 0 6px', '5px 0 5px 8px', '8px', 'var(--cc-card-well)', 'var(--at-ink-strong)']);
   assert.equal(of(`${OPEN} .perm-desc`).color, 'var(--cc-quiet)');
@@ -270,10 +275,11 @@ test('the model list keeps its own thin scroll bar: the page\'s standard scrollb
 
 test('a high contrast theme: answers framed by the contrast border, the lit one not filled, main buttons in the text colour, the page dimmed further', () => {
   const HC = 'body.vscode-high-contrast:not([data-agent="Codex"])';
-  assert.equal(of(`${HC} .permission:not(.settled) .perm-actions > button[data-decision]`)['box-shadow'], 'inset 0 0 0 1px var(--at-hairline-strong)');
-  const lit = of(`${HC} .permission:not(.settled) .perm-actions > button.primary[data-decision]`);
+  const HC_ANSWERS = 'body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions';
+  assert.equal(of(`${HC_ANSWERS} > button[data-decision]`)['box-shadow'], 'inset 0 0 0 1px var(--at-hairline-strong)');
+  const lit = of(`${HC_ANSWERS} > button.primary[data-decision]`);
   assert.deepEqual([lit.background, lit['box-shadow']], ['transparent', 'inset 0 0 0 1px var(--cc-control-border)']);
-  assert.equal(of(`${HC} .permission:not(.settled) .perm-actions > button[data-decision]:focus`).outline, '2px solid var(--vscode-focusBorder)');
+  assert.equal(of(`${HC_ANSWERS} > button[data-decision]:focus`).outline, '2px solid var(--vscode-focusBorder)');
   assert.equal(of(`${HC} .permission:not(.settled) :is(.perm-what.mono, .perm-deny-row)`)['border-color'], 'var(--vscode-contrastBorder)');
   const tokens = of(HC);
   assert.deepEqual([tokens['--cc-scrim'], tokens['--cc-main-fill'], tokens['--cc-main-text']],

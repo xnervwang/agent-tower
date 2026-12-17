@@ -152,24 +152,27 @@ test('claude-command-cap.js raises a card as it marks its last block, and takes 
 });
 
 test('a risen card is at most --risen high, its answers 4px under what is over them and kept at its foot, the row stopping over them', () => {
+  /* claude-view-under.css reaches every page (codex-101-all draws a Codex page's card so). */
+  const EVERY = 'body[data-agent] .permission:not(.settled)';
   const rules = sheet('claude-view-under.css');
-  const risen = of(rules, `${CARD}:not(.folded)[data-rises]`);
+  const risen = of(rules, `${EVERY}:not(.folded)[data-rises]`);
   assert.equal(risen['max-height'], 'var(--risen)');
-  const answers = of(rules, `${CARD}:not(.folded)[data-rises] > .perm-actions`);
+  const answers = of(rules, `${EVERY}:not(.folded)[data-rises] > .perm-actions`);
   assert.deepEqual([answers.position, answers.bottom, answers['margin-top'], answers['margin-bottom'], answers['padding-bottom'], answers.background],
     ['sticky', '-8px', '4px', '-8px', '8px', 'inherit'], 'over the card\'s 8px padding under 360, in its fill, which a sticky box is held inside of');
-  const row = of(rules, `${CARD}:not(.folded)[data-rises] > .cmd-row`);
+  const row = of(rules, `${EVERY}:not(.folded)[data-rises] > .cmd-row`);
   assert.deepEqual([row.position, row.bottom], ['sticky', 'calc(var(--answers, 0px) - 8px - var(--sunk, 0px))'], 'less what of it sinks under them');
   /* Over the 360 step's own height and margin. */
-  const low = `${CARD}:not(.folded)[data-view-under~="360"]`;
+  const low = `${EVERY}:not(.folded)[data-view-under~="360"]`;
   assert.ok(of(rules, low)['max-height'], 'the 360 step holds the card to its room');
-  assert.ok(rules.findIndex((r) => r.selector === low) < rules.findIndex((r) => r.selector === `${CARD}:not(.folded)[data-rises]`)
-    && compare(specificity(`${CARD}:not(.folded)[data-rises]`), specificity(low)) >= 0, 'the rise comes after the 360 step, as specific');
+  assert.ok(rules.findIndex((r) => r.selector === low) < rules.findIndex((r) => r.selector === `${EVERY}:not(.folded)[data-rises]`)
+    && compare(specificity(`${EVERY}:not(.folded)[data-rises]`), specificity(low)) >= 0, 'the rise comes after the 360 step, as specific');
 });
 
 test('under 300 a card with a command or a reason reaches 4px over the message box\'s top edge', () => {
+  /* claude-view-under.css reaches every page; the gap is used on a Claude Code page alone (claude-card-gap.css). */
   const rules = sheet('claude-view-under.css');
-  const sel = 'body[data-agent="Claude Code"] #log > .permission:not(.settled):not(.folded)[data-view-under~="300"]:has(> .perm-reason:not([hidden]):not(:empty), > .perm-what.mono:not([hidden]))';
+  const sel = 'body[data-agent] #log > .permission:not(.settled):not(.folded)[data-view-under~="300"]:has(> .perm-reason:not([hidden]):not(:empty), > .perm-what.mono:not([hidden]))';
   assert.equal(of(rules, sel)['--cc-card-gap'], 'calc(6px + 6px - var(--below-box, 16px))');
   const gap = of(sheet('claude-card-gap.css'), 'body[data-agent="Claude Code"] #log > .permission:not(.settled)');
   assert.ok(/var\(--cc-card-gap\)/.test(gap.bottom) && /var\(--cc-card-gap\)/.test(gap['margin-bottom']), 'the card stands on that gap');
@@ -201,8 +204,8 @@ test('under 300 a wide question card that takes its room leaves 64px less what o
 
 test('the room under the message box is 16px, and 8px on a page at most 350px high, which the 300 step reaches into', () => {
   const css = fs.readFileSync(path.join(MEDIA, 'claude-view-under.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(css, /body:not\(\[data-agent="Codex"\]\) \{\s*--below-box: 16px;\s*\}/);
-  assert.match(css, /@media \(max-height: 350px\) \{\s*body:not\(\[data-agent="Codex"\]\) \{\s*--below-box: 8px;\s*\}\s*\}/);
+  assert.match(css, /body\[data-agent\] \{\s*--below-box: 16px;\s*\}/);
+  assert.match(css, /@media \(max-height: 350px\) \{\s*body\[data-agent\] \{\s*--below-box: 8px;\s*\}\s*\}/);
   const chat = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
   assert.match(chat, /@media \(max-height: 350px\) \{[^@]*#bottom \{\s*padding-bottom: 8px;/, 'where the message box stands 8px over the page\'s foot');
 });
@@ -266,9 +269,10 @@ test('under 330 a box that scrolls takes the hint\'s place while that makes it t
 
 test('the lit answer keeps its fill and its ring under the pointer', () => {
   const rules = sheet('claude-look.css');
-  const lit = `${CARD} .perm-actions > button.primary[data-decision]`;
+  /* On every page but in a Codex page's link card (codex-101-all). */
+  const lit = 'body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.primary[data-decision]';
   assert.deepEqual(of(rules, `${lit}:hover`), { background: 'var(--at-main-button-fill)', 'box-shadow': 'inset 0 0 0 1px var(--at-accent)' });
-  const hc = of(rules, `body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.primary[data-decision]`);
+  const hc = of(rules, 'body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.primary[data-decision]');
   assert.equal(hc.background, 'transparent', 'a high contrast theme keeps its own lit answer');
 });
 
@@ -306,7 +310,7 @@ test('a file card\'s note of a review is written as the panel\'s notes on its ca
   assert.equal(button['font-size'], undefined, 'in the note\'s size');
   assert.equal(of(rules, '.cc-file-version::after').inset, '-4px 0');
   /* The note over a box while a line is cut has the same look. */
-  const cut = of(sheet('claude-box-cap.css'), `${CARD} > .cc-file-note.cc-cut-note`);
+  const cut = of(sheet('claude-box-cap.css'), 'body[data-agent] .permission:not(.settled) > .cc-file-note.cc-cut-note');
   assert.deepEqual([cut.margin, cut.color, cut['font-size']], ['2px 0', 'var(--cc-ink-read)', note['font-size']]);
 });
 

@@ -210,7 +210,7 @@ test("Codex's suggestion of settings is a card of its own, the settings it would
   pg.paintRequest(entry, full);
   const box = findIn(entry.el, /\bcx-settings-card\b/);
   assert.ok(box && entry.el.classList.contains('cx-settings'), 'a card of its own');
-  assert.deepEqual([findIn(box, /cx-settings-title/).textContent, findIn(box, /cx-settings-sub/).textContent], ['Update settings for better results?', 'Codex suggested these changes based on your request.']);
+  assert.deepEqual([findIn(box, /cx-settings-title/).textContent, findIn(box, /cx-settings-sub/).textContent], ['Update settings for better results?', 'ChatGPT suggested these changes based on your request.']);
   assert.deepEqual(findAll(box, /\bcx-settings-row\b/).map((r) => [findIn(r, /cx-settings-name/).textContent, findIn(r, /cx-settings-was/).textContent]), [['Reasoning effort', 'medium'], ['Subagent limit', '2']]);
   const update = findIn(box, /\bcx-settings-update\b/);
   assert.equal(update.textContent, 'Update for this session');

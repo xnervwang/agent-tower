@@ -5146,6 +5146,11 @@ async function main() {
     if (!real && step('claude-monitor-started')) await require('./lib/claude-monitor-started').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A Codex conversation's agent map pill for a paused and a blocked goal on a line of its own under the row of buttons,
        at its right end, at widths from 262 to 786px (lib/cx-goalpill.js). */
+    /* A Codex conversation's agent map pill for a paused and a blocked goal at widths from 262 to 786px: after the
+       context ring on the one line at 786, after it at the right end of the line under the row from 440 to 566, at the
+       right end of the model's line at 346 and 393, and on a line of its own under the buttons at 262; then the goal
+       cleared, its button's fill under the pointer read first, so that a later step starts without it
+       (lib/cx-goalpill.js). */
     if (!real && step('cx-goalpill')) await require('./lib/cx-goalpill').run({ page, call, check, shot, until, sleep, frameWith });
     /* A Codex sub-agent that asks to run a command once its parent's turn is over: answered, the background agents panel
        lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
@@ -5488,6 +5493,13 @@ async function main() {
     /* Rows of a Claude Code page's log placed as the Claude Code panel's new look places them, and the line /copy leaves,
        on the stand-in claude program (lib/claude-log-gaps.js). */
     if (!real && step('claude-log-gaps')) await require('./lib/claude-log-gaps').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Codex's suggestion of settings in the message box's place, the information and sound buttons and the context ring
+       under it, its words as Codex's page words them, and its line in the log while it waits and once answered
+       (lib/cx-cx101settings.js). */
+    if (!real && step('cx-cx101settings')) await require('./lib/cx-cx101settings').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex request to change one file with a Claude Code page's file line and change box: the folder and the lines
+       added and removed under the question, the change in the card's well, its lines' left edge (lib/cx-cx101shared7.js). */
+    if (!real && step('cx-cx101shared7')) await require('./lib/cx-cx101shared7').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

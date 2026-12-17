@@ -123,14 +123,16 @@ test("the answer keeps room at its right end only for the arrow, as the panel's 
   };
   const SECOND = 'body[data-agent="Claude Code"]:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision="allowSession"]';
   const ARROWED = 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:has(> .perm-more)';
-  const BASE = 'body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]';
+  const BASE = 'body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]';
   const [second, arrowed, base] = [rule(SECOND), rule(ARROWED), rule(BASE)];
   assert.equal(second.body, 'padding-right: 4px;', "the second answer 4px in from its right end, as the panel's");
   assert.equal(arrowed.body, 'padding-right: 26px;', 'and 26px while it ends in the arrow');
   assert.match(base.body, /padding: 5px 8px;/, 'the other answers 8px');
   assert.ok(base.at < second.at && second.at < arrowed.at, 'in that order, so that each wins over the one before, being as heavy');
   /* [ids, classes and attributes, types] of a selector, for the two that set the second answer's right padding. */
-  const weight = (s) => [0, (s.match(/\.[\w-]+|\[[^\]]+\]|:(?!not\(|has\()[a-z-]+/g) || []).length, (s.match(/(^|[\s>])[a-z]+/g) || []).length];
+  /* A :not() of a list weighs as its heaviest argument; those here are of one class each, so the first stands for it. */
+  const one = (s) => s.replace(/:not\(([^()]*),[^()]*\)/g, ':not($1)');
+  const weight = (x) => { const s = one(x); return [0, (s.match(/\.[\w-]+|\[[^\]]+\]|:(?!not\(|has\()[a-z-]+/g) || []).length, (s.match(/(^|[\s>])[a-z]+/g) || []).length]; };
   assert.deepEqual([weight(BASE), weight(SECOND), weight(ARROWED)], [[0, 5, 2], [0, 6, 2], [0, 6, 2]]);
   assert.ok(SECOND.startsWith('body[data-agent="Claude Code"]'), 'only on a Claude Code page');
   assert.doesNotMatch(PAGE, /target\.closest\('\.perm-more'\)/, "the conversation's clicks have no other way in through the arrow");

@@ -20,7 +20,8 @@ const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const P = 'body:not([data-agent="Codex"])';
-const CARD = `${P} .permission:not(.settled)`;
+/* A request card's change is held so on every page (claude-box-cap.css). */
+const CARD = 'body[data-agent] .permission:not(.settled)';
 
 /* An edit of one line 271 characters long, the line across it 271 too, differing at one word in its middle. */
 const HEAD = `const message = "${'word '.repeat(30)}`;
@@ -329,7 +330,7 @@ test('the note over the box and its button are the panel\'s notes on the card', 
   assert.equal(declOf(CAP, `${OPEN}::after`).inset, '-4px 0', 'found by the pointer 4px over and under it');
   assert.equal(declOf(CAP, `${OPEN}:hover`).background, 'var(--at-fill-hover)');
   assert.equal(declOf(CAP, `${OPEN}:focus-visible`)['outline-offset'], '-1px');
-  assert.equal(declOf(CAP, `body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .cc-cut-note > .cc-cut-open:hover`)['box-shadow'],
+  assert.equal(declOf(CAP, `body.vscode-high-contrast[data-agent] .permission:not(.settled) > .cc-cut-note > .cc-cut-open:hover`)['box-shadow'],
     'inset 0 0 0 1px var(--at-accent)');
 });
 
@@ -338,7 +339,7 @@ test('the page lays out the card\'s lines once its folder line is drawn and befo
   /* An OpenCode page draws its own file line there instead (paintOcFileLine), so the call may follow an else. */
   const file = src.search(/\n {8}(?:else )?paintFileCard\(entry, file\);/);
   const call = src.indexOf("if (RC && window.ClaudeBoxCap) window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: () => { const text = window.ClaudeBoxCap.proposedText(call && call.item ? call.item.input : null); return text ? () => api.postMessage({ type: 'openProposedChange', text }) : null; } });");
-  const hold = src.indexOf("if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);");
+  const hold = src.indexOf("if (window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);");
   assert.ok(file > 0 && call > file && hold > call, 'after the folder line and its note, before the box is held');
   assert.ok(call > src.indexOf('drawChange(entry.cardDiff, shown,'), 'after the change is drawn');
   assert.ok(at('claude-box-cap.js') > at('claude-line-cut.js') && at('claude-line-cut.js') > at('claude-card-diff.js'), 'after the scripts it cuts and pairs lines with');

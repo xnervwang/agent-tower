@@ -134,6 +134,9 @@ test("no rule of a page's style sheets puts the workbench's font on a Claude Cod
       if (!/var\(--vscode-font-(?:family|size)\b/.test(body)) continue;
       if (file === 'chat.css' && sel === 'body') continue;
       if (sel.split(',').every((s) => /\[data-agent="Codex"\]/.test(s))) continue;
+      /* A Claude Code request card's file box (.cc-card), which only a Claude Code page draws, takes the chat's font
+         by its own formula, as its call row's rules write it. */
+      if (sel.split(',').every((s) => /\.perm-diff\.cc-card\b/.test(s))) continue;
       found.push(`${file}: ${sel}`);
     }
   }

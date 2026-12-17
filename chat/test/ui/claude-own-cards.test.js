@@ -109,7 +109,7 @@ test("the box of a request's fields: its last value, when on rows of its own, is
   assert.match(BOX_CAP, /const fields = list \? null : card\.querySelector\(':scope > \.perm-detail\.cc-inputs:not\(\[hidden\]\)'\);/);
   assert.match(BOX_CAP, /s\.row = el\('div', s\.inputs \? 'box-row cc-inputs-row' : 'box-row'\);/);
   assert.match(BOX_CAP, /const pieces = text === null \? \[\] : C\.endLines\(text, width\);/);
-  assert.match(PAGE, /window\.ClaudeBoxCap\.endOf\(entry\.el, inputs \|\| ownInputs \? IB\.endOf\(ownInputs \|\| req\.input\) : undefined\);\n\s*if \(AGENT !== 'Codex' && window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint\(entry\.el, document\);/);
+  assert.match(PAGE, /window\.ClaudeBoxCap\.endOf\(entry\.el, inputs \|\| ownInputs \? IB\.endOf\(ownInputs \|\| req\.input\) : undefined\);\n\s*if \(window\.ClaudeBoxCap\) window\.ClaudeBoxCap\.paint\(entry\.el, document\);/);
   assert.match(BOX_CAP, /s\.endText = s\.inputs && ends\.has\(card\) \? ends\.get\(card\) : null;/);
   assert.match(INPUT_CSS, /\.perm-detail\.cc-inputs:has\(\+ \.box-row:not\(\[hidden\]\)\) \{\s*margin-bottom: -1px;\s*border-bottom-left-radius: 0;\s*border-bottom-right-radius: 0;/);
   assert.doesNotMatch(INPUT_CSS, /\.box-row\.cc-inputs-row \{\s*border-color: transparent;/, "the row keeps the box edge's colour, as the panel's does");

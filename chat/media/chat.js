@@ -2972,8 +2972,9 @@
      its answers it declines the request, and in the box for other words a Claude Code card has, the box's words go to
      the message box (claude-request-card.js escapeWords, cardEscape). */
   const CESC = AGENT !== 'Codex' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
-  /* An OpenCode write's or edit's line under its question, as Claude Code's card has it (paintOcFileLine). */
-  const OCFILE = AGENT === 'OpenCode' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
+  /* An OpenCode write's or edit's line under its question, and a Codex change's of one file, as Claude Code's card has
+     it (paintOcFileLine). */
+  const OCFILE = (AGENT === 'OpenCode' || AGENT === 'Codex') && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
   /* The words a count has before its numbers there ("3 lines · ", "Up to "; claude-count-lead.js). */
   const CLEAD = AGENT !== 'Codex' && window.ClaudeCountLead ? window.ClaudeCountLead : null;
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
@@ -7573,10 +7574,12 @@
 
   /* An OpenCode write or edit request's line under its question, as Claude Code's panel draws it for a Write or an
      Edit (OCFILE.fileCard): its folder at the left, cut in its middle when long, and at the right what a write does to
-     the file, or an edit's lines added and removed; none once the request is answered. Its change shows as before. */
+     the file, or an edit's lines added and removed; none once the request is answered. Its change shows as before. A
+     Codex change's request (kind edit) has the same line for one file, and none for several, whose box heads each
+     file's lines with its name (drawChange). */
   function paintOcFileLine(entry, req, change) {
     const tool = req.kind === 'write' ? 'Write' : req.kind === 'edit' ? 'Edit' : '';
-    const file = tool && req.path ? OCFILE.fileCard({ ...req, tool }, change, null, false, inFolder, null, winCwds.length > 0) : null;
+    const file = tool && req.path && !(Array.isArray(req.files) && req.files.length > 1) ? OCFILE.fileCard({ ...req, tool }, change, null, false, inFolder, null, winCwds.length > 0) : null;
     if (!file) {
       if (entry.fileLine) { entry.fileLine.hidden = true; OCFILE.paintFolder(entry.fileDir, '', document); }
       return;
@@ -8496,7 +8499,7 @@
         /* The box a group, Proposed change, and its lines one named for the file, as on the Claude Code panel's card
            (claude-diff-name.js); drawn here alone, so named again each time. */
         if (DN) DN.nameCard(entry.cardDiff, shown, { wf: WF, isNew: AGENT === 'Claude Code' && req.hasDiff === true, notApplied: !!file && file.notApplied });
-        if (OCFILE) paintOcFileLine(entry, NEW_LOOK && !decided ? req : {}, change);
+        if (OCFILE) paintOcFileLine(entry, (NEW_LOOK || AGENT === 'Codex') && !decided ? req : {}, change);
         else paintFileCard(entry, file);
         /* Its lines laid out as a call row's are, a long removed one cut with a note over the box unless they all fit, when
            the box holds more of them, as the Claude Code panel's new look draws them (claude-box-cap.js lines). The
@@ -8519,10 +8522,10 @@
            every page. */
         if (window.ClaudeCommandCap) window.ClaudeCommandCap.paint(entry.el, entry.what, document);
         /* A file's change is held in its box the same way, and a card without a command is given its view
-           (claude-box-cap.js). */
+           (claude-box-cap.js), on every page. */
         /* A box of fields is held so too, the end of its last value under its row (IB.endOf). */
         if (AGENT !== 'Codex' && window.ClaudeBoxCap && window.ClaudeBoxCap.endOf) window.ClaudeBoxCap.endOf(entry.el, inputs || ownInputs ? IB.endOf(ownInputs || req.input) : undefined);
-        if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);
+        if (window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);
         if (PERCH) PERCH.paint(entry.el, { on: NEW_LOOK && !decided && !entry.el.hidden, tool: typeof req.plan === 'string' ? 'ExitPlanMode' : req.tool, doc: document });
         /* The open card a group named for what it waits for, and what the request is about one inside it, as on the
            Claude Code panel's card; last, once every part is in place. */

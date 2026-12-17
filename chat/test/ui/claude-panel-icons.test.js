@@ -76,11 +76,11 @@ test('the notices name where the icons come from', () => {
 
 /* ---------- the rows under a box: "More", "N more lines", "N more options" ---------- */
 
-/* A request card's command box is every page's (codex-101-all draws a Codex page's card so); the box of a call is not. */
+/* A request card's command and field boxes are every page's (codex-101-all draws a Codex page's card so). */
 const ARROW = (more, arrow, page) => [`${page} .permission:not(.settled) .${more} > .${arrow}:is(.cc-arrow-down, .cc-arrow-up)`, `${page} .permission:not(.settled) .${more} > .${arrow}.cc-arrow-up`];
 const SMALL = 'clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)';
 
-for (const [sheet, script, more, arrow, page] of [['claude-command-cap.css', 'claude-command-cap.js', 'cmd-more', 'cmd-more-arrow', 'body[data-agent]'], ['claude-box-cap.css', 'claude-box-cap.js', 'box-more', 'box-more-arrow', P]]) {
+for (const [sheet, script, more, arrow, page] of [['claude-command-cap.css', 'claude-command-cap.js', 'cmd-more', 'cmd-more-arrow', 'body[data-agent]'], ['claude-box-cap.css', 'claude-box-cap.js', 'box-more', 'box-more-arrow', 'body[data-agent]']]) {
   test(`${more}: the arrow after its words is the panel's small arrow, down or up, in the quiet ink`, () => {
     const rules = css.rulesOf(read(sheet));
     const [both, up] = ARROW(more, arrow, page);

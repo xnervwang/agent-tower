@@ -9,7 +9,8 @@
  * out from another, each piece of the text from its own colour; in a light theme all of a change's text, its code, its
  * numbers and its marks, at a lightness of at most .48; in a dark theme the code of a line added or removed at a
  * lightness of at least .78 and a chroma of at most .15, a whole file's text left as it is, and every line of a request
- * card's change at a lightness of at least .76 with the same chroma. A Codex page keeps its own.
+ * card's change at a lightness of at least .76 with the same chroma. A Codex page draws its request card's change so
+ * too, and keeps its own call rows.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -188,7 +189,10 @@ function reached(sel, box) {
 const FILL = '@media (forced-colors: none) & @supports (writing-mode: sideways-lr)';
 const LIGHT = 'body.vscode-light:not([data-agent="Codex"]) .tool-diff .diff-rows';
 const DARK_CODE = 'body.vscode-dark:not([data-agent="Codex"]) .tool-diff .diff-rows:not(.whole-file) :is(.d-add, .d-del) > .diff-text';
-const DARK_CARD = 'body.vscode-dark:not([data-agent="Codex"]) .permission .perm-diff .diff-row:is(.d-add, .d-del, .d-ctx)';
+const DARK_CARD = 'body.vscode-dark[data-agent] .permission .perm-diff .diff-row:is(.d-add, .d-del, .d-ctx)';
+/* The items a Codex page has beside LIGHT and DARK_CODE, for a request card's change alone. */
+const CX_LIGHT = 'body.vscode-light[data-agent="Codex"] .perm-diff .diff-rows';
+const CX_DARK_CODE = 'body.vscode-dark[data-agent="Codex"] .perm-diff .diff-rows:not(.whole-file) :is(.d-add, .d-del) > .diff-text';
 const CHROMA = 'calc(a * min(1, .15 / hypot(a, b))) calc(b * min(1, .15 / hypot(a, b)))';
 const RULES = rulesOf(CSS);
 const fillOf = (sel) => (RULES.find((r) => r.selector === sel && r.at === FILL) || { decl: {} }).decl['-webkit-text-fill-color'];
@@ -200,7 +204,9 @@ test("a change's text is drawn in the lightness and chroma the panel's new look 
   assert.equal(flat(fillOf(DARK_CARD)), flat(`oklab(from currentColor max(l, .76) ${CHROMA} / alpha)`),
     "a dark theme: each line of a request card's change at a lightness of at least .76, a chroma of at most .15");
   const fills = RULES.filter((r) => r.decl['-webkit-text-fill-color']);
-  assert.equal(fills.length, 3, 'only those three');
+  assert.equal(fills.length, 5, 'only those three, and the two items of a Codex page\'s request card');
+  assert.equal(flat(fillOf(CX_LIGHT)), flat(fillOf(LIGHT)), 'a Codex card\'s light fill is the other pages\'');
+  assert.equal(flat(fillOf(CX_DARK_CODE)), flat(fillOf(DARK_CODE)), 'a Codex card\'s dark fill is the other pages\'');
   assert.ok(fills.every((r) => r.at === FILL), 'only where forced colours are off and a colour can be worked out from another');
   assert.ok(fills.every((r) => Object.keys(r.decl).length === 1 && /^oklab\(from currentColor /.test(r.decl['-webkit-text-fill-color'])),
     "each draws a piece from that piece's own colour, which leaves the colour of the text and of its code as they were");
@@ -239,11 +245,16 @@ test("in a dark theme every line of a request card's change is lifted, a whole f
   assert.deepEqual(reached(DARK_CARD, page('Claude Code', 'light', { card: true }).box), [], 'not in a light theme');
 });
 
-test('an OpenCode page draws its changes so too, and a Codex page keeps its own', () => {
+test('an OpenCode page draws its changes so too, and a Codex page its request card\'s change, keeping its own call rows', () => {
   assert.equal(reached(LIGHT, page('OpenCode', 'light').box).length, 1);
   assert.equal(reached(DARK_CODE, page('OpenCode', 'dark').box).length, 3);
-  for (const [sel, theme, card] of [[LIGHT, 'light', false], [LIGHT, 'light', true], [DARK_CODE, 'dark', false], [DARK_CARD, 'dark', true]]) {
-    assert.deepEqual(reached(sel, page('Codex', theme, { card }).box), [], `${sel} on a Codex page`);
+  for (const [sel, theme, card] of [[LIGHT, 'light', false], [LIGHT, 'light', true], [DARK_CODE, 'dark', false], [DARK_CODE, 'dark', true],
+    [CX_LIGHT, 'light', false], [CX_DARK_CODE, 'dark', false], [DARK_CARD, 'dark', false]]) {
+    assert.deepEqual(reached(sel, page('Codex', theme, { card }).box), [], `${sel} on a Codex page's ${card ? 'card' : 'call row'}`);
+  }
+  /* A Codex page's card takes what an OpenCode page's card takes, by its own items. */
+  for (const [codex, other, theme] of [[CX_LIGHT, LIGHT, 'light'], [CX_DARK_CODE, DARK_CODE, 'dark'], [DARK_CARD, DARK_CARD, 'dark']]) {
+    assert.deepEqual(reached(codex, page('Codex', theme, { card: true }).box), reached(other, page('OpenCode', theme, { card: true }).box), codex);
   }
 });
 

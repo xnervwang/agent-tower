@@ -5,7 +5,8 @@
 /* The Claude Code panel's error ink on a Claude Code or OpenCode page, worked out from the theme's error colour by the
    panel's own formulas, and the severity of an error in a getDiagnostics call's box drawn in it. A Codex page keeps
    the theme's error colour (chat.css) but in a shell call's row, whose exit code and failed box take the panel's
-   (claude-call-marks.css). */
+   (claude-call-marks.css), and on a request card, whose change box takes its red from it on a page drawn on the
+   editor's background (claude-look.css --cc-diff-del). */
 
 /* --cc-error       the panel's error colour: the theme's as it is; in a dark theme with a chroma of at least .17 and a
                     hue between 20 and 61 turned to 20, .01 lighter in a high contrast dark one. A theme colour with
@@ -16,22 +17,27 @@
                     middling dark page (--cc-lift, media/claude-look.css); at most .47 light in a light theme and a high
                     contrast light one. */
 body[data-agent="Codex"] .tool.cc-shell,
+body[data-agent="Codex"] .permission,
 body:not([data-agent="Codex"]) {
   --cc-error: oklch(from var(--vscode-errorForeground) max(l, .5 * round(up, .07 - c, 1)) max(c, .17 * round(up, .07 - c, 1)) calc(h + (25 - h) * round(up, .07 - c, 1)));
   --cc-error-text: oklch(from var(--cc-error) clamp(.76, l, .82) max(c, .12) h / 1);
 }
 body.vscode-dark[data-agent="Codex"] .tool.cc-shell,
+body.vscode-dark[data-agent="Codex"] .permission,
 body.vscode-dark:not([data-agent="Codex"]) {
   --cc-error: oklch(from var(--vscode-errorForeground) l max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1);
   --cc-error-text: rgb(from color-mix(in srgb, oklch(from var(--cc-error) clamp(.74, l, .78) min(c, .16) h / 1) 67%, var(--cc-lift)) r g b / 1);
 }
 body.vscode-light[data-agent="Codex"] .tool.cc-shell,
 body.vscode-high-contrast-light[data-agent="Codex"] .tool.cc-shell,
+body.vscode-light[data-agent="Codex"] .permission,
+body.vscode-high-contrast-light[data-agent="Codex"] .permission,
 body.vscode-light:not([data-agent="Codex"]),
 body.vscode-high-contrast-light:not([data-agent="Codex"]) {
   --cc-error-text: oklab(from var(--cc-error) min(l, .47) a b / 1);
 }
 body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-agent="Codex"] .tool.cc-shell,
+body.vscode-high-contrast:not(.vscode-high-contrast-light)[data-agent="Codex"] .permission,
 body.vscode-high-contrast:not(.vscode-high-contrast-light):not([data-agent="Codex"]) {
   --cc-error: oklch(from var(--vscode-errorForeground) calc(l + .01) max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1);
 }

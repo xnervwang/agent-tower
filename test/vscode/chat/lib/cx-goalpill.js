@@ -20,8 +20,9 @@
  * the pill's dot is the map's idle grey; the context ring has after it the share in use its name for a screen reader
  * gives, as the official panel's meter writes it, and nothing while it gives none. Then, the window itself as wide as each page, Work locally
  * shows its icon alone on a page 346 pixels wide and its words on pages 393 and 440 wide, as the official footer gives
- * up its smallest controls' words where it is no wider than 300px. The goal is cleared with its bar's Clear goal, the
- * channel setting goes back as it was, and the tab closes.
+ * up its smallest controls' words where it is no wider than 300px. The goal is cleared with its bar's Clear goal, whose
+ * fill under the pointer is read first (the theme's list hover fill, as Codex's ghost buttons), the channel setting
+ * goes back as it was, and the tab closes.
  */
 const fs = require('fs');
 const os = require('os');
@@ -233,9 +234,23 @@ async function run(t) {
     }
   } finally {
     /* The goal cleared with its bar's Clear goal before the tab closes, so that a Codex conversation a later step starts
-       does not come with it. */
+       does not come with it. Under the pointer first, the button takes the theme's list hover fill, as Codex's ghost
+       buttons do. */
     const f = chat ? ((await frame()) || chat) : null;
     if (f && await f.evaluate(() => !!document.querySelector('.goal-bar:not([hidden])')).catch(() => false)) {
+      await f.hover('.goal-bar:not([hidden]) button[data-goal="clear"]', { timeout: 5000 }).catch(() => {});
+      const fill = await until(() => f.evaluate(() => {
+        const b = document.querySelector('.goal-bar:not([hidden]) button[data-goal="clear"]');
+        if (!b || !b.matches(':hover')) return null;
+        const probe = document.createElement('div');
+        probe.style.background = 'var(--vscode-list-hoverBackground)';
+        document.body.appendChild(probe);
+        const want = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return { got: getComputedStyle(b).backgroundColor, want, disabled: b.disabled };
+      }).catch(() => null), 5000);
+      check(!!fill && !fill.disabled && fill.want !== 'rgba(0, 0, 0, 0)' && fill.got === fill.want,
+        "Clear goal under the pointer takes the theme's list hover fill, as Codex's ghost buttons do", fill);
       await f.click('.goal-bar:not([hidden]) button[data-goal="clear"]', { timeout: 5000 }).catch(() => {});
       const gone = await until(() => f.evaluate(() => (document.querySelector('.goal-bar:not([hidden])') ? null : true)).catch(() => null), 10000);
       check(!!gone, 'Clear goal on the goal bar leaves the conversation without its goal, so that the steps after this one start without it');
