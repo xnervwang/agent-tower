@@ -59,9 +59,10 @@ test('the home page puts each button\'s icon before its words, keeps the boxes\'
 
 test("a conversation's page shows only IDE context's icon at the width where Codex's composer does, and keeps the model's name, on its own line there as on the other pages", () => {
   const css = read('media', 'codex-chrome.css');
-  const at = (q) => { const i = css.indexOf(`@media (max-width: ${q}px) {`); assert.ok(i >= 0, `@media ${q}`); return css.slice(i, css.indexOf('\n}\n', i)); };
-  const narrow = at(302);
-  assert.match(narrow, /^@media \(max-width: 302px\) \{\n\s+body\.cx-chrome #ideCtx > span:not\(\.codicon\) \{\n\s+display: none;\n\s+\}$/);
+  const i = css.indexOf('@container tools (max-width: 325px) {');
+  assert.ok(i >= 0, 'a rule for a row no wider than 325px');
+  assert.match(css.slice(i, css.indexOf('\n}\n', i)), /^@container tools \(max-width: 325px\) \{\n\s+body\.cx-chrome #tools #ideCtx > span:not\(\.codicon\) \{\n\s+display: none;\n\s+\}$/);
+  assert.ok(!/@media \(max-width: \d+px\) \{\n\s+body\.cx-chrome #ideCtx/.test(css), "no rule by the window's width for IDE context's words, which the row's own width decides");
   assert.ok(!css.includes('cx-model-ico'), 'no icon of the model in place of its name');
   const own = read('media', 'codex-chrome.js');
   assert.match(own, /mark\.innerHTML = modeButtonMark\(now \? now\.value : '', kind\);\n\s+modeBtn\.replaceChildren\(mark, el\('span', 'cx-mode-words', word\)\);/);

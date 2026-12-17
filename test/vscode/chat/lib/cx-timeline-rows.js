@@ -330,8 +330,20 @@ function readWords() {
   const cs = getComputedStyle(tools);
   const b = box.getBoundingClientRect(), s = send.getBoundingClientRect();
   const se = document.scrollingElement || document.documentElement;
+  const name = (e) => (e.classList.contains('model-pill') ? 'model' : e.classList.contains('send-group') ? 'send' : e.id || e.classList[0] || e.tagName);
+  const tenth = (n) => Math.round(n * 10) / 10;
+  const spacer = tools.querySelector(':scope > .spacer');
+  const share = document.querySelector('#ring > .cx-ring-share');
+  const mc = mode ? getComputedStyle(mode) : null;
   return { page: innerWidth, tools: Math.round((tools.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 100) / 100,
     icons: tools.dataset.cxIcons || '',
+    /* The room between the row's two groups (its spacer), the approval mode's button as it is drawn, the share after
+       the context ring, and each part's width. */
+    room: spacer ? tenth(spacer.getBoundingClientRect().width) : null,
+    modeBox: shown(mode) ? { w: tenth(mode.getBoundingClientRect().width), h: tenth(mode.getBoundingClientRect().height), pad: `${mc.paddingTop} ${mc.paddingRight}`,
+      edge: `${mc.borderTopWidth} ${mc.borderTopStyle}`, radius: mc.borderTopLeftRadius, size: mc.fontSize } : null,
+    share: shown(share) ? { words: share.textContent, size: getComputedStyle(share).fontSize } : null,
+    widths: [...tools.children].filter((x) => shown(x) && !x.classList.contains('spacer')).map((e) => [name(e), tenth(e.getBoundingClientRect().width)]),
     ide: btn(ide, ide && ide.querySelector(':scope > span:not(.codicon)')), plan: btn(plan, plan && plan.querySelector(':scope > span:not(.codicon)')),
     mode: btn(mode, mode && mode.querySelector('.cx-mode-words')),
     model: shown(model) ? { words: model.textContent.trim(), cut: cutIn(model) } : null,
@@ -339,7 +351,6 @@ function readWords() {
     sendIn: s.width > 0 && s.left >= b.left - 0.5 && s.right <= b.right + 0.5, pageScroll: se.scrollWidth > se.clientWidth,
     layout: getComputedStyle(tools, '::before').content !== 'none' ? 'narrow' : tools.dataset.cxLine !== undefined ? 'line' : 'row',
     lines: (() => {
-      const name = (e) => (e.classList.contains('model-pill') ? 'model' : e.classList.contains('send-group') ? 'send' : e.id || e.classList[0] || e.tagName);
       const out = [];
       for (const e of [...tools.children].filter((x) => shown(x) && !x.classList.contains('spacer'))) {
         const r = e.getBoundingClientRect(), mid = r.top + r.height / 2;
@@ -472,6 +483,17 @@ async function narrowFoot(t) {
   await closeTab(call, opened.uri);
 }
 
+/* Codex's permissions button as its page draws it in an editor tab (Dark 2026): 28px tall and round, 6px in from a
+   1px clear edge, its words 12px; 30px wide as its icon alone. */
+function officialButton(r) {
+  const m = r && r.modeBox;
+  return !!m && Math.abs(m.h - 28) <= 0.5 && m.radius === '9999px' && m.pad === '0px 6px' && m.edge === '1px solid' && m.size === '12px'
+    && (!!r.mode && r.mode.words !== '' ? true : Math.abs(m.w - 30) <= 0.5);
+}
+/* The room the official panel keeps between the two groups of the row for its controls to stay on one line
+   (media/codex-chrome.js ROW_KEEP). */
+const ROW_KEEP = 8;
+
 /* The widths of a Codex conversation's page in an editor tab beside an editor where, before, IDE context's words were
    cut to a letter ("I.") and to half of them and an ellipsis ("IDE cont..."), and the others the official footer was
    read at. */
@@ -487,26 +509,31 @@ async function tabWords(t) {
   let { chat } = opened;
   const now = Date.now();
   const at = (sec) => now - 60000 + sec * 1000;
-  await post(chat, viewOf([
+  const events = [
     { type: 'userMessage', text: 'Which importer reads the refunds file?', at: at(1) },
     { type: 'turnStart', turnId: 'tw1', at: at(1) },
     { type: 'text', delta: 'The CSV importer reads it.', at: at(3) },
     { type: 'turnEnd', turnId: 'tw1', reason: 'endTurn', at: at(4) },
-  ], now));
+  ];
+  await post(chat, viewOf(events, now));
   await until(() => chat.evaluate(() => { const m = document.querySelector('#tools .cx-mode'); const model = document.getElementById('model'); return m && !m.hidden && model && !/Loading/.test(model.textContent) ? true : null; }), 20000);
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const all = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
+  /* The conversation's group `want` pixels wide, an empty one beside it. */
+  const toWidth = async (want) => {
+    let share = all > 0 ? Math.min(0.85, Math.max(0.15, want / all)) : 0.45;
+    for (let i = 0; i < 3; i++) {
+      await layout(share);
+      chat = (await frameWith(page, 'body[data-agent="Codex"] #input', 20000)) || chat;
+      const w = await until(() => chat.evaluate(() => (innerWidth > 0 ? innerWidth : null)), 5000);
+      if (w && Math.abs(w - want) <= 2) break;
+      if (w) share = Math.min(0.85, Math.max(0.15, share * want / w));
+    }
+  };
   try {
     for (const want of TAB_WIDTHS) {
-      let share = all > 0 ? Math.min(0.85, Math.max(0.15, want / all)) : 0.45;
       let got = null;
-      for (let i = 0; i < 3; i++) {
-        await layout(share);
-        chat = (await frameWith(page, 'body[data-agent="Codex"] #input', 20000)) || chat;
-        const w = await until(() => chat.evaluate(() => (innerWidth > 0 ? innerWidth : null)), 5000);
-        if (w && Math.abs(w - want) <= 2) break;
-        if (w) share = Math.min(0.85, Math.max(0.15, share * want / w));
-      }
+      await toWidth(want);
       await pointerAway(chat);
       const good = (r) => r && Math.abs(r.page - want) <= 3 && wordsWhole(r) && officialWords(r) && officialLayout(r);
       got = (await until(async () => { const r = await chat.evaluate(readWords); return good(r) ? r : null; }, 8000))
@@ -518,12 +545,28 @@ async function tabWords(t) {
       check(!!got && officialLayout(got), { narrow: 'there the model\'s name has a line of its own over the buttons, as on the other pages in a narrow box',
         line: 'there the information, Focus view and sound buttons are at the left of a line under the row and the context ring at its right end, as the official footer puts them',
         row: 'there every part of the row is on one line, as the official footer has it' }[layoutAt(want)], got);
-      if (got) console.log(`  note  editor tab ${got.page}px (row ${got.tools}px): ${got.layout}, lines ${JSON.stringify(got.lines)}, model "${got.model ? got.model.words : ''}", approval "${got.mode ? got.mode.words : ''}", IDE context "${got.ide ? got.ide.words : ''}"`);
+      check(officialButton(got), "there the approval mode's button is Codex's permissions button's size: 28px tall and round, 6px in from a 1px clear edge, its words 12px, 30px wide as its icon alone", got && { modeBox: got.modeBox, words: got.mode && got.mode.words });
+      if (got) console.log(`  note  editor tab ${got.page}px (row ${got.tools}px): ${got.layout}, lines ${JSON.stringify(got.lines)}, model "${got.model ? got.model.words : ''}", approval "${got.mode ? got.mode.words : ''}", IDE context "${got.ide ? got.ide.words : ''}", room ${got.room}, approval button ${JSON.stringify(got.modeBox)}, widths ${JSON.stringify(got.widths)}`);
       if (want !== 541 && want !== 500) continue;
       await quiet(call);
       const look = { features: ['codex-row-words-whole'], part: '#workbench\\.parts\\.editor',
         expect: `The editor area split in two: on the left a Codex conversation about ${want} pixels wide, the message "Which importer reads the refunds file?" and its reply "The CSV importer reads it."; on the right an empty editor group. Under the message box's field two lines, inside the box: the first +, /, the model's whole name, IDE context with its icon and its whole words "IDE context", then at the right end the approval mode as its whole words "Ask for approval" with no icon before them and the round send button; the second the information, Focus view and sound buttons at its left and the round context ring at its right end. No button's words are cut short to a letter or two, or to half of them and an ellipsis.` };
       if (want === 541) await shot('cx-tl-plan-tab-541', look); else await shot('cx-tl-plan-tab-500', look);
+    }
+    /* The share of the window in use after the context ring, as the official panel's meter writes it beside its ring:
+       on one line 786 pixels wide, the row still keeping ROW_KEEP between its groups, and at the right end of the line
+       under the row 541 pixels wide. */
+    const used = viewOf(events, now);
+    await post(chat, { ...used, head: { ...used.head, contextPct: 2 } });
+    for (const want of [786, 541]) {
+      await toWidth(want);
+      await pointerAway(chat);
+      const good = (r) => r && Math.abs(r.page - want) <= 3 && !!r.share && officialLayout(r) && wordsWhole(r);
+      const got = (await until(async () => { const r = await chat.evaluate(readWords); return good(r) ? r : null; }, 8000)) || await chat.evaluate(readWords);
+      check(!!got && !!got.share && got.share.words === '2%' && got.share.size === '12px' && officialLayout(got) && wordsWhole(got),
+        `${want} pixels wide with 2% of the window in use, the context ring has "2%" after it in 12px words, as the official panel's meter, the row ${layoutAt(want) === 'row' ? 'on one line' : 'with the ring at the right end of the line under it'}`, got);
+      if (layoutAt(want) === 'row') check(!!got && got.room >= ROW_KEEP, `there the row on one line keeps at least ${ROW_KEEP}px between its two groups, as the official panel does for its controls`, got && { room: got.room, widths: got.widths });
+      if (got) console.log(`  note  editor tab ${got.page}px with 2% in use: ${got.layout}, lines ${JSON.stringify(got.lines)}, share ${JSON.stringify(got.share)}, room ${got.room}`);
     }
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
@@ -568,7 +611,7 @@ function readSideRow() {
     lowered: tools.dataset.lowered || '', lines: lines.map((l) => l.parts.map((p) => p.what)),
     tops: lines.map((l) => l.parts.map((p) => `${p.what} ${p.top}+${p.height}`)),
     mode: { words: shown(words) ? words.textContent : '', icon: shown(icon), mark: shown(icon) && svg ? svg.outerHTML : '', markBox: shown(icon) ? [Math.round(icon.getBoundingClientRect().width), Math.round(icon.getBoundingClientRect().height)] : null,
-      width: Math.round(mode.getBoundingClientRect().width), label: mode.getAttribute('aria-label') || '' },
+      width: Math.round(mode.getBoundingClientRect().width * 10) / 10, height: Math.round(mode.getBoundingClientRect().height * 10) / 10, label: mode.getAttribute('aria-label') || '' },
     tip: tip ? tip.textContent.trim() : '',
     sendIn: s.width > 0 && s.left >= b.left - 0.5 && s.right <= b.right + 0.5 && s.top >= b.top - 0.5 && s.bottom <= b.bottom + 0.5,
     past: parts.filter((p) => p.right > b.right + 1 || p.left < b.left - 1).map((p) => p.what) };
@@ -576,7 +619,8 @@ function readSideRow() {
 
 /* The model's name on a line of its own over the buttons, as on the other pages in a narrow message box, IDE context
    after it where the other pages put the selection's chip, and the context ring where the buttons have no room for it;
-   every button on one line under it, from + to the approval mode and the send button, the 26px ones with the same top;
+   every button on one line under it, from + to the approval mode and the send button, their tops within a pixel (the
+   approval mode is 28px tall, the others 26);
    the approval mode its icon alone; the send button in the box. Where `three`, the information, Focus view and sound
    buttons are on that line, as on the other pages at that width. */
 function oneButtonLine(r, readTops, three = false) {
@@ -664,6 +708,8 @@ async function sideFoot(t) {
       const hand = r && r.mode && { ...ICONS.against(r.mode.mark, 'hand'), box: r.mode.markBox };
       check(!!hand && hand.same && !!hand.box && hand.box[0] === 16 && hand.box[1] === 16,
         `${want} pixels wide, the approval mode's icon is Codex's hand for Ask for approval, 16px`, hand);
+      check(!!r && Math.abs(r.mode.width - 30) <= 0.5 && Math.abs(r.mode.height - 28) <= 0.5,
+        `${want} pixels wide, the approval mode as its icon alone is 30 by 28, as Codex's permissions button`, r && { width: r.mode.width, height: r.mode.height });
       if (want === SIDE_MID) continue;
       /* Its hover, the same at every width. */
       await f.hover('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
@@ -672,6 +718,20 @@ async function sideFoot(t) {
       /* The pointer off it inside the page: a hover box stays where the pointer leaves the page's frame straight from it. */
       await pointerAway(f);
       await until(async () => { const x = await f.evaluate(readSideRow); return x && !x.tip ? true : null; }, 3000);
+      /* Its menu there, as Codex's in a narrow page: no border, a 16px radius and the input surface at 90%, inside the
+         side bar with room at either side, no description cut short, the mode in use checked with Codex's checkmark. */
+      const { readMenu: menuOf } = require('./cx-apprmenu');
+      await f.click('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
+      const m = (await until(async () => { const x = await f.evaluate(menuOf); return x && x.rows.length >= 3 ? x : null; }, 8000)) || await f.evaluate(menuOf);
+      const ticked = m ? m.rows.filter((x) => x.tick) : [];
+      const tick = ticked[0] && ICONS.against(ticked[0].tick, 'tick');
+      check(!!m && m.border === '0px' && m.radius === '16px' && /\/ 0\.9\)$|, 0\.9\)$/.test(m.bg) && m.left >= 4 && m.right >= 4 && m.rows.every((x) => !x.descCut)
+        && ticked.length === 1 && ticked[0].current && !!tick && tick.same,
+        `${want} pixels wide, the approval mode's menu has no border, a 16px radius and a 90% surface, inside the side bar with room at either side, no description cut short, the mode in use checked with Codex's checkmark, as Codex's`,
+        m && { page: m.page, w: m.w, left: m.left, right: m.right, border: m.border, radius: m.radius, bg: m.bg, rows: m.rows.map((x) => [x.name, x.descCut, x.descLines, !!x.tick]) });
+      if (m) console.log(`  note  side bar ${m.page}px: approval menu ${m.w}px wide, ${m.left}px from the left and ${m.right}px from the right, rows ${JSON.stringify(m.rows.map((x) => [x.name, x.h, x.descLines]))}`);
+      await page.keyboard.press('Escape');
+      await until(() => f.evaluate(() => (document.querySelector('.cx-pop.cx-modes') ? null : true)), 3000);
       await quiet(call);
       if (want === SIDE_WIDE) {
         await shot('cx-tl-plan-side-289', { features: ['codex-narrow-approval-icon'], part: AUX,
@@ -693,7 +753,9 @@ async function sideFoot(t) {
       check(!!r && wordsWhole(r) && officialWords(r),
         `the side bar's new Codex conversation ${want} pixels wide: the model's name whole, the approval mode ${want <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${want <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as the official footer`, r);
       check(!!r && officialLayout(r), `and its row laid out as the official footer's there (${layoutAt(r ? r.page : want)})`, r);
-      if (r) console.log(`  note  side bar ${r.page}px (row ${r.tools}px): ${r.layout}, lines ${JSON.stringify(r.lines)}, model "${r.model ? r.model.words : ''}", approval "${r.mode ? r.mode.words : ''}", IDE context "${r.ide ? r.ide.words : ''}"`);
+      check(officialButton(r), "and its approval mode's button is Codex's permissions button's size: 28px tall and round, 6px in from a 1px clear edge, its words 12px, 30px wide as its icon alone", r && { modeBox: r.modeBox, words: r.mode && r.mode.words });
+      if (r && r.layout === 'row') check(r.room >= ROW_KEEP, `and on its one line at least ${ROW_KEEP}px between the row's two groups`, { room: r.room, widths: r.widths });
+      if (r) console.log(`  note  side bar ${r.page}px (row ${r.tools}px): ${r.layout}, lines ${JSON.stringify(r.lines)}, model "${r.model ? r.model.words : ''}", approval "${r.mode ? r.mode.words : ''}", IDE context "${r.ide ? r.ide.words : ''}", room ${r.room}, approval button ${JSON.stringify(r.modeBox)}, widths ${JSON.stringify(r.widths)}`);
     }
   } finally {
     /* The side bar as wide as it was, or closed again where it was not open: a wide one left open would squeeze the

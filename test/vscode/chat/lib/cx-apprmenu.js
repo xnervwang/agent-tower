@@ -11,15 +11,31 @@
  * (lib/cx-icons.js), 18px, 11px in from the menu's edge and 5px before the words, at three quarters, the mode in use
  * checked with Codex's checkmark, 16px at three quarters 12px in from the menu's right edge, and, opened by a click, no
  * row lit and the arrows still moving through the rows; and the button that opens it, as Codex's permissions button,
- * its name alone at 541px and Codex's hand alone, 16px, at 262px. The conversation is a new Codex conversation on the
- * stand-in app-server (lib/cx-timeline-rows.js).
+ * its name alone at 541px and Codex's hand alone, 16px, at 262px. Then, 541px wide, in Dark 2026, Light 2026 and the
+ * two high contrast themes: the menu's surface the theme's input surface at 90%, no border, a 16px radius, Full access
+ * in the colour Codex's page reads in that theme. The conversation is a new Codex conversation on the stand-in
+ * app-server (lib/cx-timeline-rows.js).
  */
 const cx = require('./cx-timeline-rows');
 const ICONS = require('./cx-icons');
 
 const EDITOR = '#workbench\\.parts\\.editor';
-/* Codex's warm yellow for Full access in a dark theme, as its page reads in Dark 2026. */
-const WARM_DARK = 'rgb(230, 195, 141)';
+/* Full access's colour as Codex's page reads it in each theme (its approval menu 346 and 541 pixels wide). */
+const WARM_OF = Object.freeze({ 'Dark 2026': 'rgb(230, 195, 141)', 'Light 2026': 'rgb(109, 70, 11)', 'Default High Contrast': 'rgb(213, 173, 128)',
+  'Default High Contrast Light': 'rgb(8, 38, 69)', 'Dark Modern': 'rgb(232, 195, 139)' });
+/* The body's class in each of those themes. */
+const KIND_OF = Object.freeze({ 'Dark 2026': 'vscode-dark', 'Light 2026': 'vscode-light', 'Default High Contrast': 'vscode-high-contrast',
+  'Default High Contrast Light': 'vscode-high-contrast-light', 'Dark Modern': 'vscode-dark' });
+/* In the page: the theme's input surface at 90%, as the menu is to be drawn on it, and the theme's chart orange. */
+function readSurface() {
+  const probe = document.createElement('span');
+  probe.style.backgroundColor = 'color-mix(in oklab, var(--vscode-input-background, var(--vscode-dropdown-background)) 90%, transparent)';
+  probe.style.color = 'var(--vscode-charts-orange)';
+  document.body.append(probe);
+  const out = { surface: getComputedStyle(probe).backgroundColor, orange: getComputedStyle(probe).color };
+  probe.remove();
+  return out;
+}
 /* Each row's icon in lib/cx-icons.js, by the mode's name. */
 const ICON_OF = Object.freeze({ 'Ask for approval': 'ask', 'Approve for me': 'autoReview', 'Full access': 'fullAccess', 'Custom (config.toml)': 'custom' });
 
@@ -60,7 +76,7 @@ function readMenu() {
   });
   const a = document.activeElement;
   return {
-    page: innerWidth, w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10,
+    page: innerWidth, w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, left: Math.round(r.left * 10) / 10, right: Math.round((innerWidth - r.right) * 10) / 10,
     border: s.borderTopWidth, radius: s.borderTopLeftRadius, bg: s.backgroundColor, titleSize: title ? cs(title).fontSize : '',
     descColour, rows, focus: a === box ? 'menu' : a && a.classList && a.classList.contains('cx-pop-item') ? (a.querySelector('.cx-pop-name') || a).textContent : a ? a.tagName : '',
     kind: ['vscode-high-contrast-light', 'vscode-high-contrast', 'vscode-light', 'vscode-dark'].find((k) => document.body.classList.contains(k)) || '',
@@ -79,6 +95,16 @@ function readButton() {
     codicon: !!b.querySelector('.codicon') };
 }
 
+/* A computed colour's red, green and blue, 0 to 255, whether it is written rgb() or color(srgb ...). */
+function channels(c) {
+  const s = String(c || '');
+  let m = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(s);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+  m = /^color\(srgb ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)/.exec(s);
+  return m ? [m[1], m[2], m[3]].map((x) => Number(x) * 255) : null;
+}
+/* Two colours the same to the whole channel a page shows. */
+const sameColour = (a, b) => { const x = channels(a), y = channels(b); return !!x && !!y && x.every((v, i) => Math.abs(Math.round(v) - Math.round(y[i])) <= 1); };
 const alphaOf = (c) => { const m = /\/\s*([\d.]+)\)$|rgba\([^)]*,\s*([\d.]+)\)$/.exec(String(c || '')); return m ? Number(m[1] || m[2]) : 1; };
 const clear = (c) => /^rgba\(0, 0, 0, 0\)$|^transparent$/.test(String(c || ''));
 
@@ -90,6 +116,8 @@ async function run(t) {
   if (!check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab, for its approval mode menu')) return;
   let { chat } = opened;
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  const themeWas = await call('const i = vscode.workspace.getConfiguration("workbench").inspect("colorTheme"); return { set: i ? i.globalValue : undefined, now: vscode.workspace.getConfiguration("workbench").get("colorTheme") };').catch(() => null);
+  const nowName = themeWas && themeWas.now;
   try {
     await until(() => chat.evaluate(() => { const m = document.querySelector('#tools .cx-mode'); return m && !m.hidden ? true : null; }), 20000);
     const all = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
@@ -123,8 +151,9 @@ async function run(t) {
         `${want} wide: the menu has no border, a 16px radius and a 90% surface, as Codex's`, { border: m.border, radius: m.radius, bg: m.bg });
       check(m.titleSize === '12px' && plain.length >= 2 && plain.every((r) => r.nameSize === '12px' && r.descSize === '11px' && r.descColour === m.descColour && r.descOpacity === '1'),
         `${want} wide: its question at 12px, each mode's name at 12px over its description at 11px in the description colour ${m.descColour}`, { title: m.titleSize, plain });
-      if (m.kind === 'vscode-dark') {
-        check(!!full && full.nameColour === WARM_DARK && full.descColour === WARM_DARK, `${want} wide: Full access and its description in Codex's warm yellow ${WARM_DARK}`, full);
+      if (WARM_OF[nowName]) {
+        check(!!full && sameColour(full.nameColour, WARM_OF[nowName]) && sameColour(full.descColour, WARM_OF[nowName]),
+          `${want} wide: Full access and its description in Codex's warm yellow ${WARM_OF[nowName]}, as its page reads it in ${nowName}`, full);
       }
       check(rows.every((r) => !r.descCut), `${want} wide: no description is cut short with an ellipsis`, rows.map((r) => [r.name, r.descCut, r.descLines]));
       check(rows.every((r) => clear(r.bg)) && m.focus === 'menu', `${want} wide: opened by a click no row is lit, the current one only checked, and the menu holds the focus`, { focus: m.focus, bg: rows.map((r) => r.bg) });
@@ -154,6 +183,39 @@ async function run(t) {
       await until(() => chat.evaluate(() => (document.querySelector('.cx-pop.cx-modes') ? null : true)), 3000);
       await sleep(200);
     }
+    /* The menu 541px wide in the other themes Codex's page was read in. */
+    const setTheme = (name) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+    try {
+      let share = all > 0 ? Math.min(0.85, Math.max(0.1, 541 / all)) : 0.45;
+      for (let i = 0; i < 4; i++) {
+        await layout(share);
+        chat = (await frameWith(page, 'body[data-agent="Codex"] #input', 20000)) || chat;
+        const w = await until(() => chat.evaluate(() => (innerWidth > 0 ? innerWidth : null)), 5000);
+        if (w && Math.abs(w - 541) <= 2) break;
+        if (w) share = Math.min(0.85, Math.max(0.1, share * 541 / w));
+      }
+      for (const name of ['Dark 2026', 'Light 2026', 'Default High Contrast', 'Default High Contrast Light'].filter((n) => n !== nowName)) {
+        await setTheme(name);
+        const kind = KIND_OF[name];
+        chat = (await frameWith(page, 'body[data-agent="Codex"] #input', 20000)) || chat;
+        await until(() => chat.evaluate((k) => (document.body.classList.contains(k) ? true : null), kind), 10000);
+        await sleep(400);
+        await cx.pointerAway(chat);
+        await chat.click('#tools .cx-mode', { timeout: 5000 }).catch(() => {});
+        const m = await until(async () => { const x = await chat.evaluate(readMenu); return x && x.rows.length >= 3 && x.kind === kind ? x : null; }, 8000) || await chat.evaluate(readMenu);
+        const want = await chat.evaluate(readSurface);
+        const full = m && m.rows.find((r) => r.warn);
+        check(!!m && m.kind === kind && m.border === '0px' && m.radius === '16px' && Math.abs(alphaOf(m.bg) - 0.9) < 0.02 && m.bg === want.surface,
+          `${name}: the menu has no border, a 16px radius and the theme's input surface at 90%, as Codex's`, { kind: m && m.kind, border: m && m.border, radius: m && m.radius, bg: m && m.bg, want: want.surface });
+        check(!!full && sameColour(full.nameColour, WARM_OF[name]) && sameColour(full.descColour, WARM_OF[name]),
+          `${name}: Full access and its description in ${WARM_OF[name]}, as Codex's page reads them in that theme`, full && { name: full.nameColour, desc: full.descColour, orange: want.orange });
+        console.log(`  note  approval menu, ${name}: surface ${m && m.bg}, Full access ${full && full.nameColour}, the theme's chart orange ${want.orange}`);
+        await page.keyboard.press('Escape');
+        await until(() => chat.evaluate(() => (document.querySelector('.cx-pop.cx-modes') ? null : true)), 3000);
+      }
+    } finally {
+      await setTheme(themeWas ? themeWas.set : undefined).catch(() => {});
+    }
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await call('return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
@@ -161,4 +223,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readMenu, readButton };
+module.exports = { run, readMenu, readButton, channels, sameColour };

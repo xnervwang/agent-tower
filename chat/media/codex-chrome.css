@@ -401,17 +401,20 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-pop.cx-modes .cx-pop-item.warn .cx-pop-desc {
   color: inherit;
 }
+/* Codex's warning colour is the theme's chart orange (VS Code's default for it the find match's colour on the minimap)
+   halfway to white in a dark theme and a high contrast dark one, and 52% of it over black in a light theme and a high
+   contrast light one. */
 body.vscode-dark .cx-pop.cx-modes .cx-pop-item.warn {
-  color: rgb(230, 195, 141);
+  color: color-mix(in srgb, var(--vscode-charts-orange, #d18616) 50%, white);
 }
 body.vscode-light .cx-pop.cx-modes .cx-pop-item.warn {
-  color: rgb(109, 70, 11);
+  color: color-mix(in srgb, var(--vscode-charts-orange, #d18616) 52%, black);
 }
 body.vscode-high-contrast .cx-pop.cx-modes .cx-pop-item.warn {
-  color: rgb(213, 173, 128);
+  color: color-mix(in srgb, var(--vscode-charts-orange, #ab5a00) 50%, white);
 }
 body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
-  color: rgb(8, 38, 69);
+  color: color-mix(in srgb, var(--vscode-charts-orange, #0f4a85) 52%, black);
 }
 
 /* A hover box in place of a native tooltip: its first line, then the hint under it. */
@@ -526,32 +529,34 @@ body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
 .cx-where-btn:hover, .cx-where-btn[aria-expanded="true"] {
   background: var(--pill);
 }
-/* On a page no wider than 440px, where Codex's composer gives up the words of its lesser controls, Work locally shows
-   its icon alone; its hover and the name a screen reader gives it stay the same. */
-@media (max-width: 440px) {
+/* Work locally shows its icon alone where Codex's composer footer would be no wider than 300px, the width at which
+   Codex gives up the words of its smallest controls: on a page no wider than 348px, as Codex's footer is 48px narrower
+   than its page. Its hover and the name a screen reader gives it stay the same. */
+@media (max-width: 348px) {
   .cx-where-btn > span:not(.codicon) {
     display: none;
   }
 }
 
-/* The approval mode's button, where the Claude Code panel has its mode and drawn as its mode is (chat.css .mode-pick),
-   with what it shows as Codex's permissions button: the mode's name where the row is wider than 440px and has room for
-   it whole, else Codex's icon for the mode in its place (below), never both; no fill but under the pointer. The
-   select it stands for is not shown. */
+/* The approval mode's button, where the Claude Code panel has its mode (chat.css .mode-pick), drawn as Codex's
+   permissions button is: 28px tall and round, 6px in from a 1px clear edge, its name in 12px words where Codex's footer
+   would show it and the row has room for it whole, else Codex's icon for the mode in its place (below), never both, so
+   30px wide as an icon; no fill but under the pointer. The select it stands for is not shown. */
 .cx-mode {
   flex: 0 1 auto;
   min-width: 0;
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 26px;
-  padding: 0 8px;
+  height: 28px;
+  padding: 0 6px;
   overflow: hidden;
-  border: 0;
-  border-radius: 6px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
   background: transparent;
   color: inherit;
-  font-size: var(--small, 12px);
+  font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -607,12 +612,8 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
 }
 /* Where the row is no wider than 440px, the width at which Codex's composer footer shows only the icons of its
    permissions and of its Plan, the approval mode and Plan show their icons alone, the approval mode Codex's icon for it
-   in place of its name, in a button as wide as the row's others; its hover and the name a screen reader gives it are
-   the same at every width. */
+   in place of its name; its hover and the name a screen reader gives it are the same at every width. */
 @container tools (max-width: 440px) {
-  body.cx-chrome #tools .cx-mode {
-    padding: 0 5px;
-  }
   body.cx-chrome #tools .cx-mode .cx-mode-words {
     display: none;
   }
@@ -638,9 +639,6 @@ body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx > span:not(.codicon),
 body.cx-chrome #tools[data-cx-icons~="plan"] #planToggle > span:not(.codicon),
 body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-words {
   display: none;
-}
-body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode {
-  padding: 0 5px;
 }
 body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-mark {
   display: inline-flex;
@@ -697,8 +695,8 @@ body.cx-chrome #tools[data-cx-line] .model-pill {
 /* In a narrow side bar, where the buttons' line has no room for the information, Focus view and sound buttons beside
    the others even once the context ring has gone up after the model's name (composer-fit.js), those three give way, so
    that the buttons stay on one line under the model's name rather than some taking a line of their own over it: +, /,
-   those three, the approval mode as its icon and the send button take 198px. */
-@container tools (width < 198px) {
+   those three, the approval mode as its 30px icon and the send button take 202px. */
+@container tools (width < 202px) {
   body.cx-chrome #tools :is(#infoBtn, #focusBtn, #sound) {
     display: none;
   }
@@ -720,14 +718,6 @@ body.cx-chrome #tools #ideCtx.on {
   color: var(--vscode-descriptionForeground);
   box-shadow: none;
 }
-/* As Codex's composer on a narrow page: IDE context shows only its icon while the page is no wider than 302px, where
-   Codex's composer has no room left for its words. The model keeps its name there, on the line of its own a narrow
-   message box gives it (chat.css), as on the other pages. */
-@media (max-width: 302px) {
-  body.cx-chrome #ideCtx > span:not(.codicon) {
-    display: none;
-  }
-}
 /* Fast's bolt or Ultrafast's double bolt before the model's name while that is the speed in use (codex-chrome.js
    paintModel), 14px in the colour of the words and 4px before them, as Codex's. */
 body.cx-chrome #model .cx-model-tier {
@@ -748,6 +738,23 @@ body.cx-chrome #model .cx-model-tier svg {
    page has it (claude-model-pill.css), over chat.css's grey. */
 body[data-agent="Codex"] #tools .model-pill #model .model-effort {
   color: var(--at-ink-quiet);
+}
+/* Under the pointer and while the model's menu is open, the effort takes the colour of the model's name, as a Claude
+   Code page has it (claude-model-pill.css). */
+body[data-agent="Codex"] #tools .model-pill #model:is(:hover, [aria-expanded="true"]) .model-effort {
+  color: inherit;
+}
+/* The share of the window in use after the context ring (codex-chrome.js paintRingShare), as the official panel's meter
+   writes it beside its ring: 12px words 4px after the ring, the button as wide as both with 6px either side. */
+body.cx-chrome #ring:has(> .cx-ring-share) {
+  width: auto;
+  gap: 4px;
+  padding: 0 6px;
+}
+body.cx-chrome #ring > .cx-ring-share {
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 /* The meter's box: the model and the share, a bar with the mark where Codex compacts, then the rows. */

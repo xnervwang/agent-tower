@@ -6,7 +6,7 @@
 /*
  * The approval mode in the row under a Codex page's message box (media/codex-chrome.css over media/chat.css): where the
  * row is no wider than 440px it shows only its icon, as Codex's composer footer shows only the icon of its permissions
- * there, in a button as wide as the row's others; in a wider row its words show, or only its icon too where the row
+ * there, in a button 30px wide as Codex's permissions button; in a wider row its words show, or only its icon too where the row
  * has no room for every part whole (codex-panel-idewidth.test.js), the send button staying in the box. Its hover is Change permissions at every
  * width. In a side bar 240 pixels wide the buttons then stay on one line under the model's name, IDE context on the
  * model's line after it: the information, Focus view and sound buttons give way where the buttons' line has no room
@@ -59,14 +59,15 @@ function threeGiveWay() {
   return value(rule(body, THREE), 'display') === 'none' ? Number(m[1]) : null;
 }
 
-test('where the row is no wider than 440px, the approval mode shows only its icon, in a button as wide as the row\'s others', () => {
+test('where the row is no wider than 440px, the approval mode shows only its icon, in a button 30px wide as Codex\'s permissions button', () => {
   const narrow = atRule(CHROME, NARROW);
   assert.ok(narrow, 'a rule for a row no wider than 440px');
   assert.equal(value(rule(narrow, WORDS), 'display'), 'none', 'its words do not show there');
   const icon = px(value(rule(CHROME, '.cx-mode .cx-mode-mark'), 'width'));
-  const side = px(value(rule(narrow, MODE), 'padding'), 1);
-  const button = px(value(rule(CSS, '.tool-btn'), 'width'));
-  assert.equal(2 * side + icon, button, `its icon (${icon}px) and its padding (${side}px each side) as wide as the row's buttons`);
+  const side = px(value(rule(CHROME, '.cx-mode'), 'padding'), 1);
+  const edge = px(value(rule(CHROME, '.cx-mode'), 'border'));
+  assert.equal(value(rule(narrow, MODE), 'padding'), null, 'the same padding as where its words show');
+  assert.equal(2 * (side + edge) + icon, 30, `its icon (${icon}px), its padding (${side}px each side) and its edge (${edge}px) 30px wide, as Codex's 30`);
   assert.equal(value(rule(narrow, 'body.cx-chrome #tools .cx-mode .cx-mode-mark'), 'display'), 'inline-flex', 'Codex\'s icon for the mode in its words\' place (codex-panel-cx101icon2.test.js)');
 });
 
@@ -105,7 +106,7 @@ test('in a side bar 240 pixels wide the buttons stay on one line under the model
   const ideUp = value(rule(atRule(CHROME, '@container composer (max-width: 400px)'), 'body.cx-chrome #tools #ideCtx'), 'order') === value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'order');
   const narrow = atRule(CHROME, NARROW);
   const mode = value(rule(narrow, WORDS), 'display') === 'none'
-    ? 2 * px(value(rule(narrow, MODE), 'padding'), 1) + px(value(rule(CHROME, '.cx-mode .cx-mode-mark'), 'width')) : Infinity;
+    ? 2 * (px(value(rule(CHROME, '.cx-mode'), 'padding'), 1) + px(value(rule(CHROME, '.cx-mode'), 'border'))) + px(value(rule(CHROME, '.cx-mode .cx-mode-mark'), 'width')) : Infinity;
   const send = px(value(rule(CSS, '.send-btn'), 'width')) + px(value(rule(CSS, '.send-btn'), 'margin-left'));
   /* The buttons' line of a new conversation with IDE context on: +, /, the spacer, and the send button's group with the
      approval mode and the gap before the send button; with the information, Focus view and sound buttons, and with the

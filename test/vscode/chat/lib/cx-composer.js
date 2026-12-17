@@ -372,6 +372,29 @@ async function pageStep(t) {
   check(Math.abs(shared.modelHeight - 26) <= 0.5 && shared.modelLabel === 'Switch model or effort',
     'the model button 26px high and read out as Switch model or effort, as the Claude Code panel\'s', shared);
 
+  /* The model button's effort: in the quiet ink at rest, in the colour of the model's name under the pointer and while
+     the model's menu is open, as a Claude Code page has it. */
+  const inks = () => chat.evaluate(() => {
+    const model = document.getElementById('model');
+    const effort = model && model.querySelector('.model-effort');
+    const name = model && model.querySelector('.model-name');
+    return effort && name && effort.textContent.trim()
+      ? { effort: getComputedStyle(effort).color, name: getComputedStyle(name).color, open: model.getAttribute('aria-expanded') === 'true', words: model.textContent.trim() } : null;
+  }).catch(() => null);
+  const offModel = () => chat.hover('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
+  await offModel();
+  const rest = await until(inks, 8000);
+  await chat.hover('#tools .model-pill #model', { timeout: 5000 }).catch(() => {});
+  const hot = (await until(async () => { const x = await inks(); return x && x.effort === x.name ? x : null; }, 3000)) || await inks();
+  await chat.click('#tools .model-pill #model', { timeout: 5000 }).catch(() => {});
+  await offModel();
+  const open = (await until(async () => { const x = await inks(); return x && x.open ? x : null; }, 5000)) || await inks();
+  await page.keyboard.press('Escape');
+  if (open && open.open && (await inks() || {}).open) await chat.click('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
+  const shut = (await until(async () => { const x = await inks(); return x && !x.open && x.effort !== x.name ? x : null; }, 5000)) || await inks();
+  check(!!rest && rest.effort !== rest.name && !!hot && hot.effort === hot.name && !!open && open.open && open.effort === open.name && !!shut && !shut.open && shut.effort === rest.effort,
+    "the model button's effort is in the quiet ink at rest, and in the colour of the model's name under the pointer and while the model's menu is open, as a Claude Code page has it", { rest, hot, open, shut });
+
   /* A page as narrow as a side bar 262 pixels wide, where the Claude Code panel keeps its information, Focus view and
      sound buttons on its buttons' line under the model's name: so does this page, IDE context going up to the model's
      line where the panel's selection chip goes, and the context ring after the model's name where the buttons' line

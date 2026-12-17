@@ -87,9 +87,9 @@ test("Work locally's row stands further under the goal's row, as on Codex's pane
   assert.match(ruleOf(styleOf(), '.goal-bar:not([hidden]) + .cx-where > .cx-where-btn'), /margin-top: 7px;/);
 });
 
-test('on a page no wider than 440px Work locally shows its icon alone', () => {
+test('on a page no wider than 348px, where Codex\'s footer is no wider than 300px, Work locally shows its icon alone', () => {
   const css = fs.readFileSync(path.join(__dirname, '../../media/codex-chrome.css'), 'utf8');
-  const at = css.indexOf('@media (max-width: 440px) {\n  .cx-where-btn > span:not(.codicon) {');
+  const at = css.indexOf('@media (max-width: 348px) {\n  .cx-where-btn > span:not(.codicon) {');
   assert.ok(at >= 0, 'a rule for the narrow page');
   assert.match(css.slice(at, css.indexOf('}', at) + 1), /display: none;/);
 });

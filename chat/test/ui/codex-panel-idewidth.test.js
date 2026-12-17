@@ -77,27 +77,33 @@ test('where the row has no room for every part whole, the approval mode keeps it
 });
 
 test('the 541 and 500px editor tabs of a Codex conversation, with the rows the window reads there', () => {
-  /* The row's parts as the window reads them with the model "GPT Test Medium": IDE context 96px with its words, the
-     approval mode 122px with its words, and the rest (+, /, the context ring, the model, the information, Focus view
-     and sound buttons, the send button and the gaps between them) 316px, 534px in all, more than the 496px row at 541:
-     the three buttons and the ring go to the line under it, and the 422px left keep every word. */
+  /* The row's parts as the window step cx-tl-plan reads them with the model "GPT Test Medium": the model 106.9px, IDE
+     context 95.9px with its words and 28 as its icon, the approval mode 111.9px with its words and 30 as its icon, as
+     Codex's permissions button, and the rest (+, /, the context ring, the information, Focus view and sound buttons, the
+     send button and the gaps between them), 522.7px in all on one line, which the window reads as 522.8 (a row of 741px
+     with 218.2 between its groups): more than the 496px row at 541 and the 521px one at 566, so the three buttons and
+     the ring go to the line under it, and the 410.7px left keep every word. One line needs the official panel's 8px
+     between its groups as well (codex-panel-cx101row.test.js). */
   const gap = 2;
-  const parts = (line, off) => ({ attach: 26, slash: 26, model: 106, ide: off.includes('ide') ? 28 : 96, mode: off.includes('mode') ? 26 : 122, send: 30,
+  const parts = (line, off) => ({ attach: 26, slash: 26, model: 106.9, ide: off.includes('ide') ? 28 : 95.9, mode: off.includes('mode') ? 30 : 111.9, send: 28,
     ...(line ? {} : { ring: 26, info: 26, focus: 26, sound: 26 }) });
-  const need = (line, off) => { const p = Object.values(parts(line, off)); return p.reduce((a, b) => a + b, 0) + gap * (p.length + 2); };
-  const at = (row) => CH.rowLayout((line, o) => need(line, o) <= row, (w) => w !== 'plan');
+  const need = (line, off) => { const p = Object.values(parts(line, off)); return Math.round((p.reduce((a, b) => a + b, 0) + gap * (p.length + 2)) * 10) / 10; };
+  const at = (row) => CH.rowLayout((line, o) => (line ? need(true, o) <= row : row - need(false, o) >= CH.ROW_KEEP), (w) => w !== 'plan');
+  assert.equal(need(false, []), 522.7, 'the parts on one line, as the window reads them');
   assert.deepEqual(at(496), { line: true, off: [] }, `541: every word, on a row of ${need(true, [])}px of 496 (${need(false, [])}px on one line)`);
   assert.deepEqual(at(455), { line: true, off: [] }, `500: every word, on a row of ${need(true, [])}px of 455`);
+  assert.deepEqual(at(521), { line: true, off: [] }, '566: every word, with the line under the row, as the official footer there');
   assert.deepEqual(at(741), { line: false, off: [] }, '786: one line');
 });
 
-test('codex-chrome.css: given up, each shows its icon alone, the approval mode in a button as wide as the row\'s others', () => {
+test('codex-chrome.css: given up, each shows its icon alone, the approval mode in a button 30px wide as Codex\'s permissions button', () => {
   const given = rule(CHROME, GIVEN);
   assert.ok(given, 'a rule for the words given up');
   assert.equal(value(given, 'display'), 'none');
   const icon = px(value(rule(CHROME, '.cx-mode .cx-mode-mark'), 'width'));
-  const side = px(value(rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode'), 'padding'), 1);
-  assert.equal(2 * side + icon, px(value(rule(CSS, '.tool-btn'), 'width')), 'the approval mode as wide as the row\'s buttons');
+  const side = px(value(rule(CHROME, '.cx-mode'), 'padding'), 1) + px(value(rule(CHROME, '.cx-mode'), 'border'));
+  assert.equal(rule(CHROME, 'body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode'), null, 'the same padding as with its words');
+  assert.equal(2 * side + icon, 30, 'the approval mode 30px wide, as Codex\'s');
   assert.ok(GIVEN.split(',\n').every((sel) => /(?:span:not\(\.codicon\)|\.cx-mode-words)$/.test(sel)), 'only their words: the icons stay');
 });
 
@@ -108,7 +114,7 @@ test('codex-chrome.css: where the row is no wider than 440px, as Codex\'s footer
   assert.equal(value(rule(narrow, PLAN), 'display'), 'none', 'Plan');
   const narrower = atRule(CHROME, '@container tools (max-width: 325px)');
   assert.equal(value(rule(narrower, IDE), 'display'), 'none', 'IDE context');
-  assert.equal(px(value(rule(narrow, 'body.cx-chrome #tools .cx-mode'), 'padding'), 1), 5);
+  assert.equal(rule(narrow, 'body.cx-chrome #tools .cx-mode'), null, 'the button keeps its own padding there');
   assert.ok(!atRule(CHROME, '@container tools (max-width: 460px)'), 'no wider width of its own for the approval mode');
   /* Wider, nothing but the words given up hides them. */
   const at = CHROME.indexOf(GIVEN);
@@ -118,7 +124,7 @@ test('codex-chrome.css: where the row is no wider than 440px, as Codex\'s footer
 });
 
 test('codex-chrome.js: the row is fitted again from none whenever its width or its parts change, outside the narrow box only', () => {
-  assert.match(OWN, /const got = rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true\); \}, has\);\n\s*markLine\(got\.line\);\n\s*mark\(got\.off\);/, 'marked on #tools from rowLayout, which gives the words up as wordsOff does');
+  assert.match(OWN, /const got = rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : ROW_KEEP\); \}, has\);\n\s*markLine\(got\.line\);\n\s*mark\(got\.off\);/, 'marked on #tools from rowLayout, which gives the words up as wordsOff does');
   assert.match(OWN, /row\.dataset\.cxIcons = v;/);
   assert.match(OWN, /if \(cutBy\(e\) > 0\) return false;/, 'a part with its words cut short does not fit');
   assert.match(OWN, /return end <= edge \+ GRAIN \/ \(window\.devicePixelRatio \|\| 1\);/, 'nor one running past the row');
