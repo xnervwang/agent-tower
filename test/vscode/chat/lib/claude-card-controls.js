@@ -18,6 +18,9 @@
  *       the contrast border
  *   the pointer over where the second answer is kept   the answer itself unlit and the arrow's strip at its end lit, at
  *       12% of the answer's ink; over the answer's number instead the answer is lit (in Dark Modern) and the strip not
+ *   the question card's fold and cancel buttons under the pointer   then, on the question card of the turn of
+ *       helper/stand-in-turns/claude-ask-count.js, in the two high contrast themes: framed 1px inside their edge by a
+ *       dashed line of the focus colour, with no fill; the card cancelled afterwards
  * Colours are compared as the page resolves the theme's variables, within one step of a byte and of alpha; lengths
  * within half a device pixel of what the page draws for them at its zoom. The theme, the channel setting and the tab are put back as they were.
  */
@@ -30,6 +33,8 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-answer-arrow-places] List both folders.';
 const CARD = '#log .permission:not(.settled)';
 const ANSWERS = `${CARD} .perm-actions > button[data-decision]`;
+const ASK_MESSAGE = '[turn:claude-ask-count] Ask two questions.';
+const ASKED = '.question.cc-ask.cc-tabs.docked:not(.settled)';
 const THEMES = Object.freeze([
   ['dark', 'Default Dark Modern', 'vscode-dark', false],
   ['high contrast', 'Default High Contrast', 'vscode-high-contrast', true],
@@ -76,6 +81,33 @@ function readControls() {
     v: { accent: probe('var(--at-accent)'), raised: probe('var(--at-raised)'), primary: probe('var(--cc-primary)'), contrast: probe('var(--vscode-contrastBorder)'),
       mainFill: probe(hcDark ? 'var(--cc-main-fill)' : 'var(--at-main-button-fill)'), mainText: probe(hcDark ? 'var(--cc-main-text)' : 'var(--at-main-button-text)') },
   };
+}
+
+/* In the page: the question card's button of class `cls` (q-card-fold or q-card-close) as drawn, whether it has the
+   pointer or the keys' focus, and the focus colour as the card resolves it; colours as sRGB bytes and alpha. */
+function readAskButton({ card, cls }) {
+  const host = document.querySelector(card);
+  const b = host && host.querySelector(`.${cls}`);
+  if (!b || !b.getClientRects().length) return null;
+  const ctx = document.createElement('canvas').getContext('2d');
+  const rgba = (c) => {
+    if (!c || c === 'transparent') return [0, 0, 0, 0];
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = '#000';
+    ctx.fillStyle = c;
+    ctx.fillRect(0, 0, 1, 1);
+    const d = ctx.getImageData(0, 0, 1, 1).data;
+    return [d[0], d[1], d[2], Math.round((d[3] / 255) * 100) / 100];
+  };
+  const d = document.createElement('div');
+  d.style.color = 'var(--at-accent)';
+  host.append(d);
+  const accent = rgba(getComputedStyle(d).color);
+  d.remove();
+  const c = getComputedStyle(b);
+  return { dpr: devicePixelRatio, hover: b.matches(':hover'), focusVisible: b.matches(':focus-visible'), outlineStyle: c.outlineStyle,
+    outlineWidth: parseFloat(c.outlineWidth), outlineOffset: parseFloat(c.outlineOffset), outlineColor: rgba(c.outlineColor),
+    bg: rgba(c.backgroundColor), image: c.backgroundImage, accent };
 }
 
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
@@ -207,6 +239,37 @@ async function run(t) {
     await allow();
     const done = await until(async () => (await f.evaluate(() => document.body.dataset.status || '')) === 'idle' || null, 30000, 300);
     check(!!done, 'the turn ends once both calls are allowed', await f.evaluate(() => document.body.innerText.slice(-300)));
+
+    // CC5. The question card's fold and cancel buttons under the pointer, in the two high contrast themes.
+    const asked = await k.send(f, log, ASK_MESSAGE);
+    check(asked && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-ask-count]'))), 'the second message goes to the stand-in program', sentIn(log));
+    const docked = await until(async () => (await f.evaluate((s) => !!document.querySelector(`${s} .q-card-close`), ASKED)) || null, 30000, 200);
+    if (check(!!docked, 'the turn asks its two questions on a question card over the message box, headed by their headers', await f.evaluate(() => document.body.innerText.slice(-300)))) {
+      for (const [name, idOf, kind, hc] of THEMES) {
+        if (!hc) continue;
+        await inTheme(idOf, kind);
+        for (const [what, cls] of [['fold', 'q-card-fold'], ['cancel', 'q-card-close']]) {
+          await away();
+          await f.locator(`${ASKED} .${cls}`).first().hover();
+          await frames();
+          const y = await f.evaluate(readAskButton, { card: ASKED, cls });
+          if (check(!!y && y.hover && !y.focusVisible, `${name}: the pointer is over the question card's ${what} button, the keys' focus elsewhere`, y)) {
+            check(y.outlineStyle === 'dashed' && drawn(y.outlineWidth, 1, y.dpr) && drawn(y.outlineOffset, -1, y.dpr) && same(y.outlineColor, y.accent),
+              `${name}: the question card's ${what} button under the pointer is framed by a 1px dashed line of the focus colour 1px inside its edge`, y);
+            check(y.bg[3] === 0 && y.image === 'none', `${name}: under the pointer the question card's ${what} button has no fill`, { bg: y.bg, image: y.image });
+          }
+          if (name === 'high contrast' && what === 'cancel') {
+            await shot('claude-card-controls-05-ask-cancel-hover-hc', { features: ['claude-card-controls'], part: EDITOR,
+              expect: 'A Claude Code question card in Default High Contrast over the message box, headed by the tabs "Drink" and "Color". The X button at the card\'s top right is framed by a thin dashed orange square with nothing filled inside it; the caret button beside it has no frame and no fill.' });
+          }
+        }
+      }
+      await away();
+      await theme('Default Dark Modern');
+      await f.locator(`${ASKED} .q-card-close`).first().click();
+      const ended = await until(async () => (await f.evaluate(() => !document.querySelector('.question.cc-ask.docked:not(.settled)') && (document.body.dataset.status || '') === 'idle')) || null, 30000, 300);
+      check(!!ended, 'the turn ends once the question card is cancelled', await f.evaluate(() => document.body.innerText.slice(-300)));
+    }
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (id) await k.close(id);
