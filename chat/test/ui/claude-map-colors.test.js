@@ -6,8 +6,8 @@
 /*
  * The colours and marks of a Claude Code or OpenCode conversation's Agent map as the Claude Code panel's new look draws
  * them (media/chat.js meDot, media/agent-map-detail.css): this conversation's dot, on its row and before the title of
- * its details, is the running mark while its turn runs and the quiet ink at .75 otherwise, also while only work it
- * started runs; a row's dot, the dot before a title of details and before a count in them, while what it stands for
+ * its details, on a Claude Code page is the running mark while its turn runs and the quiet ink at .75 otherwise, and on
+ * an OpenCode page its tab's dot, as OpenCode Agent Plus drew it; a row's dot, the dot before a title of details and before a count in them, while what it stands for
  * runs, is the running mark, three dots 12px across in the working mark; a row's figures end the mark's size and 10px
  * from its edge, its chevron in that room 7px from the edge. The dialog is on the raised surface inside its edge with
  * its shadow, its title and this conversation's row in the strong ink, the other rows in the read ink, × and the back
@@ -37,10 +37,12 @@ function constant(re, name, ctx) {
 const NOT_CODEX = 'body:not([data-agent="Codex"])';
 const at = (sel) => of(MAP, sel);
 
-test("this conversation's dot is the running mark while its turn runs, waiting on you too, and idle otherwise; a Claude Code page rings it while only work it started runs", () => {
-  /* An OpenCode page (no ClaudeMapStates): idle also while only work it started runs. */
+test("this conversation's dot on a Claude Code page is the running mark while its turn runs, waiting on you too, ringed while only work it started runs, and idle otherwise; on an OpenCode page its tab's dot", () => {
+  /* An OpenCode page (no ClaudeMapStates): the tab's dot, so red while a request waits on you and ringed while only work
+     it started runs, as the tab and the conversation's row in the side bar draw it. */
   const meDot = constant(/\n {2}const meDot = [^\n]+\n/, 'meDot', { MS: null, entriesOf: () => [] });
-  assert.deepEqual(['working', 'waiting', 'background', 'stopped', undefined].map((dot) => meDot({ dot })), ['working', 'working', 'stopped', 'stopped', 'stopped']);
+  assert.deepEqual(['working', 'waiting', 'background', 'stopped', undefined, 'other'].map((dot) => meDot({ dot })),
+    ['working', 'waiting', 'background', 'stopped', 'stopped', 'stopped']);
   /* A Claude Code page: the ring while a row of the map runs (claude-map-states.js meDot). */
   const S = require('../../media/claude-map-states.js');
   const ccDot = constant(/\n {2}const meDot = [^\n]+\n/, 'meDot', { MS: S, entriesOf: (m) => m.rows, listOf: (v) => (Array.isArray(v) ? v : []) });
