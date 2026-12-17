@@ -209,7 +209,13 @@ async function run(t) {
     check(diff === 0, `${at}: the caret after ${what} draws the same pixels as a polyline through (6,4), (10,8) and (6,12) in its place`,
       { differing: diff, size: [p.own.width, p.own.height] });
     const ink = inkOf(p.own, PX > 1 ? 1 / PX : p.own.width / 12, rgb);
-    check(near(ink.peak, panel.peak, 0.06) && near(ink.sum, panel.sum, 0.6),
+    /* Where the window is zoomed out the line lies on screen pixels 1.44 page pixels wide, and how much of it each takes
+       turns on where it falls among them: the panel's own caret there reads about .82 at most and 8.2 to 8.5 pixels'
+       worth in a dark or light theme, .58 and 5.9 in a high contrast one, against .95 and 12.7 at level 0. There the
+       picture is to hold the caret's ink, at least half the panel's at level 0 and no more than that. */
+    const like = PX > 1 ? ink.peak >= panel.peak / 2 && ink.sum >= panel.sum / 2 && ink.sum <= panel.sum + 0.6
+      : near(ink.peak, panel.peak, 0.06) && near(ink.sum, panel.sum, 0.6);
+    check(like,
       `${at}: the caret after ${what} has the ink of the panel's own caret (largest share ${panel.peak}, ${panel.sum} pixels' worth in all)`, { ink, panel });
     return ink;
   };
