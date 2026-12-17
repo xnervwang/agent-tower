@@ -4683,6 +4683,11 @@ async function main() {
     /* Claude Code's command card on a low view narrowed under each step of its view as the Claude Code panel's new look
        narrows it (data-view-under), in a dark and a light theme, on the stand-in claude program (lib/claude-view-under.js). */
     if (!real && step('claude-view-under')) await require('./lib/claude-view-under').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The states of the Claude Code request that waits first: over the empty message box, folded to its title as it comes
+       in over the box's words, in the box's place once opened, the box out of the page and back with its words and caret
+       once it is answered, the next request opened after one answered there, with their views, groups, focus and keys, in
+       a dark and a light theme, on the stand-in claude program (lib/claude-card-states.js). */
+    if (!real && step('claude-card-states')) await require('./lib/claude-card-states').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

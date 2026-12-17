@@ -2746,6 +2746,13 @@
   /* A change's row that opens nothing while its own permission request waits with its card open, on a Claude Code or
      OpenCode page, as the Claude Code panel's new look holds it (claude-row-waits.js). */
   const HR = AGENT !== 'Codex' && window.ClaudeRowWaits ? window.ClaudeRowWaits : null;
+  /* On a Claude Code page the request that waits first is over the message box, folded to its title over it, or in its
+     place, as on the Claude Code panel (claude-card-states.js). */
+  const CS = AGENT === 'Claude Code' && window.ClaudeCardStates ? window.ClaudeCardStates.create({ doc: document, box: input, bar: bottom,
+    first: () => { const e = openPermission(); return e && !e.approvalCard ? e : null; }, holds: () => input.value !== '' || attached(), listOpen: () => !!(menu && menu.items && menu.items.length),
+    isFolded: (id) => foldedAsks.includes(id), setFolded: (id, on) => setFolded(id, on), say: (w) => sayToReader(w),
+    waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
+    repaint: (e) => { if (e.item) fill(e, e.item); } }) : null;
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
   const FL = window.ClaudeFileNameLink || null;
@@ -7285,10 +7292,15 @@
         entry.heading.querySelector('.perm-label').classList.toggle('warns', AGENT === 'Claude Code' && !decided && req.outsideSandbox === true);
         paintAskedBoxes(entry, boxes);
         if (decided && foldedAsks.includes(item.requestId)) setFolded(item.requestId, false);
+        /* A request that comes to wait first gets its state now, folded while the message box holds something (CS); a
+           page drawn again from scratch has its states worked out once all of its rows are in (noteAsks). */
+        if (CS && !resetting) CS.sync(entry);
         const folded = !decided && foldedAsks.includes(item.requestId);
         entry.fold.hidden = decided;
         entry.fold.setAttribute('aria-expanded', folded ? 'false' : 'true');
-        entry.fold.title = folded ? 'Show the whole request' : 'Fold the request to its title';
+        /* Claude Code's panel names the button for what it does, as its tooltip too (CS). */
+        if (CS) { entry.fold.title = folded ? 'Expand' : 'Collapse'; entry.fold.setAttribute('aria-label', entry.fold.title); }
+        else entry.fold.title = folded ? 'Show the whole request' : 'Fold the request to its title';
         /* The row of the call it asks for is held while this card is open (HR), and drawn again as that changes. */
         if (HR && item.toolItem && entry.holdsCall !== (!decided && !folded)) {
           entry.holdsCall = !decided && !folded;
@@ -7389,6 +7401,8 @@
         /* An answered request leaves no row of its own, as in the Claude Code panel: the call's row shows what ran, or
            that it failed. One whose call has no row of its own stays, saying how it was answered. */
         entry.el.hidden = decided && (item.decision === 'allowOnce' || item.decision === 'allowSession' || (!!item.toolItem && nodes.has(item.toolItem)));
+        /* Its state on it, before the view is worked out from it (CS, claude-command-cap.js viewFor). */
+        const inBoxPlace = !!CS && CS.paint(entry) === 'opened';
         /* A long command scrolls in its box with a row under it, as on the Claude Code panel (claude-command-cap.js). */
         if (AGENT !== 'Codex' && window.ClaudeCommandCap) window.ClaudeCommandCap.paint(entry.el, entry.what, document);
         /* A file's change is held in its box the same way, and a card without a command is given its view
@@ -7396,7 +7410,7 @@
         if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);
         /* The open card a group named for what it waits for, and what the request is about one inside it, as on the
            Claude Code panel's card; last, once every part is in place. */
-        if (CG) CG.paintRequest(entry, { pending: !decided, plan: typeof req.plan === 'string', doc: document });
+        if (CG) CG.paintRequest(entry, { pending: !decided, plan: typeof req.plan === 'string', doc: document, inBoxPlace });
         break;
       }
       case 'question': {
@@ -10983,6 +10997,7 @@
   /* When the user last changed the message box's text, for P.keysAnswer. */
   let typedAt = -Infinity;
   function noteAsks() {
+    if (CS) CS.sync();
     const was = asksWaiting;
     asksWaiting = 0;
     for (const e of nodes.values()) {
@@ -13473,6 +13488,8 @@
   input.addEventListener('input', () => {
     saveDraftSoon();
     typedAt = performance.now();
+    /* A request coming in folds again while the box holds something, once its text changed after an answer (CS). */
+    if (CS) CS.edited();
     paintMarks();
     paintSend();
     updateMenu();
@@ -13632,8 +13649,14 @@
     if (fold) {
       const entry = nodes.get(fold.closest('[data-id]').dataset.id);
       if (entry && entry.item) {
-        setFolded(entry.item.requestId, !foldedAsks.includes(entry.item.requestId));
+        const on = !foldedAsks.includes(entry.item.requestId);
+        const kept = document.activeElement === fold;
+        setFolded(entry.item.requestId, on);
+        /* On a Claude Code page the card opens in the message box's place, and folds back over the box (CS); the button
+           keeps the focus it had, as the panel's does, the fill having put it in the title again. */
+        if (CS) CS.folded(entry, on, e.detail > 0);
         fill(entry, entry.item);
+        if (CS && kept && document.activeElement !== entry.fold && document.activeElement !== input) entry.fold.focus({ preventScroll: true });
         if (stick) scrollEnd();
       }
       return;

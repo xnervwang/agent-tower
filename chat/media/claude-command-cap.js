@@ -110,14 +110,17 @@
     for (const id of ['log', 'queued']) { const e = doc.getElementById(id); if (e) watch.observe(e, { childList: true }); }
     return watch;
   }
-  /* The view of a request card on page `doc`, with a command or not, as the panel works it out for a card over its
+  /* The view of request card `card` on page `doc`, with a command or not, as the panel works it out for a card over its
      message box: the log's height and the strip over it, at most the page's (its body's when that is more, as the panel
      takes its root's), less the blocks of the bar under the log, and the button to the latest message unless the log
-     holds only requests (asksOnly). */
-  function viewFor(doc) {
+     holds only requests (asksOnly). A Claude Code card folded to its title or in the message box's place
+     (data-card-state, claude-card-states.js) has the whole of it, as the panel takes nothing off there. */
+  function viewFor(doc, card) {
     const win = doc.defaultView;
     const log = doc.getElementById('log');
     const page = Math.max(win.innerHeight, (doc.body && doc.body.offsetHeight) || 0);
+    const state = card && typeof card.getAttribute === 'function' ? card.getAttribute('data-card-state') : null;
+    if (state === 'folded' || state === 'opened') return viewOf(log ? log.clientHeight : win.innerHeight, page, 0);
     const jump = asksOnly(log) ? 0 : jumpOf(doc.getElementById('toBottom'), win);
     return viewOf(log ? log.clientHeight : win.innerHeight, page, underOf(doc.getElementById('bottom'), win) + jump);
   }
@@ -348,7 +351,7 @@
   }
 
   /* The card's view, from the page around it. */
-  const viewNow = (s) => viewFor(s.doc);
+  const viewNow = (s) => viewFor(s.doc, s.card);
   const setTakes = (card, v) => { if (v) card.dataset.commandTakes = v; else delete card.dataset.commandTakes; };
   /* Whether the box shown whole still leaves a line under it on the card: the card's answers less what the card is
      over its room, a line of what follows the box under the box. */
