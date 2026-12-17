@@ -68,6 +68,7 @@ function readWrite() {
   return { page: innerHeight, width: innerWidth, view: px(card.style.getPropertyValue('--view')), under: card.getAttribute('data-view-under'), size: px(getComputedStyle(card).fontSize),
     chat: px(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     whole: dir ? getComputedStyle(dir).getPropertyValue('--whole').trim() : null, least: m ? Number(m[1]) : null,
+    over: [card, diff].some((e) => e.scrollHeight - e.clientHeight > 1),
     diffLast: diff.hasAttribute('data-last-block') || !!card.querySelector(':scope > .box-row[data-last-block]'), diffBottom: px(getComputedStyle(diff).marginBottom) };
 }
 
@@ -211,7 +212,9 @@ async function run(t) {
     await layout(share, 1);
     const sentWrite = await k.send(f, log, DIFF_TURN);
     check(sentWrite && !!(await k.readIn(log, (w) => w.startsWith(DIFF_TURN))), 'the second message goes to the stand-in program', sentIn(log));
-    const isWrite = (y) => !!y && y.view > 0 && y.under !== null && y.under === stepsFor(y.view, y.size).filter((v) => v !== 360 || y.view < 360).join(' ');
+    /* The write's card lists 360 under 400 alone only while it or its change is over, as the panel's card does. */
+    const writeSteps = (y) => { const s = stepsFor(y.view, y.size).filter((v) => v !== 360 || y.view < 360); return s[s.length - 1] === 400 && y.over ? [...s, 360] : s; };
+    const isWrite = (y) => !!y && y.view > 0 && y.under !== null && y.under === writeSteps(y).join(' ');
     const wrote = await until(async () => (isWrite(await f.evaluate(readWrite)) ? true : null), 30000, 300);
     if (check(!!wrote, 'the turn asks to write a file, and its card shows the change under its folder line', await f.evaluate(readWrite))) {
       const chatSize = (await f.evaluate(readWrite)).chat;
