@@ -336,7 +336,7 @@ test('the note over the box and its button are the panel\'s notes on the card', 
 test('the page lays out the card\'s lines once its folder line is drawn and before the box is held', () => {
   const src = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
   const file = src.indexOf('        paintFileCard(entry, file);');
-  const call = src.indexOf("if (RC && window.ClaudeBoxCap) window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: () => (entry.diffBtn.hidden ? null : () => entry.diffBtn.click()) });");
+  const call = src.indexOf("if (RC && window.ClaudeBoxCap) window.ClaudeBoxCap.lines(entry.el, file ? shown : null, { doc: document, open: () => (req.hasDiff ? () => entry.diffBtn.click() : null) });");
   const hold = src.indexOf("if (AGENT !== 'Codex' && window.ClaudeBoxCap) window.ClaudeBoxCap.paint(entry.el, document);");
   assert.ok(file > 0 && call > file && hold > call, 'after the folder line and its note, before the box is held');
   assert.ok(call > src.indexOf('drawChange(entry.cardDiff, shown,'), 'after the change is drawn');
