@@ -90,10 +90,15 @@ body.vscode-light[data-ground]:not([data-agent="Codex"]) {
 :root:not([data-place="tab"]) body:is([data-ground="editor"], [data-ground="side-bar"]):not([data-agent="Codex"]) :is(.tool-body, .changes-box, .child:not(.tool.has-prompt > .child), .question.settled .q-form:not(.q-box > .q-form), .plan-box, .md pre) {
   background: var(--at-well);
 }
-/* In a dark theme's side bar, neither background on the other side of the theme's kind, a command's box and a code
-   block are the page's well (--cc-well, media/claude-look.css), darker than the side bar's background, as the panel's
-   new look draws them there. */
-:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) :is(.tool.cc-shell > .tool-body, .md pre) {
+/* In a dark theme's side bar, neither background on the other side of the theme's kind, a command's box, the box of a
+   call's change (an edit's or a write's lines) and a code block are the page's well (--cc-well, media/claude-look.css),
+   darker than the side bar's background, as the panel's new look draws them there. In a light theme's side bar a
+   command's box is that well too, the editor's background, inside the thin line the panel draws round it there. */
+:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) :is(.tool.cc-shell > .tool-body, .tool-body:has(> .tool-diff.cc-row:not([hidden])), .md pre) {
+  background: var(--cc-well);
+}
+:root:not([data-place="tab"]) body.vscode-light:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
+  border-color: var(--at-hairline);
   background: var(--cc-well);
 }
 /* In a light theme grey text keeps descriptionForeground, which can be the text's own colour, as Claude Code draws a
@@ -7849,6 +7854,36 @@ body #toBottom.has-new::after {
 .code .copy {
   opacity: .55;
 }
+/* On a Claude Code or OpenCode page a code block's copy button is drawn as the Claude Code panel's new look draws it:
+   at rest its icon alone, in the quiet ink, with no fill and no edge; while the pointer is on the block or the focus is
+   in it, on the page's well laid over the page, so that code under it does not show through (in a high contrast theme
+   on the block's own fill, which is the theme's there); under the pointer, on the fill of a control there, its icon in
+   the panel's text colour, and a high contrast theme draws its edge in the focus colour. Pressed, it stays so. Just
+   after a copy its tick keeps the colour of success. */
+body:not([data-agent="Codex"]) .code > .copy {
+  border-color: transparent;
+  border-radius: 4px;
+  background: none;
+  opacity: 1;
+}
+body:not([data-agent="Codex"]) .code > .copy:not(.copied) {
+  color: var(--cc-quiet);
+}
+body:not([data-agent="Codex"]) .code:is(:hover, :focus-within) > .copy {
+  background: linear-gradient(var(--cc-well) 0 0) var(--at-bg);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .code:is(:hover, :focus-within) > .copy:not(:hover) {
+  background: linear-gradient(var(--vscode-textCodeBlock-background) 0 0) var(--at-bg);
+}
+body:not([data-agent="Codex"]) .code > .copy:hover {
+  background: linear-gradient(var(--at-fill-hover) 0 0) var(--at-bg);
+}
+body:not([data-agent="Codex"]) .code > .copy:not(.copied):hover {
+  color: var(--cc-primary);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .code > .copy:hover {
+  border-color: var(--at-accent);
+}
 .code .code-lang {
   position: absolute;
   top: 8px;
@@ -8862,12 +8897,16 @@ body .tool.cc-shell .tool-row pre {
 body .tool.cc-shell .tool-out pre {
   background: transparent;
 }
-/* A line parts the command from what it printed, as the Claude Code panel's new look parts the rows of a call's box,
-   and your message after an open call's box starts 37px under it, as there, past the hidden rows between them (a call's
-   answered permission request). */
+/* What the command printed starts 4px under it. A line parts the two in a high contrast theme, as the Claude Code
+   panel's new look parts the rows of a call's box there; elsewhere they are one well with no line between, as the
+   panel draws a Bash box. Your message after an open call's box starts 37px under it, as there, past the hidden rows
+   between them (a call's answered permission request). */
 body .tool.cc-shell .tool-row + .tool-row {
   padding-top: 4px;
   border-top: 1px solid var(--at-box-border);
+}
+body:not(.vscode-high-contrast) .tool.cc-shell .tool-row + .tool-row {
+  border-top: none;
 }
 body .tool.tl.open + .msg.user,
 body .tool.tl.open + [hidden] + .msg.user,
