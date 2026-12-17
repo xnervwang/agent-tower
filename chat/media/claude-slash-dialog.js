@@ -9,18 +9,23 @@
  * description; one that is a skill also with the skill's source and size ("plugin · ~200 tokens") and its state, a
  * button with a menu of the four states (On, Name only, User only, Off), or the state and "locked" where it cannot be
  * changed, with why; and the skills no command stands for, which are not picked. The rows go by name. Picking a command
- * closes the dialog and takes the command as the command menu would.
+ * closes the dialog and takes the command as the command menu would. A command's words are those of its line in the
+ * command menu (`menuDescription`) where the program gives them, else its description.
  *
- * The skills are those of the Skills dialog: the host's 'claudeDialog' { kind: 'skills', seq, start: false } (Claude
- * Code's get_skills_dialog, from a program that runs: none is started for it, as the panel opens this dialog from
- * /help), a state changed with 'claudeOp' { seq, kind: 'skill', name, state } (chat/src/host/claude-extras.js),
- * both under seqs of this dialog's own, which the Skills dialog's part (claude-extras.js) leaves alone. While they are
+ * /skills opens it with the skills first (open({ skillsFirst: true })), as the panel opens it for that command: while
+ * nothing is typed in the box, the rows that are skills under Skills and the others under Other commands, each in
+ * their order by name; the skills are asked for then from a program started for them where none runs.
+ *
+ * The skills are the host's 'claudeDialog' { kind: 'skills', seq, start: false } (Claude Code's get_skills_dialog, from
+ * a program that runs: none is started for it, as the panel opens this dialog from /help), a state changed with
+ * 'claudeOp' { seq, kind: 'skill', name, state } (chat/src/host/claude-extras.js), both under seqs of this dialog's
+ * own, which the page's other dialogs (claude-extras.js) leave alone. While they are
  * read the dialog lists the commands and says it is loading the skills; where the program gives none it lists the
  * commands alone, and where the read failed it says why.
  *
  * The page loads it as window.ClaudeSlashDialog after claude-extras.js, whose words for a skill's state it uses, and
  * claude-signs.js, whose cross its close button draws; chat.js makes one with create() on a Claude Code page.
- * skillOf(), dialogRows() and stateChoices() are the logic, for the tests.
+ * skillOf(), dialogRows(), dialogGroups() and stateChoices() are the logic, for the tests.
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
@@ -34,9 +39,13 @@
   const NO_MATCH = 'No matching commands';
   const NONE = 'No slash commands available';
   const LOADING = 'Loading skills…';
+  /* The headings of the two parts of the list when /skills opened the dialog. */
+  const SKILLS_HEADING = 'Skills';
+  const OTHERS_HEADING = 'Other commands';
   /* The grid of a row's words: the name's column, then the description's and the source's. */
   const NAME_COLUMN = 'minmax(0, 11em) minmax(0, 1fr)';
-  /* This dialog's seqs start far above those of the Skills dialog's part, so that neither takes the other's answers. */
+  /* This dialog's seqs start far above those of the page's other dialogs (claude-extras.js), so that neither takes the
+     other's answers. */
   const SEQ_FROM = 1000000000;
 
   const text = (v) => (typeof v === 'string' ? v : '');
@@ -47,6 +56,8 @@
   };
   /* Whether `typed` stands anywhere in one of `fields`, case aside; anything does for no words. */
   const holds = (typed, ...fields) => !typed || fields.some((f) => text(f).toLowerCase().includes(typed));
+  /* A command's words in the list: its line's in the command menu, else its description. */
+  const wordsOf = (c) => text(c && c.menuDescription) || text(c && c.description);
 
   /*
    * The skill that command `command` ({ name, aliases }) stands for among `skills` (the engine's skillsOf rows), as
@@ -80,7 +91,7 @@
     const paired = (Array.isArray(commands) ? commands : []).filter((c) => c && typeof c.name === 'string' && c.name)
       .map((c) => ({ c, s: skillOf(c, all) }));
     const used = new Set(paired.map((x) => x.s).filter(Boolean));
-    const rows = paired.filter(({ c }) => holds(typed, `/${c.name}`, c.description, ...(Array.isArray(c.aliases) ? c.aliases : [])))
+    const rows = paired.filter(({ c }) => holds(typed, `/${c.name}`, c.description, c.menuDescription, ...(Array.isArray(c.aliases) ? c.aliases : [])))
       .map(({ c, s }) => ({ kind: 'command', command: c, skill: s }));
     const rest = all.filter((s) => !used.has(s));
     const shown = (s) => text(s.displayName) || s.name;
@@ -93,7 +104,22 @@
     return rows.sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   }
 
-  /* The four states of a skill in the Skills dialog's order and words: [{ state, label, note }]. */
+  /*
+   * The parts the dialog draws `rows` (dialogRows) in: [{ heading, rows }]. With `skillsFirst` and nothing typed
+   * (`query`), the rows that are skills (a command that stands for one, or a skill alone) under SKILLS_HEADING, then the
+   * others under OTHERS_HEADING, each in the rows' order, as the panel's dialog opened by /skills lists them; a part with
+   * no rows is left out, and with no skills at all the rows come as one part with no heading. Otherwise one part with no
+   * heading.
+   */
+  function dialogGroups(rows, { skillsFirst = false, query = '' } = {}) {
+    const list = Array.isArray(rows) ? rows : [];
+    const isSkill = (r) => r.kind === 'skill' || !!r.skill;
+    if (!skillsFirst || typedOf(query) || !list.some(isSkill)) return list.length ? [{ heading: '', rows: list }] : [];
+    return [{ heading: SKILLS_HEADING, rows: list.filter(isSkill) }, { heading: OTHERS_HEADING, rows: list.filter((r) => !isSkill(r)) }]
+      .filter((g) => g.rows.length);
+  }
+
+  /* The four states of a skill in the panel's order and words (claude-extras.js skillRows): [{ state, label, note }]. */
   function stateChoices() {
     const rows = X.skillRows({ skills: X.SKILL_ORDER.map((state) => ({ name: state, state })) });
     return X.SKILL_ORDER.map((state) => {
@@ -101,7 +127,7 @@
       return { state, label: r ? r.label : state, note: r ? r.title : '' };
     });
   }
-  /* Skill `s` as the Skills dialog words it: { key, source, stateId, label, state, locked, title } (skillRows). */
+  /* Skill `s` in the panel's words: { key, source, stateId, label, state, locked, title } (skillRows). */
   const skillView = (s) => X.skillRows({ skills: [s] })[0] || null;
 
   /*
@@ -153,9 +179,9 @@
       document.removeEventListener('keydown', onKey, true);
       after();
     }
-    function open() {
+    function open({ skillsFirst = false } = {}) {
       before();
-      if (d) { d.filter.focus(); return; }
+      if (d) { d.skillsFirst = skillsFirst === true; paint(); d.filter.focus(); return; }
       const cover = el('div', 'cl-cover');
       const box = el('div', 'cl-dialog-box cl-slash-box');
       box.setAttribute('role', 'dialog');
@@ -183,11 +209,13 @@
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) close(); });
       document.addEventListener('keydown', onKey, true);
       document.body.append(cover);
-      d = { cover, box, filter, content, query: '', seq: ++seq, skills: null, error: '', loading: true, menu: '', saving: '', result: null };
+      d = { cover, box, filter, content, query: '', seq: ++seq, skills: null, error: '', loading: true, menu: '', saving: '', result: null, skillsFirst: skillsFirst === true };
       paint();
       filter.focus();
-      /* As the panel's dialog asks for them: from a program that runs, starting none. */
-      post({ type: 'claudeDialog', kind: 'skills', seq: d.seq, start: false });
+      /* As the panel's dialog asks for them: from a program that runs, starting none; /skills asks for them as the
+         panel's /skills does, starting the program where none runs. */
+      if (d.skillsFirst) post({ type: 'claudeDialog', kind: 'skills', seq: d.seq });
+      else post({ type: 'claudeDialog', kind: 'skills', seq: d.seq, start: false });
     }
 
     function paint() {
@@ -199,10 +227,19 @@
       if (d.result) out.push(statusLine(d.result.text, `cl-done${d.result.warn ? ' warn' : ''}${d.result.quiet ? ' quiet' : ''}`));
       if (!rows.length) out.push(el('p', 'cl-dialog-message', typed ? NO_MATCH : NONE));
       else {
-        const list = el('div', 'cl-skill-list');
-        list.setAttribute('role', 'list');
-        for (const r of rows) list.append(rowOf(r));
-        out.push(list);
+        for (const [i, g] of dialogGroups(rows, { skillsFirst: d.skillsFirst, query: d.query }).entries()) {
+          if (g.heading) {
+            const h = el('div', `cl-slash-heading${i === 0 ? ' first' : ''}`, g.heading);
+            h.setAttribute('role', 'heading');
+            h.setAttribute('aria-level', '4');
+            out.push(h);
+          }
+          const list = el('div', 'cl-skill-list');
+          list.setAttribute('role', 'list');
+          if (g.heading) list.setAttribute('aria-label', g.heading);
+          for (const r of g.rows) list.append(rowOf(r));
+          out.push(list);
+        }
       }
       if (d.loading) out.push(el('p', 'cl-help', LOADING));
       const top = d.content.scrollTop;
@@ -222,7 +259,7 @@
       const words = r.kind === 'command' ? button('cl-skill-words cl-option', null, () => { const c = r.command; close(); pick(c); }) : el('div', 'cl-skill-words');
       /* The names in a column of one width, so that the descriptions line up whether or not a row has a state. */
       words.style.gridTemplateColumns = NAME_COLUMN;
-      words.append(el('span', 'cl-skill-name', name), el('span', 'cl-skill-desc', text(r.kind === 'command' ? r.command.description : s.description)));
+      words.append(el('span', 'cl-skill-name', name), el('span', 'cl-skill-desc', r.kind === 'command' ? wordsOf(r.command) : text(s.description)));
       if (v) words.append(el('span', 'cl-skill-source', v.source));
       if (r.kind === 'command' && r.command.description) words.title = r.command.description;
       line.append(words);
@@ -282,7 +319,7 @@
       if (tall && below < tall + 8 && r.top > below) { menu.style.top = ''; menu.style.bottom = `${window.innerHeight - r.top + 2}px`; }
       else { menu.style.bottom = ''; menu.style.top = `${r.bottom + 2}px`; }
     }
-    /* Skill `v` set to state `c`, as the Skills dialog sets one: what the host reads back replaces the skills, with a
+    /* Skill `v` set to state `c`, as the panel sets one: what the host reads back replaces the skills, with a
        line that says what is so, or why the change may not be saved, the skills read again then. */
     function setState(v, c, name) {
       if (!d || d.saving) return;
@@ -332,5 +369,5 @@
     return { open, close, isOpen: () => !!d, onMessage };
   }
 
-  return { skillOf, dialogRows, stateChoices, typedOf, create, TITLE, FILTER, NO_MATCH, NONE, LOADING, SEQ_FROM };
+  return { skillOf, dialogRows, dialogGroups, stateChoices, typedOf, create, TITLE, FILTER, NO_MATCH, NONE, LOADING, SEQ_FROM, SKILLS_HEADING, OTHERS_HEADING };
 }));

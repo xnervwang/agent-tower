@@ -21,6 +21,8 @@
  * - Command at the end of a shell command's row while its permission request waits is the same button too, named
  *   Command and expanded while the row shows the command, as the panel draws its button that shows the command
  *   (commands).
+ * - A Grep's or a Glob's count of the files it found ("6 files"), where it folds the list of them under the row, is the
+ *   same button with the same caret, named by its words alone (media/claude-search-count.js foldOf).
  * - The row's own arrow (.chev) is not drawn then: the one in the button takes its place, so that the row has one.
  * - Nor is the row's head a button of its own then, as the panel's head is none: it leaves the tab order and says
  *   nothing of being open, so that Tab goes from the element before the row to the button and on to the change's box,
@@ -117,17 +119,20 @@
   const spoken = (state) => (state.getAttribute('role') === 'img' && state.getAttribute('aria-label')) || state.textContent;
 
   /* State `state`, a row's .tool-state whose words chat.js has just written (and named, where they are a count): the
-     button with the caret after them while `on` (folds or counts: true; commands: the button's name), expanded while
-     `open`; else what an earlier paint gave it taken back. `doc` makes the caret, the state's own document by default. */
+     button with the caret after them while `on` (folds or counts: true; commands: the button's name; a count that folds
+     something else than a change, such as a search's list of files: { name }, the button's name, its words taking part
+     in a selection as a count's do), expanded while `open`; else what an earlier paint gave it taken back. `doc` makes
+     the caret, the state's own document by default. */
   function paint(state, on, open, doc = state && state.ownerDocument) {
     if (!state || !state.classList) return;
     const was = state.classList.contains(ON);
     const arrow = rowArrow(state);
     if (on) {
       const own = typeof on === 'string';
-      const name = own ? on : label(spoken(state));
+      const given = !own && typeof on === 'object' && typeof on.name === 'string' && on.name ? on.name : '';
+      const name = own ? on : given || label(spoken(state));
       state.classList.add(ON);
-      state.classList.toggle(COUNT, own || isCount(state));
+      state.classList.toggle(COUNT, own || !!given || isCount(state));
       state.classList.toggle(NAMED, own);
       holdSelection(state);
       if (state.getAttribute('role') !== 'button') state.setAttribute('role', 'button');

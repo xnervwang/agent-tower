@@ -10,12 +10,14 @@
  * brought forward last, as the Claude Code panel's Next Session does. A click into a chat tab's page puts the step back
  * on that tab. With the sidebar emptied while New Conversation starts Claude Code, the empty view's new conversation
  * with no message is passed over from a tab, and is where the step starts once its page has the focus.
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const SCHEME = 'agenttowerchat-session:';
 const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
 const EDITOR = '#workbench\\.parts\\.editor';
 const LIST = '#workbench\\.parts\\.sidebar';
 const { settle } = require('./trust-ahead');
+const { sideLeftAsFound } = require('./editor-room');
 
 /* t: { page, call, ext, check, shot, until, sleep, chatUris, folder } */
 async function run(t) {
@@ -147,4 +149,4 @@ async function run(t) {
   check(!(await chatUris()).some((u) => u.startsWith(`${SCHEME}/${T}`)), 'its tabs close again at the end', await chatUris());
 }
 
-module.exports = { run };
+module.exports = { run: sideLeftAsFound(run) };

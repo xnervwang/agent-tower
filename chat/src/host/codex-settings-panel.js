@@ -522,7 +522,9 @@ function createCodexSettings(deps) {
         break;
       }
       case 'openConfig':
-        await Promise.resolve(deps.openConfig(where())).catch((err) => post({ type: 'notice', section: 'configuration', text: messageOf(err) }));
+        /* In this tab's group, by its number, as Codex's page opens config.toml in the group of its settings page. */
+        await Promise.resolve(deps.openConfig(where(), { viewColumn: panel ? panel.viewColumn : undefined }))
+          .catch((err) => post({ type: 'notice', section: 'configuration', text: messageOf(err) }));
         await read('configuration');
         break;
       case 'useReset': {
@@ -545,10 +547,13 @@ function createCodexSettings(deps) {
       case 'openFile': {
         const file = str(msg.path, 4096);
         if (!file || !path.isAbsolute(file)) break;
-        /* At the line and column a warning names, when it names them. */
+        /* At the line and column a warning names, when it names them; in this tab's group, by its number, which takes the
+           group even when it is locked, as config.toml opens. */
         const line = pos(msg.line);
-        const at = line && typeof vscode.Range === 'function' ? { selection: new vscode.Range(line - 1, (pos(msg.column) || 1) - 1, line - 1, (pos(msg.column) || 1) - 1) } : undefined;
-        await Promise.resolve(vscode.window.showTextDocument(vscode.Uri.file(file), at)).catch((err) => post({ type: 'notice', section, text: messageOf(err) }));
+        const column = panel ? pos(panel.viewColumn) : 0;
+        const at = { ...(line && typeof vscode.Range === 'function' ? { selection: new vscode.Range(line - 1, (pos(msg.column) || 1) - 1, line - 1, (pos(msg.column) || 1) - 1) } : {}),
+          ...(column ? { viewColumn: column } : {}) };
+        await Promise.resolve(vscode.window.showTextDocument(vscode.Uri.file(file), Object.keys(at).length ? at : undefined)).catch((err) => post({ type: 'notice', section, text: messageOf(err) }));
         break;
       }
       default:

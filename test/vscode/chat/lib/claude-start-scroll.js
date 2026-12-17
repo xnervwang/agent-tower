@@ -15,14 +15,16 @@
  * the empty page scrolls and takes the pointer, the block stays centred, its bar's thumb is drawn 4px wide 2px from the
  * page's right and 8px under the empty page's top, in the slider colour at rest over its ground; its bottom 24px fade
  * out, and once a turn of the wheel has scrolled it to its end its top 16px do and its thumb stops 8px over its bottom.
- * Lengths within 0.5px (a screen pixel in a zoomed-out window), colours within 2 of each 0-255 channel. The window's
- * size, the theme and the channel setting are put back as they were.
+ * Lengths within 0.5px (a screen pixel in a zoomed-out window, which draws each 8px lane in whole screen pixels, so that
+ * there the lanes and what is laid out inside them are reckoned from the lane as drawn), colours within 2 of each 0-255
+ * channel. The window's size, the theme and the channel setting are put back as they were.
  */
 const path = require('path');
 const pixels = require('../../lib/pixels');
 const { kit } = require('./t1-menu');
 const C = require('./claude-scrollbar-colors');
 const SP = require('./screen-px');
+const { cutOut } = require('./claude-scrollbar-shape');
 const { pointerAway } = require('./pointer-away');
 
 const BOX = '#welcome';
@@ -60,10 +62,12 @@ function room(on) {
   w.scrollTop = 0;
   return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(w.scrollHeight > w.clientHeight && w.hasAttribute('data-overflows')))));
 }
-/* In the page: whether the empty page is at its end, two frames on. */
+/* In the page: whether the empty page is at its end, two frames on; to a screen pixel more in a zoomed-out window, which
+   scrolls by whole screen pixels while its heights come back in whole page pixels. */
 function atEnd() {
   const w = document.getElementById('welcome');
-  return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(w.scrollTop >= w.scrollHeight - w.clientHeight - 1))));
+  const px = 1 / window.devicePixelRatio;
+  return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(w.scrollTop >= w.scrollHeight - w.clientHeight - 1 - (px > 1 ? px : 0)))));
 }
 
 /* t: { page, call, check, shot, until, folder, root } */
@@ -97,17 +101,20 @@ async function run(t) {
       if (!outer) return null;
       const right = outer.x + b.x - b.left + b.w, top = outer.y + b.y - b.top;
       const clip = { x: Math.round(right) - 16, y: Math.round(top), width: 16, height: Math.floor(b.h) };
+      /* A picture of `clip` alone is taken from its place in page pixels read as screen pixels in a zoomed-out window,
+         which is somewhere else; there it is cut out of the picture of the whole window (claude-scrollbar-shape.js). */
+      const picture = async () => (PX > 1 ? cutOut(pixels.decode(await page.screenshot()), clip, PX) : pixels.decode(await page.screenshot({ clip })));
       await f.evaluate(C.hideThumb, [BOX, true]);
-      const bare = pixels.decode(await page.screenshot({ clip }));
+      const bare = await picture();
       await f.evaluate(C.hideThumb, [BOX, false]);
-      const drawn = pixels.decode(await page.screenshot({ clip }));
+      const drawn = await picture();
       const px = (img, x, y) => { const i = (y * img.width + x) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
       let x0 = Infinity, x1 = -1, y0 = Infinity, y1 = -1;
       for (let y = 0; y < drawn.height; y++) for (let x = 0; x < drawn.width; x++) {
         if (!C.close(px(drawn, x, y), px(bare, x, y), 12)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       }
       if (x1 < 0) return { found: false, box: b, clip };
-      const s = drawn.width / clip.width;
+      const s = PX > 1 ? 1 / PX : drawn.width / clip.width;
       const cx = Math.floor((x0 + x1) / 2), cy = Math.floor((y0 + y1) / 2);
       return { found: true, clip, width: (x1 - x0 + 1) / s, right: (drawn.width - 1 - x1) / s, top: y0 / s, bottom: (drawn.height - 1 - y1) / s,
         pixel: px(drawn, cx, cy), ground: px(bare, cx, cy) };
@@ -120,11 +127,14 @@ async function run(t) {
       if (!check(!!shown, `(${name}) the page is drawn in ${idOf}`, await f.evaluate(() => document.body.className))) continue;
       const col = await f.evaluate(C.readColors);
 
+      /* The lanes as the window draws them, and the room from the page's side to what is inside them. */
+      const lane = SP.edge(PANEL.lane, PX);
+      const side = lane + PANEL.side - PANEL.lane;
       // The empty page as the window opens: it fits.
       const fits = await until(async () => { const s = await f.evaluate(startPage); return s && !s.scrolls ? s : null; }, 15000, 200);
-      check(!!fits && near(fits.lanes, 2 * PANEL.lane) && !fits.overflows && fits.pointer === 'none' && fits.hit !== 'welcome',
+      check(!!fits && near(fits.lanes, 2 * lane) && !fits.overflows && fits.pointer === 'none' && fits.hit !== 'welcome',
         `(${name}) the empty page that fits keeps a lane of ${PANEL.lane}px at each side, as the panel's column, and lets the pointer through to the log`, fits);
-      check(!!fits && !!fits.words && near(fits.words.left, PANEL.side) && near(fits.words.width, fits.page - 2 * PANEL.side),
+      check(!!fits && !!fits.words && near(fits.words.left, side) && near(fits.words.width, fits.page - 2 * side),
         `(${name}) the block of the wordmark starts ${PANEL.side}px in from the page's left and is the page's width less ${2 * PANEL.side}px, as the panel's`, fits && fits.words);
       if (fits && fits.recent) {
         const em = await f.evaluate(() => parseFloat(getComputedStyle(document.getElementById('recent')).fontSize));
@@ -141,7 +151,7 @@ async function run(t) {
       const s = over ? await f.evaluate(startPage) : null;
       check(!!s && s.scrolls && s.overflows && s.pointer === 'auto' && s.hit === 'welcome',
         `(${name}) once what it holds does not fit, the empty page scrolls and takes the pointer, as the panel's column`, s);
-      check(!!s && !!s.room && near(s.room.left, (s.page - 300) / 2) && near(s.lanes, 2 * PANEL.lane),
+      check(!!s && !!s.room && near(s.room.left, (s.page - 300) / 2) && near(s.lanes, 2 * lane),
         `(${name}) the block stays in the middle of the page between the two lanes`, s && { room: s.room, page: s.page, lanes: s.lanes });
       check(!!s && /calc\(100% - 24px\)/.test(s.mask) && /rgb\(0, 0, 0\) 0px/.test(s.mask),
         `(${name}) at its top the empty page's bottom ${PANEL.fade.bottom}px fade out and its top does not`, s && s.mask);

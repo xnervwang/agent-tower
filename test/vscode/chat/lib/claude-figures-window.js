@@ -26,6 +26,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { READ, END } = require('../helper/stand-in-turns/claude-figures-window');
+const { widthTo } = require('./editor-room');
 
 const THEMES = Object.freeze([['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast']]);
 /* How far two sizes may be apart and still be the same. */
@@ -96,19 +97,10 @@ async function run(t) {
       return until(async () => { const s = await c.state().catch(() => null); return s && s.status === 'idle' && s.log.split(END).length - 1 >= n ? s : null; }, 60000, 300);
     };
 
-    /* The chat's group the share of the editor area that leaves its page about WIDTH wide, an empty group beside it;
-       each time it waits for the page to take its new width. */
-    const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+    /* The chat's group the share of the editor area that leaves its page about WIDTH wide, an empty group beside it,
+       once the layout under the page is done (lib/editor-room.js). */
     const widthNow = () => c.f.evaluate(() => innerWidth).catch(() => 0);
-    const area = await t.page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
-    for (let i = 0; i < 4; i++) {
-      const was = await widthNow();
-      await layout(share);
-      const w = await until(async () => { const n = await widthNow(); return n && (n !== was || Math.abs(n - WIDTH) <= 1) ? n : null; }, 10000, 100) || await widthNow();
-      if (!w || Math.abs(w - WIDTH) <= 1) break;
-      share = Math.min(0.8, Math.max(0.15, share * WIDTH / w));
-    }
+    await widthTo(t, c.f, WIDTH, { most: 0.8 });
     check(Math.abs(await widthNow() - WIDTH) <= 2, `the chat's page is about ${WIDTH} pixels wide`, await widthNow());
 
     await theme(THEMES[0][0]);

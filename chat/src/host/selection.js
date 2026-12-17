@@ -9,6 +9,9 @@
  * an editor itself, so no text editor is active while the user is in it. As the Claude Code panel takes them, the file
  * is the one in the file editor that was active last, while it is still visible, and the selection is that editor's:
  * an editor that only appeared beside the chat tab, never active, is not it, and once it is hidden nothing goes.
+ * The file editor may also be an untitled document, a notebook (its tab, or a cell of it) or a custom editor of a file
+ * such as the image preview, which the Claude Code panel takes as the open file too; a tab of something that is not a
+ * file, such as a Markdown preview or a conversation, is none. A selection is taken from a text file alone.
  * lastEditor() is looser, for Codex's IDE context, the file search and the way back from the chat tab: the file editor
  * active last or one that has just appeared, else another one still visible.
  * VS Code's listeners are added only while a chat panel listens, but for the one that follows the active editor, which
@@ -32,13 +35,51 @@ function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTL
   const isFile = (ed) => !!ed && !!ed.document && !!ed.document.uri && ed.document.uri.scheme === 'file' && !asides.has(ed.document.uri.fsPath);
   const usable = (ed) => isFile(ed) && ed.selection && !ed.selection.isEmpty;
   const visible = (ed) => (vscode.window.visibleTextEditors || []).includes(ed);
-  /* The file editor active last: what goes with a message is its file and selection, while it is visible. */
   const win = vscode.window || {};
-  let front = isFile(win.activeTextEditor) ? win.activeTextEditor : null;
-  let watch = typeof win.onDidChangeActiveTextEditor === 'function'
-    ? win.onDidChangeActiveTextEditor((ed) => { if (isFile(ed) && ed !== front) { front = ed; if (listeners.size) fire(); } }) : null;
-  const inFront = () => (front && visible(front) ? front : null);
-  const selected = () => { const ed = inFront(); return ed && usable(ed) ? ed : null; };
+  /* A document that can be the open file: a file on disk or an untitled document. */
+  const isDocument = (uri) => !!uri && (uri.scheme === 'file' || uri.scheme === 'untitled') && !asides.has(uri.fsPath);
+  const isInput = (input, name) => typeof vscode[name] === 'function' && input instanceof vscode[name];
+  /* The document of a notebook's or a custom editor's tab (a notebook diff's modified side), or null. */
+  function tabDocument(tab) {
+    const input = tab && tab.input;
+    if (!input) return null;
+    const uri = isInput(input, 'TabInputNotebook') || isInput(input, 'TabInputCustom') ? input.uri
+      : isInput(input, 'TabInputNotebookDiff') ? input.modified : null;
+    return isDocument(uri) ? uri : null;
+  }
+  /* What text editor `ed` offers as the open file: { ed, uri } for a file or an untitled document, the notebook's
+     { uri } for a cell of one, else null. */
+  function offered(ed) {
+    const uri = ed && ed.document && ed.document.uri;
+    if (!uri) return null;
+    if (uri.scheme === 'vscode-notebook-cell') {
+      const key = String(uri);
+      const nb = ((vscode.workspace && vscode.workspace.notebookDocuments) || []).find((n) => {
+        try { return n.getCells().some((c) => c.document === ed.document || String(c.document.uri) === key); } catch (_) { return false; }
+      });
+      return nb && isDocument(nb.uri) ? { uri: nb.uri } : null;
+    }
+    return isDocument(uri) ? { ed, uri } : null;
+  }
+  const groups = () => (win.tabGroups && Array.isArray(win.tabGroups.all) ? win.tabGroups.all : []);
+  /* The notebook or custom editor of a file in front of the editor group with the focus, as { uri }, or null. */
+  const tabInFront = () => { const g = win.tabGroups && win.tabGroups.activeTabGroup; const uri = g && tabDocument(g.activeTab); return uri ? { uri } : null; };
+  const same = (a, b) => !!a && !!b && (a.ed || b.ed ? a.ed === b.ed : String(a.uri) === String(b.uri));
+  /* A text editor while it is visible; a notebook or custom editor while it is in front of one of the groups. */
+  const shown = (o) => (o.ed ? visible(o.ed) : groups().some((g) => { const uri = tabDocument(g.activeTab); return !!uri && String(uri) === String(o.uri); }));
+  /* The file editor active last: what goes with a message is its file and selection, while it is visible. */
+  let front = offered(win.activeTextEditor) || tabInFront();
+  const take = (o) => { if (o && !same(o, front)) { front = o; if (listeners.size) fire(); return true; } return false; };
+  const watch = [];
+  if (typeof win.onDidChangeActiveTextEditor === 'function') watch.push(win.onDidChangeActiveTextEditor((ed) => take(offered(ed))));
+  /* A notebook or a custom editor coming to the front of the group with the focus has no text editor of its own (a
+     notebook has one only while a cell of it has the focus); one leaving the front of its group is no longer visible. */
+  const onTabs = () => { if (!take(tabInFront()) && listeners.size && front && !front.ed) fire(); };
+  for (const name of ['onDidChangeTabs', 'onDidChangeTabGroups']) {
+    if (win.tabGroups && typeof win.tabGroups[name] === 'function') watch.push(win.tabGroups[name](onTabs));
+  }
+  const inFront = () => (front && shown(front) ? front : null);
+  const selected = () => { const o = inFront(); return o && o.ed && usable(o.ed) ? o.ed : null; };
   function fire() {
     if (timer) return;
     timer = setTimeout(() => {
@@ -59,12 +100,12 @@ function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTL
     if (typeof w.onDidChangeVisibleTextEditors === 'function') {
       /* For lastEditor(), a file editor that has just appeared, for example one opened beside the chat tab, also counts
          as the one in front. */
-      let shown = new Set(w.visibleTextEditors || []);
+      let seen = new Set(w.visibleTextEditors || []);
       hooks.push(w.onDidChangeVisibleTextEditors(() => {
         const now = w.visibleTextEditors || [];
-        let moved = !!front && shown.has(front) !== now.includes(front);
-        const fresh = now.filter((ed) => isFile(ed) && !shown.has(ed));
-        shown = new Set(now);
+        let moved = !!front && !!front.ed && seen.has(front.ed) !== now.includes(front.ed);
+        const fresh = now.filter((ed) => isFile(ed) && !seen.has(ed));
+        seen = new Set(now);
         if (fresh.length) { lastFile = fresh[fresh.length - 1]; moved = true; }
         else if (lastFile && !visible(lastFile)) { lastFile = now.find(isFile) || null; moved = true; }
         if (moved) fire();
@@ -121,7 +162,9 @@ function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTL
           key: `${ed.document.uri.fsPath}:${startLine}-${endLine}` };
       }
       const fe = inFront();
-      const file = fe ? { path: fe.document.uri.fsPath, name: path.basename(fe.document.uri.fsPath), label: path.basename(fe.document.uri.fsPath), key: fe.document.uri.fsPath } : null;
+      /* An untitled document goes by its name, Untitled-1, as the Claude Code panel names it. */
+      const file = fe ? { path: fe.uri.fsPath, name: path.basename(fe.uri.fsPath), label: path.basename(fe.uri.fsPath),
+        key: fe.uri.scheme === 'file' ? fe.uri.fsPath : String(fe.uri) } : null;
       return { selection, file };
     },
     lastEditor() { return lastFile && visible(lastFile) ? lastFile : null; },
@@ -140,7 +183,7 @@ function createSelectionTracker({ vscode, maxChars = MAX_CHARS, settleMs = SETTL
     dispose() {
       listeners.clear();
       unhook();
-      if (watch) { try { watch.dispose(); } catch (_) { /* gone */ } watch = null; }
+      for (const d of watch.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } }
     },
   };
 }

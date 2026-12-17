@@ -152,6 +152,7 @@ const { isNotice } = require('../notices');
 const { reasonOf } = require('../../../src/wait-reason');
 const { removeThreadPlan } = require('../workplan');
 const { renameRecorded } = require('./rename-record');
+const { sourceAnswer } = require('./set-model');
 const { activityOfRow } = require('./codex-listed');
 const { noteCodexTitles } = require('./codex-titles');
 const { noteClaudeTitles } = require('./claude-titles');
@@ -389,7 +390,9 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
     out.elsewhere = row.elsewhere.slice(0, 8).filter((e) => e && typeof e === 'object').map((e) => ({ kind: String(e.kind || 'other'),
       label: String(e.label || '').slice(0, 80), detail: (Array.isArray(e.detail) ? e.detail : []).map((x) => String(x).slice(0, 200)), running: e.running === true,
       ...(e.official === 'claude' || e.official === 'codex' ? { official: e.official } : {}), ...(e.thisWindow === true ? { thisWindow: true } : {}),
-      ...(Number.isInteger(e.pid) && e.pid > 0 ? { pid: e.pid } : {}), ...(backgroundPlace(e) ? { background: true } : {}) }));
+      ...(Number.isInteger(e.pid) && e.pid > 0 ? { pid: e.pid } : {}), ...(backgroundPlace(e) ? { background: true } : {}),
+      /* The start of its process, from which the list says how long it has run (src/process-lines.js detailNow). */
+      ...(Number.isFinite(e.startedAt) && e.startedAt > 0 ? { startedAt: e.startedAt } : {}) }));
   }
   /* The official tab of this window holding it, as this window finds it (`official`): the engine's place for it marked
      as that tab, or a place of its own when the engine names none, as Codex does for its page here. */
@@ -1229,13 +1232,7 @@ function createEngineSource(agent, deps) {
   if (typeof deps.setModel === 'function') {
     /* Never rejects, and always answers with every field Agent Tower reads (src/host/set-model.js does the change). */
     source.setModel = (sessionId, args) => {
-      const end = (r) => {
-        const o = r && typeof r === 'object' ? r : {};
-        const t = (v) => (typeof v === 'string' ? v.slice(0, 200) : '');
-        const from = o.from && typeof o.from === 'object' ? o.from : {};
-        return { outcome: ['set', 'unchanged', 'refused', 'failed'].includes(o.outcome) ? o.outcome : 'failed', reason: t(o.reason) || (o.outcome ? '' : 'no answer'),
-          model: t(o.model), effort: t(o.effort), label: t(o.label), from: { model: t(from.model), effort: t(from.effort) } };
-      };
+      const end = sourceAnswer;
       if (!trusted()) return Promise.resolve(end({ outcome: 'refused', reason: 'the workspace is not trusted' }));
       if (!mine(sessionId)) return Promise.resolve(end({ outcome: 'refused', reason: `this is not a ${agent.label} conversation` }));
       return Promise.resolve().then(() => deps.setModel(sessionId, args)).then(end, (e) => end({ outcome: 'failed', reason: String((e && e.message) || e) }));

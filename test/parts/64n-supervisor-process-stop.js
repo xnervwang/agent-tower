@@ -50,6 +50,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       eq([S.processRow({ pid: 5, startedAt: 1 }, S.HERE, { copy: 'stale' }).copy, S.processRow({ pid: 5, startedAt: 1 }, S.HERE, { copy: 'current' }).copy,
         'copy' in S.processRow({ pid: 5, startedAt: 1 }, S.HERE), 'copy' in S.processRow({ pid: 5, startedAt: 1 }, S.HERE, { copy: 'other' })],
       ['stale', 'current', false, false], 'a process row says which copy it runs only when it is told one');
+      /* The Supervisor panel reads the processes from the session list's row (src/session-list.js sessionOf), which keeps
+         which copy each runs, so that its button stops the one on the old copy rather than the one that started first. */
+      const L = require(path.join(root, 'src', 'session-list.js'));
+      const listed = L.sessionOf({ sessionId: 'A1', title: 'T', procs: [{ ...procs[1], copy: 'current' }, { ...procs[0], host: SHOWN, idle: false, startedAt: NOW - 30000, copy: 'stale' }] }).procs;
+      eq([listed.map((p) => p.copy), ps.oldOne(listed, windows, 'codex:A1').pid,
+        'copy' in L.sessionOf({ sessionId: 'A1', title: 'T', procs: [{ ...procs[0], copy: 'other' }] }).procs[0]],
+      [['current', 'stale'], OLD, false], 'the session list keeps which copy each process runs, and the button stops the one on the old copy though it started later');
     }
     const r = await ps.stop('A1', procs[0]);
     eq([r.stopped, r.work.length, calls], [true, 1, [['A1', OLD]]], 'a stop goes to the offered way with the conversation and the process');

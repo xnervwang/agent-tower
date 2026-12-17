@@ -34,23 +34,38 @@ const SP = require('./screen-px');
 let PX = 1;
 const near = (a, b) => SP.near(a, b, PX, 0.5);
 /* The part `box` (page pixels) of the window's picture `all`, which has the window's screen pixels from its top left: the
-   screen pixels the box touches. */
-function cutOut(all, box) {
-  const x0 = Math.max(0, Math.floor(box.x / PX)), y0 = Math.max(0, Math.floor(box.y / PX));
-  const w = Math.max(1, Math.min(all.width - x0, Math.ceil((box.x + box.width) / PX) - x0)), h = Math.max(1, Math.min(all.height - y0, Math.ceil((box.y + box.height) / PX) - y0));
+   screen pixels the box touches, `px` page pixels each (PX by default). */
+function cutOut(all, box, px = PX) {
+  const x0 = Math.max(0, Math.floor(box.x / px)), y0 = Math.max(0, Math.floor(box.y / px));
+  const w = Math.max(1, Math.min(all.width - x0, Math.ceil((box.x + box.width) / px) - x0)), h = Math.max(1, Math.min(all.height - y0, Math.ceil((box.y + box.height) / px) - y0));
   const data = Buffer.alloc(w * h * 4);
   for (let y = 0; y < h; y++) { const from = ((y0 + y) * all.width + x0) * 4; all.data.copy(data, y * w * 4, from, from + w * 4); }
   return { width: w, height: h, data };
 }
 
-/* In the page: the log scrolled to its top or its end, once two frames are drawn and it stays there. */
+/* In the page: the log scrolled to its top or its end, once two frames are drawn and it stays there. Its heights come
+   back in whole page pixels and a zoomed-out window scrolls by whole screen pixels, so there its end is up to a screen
+   pixel further off. The page takes a scroll for leaving the log's end only once it has seen the log at the end it
+   grew to (chat.js, the log's scroll listener): a log that was too short to scroll and has just been made long is
+   still followed to its end after a scroll to its top in the same frame, so it is scrolled to its end first, two
+   frames before, as a reader who scrolls up from there. */
 function logTo(end) {
   const log = document.getElementById('log');
-  log.scrollTop = end ? log.scrollHeight : 0;
-  return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+  const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const first = end ? Promise.resolve() : (log.scrollTop = log.scrollHeight, frames());
+  return first.then(() => {
+    log.scrollTop = end ? log.scrollHeight : 0;
+    return frames();
+  }).then(() => {
     const want = end ? log.scrollHeight - log.clientHeight : 0;
-    done(Math.abs(log.scrollTop - want) <= 1);
-  })));
+    const px = 1 / window.devicePixelRatio;
+    return Math.abs(log.scrollTop - want) <= 1 + (px > 1 ? px : 0);
+  });
+}
+/* In the page: how far the log is scrolled and how far it can be. */
+function logAt() {
+  const log = document.getElementById('log');
+  return { top: log.scrollTop, end: log.scrollHeight - log.clientHeight, ratio: window.devicePixelRatio };
 }
 /* In the page: the log's lane as its width less what its content gets, and the --sb the page put on the body. */
 function lane() {
@@ -134,7 +149,14 @@ async function run(t) {
       /* A zoomed-out window draws the lane in whole screen pixels and gives the box's widths back in whole page pixels:
          there the lane may come out up to two screen pixels off, the room for it the same as the lane. */
       check((PX > 1 ? Math.abs(l.lane - PANEL.log.lane) <= 2 * PX : l.lane === PANEL.log.lane) && l.sb === `${l.lane}px`, `(${name}) the log's lane is ${PANEL.log.lane}px, as the panel's, and the room the rail and an open request allow for (--sb) is the same`, l);
-      const top = atTop ? await thumbOf(LOG) : null;
+      /* Read with the log at its top all through: the page follows what grew in the log to its foot, and the room just
+         put in it can take it back there after the two frames logTo waits for. */
+      const top = atTop ? (await until(async () => {
+        const th = await thumbOf(LOG);
+        if (await f.evaluate(() => document.getElementById('log').scrollTop === 0)) return th;
+        await f.evaluate(logTo, false);
+        return null;
+      }, 15000, 100)) || await thumbOf(LOG) : null;
       check(!!top && top.found && near(top.width, PANEL.log.width) && near(top.right, PANEL.log.right),
         `(${name}) the log's thumb is drawn ${PANEL.log.width}px wide, its right edge ${PANEL.log.right}px left of the lane's right, as the panel's`, top);
       check(!!top && top.found && near(top.top, PANEL.log.top), `(${name}) at the log's top its thumb starts ${PANEL.log.top}px under the log's top, as the panel's`, top);
@@ -147,7 +169,7 @@ async function run(t) {
       const atEnd = long && !!(await until(async () => (await f.evaluate(logTo, true)) || null, 15000, 100));
       const end = atEnd ? await thumbOf(LOG) : null;
       check(!!end && end.found && near(end.bottom, PANEL.log.bottom) && near(end.width, PANEL.log.width),
-        `(${name}) at the log's end its thumb stops ${PANEL.log.bottom}px over the log's bottom, as the panel's`, end);
+        `(${name}) at the log's end its thumb stops ${PANEL.log.bottom}px over the log's bottom, as the panel's`, end || { atEnd, scrolled: await f.evaluate(logAt) });
       await f.evaluate(C.longLog, false);
 
       // The model popup's list's bar.
@@ -192,4 +214,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, PANEL };
+module.exports = { run, PANEL, cutOut };

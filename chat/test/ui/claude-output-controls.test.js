@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The controls of a Claude Code call row as the Claude Code panel's new look draws them: a folded command output shown
- * whole once its count is pressed, as tall as its lines, under a Show less floating at the right of its first line
- * that folds it again (media/claude-out-lines.js less, media/claude-out-fold.css, their wiring in media/chat.js); the
+ * The controls of a Claude Code call row as the Claude Code panel's new look draws them: a folded listing shown whole
+ * once its count is pressed, with a Show less after the count under the box that folds it again (media/claude-out-lines.js
+ * less, media/claude-out-fold.css, their wiring in media/chat.js); the
  * count of more lines with no fill under the pointer and its focus ring 2px inside it (media/claude-row-look.css); an
  * MCP row's Request pressed in a block of 24px or its line's height, its words in the text's colour under the pointer
  * and in the focus, its ring 1px inside (media/chat.css).
@@ -25,50 +25,62 @@ const ROW = rulesOf(read('claude-row-look.css'));
 const CHAT = ROW;
 const PAGE = read('chat.js');
 
-/* A stand-in for the parts of the DOM Show less uses. */
+/* A stand-in for the parts of the DOM Show less uses: the box and its foot, the count, then Open in editor. */
 function fakeBox() {
   const make = (tag) => {
-    const o = { tagName: tag.toUpperCase(), className: '', attrs: {}, parent: null };
+    const o = { tagName: tag.toUpperCase(), className: '', attrs: {}, parent: null, props: {} };
     const set = () => new Set(o.className.split(' ').filter(Boolean));
     o.classList = {
       toggle: (c, on) => { const s = set(); if (on) s.add(c); else s.delete(c); o.className = [...s].join(' '); },
+      add: (c) => o.classList.toggle(c, true),
+      remove: (c) => o.classList.toggle(c, false),
       contains: (c) => set().has(c),
     };
-    o.setAttribute = (k, v) => { o.attrs[k] = v; };
+    o.setAttribute = (k, v) => { o.attrs[k] = String(v); };
+    o.getAttribute = (k) => (k in o.attrs ? o.attrs[k] : null);
+    o.hasAttribute = (k) => k in o.attrs;
+    o.removeAttribute = (k) => { delete o.attrs[k]; };
+    o.style = { setProperty: (k, v) => { o.props[k] = v; }, removeProperty: (k) => { delete o.props[k]; } };
     o.dataset = {};
     o.remove = () => { if (o.parent) { o.parent.children = o.parent.children.filter((k) => k !== o); o.parent = null; } };
+    o.after = (k) => { k.remove(); const kids = o.parent.children; kids.splice(kids.indexOf(o) + 1, 0, k); k.parent = o.parent; };
+    Object.defineProperty(o, 'previousElementSibling', { get: () => (o.parent ? o.parent.children[o.parent.children.indexOf(o) - 1] || null : null) });
+    Object.defineProperty(o, 'isConnected', { get: () => !!o.parent });
     return o;
   };
-  const doc = { createElement: make };
+  const doc = { createElement: make, activeElement: null };
   const pre = make('pre');
   pre.ownerDocument = doc;
   pre.children = [make('span')];
-  Object.defineProperty(pre, 'firstChild', { get: () => pre.children[0] || null });
-  pre.prepend = (k) => { k.remove(); k.parent = pre; pre.children = [k, ...pre.children]; };
-  return { entry: { outPre: pre, outBox: make('div') }, pre };
+  const foot = make('div');
+  foot.children = [];
+  const entry = { outPre: pre, outBox: make('div'), outMore: make('button'), outOpen: make('button') };
+  for (const b of [entry.outMore, entry.outOpen]) { b.ownerDocument = doc; b.parent = foot; foot.children.push(b); }
+  return { entry, pre, foot };
 }
 
-test('a whole output has Show less as the first thing in its box, once, and the box marked whole; folded, neither', () => {
-  const { entry, pre } = fakeBox();
+test('a pressed listing has Show less after its count under the box, before Open in editor, once; folded, none', () => {
+  const { entry, pre, foot } = fakeBox();
   L.less(entry, false);
-  assert.equal(entry.outLess, undefined, 'no button made for an output never shown whole');
+  assert.equal(entry.outLess, undefined, 'no button made for an output never pressed open');
   assert.equal(entry.outBox.classList.contains('out-whole'), false);
+  entry.outPresses = 1;
   L.less(entry, true);
   const b = entry.outLess;
   assert.equal(b.tagName, 'BUTTON');
   assert.equal(b.type, 'button');
-  assert.equal(b.className, 'out-less out-less-top', 'drawn as the Show less over an output unfolded from its middle');
+  assert.equal(b.className, 'out-less out-less-list', 'not the one floating at the right of an output unfolded from its middle');
   assert.equal(b.dataset.outWhole, '', 'marked for the page\'s press of it');
-  assert.equal(b.attrs['aria-label'], 'Show less');
-  assert.equal(b.textContent, undefined, 'its words are drawn by the sheet, not put among the output\'s');
+  assert.equal(b.textContent, 'Show less', 'its words its own, under the box and not among the output\'s');
   assert.equal(L.SHOW_LESS, 'Show less');
-  assert.equal(pre.children[0], b);
-  assert.equal(entry.outBox.classList.contains('out-whole'), true);
+  assert.deepEqual(foot.children, [entry.outMore, b, entry.outOpen], 'between the count and Open in editor');
+  assert.equal(pre.children.includes(b), false, 'not in the box');
+  assert.equal(entry.outBox.classList.contains('out-whole'), true, 'the box as tall as the lines it shows');
   L.less(entry, true);
-  assert.equal(pre.children.filter((k) => k === b).length, 1, 'asked again, still one');
+  assert.equal(foot.children.filter((k) => k === b).length, 1, 'asked again, still one');
   assert.equal(entry.outLess, b, 'the same button');
   L.less(entry, false);
-  assert.equal(pre.children.includes(b), false);
+  assert.equal(foot.children.includes(b), false);
   assert.equal(entry.outBox.classList.contains('out-whole'), false);
 });
 
@@ -89,13 +101,27 @@ test('a listing\'s whole box is as tall as its lines; Show less only changes its
   assert.equal(box.overflow, 'visible');
   const TAILCSS = rulesOf(read('claude-out-tail.css'));
   const top = of(TAILCSS, 'body[data-agent="Claude Code"] .tool-out .out-less-top');
-  assert.equal(top.float, 'right');
-  assert.equal(top.margin, '-3px -6px -8px 6px', 'floating at the right of the first line, as the panel\'s');
+  assert.equal(top.float, 'right', 'the Show less of an output unfolded from its middle still floats at its first line');
+  const list = of(FOLD, 'body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list');
+  assert.deepEqual([list.margin, list.padding, list.border, list['line-height'], list.color, list['white-space']],
+    ['-1px 0 -4px -4px', '3px 5px 3px 7px', '1px solid transparent', '1.5', 'var(--at-ink-quiet)', 'nowrap'], 'a listing\'s drawn as its count is');
+  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out .out-foot > .out-more:not([hidden]) + button.out-less-list')['margin-left'], '-6px',
+    '2px after the count\'s edge, as the panel spaces them');
+  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(.out-midrow) > .out-more:not([hidden]) + button.out-less-list')['margin-left'], '-8px',
+    'under a shell call\'s box, whose foot sets its buttons 10px apart, 2px after the count\'s edge too');
+  assert.equal(list.display, 'inline-block', 'its words and arrow on one line, as every Show less');
+  assert.equal(read('claude-out-fold.css').includes('button.out-less-list::after'), false,
+    'its arrow up is the caret every Show less draws, not an arrow of its own');
+  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out.out-lined.out-whole .out-foot')['row-gap'], '5px',
+    'Open in editor wrapped under them a row and a half and 8px under their words');
+  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out .out-foot > button.out-less-list:hover').color, 'var(--vscode-foreground)');
   assert.equal(of(TAILCSS, 'body[data-agent="Claude Code"] .tool-out .out-less:hover').color, 'var(--vscode-foreground)');
-  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out button.out-less[data-out-whole]::before').content, '"Show less" / ""');
+  assert.equal(read('claude-out-fold.css').includes('button.out-less[data-out-whole]::before'), false, 'no words drawn by the sheet');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out button.out-less:hover').background, 'transparent', 'nothing drawn behind it');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]) .tool-out button.out-less:focus-visible')['outline-offset'], '-2px');
   assert.equal(of(FOLD, 'body:not([data-agent="Codex"]).vscode-high-contrast .tool-out button.out-less')['text-decoration'], 'underline');
+  assert.equal(of(FOLD, 'body:not([data-agent="Codex"]).vscode-high-contrast .tool-out.out-lined .out-foot > .out-less-list:hover:not(:focus-visible)').outline,
+    '1px dashed var(--vscode-focusBorder)', 'in high contrast a dashed line inside it under the pointer, as the count');
 });
 
 test('the count of more lines has no fill under the pointer and its focus ring inside it', () => {
