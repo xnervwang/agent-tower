@@ -121,20 +121,19 @@
   const needsReview = (h) => !!h && !h.isManaged && (h.trustStatus === 'untrusted' || h.trustStatus === 'modified');
   const reviewReason = (h) => (h.trustStatus === 'modified' ? 'Hook changed since last trusted' : h.trustStatus === 'untrusted' ? 'New hook' : '');
 
-  /* The layer of Codex's configuration a hook's source is in, as Codex's settings page sorts hooks into its layers: a
-     plugin's, the user's, the admin's (the system's and the managed ones), a project's, the session's flags, and an
-     unknown one. */
+  /* Which layer of Codex's configuration a hook's source belongs to, as Codex's settings page groups hooks: a plugin's,
+     the user's, the admin's (the system's and the managed ones), a project's, the session's flags, or unknown. */
   const HOOK_LAYERS = Object.freeze({ plugin: 'plugin', user: 'user', admin: 'admin', system: 'admin', mdm: 'admin', cloudRequirements: 'admin',
     cloudManagedConfig: 'admin', legacyManagedConfigFile: 'admin', legacyManagedConfigMdm: 'admin', project: 'project', sessionFlags: 'sessionFlags',
     unknown: 'unknown' });
   const layerOf = (source) => (Object.prototype.hasOwnProperty.call(HOOK_LAYERS, source) ? HOOK_LAYERS[source] : 'unknown');
-  /* The one layer hooks of `sources` (their source names) are all in, as Codex's Hook feedback link opens it; '' for
-     none or more than one. */
+  /* The single layer that all hooks from `sources` (source names) belong to, the layer Codex's Hook feedback link
+     opens; '' for none or more than one. */
   function hooksLayer(sources) {
     const layers = new Set((Array.isArray(sources) ? sources : []).filter((x) => typeof x === 'string' && x).map(layerOf));
     return layers.size === 1 ? [...layers][0] : '';
   }
-  /* A hook's layer (layerOf), a plugin's hook being in the plugins' whatever its source says. */
+  /* A hook's layer (layerOf); a plugin's hook is in the plugin layer whatever its source says. */
   const hookLayer = (h) => (h && (h.pluginId || h.source === 'plugin') ? 'plugin' : layerOf(h && h.source));
 
   /* The hooks by where they come from, in Codex's order: each plugin's, the user's config, the projects', the rest. */
@@ -920,7 +919,8 @@
             gear.setAttribute('aria-label', 'Settings');
             gear.append(icon('settings-gear'));
           }
-          /* A server's row is its name and its state, as Codex's page has it: how it starts is in its form (the gear). */
+          /* A server's row shows only its name and state, as on Codex's page; how it starts is in its form (the
+             gear). */
           out.push(row(s.name, stateLine(s), login(s), gear,
             toggle(s.enabled, 'Enable', (on) => send({ type: 'setMcp', name: s.name, enabled: on }))));
         }

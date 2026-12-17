@@ -21,9 +21,10 @@ body {
   color: var(--vscode-foreground);
   background: var(--vscode-editor-background);
 }
-/* The sections stay in view while the page scrolls, as Codex's navigation does; folded, only their icons. In a page
-   too narrow for the list and the section beside it, the list gives way down to the icons' width, the names cut short,
-   so that the section keeps its room (#main's min-width); it stays unfolded, as Codex's does at any width. */
+/* The sections stay in view while the page scrolls, as Codex's navigation does; folded, they show only their icons. In
+   a page too narrow for the list and the section beside it, the list shrinks down to the icons' width, with the names
+   cut short, so that the section keeps its room (#main's min-width). The list does not fold itself: Codex's stays
+   unfolded at any width. */
 #nav {
   flex: 0 1 auto;
   width: 148px;
@@ -68,7 +69,7 @@ body {
   justify-content: center;
   padding: 0;
 }
-/* A section's button narrower than its icon and name keeps what does not fit inside it. */
+/* A section's button narrower than its icon and name clips them. */
 .nav-item {
   overflow: hidden;
 }
@@ -107,7 +108,7 @@ body {
   gap: 16px;
   margin-bottom: 24px;
 }
-/* A title of one word wider than a narrow column, Personalization, breaks rather than run past the page's edge. */
+/* A one-word title wider than a narrow column, such as Personalization, breaks so that it stays inside the page. */
 h1 {
   margin: 0 0 4px;
   font-size: 1.85em;
@@ -117,9 +118,9 @@ h1 {
 .subtitle, .muted, .row-desc, .count, .for {
   color: var(--muted);
 }
-/* What the head has on the right, at most half of it: its buttons, the conversation it is for and the channel. The
-   conversation's name gives way on their line (it asks no room of its own, flex-basis 0, so it never moves to a line
-   of its own), and the buttons go onto a second line where they do not fit in that half. */
+/* What the head has on the right, at most half its width: its buttons, the conversation it is for and the channel. The
+   conversation's name shrinks to fit their line (flex-basis 0, so it never wraps to a line of its own), and the buttons
+   wrap onto a second line when they do not fit in that half. */
 .head-side {
   flex: none;
   display: flex;
@@ -128,7 +129,7 @@ h1 {
   gap: 8px;
   max-width: 50%;
 }
-/* In a column under 360px they go under the title, the whole column theirs, rather than past the page's edge. */
+/* In a column under 360px they go under the title and take its full width, so that they stay inside the page. */
 @container (max-width: 359px) {
   .head {
     flex-wrap: wrap;
@@ -176,8 +177,8 @@ h1 {
 .group-desc {
   margin-top: 4px;
 }
-/* A row's control goes under its words where the row has no room for both side by side, rather than past the page's
-   edge: in a narrow column, as Codex's stacked rows have their control under the words. */
+/* A row's control goes under its label where the row has no room for both side by side, as in Codex's stacked rows, so
+   that it stays inside a narrow column. */
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -195,8 +196,9 @@ h1 {
   flex-direction: column;
   gap: 4px;
 }
-/* In a column under 300px, where that share is under 120px, a row's words keep 120px beside its control, the control
-   going under them where that leaves it too little room, so that they are not two or three words a line. */
+/* In a column under 300px, where that share is under 120px, a row's label keeps 120px beside its control, and the
+   control goes under it when that leaves the control too little room, so that the label is not two or three words a
+   line. */
 @container (max-width: 299px) {
   .row > .row-text {
     min-width: min(100%, 120px);
@@ -439,8 +441,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 .primary:hover:not(:disabled) {
   background: var(--vscode-button-hoverBackground);
 }
-/* Add server, as Codex's page draws it: its secondary button in its toolbar size, 28px high with 8px sides and
-   corners of 10px, small words on 18px lines, on a 5% shade of the text colour (10% under the pointer), no edge. */
+/* Add server, as Codex's page draws it: Codex's secondary button in its toolbar size, on a 5% shade of the text colour
+   (10% on hover), with no border. */
 .secondary.add {
   display: inline-flex;
   align-items: center;
@@ -510,7 +512,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* No wider than the page leaves it, in a narrow one. */
+/* In a narrow page the choices menu is kept 40px narrower than the page. */
 .menu.choices {
   min-width: min(220px, 100vw - 40px);
   max-width: min(320px, 100vw - 40px);

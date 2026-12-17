@@ -487,9 +487,10 @@ body.cx-tl #log .permission.cx-perm-done > :not(.cx-perm-row):not(.cx-perm-qa) {
 .cx-form-asked[hidden] {
   display: none;
 }
-/* An MCP server's form's line in the log (codex-timeline.js paintFormLine), as Codex's page draws it for each form:
-   while the form waits over the message box, "<name> requests information" in grey where it was asked, no icon;
-   once answered the form is its "<name> requested information" row alone, chat.js's card put away under it. */
+/* The log's line for an MCP server's form (codex-timeline.js paintFormLine), as Codex's page draws one for each form:
+   while the form waits over the message box, a grey "<name> requests information" with no icon where the form was
+   asked; once it is answered, only the form's "<name> requested information" row, with chat.js's card put away under
+   it. */
 body.cx-tl #log .q-slot.cx-form-slot {
   display: block;
 }
@@ -536,12 +537,11 @@ body.cx-tl #dock > .question.cx-settings.docked {
   max-width: none;
   margin: 0;
 }
-/* While an MCP server's form waits, Codex's suggestion of settings or another, it is in the message box's place
-   (codex-timeline.js settleForms), as Codex's page has it: the box out of the page meanwhile, its words, files and
-   caret kept for when the card is answered. Under the card stays the
-   line Codex's page keeps there, the information and sound buttons and the context ring with its share, at the card's
-   left edge, 20px high and 24px a button: the box's edge (at rest, focused, in high contrast), its ground and every
-   other part of it give way. */
+/* While an MCP server's form waits, including Codex's settings suggestion, it takes the message box's place
+   (codex-timeline.js settleForms), as on Codex's page. The box is hidden meanwhile and keeps its text, files and caret
+   for when the card is answered. Under the card stays the line Codex's page keeps there, with the information and sound
+   buttons and the context ring with its share, at the card's left edge; the box's border in every state, its background
+   and the rest of its parts are hidden. */
 body.cx-tl #dock:has(> .question.cx-form.cx-asking:not([hidden])) > #composer,
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer {
   --box-raised: transparent;
@@ -631,9 +631,8 @@ body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #compose
 .cx-settings-head > .cx-q-close .codicon {
   font-size: 16px;
 }
-/* The number box and the tick box are Codex's: the box 112px wide and 28px high on the input boxes' colour, rounded
-   8px in a 1px edge; the tick box 16px, rounded 6px, on the same colour, filled with the page's primary colour and a
-   tick once it is ticked. */
+/* The number box and the tick box are Codex's, on the input boxes' colour with a 1px border; the tick box fills with
+   the page's primary colour and shows a tick once it is ticked. */
 .cx-settings-limit {
   box-sizing: border-box;
   width: 112px;
@@ -820,8 +819,8 @@ body .question.cx-form:not(.settled) .perm-title .perm-label {
 .question.cx-form .perm-actions > [hidden] {
   display: none;
 }
-/* An open request's title on a Codex page: a name the question does not have takes no room in it. The card, its title
-   and its fold button are drawn as on the other pages (claude-look.css, the request card). */
+/* On a Codex page an open request's title hides the tool name when the question has none. The card, its title and its
+   fold button are drawn as on the other pages (claude-look.css, the request card). */
 body[data-agent="Codex"] .permission:not(.settled) .perm-title > .tool-name:empty {
   display: none;
 }
@@ -1168,11 +1167,11 @@ body.cx-tl #log details.aside.cx-hook:not(.cx-folded) .cx-fold-line {
 /* A hook's feedback is no row of the turn's: no dot and no line down the left, as on Codex's page. Its words keep to
    the right part of the log, cut on their one line with an ellipsis where that is too narrow for them, its time on a
    line over them, and Hook feedback a small block 34px under them with a Copy message button beside it while the
-   pointer is on the feedback.
-   Codex's page draws the feedback as a message of the user's, in a bubble at most 70% of a column 10px wider than the
-   reply's, 16px in on either side: the words end 6px before the reply's right edge and are at most 70% of the column
-   less 25px, and Hook feedback ends 6px past that edge. The time over them is in the words' own colour at the stamps'
-   strength, as the other times of the page, not in the grey of the feedback. */
+   feedback is hovered.
+   Codex's page draws the feedback as a message from the user, in a bubble at most 70% of a column 10px wider than
+   the reply's, with 16px of padding: so the text ends 6px before the reply's right edge and is at most 70% of the
+   column less 25px wide, and Hook feedback ends 6px past that edge. The time above it is in the text colour, as dim
+   as the page's other timestamps, not in the feedback's grey. */
 body.cx-tl #log details.aside.cx-hook:not(.cx-notice)::before,
 body.cx-tl #log details.aside.cx-hook:not(.cx-notice)::after {
   display: none;
@@ -1217,8 +1216,8 @@ body.cx-tl[data-off~="timestamps"] #log .cx-hook-time {
   text-decoration: none;
   cursor: pointer;
 }
-/* A link on Codex's page: its dim words light up to the page's own colour under the pointer, with no line under them;
-   a click leaves no ring round it, the keyboard's focus does. */
+/* A link as on Codex's page: dim text that brightens to the page's foreground colour on hover, with no underline; a
+   click leaves no focus ring, keyboard focus does. */
 .cx-hook-link:hover {
   color: var(--vscode-foreground);
   text-decoration: none;
@@ -1453,8 +1452,8 @@ body.cx-tl #log .tool.cx-call:has(> .tool-body > .cx-diff) .tool-out {
   white-space: pre;
   padding-right: 12px;
 }
-/* An added line's number is green and a removed one's red, as on Codex's page; its code is coloured as code, the
-   keywords purple, as Codex's page colours a file's lines (highlight.js's classes, codex-timeline.js drawDiff). */
+/* An added line's number is green and a removed one's red, as on Codex's page, and the code has syntax colours,
+   keywords in purple, as Codex's page colours a file's lines (highlight.js's classes, codex-timeline.js drawDiff). */
 .cx-diff-add .cx-diff-n {
   color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
 }
@@ -1486,8 +1485,8 @@ body.cx-tl #log .tool.cx-call:has(> .tool-body > .cx-diff) .tool-out {
   color: color-mix(in srgb, var(--vscode-charts-green, #89d185) 70%, var(--muted));
   font-style: italic;
 }
-/* The box a change card opens over the page heads its file with the file's name in the page's words at 13px and its
-   counts at the right, and has no copy button, as Codex's page heads it. */
+/* The box a change card opens over the page heads its file with the file's name at 13px in the foreground colour and
+   the counts at the right, with no copy button, as Codex's page does. */
 .cx-diff-preview .cx-diff-head {
   font-size: 13px;
 }
@@ -1619,10 +1618,9 @@ body.cx-tl #log .notice.cx-limit {
   text-decoration: underline;
 }
 
-/* A call the user declined (chat.js marks its state's words declined, from the call's outcome) as the Claude Code
-   panel draws one, as the other pages draw it (claude-row-look.css): Declined in a pill at the row's end, the reading
-   ink on 17% of itself (the strong ink on 15% in a light theme, the contrast border in a high contrast one), and the
-   row's dot a ring 1.5px wide in the quiet ink with nothing inside it. */
+/* A call the user declined (chat.js marks its state text declined, from the call's outcome), drawn as on the Claude
+   Code panel and the other pages (claude-row-look.css): Declined in a pill at the row's end, and the row's dot an empty
+   ring in the quiet ink. */
 body.cx-tl #log .tool:not(.state-done) > .tool-head > .tool-state.declined:not(:empty) {
   --cx-outcome-ink: var(--at-ink-read, var(--vscode-foreground));
   --cx-outcome-share: 17%;
@@ -1693,14 +1691,10 @@ body.cx-tl #log .changes-card .cx-changes-head:hover .cx-changes-hover,
 body.cx-tl #log .changes-card .cx-changes-head:focus-within .cx-changes-hover {
   display: inline-flex;
 }
-/* The card as Codex's page draws it, in every theme, high contrast too: on the input boxes' colour at half strength
-   over the page, a step lighter than the page in a dark theme, in a 1px edge of the words' colour at 8%, rounded 10px,
-   as wide as the column Codex's page lays its replies in, 10px past the reply's right edge; its head 64px high, 12px
-   in at either side; the icon 24px, in the words' colour at 65%, in the middle of a 40px square rounded 10px on the side
-   bar's colour at 92%; the title 13px and medium; the counts 12px, on one line under it, 4px apart; Undo and View
-   changes 28px high, rounded 10px, in 12px words, Undo's arrow 14px, at 40% while it cannot be pressed, View changes on a
-   2.5% fill in a 1px edge at 8% of the words' colour. Where the card is narrow the title and the counts give up their
-   room first, cut with an ellipsis, and are gone before Undo and View changes give up any. */
+/* The card as Codex's page draws it, in every theme including high contrast: on the input boxes' colour at half
+   strength, which is a step lighter than the page in a dark theme, and as wide as the column Codex's page lays its
+   replies in, 10px past the reply's right edge. Where the card is narrow, the title and the counts give up their room
+   first, cut with an ellipsis, and are gone before Undo and View changes shrink at all. */
 body.cx-tl #log .changes-card .changes-box {
   border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
   border-radius: 10px;
@@ -1723,7 +1717,7 @@ body.cx-tl #log .changes-card .changes-icon {
 body.cx-tl #log .changes-card .changes-icon .codicon {
   font-size: 24px;
 }
-/* The icon is Codex's, drawn over the card's codicon: a square with a plus over a minus in it, in its 24px frame. */
+/* Codex's icon for the card, a square with a plus over a minus, in its 24px frame over the card's codicon. */
 body.cx-tl #log .changes-card .changes-icon .codicon-diff::before {
   content: '';
   display: block;
@@ -1775,8 +1769,8 @@ body.cx-tl #log .changes-card .changes-undo {
 body.cx-tl #log .changes-card .changes-undo .codicon {
   font-size: 14px;
 }
-/* Undo's arrow and Reapply's are Codex's, drawn over the button's codicon at 14px: an arrow turning back to the left,
-   and two arrows going round; so is the spinner while a press is under way (below). */
+/* Codex's arrows for Undo (turning back to the left) and Reapply (two arrows going round), 14px over the button's
+   codicon; the spinner below replaces them while a press is under way. */
 body.cx-tl #log .changes-card .changes-undo .codicon-discard::before {
   content: '';
   display: block;
@@ -1795,10 +1789,10 @@ body.cx-tl #log .changes-card .changes-undo .codicon-sync::before {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3.50205 16.6664V13.3333C3.50205 12.9661 3.79982 12.6683 4.16709 12.6683H7.5001L7.63389 12.682C7.93696 12.7439 8.16514 13.0119 8.16514 13.3333C8.16514 13.6547 7.93696 13.9227 7.63389 13.9847L7.5001 13.9984H5.47471C6.58687 15.2249 8.21848 16.0013 10.0001 16.0013C13.06 16.0013 15.586 13.711 15.9552 10.7513L15.9854 10.6195C16.0846 10.3266 16.3786 10.1335 16.6974 10.1732C17.0617 10.2186 17.3198 10.551 17.2745 10.9154L17.2247 11.2523C16.6301 14.7051 13.6225 17.3313 10.0001 17.3314C8.01108 17.3314 6.17193 16.5383 4.83213 15.2474V16.6664C4.83213 17.0335 4.53416 17.3312 4.16709 17.3314C3.79982 17.3314 3.50205 17.0336 3.50205 16.6664ZM4.04502 9.24936C3.99941 9.61354 3.66706 9.87179 3.30283 9.82651C2.93839 9.78106 2.67926 9.44877 2.72471 9.08432L4.04502 9.24936ZM10.0001 2.6683C11.994 2.66834 13.8372 3.46552 15.1778 4.76205V3.33334C15.1778 2.96617 15.4757 2.66846 15.8429 2.6683C16.2101 2.6683 16.5079 2.96607 16.5079 3.33334V6.66635C16.5079 7.03362 16.2101 7.33139 15.8429 7.33139H12.5099C12.1426 7.33139 11.8448 7.03362 11.8448 6.66635C11.845 6.29923 12.1427 6.00131 12.5099 6.00131H14.5255C13.4134 4.77489 11.7816 3.99842 10.0001 3.99838C6.94004 3.99838 4.41411 6.28948 4.04502 9.24936L3.38486 9.16635L2.72471 9.08432C3.1758 5.46703 6.26081 2.6683 10.0001 2.6683Z'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3.50205 16.6664V13.3333C3.50205 12.9661 3.79982 12.6683 4.16709 12.6683H7.5001L7.63389 12.682C7.93696 12.7439 8.16514 13.0119 8.16514 13.3333C8.16514 13.6547 7.93696 13.9227 7.63389 13.9847L7.5001 13.9984H5.47471C6.58687 15.2249 8.21848 16.0013 10.0001 16.0013C13.06 16.0013 15.586 13.711 15.9552 10.7513L15.9854 10.6195C16.0846 10.3266 16.3786 10.1335 16.6974 10.1732C17.0617 10.2186 17.3198 10.551 17.2745 10.9154L17.2247 11.2523C16.6301 14.7051 13.6225 17.3313 10.0001 17.3314C8.01108 17.3314 6.17193 16.5383 4.83213 15.2474V16.6664C4.83213 17.0335 4.53416 17.3312 4.16709 17.3314C3.79982 17.3314 3.50205 17.0336 3.50205 16.6664ZM4.04502 9.24936C3.99941 9.61354 3.66706 9.87179 3.30283 9.82651C2.93839 9.78106 2.67926 9.44877 2.72471 9.08432L4.04502 9.24936ZM10.0001 2.6683C11.994 2.66834 13.8372 3.46552 15.1778 4.76205V3.33334C15.1778 2.96617 15.4757 2.66846 15.8429 2.6683C16.2101 2.6683 16.5079 2.96607 16.5079 3.33334V6.66635C16.5079 7.03362 16.2101 7.33139 15.8429 7.33139H12.5099C12.1426 7.33139 11.8448 7.03362 11.8448 6.66635C11.845 6.29923 12.1427 6.00131 12.5099 6.00131H14.5255C13.4134 4.77489 11.7816 3.99842 10.0001 3.99838C6.94004 3.99838 4.41411 6.28948 4.04502 9.24936L3.38486 9.16635L2.72471 9.08432C3.1758 5.46703 6.26081 2.6683 10.0001 2.6683Z'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
 }
-/* While a press of Undo or Reapply is under way, its icon is Codex's spinner, drawn over the codicon at 14px: a ring at
-   30% under an arc three quarters of the way round, turning once in 2 s in 60 steps, as Codex's spinner turns; where
-   motion is reduced it stands still. The codicons' own sheet gives codicon-loading a 1 s eased turn with !important, so
-   the time and the steps are given with !important here too. */
+/* While a press of Undo or Reapply is under way, its icon is Codex's spinner, 14px over the codicon: a ring at 30%
+   under an arc three quarters of the way round, turning once every 2 s in 60 steps and standing still where motion is
+   reduced. The codicons' own sheet gives codicon-loading a 1 s eased turn with !important, so the duration and steps
+   here need !important too. */
 body.cx-tl #log .changes-card .changes-undo .codicon-loading::before {
   content: '';
   display: block;
@@ -1821,8 +1815,8 @@ body.vscode-reduce-motion.cx-tl #log .changes-card .changes-undo .codicon-loadin
     animation: none;
   }
 }
-/* View changes' arrow while the pointer is on the card's head is Codex's, drawn over the codicon at 14px: an arrow
-   going up and out to the right. */
+/* While the card's head is hovered, View changes shows Codex's arrow going up and out to the right, 14px over the
+   codicon. */
 body.cx-tl #log .changes-card .cx-changes-hover .codicon-link-external::before {
   content: '';
   display: block;
@@ -1838,9 +1832,9 @@ body.cx-tl #log .changes-card .changes-view {
   background: color-mix(in srgb, var(--vscode-foreground) 2.5%, transparent);
   color: var(--vscode-foreground);
 }
-/* Under the pointer Codex's page fills View changes with the theme's colour of a list row under the pointer (8% of
-   white in Dark 2026, 8% of black in Light 2026, #F2F2F2 in Light Modern) and keeps its edge. A ring round it is the
-   keyboard's focus (chat.css button:focus-visible), as Codex's page rings it only then; the pointer draws none. */
+/* On hover Codex's page fills View changes with the theme's list hover colour (8% white in Dark 2026, 8% black in Light
+   2026, #F2F2F2 in Light Modern) and keeps its border. It shows a focus ring only for keyboard focus (chat.css
+   button:focus-visible), as Codex's page does; a click shows none. */
 body.cx-tl #log .changes-card .changes-view:hover {
   border-color: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
   background: var(--vscode-list-hoverBackground);
@@ -2260,8 +2254,8 @@ body.cx-tl #log .tool.tl.other.cx-recourse::after {
 .cx-recourse-choice[aria-disabled="true"]:hover {
   color: inherit;
 }
-/* Before each suggestion Codex's arrow curving round to the right, in its 20px frame, in a box 1.5rem wide; under the
-   pointer it moves 2px on. */
+/* Codex's arrow curving round to the right before each suggestion, in its 20px frame and a 1.5rem box; on hover it
+   moves 2px to the right. */
 .cx-recourse-arrow {
   display: inline-flex;
   align-items: center;
@@ -2276,8 +2270,8 @@ body.cx-tl #log .tool.tl.other.cx-recourse::after {
 .cx-recourse-choice:not([aria-disabled="true"]):hover .cx-recourse-arrow svg {
   transform: translateX(2px);
 }
-/* How many actions automatic review denied, beside Worked for (codex-composer.js foldRow): Codex's shield with a
-   prompt in it before the words, 16px. */
+/* The count of actions automatic review denied, beside Worked for (codex-composer.js foldRow), led by Codex's 16px
+   shield with a prompt in it. */
 .cx-worked-mark {
   display: inline-flex;
   flex: none;
@@ -2287,8 +2281,8 @@ body.cx-tl #log .tool.tl.other.cx-recourse::after {
 .cx-worked-mark svg {
   display: block;
 }
-/* A review's Worked line stands 44px under the review's prompt, as on Codex's page, where the prompt's bubble keeps
-   that room under it. */
+/* A review's Worked line sits 44px below the prompt, as on Codex's page, where the prompt's bubble keeps that space
+   under it. */
 body.cx-tl #log .cx-worked.cx-review-worked {
   margin-top: 30px;
 }

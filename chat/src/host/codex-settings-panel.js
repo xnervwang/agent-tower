@@ -625,9 +625,9 @@ function createCodexSettings(deps) {
 
   return {
     VIEW_TYPE,
-    /* Opens the tab, or brings it to the front, for the Codex of conversation `sessionId` or of `channel`, on section
-       `want`, else on General: each Settings entry of Codex's page goes to its General section whatever the page
-       showed before, Hook feedback naming the section, and the layer, it goes to. */
+    /* Opens the tab, or brings it to the front, for the Codex that conversation `sessionId` or channel `channel` uses,
+       on section `want` or else on General. Codex's Settings entries all open its General section whatever was shown
+       before; Hook feedback names both the section and the layer to open. */
     open({ sessionId = '', channel = '', section: want = '', source = '' } = {}) {
       target = { sessionId: typeof sessionId === 'string' ? sessionId : '', channel: typeof channel === 'string' ? channel : '' };
       section = SECTIONS.includes(want) ? want : 'general';

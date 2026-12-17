@@ -599,14 +599,14 @@
   const SIGNAL_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round">'
     + '<path d="M6.16 11.66A2.6 2.6 0 0 1 9.84 11.66M4.32 9.82A5.2 5.2 0 0 1 11.68 9.82M2.48 7.98A7.8 7.8 0 0 1 13.52 7.98"/>'
     + '<circle cx="8" cy="13.5" r="0.9" fill="currentColor" stroke="none"/></g></svg>';
-  /* The icon before Hook feedback under a hook's feedback, Codex's own: a hook, its eye at the top and its two barbs
-     curving up from the bend, filled, in Codex's 16px frame. */
+  /* Codex's hook icon, shown before Hook feedback under a hook's feedback: a filled hook with its eye at the top and
+     its two barbs curving up from the bend, in Codex's 16px frame. */
   /* Codex's Copy message icon, two squares one over the other, in its 21px frame drawn at 16px (the Hook feedback
      row's copy button). */
   const COPY_SVG = '<svg width="16" height="16" viewBox="0 0 21 21" fill="none" aria-hidden="true" focusable="false"><path d="M13.468 11.1216C13.468 10.4107 13.468 9.91717 13.4367 9.53369C13.4137 9.25191 13.3758 9.0622 13.3244 8.91846L13.2687 8.78858C13.1148 8.48652 12.8803 8.23344 12.593 8.05713L12.466 7.98584C12.308 7.90546 12.0963 7.84854 11.7209 7.81787C11.3374 7.78656 10.8439 7.78662 10.133 7.78662H7.29999C6.58895 7.78662 6.09562 7.78654 5.7121 7.81787C5.43015 7.84091 5.24064 7.87872 5.09686 7.93018L4.96698 7.98584C4.66487 8.13977 4.41184 8.37419 4.23554 8.66162L4.16522 8.78858C4.08477 8.94657 4.02794 9.15811 3.99725 9.53369C3.96594 9.91718 3.96503 10.4107 3.96503 11.1216V13.9546C3.96503 14.6656 3.96592 15.159 3.99725 15.5425C4.02796 15.9182 4.08471 16.1296 4.16522 16.2876L4.23554 16.4136C4.41185 16.7012 4.66472 16.9353 4.96698 17.0894L5.09686 17.146C5.24061 17.1974 5.43024 17.2343 5.7121 17.2573C6.09562 17.2887 6.58895 17.2896 7.29999 17.2896H10.133C10.8439 17.2896 11.3374 17.2886 11.7209 17.2573C12.0965 17.2266 12.308 17.1698 12.466 17.0894L12.593 17.019C12.8804 16.8427 13.1148 16.5897 13.2687 16.2876L13.3244 16.1577C13.3759 16.0139 13.4137 15.8244 13.4367 15.5425C13.468 15.159 13.468 14.6656 13.468 13.9546V11.1216ZM14.798 13.1196C15.2528 13.118 15.6011 13.1147 15.8879 13.0913C16.2634 13.0606 16.475 13.0038 16.633 12.9233L16.759 12.8521C17.0466 12.6757 17.2808 12.4228 17.4348 12.1206L17.4914 11.9907C17.5428 11.847 17.5797 11.6572 17.6027 11.3755C17.634 10.992 17.6349 10.4985 17.6349 9.7876V6.95459C17.6349 6.24355 17.6341 5.75022 17.6027 5.3667C17.5797 5.08484 17.5428 4.89522 17.4914 4.75147L17.4348 4.62158C17.2807 4.31933 17.0466 4.06645 16.759 3.89014L16.633 3.81982C16.475 3.73932 16.2636 3.68256 15.8879 3.65186C15.5044 3.62052 15.011 3.61963 14.3 3.61963H11.467C10.7561 3.61963 10.2626 3.62054 9.87909 3.65186C9.59738 3.67487 9.40759 3.71179 9.26386 3.76318L9.13397 3.81982C8.83175 3.97382 8.57885 4.20802 8.40253 4.49561L8.33124 4.62158C8.25079 4.77957 8.19396 4.99114 8.16327 5.3667C8.13984 5.65352 8.13561 6.00178 8.13397 6.45654H10.133C10.822 6.45654 11.3791 6.4559 11.8293 6.49268C12.2873 6.5301 12.6937 6.6093 13.0705 6.80127L13.2883 6.92334C13.7839 7.22739 14.1878 7.66313 14.4533 8.18408L14.5197 8.32666C14.6642 8.66318 14.7291 9.02433 14.7619 9.42529C14.7987 9.8755 14.798 10.4326 14.798 11.1216V13.1196ZM18.965 9.7876C18.965 10.4766 18.9657 11.0337 18.9289 11.4839C18.8961 11.8848 18.8311 12.246 18.6867 12.5825L18.6203 12.7251C18.3548 13.246 17.9509 13.6818 17.4553 13.9858L17.2365 14.1079C16.8599 14.2998 16.4541 14.3791 15.9963 14.4165C15.6592 14.444 15.2624 14.4481 14.7951 14.4497C14.7935 14.917 14.7894 15.3138 14.7619 15.6509C14.7292 16.0516 14.664 16.4122 14.5197 16.7485L14.4533 16.8911C14.1878 17.4122 13.7841 17.8487 13.2883 18.1528L13.0705 18.2749C12.6937 18.4669 12.2873 18.5461 11.8293 18.5835C11.3791 18.6203 10.822 18.6196 10.133 18.6196H7.29999C6.6109 18.6196 6.05394 18.6203 5.6037 18.5835C5.20305 18.5508 4.84233 18.4855 4.50604 18.3413L4.36347 18.2749C3.84243 18.0094 3.40584 17.6056 3.10175 17.1099L2.97968 16.8911C2.78787 16.5145 2.70849 16.1087 2.67108 15.6509C2.6343 15.2006 2.63495 14.6437 2.63495 13.9546V11.1216C2.63495 10.4326 2.63431 9.8755 2.67108 9.42529C2.7085 8.96729 2.78771 8.56084 2.97968 8.18408L3.10175 7.96631C3.40585 7.47049 3.84235 7.06679 4.36347 6.80127L4.50604 6.73486C4.84236 6.59059 5.20302 6.52542 5.6037 6.49268C5.9405 6.46516 6.33707 6.4601 6.80389 6.4585C6.8055 5.99167 6.81056 5.5951 6.83807 5.2583C6.87549 4.80047 6.95482 4.39471 7.14667 4.01807L7.26874 3.79932C7.5728 3.30371 8.00855 2.89973 8.52948 2.63428L8.67206 2.56787C9.00854 2.42345 9.36978 2.35844 9.77069 2.32568C10.2209 2.28891 10.778 2.28955 11.467 2.28955H14.3C14.9891 2.28955 15.546 2.2889 15.9963 2.32568C16.4541 2.3631 16.8599 2.44247 17.2365 2.63428L17.4553 2.75635C17.951 3.06044 18.3548 3.49703 18.6203 4.01807L18.6867 4.16065C18.8309 4.49694 18.8962 4.85765 18.9289 5.2583C18.9657 5.70854 18.965 6.2655 18.965 6.95459V9.7876Z" fill="currentColor"/></svg>';
   const ANCHOR_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M8 1.6c1.4 0 2.525 1.125 2.525 2.525 0 1.2125-0.8625 2.225-2 2.4625v4.45c0 1.175 0.95 2.1375 2.1375 2.1375 1.1875 0 2.15-0.95 2.15-2.1375v-1.0875l-1 0.725c-0.2375 0.175-0.5625 0.125-0.7375-0.1125-0.175-0.2375-0.1125-0.5625 0.1125-0.7375l1.55-1.1125c0.4625-0.35 1.125-0.0125 1.125 0.575v1.75c0 1.7625-1.4375 3.2-3.2125 3.1875-1.1125 0-2.0875-0.575-2.65-1.45-0.575 0.8625-1.55 1.4375-2.6625 1.4375-1.7625 0-3.2-1.425-3.2-3.1875v-1.7375c0-0.5875 0.6625-0.925 1.125-0.575l1.55 1.1125c0.225 0.175 0.2875 0.5 0.1125 0.7375-0.175 0.2375-0.5 0.2875-0.7375 0.1125l-1-0.725v1.075c0 1.175 0.9625 2.1375 2.15 2.1375 1.175 0 2.1375-0.9625 2.1375-2.1375v-4.4375c-1.1375-0.2375-2-1.25-2-2.4625 0-1.4 1.125-2.525 2.525-2.525zM8 2.65c-0.8125 0-1.475 0.6625-1.475 1.475 0 0.8125 0.6625 1.475 1.475 1.475 0.8125 0 1.475-0.6625 1.475-1.475 0-0.8125-0.6625-1.475-1.475-1.475z" fill="currentColor"/></svg>';
-  /* A blocked turn's suggestions as Codex's page marks them (paintRecourse): its own hand, 16px, before the status line
-     while they are made, and its own arrow curving down and round to the right, in a 20px frame, before each one. */
+  /* Codex's marks for a blocked turn's suggestions (paintRecourse): its hand, 16px, before the status line while the
+     suggestions are made, and its arrow curving down and round to the right before each suggestion. */
   const RECOURSE_HAND_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M7.8 0.875c0.525 0 1 0.2625 1.2875 0.65 0.2625-0.175 0.575-0.275 0.9125-0.275 0.9 0 1.625 0.725 1.625 1.625v0.3125c0.175-0.075 0.375-0.1125 0.575-0.1125 0.9 0 1.625 0.7375 1.625 1.625v4.7625c0 1.525-0.475 2.9375-1.4375 3.9875-0.975 1.05-2.4 1.675-4.225 1.675-1.2 0-2.125-0.3-2.9375-0.875-0.8-0.5625-1.4625-1.375-2.175-2.35 0-0.0125-0.0125-0.025-0.025-0.0375-0.275-0.4375-0.7375-1.175-1.1375-1.8-0.2-0.3-0.3875-0.5875-0.5125-0.7875-0.075-0.1125-0.125-0.1875-0.1625-0.25l-0.05-0.075c0-0.0125-0.0125-0.0125-0.0125-0.0125l0 0c0 0 0-0.0125-0.0125-0.025-0.275-0.475-0.3625-0.975-0.2375-1.4125 0.1125-0.4375 0.4-0.775 0.7625-0.9625 0.7-0.3875 1.7-0.25 2.2375 0.6375l0.075 0.1125v-3.6875c0-0.8875 0.7375-1.625 1.625-1.625 0.225 0 0.4375 0.05 0.625 0.125 0.1875-0.7 0.8125-1.225 1.575-1.225zM7.8 1.9375c-0.3125 0-0.575 0.25-0.575 0.5625v4.3375c0 0.2875-0.2375 0.525-0.525 0.525-0.2875 0-0.525-0.2375-0.525-0.525v-3.2375c0-0.3125-0.2625-0.575-0.575-0.575-0.3125 0-0.575 0.2625-0.575 0.575v5.3875c0 0.225-0.15 0.4375-0.3625 0.5-0.225 0.075-0.4625-0.0125-0.5875-0.2l-1.05-1.525c0-0.0125-0.0125-0.025-0.0125-0.0375-0.225-0.375-0.5875-0.4125-0.85-0.275-0.125 0.075-0.2125 0.1875-0.25 0.3125-0.0375 0.125-0.025 0.3375 0.1375 0.625 0 0 0 0 0 0 0.0125 0.0125 0.025 0.0375 0.0375 0.075 0.0375 0.05 0.1 0.1375 0.1625 0.2375 0.1375 0.2 0.3125 0.4875 0.5125 0.8 0.4 0.6125 0.8625 1.3375 1.15 1.7875 0.7 0.9625 1.275 1.65 1.9125 2.1125 0.625 0.4375 1.325 0.675 2.3375 0.675 1.5625 0 2.7-0.5375 3.45-1.3375 0.75-0.8125 1.1625-1.9625 1.1625-3.275v-4.7625c0-0.3125-0.2625-0.575-0.575-0.575-0.3125 0-0.575 0.25-0.575 0.5625v2.575c0 0.3-0.2375 0.525-0.525 0.525-0.2875 0-0.525-0.225-0.525-0.525v-4.3875c0-0.325-0.2625-0.575-0.575-0.575-0.3125 0-0.575 0.25-0.575 0.575v3.3c0 0 0 0 0 0v0.6625c0 0.2875-0.2375 0.525-0.525 0.525-0.2875 0-0.525-0.2375-0.525-0.525v-4.3375c0-0.3125-0.2625-0.5625-0.575-0.5625z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/></svg>';
   const RECOURSE_ARROW_SVG = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3 4c0.42188 0 0.75 0.32813 0.75 0.75v3.5c0 1.25 1 2.25 2.25 2.25h9.1875l-2.71875-2.71875c-0.29687-0.29687-0.29687-0.76562 0-1.0625 0.29688-0.29687 0.76563-0.29687 1.0625 0l3.92188 3.92188c0.34375 0.34375 0.34375 0.875 0 1.20312l-3.92188 3.9375c-0.29687 0.29688-0.76562 0.29688-1.0625 0-0.29687-0.29687-0.29687-0.76562 0-1.0625l2.71875-2.71875h-9.1875c-2.07812 0-3.75-1.67187-3.75-3.75v-3.5c0-0.42187 0.32813-0.75 0.75-0.75z" fill="currentColor"/></svg>';
   /* Whether a notice is the line Codex's page draws across the log when the account's usage limit stops a turn (the view
@@ -1943,22 +1943,22 @@
       if (form) { paintForm(entry, item, form, open); return; }
       entry.cxAsk = true;
     }
-    /* What an MCP server's form says in the log, as Codex's page words it (its suggestion of settings too): `line`,
-       "<name> requests information" while it waits and "<name> requested information" once answered; and `result`,
-       how it was answered: Accepted, Declined or Cancelled by the answer's action (`action`, the view model's, else
-       what this page sent), Accepted for one answered with no action known, or Completed. `decision` is the view
-       model's. */
+    /* What the log says for an MCP server's form, worded as on Codex's page (the settings suggestion included): `line`
+       is "<name> requests information" while it waits and "<name> requested information" once answered; `result` is how
+       it was answered: Accepted, Declined or Cancelled by the answer's action (`action`, from the view model, else what
+       this page sent), Accepted when it was answered with no known action, and Completed for any other decision.
+       `decision` is the view model's. */
     const FORM_ANSWERS = Object.freeze({ accept: 'Accepted', decline: 'Declined', cancel: 'Cancelled' });
     function formWords(form, { decision = null, action = '' } = {}) {
       if (!decision) return { line: `${form.name} requests information`, result: '' };
       const result = FORM_ANSWERS[action] || (decision === 'answered' ? FORM_ANSWERS.accept : 'Completed');
       return { line: `${form.name} requested information`, result };
     }
-    /* An MCP server's form's line in the log, as Codex's page draws it for each form, its suggestion of settings too:
-       while the form waits over the message box or its turn there, a grey line where it was asked (its place kept in
-       the log, chat.js's askSlot or settleForms' cxSlot), "<name> requests information", and over the form itself
-       while that is in the log; once answered the form is one row of its own, "<name> requested information", folded, which opens to
-       the form's words in grey and how it was answered. */
+    /* Draws the log's line for an MCP server's form, or for Codex's settings suggestion, as Codex's page draws one for
+       each. While the form waits over the message box, or for its turn there, the line is a grey "<name> requests
+       information" where the form was asked (its place in the log kept by chat.js's askSlot or settleForms' cxSlot),
+       and the same line sits over the form while the form is in the log. Once answered, the form is one folded row of
+       its own, "<name> requested information", which opens to the form's text in grey and how it was answered. */
     function paintFormLine(entry, item, form) {
       if (!form) return;
       const words = formWords(form, { decision: item.decision, action: item.action || entry.cxAction || '' });
@@ -1970,7 +1970,8 @@
       }
       put(entry.cxFormWaitLabel, words.line);
       const slot = entry.askSlot && entry.askSlot.parentNode ? entry.askSlot : entry.cxSlot;
-      /* Over the message box, or waiting its turn for it (settleForms): its line in its place in the log. */
+      /* Over the message box, or waiting for its turn there (settleForms): the line stays at the form's place in the
+         log. */
       const away = !!(entry.el.parentNode && (entry.el.parentNode.id === 'dock' || entry.el.classList.contains('cx-form-queued')) && slot && slot.parentNode);
       if (!done && away) {
         if (entry.cxFormWait.parentNode !== slot) slot.replaceChildren(entry.cxFormWait);
@@ -2012,7 +2013,7 @@
       put(entry.cxFormAnswer, words.result);
     }
     /* Codex's suggestion of settings for the task (settingsRequest), as Codex's page draws it in the message box's
-       place: Update settings for better results?, ChatGPT suggested these changes based on your request., a × that
+       place: its title and the line under it (SETTINGS_WORDS), a × that
        cancels it; each setting's name, what it is now, an arrow and what to change it to (a menu of the reasoning
        efforts, a box for the number of sub-agents, which says so when it is below those already loaded or starting);
        Make this my default where the settings can be kept; Cancel, and Update for this session, Update my defaults
@@ -2101,18 +2102,17 @@
     /* The page's dock, where the message box is (deps.dock for a test), or null. */
     const dockEl = () => (typeof deps.dock === 'function' ? deps.dock() : typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('dock') : null);
     /* Codex's page shows one request at a time, in the message box's place: a question of Codex's own (chat.js's ccAsk
-       card) comes first, then an approval, then an MCP server's form (its suggestion of settings too), the latest of
-       each, as of one turn (the view model ends the requests of a turn once the next starts); one already answered
-       stays until its answer is in.
-       The others wait their turn out of the page: an approval hidden, its call's row in the log; a question hidden,
-       its card back in its place in the log (chat.js's askSlot) and its Question row there; a form with its line in
-       the log (cx-form-queued). A form's card chat.js leaves in the log, so this page puts the one shown in the dock
-       itself, under Work locally, right over the box, which codex-timeline.css takes out of the page but for its line
-       of buttons, its place in the log kept (cxSlot) for its line there, and back in that place once it no longer
-       waits (undockSettings). A card in the dock is marked docked, as chat.js marks the cards it docks, so that the
-       log drawn anew takes it out of the dock. */
+       card) first, then an approval, then an MCP server's form (or the settings suggestion), the latest of each within
+       one turn (the view model ends a turn's requests once the next turn starts). One already answered stays until its
+       answer is in. The others wait out of the page: an approval is hidden, with its call's row in the log; a question
+       is hidden, with its card back at its place in the log (chat.js's askSlot) and its Question row there; a form
+       keeps its line in the log (cx-form-queued). chat.js leaves a form's card in the log, so this page moves the one
+       shown into the dock itself, under Work locally and right over the box, which codex-timeline.css hides except for
+       its line of buttons. The form's place in the log is kept (cxSlot) for its line, and the card goes back there once
+       it no longer waits (undockSettings). A card in the dock is marked docked, like the cards chat.js docks, so that
+       redrawing the log takes it out of the dock. */
     const dockables = new Set();
-    /* The approvals and questions of Codex's own that wait (paintRequest), for settleForms. */
+    /* Approvals and Codex's own questions that are waiting (paintRequest), kept for settleForms. */
     const asking = new Set();
     const isApproval = (e) => e.item.kind === 'permission' || !!e.approvalCard;
     const isAsk = (e) => !!e.ccAsk && !e.approvalCard && e.item.kind === 'question';
@@ -2163,8 +2163,8 @@
         paintFormLine(e, e.item, mcpForm(e.item));
       }
     }
-    /* A form this page put in the dock, or kept waiting its turn (settleForms), back in its place in the log once it
-       no longer waits there. */
+    /* Puts a form back at its place in the log once it no longer waits, whether this page moved it into the dock or
+       held it back (settleForms). */
     function undockSettings(entry) {
       const slot = entry.cxSlot;
       if (!slot || !slot.parentNode) return;
@@ -2176,9 +2176,10 @@
       slot.remove();
       entry.el.classList.remove('cx-form-queued');
     }
-    /* An approval or a question of Codex's own waiting its turn (settleForms): out of the page, so that neither the
-       keys chat.js gives the request shown nor this page's (openRequest) answer it; a question's card back in its
-       place in the log, out of the dock where chat.js puts it, as chat.js answers the question it finds there. */
+    /* Holds back an approval or a Codex question while another request is shown (settleForms): it is hidden, so that
+       neither the keys chat.js gives the shown request nor this page's (openRequest) answer it, and a question's card
+       goes back to its place in the log, out of the dock where chat.js puts it, since chat.js answers the question it
+       finds there. */
     function holdAsk(e) {
       e.cxQueued = true;
       e.el.hidden = true;
@@ -2187,8 +2188,9 @@
         e.el.classList.remove('docked');
       }
     }
-    /* Its turn come, or answered while it waited: shown again where chat.js shows it, a question's card over the box
-       under Work locally as chat.js docks it while it waits, and in its place in the log once answered. */
+    /* Shows a held-back request again once its turn comes or it is answered while waiting, where chat.js shows it: a
+       question's card over the box under Work locally, as chat.js docks it while it waits, or at its place in the log
+       once answered. */
     function showAsk(e, dock) {
       if (!e.cxQueued) return;
       e.cxQueued = false;
@@ -2241,7 +2243,7 @@
         if (entry.form) entry.form.before(entry.cxFormWords);
         if (entry.hint) entry.hint.hidden = true;
       }
-      /* Named by the server's name, as the Claude Code panel names the server of a form it draws. */
+      /* The title uses the server's name, as the Claude Code panel does for a form it draws. */
       if (entry.heading) entry.heading.replaceChildren(el('span', 'perm-label perm-heading', `MCP server \u201c${form.server}\u201d asks for your input`));
       put(entry.cxFormWords, form.message);
       entry.cxFormWords.hidden = !form.message;
@@ -2851,10 +2853,10 @@
       for (const [id, r] of reviewLines) if (!kept.has(id)) { r.el.remove(); reviewLines.delete(id); }
       for (const e of entries) if (out.has(e) || (e.el.cxMarks && e.el.cxMarks['cx-review-work-out'])) mark(e.el, 'cx-review-work-out', out.has(e));
     }
-    /* Where the hooks that gave a hook's feedback (`entry`) come from, as Codex's page finds them for its Hook feedback
-       link: the source of each Stop hook run whose feedback is the feedback's words, among the runs its turn ended with
-       (the turn's figures' hookRuns), or, for feedback that came between turns, those the turn before it ended with.
-       [] when none is known, such as while its turn still runs. */
+    /* The sources of the hooks that gave a hook's feedback (`entry`), found as Codex's page finds them for its Hook
+       feedback link: the source of each Stop hook run, among those its turn ended with (the turn's figures' hookRuns),
+       whose feedback matches the feedback's text; for feedback that came between turns, the runs the previous turn
+       ended with. [] when none is known, such as while its turn is still running. */
     function hookSources(entry) {
       const item = (entry && entry.item) || {};
       const words = String(item.text || '').trim();
@@ -2876,9 +2878,9 @@
     /* A hook's feedback, which made the turn go on, and a notice Agent Tower sent the agent: their words on the right, as
        Codex's page draws a message from the user's side, folded to one dim line (asideFold) that a click opens on all of
        them and folds again, a click that selects words aside. A hook's feedback has its time on a line over its words,
-       as the official panel stamps a message from the user's side, and under them Hook feedback with its hook icon, a small
-       link to the hooks' settings, a Copy message button beside it while the pointer is on the feedback, as Codex's
-       page draws it. */
+       as the official panel shows a user message's time, and under them Hook feedback with its hook icon, a small link
+       to the hooks' settings, and a Copy message button beside it while the feedback is hovered, as Codex's page draws
+       it. */
     function paintAside(entry) {
       const item = entry.item || {};
       const line = asideFold(item);
@@ -2924,8 +2926,8 @@
         const anchor = el('span', 'cx-hook-anchor');
         anchor.setAttribute('aria-hidden', 'true');
         anchor.innerHTML = ANCHOR_SVG;
-        /* A link to the hooks' settings, as on Codex's page: the Codex settings open at Hooks, at the layer of the
-           hooks that gave this feedback (hookSources) when they are of one. */
+        /* A link to the hooks' settings, as on Codex's page: Codex Settings opens at Hooks, at the layer of the hooks
+           that gave this feedback (hookSources) when they all come from one. */
         const link = el('a', 'cx-hook-link');
         link.setAttribute('href', '#');
         link.append(anchor, el('span', null, 'Hook feedback'));
