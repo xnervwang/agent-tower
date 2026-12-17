@@ -5168,6 +5168,34 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    if (!real && step('claude-other-process')) {
+      /* A window of its own for lib/claude-other-process.js: a home, a chat home and a Codex home of its own, its Claude
+         Code channel the stand-in claude program, its conversations run in the window; there a claude -p run's time in
+         the session list's hover, and Stop the old process with a terminal's claude that has an inbox socket. */
+      const q = { exts: path.join(root, 'exts-other-process'), user: path.join(root, 'user-other-process'), folder: p.folder, control: path.join(root, 'ctl-other-process') };
+      const homeO = path.join(root, 'home-other-process');
+      const homes = cleanEnv(homeO, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-other-process'), CODEX_HOME: path.join(root, 'codex-home-other-process'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const standInLog = path.join(root, 'other-process-stand-in.jsonl');
+      let installed = false;
+      const ownWindow = async () => {
+        if (!installed) {
+          for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+          const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+          if (r.status !== 0) throw new Error(`installing ${vsix} for the claude-other-process window failed: ${r.out}`);
+          writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
+            'agentTower.chat.claude.channels': [{ name: 'Stand-in', program: process.execPath, args: [path.join(__dirname, 'helper', 'claude-stand-in.js')], env: { CLAUDE_STAND_IN_LOG: standInLog } }] });
+          installed = true;
+        }
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-other-process-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await require('./lib/claude-other-process').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeO, folder: p.folder, env: qEnv, log: standInLog });
+    }
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

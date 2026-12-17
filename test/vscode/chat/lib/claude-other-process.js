@@ -1,0 +1,207 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Another process that has a Claude Code conversation open, on Linux, in a window of its own whose Claude Code channel
+ * is the stand-in claude program (helper/claude-stand-in.js) and whose conversations run in the window:
+ *
+ *   - A claude -p run on a conversation no tab of the window shows, named by a session record as Claude Code writes one
+ *     (entrypoint sdk-cli, its start in startedAt): the session list's hover says how long it has run, and with the
+ *     pointer left on the row that time goes on, though nothing the engine lists changes (src/process-lines.js
+ *     detailNow). The engine lists the row again only when something changes or a minute after it last did, so before
+ *     this the hover kept the time of that listing.
+ *   - "Release notes", open in a tab with its program in Agent Tower, whose plan records background work in that
+ *     program, and a terminal's claude on the same conversation that listens on the inbox socket its session record
+ *     names. Its lead's Supervisor panel offers Stop the old process for Agent Tower's program, which started first; the
+ *     button stops it, and the message listing the background work that stopped with it, which Agent Tower's engine
+ *     cannot deliver while the terminal has the conversation open, reaches the terminal's process through its inbox
+ *     socket as one line of a user message (src/supervisors/process-stop.js tellAbout, post). The lead is told of the
+ *     stop and not that the message did not reach the conversation.
+ *
+ * The window, its home and its processes are this step's own; the stand-ins for the other processes are small node
+ * programs this step starts and stops.
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const cp = require('child_process');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const { TURN } = require('../helper/claude-stand-in');
+const SOURCE = 'claude-code';
+const CORE = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ap = (e.isActive ? e.exports : await e.activate()).agentTower;';
+const SIDEBAR = '#workbench\\.parts\\.sidebar';
+const WORK = { id: 'bwatch7', type: 'local_bash', description: 'Watch the release build' };
+/* A process that only waits; and one that also takes what is written to the inbox socket it is given, into a file. */
+const IDLE = 'setInterval(() => {}, 1e9);';
+const INBOX = `const net = require('net'), fs = require('fs'); const [sock, out] = process.argv.slice(1);
+net.createServer((c) => { let b = ''; c.on('data', (d) => { b += d; }); c.on('end', () => fs.appendFileSync(out, b)); }).listen(sock, () => fs.writeFileSync(out + '.ready', '1'));
+setInterval(() => {}, 1e9);`;
+
+const alive = (pid) => { try { const s = fs.readFileSync(`/proc/${pid}/stat`, 'latin1'); return s.slice(s.lastIndexOf(')') + 2)[0] !== 'Z'; } catch (_) { return false; } };
+const lines = (file) => { try { return fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; } };
+const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (_) { return ''; } };
+/* The seconds a "running for" time says: "45s", "1m 5s". */
+const secondsOf = (t) => { const m = /running for (?:(\d+)m )?(\d+)s/.exec(t || ''); return m ? Number(m[1] || 0) * 60 + Number(m[2]) : -1; };
+
+/* t: { check, shot, until, sleep, frameWith, open, home, folder, env, log }: open() a window of this step's own on
+   home `home` with environment `env`, as lib/window.js open() returns it with ext() for the chat's handle; `log` the
+   stand-in's log of the window's channel. */
+async function run(t) {
+  const { check, shot, until, sleep, frameWith, home, folder, env, log } = t;
+  if (process.platform !== 'linux') { console.log('  note  claude-other-process runs on Linux: the session records\' process starts are read from /proc'); return; }
+  const { startOf } = require(path.join(ROOT, 'src', 'engines', 'claude', 'processes.js'));
+  const { pidDomain } = require(path.join(ROOT, 'src', 'engines', 'claude', 'machine.js'));
+  const supervisors = path.join(home, '.agent-work-plan', 'supervisors');
+  const claudeDir = path.join(home, '.claude');
+  const sessionsDir = path.join(claudeDir, 'sessions');
+  /* The inbox socket's path is kept short: a Unix socket's path has room for about a hundred bytes. */
+  let base = fs.mkdtempSync(path.join(os.tmpdir(), 'atop-'));
+  if (base.length > 60) base = fs.mkdtempSync('/tmp/atop-');
+  const kids = [];
+  let w = null;
+  const start = (code, args = []) => { const c = cp.spawn(process.execPath, ['-e', code, ...args], { stdio: 'ignore' }); kids.push(c); return c; };
+  const record = (pid, o) => {
+    fs.mkdirSync(sessionsDir, { recursive: true });
+    fs.writeFileSync(path.join(sessionsDir, `${pid}.json`), JSON.stringify({ pid, cwd: folder, startedAt: Date.now(), kind: 'interactive', procStart: startOf(pid),
+      pidDomain: pidDomain(), version: '2.1.347', ...o }));
+  };
+  const programsOf = (id) => lines(log).filter((l) => Array.isArray(l.args) && l.args.includes('--input-format') && l.args.includes(id)).map((l) => l.pid);
+  const pageOf = async (b, id) => {
+    for (const f of b.page.frames()) {
+      try { if (await f.evaluate((x) => !!document.getElementById('input') && document.body.dataset.conversation === x, id)) return f; } catch (_) { /* not ready */ }
+    }
+    return null;
+  };
+  const tabs = (b) => b.call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
+    .map((x) => ({ id: x.input.uri.path.split("/")[1], label: x.label, active: x.isActive }));`);
+  const say = async (f, words) => {
+    await f.fill('#input', words);
+    await f.press('#input', 'Enter');
+    return !!await until(() => f.evaluate((closing) => (document.body.dataset.status === 'idle' && document.getElementById('log').textContent.includes(closing)) || null, TURN.closing), 60000, 500);
+  };
+  const fresh = async (b, words) => {
+    const known = ((await tabs(b)) || []).map((x) => x.id);
+    await b.call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newClaudeConversation");').catch(() => {});
+    const id = await until(async () => { const x = ((await tabs(b)) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
+    const f = id ? await until(() => pageOf(b, id), 30000) : null;
+    return f && await say(f, words) ? { id, f } : null;
+  };
+  const rowOf = async (id) => ((await w.ext('return api.test.sessions();').catch(() => null)) || []).find((r) => r.id === id) || null;
+  try {
+    // OP1. A window of its own, with three conversations, each with a turn of the stand-in.
+    w = await t.open();
+    const trust = await w.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
+      return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);`, folder);
+    if (!check(!!trust && trust.trusted, 'claude-other-process: the workspace folder is trusted for Claude Code', trust)) return;
+    const runs = await fresh(w, 'Summarize the parser.');
+    const notes = runs ? await fresh(w, 'Show me the three calls.') : null;
+    const lead = notes ? await fresh(w, 'Reply when you are told something.') : null;
+    if (!check(!!runs && !!notes && !!lead, 'claude-other-process: three Claude Code conversations open in tabs of their own and each plays the stand-in\'s turn',
+      { runs: !!runs, notes: !!notes, lead: !!lead })) return;
+    const P = runs.id, C = notes.id, L = lead.id;
+    await w.ext('return api.test.rename(arg.id, arg.title);', { id: P, title: 'Parser summary' }).catch(() => {});
+    await w.ext('return api.test.rename(arg.id, arg.title);', { id: C, title: 'Release notes' }).catch(() => {});
+    await w.ext('return api.test.rename(arg.id, arg.title);', { id: L, title: 'Stop lead' }).catch(() => {});
+
+    // OP2. Parser summary's tab closed, a claude -p run goes on with it; the session list's hover says how long it has run.
+    await w.call('const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg); await vscode.window.tabGroups.close(tabs); return true;', P);
+    /* Its program in the window ends as the tab closes, or once idle a while later; the hover below is the same either way. */
+    await until(() => (programsOf(P).every((pid) => !alive(pid)) ? true : null), 30000, 250);
+    const runP = start(IDLE);
+    await until(() => (alive(runP.pid) ? true : null), 5000, 50);
+    record(runP.pid, { sessionId: P, entrypoint: 'sdk-cli', status: 'busy', statusUpdatedAt: Date.now() });
+    const from = Date.now();
+    await w.call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;');
+    const sl = await until(async () => { for (const f of w.page.frames()) { try { if (await f.evaluate(() => !!document.querySelector('.sl-root .sl-new'))) return f; } catch (_) { /* not it */ } } return null; }, 30000);
+    const rowSel = `.sl-row[data-key='${JSON.stringify([SOURCE, P])}']`;
+    const listed = sl ? await until(() => sl.evaluate((s) => !!document.querySelector(s) || null, rowSel), 30000, 250) : null;
+    if (!check(!!listed, 'claude-other-process: the session list lists Parser summary', { list: !!sl })) return;
+    await sl.locator(rowSel).first().hover();
+    const hoverText = () => sl.evaluate(() => { const x = document.querySelector('.sl-hover'); return x && !x.classList.contains('sl-hidden') ? x.textContent : ''; }).catch(() => '');
+    const first = await until(async () => { const h = await hoverText(); return /Runs in a claude -p run/.test(h) && secondsOf(h) >= 0 ? h : null; }, 20000, 250);
+    check(!!first && new RegExp(`pid ${runP.pid}, running for \\d+s`).test(first), 'claude-other-process: Parser summary\'s hover says a claude -p run has it, with its pid and how long it has run',
+      { hover: first });
+    /* With the pointer left on the row, the time goes on as the list is drawn again (its tick every 30 s), before the
+       engine lists the row again, which it does a minute after it last did. */
+    const later = await until(async () => { const h = await hoverText(); return secondsOf(h) >= 20 ? h : null; }, Math.max(1000, 55000 - (Date.now() - from)), 500);
+    const firstSeconds = secondsOf(first), laterSeconds = secondsOf(later);
+    check(!!later && laterSeconds > firstSeconds && laterSeconds <= Math.round((Date.now() - from) / 1000) + 2,
+      'claude-other-process: with the pointer left on the row, the hover\'s "running for" goes on with the time, within the minute before the engine lists the row again',
+      { first: firstSeconds, later: laterSeconds, seconds: Math.round((Date.now() - from) / 1000), hover: later || await hoverText() });
+    await shot('claude-other-process-01-running-for', { on: w.page, part: SIDEBAR, features: ['claude other process running for'],
+      expect: `The session list in the side bar, its pointer on the row of Parser summary, dimmed as open elsewhere, and the hover box under it. The box says "Runs in a claude -p run" and under it "pid ${runP.pid}, running for ${laterSeconds}s" or a little more, not "running for 0s" or "running for 1s".` });
+    await w.page.mouse.move(5, 5);
+
+    // OP3. Release notes' program records background work; a terminal's claude has the conversation open with an inbox socket.
+    const own = await until(() => { const p = programsOf(C).filter(alive); return p.length === 1 ? p[0] : null; }, 10000);
+    if (!check(!!own, 'claude-other-process: the window\'s channel started one stand-in program for Release notes, which runs', { programs: programsOf(C) })) return;
+    const data = path.join(claudeDir, 'plugins', 'data', 'agent-work-plan-steps');
+    fs.mkdirSync(data, { recursive: true });
+    fs.writeFileSync(path.join(data, `${C}.tasks`), JSON.stringify({ pid: own, domain: pidDomain(), tasks: [{ ...WORK, status: 'running' }] }));
+    const sock = path.join(base, 'in.sock'), got = path.join(base, 'got.jsonl');
+    const term = start(INBOX, [sock, got]);
+    if (!check(!!await until(() => (fs.existsSync(`${got}.ready`) ? true : null), 10000, 50), 'claude-other-process: the terminal\'s stand-in listens on its inbox socket')) return;
+    record(term.pid, { sessionId: C, entrypoint: 'cli', status: 'idle', statusUpdatedAt: Date.now(), messagingSocketPath: `uds:${sock}` });
+    const cKey = C.toLowerCase(), lKey = L.toLowerCase();
+    const tableFile = path.join(supervisors, 'stewards.json');
+    fs.mkdirSync(supervisors, { recursive: true });
+    fs.writeFileSync(`${tableFile}.tmp`, JSON.stringify({ version: 5,
+      stewards: { [lKey]: { manages: [cKey], at: Date.now(), title: 'Stop lead', names: { [cKey]: 'Release notes' }, paths: {} } },
+      leads: { [cKey]: { lead: lKey, term: 1, at: Date.now(), why: 'first' } }, tickets: {} }));
+    fs.renameSync(`${tableFile}.tmp`, tableFile);
+    const led = await until(async () => {
+      const x = await w.call(`${CORE} return ap.stewardsOf(${JSON.stringify(SOURCE)}, arg);`, C).catch(() => null);
+      return Array.isArray(x) && x.some((y) => y.sessionId === L && y.lead === true) ? x : null;
+    }, 20000);
+    const two = await until(async () => { const r = await rowOf(C); return r && Array.isArray(r.procs) && r.procs.length === 2 ? r : null; }, 30000, 500);
+    check(!!led && !!two && two.procs.some((p) => p.pid === term.pid), 'claude-other-process: Stop lead leads Release notes, which two processes run: the window\'s and the terminal\'s',
+      { led: !!led, procs: two && two.procs });
+
+    // OP4. Stop lead in front, its Supervisor panel's Stop the old process stops Agent Tower's program.
+    const lTab = w.page.locator('.tabs-container .tab', { has: w.page.locator('.label-name', { hasText: 'Stop lead' }) }).first();
+    await lTab.click().catch(() => {});
+    const lf = await frameWith(w.page, '#input', 30000, L);
+    await w.call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
+    const boxSel = `input[data-key=${JSON.stringify(cKey)}]`;
+    const panel = await frameWith(w.page, boxSel, 30000);
+    const button = panel ? await until(() => panel.evaluate((sel) => {
+      const li = document.querySelector(sel) && document.querySelector(sel).closest('li');
+      const b = li && li.querySelector('.stop-old');
+      return b ? { title: b.title, text: li.textContent.replace(/\s+/g, ' ').trim() } : null;
+    }, boxSel), 20000) : null;
+    if (!check(!!button && new RegExp(`^Stops pid ${own},`).test(button.title), 'claude-other-process: the Supervisor panel offers Stop the old process for Agent Tower\'s program of Release notes, which started first',
+      { button })) return;
+    await shot('claude-other-process-02-button', { on: w.page, features: ['claude stop old inbox'],
+      expect: 'Stop lead\'s tab in front, with the Supervisor panel open below it: a row for Release notes, ticked, with "2 processes" and a Stop the old process button.' });
+    await panel.evaluate((sel) => document.querySelector(sel).closest('li').querySelector('.stop-old').click(), boxSel);
+    const stopped = await until(() => (!alive(own) ? true : null), 20000, 100);
+    const line = await until(() => (read(got).includes('\n') ? read(got) : null), 20000, 100);
+    let message = null;
+    try { message = line ? JSON.parse(line.trim().split('\n')[0]) : null; } catch (_) { message = null; }
+    const content = message && message.message ? String(message.message.content || '') : '';
+    check(!!stopped && alive(term.pid) && !!message && message.type === 'user' && message.from === 'agent-tower' && line.trim().split('\n').length === 1
+      && /^Agent Tower notice, not a message from the user: another process was also running this conversation and has been stopped\./.test(content)
+      && content.includes(WORK.id) && content.includes(WORK.description),
+    'claude-other-process: the button stops Agent Tower\'s program, and the terminal\'s process gets, on its inbox socket, one user message from Agent Tower listing the background work that stopped with it',
+    { stopped: !!stopped, terminal: alive(term.pid), line: (line || '').slice(0, 600) });
+    const told = lf ? await until(() => lf.evaluate(() => {
+      const t = document.getElementById('log').textContent;
+      return /stopped its process pid \d+/.test(t) ? { button: /from the Stop the old process button/.test(t), lost: /did not reach it/.test(t) } : null;
+    }).catch(() => null), 30000, 250) : null;
+    check(!!told && told.button && !told.lost, 'claude-other-process: Stop lead is told of the stop from the button, and not that the message did not reach Release notes', told);
+    await lf.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; }).catch(() => {});
+    await w.page.mouse.move(2, 450);
+    await shot('claude-other-process-03-told', { on: w.page, features: ['claude stop old inbox'],
+      expect: `Stop lead's tab in front. Its log ends with a message that is not the user's, from Agent Tower: "- "Release notes" (${cKey}): Agent Tower stopped its process pid ${own}, started <date and time> UTC, in Agent Tower, from the Stop the old process button.", and the stand-in's turn for it. Nothing says the message "did not reach it". The Supervisor panel below no longer offers Stop the old process on Release notes' row.` });
+  } finally {
+    if (w) await w.close().catch(() => {});
+    for (const c of kids) if (c.exitCode === null) { try { c.kill('SIGTERM'); } catch (_) { /* gone */ } }
+    try { fs.rmSync(base, { recursive: true, force: true }); } catch (_) { /* left */ }
+    await sleep(300);
+  }
+}
+
+module.exports = { run };
