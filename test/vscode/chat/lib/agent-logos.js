@@ -20,8 +20,8 @@
  * works them out, the same on the three agents' pages, and the wordmark at the height the panel puts its own at, which
  * a taller message box does not change; on shorter pages the words giving way as the panel's do, Recent sessions cut
  * away whole once it has no room, and the message box with sixteen lines no taller than the panel lets its own grow;
- * on a Claude Code or OpenCode page the send button with nothing to send dashed in the two high contrast themes, as the
- * panel's; then the same page with its first message answered, in a dark, a light and a high contrast theme: its rows,
+ * on every agent's page the send button with nothing to send dashed in the two high contrast themes, as the panel's;
+ * then the same page with its first message answered, in a dark, a light and a high contrast theme: its rows,
  * its header's title and its message box 16px from the page's sides, as the panel keeps its chat at that width.
  */
 const fs = require('fs');
@@ -739,9 +739,8 @@ async function run(t) {
       // AL7b. The same page in Dark 2026 on shorter pages, its group split under it: the words give way as the Claude
       // Code panel's do, Recent sessions cut away whole once it has no room (shortOff); with sixteen lines the box
       // grows as far as the panel lets its own (Codex's on a Codex page), its words then scrolling, and the words over
-      // it give way as the panel's do; on a Claude Code or OpenCode page, the send button with nothing to send has a
-      // dashed edge in the theme's contrast border and no fill in the two high contrast themes, as the panel's, and a
-      // Codex page's keeps its own.
+      // it give way as the panel's do; on every agent's page, the send button with nothing to send has a dashed edge
+      // in the theme's contrast border and no fill in the two high contrast themes, as the panel's.
       await lookTheme(LOOK_THEMES[0]);
       const split = (left, part) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg[0], groups: [{ size: arg[1] }, { size: 1 - arg[1] }] }, { size: 1 - arg[0] }] }); return true;', [left, part]);
       /* The chat's group `wantW` by `wantH` pixels of page, the share of the editor area for each set again from what it took. */
@@ -817,10 +816,7 @@ async function run(t) {
           const x = ready || await g.evaluate(readShort).catch(() => null);
           const s = x && x.send;
           if (s) console.log(`  note  send button, ${agent} ${th.name}: ${s.width} ${s.style} rgb ${s.edge} (contrast border ${x.contrast}, a 1px line ${x.hair}), fill ${s.fill}, opacity ${s.opacity}`);
-          if (agent === 'codex') {
-            check(!!s && s.empty && s.style !== 'dashed', `send button, ${th.name}: a Codex page's send button with nothing to send keeps its own edge`, x && x.send);
-            continue;
-          }
+          /* A Codex page's too, as codex-101-all draws it (chat.css): the other pages' empty send button. */
           check(!!s && s.empty && s.style === 'dashed' && s.width === x.hair && s.edge === x.contrast && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.fill) && s.opacity === '1',
             `send button, ${th.name}: a ${NAMES[agent]} page's send button with nothing to send has a 1px dashed edge in the theme's contrast border and no fill, as the Claude Code panel's`, x && { send: s, contrast: x.contrast, hair: x.hair });
           if (agent !== 'claude') continue;
