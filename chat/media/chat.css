@@ -1069,6 +1069,12 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) #log .tool.tl.bg-runs:
 body.vscode-light[data-agent="Claude Code"] #log .tool.tl.bg-runs::before {
   --bg-ring: var(--cc-clay);
 }
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) #log .tool.tl.bg-runs::before {
+  --bg-ring: var(--oc-blue);
+}
+body.vscode-light[data-agent="OpenCode"] #log .tool.tl.bg-runs::before {
+  --bg-ring: var(--oc-deep);
+}
 body.vscode-high-contrast #log .tool.tl.bg-runs::before {
   border-width: 2px;
 }
@@ -4857,7 +4863,8 @@ body.vscode-high-contrast .next-notice-btn:hover:not(:focus-visible) {
    (the page's ground .05 lighter and at least .195 in a dark theme, white 40% into it in a light one, the page's own in
    high contrast), edged with the strong hairline, with 12px corners and no shadow. While the focus is in it the edge is
    the colour of the mode (--box-mode): by default the page's own edge, Claude's orange on a Claude Code page (its clay
-   in a light theme) and the theme's accent on the others and in high contrast. On a Claude Code or OpenCode page it is
+   in a light theme), OpenCode's blue on an OpenCode page (a deeper blue in a light theme) and the theme's accent on a
+   Codex page and in high contrast. On a Claude Code or OpenCode page it is
    the text colour while edits are accepted, the theme's accent in plan mode, whose edge at rest takes 30% of it too,
    and the panel's error red, one that leans to orange pulled back to red, while permissions are bypassed. High contrast
    rings the focused box 2px in that colour, its edge at rest the contrast border. */
@@ -5550,7 +5557,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #send.empty {
 }
 /* On a Claude Code page the send and stop buttons and the message box's edge while it has the focus are in Claude's
    orange, as on the Claude Code panel: the buttons filled in its clay with ivory marks, the send button with nothing
-   to send a faint orange with a dimmed mark. An OpenCode page and a high contrast theme keep the theme's colours. */
+   to send a faint orange with a dimmed mark. A high contrast theme keeps the theme's colours. */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) {
   --cc-orange: #d97757;
   --cc-clay: #c6613f;
@@ -5581,6 +5588,39 @@ body.vscode-high-contrast[data-agent="Claude Code"] #stop {
   background: var(--cc-clay);
   border-color: var(--cc-clay);
   color: #faf9f5;
+}
+/* An OpenCode page draws the same parts in OpenCode's blue, the bottom right block of Agent Tower's mark, as a Claude
+   Code page draws them in Claude's orange: the edge in the blue (a deeper blue in a light theme), the buttons filled in
+   the deeper blue with white marks, the send button with nothing to send a faint blue with a dimmed mark, and in a high
+   contrast theme the stop button alone in the deeper blue. --cc-edge carries the blue to the box's edge, a card's edge
+   with the focus in it, the context ring and the agent map's working mark. */
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) {
+  --oc-blue: #5aa9ff;
+  --oc-deep: #3f94ed;
+  --cc-edge: var(--oc-blue);
+  --cc-tint: color-mix(in srgb, var(--oc-blue) 18%, transparent);
+}
+body.vscode-light[data-agent="OpenCode"] {
+  --cc-edge: var(--oc-deep);
+  --cc-tint: color-mix(in srgb, var(--oc-blue) 16%, transparent);
+}
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) .send-btn {
+  background: var(--oc-deep);
+  color: #ffffff;
+}
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) .send-btn:hover {
+  background: color-mix(in srgb, var(--oc-deep) 92%, black);
+}
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) #send.empty {
+  opacity: 1;
+  background: var(--cc-tint);
+  color: color-mix(in srgb, var(--oc-blue) 64%, transparent);
+}
+body.vscode-high-contrast[data-agent="OpenCode"] #stop {
+  --oc-deep: #3f94ed;
+  background: var(--oc-deep);
+  border-color: var(--oc-deep);
+  color: #ffffff;
 }
 .stop-mark {
   width: 10px;
@@ -7312,6 +7352,16 @@ body.vscode-light[data-agent="Claude Code"] .focus-line.state-running:not(.waiti
   background: var(--cc-clay);
   box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cc-clay) 30%, transparent);
 }
+/* On an OpenCode page it is OpenCode's blue, a deeper blue in a light theme. */
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) .focus-line.state-running:not(.waiting)::before {
+  background: var(--oc-blue);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oc-blue) 35%, transparent);
+  animation: none;
+}
+body.vscode-light[data-agent="OpenCode"] .focus-line.state-running:not(.waiting)::before {
+  background: var(--oc-deep);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oc-deep) 30%, transparent);
+}
 /* A turn whose command still runs in the background has a ring for its dot, as the panel's new look draws it. */
 .focus-line.tl.goes-on::before {
   box-sizing: border-box;
@@ -7325,6 +7375,12 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.tl.goes-on
 }
 body.vscode-light[data-agent="Claude Code"] .focus-line.tl.goes-on::before {
   border-color: var(--cc-clay);
+}
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) .focus-line.tl.goes-on::before {
+  border-color: var(--oc-blue);
+}
+body.vscode-light[data-agent="OpenCode"] .focus-line.tl.goes-on::before {
+  border-color: var(--oc-deep);
 }
 body.vscode-high-contrast .focus-line.tl.goes-on::before {
   border-width: 2px;
@@ -8050,6 +8106,9 @@ body #toBottom.has-new::after {
   background: #d97757;
   box-shadow: 0 0 0 2px var(--page-bg);
 }
+body[data-agent="OpenCode"] #toBottom.has-new::after {
+  background: #5aa9ff;
+}
 /* The channel picker, hidden when the agent has only one channel. */
 .mode-pick.channel-pick:has(#channel[hidden]) {
   display: none;
@@ -8653,6 +8712,15 @@ body.vscode-light[data-agent="Claude Code"] .tool.tl.state-running:not(.waiting,
   background: #c6613f;
   box-shadow: 0 0 0 2.5px rgb(198 97 63 / 0.3);
 }
+body[data-agent="OpenCode"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before {
+  background: #5aa9ff;
+  box-shadow: 0 0 0 2.5px rgb(90 169 255 / 0.35);
+  animation: none;
+}
+body.vscode-light[data-agent="OpenCode"] .tool.tl.state-running:not(.waiting, .asking)::before {
+  background: #3f94ed;
+  box-shadow: 0 0 0 2.5px rgb(63 148 237 / 0.3);
+}
 
 /* agentTower.chat.contextUsageThreshold (chat.js applyHead). */
 #ring.below-threshold {
@@ -8701,6 +8769,14 @@ body #status.working {
 body.vscode-light #status.working,
 body.vscode-high-contrast-light #status.working {
   --st-dots: #c6613f;
+}
+/* On an OpenCode page the dots are OpenCode's blue, a deeper blue in a light theme. */
+body[data-agent="OpenCode"] #status.working {
+  --st-dots: #5aa9ff;
+}
+body.vscode-light[data-agent="OpenCode"] #status.working,
+body.vscode-high-contrast-light[data-agent="OpenCode"] #status.working {
+  --st-dots: #3f94ed;
 }
 body #status.working::before {
   content: none;
