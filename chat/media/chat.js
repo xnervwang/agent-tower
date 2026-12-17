@@ -11823,13 +11823,15 @@
    * one in use checked. The select stays where it is and holds the mode, so Shift+Tab and a pick both set it and send
    * its change; the pill shows the icon of the mode in use. A Codex page has its own (codex-chrome.js).
    */
-  const MODE_ICONS = Object.freeze({ default: 'hand', build: 'hand', acceptEdits: 'code', 'build:auto': 'code', plan: 'file-text', auto: 'auto',
+  const MODE_ICONS = Object.freeze({ default: 'hand', build: 'hand', acceptEdits: 'code', 'build:auto': 'code', plan: 'plan', auto: 'auto',
     bypassPermissions: 'warning', 'build:bypass': 'warning', dontAsk: 'circle-slash' });
-  /* The two icons the codicons have nothing close to: a raised hand, and an A in a ring. */
+  /* The icons the codicons have nothing close to: a raised hand, an A in a ring, and plan mode's page with a bar down its
+     left side, as the Claude Code panel marks plan mode. */
   const DRAWN_ICONS = Object.freeze({
     hand: ['M5.5 8.6V4a.8.8 0 0 1 1.6 0v3.4', 'M7.1 7.2V2.9a.8.8 0 0 1 1.6 0v4.3', 'M8.7 7.2V3.6a.8.8 0 0 1 1.6 0v3.9',
       'M10.3 7.6V5.4a.8.8 0 0 1 1.6 0v4.2c0 2.6-1.6 4.4-4 4.4-1.5 0-2.6-.7-3.4-2L2.7 9.4a.8.8 0 0 1 1.3-.9l1.5 1.7'],
     auto: ['M8 1.9a6.1 6.1 0 1 1 0 12.2A6.1 6.1 0 0 1 8 1.9z', 'M5.7 11 8 5l2.3 6', 'M6.5 9.1h3'],
+    plan: ['M4 2.2h8a.8.8 0 0 1 .8.8v10a.8.8 0 0 1-.8.8H4a.8.8 0 0 1-.8-.8V3a.8.8 0 0 1 .8-.8z', 'M5.6 2.2v11.6', 'M7.6 5.6h3.2', 'M7.6 8h3.2', 'M7.6 10.4h2'],
   });
   function modeIcon(value) {
     const name = MODE_ICONS[value] || 'robot';
@@ -11865,6 +11867,8 @@
     if (!ownModeMenu()) return;
     const at = modePick.firstElementChild;
     const value = modeSelect.value || '';
+    /* The mode in use, for the sheets that colour the stop button by it (claude-plan-states.css). */
+    document.body.dataset.clMode = value;
     if (at && at !== modeSelect && at.dataset.mode !== value) {
       const next = modeIcon(value);
       next.dataset.mode = value;
