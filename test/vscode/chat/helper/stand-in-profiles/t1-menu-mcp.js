@@ -3,13 +3,14 @@
 // All rights reserved.
 
 'use strict';
-/* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/t1-menu-mcp.js: mcp_status
-   answers with the MCP servers of SERVERS, as Claude Code reports them: one of each of the project, local and user
-   scopes, two claude.ai connectors that never connected, and the editor's server the engine gives the program itself
-   (in process, named claude-vscode). For Customize's dialogs, shaped as Claude Code answers them: get_hooks_listing
-   no hooks, the events PreToolUse and Stop and no policy in the way; list_permission_rules the two allow rules of
-   RULES from the user's settings and the folder the session started in; get_memory_dialog the project's instructions,
-   the auto-memory folder and auto-memory on. Every other request is that of t1-menu-picks.js. */
+/* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/t1-menu-mcp.js:
+   mcp_status answers with the MCP servers of SERVERS, as Claude Code reports them: one of each of the project, local
+   and user scopes, two claude.ai connectors that never connected, and the editor's server the engine gives the
+   program itself (in process, named claude-vscode). For Customize's dialogs, shaped as Claude Code answers them:
+   get_hooks_listing a hook before Bash runs, the events PreToolUse and Stop and no policy in the way;
+   list_permission_rules the two allow rules of RULES from the user's settings and the folder the session started in;
+   get_memory_dialog the project's instructions, the auto-memory folder and auto-memory on. Every other request is
+   that of t1-menu-picks.js. */
 const picks = require('./t1-menu-picks');
 
 const SERVERS = Object.freeze([
@@ -28,12 +29,13 @@ const SERVERS = Object.freeze([
 ]);
 
 const FOLDER = '/projects/stand-in/demo';
-const RULES = Object.freeze(['Bash(npm test)', 'Read(./docs/**)']);
+const RULES = Object.freeze(['mcp__docs__search_pages', 'Bash(npm test)']);
 
 function control(request, defaults) {
   if (request.subtype === 'mcp_status') return { mcpServers: JSON.parse(JSON.stringify(SERVERS)) };
   if (request.subtype === 'get_hooks_listing') {
-    return { hooks: [], events: [], policy: { disabledByPolicy: false, managedOnly: false, pluginOnly: false, allDisabled: false, policyHookCount: 0 },
+    const config = { type: 'command', command: 'echo stand-in' };
+    return { hooks: [{ event: 'PreToolUse', matcher: 'Bash', source: 'userSettings', config, type: 'command', editable: { matcher: 'Bash', config } }], events: [], policy: { disabledByPolicy: false, managedOnly: false, pluginOnly: false, allDisabled: false, policyHookCount: 0 },
       eventCatalog: [{ name: 'PreToolUse', summary: 'Before tool execution', supportsMatcher: true }, { name: 'Stop', summary: 'Right before Claude concludes its response', supportsMatcher: false }] };
   }
   if (request.subtype === 'list_permission_rules') {

@@ -286,7 +286,7 @@ async function run(t) {
       if (kind === 'permissions') {
         check(!!x.workspace && x.workspace.padBottom === '8px' && nearPx(x.workspace.height, x.workspace.main + 8), `${cmd}: the working folder's row is 8px over its end, as a rule's is`, x.workspace);
         if (x.firstHead !== null) check(x.firstHead === '0px', `${cmd}: the first kind's heading at the top of what the dialog holds`, x.firstHead);
-        check(x.rules.every((y) => y.padBottom === '8px' && nearPx(y.desc, y.width) && (!y.remove || (nearPx(y.remove.height, 24) && nearPx(y.remove.right, 0) && y.remove.weight === '500'))),
+        check(x.rules.length === 2 && x.rules.some((y) => y.desc !== null) && x.rules.every((y) => y.padBottom === '8px' && (y.desc === null || nearPx(y.desc, y.width)) && (!y.remove || (nearPx(y.remove.height, 24) && nearPx(y.remove.right, 0) && y.remove.weight === '500'))),
           `${cmd}: a rule 8px over its end, what it does as wide as its row, Remove 24px high at the row's right end at 500`, x.rules);
       }
       if (kind === 'memory') {

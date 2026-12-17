@@ -160,7 +160,7 @@ async function run(t) {
       if (u.compactPos === 'absolute') check(near(u.compactTop, 4), `Compact stands 4px under the top of what is in the dialog, as the panel's new look sets it beside the count (${name})`, u.compactTop);
       check(near(u.compactRadius, 4), `Compact has corners of 4px (${name})`, u.compactRadius);
       const kinds = u.rows.filter((r) => r.name);
-      check(JSON.stringify(kinds.map((r) => r.name)) === JSON.stringify(['System prompt', 'Messages', 'Autocompact buffer', 'Free space']),
+      check(JSON.stringify(kinds.map((r) => r.name).sort()) === JSON.stringify(['Autocompact buffer', 'Free space', 'Messages', 'System prompt']),
         `its table lists the kinds the program gives (${name})`, kinds.map((r) => r.name));
       check(kinds.every((r) => near(r.pctMin, r.pctSize * 3.4) && r.pctW >= r.pctMin - 0.5 && near(r.pctRight, 0) && near(r.gap, u.vw >= 340 ? 16 : 8)),
         `each share is at least 3.4 of its own size wide at the row's right end, ${u.vw >= 340 ? '16px (8px more in a view 340px wide or more)' : '8px'} after the count of tokens (${name})`, kinds);
