@@ -47,7 +47,8 @@ function readOwn() {
     const code = m.querySelector('.bubble code');
     const fork = m.querySelector('button.fork.msg-actions');
     const btn = (b) => (b && !b.hidden ? { rect: rect(b), position: getComputedStyle(b).position, color: getComputedStyle(b).color, bg: getComputedStyle(b).backgroundColor,
-      arrow: !!b.querySelector('.codicon') && getComputedStyle(b.querySelector('.codicon')).display !== 'none' } : null);
+      arrow: !!b.querySelector('.codicon') && getComputedStyle(b.querySelector('.codicon')).display !== 'none',
+      focused: document.activeElement === b, ring: getComputedStyle(b).outlineStyle, ringOffset: getComputedStyle(b).outlineOffset } : null);
     return {
       words: (m.querySelector('.bubble') || {}).textContent || '',
       box: rect(box), pad: [bs.paddingTop, bs.paddingRight, bs.paddingBottom, bs.paddingLeft].map(parseFloat),
@@ -125,9 +126,20 @@ async function run(t) {
           await shot('claude-own-message-03-opened-dark', { features: ['claude-own-message'], part: common.EDITOR,
             expect: 'The same tab with the long message opened: its box is about two fifths of the window high with a scrollbar at its right, its lines scrolling inside it, and a "Show less" button with an up arrow held at the foot of the box. The box does not run the whole message down the page.' });
         }
+        /* A click of the pointer moves the focus on to the button that takes the clicked one's place, which draws no
+           focus ring, as the Claude Code panel's fold button draws none after a click. */
+        check(ol.less.focused && ol.less.ring === 'none', `${tag}: after the click Show less has the focus and draws no focus ring`, ol.less);
         await c.f.locator('#log > .msg.user').nth(1).locator('.fold-less').click();
         const back = await when((x) => x.long && x.long.more && !x.long.less);
         check(!!back && near(back.long.box.height, l.box.height), `${tag}: Show less folds it back as it was`, back && back.long);
+        check(!!back && back.long.more.focused && back.long.more.ring === 'none', `${tag}: and Show more then has the focus, with no focus ring`, back && back.long.more);
+        /* From the keys the button that takes the focus draws the ring, 2px inside its edge as the panel's. */
+        await c.f.locator('#log > .msg.user').nth(1).locator('.fold-more').press('Enter');
+        const keyed = await when((x) => x.long && x.long.less && x.long.less.focused);
+        check(!!keyed && keyed.long.less.ring !== 'none' && keyed.long.less.ringOffset === '-2px',
+          `${tag}: Enter on Show more opens it and Show less takes the focus with its ring 2px inside its edge`, keyed && keyed.long.less);
+        await c.f.locator('#log > .msg.user').nth(1).locator('.fold-less').press('Enter');
+        await when((x) => x.long && x.long.more && !x.long.less);
       }
       // OM4. Fork or rewind on pointing.
       await c.f.locator('#log > .msg.user').first().locator('.user-box').hover();

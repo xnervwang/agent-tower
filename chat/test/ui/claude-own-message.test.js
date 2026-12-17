@@ -67,8 +67,10 @@ test('Fork or rewind is a 24px square inside the box, 6px from its right, with a
   assert.strictEqual(rule(`${P} .msg-actions-icon`), 'width: 16px; height: 16px;');
 });
 
-test('the pinned copy leaves 35px at its right for a 24px arrow in the text colour, placed from the bottom', () => {
-  assert.strictEqual(rule(`${P} #pinned`, true), 'padding: 7px 35px 7px 9px;');
+test('the pinned copy leaves 35px at its right for a 24px arrow in the text colour, placed from the bottom, 10px under the log\'s top', () => {
+  assert.strictEqual(rule(`${P} #pinned`, true), 'padding: 7px 35px 7px 9px; top: 10px;');
+  assert.strictEqual(rule(`${P} #pinned::before`), 'top: -10px; height: 10px;');
+  assert.strictEqual(rule(`body.vscode-high-contrast${P.slice(4)} #pinned::before`), 'top: -11px;');
   assert.strictEqual(rule(`${P} #pinned > .pin-more`), 'position: absolute; right: 5px; bottom: calc(var(--vscode-chat-font-size, 13px) * 0.75 - 5px); width: 24px; height: 24px; color: var(--at-fg);');
 });
 

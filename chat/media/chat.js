@@ -4951,7 +4951,15 @@
       e.stopPropagation();
       entry.unfolded = cls === 'fold-more';
       paintFold(entry);
-      (entry.unfolded ? entry.less : entry.more).focus({ preventScroll: true });
+      /* The focus goes on to the button that takes this one's place; after a click of the pointer (a click with a
+         count) that button draws no focus ring until the focus leaves it, as the Claude Code panel's single button
+         draws none then (claude-own-message.css). */
+      const next = entry.unfolded ? entry.less : entry.more;
+      if (e.detail > 0) {
+        next.dataset.byPointer = '';
+        next.addEventListener('blur', () => { delete next.dataset.byPointer; }, { once: true });
+      }
+      next.focus({ preventScroll: true });
     });
     return b;
   }
