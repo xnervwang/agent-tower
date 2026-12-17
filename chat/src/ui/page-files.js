@@ -209,6 +209,9 @@ const STYLES = Object.freeze([
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],
+  /* Your message's box, its fold, its code, its button and its pinned copy on a Claude Code or OpenCode page, after
+     chat.css and claude-row-look.css, whose rules for them it replaces there. */
+  ['media', 'claude-own-message.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
