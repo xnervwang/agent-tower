@@ -152,3 +152,41 @@ test('the lists\' looks follow the panel\'s', () => {
   assert.match(filter, /\.cl-slash-box > \.cl-search-field::before \{[^}]*width: 16px;[^}]*mask-image: url\("data:image\/svg\+xml,[^"]*M10\.361 10\.36L13\.375 13\.38/, 'a 16px magnifier');
   assert.match(read('media', 'claude-permission-mode.css'), /\.cl-mode-line-more \{[^}]*cursor: default;[^}]*\}/, 'Learn more under an arrow, as the panel\'s button');
 });
+
+test('the mode menu\'s head, keys and rows are laid out as the panel\'s, the mode in use with the drawn check', () => {
+  const inks = read('media', 'claude-menu-inks.css');
+  assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu-head \{\n\s*align-items: baseline;\n\s*padding-block: 4px;\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);\n\s*font-weight: 500;\n\s*line-height: calc\(var\(--vscode-chat-font-size, 13px\) \+ 5px\);/,
+    '4px over and under, on one baseline, "Mode" on the rows\' 18px lines');
+  assert.match(inks, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \.mode-menu-title \{\n\s*color: var\(--cc-quiet\);\n\s*font-weight: 600;\n\}/, 'a high contrast theme\'s "Mode" quieter and heavier');
+  assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu-keys \{\n\s*display: inline;\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* \.85\);\n\s*font-weight: 400;\n\}/, '"to switch" in the smaller type at weight 400');
+  const kbd = /body:not\(\[data-agent="Codex"\]\) \.mode-menu-keys kbd \{([^}]*)\}/.exec(inks);
+  assert.ok(kbd, 'a rule for the keys');
+  for (const d of ['display: inline-block;', 'min-width: 1.55em;', 'padding: 0 4px;', 'border: 1px solid var(--at-hairline-strong);', 'border-radius: 4px;',
+    'background: none;', 'box-shadow: none;', 'font-size: inherit;', 'font-weight: 500;', 'line-height: 1.35;', 'text-align: center;']) assert.ok(kbd[1].includes(d), d);
+  assert.match(PAGE, /keys\.append\(el\('kbd', null, 'Shift'\), document\.createTextNode\(' '\), el\('kbd', null, 'Tab'\), document\.createTextNode\(' to switch'\)\);/, 'a space between the keys');
+  assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu \.mode-row \{\n\s*width: calc\(100% - 10px\);\n\s*margin-inline: 5px;\n\s*padding-inline: 7px;\n\s*gap: 8px;\n\s*border-radius: 4px;\n\}/,
+    'each row 5px in from the menu\'s sides, 7px inside it, 8px between its parts, corners of 4px');
+  assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu \.mode-row > :first-child \{\n\s*margin-inline: 2px;\n\}/, 'the icon in a 20px place');
+  assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu \.mode-row\.current \.menu-desc \{\n\s*margin-inline-end: -24px;\n\}/, 'the line under the check: its 16px and the 8px gap');
+  assert.match(PAGE, /row\.append\(modeIcon\(m\.value\), words, \.\.\.\(m\.value === modeSelect\.value \? \[drawnCheck\(\)\] : \[\]\)\);/, 'the model menu\'s drawn check');
+  assert.match(inks, /body:not\(\[data-agent="Codex"\]\) \.mode-menu \.mode-row > \.model-check \{[^}]*width: 16px;[^}]*height: 16px;[^}]*color: var\(--cc-menu-strong\);/);
+});
+
+test('the rail stands over the bar under the log on a Claude Code or OpenCode page, so that what opens there goes under it', () => {
+  const look = read('media', 'claude-menu-look.css');
+  const z = /body:not\(\[data-agent="Codex"\]\) #rail \{\n\s*z-index: (\d+);\n\}/.exec(look);
+  assert.ok(z, 'a z-index for the rail');
+  const bottom = /\n#bottom \{[^}]*z-index: (\d+);/.exec(read('media', 'chat.css'));
+  assert.ok(bottom && Number(z[1]) > Number(bottom[1]), 'over the bar');
+  const html = read('src', 'ui', 'chat-panel.js');
+  assert.ok(html.indexOf('<div id="rail"') < html.indexOf('<footer id="bottom">') && html.indexOf('<div id="middle">') < html.indexOf('<div id="rail"'), 'the rail in the middle part, before the bar');
+});
+
+test('a command\'s row in the Slash commands dialog is as tight as the panel\'s', () => {
+  const filter = read('media', 'claude-command-filter.css');
+  assert.match(filter, /body:not\(\[data-agent="Codex"\]\) \.cl-slash-box \.cl-skill-list:has\(> \.cl-skill > \.cl-option\) \{\n\s*gap: 0;\n\}/, 'no room between the command rows');
+  assert.match(filter, /body:not\(\[data-agent="Codex"\]\) \.cl-slash-box \.cl-skill-words\.cl-option \{\n\s*padding: 4px 8px;\n\s*column-gap: 0;\n\}/, '4px over and under, 8px at the sides');
+  assert.match(filter, /body:not\(\[data-agent="Codex"\]\) \.cl-slash-box \.cl-skill-words\.cl-option \.cl-skill-name \{\n\s*grid-row: auto;\n\s*padding-inline-end: 12px;\n\s*line-height: 1\.5;\n\}/, 'the name on the row\'s first line alone, 12px clear of its line, on lines 1.5 high');
+  const order = read('src', 'ui', 'page-files.js');
+  assert.ok(order.indexOf("'claude-look.css'") > 0 && order.indexOf("'claude-look.css'") < order.indexOf("'claude-command-filter.css'"), 'after claude-look.css, whose rules for the rows it replaces');
+});
