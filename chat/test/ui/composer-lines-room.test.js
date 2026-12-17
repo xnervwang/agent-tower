@@ -17,10 +17,15 @@ const path = require('path');
 
 const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
 const HEAD = '@container composer (max-width: 400px) or style(--fit-lines: 1) {';
-const NARROW = (() => {
-  const at = CSS.indexOf(HEAD);
-  return at < 0 ? '' : CSS.slice(at, CSS.indexOf('\n}\n', at) + 2);
+/* The narrow box's blocks of rules, in the file's order. */
+const blocks = (() => {
+  const out = [];
+  for (let at = CSS.indexOf(HEAD); at >= 0; at = CSS.indexOf(HEAD, at + 1)) out.push(CSS.slice(at, CSS.indexOf('\n}\n', at) + 2));
+  return out;
 })();
+/* The first of them, the row's own, and the one holding the room between its lines on a Claude Code or OpenCode page. */
+const ROW = blocks[0] || '';
+const NARROW = blocks.find((b) => b.includes('body[data-agent]:not([data-agent="Codex"]) #tools {')) || '';
 const rule = (selector) => {
   const at = NARROW.indexOf(`  ${selector} {\n`);
   return at < 0 ? '' : NARROW.slice(at, NARROW.indexOf('\n  }\n', at) + 4);
@@ -42,8 +47,10 @@ test('the break before the buttons\' line is 4px, less the room under it', () =>
   const brk = rule('body[data-agent]:not([data-agent="Codex"]) #tools::before');
   assert.match(brk, /\n\s*height: 4px;/);
   assert.match(brk, /\n\s*margin-bottom: calc\(-1 \* var\(--tools-row-gap\)\);/);
-  /* After the row's own break rule, so that it takes the place of its height. */
-  assert.ok(NARROW.indexOf(brk) > NARROW.indexOf(rule('body[data-agent] #tools::before')));
+  /* In the second of the narrow box's blocks, after the row's own, which keeps its rules as they are; the selector,
+     more particular than the row's own break rule, takes the place of its height. */
+  assert.ok(blocks.indexOf(NARROW) > 0);
+  assert.ok(CSS.indexOf(NARROW) > CSS.indexOf(ROW));
 });
 
 test('three lines at the usual type size are 88px tall, as the panel\'s footer at a 262px page', () => {
@@ -59,5 +66,5 @@ test('three lines at the usual type size are 88px tall, as the panel\'s footer a
 
 test('a Codex page keeps its own row between lines', () => {
   assert.doesNotMatch(NARROW, /body\[data-agent="Codex"\] #tools[^{]*\{[^}]*row-gap/);
-  assert.match(rule('body[data-agent] #tools::before'), /\n\s*height: 0;/);
+  assert.match(ROW, /\n  body\[data-agent\] #tools::before \{\n\s*content: "";\n\s*order: -1;\n\s*flex: 0 0 100%;\n\s*height: 0;/);
 });

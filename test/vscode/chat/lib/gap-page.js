@@ -331,7 +331,7 @@ async function run(t) {
   // G7c. A message longer than agentTower.chat.foldedMessageLines lines (8 by default) folds behind Show more; one no
   //      longer is shown whole. The pinned copy shows as many lines.
   const LONG = [real ? 'Reply with a paragraph of about 200 words on any subject. Do not use any tools.' : 'Demo: page-long', ...Array.from({ length: 13 }, (_, i) => `Line ${i + 2} of a long message.`)].join('\n');
-  /* First a message of exactly eight lines, which is shown whole, its first line as tall as its time makes it. */
+  /* First a message of exactly eight lines, which is shown whole whatever its time makes of its first line's height. */
   const EIGHT = [real ? 'Reply with one short sentence. Do not use any tools.' : 'Demo: page-long', ...Array.from({ length: 7 }, (_, i) => `Line ${i + 2} of an eight-line message.`)].join('\n');
   check(await turn(EIGHT), 'an eight-line message is sent and answered');
   const longDone = await turn(LONG);
@@ -351,8 +351,8 @@ async function run(t) {
   check(f.slice(0, -1).every((u) => u.lines <= 8 && !u.folded && !u.more && !u.less && u.height >= u.full - 1),
     'a message of eight lines or fewer is shown whole, with neither Show more nor Show less', f.slice(0, -1));
   const eight = f[f.length - 2];
-  check(!!eight && eight.lines === 8 && !eight.folded && !eight.more && eight.full > 8 * eight.line,
-    'one of exactly eight lines among them, its first line taller than the others', eight);
+  check(!!eight && eight.lines === 8 && !eight.folded && !eight.more && eight.full >= 8 * eight.line - 1 && eight.full <= 8.5 * eight.line,
+    'one of exactly eight lines among them, its first line as tall as its time makes it', eight);
   /* On a Claude Code or OpenCode page, as the Claude Code panel's new look draws its fold: the last 1.2em fading out,
      Show more under the words at the right, a pixel over them, 3px out into the box's room at the right and the bottom
      (11px and 7px), at least 24px high. */

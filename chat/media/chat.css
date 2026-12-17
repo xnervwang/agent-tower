@@ -9554,17 +9554,6 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
     flex: 0 0 100%;
     height: 0;
   }
-  /* On a Claude Code or OpenCode page the lines have no room between them at the chat's usual type size, the room
-     growing by two thirds of what the pills' height grows over 20px, and the break before the buttons' line is 4px
-     tall, as the Claude Code panel's new look draws its footer at fit stage 2. */
-  body[data-agent]:not([data-agent="Codex"]) #tools {
-    --tools-row-gap: calc((clamp(20px, var(--vscode-chat-font-size, 13px) * 1.5, 26px) - 20px) * 2 / 3);
-    row-gap: var(--tools-row-gap);
-  }
-  body[data-agent]:not([data-agent="Codex"]) #tools::before {
-    height: 4px;
-    margin-bottom: calc(-1 * var(--tools-row-gap));
-  }
   body[data-agent] #tools .model-pill {
     order: -2;
   }
@@ -9609,6 +9598,17 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
   }
   body[data-agent] #tools[data-lowered~="word"] #addSelection .sel-word {
     display: none;
+  }
+  /* On a Claude Code or OpenCode page the lines have no room between them at the chat's usual type size, the room
+     growing by two thirds of what the pills' height grows over 20px, and the break before the buttons' line is 4px
+     tall, as the Claude Code panel's new look draws its footer at fit stage 2. */
+  body[data-agent]:not([data-agent="Codex"]) #tools {
+    --tools-row-gap: calc((clamp(20px, var(--vscode-chat-font-size, 13px) * 1.5, 26px) - 20px) * 2 / 3);
+    row-gap: var(--tools-row-gap);
+  }
+  body[data-agent]:not([data-agent="Codex"]) #tools::before {
+    height: 4px;
+    margin-bottom: calc(-1 * var(--tools-row-gap));
   }
 }
 @container tools (max-width: 290px) {
