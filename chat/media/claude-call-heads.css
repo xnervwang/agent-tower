@@ -66,26 +66,27 @@ body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-
 /* A row with words at the right of its first line, a failed command's exit code or an MCP call's Request: the run
    spans the row and keeps room for those words on its first line only, as a float as wide as they are and 8px more
    (the run's data-beside, or Request with its caret), and the words lie over the run's end on that line, so that the
-   lines after the first reach the row's end, as the panel lays them out. */
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])),
-body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty) {
+   lines after the first reach the row's end, as the panel lays them out. A row that names the subagent it came from
+   keeps its parts in a line, its words wrapping in their own room. */
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])):not(:has(> .from-sub:not([hidden]))),
+body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty):not(:has(> .from-sub:not([hidden]))) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) > .tool-lead,
-body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty) > .tool-lead {
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])):not(:has(> .from-sub:not([hidden]))) > .tool-lead,
+body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty):not(:has(> .from-sub:not([hidden]))) > .tool-lead {
   grid-area: 1 / 1 / auto / -1;
   text-wrap: wrap;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) > :is(.tool-state, .tool-request, .chev, .exit-code, .from-sub),
-body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty) > :is(.tool-state, .tool-request, .chev, .exit-code, .from-sub) {
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])):not(:has(> .from-sub:not([hidden]))) > :is(.tool-state, .tool-request, .chev, .exit-code),
+body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty):not(:has(> .from-sub:not([hidden]))) > :is(.tool-state, .tool-request, .chev, .exit-code) {
   grid-area: 1 / 2;
   justify-self: end;
   align-self: first baseline;
 }
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) > .tool-lead::before,
-body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty) > .tool-lead::before {
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])):not(:has(> .from-sub:not([hidden]))) > .tool-lead::before,
+body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty):not(:has(> .from-sub:not([hidden]))) > .tool-lead::before {
   float: right;
   height: 1px;
   margin-left: 8px;
@@ -94,13 +95,13 @@ body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-requ
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
 /* As wide as the exit code's pill (claude-call-marks.css). */
-body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) > .tool-lead::before {
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])):not(:has(> .from-sub:not([hidden]))) > .tool-lead::before {
   content: attr(data-beside) / "";
   padding: 0 .5em;
   font-weight: 500;
 }
 /* As wide as Request, its 4px either side and its caret (chat.css, claude-row-look.css). */
-body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty) > .tool-lead::before {
+body:not([data-agent="Codex"]) .tool.mcp-call.open > .tool-head:has(> .tool-request:not([hidden])):has(> .tool-state:empty):not(:has(> .from-sub:not([hidden]))) > .tool-lead::before {
   content: "Request" / "";
   padding: 0 calc(5px + clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px)) 0 4px;
 }

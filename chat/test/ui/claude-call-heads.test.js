@@ -168,6 +168,8 @@ test('chat.js gives an MCP call\'s row the tool\'s words alone and writes what i
 test('a PowerShell call is a shell call, its row open on its command after ">" and its silence the panel\'s', () => {
   assert.equal(P.isShell('PowerShell'), true);
   assert.equal(P.isShell('Grep'), false);
+  assert.equal(P.exitCode('PowerShell', 'Exit code 1\nGet-Item : no such path'), null, 'its exit line stays in its output, which draws it first');
+  assert.equal(P.exitCode('Bash', 'Exit code 1\nboom'), 1);
   assert.match(PAGE, /'Claude Code': \/\^\\\(\(\?:Bash\|PowerShell\) completed with no output\\\)\$\//);
   assert.match(LINES_CSS, /\.tool\.cc-shell\[data-tool="PowerShell"\] \.tool-in pre::before \{\n\s*content: '> ';/);
 });
@@ -183,6 +185,8 @@ test('the run of a failed command\'s and an MCP call\'s words, and the room its 
   assert.match(HEADS, /\.tool-summary\[data-together\] \{\n\s*display: inline-block;/);
   assert.match(HEADS, /\.tool-about \{\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);\n\s*font-weight: 400;/);
   assert.match(HEADS, /display: grid;\n\s*grid-template-columns: minmax\(0, 1fr\) auto;/);
+  assert.equal((HEADS.match(/:has\(> \.exit-code:not\(\[hidden\]\)\):not\(:has\(> \.from-sub:not\(\[hidden\]\)\)\)/g) || []).length, 5,
+    'a row that names the subagent it came from keeps its parts in a line');
   assert.match(HEADS, /grid-area: 1 \/ 1 \/ auto \/ -1;\n\s*text-wrap: wrap;/);
   assert.match(HEADS, /float: right;\n\s*height: 1px;\n\s*margin-left: 8px;\n\s*visibility: hidden;/);
   assert.match(HEADS, /content: attr\(data-beside\) \/ "";/);

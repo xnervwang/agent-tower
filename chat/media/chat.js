@@ -1317,7 +1317,8 @@
     return declineOf(agent, it.state, it.result || '');
   }
   function exitCode(name, text) {
-    if (!isShell(name)) return null;
+    /* A PowerShell call's output keeps its exit line, which its failed box draws first (claude-failed-out.js). */
+    if (!isShell(name) || /^powershell$/i.test(String(name))) return null;
     const lines = String(text || '').split('\n').filter((l) => l.trim());
     for (const line of [lines[0], lines[lines.length - 1]]) {
       const m = line ? EXIT_LINE.exec(line) : null;
