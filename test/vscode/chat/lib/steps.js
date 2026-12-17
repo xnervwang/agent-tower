@@ -256,6 +256,7 @@ const NEEDS = {
   'claude-focus-hides-number': [],
   'claude-diff-cap': [],
   'claude-stopped-request': [],
+  'claude-older-pages': [],
   'claude-switch-default': [],
   'claude-write-open-editor': [],
   'claude-slash-filter': [],
@@ -333,6 +334,12 @@ const NEEDS = {
   'claude-diff-box-edge': [],
   'claude-long-words': [],
   'claude-folded-open-diff': [],
+  'claude-row-figures': [],
+  'claude-out-fold': [],
+  'claude-paste-close': [],
+  'claude-whole-folder': [],
+  'claude-view-under': [],
+  'claude-card-states': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

@@ -1,0 +1,64 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A file's row on a Claude Code page whose folder is written whole from the root (a file outside the conversation's
+   folders, tool-file-row.js), as the Claude Code panel's new look lays it out: the folder follows the file's name on the
+   same line while that line has room for all of it, else it starts the next line, at most 1px short of the row's width;
+   its first line keeps room at its end (--status-room, claude-status-room.js; 6em where the page sets none) for the
+   row's words at its right, which stand there, at the end of the folder's first line, and take no room in the row. A
+   Read keeps that room also while it has no such words. The sheet comes after tool-file-row.css, claude-row-look.css,
+   claude-ended-fold.css and claude-edit-failure.css, whose rules for these parts it replaces there; an OpenCode page
+   keeps tool-file-row.css's rows.
+   The words find the folder by an anchor every such row names the same, so each row keeps that name to itself
+   (anchor-scope), with the names claude-row-look.css keeps to the row, which this rule's list replaces. Where
+   anchor-scope is not supported none of this applies, and the folder stays on lines of its own under the name. */
+@supports (anchor-scope: all) {
+  body[data-agent="Claude Code"] .tool-head {
+    anchor-scope: --row-end, --row-name, --row-folder, --whole-folder;
+  }
+  body[data-agent="Claude Code"] .tool-head > .tool-dir[data-whole]:not([hidden]) {
+    order: 0;
+    flex: 1000 1 auto;
+    max-width: calc(100% - 1px);
+    anchor-name: --whole-folder;
+  }
+  /* Within 6em of filling the row, the name takes the row and the folder goes under it, as for a folder in the
+     conversation's folders (tool-file-row.css). */
+  @supports (flex-basis: calc-size(max-content, size)) {
+    body[data-agent="Claude Code"] .tool-head:has(> .tool-dir[data-whole]:not([hidden])) > .tool-lead {
+      flex-basis: calc-size(max-content, max(size, (size - 100% + 6em) * 999));
+    }
+  }
+  /* The room at the end of the folder's first line, which counts in its width when the row decides whether it fits
+     after the name. */
+  body[data-agent="Claude Code"] .tool[data-tool="Read" i] > .tool-head > .tool-dir[data-whole]:not([hidden]) bdi::before,
+  body[data-agent="Claude Code"] .tool-head:has(> .tool-state:not(:empty)) > .tool-dir[data-whole]:not([hidden]) bdi::before {
+    content: "";
+    float: right;
+    width: var(--status-room, 6em);
+    height: 1lh;
+  }
+  /* The row's words at its right, their right edge at the folder's (their margin kept, which leaves the room of an
+     arrow after them), their middle on the middle of its first line: the folder's lines are 1.5 times the size both are
+     in. Their own box stays as wide as they are, so that a pill, an underline, a focus ring and the arrow before them
+     on pointing keep their places round the words. */
+  body[data-agent="Claude Code"] .tool-head:has(> .tool-dir[data-whole]:not([hidden])) > .tool-state:not(:empty) {
+    position: absolute;
+    position-anchor: --whole-folder;
+    top: anchor(top);
+    right: anchor(right);
+    translate: 0 calc(.75em - 50%);
+  }
+  /* An arrow the row draws in its flow after those words (a change's counts that fold no lines, Failed over a change's
+     lines) keeps its place 3px after them and its right edge 2px past the folder's, and takes no room in the row; the
+     words stand in by its room: 3px, its 12px, less 2px. */
+  body[data-agent="Claude Code"] .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .tool-state > :is(.n-add, .n-del)) > .chev:not([hidden]),
+  body[data-agent="Claude Code"] .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .tool-state.ef-word) > .chev:not([hidden]) {
+    margin: 0 -2px 0 -16px;
+  }
+  body[data-agent="Claude Code"] .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .chev:not([hidden])) > .tool-state:not(.ended-fold):has(> :is(.n-add, .n-del)),
+  body[data-agent="Claude Code"] .tool:has(> .tool-body > .tool-diff:not([hidden])) > .tool-head:has(> .tool-dir[data-whole]:not([hidden])):has(> .chev:not([hidden])) > .tool-state.ef-word {
+    margin-right: 13px;
+  }
+}

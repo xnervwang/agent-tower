@@ -552,46 +552,46 @@ body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-c
   display: none;
 }
 
-/* The top of a long conversation's log: after a failure Show older messages, a quiet button like a call's "show more",
-   centred, with a line under it that says what became of its older messages. */
+/* The top of a long conversation's log: Show older messages, a quiet button as Claude Code's panel draws it in its new
+   look (the theme's secondary button, or a faint edge alone), centred, and the line that says what became of the older
+   messages. */
 .earlier[hidden] {
   display: none;
 }
 .earlier {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  margin: 0 0 4px;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  overflow-anchor: none;
+  flex-shrink: 0;
+  padding: 2px 0 12px;
 }
 .earlier-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  font-size: var(--small);
-  line-height: 16px;
-  color: var(--muted);
-  border-radius: 6px;
+  display: block;
+  width: auto;
+  box-sizing: border-box;
+  min-height: 26px;
+  padding: 3px 10px;
+  border: 1px solid var(--at-quiet-button-border);
+  border-radius: 4px;
+  background-color: var(--at-quiet-button-fill);
+  color: var(--at-quiet-button-text);
+  font-family: inherit;
+  font-size: var(--vscode-chat-font-size, 13px);
+  font-weight: 400;
+  line-height: normal;
+  cursor: pointer;
 }
 .earlier-btn:not(:disabled):hover {
-  color: var(--vscode-foreground);
-  background: var(--pill);
+  background-image: linear-gradient(color-mix(in srgb, var(--at-fill-control) 50%, transparent), color-mix(in srgb, var(--at-fill-control) 50%, transparent));
 }
 body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
-  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
-}
-.earlier-btn .codicon {
-  font-size: 12px;
+  border-color: var(--vscode-focusBorder);
 }
 .earlier-note {
-  font-size: var(--small);
-  color: var(--vscode-errorForeground);
-}
-/* Reading them, or finding none, is no error: a quiet line, as Claude Code's panel says it. */
-.earlier-note.earlier-quiet {
-  color: var(--muted);
-  font-style: italic;
+  padding: 3px 14px 0;
+  color: var(--vscode-foreground);
+  text-wrap: balance;
 }
 /* While rows go in above the one being read, chat.js keeps that row in place itself (holdRow). */
 #log.holding {
@@ -987,7 +987,8 @@ body[data-agent="Claude Code"] .tl::before {
   background: var(--vscode-progressBar-background);
   animation: pulse 1.2s ease-in-out infinite;
 }
-/* A call waiting on a permission request keeps the plain grey dot, as Claude Code draws it. */
+/* A call waiting on a permission request has a plain grey dot on a page that gives it no dot of its own; the Codex and
+   Claude Code pages draw theirs below. */
 .tl.state-running.waiting::before {
   background: var(--muted);
   animation: none;
@@ -8639,6 +8640,12 @@ body:not([data-off~="timestamps"]) details.reasoning:not(.aside) > summary > .el
   content: '\00a0\00b7\00a0\200b';
   white-space: normal;
 }
+/* Figures written part by part there, as a Claude Code page writes the context share and the cost before the model
+   (chat.js thoughtModelInto), break after the "·" that follows each part too. */
+details.reasoning:not(.aside) > summary > .call-figures > .fig-sep::after {
+  content: '\200b';
+  white-space: normal;
+}
 /* A thinking row where the new look puts one: its dot 29.25px below your message's box, 24px below an open call's box
    (past a request answered on that call) and 30.25px below a reply's words. The row is 30px high, so the next call's
    dot is 30px below its dot and a remark's 40px; a reply's words, which start 10px into their row, 30.25px. A Codex
@@ -8809,6 +8816,11 @@ body .msg.reply.tl > .reply-acts {
     float: none;
     height: auto;
     margin: 0;
+  }
+  /* On a Claude Code page a row of words' line has the context share and the cost before the model (view-model
+     rowFigures) and may wrap there: its lines are as far apart as a call's, as Claude Code Plus spaces its stamp's. */
+  body[data-agent="Claude Code"] .msg.reply.tl > .meta:not(.with-figures) {
+    line-height: 16px;
   }
 }
 /* The error a turn ended with (chat.js fillTurnError), as the Claude Code panel's new look draws a failed reply: a red

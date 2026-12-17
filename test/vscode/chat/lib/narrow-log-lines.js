@@ -89,7 +89,11 @@ function narrowLog() {
   });
   /* A scrollbar under the log, which takes its height: the room between its client box and its border box. */
   const under = log.offsetHeight - log.clientHeight - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth);
-  return { left: Math.round(left), right: Math.round(right), width: Math.round(right - left), sideways: log.scrollWidth > log.clientWidth + 1, under, sys, think, calls };
+  /* A Codex page paints its own parts over the rows, the notice's fold among them, in the frame after chat.js makes the
+     rows (chat.js scheduleSide, media/codex-timeline.js paintTimeline); the time that pass puts under the reply says
+     it has run. Other pages have no such pass. */
+  const painted = document.body.dataset.agent !== 'Codex' || !!log.querySelector('.cx-reply-time');
+  return { left: Math.round(left), right: Math.round(right), width: Math.round(right - left), sideways: log.scrollWidth > log.clientWidth + 1, under, painted, sys, think, calls };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -129,7 +133,7 @@ async function run(t) {
         const c = await t3.open(t, 'narrow-log');
         return c ? { id: c.id, done: () => c.close() } : null;
       },
-      expect: 'The editor area: on the left a Claude Code conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), "·" and model (opus-5-5-20261201 medium) wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its small arrow beside the words starting a line of its own, then the command row "Bash Start the build watch" whose grey time line (its times, 14s, ctx 6%, cost $0.031 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then the reply "Started it; it is watching the build now." and, under it, the small grey centred notice "Agent Tower notice: 2 commands this conversation left running detached are no longer running. Their exit codes cannot be known; look at their output if you need the result." on several lines with a small arrow at its end, all of it inside the conversation. Nothing runs under the buttons at the conversation\'s right edge.' },
+      expect: 'The editor area: on the left a Claude Code conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), "·", ctx 6%, cost $0.031 and model (opus-5-5-20261201 medium) wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its small arrow beside the words starting a line of its own, then the command row "Bash Start the build watch" whose grey time line (its times, 14s, ctx 6%, cost $0.031 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then the reply "Started it; it is watching the build now." and, under it, the small grey centred notice "Agent Tower notice: 2 commands this conversation left running detached are no longer running. Their exit codes cannot be known; look at their output if you need the result." on several lines with a small arrow at its end, all of it inside the conversation. Nothing runs under the buttons at the conversation\'s right edge.' },
     { engine: 'opencode', agent: 'OpenCode', take: (o) => shot('nl3-opencode-narrow-log', o),
       open: async () => {
         const known = (await chatTabs()).map((x) => x.id);
@@ -152,7 +156,7 @@ async function run(t) {
     await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
     const drawn = await until(async () => {
       const r = await chat.evaluate(narrowLog).catch(() => null);
-      return r && r.sys.length && r.think.length && r.think[0].label && r.calls.length && r.calls[0].figures ? r : null;
+      return r && r.painted && r.sys.length && r.think.length && r.think[0].label && r.calls.length && r.calls[0].figures ? r : null;
     }, 15000, 300);
     const s = drawn || await chat.evaluate(narrowLog).catch(() => null);
     const inside = (x) => !!x && x.right <= s.right + 1 && x.left >= s.left - 1;
