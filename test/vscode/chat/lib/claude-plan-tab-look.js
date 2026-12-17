@@ -15,7 +15,8 @@
  * and a list inside an item 0.3em apart; a code block on the page's well in the box edge with 8px corners, 10px by
  * 12px of room, its code at the chat's code size on lines 1.5 high; a table the column's width in the same box at the
  * chat's size, its cells 6px by 7px of room and 12px at a row's ends; a link underlined 1px, 2px under its words, in
- * three quarters of its colour off the pointer and its whole colour on it; and the whole of a plan taller
+ * three quarters of its colour off the pointer and its whole colour on it; a quote 12px in after a 2px line in the
+ * quiet ink at 75% (the border colour in high contrast) on no fill; and the whole of a plan taller
  * than the plan card's 360px in the tab, its last step in view at the end of the page. In Dark Modern, Light Modern and
  * Default High Contrast. Each colour is the one the tab's own variable resolves to, compared a channel off by one at
  * most; each length within half a pixel. The step gives the page a plan request as the plan preview step does
@@ -95,6 +96,13 @@ function readTab(last) {
       return { line: ls.textDecorationLine, thick: ls.textDecorationThickness, offset: parseFloat(ls.textUnderlineOffset), color: rgba(ls.color), deco: rgba(ls.textDecorationColor),
         at: r ? { x: r.left + Math.min(20, r.width / 2), y: r.top + r.height / 2 } : null, hover: a.matches(':hover') };
     })(),
+    quote: (() => {
+      const q = content.querySelector('blockquote');
+      if (!q) return null;
+      const qs = getComputedStyle(q), first = q.firstElementChild;
+      return { pad: [qs.paddingTop, qs.paddingRight, qs.paddingBottom, qs.paddingLeft].map(parseFloat), width: parseFloat(qs.borderLeftWidth), line: rgba(qs.borderLeftColor),
+        bg: rgba(qs.backgroundColor), ink: rgba(qs.color), firstTop: first ? parseFloat(getComputedStyle(first).marginTop) : NaN };
+    })(),
     font: bs.fontFamily, wantFont: fontOf('var(--vscode-markdown-font-family, var(--vscode-font-family))'),
     look: body.dataset.look || '', vw: document.documentElement.clientWidth, size: fs, line: parseFloat(bs.lineHeight),
     chat: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vscode-chat-font-size')) || 13,
@@ -107,7 +115,8 @@ function readTab(last) {
     h1: { size: parseFloat(getComputedStyle(h1).fontSize), weight: getComputedStyle(h1).fontWeight }, h2: { size: parseFloat(getComputedStyle(h2).fontSize), weight: getComputedStyle(h2).fontWeight },
     code: { size: parseFloat(cs.fontSize), pad: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat), radius: parseFloat(cs.borderTopLeftRadius), bg: rgba(cs.backgroundColor), color: rgba(cs.color) },
     cut: content.scrollHeight > content.clientHeight + 0.5, contentHeight: content.getBoundingClientRect().height, lastShown: !!lastLi && lastLi.getClientRects().length > 0,
-    want: { hairline: resolve('background-color', 'var(--at-hairline)'), strongLine: resolve('background-color', 'var(--at-hairline-strong)'), strong: resolve('color', 'var(--at-ink-strong)'), edge: resolve('background-color', 'var(--at-box-border)'), well: resolve('background-color', 'var(--cc-well)'), quiet: resolve('color', 'var(--at-ink-quiet)'), fill: resolve('background-color', 'var(--at-fill)'),
+    want: { hairline: resolve('background-color', 'var(--at-hairline)'), fg: resolve('color', 'var(--at-fg)'), border: resolve('background-color', 'var(--vscode-contrastBorder)'),
+      quoteLine: resolve('background-color', 'color-mix(in srgb, var(--at-ink-quiet) 75%, transparent)'), strongLine: resolve('background-color', 'var(--at-hairline-strong)'), strong: resolve('color', 'var(--at-ink-strong)'), edge: resolve('background-color', 'var(--at-box-border)'), well: resolve('background-color', 'var(--cc-well)'), quiet: resolve('color', 'var(--at-ink-quiet)'), fill: resolve('background-color', 'var(--at-fill)'),
       text: rgba(getComputedStyle(content.querySelector('p')).color),
       hcFill: resolve('background-color', 'var(--vscode-textPreformat-background, rgba(127, 127, 127, 0.15))'),
       hcInk: resolve('color', 'var(--vscode-textPreformat-foreground, var(--vscode-editor-foreground))') },
@@ -173,6 +182,9 @@ async function run(t) {
         check(!!on && same(on.deco, on.color), 'under the pointer the link\'s line is in its whole colour', on);
         await page.mouse.move(frameBox.x + 2, frameBox.y + 2);
       }
+      const Q = x.quote;
+      check(!!Q && Q.pad.every((v, i) => near(v, [0, 0, 0, 12][i])) && near(Q.width, 2) && same(Q.line, hc ? x.want.border : x.want.quoteLine) && Q.bg[3] === 0 && same(Q.ink, x.want.fg) && near(Q.firstTop, 0),
+        `a quote is 12px in after a 2px line in ${hc ? "the theme's border colour" : 'the quiet ink at 75%'}, on no fill in the theme's text colour (${name})`, { quote: Q, want: x.want });
       check(near(x.size, x.chat + 1) && near(x.line, x.size * 1.6), `the plan is 1px over the chat's size on lines 1.6 high (${name})`, { size: x.size, line: x.line, chat: x.chat });
       const side = Math.min(28, Math.max(16, x.vw * 0.04));
       check(near(x.pad[0], side) && near(x.pad[1], side) && near(x.pad[2], 72), `the column is 4% of the tab in from each side, 72px over its end (${name})`, { pad: x.pad, side, vw: x.vw });
@@ -188,10 +200,10 @@ async function run(t) {
       check(!x.cut && x.contentHeight > 360 && x.lastShown, `the whole plan is in the tab, not cut to the plan card's 360px (${name})`, { cut: x.cut, height: x.contentHeight, last: x.lastShown });
       if (name === 'dark') {
         await shot('claude-plan-tab-look-01-dark', { features: ['claude-plan-tab-look'], part: '#workbench\\.parts\\.editor', frame: f,
-          expect: 'Two editor groups. Right: a tab titled "Add a version flag" whose top line reads "Ready for review" in bold-ish strong ink then "Select text to add comments on the plan" in smaller grey on the same line, with only a thin line under them across the column and no box, no rounded frame and no gap above it. Under it the heading "Add a version flag" in large semi-bold type, "Context" and "Steps" smaller semi-bold headings, and the paragraph with "expenses" and "pyproject.toml" as code on a faint grey fill with small rounded corners. The text starts about 16-28px from the tab\'s left edge, not 40px.' });
+          expect: 'Two editor groups. Right: a tab titled "Add a version flag" whose top line reads "Ready for review" in bold-ish strong ink then "Select text to add comments on the plan" in smaller grey on the same line, with only a thin line under them across the column and no box, no rounded frame and no gap above it. Under it the heading "Add a version flag" in large semi-bold type, "Context" and "Steps" smaller semi-bold headings, and the paragraph with "expenses" and "pyproject.toml" as code on a faint grey fill with small rounded corners and "the project page" underlined in the link colour. Under it the quote with a thin grey line at its left and no grey fill; the steps list 1. and 2. with two hollow-bullet items under 1.; two bulleted items; the Python code block in a thin rounded frame on a faint fill; and the table the full width of the column in the same kind of rounded frame, its head in small bold type and lines between its rows only. The text starts about 16-28px from the tab\'s left edge, not 40px.' });
       } else if (name === 'light') {
         await shot('claude-plan-tab-look-02-light', { features: ['claude-plan-tab-look'], part: '#workbench\\.parts\\.editor', frame: f,
-          expect: 'The same plan tab in Light Modern: "Ready for review" and its grey hint on one line with a thin grey line under them and no framed box; the semi-bold headings and the code chips on a faint grey fill in the text\'s colour.' });
+          expect: 'The same plan tab in Light Modern: "Ready for review" and its grey hint on one line with a thin grey line under them and no framed box; the semi-bold headings and the code chips on a faint grey fill in the text\'s colour; the link underlined; the quote with a thin grey line and no fill; the code block and the full-width table each in a thin rounded frame on a very faint grey.' });
       }
     }
     /* The end of the page: the plan's last step in view. */

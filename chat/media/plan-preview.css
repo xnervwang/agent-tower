@@ -372,3 +372,17 @@ body.plan-preview[data-look] #content a[data-href] {
 body.plan-preview[data-look] #content a[data-href]:not(:hover) {
   text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
 }
+/* A quote 12px in after a 2px line in a control's edge colour (the quiet ink at 75%, a high contrast theme's border
+   colour), on no fill in the theme's own text colour, its first block at its top, as the panel's preview draws one. */
+body.plan-preview[data-look] #content blockquote {
+  padding: 0 0 0 12px;
+  border-left: 2px solid color-mix(in srgb, var(--at-ink-quiet) 75%, transparent);
+  background: none;
+  color: var(--at-fg);
+}
+body.plan-preview[data-look].vscode-high-contrast #content blockquote {
+  border-left-color: var(--vscode-contrastBorder);
+}
+body.plan-preview[data-look] #content blockquote > :first-child {
+  margin-top: 0;
+}

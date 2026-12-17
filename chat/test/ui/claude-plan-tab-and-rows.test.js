@@ -238,3 +238,14 @@ test("the new look's plan tab underlines a link 1px, 2px under its words, three 
      link (chat.css, a[href^="https://"]) is not drawn there, as the panel's preview draws none. */
   assert.match(read('plan-preview.js'), /a\.dataset\.href = a\.getAttribute\('href'\) \|\| '';\n\s*a\.removeAttribute\('href'\);/);
 });
+
+test("the new look's plan tab draws a quote as the panel's preview: a 2px line in a control's edge colour, no fill", () => {
+  const rules = rulesOf(read('plan-preview.css'));
+  assert.deepEqual(of(rules, 'body.plan-preview[data-look] #content blockquote'), { padding: '0 0 0 12px',
+    'border-left': '2px solid color-mix(in srgb, var(--at-ink-quiet) 75%, transparent)', background: 'none', color: 'var(--at-fg)' });
+  assert.equal(of(rules, 'body.plan-preview[data-look].vscode-high-contrast #content blockquote')['border-left-color'], 'var(--vscode-contrastBorder)');
+  assert.equal(of(rules, 'body.plan-preview[data-look] #content blockquote > :first-child')['margin-top'], '0');
+  assert.ok(compare(specificity('body.plan-preview[data-look] #content blockquote'), specificity('.md blockquote')) > 0);
+  assert.ok(compare(specificity('body.plan-preview[data-look] #content blockquote > :first-child'), specificity('body.plan-preview[data-look] #content :is(p, ul, ol, blockquote)')) > 0,
+    "its first paragraph's 0.7em taken off");
+});
