@@ -4644,6 +4644,10 @@ async function main() {
        name, and on the row's first line where the settings leave that line nothing, the gaps of the line down the rows
        around it, in a dark and a light theme, on the stand-in claude program (lib/claude-dot-line.js). */
     if (!real && step('claude-dot-line')) await require('./lib/claude-dot-line').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A long command output folded between its first 3 and last 5 lines, and a change's long lines cut to 500
+       characters with the words after them counted from the line's own length, as the Claude Code panel's new look
+       does, in a dark, a light and a high contrast theme, on the stand-in claude program (lib/claude-long-folds.js). */
+    if (!real && step('claude-long-folds')) await require('./lib/claude-long-folds').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
