@@ -25,6 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { LIMIT, SAME, MISSING, FOLDER, DONE, SENTENCES } = require('../helper/stand-in-turns/claude-edit-failure');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
 /* How far two lengths may be apart and still be the same. */
@@ -214,7 +215,7 @@ async function run(t) {
       `${tag}: the words 11px in from the box's left at 12/13 of the chat's text in the panel's text colour, a rule between them and the lines${tag === 'high-contrast' ? ' in the error text\'s colour' : ''}`,
       m && { text: m.out.text, body: m.body, size: m.out.size, colour: m.out.colour, primary: open.primary, rule: [m.diff.rule, m.diff.ruleWidth, open.errorText] });
       await c.f.evaluate(bringIn);
-      await t.page.mouse.move(5, 5);
+      await pointerAway(t.page, c.f, t.until);
       const where = tag === 'high-contrast' ? 'a high contrast' : `a ${tag}`;
       const opts = { features: ['claude-edit-failure'], part: common.EDITOR,
         expect: `A Claude Code conversation in ${where} theme, the failed rows at the top. "Edit limit.js" with "Failed" in a small rounded pill at the right of its head and an arrow after it; under the head "The text to replace isn't in the file." with a small arrow, then a box with "− const limit = 9;" and "+ const limit = 12;". The second "Edit limit.js" with Failed and no sentence: a box whose first part is the program's words ("String to replace not found in file.", "String: module.exports = limit;" and the hook's line) and, under a thin rule in the same box, its lines. "Edit same.js" with Failed and "The old and new text are the same.", no box under it. "Edit missing.js" with Failed and "The file doesn't exist. Did you mean failure/limit.js?" with its arrow turned down, the box showing the program's words above "− q" and "+ r". "Read failure" with "This is a folder, not a file." and no pill; the Write's row is further down, out of view. Not: an OUT label in a box, the program's words under the lines, a pill on the Read, or lines under same.js.` };

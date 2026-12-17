@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { INSIDE, OUTSIDE, DONE } = require('../helper/stand-in-turns/claude-file-row-long-path');
+const { pointerAway } = require('./pointer-away');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -149,7 +150,7 @@ async function run(t) {
         `${tag}: the outside Read's folder is on up to four lines of their own under its name, one longer cut at the end of the fourth`, d);
         check(d.size === '12px' && d.lineHeight === '18px' && d.colour === got.quiet, `${tag}: in the panel's quiet ink, 12px on 18px lines`, { size: d.size, lineHeight: d.lineHeight, colour: d.colour, quiet: got.quiet });
       }
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const opts = { features: ['claude-file-row-long-path'], part: common.EDITOR,
         expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left, an empty group on the right. In the log, after the message: "Read notes.toml" with notes.toml in the link colour and whole, then after it on the same line in smaller grey words its folder cut at its start, "…household-supplies/final-reviewed" or a little more of it, ending near the row's right end; "Read notes.toml" with, on four lines of their own under it, its folder from the root in grey, broken after slashes, the fourth ending in "…"; "Edit notes.toml" with its folder cut at its start as the first Read's, "+1 −1" at its right and its change under it; and the reply "${DONE}". No row shows a path in place of the file's name, and none has a path cut at its end with "…" after the tool's name.` };
       if (which === DARK) await shot('claude-file-row-long-path-01-dark', opts);

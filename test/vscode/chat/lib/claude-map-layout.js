@@ -16,6 +16,7 @@
  * use, under a back button and its title; the back button goes back to the list. The theme and the tab are put back.
  */
 const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']];
 const EMPTY = 'Agents and tasks show here while they run.';
@@ -74,7 +75,7 @@ async function run(t) {
     for (const [name, tag] of THEMES) {
       const hc = tag === 'high-contrast';
       await theme(name);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       await c.f.fill('#input', '/tasks');
       await c.f.press('#input', 'Enter');
       const m = await when((r) => r.open && r.theme === tag && r.title === 'Agent map' && r.parts.length === 3 && !!r.quiet);

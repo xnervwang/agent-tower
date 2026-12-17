@@ -24,6 +24,7 @@ const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { ASK } = require('../helper/stand-in-turns/claude-other-box');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
 const BOX = '.question.cc-ask.docked:not(.settled) .q-field:not([hidden]) .q-other-row .q-other';
@@ -107,7 +108,7 @@ async function run(t) {
       }, 15000, 200);
       if (!check(!!want, `the page follows ${id}`, await c.f.evaluate(() => document.body.className))) continue;
       quietWas = want.quiet;
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
 
       /* Empty, with the focus in it. */
       await c.f.fill(BOX, '');

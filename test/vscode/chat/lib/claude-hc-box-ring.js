@@ -20,6 +20,7 @@
 const common = require('./t3-replies-common');
 const pixels = require('../../lib/pixels');
 const { RING } = require('../helper/stand-in-turns/claude-hc-box-ring');
+const { pointerAway } = require('./pointer-away');
 
 /* [name, theme, the class the page's body takes, high contrast] */
 const THEMES = Object.freeze([
@@ -74,13 +75,8 @@ async function run(t) {
       && (h || !document.body.classList.contains('vscode-high-contrast')) && (k === 'vscode-high-contrast-light' || !document.body.classList.contains('vscode-high-contrast-light')), [kind, hc])) || null, 15000, 200));
     const read = (sel, want, ms = 20000) => until(async () => { const r = await c.f.evaluate(readBox, sel); return r && want(r) ? r : null; }, ms, 150);
     const blur = () => c.f.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
-    /* The pointer onto the page's left margin, away from the cards, once the page has seen it leave them: a move out of
-       the page leaves the page's last hover standing, Other's row framed as if under the pointer. */
-    const away = async () => {
-      const bb = await c.f.locator('body').boundingBox();
-      await page.mouse.move(bb.x + 6, bb.y + bb.height * 0.3);
-      await until(async () => (await c.f.evaluate(() => !document.querySelector('.permission:hover, .question:hover'))) || null, 3000, 50);
-    };
+    /* The pointer onto the page's left margin, away from the cards (lib/pointer-away.js). */
+    const away = () => pointerAway(page, c.f, until);
     /* The window's pixels about the box `sel`: just outside, on and just inside its left edge at its middle height and
        its top edge at its middle width. */
     const edgePixels = async (sel) => {
@@ -127,7 +123,7 @@ async function run(t) {
       await fill('');
     };
 
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     await c.send('[turn:claude-hc-box-ring] Read the problems.');
     const asked = await read(DENY, () => true, 30000);
     if (!check(!!asked, `the turn asks to call ${RING.tool}, its card with the box for other words`, asked || await c.f.evaluate(() => document.body.innerText.slice(-400)))) return;

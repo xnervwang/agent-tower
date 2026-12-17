@@ -25,6 +25,7 @@ const C = require('./t2-cards');
 const { roomFor } = require('./claude-two-sides');
 const { helpers } = require('./window');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-column] Give the limit a floor and a ceiling, then list some fruit.';
 /* The question an earlier step's Codex conversation can leave for later in the run, a dialog over the window that keeps
@@ -222,7 +223,7 @@ async function run(t) {
       check(Math.abs(vw - want) <= FIT, `the page is laid out about ${want} pixels wide`, { vw, want });
       const v = await both();
       columnAs(check, v, `dark, ${v ? v.vw : '?'}px`);
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       const m = v ? marginOf(v.vw) : EDGE;
       const r = v ? rightOf(v.vw, true, v.sb) : RAIL_ROOM;
       await dark(want, { features: ['claude-column'], ...partFor(want),
@@ -245,7 +246,7 @@ async function run(t) {
         const v = await both();
         columnAs(check, v, `${which}, ${v ? v.vw : vw}px`);
         const narrow = marginOf(want) < RAIL_ROOM + (v ? v.sb : 0);
-        await page.mouse.move(5, 5);
+        await pointerAway(page, f, until);
         await other(which, want, { features: ['claude-column'], ...partFor(want),
           expect: `The same conversation about ${want} pixels wide in a ${which} theme${want > 1000 ? ', the window zoomed out (the picture larger than the window, the rest blank)' : ''}, scrolled to its end: the pinned message and the list of fruit start where the header's title and the message box start, and the pinned message ends ${narrow ? 'just left of the rail\'s buttons at the right edge' : 'level with the message box\'s right edge'}. Not: a pinned message past the message box's right edge, or under the rail.` });
       }
@@ -260,7 +261,7 @@ async function run(t) {
     const v = await both();
     columnAs(check, v, `navigation off, ${v ? v.vw : vw}px`);
     check(!!v && !v.rail && near(v.column.right, v.vw - marginOf(v.vw)), `navigation off, ${v ? v.vw : vw}px: the column ends ${EDGE}px from the right, as the panel's`, v);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('column-10-463-no-rail', { features: ['claude-column'], part: C.EDITOR,
       expect: 'The same conversation about 463 pixels wide in a dark theme with conversation navigation off, scrolled to its end: no rail at the right edge, and the pinned message at the top ends as far from the right side as it starts from the left, about 16 pixels, level with the message box\'s right edge. Not: an empty strip wider than the message box\'s margin at the right of the pinned message.' });
   } finally {

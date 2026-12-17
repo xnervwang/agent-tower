@@ -25,6 +25,7 @@
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
+const { pointerAway } = require('./pointer-away');
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -215,7 +216,7 @@ async function run(t) {
       check(!!done, `(${where}) the turn ends with the command's box open, the change's rows and a code block in the reply`, await p.evaluate(readBoxes));
       return card;
     };
-    const boxes = async (p, id, kind) => { await inTheme(p, id, kind); await page.mouse.move(5, 5); return until(async () => { const r = await p.evaluate(readBoxes); return r.bash && r.code ? r : null; }, 15000, 300); };
+    const boxes = async (p, id, kind) => { await inTheme(p, id, kind); await pointerAway(page, p, until); return until(async () => { const r = await p.evaluate(readBoxes); return r.bash && r.code ? r : null; }, 15000, 300); };
     await theme('Dark 2026');
     await inTheme(f, 'Dark 2026', 'vscode-dark');
     const pending = await turnIn(f, 'side bar');
