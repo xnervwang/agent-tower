@@ -27,13 +27,17 @@
  * Sizes within half a pixel of what the page's own line height gives; colours as the panel's formulas give them from
  * the theme's colours, worked out in the page, a channel off by one at most and .01 of alpha. Read in Dark 2026, Light
  * 2026, Default High Contrast and, for the boxes that ended, Default High Contrast Light, in a tab; the fill in the side
- * bar too. The theme, the engine, the tab and the side bar are put back.
+ * bar too, shown first with its home page as a step before may leave it, on the page of the conversation New
+ * Conversation in Side Bar started, as the side bar names it once the command is done, not a page the side bar showed
+ * before it; that page stays the one the side bar built for it while its turn runs. The theme, the engine, the tab and
+ * the side bar are put back.
  */
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { FRAME } = require('../helper/stand-in-turns/claude-shell-frame');
 const { BOX } = require('../helper/stand-in-turns/claude-shell-box');
+const { CHAT } = require('./window');
 
 const SLACK = 0.5;
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
@@ -233,20 +237,45 @@ async function run(t) {
 
     /* ---------- the fill in the side bar ---------- */
     sideWas = await sideShown();
+    /* The side bar shown first with its home page, as a step before this one that closes only its conversation
+       leaves it. */
+    if (!sideWas) await call('await vscode.commands.executeCommand("agentTower.chat.sidebarSecondary.focus"); return true;').catch(() => {});
+    check(sideWas || !!(await until(async () => (await sideShown()) || null, 10000, 100)),
+      'the secondary side bar is shown before a conversation is started in it, as a step before this one may leave it', { sideWas });
     await theme('Dark 2026');
     await setting('agentTower.chat.engine', 'claude');
-    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
-    const side = await until(async () => {
+    /* The side bar's pages with a message box: each its conversation, its agent and when its document began, which
+       tells a page built again from the one it replaced. */
+    const sidePages = async () => {
+      const out = [];
       for (const fr of page.frames()) {
-        try { if (await fr.evaluate(() => !!document.getElementById('input') && document.documentElement.dataset.place === 'sidebar' && document.body.dataset.agent === 'Claude Code')) return fr; } catch (_) { /* not ready */ }
+        try {
+          const x = await fr.evaluate(() => (document.getElementById('input') && document.documentElement.dataset.place === 'sidebar'
+            ? { id: document.body.dataset.conversation || '', agent: document.body.dataset.agent || '', born: Math.round(performance.timeOrigin) } : null));
+          if (x) out.push({ ...x, fr });
+        } catch (_) { /* detached or not ready */ }
       }
-      return null;
-    }, 30000, 300);
-    if (check(!!side, 'a Claude Code conversation started in the side bar shows its page there', !!side)) {
+      return out;
+    };
+    const plain = (xs) => xs.map(({ fr, ...x }) => x);
+    const before = plain(await sidePages());
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+    await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");').catch(() => {});
+    /* The conversation the command started, which the side bar holds once the command is done, and its page; not a page
+       the side bar showed before it, such as that of a conversation it made to wait for a first message while the
+       agent for new conversations changed, whose frame goes once the started one takes its place. */
+    const id = ((await call(`${CHAT} return api.test.sidebar();`).catch(() => null)) || {}).current || '';
+    const found = id ? await until(async () => (await sidePages()).find((x) => x.id === id && x.agent === 'Claude Code') || null, 30000, 300) : null;
+    const side = found ? found.fr : null;
+    console.log(`  note  claude shell frame: the side bar's pages before New Conversation in Side Bar ${JSON.stringify(before)}; the one it started ${JSON.stringify({ id, born: found ? found.born : null })}, beside ${JSON.stringify(plain(await sidePages()))}`);
+    if (check(!!side, 'a Claude Code conversation started in the side bar shows its page there', { id, before })) {
       await side.fill('#input', '[turn:claude-shell-box] Run the four commands.');
       await side.press('#input', 'Enter');
       const done = await until(async () => { const s = await side.evaluate(common.pageState).catch(() => null); return s && s.status === 'idle' && s.log.includes(BOX.done) ? s : null; }, 60000, 300);
       check(!!done, 'the side bar\'s turn of four commands ends', done && done.log.slice(-300));
+      const kept = (await sidePages()).filter((x) => x.id === id);
+      check(kept.length === 1 && kept[0].born === found.born && kept[0].fr === side, 'the side bar keeps the page it built for that conversation while its turn runs, not one built again',
+        { first: found.born, now: plain(kept) });
       for (const [themeName, tag, name] of [['Dark 2026', 'dark', 'Dark 2026'], ['Light 2026', 'light', 'Light 2026'], ['Default High Contrast', 'high-contrast', 'Dark High Contrast']]) {
         await theme(themeName);
         const v = await read(side, tag, name, (x) => x.place === 'sidebar' && x.boxes.length === BOX.calls.length);

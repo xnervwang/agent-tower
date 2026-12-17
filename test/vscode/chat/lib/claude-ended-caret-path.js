@@ -245,6 +245,7 @@ async function run(t) {
     check(diff === 0, `${at}: the caret after ${what} draws the same pixels as a polyline through (6,4), (10,8) and (6,12) in its place`,
       { differing: diff, size: [p.own.width, p.own.height] });
     const ink = inkOf(p.own, PX > 1 ? 1 / PX : p.own.width / 12, rgb);
+    ink.at = await caretOf(name(e)).boundingBox().then((b) => (b ? [Math.round(b.x * 100) / 100, Math.round(b.y * 100) / 100] : null)).catch(() => null);
     /* Where the window is zoomed out the line lies on screen pixels 1.44 page pixels wide, and how much of it each takes
        turns on where it falls among them: the panel's own caret there reads about .82 at most and 8.2 to 8.5 pixels'
        worth in a dark or light theme, .58 and 5.9 in a high contrast one, against .95 and 12.7 at level 0. There the
@@ -302,7 +303,7 @@ async function run(t) {
         }
       }
     }
-    for (const [k, v] of Object.entries(inks)) console.log(`  note  caret ink, ${k}: peak ${v.peak}, ${v.solid} solid, ${v.sum} in all, on rgb(${v.ground.join(', ')})`);
+    for (const [k, v] of Object.entries(inks)) console.log(`  note  caret ink, ${k}: peak ${v.peak}, ${v.solid} solid, ${v.sum} in all, on rgb(${v.ground.join(', ')}), its box at ${v.at ? v.at.join(', ') : '?'}`);
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();

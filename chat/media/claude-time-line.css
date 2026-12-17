@@ -40,9 +40,23 @@ body[data-agent="Claude Code"] .msg.reply.tl > .meta > .stamp > :is(.time, .elap
 body[data-agent="Claude Code"] .msg.reply.tl > .meta.with-figures > .stamp > .call-figures {
   display: none;
 }
+/* The figures wrap between their parts, each part whole, and Claude Code Plus keeps each "·" with the part before it,
+   so that a wrapped line never begins with one: the figures break only at a break that shows nothing after each "·",
+   their spaces holding, as chat.css has a call's figures that are not in a stamp. */
 body[data-agent="Claude Code"] :is(.msg.reply, .tool).tl > .meta > .stamp > .call-figures {
-  white-space: normal;
+  white-space: nowrap;
   overflow-wrap: anywhere;
+}
+body[data-agent="Claude Code"] :is(.msg.reply, .tool).tl > .meta > .stamp > .call-figures::before,
+body[data-agent="Claude Code"] :is(.msg.reply, .tool).tl > .meta > .stamp > .call-figures > :is(.fig, .dur) {
+  white-space: normal;
+}
+body[data-agent="Claude Code"]:not([data-off~="timestamps"]) :is(.msg.reply, .tool).tl > .meta > .stamp > .elapsed + .call-figures::before {
+  content: '\00a0\00b7\00a0\200b';
+}
+body[data-agent="Claude Code"] :is(.msg.reply, .tool).tl > .meta > .stamp > .call-figures > :is(.fig-sep, .dur-sep)::after {
+  content: '\200b';
+  white-space: normal;
 }
 body[data-agent="Claude Code"] :is(.msg.reply, .tool).tl > .meta > .stamp > .call-figures > :is(.fig, .dur) {
   display: inline-block;

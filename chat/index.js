@@ -159,6 +159,7 @@ const { createElsewhere } = require('./src/opencode/elsewhere');
 const { createOutside } = require('./src/opencode/outside');
 const { createSessionSource } = require('./src/host/session-source');
 const { createGitInfo } = require('./src/host/git-info');
+const { worktreeIn, sameFolder } = require('./src/host/worktree-in');
 const { createTabRecord } = require('./src/host/tab-record');
 const { recentRows } = require('./src/host/recent-rows');
 const { createRestoredNames } = require('./src/host/restored-names');
@@ -2247,16 +2248,14 @@ function start(context, log, gate, channel, core) {
       return s && typeof s.cwd === 'string' ? s.cwd : '';
     } catch (_) { return ''; }
   }
+  /* The paths are compared as the platform names folders (worktree-in.js): on Windows the transcript's folder and
+     git's can differ in the drive letter's case and the separators. */
   async function worktreeOf(cwd) {
     const home = folder();
     if (!cwd || !home) return null;
     const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
-    const at = real(cwd);
-    const own = real(home);
-    if (at === own) return null;
-    const holds = (dir, p) => p === dir || p.startsWith(dir + path.sep);
-    const pick = (trees) => trees.filter((t) => holds(real(t.dir), at) && !holds(real(t.dir), own))
-      .sort((a, b) => real(b.dir).length - real(a.dir).length)[0] || null;
+    if (sameFolder(real(cwd), real(home))) return null;
+    const pick = (trees) => worktreeIn(trees, cwd, home, { real });
     const hit = pick(await worktreeGit.worktreesOf(home));
     if (hit) return hit;
     worktreeGit.forget();

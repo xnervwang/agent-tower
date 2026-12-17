@@ -7,14 +7,19 @@
  * The box over the log of a Claude Code page once the claude program quits while a turn runs, for
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-exit-help.js): as the Claude Code
  * panel's new look draws it, "Claude Code stopped unexpectedly.", "Send a message to continue this session.",
- * Details · SIGKILL, and under them Show logs and Troubleshooting 10px apart, Troubleshooting a link to Claude Code's troubleshooting
- * page that a click asks VS Code to open (its prompt for an outside website, which is then cancelled). The tab is put
- * back.
+ * Details · and what ended the program, and under them Show logs and Troubleshooting 10px apart, Troubleshooting a link
+ * to Claude Code's troubleshooting page that a click asks VS Code to open (its prompt for an outside website, which is
+ * then cancelled). The tab is put back. What ended it is named as the panel names it, by the signal the program got or
+ * else by its exit code ("exit code 1"): the stand-in kills itself with SIGKILL, which Windows has no signals for, so
+ * there it ends with exit code 1 and no signal (SIGNAL_OF).
  */
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
 
 const HELP = 'https://code.claude.com/docs/en/vs-code#troubleshooting';
+/* What Details names once the stand-in has killed itself: the signal, or on Windows the exit code a killed process
+   ends with there, as Node gives the extension host an exit code and no signal for it. */
+const SIGNAL_OF = process.platform === 'win32' ? 'exit code 1' : 'SIGKILL';
 
 /* The box as the page draws it, or null while it is hidden. */
 function readBox() {
@@ -45,8 +50,8 @@ async function run(t) {
   try {
     await c.send('[turn:claude-exit-help] Write a little, then quit.');
     const box = await until(async () => { const b = await c.f.evaluate(readBox).catch(() => null); return b && b.status === 'idle' ? b : null; }, 30000, 200);
-    check(!!box && box.title === 'Claude Code stopped unexpectedly.' && box.next === 'Send a message to continue this session.' && box.fold === 'Details · SIGKILL',
-      'the claude program killed in its turn: a box over the log says Claude Code stopped unexpectedly, naming the signal', box);
+    check(!!box && box.title === 'Claude Code stopped unexpectedly.' && box.next === 'Send a message to continue this session.' && box.fold === `Details · ${SIGNAL_OF}`,
+      `the claude program killed in its turn: a box over the log says Claude Code stopped unexpectedly, naming what ended it (${SIGNAL_OF})`, box);
     check(!!box && box.logs === 'Show logs' && !!box.help && box.help.words === 'Troubleshooting' && box.help.href === HELP && box.acts === 'Show logsTroubleshooting'
       && box.row && box.gap >= 9 && box.gap <= 11,
       'under it Show logs and, 10px after it on its line, Troubleshooting, a link to Claude Code\'s troubleshooting page, as the Claude Code panel\'s new look has them', box);
@@ -55,7 +60,7 @@ async function run(t) {
     if (box) {
       await pointerAway(page, c.f, until);
       await shot('claude-exit-help-01-box', { features: ['claude-exit-help'], part: common.EDITOR, settle: 0,
-        expect: 'A Claude Code chat tab with a box over the log, a thin red border on a dark red ground: a red error mark, "Claude Code stopped unexpectedly." and under it "Send a message to continue this session.", then "Details · SIGKILL" with an arrow, then on one line an underlined "Show logs" and, a short gap after it with no dot between, an underlined "Troubleshooting"; × at its top right.' });
+        expect: `A Claude Code chat tab with a box over the log, a thin red border on a dark red ground: a red error mark, "Claude Code stopped unexpectedly." and under it "Send a message to continue this session.", then "Details · ${SIGNAL_OF}" with an arrow, then on one line an underlined "Show logs" and, a short gap after it with no dot between, an underlined "Troubleshooting"; × at its top right.` });
       await c.f.click('#exitBox .exit-help');
       const asked = await until(async () => { const w = await page.evaluate(dialogWords).catch(() => null); return w && w.includes('code.claude.com') ? w : null; }, 8000, 200);
       check(!!asked, 'a click on Troubleshooting asks VS Code to open Claude Code\'s troubleshooting page', asked || await page.evaluate(dialogWords).catch(() => null));

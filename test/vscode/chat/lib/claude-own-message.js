@@ -10,9 +10,9 @@
  *   OM1 the box: 7px above and below its words and 11px after them inside a 1px edge, the bar 3px wide and the words
  *       9px after it, filled with the bar's blue over the text colour a tenth (a light theme: 7%) of the way into the
  *       page's colour;
- *   OM2 folded, the long one's Show more is on a row of its own under the faded lines at the box's right, 24px high,
- *       in the text colour on the message's fill, with its arrow; opened, the box is at most two fifths of the window
- *       high, its words scrolling in it, Show less at its foot; folded again it is as it was;
+ *   OM2 folded, the long one's Show more is on a row of its own under the faded lines, a pixel over them, at the
+ *       box's right, 24px high, in the text colour on the message's fill, with its arrow; opened, the box is at most
+ *       two fifths of the window high, its words scrolling in it, Show less at its foot; folded again it is as it was;
  *   OM3 the code in it is in the strong ink at nine tenths of the words' size;
  *   OM4 pointed at, the one-line message shows Fork or rewind as a 24px square inside the box at its right, on the
  *       message's fill;
@@ -105,7 +105,7 @@ async function run(t) {
       check(s.bg === s.want.tint && s.bg === s.want.bg, `${tag}: it is filled with the bar's blue over the text colour ${tag === 'light' ? '7%' : 'a tenth'} of the way into the page's colour, ${s.want.tint}`, { bg: s.bg, want: s.want });
       // OM2. Folded.
       check(!!l.more.arrow && l.more.position === 'static', `${tag}: Show more has its arrow, on a row of its own`, l.more);
-      check(l.more.rect.top >= l.clip.bottom - 0.5 && near(l.more.rect.height, 24), `${tag}: Show more is under the faded lines, 24px high`, { more: l.more.rect, clip: l.clip });
+      check(near(l.more.rect.top, l.clip.bottom - 1) && near(l.more.rect.height, 24), `${tag}: Show more is under the faded lines, a pixel over them as the panel's is, 24px high`, { more: l.more.rect, clip: l.clip });
       check(near(l.more.rect.right, l.box.right - 1 - 11 + 3), `${tag}: Show more is at the box's right`, { more: l.more.rect, box: l.box });
       check(l.more.color === l.want.read && l.more.bg === l.want.fill, `${tag}: Show more is in the text colour ${l.want.read} on the message's fill ${l.want.fill}`, { more: l.more, want: l.want });
       // OM3. Code.

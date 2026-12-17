@@ -1905,9 +1905,11 @@ async function main() {
               const hcRings = looks.filter((l) => /High Contrast/.test(l.theme)).map((l) => ({ theme: l.theme, ...l.ring,
                 arcOnTrack: ratioOf(l.ring.fill, l.ring.track), arcOnPage: ratioOf(l.ring.fill, l.ring.page), trackOnPage: ratioOf(l.ring.track, l.ring.page) }));
               /* As the Claude Code panel's new look draws it in high contrast: the track the contrast border, the arc the
-                 panel's working mark, which an OpenCode page draws in the theme's accent, the colour of the focused box's edge. */
-              check(hcRings.length === 2 && hcRings.every((r) => r.fill === r.accent && r.track === r.border && r.arcOnPage >= 3),
-                'in the high contrast themes the context ring\'s arc is in the theme\'s accent and its track in the contrast border colour, the arc clear on the page', hcRings);
+                 panel's working mark, which an OpenCode page draws in OpenCode's blue (#5aa9ff, #3f94ed in a light one), as a
+                 Claude Code page draws Claude's orange. */
+              const ocBlue = { 'Default High Contrast': 'rgb(90, 169, 255)', 'Default High Contrast Light': 'rgb(63, 148, 237)' };
+              check(hcRings.length === 2 && hcRings.every((r) => r.fill === ocBlue[r.theme] && r.track === r.border && r.arcOnPage >= 3),
+                'in the high contrast themes the context ring\'s arc is in OpenCode\'s blue and its track in the contrast border colour, the arc clear on the page', hcRings);
               const light = looks.find((l) => l.theme === 'Default Light Modern');
               check(!!light && light.colours.waitingVsDiscussing >= 10, 'in the light theme the waiting and the discussing bubbles have clearly different tints', light && light.colours);
               check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background) && l.entry.contrast >= 4.5),
@@ -2373,12 +2375,13 @@ async function main() {
                 above: !!r && !!card && !!(r.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING),
                 rest: r ? [r.querySelector('.tool-summary'), r.querySelector('.tool-state'), r.querySelector('.tool-body')].filter(seen).length : -1,
                 dot: r ? getComputedStyle(r, '::before').backgroundColor : '', replyDot: reply ? getComputedStyle(reply, '::before').backgroundColor : '',
+                mark: r ? (() => { const d = document.createElement('div'); d.style.background = 'var(--cc-waiting-mark)'; r.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })() : '',
                 submit: submit ? Math.round(submit.getBoundingClientRect().width) : 0, other: other ? Math.round(other.getBoundingClientRect().width) : 0,
                 idle: !!submit && submit.classList.contains('idle') };
             });
             check(askingRow.rows === 1 && askingRow.name === 'Question' && /\d\d:\d\d:\d\d/.test(askingRow.time) && askingRow.above && askingRow.rest === 0
-              && !!askingRow.dot && askingRow.dot === askingRow.replyDot && askingRow.idle && askingRow.submit > 0 && askingRow.submit < askingRow.other / 3,
-            'while the question waits, the log keeps one row for it, its time and "Question" with a grey dot, above the question box; Submit is a button, not a row as wide as the own-answer box', askingRow);
+              && !!askingRow.dot && !!askingRow.mark && askingRow.dot === askingRow.mark && askingRow.dot !== askingRow.replyDot && askingRow.idle && askingRow.submit > 0 && askingRow.submit < askingRow.other / 3,
+            'while the question waits, the log keeps one row for it, its time and "Question" with the blue dot the Claude Code panel\'s new look gives a call that needs input, above the question box; Submit is a button, not a row as wide as the own-answer box', askingRow);
             const askingGap = await logGap();
             check(askingGap < 2, 'while the question waits, the log stays at its end', { askingGap });
             await shot('12-question', { features: ['question form', 'question row in the log'],
@@ -3038,9 +3041,11 @@ async function main() {
               const b = getComputedStyle(line, '::before'), a = getComputedStyle(line, '::after'), l = getComputedStyle(c.querySelector('.compaction-label'));
               return { height: c.getBoundingClientRect().height, open: c.querySelector('.compaction-summary').open, wave: [b.height, a.height],
                 mask: b.maskImage !== 'none' && a.maskImage !== 'none', edge: b.borderTopStyle, size: parseFloat(l.fontSize), lineHeight: l.lineHeight,
-                chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13 };
+                chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13, px: 1 / window.devicePixelRatio };
             });
-            check(!drawn.open && Math.abs(drawn.height - 34) <= 0.5 && drawn.wave.every((h) => h === '7px') && drawn.mask && drawn.edge === 'none'
+            /* In a zoomed-out window the lengths are laid on whole screen pixels and can be off by one (lib/screen-px.js). */
+            const SP = require('./lib/screen-px');
+            check(!drawn.open && SP.near(drawn.height, 34, drawn.px) && drawn.wave.every((h) => SP.near(parseFloat(h), 7, drawn.px, 0)) && drawn.mask && drawn.edge === 'none'
               && Math.abs(drawn.size - drawn.chat * 12 / 13) <= 0.5 && drawn.lineHeight === '18px',
             'the compaction line is 34px high, between two 7px waves, its words 12/13 of the chat\'s size on 18px lines', drawn);
             // The outline step left the list closed, and the page fills it only when it opens.

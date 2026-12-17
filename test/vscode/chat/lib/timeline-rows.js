@@ -19,12 +19,17 @@
  *   - the subagent filter's pill is named and hovered in the same words whichever view it shows, and a subagent that
  *     ended with none of its steps says in the agent map that its transcript isn't available.
  */
+const { railClear } = require('./step-rail');
+const SP = require('./screen-px');
+
 const EDITOR = '#workbench\\.parts\\.editor';
 const SUB_FILTER = 'Whose messages to show: the main conversation, or one of the subagents it ran';
 
 /* t: { page, call, check, shot, until, sleep, frameWith } */
 async function run(t) {
   const { page, call, check, until, sleep, frameWith } = t;
+  /* One screen pixel in page pixels, more than one in a zoomed-out window. */
+  let PX = 1;
   const shot = async (name, opts) => { await page.mouse.move(2, 450); await t.shot(name, opts); };
   const parts = [];
   const part = async (what, body) => {
@@ -36,6 +41,7 @@ async function run(t) {
     const id = await until(() => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input instanceof vscode.TabInputCustom && t.input.viewType === "agentTower.chat.chat" ? t.input.uri.path.split("/")[1] : null;'), 30000);
     const f = id ? await frameWith(page, '#input', 30000, id) : null;
     if (f) await until(() => f.evaluate(() => !!document.body.dataset.status).catch(() => false), 20000);
+    if (f) PX = await SP.screenPx(f);
     check(!!f, 'a new conversation opens in a tab for the timeline checks', { id });
     return f;
   };
@@ -53,8 +59,9 @@ async function run(t) {
   const toLast = (f) => f.evaluate(() => { const u = [...document.querySelectorAll('#log .msg.user')].pop(); const l = document.getElementById('log');
     if (u) l.scrollTop += u.getBoundingClientRect().top - l.getBoundingClientRect().top - 8; });
   /* The line through the steps after your last message: for each step, its place in its run, its dot's middle, where
-     its line starts and ends or the stretch it leaves clear (from the row's top), and how far the row overlaps the
-     row shown above it. */
+     its line starts and ends or the stretch it leaves clear (from the row's top), the part under the dot its time
+     line draws where it has one (a call between two others, whose dot is placed by its name), the row's height, and
+     how far the row overlaps the row shown above it. */
   const stepLines = (f) => f.evaluate(() => {
     const px = (v) => parseFloat(v) || 0;
     const u = [...document.querySelectorAll('#log .msg.user')].pop();
@@ -66,19 +73,20 @@ async function run(t) {
       if (n.dataset.steps) {
         const b = getComputedStyle(n, '::before'), a = getComputedStyle(n, '::after');
         const clear = /([\d.]+)px, (?:rgba\(0, 0, 0, 0\)|transparent) 0px, (?:rgba\(0, 0, 0, 0\)|transparent) ([\d.]+)px/.exec(a.backgroundImage);
+        const meta = n.querySelector(':scope > .meta');
+        const l = meta && meta.getClientRects().length ? getComputedStyle(meta, '::after') : null;
         out.push({ id: n.dataset.id, steps: n.dataset.steps, dot: px(b.top) + px(b.height) / 2, top: px(a.top), end: px(a.top) + px(a.height),
-          clear: clear ? [Number(clear[1]), Number(clear[2])] : null, over: above ? Math.round((above.bottom - box.top) * 100) / 100 : 0 });
+          clear: clear ? [Number(clear[1]), Number(clear[2])] : null,
+          low: l && l.content !== 'none' && l.display !== 'none' ? { top: px(l.top), end: px(l.top) + px(l.height) } : null,
+          height: box.height, over: above ? Math.round((above.bottom - box.top) * 100) / 100 : 0 });
       }
       above = box;
     }
     return out;
   });
   /* As the Claude Code panel's new look draws its rail: the line stops 7px short of each dot's middle, above it and
-     below it, and no row on it overlaps the one above, so no stretch of it is drawn twice. */
-  const linesClear = (rows) => rows.length > 1 && rows.every((r) => r.over <= 0.5 && (
-    r.steps === 'first' ? Math.abs(r.top - (r.dot + 7)) <= 1
-      : r.steps === 'last' ? Math.abs(r.end - (r.dot - 7)) <= 1
-        : r.top === 0 && !!r.clear && Math.abs(r.clear[0] - (r.dot - 7)) <= 1 && Math.abs(r.clear[1] - (r.dot + 7)) <= 1));
+     below it, and no row on it overlaps the one above, so no stretch of it is drawn twice (lib/step-rail.js). */
+  const linesClear = (rows) => railClear(rows, PX);
 
   // TT1. Commands moved to the background, and how each ended.
   await part('the background row checks', async () => {
@@ -149,11 +157,15 @@ async function run(t) {
     if (!f) return;
     const went = await send(f, 'Demo: page-think-rows');
     await f.evaluate(() => { const c = [...document.querySelectorAll('#log .tool.tl')].pop(); if (c && !c.classList.contains('open')) c.querySelector('.tool-head').click(); });
-    await sleep(500);
+    await until(() => f.evaluate(() => { const c = [...document.querySelectorAll('#log .tool.tl')].pop(); const b = c && c.querySelector(':scope > .tool-body');
+      return (!!b && c.classList.contains('open') && b.getClientRects().length > 0) || null; }), 5000);
     const m = await f.evaluate(() => {
       const at = (e) => e.getBoundingClientRect();
       const dot = (e) => at(e).top + (parseFloat(getComputedStyle(e, '::before').top) || 0) + 3.5;
       const shown = (e) => !!e && e.getClientRects().length > 0;
+      /* The time line written over a call's name, which the call's dot sits under, level with the name. */
+      const stamp = (e) => { const x = e.querySelector(':scope > .meta'); return shown(x) ? at(x).height : 0; };
+      const nameMid = (e) => { const x = e.querySelector(':scope > .tool-head .tool-name'); return x ? at(x).top + at(x).height / 2 : null; };
       const near = (e, way) => { let n = e && e[way]; while (n && !shown(n)) n = n[way]; return n; };
       const [t1, t2] = [...document.querySelectorAll('#log details.reasoning.tl')].slice(-2);
       const words = near(t1, 'previousElementSibling'), call = near(t1, 'nextElementSibling'), reply = near(t2, 'nextElementSibling');
@@ -162,18 +174,21 @@ async function run(t) {
       const firstPart = (e) => { const x = md(e); return x ? x.firstElementChild || x : null; };
       if (!t1 || !t2 || !words || !call || !reply || !words.matches('.msg.reply.tl') || !call.matches('.tool.tl.open') || !reply.matches('.msg.reply.tl')
         || near(call, 'nextElementSibling') !== t2) return { rows: [...document.querySelectorAll('#log > *')].map((e) => e.className) };
-      return { wordsToThink: dot(t1) - at(lastPart(words)).bottom, thinkToCall: dot(call) - dot(t1), callToThink: dot(t2) - at(call.querySelector('.tool-body')).bottom,
-        thinkToWords: at(firstPart(reply)).top - dot(t2) };
+      const n = nameMid(call);
+      return { wordsToThink: dot(t1) - at(lastPart(words)).bottom, thinkToCall: dot(call) - dot(t1), callStamp: stamp(call), callToName: n === null ? null : dot(call) - n,
+        callToThink: dot(t2) - at(call.querySelector('.tool-body')).bottom, thinkToWords: at(firstPart(reply)).top - dot(t2) };
     });
     const near = (v, want) => typeof v === 'number' && Math.abs(v - want) <= 1.5;
-    check(went && near(m.wordsToThink, 30.3) && near(m.thinkToCall, 30) && near(m.callToThink, 24.1) && near(m.thinkToWords, 30.3),
-      'as in the Claude Code panel\'s new look, a thinking row\'s dot is about 30px below a reply\'s words and 24px below an open call\'s box, and the call after it and the reply\'s words are 30px below its dot', m);
+    /* The call's dot is on its name, under the time line written over it: the panel's 30px is to where the name's line
+       starts the row, so the time line's height comes on top of it. */
+    check(went && near(m.wordsToThink, 30.3) && near(m.thinkToCall - m.callStamp, 30) && SP.near(m.callToName, 0, PX) && near(m.callToThink, 24.1) && near(m.thinkToWords, 30.3),
+      'as in the Claude Code panel\'s new look, a thinking row\'s dot is about 30px below a reply\'s words and 24px below an open call\'s box, the reply\'s words are 30px below its dot, and so is the call after it but for the time line written over the call\'s name, the call\'s dot level with that name', m);
     const lines = await stepLines(f);
     check(went && lines.length === 3 && linesClear(lines),
       'the thinking row under the open call meets the call\'s row without overlapping it, so the line through them is not drawn twice there, and it stops 7px short of each dot', lines);
     await toLast(f);
     await shot('tt03-thinking-rows', { features: ['thinking row spacing', 'step line gaps'], part: EDITOR,
-      expect: 'A turn: the reply line "The folder holds README.md, notes.txt and src with sum.js in it.", then a thinking row with a grey dot ("Thought for 1s" and an arrow), a bash row "Show the sum" with a green dot, opened to its box with "$ cat src/sum.js" and its output, a second thinking row under that box, and the reply "The sum adds its two numbers and returns the total." Spaced as in the Claude Code panel\'s new look: each thinking row\'s dot is about 30px below the reply\'s words above it, and about 24px below the bash row\'s open box; the bash row\'s dot and the last reply\'s words are about 30px below the thinking row\'s dot over them. So the empty room above a thinking row is not the same as below it. The thin line down the left side that joins the three dots is one even grey, with no brighter stretch where the open box ends, and stops a few pixels short of each dot.' });
+      expect: 'A turn: the reply line "The folder holds README.md, notes.txt and src with sum.js in it.", then a thinking row with a grey dot ("Thought for 1s" and an arrow), a bash row "Show the sum" under its small grey line of times and figures, its green dot level with the name and not with that line, opened to its box with "$ cat src/sum.js" and its output, a second thinking row under that box, and the reply "The sum adds its two numbers and returns the total." Spaced as in the Claude Code panel\'s new look: each thinking row\'s dot is about 30px below the reply\'s words above it, and about 24px below the bash row\'s open box; the last reply\'s words are about 30px below the thinking row\'s dot over them, and the bash row\'s name about 30px and its time line\'s height. So the empty room above a thinking row is not the same as below it. The thin line down the left side that joins the three dots is one even grey, with no brighter stretch where the open box ends, and stops a few pixels short of each dot.' });
   });
 
   // TT4. The subagent filter's pill, and a subagent whose transcript was not read.

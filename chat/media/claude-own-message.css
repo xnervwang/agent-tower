@@ -48,8 +48,9 @@ body:not(.vscode-high-contrast)[data-off~="userMessageEdge"]:not([data-agent="Co
   padding-left: 11px;
 }
 
-/* A folded message's Show more is on a row of its own under the faded lines, at the box's right, in the text colour
-   on the message's fill, rather than over the last of them; opened, the box with its edge is at most two fifths of
+/* A folded message's Show more is on a row of its own under the faded lines, a pixel over them, at the box's right
+   and 3px out into its room there and at its foot, in the text colour on the message's fill, rather than over the
+   last of them, as the panel's button sits; opened, the box with its edge is at most two fifths of
    the window high (224px at the least) and its words scroll in it, Show less held 5px over its foot. */
 body:not([data-agent="Codex"]) .msg.user .fold {
   display: flow-root;
@@ -59,7 +60,7 @@ body:not([data-agent="Codex"]) .msg.user .fold-less {
   position: static;
   gap: 2px;
   min-height: max(24px, calc(var(--vscode-chat-font-size, 13px) * 1.5 + 3px));
-  margin: 0 -3px -3px auto;
+  margin: -1px -3px -3px auto;
   padding: 0 4px 0 7px;
   border-radius: 6px;
   font-size: var(--small);

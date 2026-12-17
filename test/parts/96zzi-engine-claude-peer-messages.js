@@ -115,6 +115,11 @@ module.exports = async ({ eq, tmp, root }) => {
     replayed(160000, 'q-rep-1', `${HEAD}${agentEnvelope('afake0003', '[Subagent hand-back] REPORT')}`,
       { ...agentOrigin('afake0003', '[Subagent hand-back] REPORT'), handback: true, handbackReportText: 'REPORT', handbackToolUseId: 'tu_ag3' }),
     say(162000, 'mt5', 'Got the report.'), result(162100),
+    /* A report whose subagent's call is known: it names the subagent's own SubagentHandback call, not the one that started it. */
+    started(170000, 'q-rep-2'), sys(170010, 'init', {}),
+    replayed(170000, 'q-rep-2', `${HEAD}${agentEnvelope('afake0002', '[Subagent hand-back] REPORT-2')}`,
+      { ...agentOrigin('afake0002', '[Subagent hand-back] REPORT-2'), handback: true, handbackReportText: 'REPORT-2', handbackToolUseId: 'tu_hb2' }),
+    say(172000, 'mt6', 'Got the second.'), result(172100),
   ]);
   eq(shape(ran), ['result tu_b1', `peer from nightly-check session ${BG} at 12000: PEER-MID`, 'result tu_ag1',
     'subagent-message from Check the build agent tu_ag1 at 50000: SUB-MID', 'text All done.', 'end'],
@@ -124,7 +129,8 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(shape([...idle, ...later]), ['start by peer', `peer from nightly-check session ${BG} at 100000: PEER-IDLE`, 'text Noted.', 'end',
     'result tu_ag2', 'text STARTED', 'end',
     'start by subagent-message', 'subagent-message from Background check agent tu_ag2 at 150000: SUB-BG', 'text It said hello.', 'end',
-    'start by subagent-report', 'subagent-report from general-purpose agent tu_ag3 at 160000: REPORT', 'text Got the report.', 'end'],
+    'start by subagent-report', 'subagent-report from general-purpose agent tu_ag3 at 160000: REPORT', 'text Got the report.', 'end',
+    'start by subagent-report', 'subagent-report from Background check agent tu_ag2 at 170000: REPORT-2', 'text Got the second.', 'end'],
   'one that comes while no turn runs begins a turn of its own, named by what it is; a subagent\'s message and report name the call that started the subagent');
 
   /* ---------- the same conversation, replayed from its transcript ---------- */
@@ -160,16 +166,20 @@ module.exports = async ({ eq, tmp, root }) => {
     reply(102000, 'a-4', 'mt2', [{ type: 'text', text: 'Noted.' }], 'end_turn'),
     spoken(150000, 'q-sub-2', `${HEAD}${agentEnvelope('afake0002', 'SUB-BG')}`, agentOrigin('afake0002', 'SUB-BG')),
     reply(152000, 'a-5', 'mt4', [{ type: 'text', text: 'It said hello.' }], 'end_turn'),
+    spoken(170000, 'q-rep-2', `${HEAD}${agentEnvelope('afake0002', '[Subagent hand-back] REPORT-2')}`,
+      { ...agentOrigin('afake0002', '[Subagent hand-back] REPORT-2'), handback: true, handbackReportText: 'REPORT-2', handbackToolUseId: 'tu_hb2' }),
+    reply(172000, 'a-6', 'mt6', [{ type: 'text', text: 'Got the second.' }], 'end_turn'),
   ].join('\n') + '\n');
   const replay = await H.historyOf(file);
   eq(shape(replay), ['start', 'user: Run the long check.', 'result tu_b1', `peer from nightly-check session ${BG} at 12000: PEER-MID`, 'result tu_ag1',
     'subagent-message from Check the build agent tu_ag1 at 50000: SUB-MID', 'text All done.', 'end',
     'start by peer', `peer from nightly-check session ${BG} at 100000: PEER-IDLE`, 'text Noted.', 'end',
-    'start by subagent-message', 'subagent-message from Background check agent tu_ag2 at 150000: SUB-BG', 'text It said hello.', 'end'],
+    'start by subagent-message', 'subagent-message from Background check agent tu_ag2 at 150000: SUB-BG', 'text It said hello.', 'end',
+    'start by subagent-report', 'subagent-report from Background check agent tu_ag2 at 170000: REPORT-2', 'text Got the second.', 'end'],
   'replayed, a message taken up while a turn ran is in that turn where the transcript has it, at the time it came, once though kept twice, and one that began a turn begins it');
   const same = (e) => [e.origin, e.messageId, e.from, e.fromSession || '', e.agentId || '', e.at, bodyOf(e.text)];
-  eq(messages(replay).map(same), messages([...ran, ...idle, ...later]).slice(0, 4).map(same),
-    'the replay gives the messages the running conversation gave, with the same ids, senders and times');
+  eq(messages(replay).map(same), messages([...ran, ...idle, ...later]).filter((e) => e.messageId !== 'q-rep-1').map(same),
+    'the replay gives the messages the running conversation gave, with the same ids, senders, calls and times');
 
   /* Once the claude --bg session has ended, Claude Code's record of its process is gone, and the replay names no session. */
   fs.unlinkSync(path.join(claude, 'sessions', '5151.json'));

@@ -19,8 +19,9 @@
  *   the page 600px wide   the lines all fit as the panel reckons it (cardLines): none is cut, no note, and the box
  *       holds 20 of the chat's lines (data-preview="long lines"); at 393px again they are cut again.
  *   light and high contrast   the note, its button and the words after the cut in the theme's inks.
- * Lengths within half a pixel; colours as the theme's tokens resolve on the card. The theme, the layout and the tabs
- * are put back, and the request is declined.
+ * Lengths within half a pixel; colours as the theme's tokens resolve on the card. Each width is laid out once the
+ * layout under the page is done, with the secondary side bar closed while it runs (lib/editor-room.js). The theme, the
+ * layout, the side bar and the tabs are put back, and the request is declined.
  */
 const fs = require('fs');
 const path = require('path');
@@ -28,6 +29,7 @@ const C = require('./t2-cards');
 const B = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-box-cap.js'));
 const L = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-line-cut.js'));
 const { pointerAway } = require('./pointer-away');
+const { sideBarAway, widthTo } = require('./editor-room');
 
 const MESSAGE = '[turn:claude-card-long-lines] Change the month in show.js.';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']]);
@@ -108,27 +110,19 @@ async function run(t) {
   const cut = B.cutRemoved(ROWS).rows[1];
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   await theme(THEMES[0][1]);
+  const putSide = await sideBarAway(t);
   const conv = await C.open(t, { channel: 'Stand-in card long lines' });
-  if (!conv) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
+  if (!conv) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); await putSide(); return; }
   const { f } = conv;
   const kindOf = (v) => (v.hc ? 'hc' : v.light ? 'light' : 'dark');
   const cardIn = async (want) => (await until(async () => { const v = await f.evaluate(readCard); return v && want(v) ? v : null; }, 20000, 200)) || f.evaluate(readCard);
   /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it, once the
-     page has taken the new width. */
+     layout under the page is done. */
   const sizeTo = async (px) => {
-    const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, C.EDITOR);
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, px / area)) : 0.3;
-    let w = 0;
-    for (let i = 0; i < 5; i++) {
-      const was = await f.evaluate(() => innerWidth);
-      await layout(share);
-      w = await until(async () => { const x = await f.evaluate(() => innerWidth); return x !== was || x === px ? x : null; }, 10000, 100) || await f.evaluate(() => innerWidth);
-      if (Math.abs(w - px) <= 0) break;
-      share += (px - w) / (area || 1);
-    }
-    return w;
+    const sized = await widthTo(t, f, px, { most: 0.8 });
+    if (sized.width !== px) console.log(`  note  claude card long lines: the page laid out ${sized.width}px wide of ${px} ${JSON.stringify(sized)}`);
+    return sized.width;
   };
   /* The pointer off the card, over the top left of the log, once nothing on the card is under it. */
   const away = async () => {
@@ -253,6 +247,7 @@ async function run(t) {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await conv.close();
+    await putSide();
   }
 }
 
