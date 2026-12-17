@@ -326,6 +326,7 @@ const NEEDS = {
   'claude-file-name-tip': [],
   'claude-folded-ask': [],
   'claude-trust-line-mode': [],
+  'cx-standbysign': [],
   'claude-answer-arrow-places': [],
   'claude-edit-search': [],
   'claude-row-answered': [],
@@ -350,6 +351,7 @@ const NEEDS = {
   'claude-floating-bars': [],
   'claude-diff-copy': [],
   'claude-shell-frame': [],
+  'opencode-request-escape': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
