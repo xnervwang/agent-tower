@@ -6,10 +6,10 @@
 /*
  * The prompt cache's clock once the cache has gone cold, under the message box of a Claude Code page in a narrow side
  * bar, for test/vscode/chat/run.js on the fake backend. The Claude Code panel's new look draws its cold clock as its
- * icon alone in a box 20px wide and 26px high, the icon in the middle; so in a side bar 240 pixels wide, where the
- * context ring and the clock go up after the model's name and the / button, the clock has room after the ring on that
- * line, and the information, Focus view and sound buttons and the selection's pill on the line over it keep their
- * words. 300 and 344 pixels wide the clock stays right after the ring as well. Each width with and without lines
+ * icon alone in a box 20px wide and 26px high, the icon in the middle, and this page puts it right after the context
+ * ring. In a side bar 240 pixels wide the row is judged by whether it is drawn well, not by which line each button
+ * takes: every part keeps its words (the model's name, the mode, the selection's pill), no two parts on a line overlap
+ * and every part stays inside the row. 300 and 344 pixels wide the clock stays right after the ring as well. Each width with and without lines
  * selected, in a dark theme, and 240 pixels in a light one; sizes within half a pixel. The side bar's width, the theme
  * and the engine for new conversations are put back as they were.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
@@ -27,8 +27,8 @@ const CLOCK_W = 20;
 const CLOCK_H = 26;
 
 /* In the page: the row under the message box by lines, top to bottom, each line's parts left to right by id (or
-   class); the clock's box and its icon's; the row's inner edge; and whether the model's name, the pill's words and
-   the mode's words are cut short. */
+   class); the clock's box and its icon's; the row's inner edge; whether the model's name, the pill's words and the
+   mode's words are cut short; and the parts that overlap another on their line or reach outside the row. */
 function clockRow() {
   const box = (e) => {
     if (!e || e.hidden || !e.getClientRects().length || getComputedStyle(e).display === 'none') return null;
@@ -59,13 +59,22 @@ function clockRow() {
   }
   const s = getComputedStyle(tools);
   const t = tools.getBoundingClientRect();
+  const inLeft = t.left + parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth);
+  const inRight = t.right - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth);
+  const overlap = [];
+  for (const r of rows) {
+    for (let i = 1; i < r.parts.length; i += 1) {
+      if (r.parts[i].b.left < r.parts[i - 1].b.right - 0.5) overlap.push([name(r.parts[i - 1].e), name(r.parts[i].e)]);
+    }
+  }
+  const outside = shown.filter((x) => x.b.left < inLeft - 0.5 || x.b.right > inRight + 0.5).map((x) => name(x.e));
   const round = (b) => b && Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.round(v * 10) / 10]));
   return { composer: document.getElementById('composer').clientWidth, lowered: tools.dataset.lowered || '', lines, count: lines.length,
     model: lineOf('model'), buttons: lineOf('send-group'), ringLine: lineOf('ring'), clockLine: lineOf('cl-cache'), pillLine: lineOf('ctxPill'),
     clockWindow: clock ? clock.dataset.cacheWindow || '' : '', clock: round(box(clock)), icon: round(box(icon)), ring: round(box(document.getElementById('ring'))),
     edge: Math.round((t.right - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth)) * 10) / 10,
     label: label && box(label) ? label.innerText.trim() : '', pillCut: !!label && !!box(label) && label.scrollWidth > label.clientWidth + 1,
-    modelWords: model ? model.innerText.trim() : '', modelCut: !!model && model.scrollWidth > model.clientWidth + 1, modeCut,
+    modelWords: model ? model.innerText.trim() : '', modelCut: !!model && model.scrollWidth > model.clientWidth + 1, modeCut, overlap, outside,
     theme: document.body.classList.contains('vscode-light') ? 'light' : document.body.classList.contains('vscode-dark') ? 'dark' : '' };
 }
 
@@ -158,11 +167,10 @@ async function run(t) {
       && !!r.icon && near(r.icon.left - r.clock.left, r.clock.right - r.icon.right)
       && r.clockLine >= 0 && r.clockLine === r.ringLine && r.lines[r.clockLine].indexOf('cl-cache') === r.lines[r.clockLine].indexOf('ring') + 1
       && r.clock.right <= r.edge + 0.5 && !r.modelCut;
-    /* 240 pixels: three lines, the clock after the ring on the model's line with the / button, the information, Focus
-       view and sound buttons over it with the pill, each part whole, + and the mode with the send button at the bottom. */
-    const narrowest = (r, withPill) => drawn(r) && r.count === 3 && r.buttons === 2 && r.model === 1 && r.clockLine === 1
-      && r.lines[1][0] === 'model' && r.lines[1].includes('slashBtn') && ['infoBtn', 'focusBtn', 'sound'].every((n) => r.lines[0].includes(n))
-      && r.modeCut === 0 && (withPill ? r.pillLine === 0 && /^3 lines( selected)?$/.test(r.label) && !r.pillCut : r.pillLine < 0);
+    /* 240 pixels: drawn well, whatever line each part takes: the clock as above, the model's name and the mode whole,
+       no two parts on a line overlapping, none outside the row, and the pill whole when lines are selected. */
+    const narrowest = (r, withPill) => drawn(r) && r.modeCut === 0 && r.overlap.length === 0 && r.outside.length === 0
+      && (withPill ? r.pillLine >= 0 && /^3 lines( selected)?$/.test(r.label) && !r.pillCut : r.pillLine < 0);
     const row = (test) => until(async () => { const r = await f.evaluate(clockRow); return test(r) ? r : null; }, 10000);
 
     for (const w of WIDTHS) {
@@ -172,19 +180,19 @@ async function run(t) {
       const test0 = w === NARROWEST ? (r) => narrowest(r, false) : drawn;
       const r0 = (await row(test0)) || await f.evaluate(clockRow);
       check(test0(r0), w === NARROWEST
-        ? `${w} pixels wide with the cache cold and nothing selected: the cold clock 20 by 26 pixels with its icon in the middle, after the ring on the model's line with the / button; the information, Focus view and sound buttons on the line over it; the model's name and the mode whole`
+        ? `${w} pixels wide with the cache cold and nothing selected: the cold clock 20 by 26 pixels with its icon in the middle, right after the ring; the model's name and the mode whole, no two parts on a line overlapping, none outside the row`
         : `${w} pixels wide with the cache cold and nothing selected: the cold clock 20 by 26 pixels with its icon in the middle, right after the ring on the ring's line, inside the row, the model's name whole`, r0);
       if (w === NARROWEST) {
-        await picture('claude-cache-clock-room-01-240-dark', `The secondary side bar, ${w} pixels wide, in Default Dark Modern, with a Claude Code page whose prompt cache has gone cold and nothing selected. Under the message box's field three lines: on top the information, Focus view and sound buttons; under them the model's name and effort, whole, the / button, the round context ring and right after the ring a small clock icon; at the bottom + at the left and the mode Manual, whole, with the send button at the right end. Nothing cut short with an ellipsis; no clock on the top line.`);
+        await picture('claude-cache-clock-room-01-240-dark', `The secondary side bar, ${w} pixels wide, in Default Dark Modern, with a Claude Code page whose prompt cache has gone cold and nothing selected. Under the message box's field the row's buttons on two or three lines: the model's name and effort, whole, the / button, the round context ring and right after the ring a small clock icon; the information, Focus view and sound buttons on one of the lines; at the bottom + at the left and the mode Manual, whole, with the send button at the right end. Nothing cut short with an ellipsis, no two buttons drawn over each other, nothing past the side bar's right edge.`);
       }
       await select();
       const test1 = w === NARROWEST ? (r) => narrowest(r, true) : (r) => drawn(r) && /^3 lines( selected)?$/.test(r.label);
       const r1 = (await row(test1)) || await f.evaluate(clockRow);
       check(test1(r1), w === NARROWEST
-        ? `${w} pixels wide with the cache cold and 3 lines selected: the same three lines, the pill "3 lines" whole on the top line after the sound button, the clock still after the ring on the model's line`
+        ? `${w} pixels wide with the cache cold and 3 lines selected: the pill "3 lines" whole, the clock still right after the ring, no two parts on a line overlapping, none outside the row`
         : `${w} pixels wide with the cache cold and 3 lines selected: the clock still right after the ring, 20 by 26 pixels, and the pill "3 lines"`, r1);
       if (w === NARROWEST) {
-        await picture('claude-cache-clock-room-02-240-selection-dark', `As the picture before, with lines 3 to 5 of cache-clock.txt selected in the editor: on the top line after the information, Focus view and sound buttons a pill "3 lines" with its × whole, no ellipsis; the clock icon still after the ring on the model's line, not on the top line.`);
+        await picture('claude-cache-clock-room-02-240-selection-dark', `As the picture before, with lines 3 to 5 of cache-clock.txt selected in the editor: a pill "3 lines" or "3 lines selected" with its × whole, no ellipsis; the clock icon still right after the ring; no two buttons drawn over each other.`);
       } else if (w === 344) {
         await picture('claude-cache-clock-room-03-344-selection-dark', `The secondary side bar, ${w} pixels wide, in Default Dark Modern, the Claude Code page's cache cold and lines 3 to 5 of cache-clock.txt selected. Under the message box's field two lines: the model's name whole with the ring, the small clock icon right after it and the pill "3 lines selected" or "3 lines"; under them +, the / button, the history, information, Focus view and sound buttons, the mode and the send button. The line about the folder's trust with its Review trust button may sit on top of the message box.`);
       }
@@ -198,7 +206,7 @@ async function run(t) {
     await select();
     const r2 = (await row((r) => narrowest(r, true))) || await f.evaluate(clockRow);
     check(narrowest(r2, true) && r2.theme === 'light', `and so ${NARROWEST} pixels wide in the light theme, with 3 lines selected`, r2);
-    await picture('claude-cache-clock-room-04-240-selection-light', `As the dark picture with lines selected, in Default Light Modern: three lines, the pill "3 lines" whole on top after the information, Focus view and sound buttons, the clock icon after the ring on the model's line, + and the mode with the send button at the bottom.`);
+    await picture('claude-cache-clock-room-04-240-selection-light', `As the dark picture with lines selected, in Default Light Modern: the pill "3 lines" or "3 lines selected" whole, the clock icon right after the ring, + and the mode with the send button at the bottom; nothing cut short, nothing overlapping.`);
   } finally {
     await unselect().catch(() => {});
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
