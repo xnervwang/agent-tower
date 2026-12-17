@@ -19,6 +19,7 @@
 const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-count');
+const { pointerAway } = require('./pointer-away');
 
 const [DRINK, COLOR] = ASK.questions;
 /* [name, theme, the class the page's body has in it, the formulas of the ring's colours]. */
@@ -75,19 +76,19 @@ async function run(t) {
       }, 15000, 200);
       check(!!want, `the page follows ${id}`, await c.f.evaluate(() => document.body.className));
       quietWas = want && want.quiet;
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return want || {};
     };
     const now = () => c.f.evaluate(readFocus);
     const shows = (question) => until(async () => { const r = await now(); return r && r.question === question ? r : null; }, 15000, 100);
     const header = async (name, question) => {
       await c.f.locator('.question.cc-ask.docked:not(.settled) .q-tab', { hasText: name }).first().click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return shows(question);
     };
     const answer = async (name, question) => {
       await c.f.locator('.question.cc-ask.docked:not(.settled) .q-field:not([hidden]) label.q-option', { hasText: name }).first().click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return until(async () => { const r = await now(); return r && r.question === question && r.rows.some((x) => x.name === name && x.picked) ? r : null; }, 15000, 100);
     };
     /* Whether `r` has the focus on answer `at` alone, ringed `width` px of `color` `width` px inside its edge. */
@@ -112,7 +113,7 @@ async function run(t) {
     // F2. Picked answers: each header puts the focus on its question's picked answer.
     /* A pick of the first question goes on to the second by itself: that it shows is the pick done. */
     await c.f.locator('.question.cc-ask.docked:not(.settled) .q-field:not([hidden]) label.q-option', { hasText: 'Coffee' }).first().click();
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     const on = await shows(COLOR.question);
     check(!!on, 'picking Coffee goes on to the second question by itself', on || await now());
     const picked = await answer('Blue', COLOR.question);

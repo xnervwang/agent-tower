@@ -1,0 +1,18 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The "plan" of a Claude Code page's row of Claude's plan file (claude-plan-link.js marks it data-plan-link), as the
+   Claude Code panel's new look draws that link: underlined with dots 3px under its words at rest, the link's plain
+   underline under the pointer (chat.css) and with the focus; with the keyboard's focus the page's ring
+   (--at-focus-outline) on its own edge, with a link's corners, as a Read's file name has it (claude-read-row.css). */
+body[data-agent="Claude Code"] .tool-head .tool-summary.file-link[data-plan-link]:not(:is(:hover, :focus-visible)) {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+body[data-agent="Claude Code"] .tool-head .tool-summary.file-link[data-plan-link]:focus-visible {
+  outline: var(--at-focus-outline);
+  outline-offset: -1px;
+  border-radius: 4px;
+  text-decoration: underline;
+}

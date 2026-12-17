@@ -9,7 +9,7 @@
  * - Each character that turns the direction of the text around it is written as its escape (escaped()), as the panel
  *   writes such a character anywhere in a call, so that the command cannot read as another one.
  * - The odd characters of each line (window.CommandOdd's oddRanges(): those escapes, characters that draw nothing and
- *   the like) are each in a span of their own (data-odd), which claude-call-marks.css boxes.
+ *   the like) are each in a span of their own (data-odd), which claude-call-parts.css boxes.
  * - In a command of several parts, joined by "&&", "||", a pipe, ";" or "&", or of several lines that each start one,
  *   the name of the program each part runs is in a span of its own (data-part="program"), on the lines that have no odd
  *   characters and are LONG characters at most (programs()).

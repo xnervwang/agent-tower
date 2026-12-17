@@ -830,7 +830,8 @@
  *                    beyond the usage events before it, as the program counts it when a request of the turn was
  *                    answered; the usage of the turn's result then has the rest.
  *                    Claude Code's `fast` is true when the reply was made in fast mode, and absent otherwise or when it
- *                    is not known.
+ *                    is not known. Claude Code's replay of a turn gives its usage `replayed: true`: the figures are the
+ *                    turn's reply's, not its rows'.
  *   toolCall         Codex's file change (apply_patch) gives `input.offset`, the line its first file opens at: the first
  *                    line it added, else the first it removed, else 1, as Codex's page opens it from the row.
  *                    Codex's call of a dynamic tool (a tool a client gives Codex in thread/start) is named by the tool

@@ -8,8 +8,9 @@
  * on the stand-in claude program (helper/stand-in-turns/claude-file-name-tip.js), as the Claude Code panel gives it
  * (chat/media/claude-file-name-link.js tipOf, chat.js paintToolFile), in Dark 2026 and Light 2026:
  *   a file in a folder of the conversation's folder, its top, and one outside it
- *                        the name a link with an empty title, so that no hover shows on it, the row's head
- *                        having none either; the rest of the path in the grey folder
+ *                        the name a link with an empty title, so that no hover shows on it, and no hover on the
+ *                        row's head either (a Read's row is a line that opens nothing, chat/media/claude-read-row.js;
+ *                        an Edit's and a Write's head has none, as the panel's); the rest of the path in the grey folder
  *                        after the name, its hover that folder: relative inside the conversation's folder, from the root
  *                        outside it, none at its top; what a screen reader hears of the row has the name and the folder
  *   Claude's plan file   written and edited: the row's words "plan", a link whose hover is the plan file's whole path,
@@ -19,6 +20,7 @@
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { TIPS } = require('../helper/stand-in-turns/claude-file-name-tip');
+const { samePath, opensPath, heardWords } = require('./file-path-match');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-file-name-tip] Look at the notes, change them and plan the rest.';
@@ -42,6 +44,8 @@ function readRows() {
       hover: tipped ? tipped.getAttribute('title') : null,
       folder: d && !d.hidden ? { words: d.textContent, title: d.getAttribute('title'), whole: d.hasAttribute('data-whole') } : null,
       rowTitle: head.getAttribute('title') || '',
+      plan: s.hasAttribute('data-plan-link') ? { role: s.getAttribute('role'), tab: s.getAttribute('tabindex'), line: getComputedStyle(s).textDecorationLine,
+        style: getComputedStyle(s).textDecorationStyle, offset: getComputedStyle(s).textUnderlineOffset } : null,
     };
   }).filter(Boolean);
   return { rows, theme: document.body.className, status: document.body.dataset.status || '' };
@@ -78,7 +82,7 @@ async function run(t) {
       await theme(idOf);
       const x = await until(async () => { const y = await f.evaluate(readRows); return y.theme.split(/\s+/).includes(kind) ? y : null; }, 15000, 200);
       if (!check(!!x, `the page takes ${idOf}`, idOf)) continue;
-      const row = (tool, p) => x.rows.find((r) => r.tool === tool && r.path === p);
+      const row = (tool, p) => x.rows.find((r) => r.tool === tool && samePath(r.path, p));
       const outside = x.rows.find((r) => r.tool === 'Read' && r.words === path.basename(TIPS.outside));
 
       // FT1. A Read, an Edit and a Write of a file in a folder: no hover on the name, the folder after it with its own.
@@ -86,7 +90,9 @@ async function run(t) {
         const r = row(tool, p);
         check(!!r && r.linked && r.words === path.basename(p) && r.titled && r.title === '' && r.plain && r.hover === '',
           `(${name}) ${label} of ${path.relative(folder, p)}: ${path.basename(p)} is a link with an empty title, so no hover shows on it`, r);
-        check(!!r && r.rowTitle === '', `(${name}) nor any hover on the row's head, which has none, as the panel's`, r);
+        /* No hover on the row's head: a Read's row is a line that opens nothing, an Edit's and a Write's head has none, as
+           the panel's. */
+        check(!!r && r.rowTitle === '' && r.hover === '', `(${name}) nor any on the row's head, which has none, as the panel's`, r);
         check(!!r && !!r.folder && r.folder.words === 'tips' && r.folder.title === 'tips' && !r.folder.whole,
           `(${name}) the rest of its path, "tips", is the grey folder after the name, its hover the same`, r && r.folder);
       }
@@ -102,6 +108,27 @@ async function run(t) {
         const r = x.rows.find((y) => y.tool === tool && PLAN_FILE.test(y.path));
         check(!!r && r.words === 'plan' && r.linked && r.title === r.path && r.hover === r.path && path.isAbsolute(r.path) && !r.folder,
           `(${name}) ${tool === 'Write' ? 'a Write' : 'an Edit'} of the plan file: "plan", its hover the plan file's whole path, no folder`, r);
+        // FT3b. As the panel's: a link of its own in the tab order, underlined with dots 3px under it at rest.
+        check(!!r && !!r.plan && r.plan.role === 'link' && r.plan.tab === '0' && r.plan.line === 'underline' && r.plan.style === 'dotted' && r.plan.offset === '3px',
+          `(${name}) ${tool === 'Write' ? 'a Write' : 'an Edit'} of the plan file: "plan" is a link of its own in the tab order, dotted 3px under its words at rest`, r && r.plan);
+      }
+      // FT3c. The keys reach "plan" on its own, from its row's head, and show its tip, the plan file's path, as the panel
+      //       shows a tip the keys reach; a key on it does not open or shut its row.
+      if (name === 'dark') {
+        const at = await f.evaluate(() => { const s = [...document.querySelectorAll('#log .tool[data-tool="Edit"] .tool-summary[data-plan-link]')].pop(); if (!s) return null;
+          const h = s.closest('.tool-head'); h.focus(); return { open: h.getAttribute('aria-expanded'), path: s.getAttribute('title') }; });
+        await page.keyboard.press('Tab');
+        const tip = await until(() => f.evaluate(() => { const a = document.activeElement; const b = document.querySelector('.plan-link-tip');
+          return a && a.hasAttribute('data-plan-link') && b && !b.hidden && b.textContent ? { words: b.textContent, focusVisible: a.matches(':focus-visible'),
+            outline: getComputedStyle(a).outlineStyle, line: getComputedStyle(a).textDecorationStyle, gap: b.getBoundingClientRect().top - a.getBoundingClientRect().bottom,
+            above: a.getBoundingClientRect().top - b.getBoundingClientRect().bottom } : null; }), 5000, 100);
+        check(!!at && !!tip && tip.words === at.path && tip.focusVisible && tip.outline === 'solid' && tip.line === 'solid' && (Math.abs(tip.gap - 6) <= 0.5 || Math.abs(tip.above - 6) <= 0.5),
+          'Tab from the Edit plan row\'s head puts the focus on "plan" alone, with the ring and a plain underline, and its tip, the plan file\'s path, shows 6px from it', { at, tip });
+        await page.keyboard.press(' ');
+        const still = await f.evaluate(() => { const s = [...document.querySelectorAll('#log .tool[data-tool="Edit"] .tool-summary[data-plan-link]')].pop(); const b = document.querySelector('.plan-link-tip');
+          return { open: s.closest('.tool-head').getAttribute('aria-expanded'), tipHidden: !b || b.hidden }; });
+        check(!!at && still.open === at.open && still.tipHidden, 'a key on "plan" leaves its row as it was and puts the tip away', { at, still });
+        await f.evaluate(() => document.activeElement && document.activeElement.blur());
       }
 
       if (name === 'dark') {
@@ -111,11 +138,9 @@ async function run(t) {
         else {
           const trees = [];
           for (let i = 0; i < await heads.count(); i++) trees.push(await heads.nth(i).ariaSnapshot({ timeout: 5000 }).catch((e) => `(${e.message})`));
-          /* A Read's head is a line of words and a link, not a button (claude-read-row.js): what is heard is its parts in turn. */
-          const heard = trees.map((s) => s.split('\n').map((l) => l.replace(/^\s*- (?:text: |link |button )/, '').replace(/^"|"(?: \[.*\])?:?$/g, '')).join(' '));
-          check(heard.some((s) => s.includes(`Read ${path.basename(TIPS.read)} tips`)), `a screen reader hears "Read ${path.basename(TIPS.read)} tips" for the first Read`, trees);
-          check(heard.some((s) => outside && s.includes(`${outside.words} ${outside.folder && outside.folder.words}`)), 'and the name and the whole folder for the Read outside the folder', trees);
-          check(trees.every((s) => !/Open \//.test(s)), 'with no "Open <path>" in any of them', trees);
+          check(trees.some((s) => heardWords(s).includes(`Read ${path.basename(TIPS.read)} tips`)), `a screen reader hears "Read ${path.basename(TIPS.read)} tips" for the first Read`, trees);
+          check(trees.some((s) => outside && heardWords(s).includes(`${outside.words} ${outside.folder && outside.folder.words}`)), 'and the name and the whole folder for the Read outside the folder', trees);
+          check(trees.every((s) => !opensPath(s)), 'with no "Open <path>" in any of them', trees);
         }
       }
       await f.locator('#log .tool[data-tool="Read"] .tool-head .tool-summary', { hasText: path.basename(TIPS.read) }).first().hover();

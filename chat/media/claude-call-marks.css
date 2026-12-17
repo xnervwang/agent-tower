@@ -2,62 +2,121 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A Claude Code page's call rows as the Claude Code panel's new look marks them, after chat.css and
-   claude-row-look.css, whose rules for a call's box it adds to:
+/* Marks on a call's row on a Claude Code or OpenCode page drawn as the Claude Code panel's new look draws them, after
+   chat.css, claude-row-look.css and claude-edit-failure.css, whose rules for these parts it replaces and whose error
+   inks it takes. A Codex page keeps chat.css's. */
 
-   - Open diff at the end of an edit's or a write's row shows while the pointer is anywhere on the row, the change's box
-     under it and the blank after the row's words among them, as the panel shows it; an OpenCode page shows it while the
-     pointer is on the row's head or the focus is in it (claude-row-look.css). After claude-open-diff.css.
-   - The edge of a call's box is the panel's edge of a well (claude-row-look.css --cc-well-border) on every call's box,
-     as it is on a shell call's: in a dark theme the page's background at a lightness of .32, shown only while the page
-     is darker than .2; in a light theme the page's hairline, the text colour at 11%. A high contrast theme keeps the
-     contrast border chat.css gives it.
-   - In a shell call's command (claude-shell-words.js), the name of each program a command of several parts runs is in
-     the strong ink at a weight of 600, and each character that turns the direction of the text around it, written as
-     its escape, is boxed in a hairline of the colour the editor highlights such characters with (command-odd.css
-     --cc-odd-character-border), set into its room, with rounded corners and 2px at its sides.
-   - In the folder after a file's name such an escape has the same box, 3px at its sides and 1px outside them, kept on
-     one line (tool-file-row.js paintFolder).
-   - A Monitor's fields under its command (claude-monitor-row.js), each name in the page's font and the quiet ink, its
-     value 2ch after the longest name, and the line it shows once started in the page's font. */
-body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool > .tool-body {
-  border-color: var(--cc-well-border);
-}
-body[data-agent="Claude Code"] .tool .tool-in pre [data-part="program"] {
-  font-weight: 600;
-  color: var(--at-ink-strong);
-}
-body[data-agent="Claude Code"] .tool .tool-in pre [data-odd] {
-  outline: 1px solid var(--cc-odd-character-border);
+/* A failed command's exit code at the right of its row is the pill the panel draws for a failed command: the error
+   mark (claude-edit-failure.css --ef-error-mark) at 24% over the page, 15% in a light theme, its word in the error
+   label's colour at 12/13 of the chat's text and weight 500, its ends round. A high contrast theme draws no fill, a
+   ring of the error text's colour around the word in that colour. */
+body:not([data-agent="Codex"]) .tool-head > .exit-code {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: normal;
+  font-weight: 500;
+  padding: 0 .5em;
+  border-radius: 1em;
+  outline: 1px solid transparent;
   outline-offset: -1px;
-  border-radius: 2px;
-  padding-inline: 2px;
+  box-shadow: none;
+  box-decoration-break: clone;
+  background: color-mix(in srgb, var(--ef-error-mark) 24%, transparent);
+  color: var(--ef-error-label);
 }
-body[data-agent="Claude Code"] .tool-head > .tool-dir [data-odd] {
-  outline: 1px solid var(--cc-odd-character-border);
-  outline-offset: -1px;
-  border-radius: 2px;
-  margin-inline: 1px;
-  padding-inline: 3px;
+body.vscode-light:not([data-agent="Codex"]) .tool-head > .exit-code {
+  background: color-mix(in srgb, var(--ef-error-mark) 15%, transparent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code {
+  background: none;
+  padding-block: 1px;
+  outline-color: var(--cc-error-text);
+  color: var(--cc-error-text);
+}
+
+/* In a high contrast theme a failed command's box has an edge of the error text's colour, as the panel's has: the
+   edge claude-row-look.css draws for a shell call's box, in that colour. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell.state-error {
+  --cc-well-border: var(--cc-error-text);
+}
+
+/* What a failed command printed, a line at a time (claude-shell-failure.js): each line wraps anywhere, its rows after
+   the first set in by --hang, and its last line is in the error text's colour, as the panel draws a failed command's
+   output. */
+body:not([data-agent="Codex"]) .tool-out .fail-line {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-indent: var(--hang, 2ch) hanging;
+}
+body:not([data-agent="Codex"]) .tool-out .fail-line.fail-last {
+  color: var(--cc-error-text);
+}
+
+/* The words at the end of a row that open something are underlined in their own colour at 75%, as the panel underlines
+   them; in a high contrast theme in their own colour. */
+body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
+  text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
+  text-decoration-color: currentColor;
+}
+
+/* In a dark theme the file a row names is in the theme's link colour mixed half with the faint light that lifts a
+   middling dark page (claude-look.css --cc-lift), as the panel draws its links; a page darker than that has no lift and
+   keeps the theme's colour. */
+body.vscode-dark:not([data-agent="Codex"]) {
+  --cm-link: rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2));
+}
+body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link,
+body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:hover {
+  color: var(--cm-link);
+}
+
+/* A shell call's command of one line that wraps: the rows after its first start under its first word after "$ ", each
+   with a ↳ before it in the control edge's ink (claude-look.css --cc-control-border), as the panel marks a wrapped
+   command; the input row's `one-line` (chat.js) is set only for a command without a line break, whose lines the page
+   keeps as they are. */
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.one-line pre {
+  position: relative;
+  padding-left: calc(4px + 2ch);
+  text-indent: -2ch;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.one-line pre::after {
+  content: "";
+  position: absolute;
+  top: calc(3px + 1lh);
+  bottom: 3px;
+  left: calc(4px + .25ch);
+  width: 1.5ch;
+  background: var(--cc-control-border, var(--at-hairline-strong));
+  -webkit-mask: var(--wrap-mark) 0 0 / 100% 1lh repeat-y;
+  mask: var(--wrap-mark) 0 0 / 100% 1lh repeat-y;
+  pointer-events: none;
+}
+
+/* A shell call's name is followed by 3px and a space in the chat's font before what it does, as the panel's "Bash"
+   is, rather than the row's 6px gap: what it does starts 3px into that gap, after the space. */
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head .tool-summary:not(:empty) {
+  margin-left: -3px;
+}
+body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before {
+  content: " ";
+  white-space: pre;
+  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+}
+
+/* Under a long output in a narrow box the count of more lines and Open in editor each keep their words on one line,
+   and Open in editor goes to the next line at the right when both do not fit, as the panel's do. */
+body:not([data-agent="Codex"]) .out-foot {
+  flex-wrap: wrap;
+}
+body:not([data-agent="Codex"]) .out-foot > :is(.out-more, .out-open),
+body:not([data-agent="Codex"]) .tool-out .out-fold > :is(.out-more, .out-open) {
   white-space: nowrap;
 }
-body[data-agent="Claude Code"] .tool .tool-fields {
-  padding: 3px 6px;
+body:not([data-agent="Codex"]) .tool-out .out-fold {
+  flex-wrap: wrap;
 }
-body[data-agent="Claude Code"] .tool .tool-fields pre {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  column-gap: 2ch;
-}
-body[data-agent="Claude Code"] .tool .tool-fields pre .field-name {
-  font-family: var(--at-page-font);
-  color: var(--cc-quiet, var(--muted));
-}
-body[data-agent="Claude Code"] .tool .tool-out.started-line pre {
-  padding-block: 2px;
-  font-family: var(--at-page-font);
-}
-body[data-agent="Claude Code"] .tool:hover > .tool-head:not(:hover):not(:focus-within) > .tool-act.tool-open-diff:not([hidden]) {
-  opacity: 1;
-  pointer-events: auto;
+body:not([data-agent="Codex"]) .tool-out .out-fold > .out-open {
+  margin-left: auto;
 }

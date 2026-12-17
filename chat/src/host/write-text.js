@@ -42,6 +42,7 @@ function agrees(now, change) {
   if (lines.length !== rows.length + (change.more > 0 ? change.more : 0)) return false;
   return rows.every((r, i) => {
     const t = String(r.t || '');
+    if (r.gone > 0) return lines[i].length === t.length + r.gone && lines[i].startsWith(t);
     return t.length > CUT_AT && t.endsWith('…') ? lines[i].startsWith(t.slice(0, -1)) : lines[i] === t;
   });
 }

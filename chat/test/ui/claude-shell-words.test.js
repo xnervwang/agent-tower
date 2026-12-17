@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Tests for a shell call's command in its box on a Claude Code page, as the Claude Code panel's new look writes it
- * (media/claude-shell-words.js, its wiring in media/chat.js, its marks in media/claude-call-marks.css): the characters
+ * (media/claude-shell-words.js, its wiring in media/chat.js, its marks in media/claude-call-parts.css): the characters
  * that turn the direction of the text written as escapes and boxed with the line's other odd characters; the programs
  * of a command of several parts marked, as the panel reads the command, and none in a command of one part, one it
  * cannot read through, a line with odd characters or a long one, or a PowerShell's.
@@ -19,7 +19,7 @@ const { at } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-call-marks.css'), 'utf8');
+const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-call-parts.css'), 'utf8');
 const ch = (cp) => String.fromCharCode(cp);
 const RLO = ch(0x202e);
 const LRI = ch(0x2066);
@@ -127,7 +127,7 @@ test('chat.js writes a shell call\'s command with it on a Claude Code page only,
 test('the page loads it after command-odd.js and before chat.js; its marks are the panel\'s', () => {
   assert.ok(at('claude-shell-words.js') > at('command-odd.js') && at('command-odd.js') >= 0);
   assert.ok(at('claude-shell-words.js') < at('chat.js'));
-  assert.ok(at('claude-call-marks.css') > at('claude-row-look.css') && at('claude-row-look.css') >= 0);
+  assert.ok(at('claude-call-parts.css') > at('claude-row-look.css') && at('claude-row-look.css') >= 0);
   const flat = SHEET.replace(/\/\*[\s\S]*?\*\//g, '');
   const rule = (sel) => { const i = flat.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return flat.slice(i, flat.indexOf('}', i)); };
   const prog = rule('body[data-agent="Claude Code"] .tool .tool-in pre [data-part="program"]');
@@ -138,7 +138,7 @@ test('the page loads it after command-odd.js and before chat.js; its marks are t
 });
 
 test('the new files hold no character that turns the direction of the text as it is', () => {
-  for (const f of ['claude-shell-words.js', 'claude-monitor-row.js', 'tool-file-row.js', 'claude-call-marks.css']) {
+  for (const f of ['claude-shell-words.js', 'claude-monitor-row.js', 'tool-file-row.js', 'claude-call-parts.css']) {
     const src = fs.readFileSync(path.join(ROOT, 'media', f), 'utf8');
     assert.ok(!/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/.test(src), f);
   }

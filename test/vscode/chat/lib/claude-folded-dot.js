@@ -188,7 +188,7 @@ async function run(t) {
       'folded, the question\'s card keeps its row of headers with a round dot 6px across first in it, 8px before the gap to "Rates", centred on the row', q);
     check(!!q && q.dot.fill === qf.mark && qf.mark === markOf(qf), 'that dot is the panel\'s blue of the theme, as the request\'s', q && { fill: q.dot.fill, mark: qf.mark });
     await shot('claude-folded-dot-06-question', { features: ['claude-folded-dot'], part: C.EDITOR,
-      expect: 'A Claude Code chat tab in Dark 2026. Right above the message box the question\'s card folded to one row: a small bright blue round dot at its left, then the header "Rates", with the fold arrow and the × at the right end of the row. Not: the question or its answers under the row, the dot above or below "Rates", no dot.' });
+      expect: 'A Claude Code chat tab in Dark 2026. Right above the message box the question\'s card folded to one row: a small bright blue round dot at its left, then the header "Rates", with "Waiting for your answer…" in grey and the fold arrow at the right end of the row. Not: the question or its answers under the row, the dot above or below "Rates", no dot.' });
     await C.tap(f, '.question.cc-ask.docked .q-card-fold');
     const qo = await until(async () => { const x = await read(); return x.question && !x.question.folded ? x : null; }, 10000, 100) || await read();
     check(!!qo.question && qo.question.dot.content === 'none', 'unfolded, the question\'s card has no dot', qo.question);

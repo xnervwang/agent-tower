@@ -27,6 +27,7 @@
 const common = require('./t3-replies-common');
 const kit = require('./t7-bg-kit');
 const { RUN } = require('../helper/stand-in-turns/claude-map-run');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']];
 const EMPTY = 'Agents and tasks show here while they run.';
@@ -132,7 +133,7 @@ async function whileRuns(t, theme) {
     for (const [name, tag] of THEMES) {
       const hc = tag === 'high-contrast';
       await theme(name);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       await c.f.fill('#input', '/tasks');
       await c.f.press('#input', 'Enter');
       const m = await when((r) => r.open && r.theme === tag && !r.back && !!r.main && !!r.sub && r.sub.step.includes(RUN.step.description) && /\d/.test(r.sub.numsText));
@@ -189,7 +190,7 @@ async function run(t) {
     for (const [name, tag] of THEMES) {
       const hc = tag === 'high-contrast';
       await theme(name);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       await c.f.fill('#input', '/tasks');
       await c.f.press('#input', 'Enter');
       const m = await when((r) => r.open && r.theme === tag && r.title === 'Agent map' && r.parts.length === 3 && !!r.quiet);

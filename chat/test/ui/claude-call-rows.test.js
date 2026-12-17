@@ -7,7 +7,7 @@
  * Tests for a Claude Code page's call rows as the Claude Code panel's new look draws them: no hover on a row's head
  * (media/chat.js); no hover on a NotebookEdit's, a Grep's or a Glob's file (media/claude-file-name-link.js tipOf); Open
  * diff on an edit the user declined (chat.js P.opensDiff) and while the pointer is anywhere on its row, and every call's
- * box edged as the panel edges a well (media/claude-call-marks.css). An OpenCode page and Codex's keep theirs.
+ * box edged as the panel edges a well (media/claude-call-parts.css). An OpenCode page and Codex's keep theirs.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +20,7 @@ const { at } = require('./page-order');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-call-marks.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-call-parts.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const T = 1700000000000;
 const rule = (sel) => { const i = SHEET.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return SHEET.slice(i, SHEET.indexOf('}', i)); };
 
@@ -71,7 +71,7 @@ test('Open diff shows while the pointer is anywhere on a Claude Code row, and ev
   const hover = rule('body[data-agent="Claude Code"] .tool:hover > .tool-head:not(:hover):not(:focus-within) > .tool-act.tool-open-diff:not([hidden])');
   assert.match(hover, /opacity: 1;/);
   assert.match(hover, /pointer-events: auto;/);
-  assert.ok(at('claude-call-marks.css') > at('claude-open-diff.css') && at('claude-open-diff.css') >= 0, 'after the sheet that places it');
+  assert.ok(at('claude-call-parts.css') > at('claude-open-diff.css') && at('claude-open-diff.css') >= 0, 'after the sheet that places it');
   const edge = rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool > .tool-body');
   assert.match(edge, /border-color: var\(--cc-well-border\);/);
   const look = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
