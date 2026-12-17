@@ -468,8 +468,10 @@ function create(api) {
  *                      and for another holder as the row last heard said for the same place. A row nothing else keeps
  *                      open has no place.
  *   dispose()          once a host runs again, whose engine marks the rows.
- * Meanwhile the lock folders of the rows' Codex homes are watched, and the rows looked at again every LIST_SCAN_MS while
- * they were given in the last LIST_IDLE_MS: fire({ sessionId }) for each whose place changed, for the list to read it.
+ * Meanwhile the lock folders of the rows' Codex homes are watched, a lock taken or let go of told however long ago the
+ * rows were given, since with no host the list reads them only when told; and the rows are looked at again every
+ * LIST_SCAN_MS while they were given in the last LIST_IDLE_MS, for a holder that has gone without removing its lock
+ * file: fire({ sessionId }) for each whose place changed, for the list to read it.
  */
 function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
   const proc = ctx.proc || '/proc';
@@ -507,7 +509,7 @@ function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
   let lockTimer = null;
   function onLockFile(name) {
     const m = /^(.+)\.lock$/i.exec(String(name || ''));
-    if (stopped || !m || !THREAD_ID.test(m[1]) || Date.now() - listedAt > LIST_IDLE_MS) return;
+    if (stopped || !m || !THREAD_ID.test(m[1])) return;
     const id = m[1].toLowerCase();
     const row = [...listed.keys()].find((x) => x.toLowerCase() === id);
     if (!row) return;

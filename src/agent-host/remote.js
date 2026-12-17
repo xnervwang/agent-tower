@@ -277,7 +277,10 @@ function connectHost(options = {}) {
     }
     if (method === 'stopping') {
       leaving = true;
-      if (params && params.byUser && !handingOver) stoppedByUser = true;
+      if (params && params.byUser && !handingOver) {
+        stoppedByUser = true;
+        gone(20000).then(watchWhileStopped);
+      }
       /* The host this window asked to hand over leaves: the window starts the next one at once, whether or not it shows
          a conversation, so that a window of an older build does not start its own. */
       if (askedOver && !(params && params.byUser)) gone(20000).then(() => { if (!disposed) client.ensure().catch((e) => log(`starting the next conversation host: ${e.message}`)); });
@@ -703,16 +706,29 @@ function connectHost(options = {}) {
          the session list had as running stopped, as they are, and none live, as no program of the host runs. */
       if (!(e && e.code === 'notRunning' && lastAnswers.has(k))) throw e;
       const was = lastAnswers.get(k);
-      const stopped = (r) => {
-        if (!r || typeof r !== 'object' || (!(r.status && r.status !== 'idle') && !('live' in r))) return r;
-        const out = { ...r };
-        delete out.live;
-        if (out.status && out.status !== 'idle') out.status = 'idle';
-        return out;
-      };
-      return method === 'listSessions' && Array.isArray(was) ? whileStopped(was.map(stopped), params && params.opts) : was;
+      return method === 'listSessions' && Array.isArray(was) ? whileStopped(was.map(stoppedRow), params && params.opts) : was;
     });
   };
+  /* A row of a listing this window heard, as it is with no host running: stopped if it was running, and not live. */
+  const stoppedRow = (r) => {
+    if (!r || typeof r !== 'object' || (!(r.status && r.status !== 'idle') && !('live' in r))) return r;
+    const out = { ...r };
+    delete out.live;
+    if (out.status && out.status !== 'idle') out.status = 'idle';
+    return out;
+  };
+  /* Once the host the user stopped has gone: the parts are made now with the rows of every listing this window heard,
+     so that what changes from then on is told, and the lists read again, which the parts mark. */
+  function watchWhileStopped() {
+    if (disposed || !stoppedByUser) return;
+    for (const [k, was] of lastAnswers) {
+      if (!k.startsWith('listSessions\0') || !Array.isArray(was)) continue;
+      let params = null;
+      try { params = JSON.parse(k.slice('listSessions\0'.length)); } catch (_) { params = null; }
+      whileStopped(was.map(stoppedRow), params && params.opts);
+    }
+    if (stoppedParts.size) fireSessions({});
+  }
   function whileStopped(rows, opts) {
     let out = rows;
     for (const eid of Object.keys(contexts)) {

@@ -9,7 +9,8 @@
  * and the rows the window last heard are marked from the machine's lock list now: a conversation the terminal interface
  * has opened since is open in that terminal, with no turn running; one `codex exec` runs is open there and working;
  * Codex's panel in the window asking is that window's own; a place the last answer had that no process holds now goes;
- * a row of another engine is as it was. A lock let go of in the lock folder tells the list at once, and one let go of
+ * a row of another engine is as it was. Once the host the user stopped says it is stopping and has gone, the lock folder
+ * is watched and the list told to read again: a lock taken or let go of there tells the list at once, and one let go of
  * with its file left is found at the next look. Once a host runs again, the part is dropped and the rows are the host's.
  * Processes are stand-ins under a folder in place of /proc, as in 96h-codex-elsewhere.js.
  */
@@ -70,7 +71,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
   /* A window's connection to the host, with a stand-in client: it answers until `down`, then finds no host, as after
      the user stopped it; `deps.init` is what the client runs once it reaches a host again. */
   const windowOf = (ctx, made = []) => {
-    const st = { down: false, deps: null };
+    const st = { down: false, deps: null, note: () => {} };
     const makeClient = (deps) => {
       st.deps = deps;
       return {
@@ -82,7 +83,7 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
         },
         ensure: async () => {},
         close() {},
-        onNotification() {},
+        onNotification(fn) { st.note = fn; },
         onReconnect() {},
         onDisconnect() {},
         nudge() {},
@@ -115,9 +116,17 @@ module.exports = async ({ eq, note, tmp, root, wait }) => {
     backend.onDidChangeSessions((ev) => told.push(ev));
     const before = await backend.listSessions(opts);
     eq(placesOf(before)[A], [], 'the window lists the conversations while the host runs; none is open elsewhere');
+    /* Stop Background Conversations: the host says it is stopping because the user asked, and goes. */
+    fs.mkdirSync(path.dirname(lockFile(A)), { recursive: true });
     st.down = true;
+    st.note('stopping', { byUser: true });
+    const reread = await until(() => told.some((ev) => !ev.sessionId));
+    eq([reread, made.length], [true, 1], 'once the host the user stopped has gone, the Codex part is made from the rows the window last heard, and the list is told to read again');
+    /* The terminal interface and the others take their locks: the lock folder tells the list, with no listing since. */
     const lineA = lockLine(1, FP(4801), A), lineB = lockLine(2, FP(4802), B), lineC = lockLine(3, FP(4803), C);
     locks(lineA, lineB, lineC);
+    const took = await until(() => told.some((ev) => ev.sessionId === A));
+    eq(took, true, 'a lock the terminal interface takes then tells the list at once, though the list has not read the rows since the host went');
     const rows = await backend.listSessions(opts);
     const p = placesOf(rows);
     eq([rows.length, p[A].length, p[B].length, p[C].length], [5, 1, 1, 1],
