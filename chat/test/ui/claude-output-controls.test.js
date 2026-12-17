@@ -106,8 +106,12 @@ test('the count of more lines has no fill under the pointer and its focus ring i
 
 test('an MCP row\'s Request is pressed in a block of the row\'s height, its words lit under the pointer and in the focus', () => {
   const r = of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request');
-  assert.equal(r.margin, 'min(-2px, 0.5lh - 12px) -4px');
-  assert.equal(r.padding, 'max(2px, 12px - 0.5lh) 4px');
+  assert.equal(r.display, 'inline-flex');
+  assert.equal(r['align-items'], 'center');
+  assert.equal(r['box-sizing'], 'border-box');
+  assert.equal(r.height, 'max(24px, 1lh)');
+  assert.equal(r.margin, 'calc((1lh - max(24px, 1lh)) / 2) -4px');
+  assert.equal(r.padding, '0 4px');
   assert.equal(r['border-radius'], '6px');
   assert.equal(of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request:hover').color, 'var(--vscode-foreground)');
   const f = of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request:focus-visible');

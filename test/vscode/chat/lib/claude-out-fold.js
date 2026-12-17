@@ -219,11 +219,13 @@ async function run(t) {
       const cs = getComputedStyle(pre);
       const pb = pre.getBoundingClientRect();
       const probe = document.createElement('span');
-      probe.style.cssText = 'position:absolute;color:var(--vscode-foreground);border-top:1px solid var(--at-ink-quiet)';
-      document.body.append(probe);
-      const pc = getComputedStyle(probe);
-      const fg = pc.color, quiet = pc.borderTopColor;
+      probe.style.cssText = 'position:absolute;color:var(--vscode-foreground)';
+      const probe2 = document.createElement('span');
+      probe2.style.cssText = 'position:absolute;color:var(--at-ink-quiet)';
+      document.body.append(probe, probe2);
+      const fg = getComputedStyle(probe).color, quiet = getComputedStyle(probe2).color;
       probe.remove();
+      probe2.remove();
       const more = r.querySelector('.out-foot > .out-more');
       const less = pre.querySelector(':scope > .out-less');
       const lb = less && less.getBoundingClientRect();
