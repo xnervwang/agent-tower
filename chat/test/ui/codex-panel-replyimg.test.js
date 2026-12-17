@@ -44,7 +44,7 @@ async function answer(panel, id) {
   return null;
 }
 
-test('a Codex page does not draw a reply image over 8 MB and says so as the Claude Code and OpenCode pages do', async () => {
+test('a Codex page does not draw a reply image over 8 MB and says so as the OpenCode page does, the Claude Code page in its own words', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-replyimg-'));
   const bigPng = path.join(dir, 'big.png');
   const noise = path.join(dir, 'noise.png');
@@ -65,9 +65,11 @@ test('a Codex page does not draw a reply image over 8 MB and says so as the Clau
     assert.deepEqual(said.codex.noise, { ok: false, reason: 'The file is 8.6 MB, over the 8 MB limit for images.' },
       'the size is judged before the contents');
     assert.deepEqual(said.codex.small, { ok: true }, 'an image of 8 MB is drawn');
-    for (const engine of ['claude', 'opencode']) {
-      for (const id of ['big', 'noise', 'small']) assert.deepEqual(said.codex[id], said[engine][id], `${id} on the ${engine} page`);
-    }
+    for (const id of ['big', 'noise', 'small']) assert.deepEqual(said.codex[id], said.opencode[id], `${id} on the opencode page`);
+    /* The Claude Code page holds the same limit, in Claude Code Plus's words. */
+    assert.deepEqual(said.claude.big, { ok: false, reason: 'The file is 8.8 MB; images up to 8 MB are shown.' });
+    assert.deepEqual(said.claude.noise, { ok: false, reason: 'The file is 8.6 MB; images up to 8 MB are shown.' });
+    assert.deepEqual(said.claude.small, { ok: true });
   } finally {
     for (const { chat } of Object.values(pages)) chat.dispose();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -81,7 +83,7 @@ test('a picture you sent on a Codex page is still read with the Codex limit', as
     panel.fromPage({ type: 'image', id: 'reply1', src: '/w/reply.png' });
     await answer(panel, 'own1');
     await answer(panel, 'reply1');
-    assert.deepEqual(asked.find(([src]) => src === '/w/sent.png'), ['/w/sent.png', { maxBytes: CODEX_MAX_BYTES }]);
-    assert.deepEqual(asked.find(([src]) => src === '/w/reply.png'), ['/w/reply.png', {}]);
+    assert.deepEqual(asked.find(([src]) => src === '/w/sent.png'), ['/w/sent.png', { maxBytes: CODEX_MAX_BYTES, engine: 'codex' }]);
+    assert.deepEqual(asked.find(([src]) => src === '/w/reply.png'), ['/w/reply.png', { engine: 'codex' }]);
   } finally { chat.dispose(); }
 });

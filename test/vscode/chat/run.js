@@ -5436,6 +5436,10 @@ async function main() {
     /* The cards over a Claude Code conversation's message box on one row, the one that does not fit cut short, as the
        Claude Code panel's pills (lib/claude-attach-row.js). */
     if (!real && step('claude-attach-row')) await require('./lib/claude-attach-row').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code reply's link mark, code in a line, code block words, wide table, first paragraph, images it cannot
+       show and its Copy under the pointer, as the Claude Code panel's new look draws them, in a dark, a light and both
+       high contrast themes, on the stand-in claude program (lib/claude-reply-text.js). */
+    if (!real && step('claude-reply-text')) await require('./lib/claude-reply-text').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
