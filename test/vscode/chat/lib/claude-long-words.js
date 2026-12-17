@@ -7,7 +7,8 @@
  * Where a Claude Code page's call rows break their lines' long words, as the Claude Code panel's new look breaks them,
  * for test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-long-words.js;
  * chat/media/claude-line-cut.js and .css, the characters a row holds from chat/media/claude-diff-fold.js), the page
- * 393px and 346px wide in a dark theme and 346px in a light one:
+ * 393px and 346px wide in a dark theme, 346px in a light one, and 700px in the dark one, where the box draws its lines
+ * at the editor's size and the characters a row holds are reckoned at it:
  *   LW1 each line added, or of a new file, has a <wbr>, which a screen reader skips, at each place the panel lets a word
  *       longer than a row break (after "(", ",", "/", before a member's "."), and its arrows and flags in an element
  *       that does not wrap, each on one row; the unchanged line above the Edit's has neither, nor do the arrows of the
@@ -24,12 +25,13 @@ const { WORDS, BEFORE, DONE } = require('../helper/stand-in-turns/claude-long-wo
 const LC = require('../../../../chat/media/claude-line-cut.js');
 const DF = require('../../../../chat/media/claude-diff-fold.js');
 
-const WIDTHS = Object.freeze([[393, 'Default Dark Modern', 'dark'], [346, 'Default Dark Modern', 'dark'], [346, 'Default Light Modern', 'light']]);
+const WIDTHS = Object.freeze([[393, 'Default Dark Modern', 'dark'], [346, 'Default Dark Modern', 'dark'], [346, 'Default Light Modern', 'light'],
+  [700, 'Default Dark Modern', 'dark']]);
 /* The rows the panel (Claude Code 2.1.347's new look) draws the lines of each row on, by the columns its new file's
    text is wide: the call, the arrows, the command (cut where the box is narrow), and the Edit's unchanged line, removed
    line and added line, whose text is a column narrower. Each row as its characters are, the indent that takes no room
    and the words after a cut left out. 41 and 34 columns are a page 393 and 346 pixels wide, 44 and 37 the panel's at
-   those widths, whose call rows are wider. */
+   those widths, whose call rows are wider; 68 a page 700 pixels wide, at the editor's 14px. */
 const PANEL_ROWS = Object.freeze({
   34: [
     ["const page = await fetch('https://", 'example.com/api/v2/items/list?', "page=1&size=20', options);"],
@@ -63,14 +65,22 @@ const PANEL_ROWS = Object.freeze({
     ['Use $order->customerAddress->postalCode ', 'here.'],
     ['Use $order->customerAddress->postalCode-', '>format() from ', 'https://example.com/docs/labels.html ', 'here.'],
   ],
+  68: [
+    ["const page = await fetch('https://example.com/api/v2/items/list?", "page=1&size=20', options);"],
+    ['$total = $order->customerAddress->postalCode', '->formatForTheShippingLabel($style, $locale);'],
+    ['exec ./bin/deploy --some-very-long-flag-name=production ', '--region=us-west-2 --dry-run -v ', '--config=./config/deploy/production.settings.yaml --timeout=600'],
+    ['See https://example.com/docs/shipping/postal-codes.html first.'],
+    ['Use $order->customerAddress->postalCode here.'],
+    ['Use $order->customerAddress->postalCode->format() from ', 'https://example.com/docs/labels.html here.'],
+  ],
 });
 /* Words that only the row of each change holds: the three new files' and the Edit's, in the order of PANEL_ROWS. */
 const ROWS = Object.freeze(["fetch('https://example.com/api", 'formatForTheShippingLabel', '--some-very-long-flag-name', '->format() from']);
 
 /* In the page: the lines of the call row whose change has `has` in it: each line's kind, its text but the words after a
    cut, the places of its <wbr>s in it and whether a screen reader skips them all, its elements that do not wrap (their
-   place, text and the rows they are on), the text of each of its rows on screen, its width and a column's, and the
-   box's width, with the page's font sizes. */
+   place, text and the rows they are on), the text of each of its rows on screen, its width, a column's and the size it
+   is drawn at, and the box's width, with the page's font sizes. */
 function readWords(has) {
   const r2 = (n) => Math.round(n * 100) / 100;
   const box = [...document.querySelectorAll('#log .tool .tool-diff.cc-row')].find((d) => !d.hidden && d.getClientRects().length > 0 && d.textContent.includes(has));
@@ -119,7 +129,7 @@ function readWords(has) {
     return {
       kind: row.classList.contains('d-add') ? '+' : row.classList.contains('d-del') ? '-' : ' ', text, indent, wbr, hidden, whole,
       rows: rows.map((r) => text.slice(r.from, r.to)), cutWords: [...el.querySelectorAll(':scope > .diff-cut-end')].map((e) => e.textContent),
-      width: r2(el.getBoundingClientRect().width), ch: r2(ch), wraps: getComputedStyle(el).whiteSpace, anywhere: getComputedStyle(el).overflowWrap,
+      width: r2(el.getBoundingClientRect().width), ch: r2(ch), size: parseFloat(getComputedStyle(el).fontSize), wraps: getComputedStyle(el).whiteSpace, anywhere: getComputedStyle(el).overflowWrap,
     };
   });
   const s = getComputedStyle(document.body);
@@ -210,7 +220,8 @@ async function run(t) {
       if (rows.some((r) => !r || !r.lines.length || r.theme !== tag)) return null;
       const font = DF.lineFont(rows[0].editorFont, rows[0].font, rows[0].mac);
       const cut = WORDS.flags.length > LC.LONG * DF.perLine(rows[2].box, font);
-      return (rows[2].lines[0].cutWords.length > 0) === cut ? { rows, longest: DF.longestOf(rows[0].box, font) } : null;
+      const words = DF.wordFont(rows[0].editorFont, rows[0].font, rows[0].mac, rows[0].box, false);
+      return (rows[2].lines[0].cutWords.length > 0) === cut ? { rows, longest: DF.longestOf(rows[0].box, words), words } : null;
     }, 20000, 200));
 
     for (const [px, name, tag] of WIDTHS) {
@@ -220,7 +231,11 @@ async function run(t) {
       await c.f.evaluate(bringIn, "fetch('https://example.com/api");
       const seen = await settled(tag);
       if (!check(!!seen, `${tag} at ${px}px: the rows are drawn for the width of their box`, seen)) continue;
-      const { rows, longest } = seen;
+      const { rows, longest, words } = seen;
+      if (px === 700) {
+        check(rows[0].box >= DF.WIDE && rows[0].editorFont * 13 > rows[0].font * 12 && words === rows[0].lines[0].size,
+          `${tag} at ${px}px: the box is wide, its lines in the editor's size and their long words reckoned at it`, { box: rows[0].box, words, drawn: rows[0].lines[0].size, editor: rows[0].editorFont });
+      }
       const [fetchRow, orderRow, runRow, notesRow] = rows;
       const lines = [fetchRow.lines[0], orderRow.lines[0], runRow.lines[0], ...notesRow.lines];
       check(lines.length === 6 && notesRow.lines.map((l) => l.kind).join('') === ' -+',
@@ -254,6 +269,9 @@ async function run(t) {
       if (px === 393) {
         await shot('claude-long-words-01-dark-393', { features: ['claude-long-words'], part: common.EDITOR,
           expect: 'A Claude Code conversation in a dark theme, its page about 393 pixels wide. At the top, the line of the Write of fetch.js (its name may be under the message above it): "const page = await fetch(\'https://example" on its first row and ".com/api/v2/items/list?page=1&size=20\', " on the next, two characters in. "Write order.php": "$total = $order->customerAddress", then rows starting "->postalCode" and "->formatForTheShippingLabel($style, ", each arrow whole at the start of its row. "Write run.sh": four rows ending "--some-very-long-flag-", "--region=us-west-2 ", "--config=./config/deploy/". Not: a row ending in "-" with ">" starting the next, a word such as "api/v" split from its "2", or the call\'s first row ending at "await " with "fetch(" moved down.' });
+      } else if (px === 700) {
+        await shot('claude-long-words-04-dark-700', { features: ['claude-long-words'], part: common.EDITOR,
+          expect: 'The same conversation in a dark theme, its page about 700 pixels wide, the code in the larger editor size. At the top, the line of the Write of fetch.js on two rows, the first ending "items/list?". "Write order.php": "$total = $order->customerAddress->postalCode" and under it "->formatForTheShippingLabel($style, $locale);", the arrow starting the row. "Write run.sh" on three rows, the last "--config=./config/deploy/production.settings.yaml --timeout=600", nothing cut. Not: a row ending in "-" with ">" starting the next.' });
       } else if (tag === 'dark') {
         await shot('claude-long-words-02-dark-346', { features: ['claude-long-words'], part: common.EDITOR,
           expect: 'The same conversation, its page about 346 pixels wide. "Write fetch.js": rows "const page = await fetch(\'https://", "example.com/api/v2/items/list?", "page=1&size=20\', options);". "Write order.php": rows "$total = $order->customerAddress", "->postalCode", "->formatForTheShippingLabel(", "$style, $locale);". "Write run.sh": three rows, the last "--region=us-west-2", then "… N more characters", and under the lines Show more. "Edit NOTES.md": the removed and added lines break between "-" and ">" (a prose file), the added line\'s address on rows "https://example.com/docs/labels" and ".html here.". Not: "$styl" split from its "e", or "--" at the end of a row with "region" starting the next.' });
