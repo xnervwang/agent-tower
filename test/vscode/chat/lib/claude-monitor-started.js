@@ -15,6 +15,8 @@
  *   themes         the same in Light 2026; in High Contrast both in the primary ink, the words underlined while Show
  *                  output runs, in their own colour
  *   once it ends   Show output hidden in its room and nameless, the words underlined
+ *   a declined Edit  its Open diff, clicked with the pointer on a page this wide, opens its change beside the
+ *                  conversation (helper/stand-in-turns/claude-call-rows.js "edit")
  * Colours are compared with the page's own variables as the page resolves them, inside the line's box. The channel
  * setting and the theme are put back.
  */
@@ -157,6 +159,28 @@ async function run(t) {
     check(!!ended && ended.words.deco === 'underline' && ended.words.decoColor === ended.words.mixed, 'and the words are underlined', ended && ended.words);
     await shot('claude-monitor-started-04-ended-dark', { features: ['claude-monitor-started'], part: EDITOR,
       expect: 'The same tab in Dark 2026 once the watch ended: "Started in the background" underlined, then " · 5m timeout · u7m3x9kq2". Not: "Show output" anywhere on the line.' });
+
+    // MS7. A declined Edit's Open diff, clicked with the pointer on a page this wide, opens its change beside the conversation.
+    await pointerAway(page, f, until);
+    const asked = await k.send(f, log, '[turn:claude-call-rows] edit');
+    check(asked, 'the message asking for an edit goes to the stand-in program', sentIn(log));
+    const deny = '.permission:not(.settled) .perm-actions > button[data-decision="deny"]';
+    if (check(!!(await until(async () => (await f.evaluate((s) => !!document.querySelector(s), deny)) || null, 30000, 200)), 'the Edit asks with its card')) {
+      await f.locator(deny).first().click();
+      const declined = await until(async () => (await f.evaluate(() => {
+        const r = [...document.querySelectorAll('#log .tool[data-tool="Edit"]')].pop();
+        const b = r && r.querySelector(':scope > .tool-head > .tool-open-diff');
+        return !!b && !b.hidden && document.body.dataset.status === 'idle';
+      })) || null, 30000, 200);
+      if (check(!!declined, 'the declined Edit\'s row has Open diff', await f.evaluate(() => document.body.innerText.slice(-300)))) {
+        const labels = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => x.label);');
+        await f.locator('#log .tool[data-tool="Edit"] > .tool-head').last().hover({ position: { x: 40, y: 8 } });
+        const clicked = await f.locator('#log .tool[data-tool="Edit"] > .tool-head > .tool-open-diff').last().click({ timeout: 5000 }).then(() => true, (e) => String(e.message).split('\n').slice(0, 8).join(' '));
+        const tab = await until(async () => ((await labels()) || []).find((l) => /^other\.py \(Claude\u2019s edit/.test(l)) || null, 10000, 200);
+        check(clicked === true && !!tab, 'a click with the pointer on the declined Edit\'s Open diff opens its change in a diff beside the conversation', { clicked, tabs: await labels(), width: await f.evaluate(() => innerWidth) });
+        await call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => /^other\\.py \\(/.test(x.label)); await vscode.window.tabGroups.close(t); return t.length;').catch(() => 0);
+      }
+    }
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (id) await k.close(id);
