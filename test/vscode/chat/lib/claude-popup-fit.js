@@ -8,6 +8,8 @@
  * its own (media/claude-popup-fit.css, media/claude-context-hues.css), for test/vscode/chat/run.js on the stand-in
  * claude program with the profile helper/stand-in-profiles/claude-popup-fit.js:
  *
+ *   line       a new conversation's auto mode line at the top of the message box: the / list ends 7px over the box's
+ *              top edge under the line and the model menu 8px over the inside of the box there, both over the line
  *   menus      the view the page measures for its menus is the box's foot under the top of the page's part below its
  *              header, and 51px more; the / list is half of it and the model menu 60%, within 24em to 32em and 34em to
  *              44em and the room over the box: that view less the box's padding box and 70px
@@ -42,6 +44,27 @@ const STEPS = Object.freeze({ dark: { deep: 0.62, mid: 0.72, pale: 0.83 }, light
 /* Each id the panel names, its colour as [step, chroma, turn of the hue]. */
 const HUES = Object.freeze({ prompt: ['pale', 0.12, 50], tools: ['deep', 0.15, 260], servers: ['deep', 0.1, 150], 'server-text': ['pale', 0.08, 135],
   agents: ['deep', 0.07, 25], memory: ['mid', 0.14, 95], skills: ['mid', 0.15, 315], messages: ['mid', 0.12, 210] });
+
+/* In the page: the auto mode line at the top of the message box, the box's top edge under it and where the model menu
+   stands on the inside of the box there, and the open / list's and model menu's feet, each with whether it lies over
+   the line. */
+function readLine() {
+  const line = document.querySelector('#composer > .cl-mode-line');
+  const box = document.getElementById('composer');
+  if (!line || !line.getClientRects().length) return { line: null };
+  const lr = line.getBoundingClientRect(), b = box.getBoundingClientRect(), cs = getComputedStyle(box);
+  const foot = lr.bottom + (parseFloat(getComputedStyle(line).marginBottom) || 0);
+  const padded = b.bottom - parseFloat(cs.borderBottomWidth) - foot;
+  const menuAt = (id) => {
+    const m = document.getElementById(id);
+    if (!m || m.hidden || !m.getClientRects().length) return null;
+    const r = m.getBoundingClientRect();
+    const hit = document.elementFromPoint((r.left + r.right) / 2, lr.top + lr.height / 2);
+    return { top: r.top, bottom: r.bottom, over: !!hit && m.contains(hit) };
+  };
+  return { line: { top: lr.top, bottom: lr.bottom, boxTop: foot - parseFloat(cs.borderTopWidth), modelFoot: b.bottom - parseFloat(cs.borderBottomWidth) - Math.max(padded, Math.round(padded)) },
+    menu: menuAt('menu'), model: menuAt('modelMenu') };
+}
 
 /* In the page: the open / list's or model menu's height and the one the panel's rule gives it here. */
 function readMenus() {
@@ -238,6 +261,38 @@ async function run(t) {
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code',
       'New Conversation in Side Bar shows a new Claude Code conversation in the secondary side bar', await ext('return api.test.sidebar();'))) return;
     check(Math.abs((await widthTo(WIDE)) - WIDE) <= 1, `the secondary side bar is ${WIDE} pixels wide`, null);
+
+    // PF0. A new conversation's auto mode line: the / list and the model menu stand on the box under it, over the line.
+    const lined = await until(async () => (await f.evaluate(readLine)).line ? true : null, 20000, 200);
+    if (check(!!lined, 'the new conversation shows the auto mode line at the top of the message box', await f.evaluate(readLine))) {
+      await f.fill('#input', '/');
+      const s = await until(async () => { const x = await f.evaluate(readLine); return x.menu ? x : null; }, 15000, 200);
+      check(!!s && near(s.menu.bottom, s.line.boxTop - 7) && s.menu.over,
+        "the / list ends 7px over the box's top edge under the line, over the line, as the panel's list over its notice", s);
+      await pointerAway(page, f, until);
+      await shot('claude-popup-fit-08-line-slash', { features: ['claude-popup-fit'], part: SIDE,
+        expect: 'The secondary side bar in Dark Modern with a new Claude Code conversation: the command list open over the lower part of the side bar, its bottom edge a little above the thin line that parts the "Auto mode is on" notice from the message box under it, so the list covers most of the notice; the notice\'s info sign and words are hidden under the list, the message box under the line in view.' });
+      await f.fill('#input', '');
+      await until(async () => !(await f.evaluate(readLine)).menu || null, 5000, 100);
+      await f.click('#model');
+      const m = await until(async () => { const x = await f.evaluate(readLine); return x.model ? x : null; }, 15000, 200);
+      check(!!m && near(m.model.bottom, m.line.modelFoot - 8) && m.model.over,
+        'the model menu stands 8px over the inside of the box under the line, over the line', m);
+      await page.keyboard.press('Escape');
+      await until(async () => !(await f.evaluate(readLine)).model || null, 5000, 100);
+      /* The box over the ring stands 7px over the box's top edge under the line too, over the line. */
+      if (await f.evaluate(() => { const r = document.getElementById('ring'); return !!r && r.getClientRects().length > 0; })) {
+        await f.hover('#ring');
+        const b = await until(async () => {
+          const x = await f.evaluate(readLine);
+          const box = await f.evaluate(() => { const e = document.getElementById('ctxBox'); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect().bottom : null; });
+          return box === null ? null : { ...x, box };
+        }, 5000, 100);
+        check(!!b && near(b.box, b.line.boxTop - 7), "the box over the ring ends 7px over the box's top edge under the line", b);
+        await pointerAway(page, f, until);
+      }
+    }
+
     const went = await k.send(f, log, MESSAGE);
     check(went && !!(await k.readIn(log, (w) => w === MESSAGE)), 'the message goes to the stand-in program', sentIn(log));
     const idle = await until(async () => (await f.evaluate(() => document.body.dataset.status === 'idle' && !!document.getElementById('ring') && document.getElementById('ring').getClientRects().length > 0)) || null, 30000, 300);

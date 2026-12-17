@@ -59,7 +59,7 @@ test('the menus are a share of the view the page measures, within the room left 
   const block = /if \(f\.height && AGENT !== 'Codex'\) \{([\s\S]*?)\n    \}/.exec(PAGE);
   assert.ok(block, "floatH's block for a page other than Codex's");
   assert.match(block[1], /putVar\(dock, '--menu-view', `\$\{Math\.round\(f\.bottom - \(mid \? mid\.getBoundingClientRect\(\)\.top : 0\)\) \+ 51\}px`\);/);
-  assert.match(block[1], /putVar\(dock, '--menu-lift', `\$\{inside\}px`\);/);
+  assert.match(block[1], /putVar\(dock, '--menu-lift', `\$\{padded\}px`\);/);
 });
 
 test("the @ list's rows run up to its bar while it scrolls", () => {
@@ -142,4 +142,31 @@ test("the hues are the panel's: Claude's orange turned, at three lightnesses by 
     'var(--vscode-charts-foreground, #888)'];
   charts.forEach((c, i) => assert.equal(rule(HUES, `${SCOPE}.cu-chart-${i + 1}`).background, c, `chart ${i + 1}`));
   assert.equal(rule(HUES, 'body:not([data-agent="Codex"]):not(.vscode-high-contrast) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"])').background, 'var(--at-hairline-strong)');
+});
+
+test('under the notice line at the top of the box the menus and the box over the ring stand on the box under the line, over the line', () => {
+  /* The page's underLine(), run on a box 132.09px high at 645.91 whose notice line ends at 703.5 with its 1px edge. */
+  const src = /\n  function underLine\(box\) \{[\s\S]*?\n  \}\n/.exec(PAGE);
+  assert.ok(src, 'chat.js has underLine()');
+  const lineBox = { getClientRects: () => [1], getBoundingClientRect: () => ({ bottom: 703.5 }) };
+  const style = (e) => (e === lineBox ? { marginBottom: '0px' } : { borderTopWidth: '1px', borderBottomWidth: '1px' });
+  const make = (agent) => new Function('AGENT', 'getComputedStyle', `${src[0]}; return underLine;`)(agent, style);
+  const box = (line) => ({ querySelector: (sel) => (sel === ':scope > .cl-mode-line' ? line : null) });
+  assert.deepEqual(make('Claude Code')(box(lineBox)), { top: 702.5, foot: 703.5 }, "the box's top edge under the line, where the line's edge is, and its inside under that");
+  assert.equal(make('Claude Code')(box(null)), null, 'none without a line');
+  assert.equal(make('Codex')(box(lineBox)), null, 'none on a Codex page');
+  /* floatH's block with that line, in a dock whose foot is the box's: the lists on the box's top edge under the line
+     (7px over it with their margin), the model menu on the inside of the box there (its 73.5px padding box as the 74
+     whole pixels the panel lays it out at), and the room counted from that padding box. */
+  const at = PAGE.indexOf("    if (f.height && AGENT !== 'Codex') {");
+  const code = PAGE.slice(at, PAGE.indexOf('\n    }\n', at) + 6);
+  const set = {};
+  const f = { top: 645.90625, height: 132.09375, bottom: 778 };
+  new Function('f', 'AGENT', 'form', 'dock', 'modelMenu', 'putVar', 'getComputedStyle', 'mid', 'underLine', code)(f, 'Claude Code', { clientHeight: 130 },
+    { getBoundingClientRect: () => ({ bottom: 778 }), toString: () => 'dock' }, 'menu', (e, name, value) => { set[`${e} ${name}`] = value; },
+    () => ({ borderTopWidth: '1px', borderBottomWidth: '1px' }), null, () => ({ top: 702.5, foot: 703.5 }));
+  const over = (k) => parseFloat(set[k]);
+  assert.equal(778 - over('dock --over-box'), 702.5, "the lists' foot on the box's top edge under the line");
+  assert.equal(778 - over('menu --over-box'), 703, "the model menu's foot on the inside of the box under the line");
+  assert.equal(set['dock --menu-lift'], '73.5px', "the room is counted from the box's padding box under the line");
 });

@@ -7,7 +7,9 @@
    get_context_usage gives a category of each kind Claude Code names by its id (CATEGORIES), and one it gives no id the
    panel knows ("Plugins"), with the space kept for compacting and free space; get_status gives two sections, the
    second with "Organization policy", whose first word is wider than 40% of a narrow Status dialog; mcp_status gives no
-   server. */
+   server; initialize lists the model as one that runs auto mode, as t2-cards-auto.js does, so that a new conversation
+   shows the auto mode line. */
+const auto = require('./t2-cards-auto');
 const WINDOW = 400000;
 const CATEGORIES = Object.freeze([
   ['system_prompt', 'System prompt', 2400], ['system_tools', 'System tools', 9600], ['mcp_tools', 'MCP tools', 300],
@@ -23,7 +25,8 @@ const STATUS = Object.freeze({ sections: [
     { label: 'Organization policy', value: "not fetched: this session doesn't connect to the Anthropic API directly" }] },
 ] });
 
-function control(request) {
+function control(request, defaults) {
+  if (request.subtype === 'initialize') return auto.control(request, defaults);
   if (request.subtype === 'get_status') return STATUS;
   /* No MCP server: the dialog says so, with Add server in its title bar. */
   if (request.subtype === 'mcp_status') return { mcpServers: [] };

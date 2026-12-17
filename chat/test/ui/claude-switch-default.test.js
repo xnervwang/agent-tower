@@ -67,9 +67,9 @@ function menuFoot(agent, box) {
   const f = { height: box.height, bottom: box.top + box.height };
   const set = {};
   const edge = `${box.edge || 1}px`;
-  const run = new Function('f', 'AGENT', 'form', 'dock', 'modelMenu', 'putVar', 'getComputedStyle', 'mid', code);
+  const run = new Function('f', 'AGENT', 'form', 'dock', 'modelMenu', 'putVar', 'getComputedStyle', 'mid', 'underLine', code);
   run(f, agent, { clientHeight: box.inner }, { getBoundingClientRect: () => ({ bottom: f.bottom }) }, 'menu', (e, name, value) => { set[`${e} ${name}`] = value; },
-    () => ({ borderTopWidth: edge, borderBottomWidth: edge }), null);
+    () => ({ borderTopWidth: edge, borderBottomWidth: edge }), null, () => null);
   const over = set['menu --over-box'];
   return over === undefined ? null : f.bottom - parseFloat(over) - 8;
 }

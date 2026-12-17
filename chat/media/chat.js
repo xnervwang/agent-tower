@@ -11549,8 +11549,10 @@
     const r = (ring.getClientRects().length ? ring : (modelSel.closest('.model-pill') || modelSel)).getBoundingClientRect();
     /* A Codex conversation's box ends where the meter ends, 6px above it, as Codex Plus places its own. */
     const codex = AGENT === 'Codex';
-    /* Another's ends 7px above the message box, as the Claude Code panel's new look places the box over its ring. */
-    const over = codex ? r.top - 6 : Math.min(r.top - 4, $('composer').getBoundingClientRect().top - 7);
+    /* Another's ends 7px above the message box, as the Claude Code panel's new look places the box over its ring; under
+       a notice line, 7px above the box's top edge under it, over the line. */
+    const under = codex ? null : underLine(form);
+    const over = codex ? r.top - 6 : Math.min(r.top - 4, (under ? under.top : form.getBoundingClientRect().top) - 7);
     ctxBox.style.bottom = `${Math.round(d.bottom - over)}px`;
     const left = codex ? r.right - d.left - ctxBox.offsetWidth : r.left - d.left;
     ctxBox.style.left = `${Math.round(Math.max(0, Math.min(left, d.width - ctxBox.offsetWidth)))}px`;
@@ -14890,6 +14892,16 @@
   const floatParts = [welcomeEl, $('rail'), $('outline'), toBottom].filter(Boolean);
   /* The top part of the message box's panel: the box, or on a Codex page Work locally and the goal bar over it while
      they show, which make one panel with it (codex-chrome.css .cx-where, goal-bar.js). */
+  /* A Claude Code or OpenCode page's message box under the notice line at its top (claude-permission-mode.js), as the
+     Claude Code panel docks its notice over its box and stands its menus and the box over its ring on the box itself,
+     over the notice: { top, foot } of the box there, its top edge under the line, the line's own edge between the two,
+     and where its inside starts; null with no line. */
+  function underLine(box) {
+    const line = AGENT !== 'Codex' && typeof box.querySelector === 'function' ? box.querySelector(':scope > .cl-mode-line') : null;
+    if (!line || !line.getClientRects().length) return null;
+    const foot = line.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(line).marginBottom) || 0);
+    return { top: foot - (parseFloat(getComputedStyle(box).borderTopWidth) || 0), foot };
+  }
   function boxPanelTop(box) {
     let top = box;
     for (let n = box.previousElementSibling; n && n.classList && (n.classList.contains('cx-where') || n.classList.contains('goal-bar')); n = n.previousElementSibling) {
@@ -14921,13 +14933,17 @@
     if (f.height && AGENT !== 'Codex') {
       const cs = getComputedStyle(form);
       const edge = parseFloat(cs.borderBottomWidth) || 0;
-      const inside = Math.max(f.height - (parseFloat(cs.borderTopWidth) || 0) - edge, form.clientHeight);
+      /* Under a notice line the box is its part under the line, the lists standing on its top edge there. */
+      const under = underLine(form);
+      if (under) putVar(dock, '--over-box', `${dock.getBoundingClientRect().bottom - under.top}px`);
+      const padded = under ? f.bottom - edge - under.foot : f.height - (parseFloat(cs.borderTopWidth) || 0) - edge;
+      const inside = under ? Math.max(padded, Math.round(padded)) : Math.max(padded, form.clientHeight);
       putVar(modelMenu, '--over-box', `${dock.getBoundingClientRect().bottom - (f.bottom - edge - inside)}px`);
       /* The view those menus take their height from, as the panel measures its own: from the top of the page's part
          under its header to the box's foot, in whole pixels, and 51px more; and the box's padding box, which the room
          left above them is counted from (claude-popup-fit.css). */
       putVar(dock, '--menu-view', `${Math.round(f.bottom - (mid ? mid.getBoundingClientRect().top : 0)) + 51}px`);
-      putVar(dock, '--menu-lift', `${inside}px`);
+      putVar(dock, '--menu-lift', `${padded}px`);
     }
     /* What sits between the page's header and the log's part (the worktree bar, the box of a program that quit), which
        the empty page's words keep their place on the page clear of (chat.css #welcome::before). */
