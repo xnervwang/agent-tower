@@ -33,7 +33,7 @@ function readRing(sel) {
   p.remove();
   const s = getComputedStyle(box);
   return { forced: matchMedia('(forced-colors: active)').matches, focused: box.matches(':focus-within'),
-    ring: { style: s.outlineStyle, width: parseFloat(s.outlineWidth), colour: s.outlineColor, offset: parseFloat(s.outlineOffset) }, highlight };
+    ring: { style: s.outlineStyle, width: parseFloat(s.outlineWidth), colour: s.outlineColor, offset: parseFloat(s.outlineOffset) }, edge: s.borderTopColor, highlight };
 }
 
 /* t: { page, check, shot, until } */
@@ -60,6 +60,7 @@ async function run(t) {
     await c.f.locator(DENY_INPUT).first().click();
     const lit = await read(DENY, (r) => r.forced && r.focused);
     check(ringed(lit), 'forced colours: with the focus in the box for other words, a 2px ring of the selection colour 1px over its edge', lit);
+    check(!!lit && !!rest && lit.edge === rest.edge && lit.edge !== lit.highlight, 'forced colours: its edge stays as it was without the focus, not the selection colour', { lit: lit && lit.edge, rest: rest && rest.edge });
     await shot('claude-forced-box-ring-01-deny', { features: ['claude-forced-box-ring'], part: common.EDITOR,
       expect: 'A Claude Code conversation drawn in the system\'s forced colours. A request card for the editor\'s diagnostics tool; its row "Tell Claude what to do instead" has the focus and is framed by a ring twice as thick as a hairline in the selection colour. Not: a hairline ring, or no ring.' });
     await page.emulateMedia({ forcedColors: 'none' });
@@ -76,6 +77,8 @@ async function run(t) {
     await c.f.locator(OTHER).first().click();
     const otherLit = await read(OTHER, (r) => r.forced && r.focused);
     check(ringed(otherLit), 'forced colours: with the focus in Other\'s box, a 2px ring of the selection colour 1px over its edge', otherLit);
+    check(!!otherLit && !!other && otherLit.edge === other.edge && !!rest && otherLit.edge === rest.edge && otherLit.edge !== otherLit.highlight,
+      'forced colours: Other\'s edge stays as it was without the focus, as the other box\'s, not the selection colour', { lit: otherLit && otherLit.edge, rest: other && other.edge, deny: rest && rest.edge });
     await shot('claude-forced-box-ring-02-other', { features: ['claude-forced-box-ring'], part: common.EDITOR,
       expect: 'A Claude Code conversation drawn in the system\'s forced colours. A question card "Which fruit?" with Other picked; Other\'s box has the focus and is framed by a ring twice as thick as a hairline in the selection colour. Not: a hairline ring, or no ring.' });
     await page.emulateMedia({ forcedColors: 'none' });

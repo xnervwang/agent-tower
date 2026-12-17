@@ -13667,6 +13667,10 @@
     const toolHead = target.closest('.tool-head');
     if (toolHead) {
       const entry = nodes.get(toolHead.closest('[data-id]').dataset.id);
+      /* On a Claude Code or OpenCode page a press that ends a drag over the head's words keeps what it selected and
+         opens and shuts nothing, as the Claude Code panel's row, whose head is no button, keeps it. */
+      const sel = EFOLD && e.detail === 1 && window.getSelection ? window.getSelection() : null;
+      if (sel && !sel.isCollapsed && sel.containsNode(toolHead, true)) return;
       if (entry && entry.head === toolHead && !entry.el.classList.contains('asking') && (!HR || HR.opens(entry))) { entry.touched = true; setOpen(entry, !entry.open); fill(entry, entry.item); }
     }
   });

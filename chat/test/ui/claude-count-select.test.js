@@ -88,3 +88,14 @@ test('no rule takes a count\'s figures, a write\'s lines or a pill\'s words out 
   assert.deepEqual(none, [`${PG} .tool-head > .tool-state.ended-fold.named-fold`]);
   assert.equal(EF.counts({ counted: true, change: EDIT }), true);
 });
+
+test('a press that ends a drag over a row\'s head keeps the selection and opens and shuts nothing, on a Claude Code or OpenCode page', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const guard = '      const sel = EFOLD && e.detail === 1 && window.getSelection ? window.getSelection() : null;\n'
+    + '      if (sel && !sel.isCollapsed && sel.containsNode(toolHead, true)) return;\n';
+  const at = page.indexOf(guard);
+  assert.ok(at > 0, 'a single press with words of the head selected');
+  const toggles = page.indexOf('{ entry.touched = true; setOpen(entry, !entry.open); fill(entry, entry.item); }', at);
+  assert.ok(toggles > at && toggles - at < 400, 'before the head opens or shuts the row');
+  assert.ok(page.lastIndexOf("const toolHead = target.closest('.tool-head');", at) > page.lastIndexOf("log.addEventListener('click'", at), "in the log's click handler, for a row's head");
+});

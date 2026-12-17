@@ -766,11 +766,16 @@ body:not(.vscode-dark):not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.s
   background: var(--vscode-input-background, transparent);
 }
 /* With the system's colours forced, the box for other words on a request card and Other's box, while they hold the
-   focus, are ringed 2px in the selection colour, as the panel rings them then; the ring's offset stays theirs. */
+   focus, are ringed 2px in the selection colour, as the panel rings them then; the ring's offset stays theirs. Other's
+   box keeps its edge in the text's colour then, as the panel's box round its field does, where the browser would draw
+   a field's edge with the focus in the selection colour too. */
 @media (forced-colors: active) {
   body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row:focus-within,
   body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other:focus {
     outline: 2px solid Highlight !important;
+  }
+  body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other:focus {
+    border-color: CanvasText !important;
   }
 }
 body:not([data-agent="Codex"]) .question.cc-ask.cc-tabs:not(.settled) .q-other-row .q-other::placeholder {

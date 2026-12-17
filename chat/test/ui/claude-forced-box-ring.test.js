@@ -36,9 +36,10 @@ function blocks(css, prelude) {
 
 test('with the colours forced, both boxes holding the focus are ringed 2px in the selection colour, over any other ring', () => {
   const forced = blocks(LOOK, FORCED);
-  for (const sel of [DENY, OTHER]) {
-    assert.deepEqual(of(forced, sel), { outline: '2px solid Highlight !important' }, sel);
-  }
+  assert.deepEqual(of(forced, DENY), { outline: '2px solid Highlight !important' }, DENY);
+  /* Other's box is the field itself, whose edge with the focus the browser draws in the selection colour: kept in the
+     text's colour, as the panel's box round its field. */
+  assert.deepEqual(of(forced, OTHER), { outline: '2px solid Highlight !important', 'border-color': 'CanvasText !important' }, OTHER);
 });
 
 test('the ring keeps the offset of the box\'s own focus rule, which the forced rule names the same element as', () => {

@@ -161,6 +161,19 @@ async function run(t) {
     await figures.dblclick();
     const twice = await readWhen((v) => { const x = rowOf(v, DONE); return !!x && x.open === counted.open; });
     check(await selected() === '' && rowOf(twice, DONE).open === counted.open, 'a double click on its figures folds and shows the change again and selects nothing', { selected: await selected(), open: rowOf(twice, DONE).open });
+    /* A drag from the end of the figures to the row's start selects them with the row's words, and the row stays. */
+    const fig = await figures.boundingBox();
+    const hb = await head(DONE).boundingBox();
+    const was = rowOf(await read(), DONE).open;
+    await page.mouse.move(fig.x + fig.width - 1, fig.y + fig.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(hb.x + 2, fig.y + fig.height / 2, { steps: 8 });
+    await page.mouse.up();
+    const dragged = await selected();
+    const kept = rowOf(await read(), DONE);
+    check(/\+1/.test(dragged) && /levels\.py/.test(dragged) && !!kept && kept.open === was, 'a drag from the end of the count\'s figures to the row\'s start selects them with the file\'s name, and opens and shuts nothing',
+      { selected: JSON.stringify(dragged), open: kept && kept.open, was });
+    await c.f.evaluate(() => getSelection().removeAllRanges());
     const cb = counted.caret;
     await c.f.evaluate(() => getSelection().removeAllRanges());
     await head(DONE).locator(':scope > .tool-state').click({ position: { x: cb.left - counted.state.left + cb.width / 2, y: cb.top - counted.state.top + cb.height / 2 }, force: true });
