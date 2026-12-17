@@ -95,7 +95,7 @@ async function run(t) {
         const CW = require('./cx-apprmenu-width');
         const words = await chat.evaluate(CW.readWords, CW.CODEX_WORDS);
         const codexW = CW.codexMenuWidth(words, m.page);
-        console.log(`  note  approval menu 541 wide: ${m.w} wide, Codex's for its words in this window's font ${codexW}`);
+        console.log(`  note  approval menu 541 wide: ${m.w} wide, Codex's for its words in this window's font ${codexW}; the words ${JSON.stringify(words)}`);
         check(CW.aboutCodexWidth(m.w, words, m.page) && rows.every((r) => Math.abs(r.h - 38) <= 1), `541 wide: the menu as wide as Codex's for its words in this window's font (407.6 in Linux's), within 12 pixels, with rows about 38 high`,
           { w: m.w, h: m.h, codex: codexW, words, rows: rows.map((r) => r.h) });
         await shot('cx-apprmenu-541', { features: ['codex-approval-menu-look'], part: EDITOR,
