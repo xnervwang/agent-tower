@@ -99,7 +99,7 @@ function rule(css, selector) {
 test('the pills, the list and the Add comment button are drawn as the panel draws them', () => {
   const mark = rule(CSS, '.plan-note-mark');
   for (const d of ['display: inline;', 'margin: 0 2px 0 4px;', 'padding: 0.1em 0.42em;', 'border-radius: 0.75em;', 'background: var(--vscode-textLink-foreground);',
-    'color: var(--vscode-editor-background);', 'font: 600 calc(var(--vscode-chat-font-size, 13px) * 0.85) / 1 var(--vscode-font-family);', 'vertical-align: 0.08em;', 'user-select: none;']) {
+    'color: var(--vscode-editor-background);', 'font: 600 calc(var(--vscode-chat-font-size, 13px) * 0.85) / 1 var(--at-page-font);', 'vertical-align: 0.08em;', 'user-select: none;']) {
     assert.ok(mark.includes(d), `the mark: ${d}`);
   }
   assert.ok(!/line-height: 0;/.test(mark), 'not a raised character');
@@ -113,7 +113,7 @@ test('the pills, the list and the Add comment button are drawn as the panel draw
   assert.match(rule(CSS, '.plan-notes.numbered .plan-note-quote'), /color: var\(--at-ink-quiet\);[\s\S]*font-size: 0\.95em;\n\s*font-style: normal;/, 'the quote not italic');
   const btn = rule(CSS, 'body:not([data-agent="Codex"]) .plan-note-btn');
   for (const d of ['padding: 4px 12px;', 'border: 1px solid transparent;', 'border-radius: 6px;', 'background: var(--at-main-button-fill);',
-    'font: 600 var(--vscode-chat-font-size, 13px) / 1.4 var(--vscode-font-family);', 'white-space: nowrap;']) {
+    'font: 600 var(--vscode-chat-font-size, 13px) / 1.4 var(--at-page-font);', 'white-space: nowrap;']) {
     assert.ok(btn.includes(d), `the Add comment button: ${d}`);
   }
   assert.match(rule(CSS, 'body.vscode-high-contrast:not([data-agent="Codex"]) .plan-note-btn'), /border-color: var\(--vscode-contrastBorder\);\n\s*box-shadow: none;/);

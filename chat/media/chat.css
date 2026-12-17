@@ -3170,7 +3170,7 @@ body:not([data-agent="Codex"]) .compaction-summary .md {
   border-radius: 0.75em;
   background: var(--vscode-textLink-foreground);
   color: var(--vscode-editor-background);
-  font: 600 calc(var(--vscode-chat-font-size, 13px) * 0.85) / 1 var(--vscode-font-family);
+  font: 600 calc(var(--vscode-chat-font-size, 13px) * 0.85) / 1 var(--at-page-font);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   vertical-align: 0.08em;
@@ -3276,7 +3276,7 @@ body:not([data-agent="Codex"]) .plan-note-btn {
   border-radius: 6px;
   background: var(--at-main-button-fill);
   color: var(--at-main-button-text);
-  font: 600 var(--vscode-chat-font-size, 13px) / 1.4 var(--vscode-font-family);
+  font: 600 var(--vscode-chat-font-size, 13px) / 1.4 var(--at-page-font);
   white-space: nowrap;
   user-select: none;
   box-shadow: 0 1px 3px #0003, 0 8px 24px #00000052;
