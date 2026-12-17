@@ -233,6 +233,7 @@ async function chatStep(t) {
       const keep = g.style.width;
       g.style.width = '240px';
       out.narrow = { label: lab.textContent, labelCut: lab.scrollWidth > lab.clientWidth + 1, objective: Math.round(obj.getBoundingClientRect().width),
+        objectiveCut: obj.scrollWidth > obj.clientWidth + 1,
         figureShown: fig.getBoundingClientRect().width > 0 && fig.getBoundingClientRect().right <= g.getBoundingClientRect().right };
       g.style.width = keep;
       return out;
@@ -240,8 +241,8 @@ async function chatStep(t) {
     check(!!look && look.font === '13px' && look.line === '20px' && look.button && look.button[0] === 20 && look.button[1] === 20 && look.icon === '14px',
       "the goal's row has 13px words on a 20px line and 20px buttons with 14px icons", look);
     check(!!look && look.gap !== null && look.gap >= 32 && look.gap <= 40, "Work locally's words stand about 36px under the goal's", look);
-    check(!!look && !/•/.test(look.figure) && !look.narrow.labelCut && look.narrow.objective <= 16 && look.narrow.figureShown,
-      'in a narrow bar the label stays whole beside the figure, the objective and its dot cut away', look);
+    check(!!look && !/•/.test(look.figure) && !look.narrow.labelCut && look.narrow.objectiveCut && look.narrow.figureShown,
+      'in a narrow bar the objective and its dot give way first, the label staying whole beside the figure', look);
     await page.mouse.move(2, 450);
     await shot('cxm5-goal-bar', { features: ['codex goal bar'], part: EDITOR,
       expect: 'Over the message box one panel of two rows: on top the goal\'s row, a target mark, "Pursuing goal" and "Ship the parser fix with its tests" with the time it has been pursued (a few seconds) and at its right the Clear, Pause and Edit buttons; right under it, with no line between them, "Work locally" with its desktop icon. The two rows are as wide as each other and have the same background, the panel\'s top corners round, and the message box is right under it.' });
