@@ -17,7 +17,10 @@
  * counts that lane, and the list of files' bar reaches no further in. Where the bars float (as on
  * macOS) the log keeps no lane and --sb is 0px, and the attribute put on gives back the 10px lane. A zoomed-out window
  * draws the 10px lane in whole screen pixels and gives its width back in whole page pixels, so there the lane is the
- * drawn lane to a screen pixel (lib/screen-px.js). The body's attribute is put back as it was.
+ * drawn lane to a screen pixel (lib/screen-px.js). Then the probe's bar is made to float and to take room again, as a
+ * system whose setting changes makes it: the body's attribute follows each change in the frame after it, and the page
+ * reports no ResizeObserver loop, the log's bar changing outside the observer's callback. The body's attribute is put
+ * back as it was.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
@@ -64,6 +67,24 @@ function bars(set) {
       reach: menu ? getComputedStyle(menu).getPropertyValue('--bar-reach').trim() : null,
     });
   })));
+}
+/* In the page: the probe's bar made to float (scrollbar-width none) and, three frames on, to be thin again; whether the
+   body had the attribute before, three frames after each change, and the errors the page reported meanwhile. */
+function flipProbe() {
+  const probe = [...document.body.children].find((e) => e.style && /scrollbar-width: thin/.test(e.style.cssText));
+  if (!probe) return Promise.resolve(null);
+  const errors = [];
+  const seen = (e) => errors.push(String((e && e.message) || e));
+  window.addEventListener('error', seen);
+  const frames = (n) => new Promise((done) => { const next = () => { if (--n > 0) requestAnimationFrame(next); else done(); }; requestAnimationFrame(next); });
+  const has = () => document.body.hasAttribute('data-standing-bars');
+  const was = has();
+  probe.style.scrollbarWidth = 'none';
+  return frames(3).then(() => {
+    const floated = has();
+    probe.style.scrollbarWidth = 'thin';
+    return frames(3).then(() => { window.removeEventListener('error', seen); return { was, floated, back: has(), errors }; });
+  });
 }
 /* In the page: the list of files shown for the reach of its bar (a menu of kind "at"), or put back. */
 function filesMenu(on) {
@@ -137,6 +158,12 @@ async function run(t) {
     }
     const back = await settledBars(true);
     check(ownLane(back), 'with the attribute back the log has its 10px lane again', back);
+    /* The attribute as the probe reads it, as the page had it, before the probe's bar changes. */
+    await f.evaluate(bars, attrWas);
+    const flip = await f.evaluate(flipProbe);
+    check(!!flip && !flip.floated && flip.back === flip.was,
+      'the probe\'s bar made to float and to take room again, the body\'s attribute follows each change in the frame after it', flip);
+    check(!!flip && !flip.errors.length, 'and the page reports no ResizeObserver loop meanwhile', flip);
   } finally {
     await page.evaluate((sel) => { const z = document.querySelector(sel); if (z) z.remove(); return true; }, ZOOM).catch(() => {});
     if (f) {

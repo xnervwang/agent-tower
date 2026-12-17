@@ -9,7 +9,10 @@
  * float over the page (macOS's default), where claude-scrollbar-colors.css gives the log the system's own thin bar.
  * follow() puts a hidden block on the page that always shows a thin bar and watches its box: the attribute is set
  * while the bar takes some of the block's width. The tests require this file; the page loads it as
- * window.ClaudeStandingBars, near the start of its scripts, and it starts itself there on a Claude Code page.
+ * window.ClaudeStandingBars, near the start of its scripts, and it starts itself there on a Claude Code page, where a
+ * change the block's box shows is put on the body in the next frame rather than in the observer's callback: the
+ * attribute changes the log's bar and so the size of what other observers watch, which a change made while the
+ * browser hands out the sizes it has seen would leave unseen until then, and the browser reports that as an error.
  */
 (function (root, factory) {
   const api = factory();
@@ -17,7 +20,8 @@
   else {
     root.ClaudeStandingBars = api;
     const doc = root.document;
-    if (doc && doc.body && doc.body.dataset.agent === 'Claude Code') api.follow(doc, root.ResizeObserver);
+    const frame = typeof root.requestAnimationFrame === 'function' ? root.requestAnimationFrame.bind(root) : null;
+    if (doc && doc.body && doc.body.dataset.agent === 'Claude Code') api.follow(doc, root.ResizeObserver, frame);
   }
 }(typeof self !== 'undefined' ? self : this, () => {
   const ATTR = 'data-standing-bars';
@@ -28,8 +32,9 @@
   const standing = (probe) => probe.clientWidth < probe.offsetWidth;
 
   /* Puts the probe on `doc`'s body and sets the attribute now and whenever the probe's inner box changes size, as it
-     does when the system's setting changes. Returns the probe, or null without a body or a ResizeObserver. */
-  function follow(doc, Observer) {
+     does when the system's setting changes: in the frame `frame` (requestAnimationFrame) runs next, once however many
+     changes come before it, or at once without it. Returns the probe, or null without a body or a ResizeObserver. */
+  function follow(doc, Observer, frame = null) {
     const body = doc && doc.body;
     if (!body || typeof Observer !== 'function') return null;
     const probe = doc.createElement('div');
@@ -38,8 +43,14 @@
     const inner = probe.appendChild(doc.createElement('div'));
     body.append(probe);
     const paint = () => body.toggleAttribute(ATTR, standing(probe));
+    let asked = false;
+    const later = () => {
+      if (asked) return;
+      asked = true;
+      frame(() => { asked = false; paint(); });
+    };
     paint();
-    new Observer(paint).observe(inner);
+    new Observer(typeof frame === 'function' ? later : paint).observe(inner);
     return probe;
   }
 
