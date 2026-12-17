@@ -16,7 +16,7 @@
  *        which ends with its space
  *   HR5  an MCP call's row the user declined, 210px wide as on a page 262 pixels wide: "Rates MCP · lookup rate" and
  *        what it works on written from the row's left, not pressed into a narrow column, nothing cut; Declined and
- *        Request on one line, over none of the words and not over each other
+ *        Request on one line, Declined's pill and Request's words over none of the words and not over each other
  * Lengths within half a pixel. The rows are taken out again and the theme put back as it was.
  */
 const common = require('./t3-replies-common');
@@ -56,9 +56,10 @@ function readRuns() {
   const readRow = mk(head('Read', 'report.py', '', '<span class="tool-range"> (from line 20)</span>'), 150);
   const edit = mk(head('Edit', 'a_rather_long_name_for_the_file_it_changes.ts', 'Declined'), 180);
   const wide = mk(head('Glob', '<span class="tool-pattern">*.ts</span>', '2 files'), 600);
-  const mcp = mk('<div class="tool tl mcp-row mcp-call state-declined" data-tool="mcp__rates__lookup_rate"><div class="tool-head" role="button" tabindex="0"><span class="tool-lead"><span class="tool-name">Rates MCP</span><span class="tool-summary">lookup rate</span> <span class="tool-about">groceries</span></span><span class="tool-dir" hidden></span><span class="tool-state declined">Declined</span><span class="tool-request" role="button"><span class="tool-request-words">Request</span></span><span class="chev"></span></div></div>', 210);
+  const mcp = mk('<div class="tool tl open mcp-row mcp-call state-declined" data-tool="mcp__rates__lookup_rate"><div class="tool-head" role="button" tabindex="0"><span class="tool-lead"><span class="tool-name">Rates MCP</span><span class="tool-summary">lookup rate</span> <span class="tool-about">groceries</span></span><span class="tool-dir" hidden></span><span class="tool-state declined">Declined</span><span class="tool-request" role="button"><span class="tool-request-words">Request</span></span><span class="chev"></span></div></div>', 210);
   const both = (row) => ({ ...read(row), headWidth: row.querySelector('.tool-head').getBoundingClientRect().width, leadWidth: row.querySelector('.tool-lead').getBoundingClientRect().width,
-    stateOver: covers(row, '.tool-state'), requestOver: covers(row, '.tool-request') });
+    leadLeft: row.querySelector('.tool-lead').getBoundingClientRect().left, requestShown: (() => { const q = row.querySelector('.tool-request'); return !!q && rects(q).length > 0; })(),
+    stateOver: covers(row, '.tool-state'), requestOver: covers(row, '.tool-request-words') });
   const m = both(mcp);
   const st = box(mcp.querySelector('.tool-state')), rq = box(mcp.querySelector('.tool-request'));
   m.partsMeet = over(st, rq);
@@ -101,9 +102,9 @@ async function run(t) {
     check(r.wide.lines === 1 && r.wide.stateLeft >= r.wide.leadRight + 5.5 && near(r.wide.stateTop, r.wide.nameTop, 2) && near(r.wide.wordsLeft - r.wide.nameRight, 3),
       "a row wide enough: one line, the state after the words on it, the words 3px after the name's box, which ends with its space", r.wide);
     // HR5.
-    check(!r.mcp.cut && !r.mcp.aboutCut && near(r.mcp.lastLeft, r.mcp.nameLeft, 1) && (r.mcp.leadWidth >= r.mcp.headWidth * 0.75 || r.mcp.lines === 1),
-      "a declined MCP call's row 210px wide: its words from the row's left, not pressed into a narrow column, nothing cut", r.mcp);
-    check(!r.mcp.stateOver && !r.mcp.requestOver && !r.mcp.partsMeet && r.mcp.partsLevel <= 2, 'Declined and Request on one line, over none of the words and not over each other', r.mcp);
+    check(!r.mcp.cut && !r.mcp.aboutCut && near(r.mcp.leadLeft, r.grep.leadLeft, 0.5) && r.mcp.leadWidth >= r.mcp.headWidth * 0.75,
+      "a declined MCP call's row 210px wide: its words from the row's left across the row, not pressed into a narrow column, nothing cut", r.mcp);
+    check(r.mcp.requestShown && !r.mcp.stateOver && !r.mcp.requestOver && !r.mcp.partsMeet && r.mcp.partsLevel <= 2, 'Declined and Request on one line, over none of the words and not over each other', r.mcp);
     await shot('call-head-run-01-dark', { features: ['call-head-run'], part: common.EDITOR,
       expect: 'A Claude Code chat tab in Dark 2026 after one reply, with four narrow call rows at the end of the log: "Grep expense_total_for_the_month expenses" wrapped onto a second line that starts under "Grep", with "3 files" beside it or under it; "Read report.py (from line 20)" with the range wrapped between its words; "Edit" with a long file name written whole and "Declined" beside it or under it; "Glob *.ts" on one line with "2 files" at its right; "Rates MCP · lookup rate groceries" across the row with "Declined" and "Request" side by side beside it or on the line under it. Not: any of the words cut short with "…", words squeezed into a narrow column of one or two words a line, or a pill drawn over words.' });
   } finally {
