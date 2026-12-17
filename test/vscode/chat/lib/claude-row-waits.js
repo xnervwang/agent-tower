@@ -11,9 +11,10 @@
  * and a click on it opens nothing, the change under it not drawn; in a dark and a light theme. The card
  * folded to its title gives the row back, opened on its change by itself; the card unfolded holds it again, its change
  * not drawn though the row is open. Once allowed the row is a button again, opens on its change with "+1 −1", and a
- * click shuts it. A row given back whose count folds its change has that count as its one button, as the panel's: the
- * head is then no button of its own, out of the tab order with no aria-expanded, and the count is in the tab order,
- * expanded while the change shows. The theme is put back.
+ * click on its count shuts it, one on the tool's name doing nothing. A row given back whose count folds its change has
+ * that count as its one button, as the panel's: the head is then no button of its own, out of the tab order with no
+ * aria-expanded and the page's own pointer over it, and the count is in the tab order, expanded while the change
+ * shows. The theme is put back.
  */
 const C = require('./t2-cards');
 const { pointerAway } = require('./pointer-away');
@@ -65,12 +66,13 @@ function bringIn() {
    its change not drawn. */
 const held = (x) => !!x && x.held && x.role === null && x.tabindex === null && x.expanded === null && !x.title && x.chev === 'none' && !x.caret && x.cursor === 'auto'
   && x.body === 'none' && x.rows === 0;
-/* A row given back, the hand pointer over its head: its count, with the caret after it, the one button in the tab
-   order, the head no button then; or, with no such count, the head a button in the tab order with its arrow. */
+/* A row given back: its count, with the caret after it, the one button in the tab order, the head no button then and
+   the page's own pointer over it, as the panel's; or, with no such count, the head a button in the tab order with its
+   arrow and the hand pointer over it. */
 const OPEN_OR_SHUT = /^(true|false)$/;
-const button = (x) => !!x && !x.held && x.cursor === 'pointer' && (x.fold
-  ? x.caret && x.role === null && x.tabindex === null && x.expanded === null && x.fold.role === 'button' && x.fold.tabindex === '0' && OPEN_OR_SHUT.test(x.fold.expanded || '')
-  : x.role === 'button' && x.tabindex === '0' && OPEN_OR_SHUT.test(x.expanded || '') && x.chev !== 'none');
+const button = (x) => !!x && !x.held && (x.fold
+  ? x.cursor === 'auto' && x.caret && x.role === null && x.tabindex === null && x.expanded === null && x.fold.role === 'button' && x.fold.tabindex === '0' && OPEN_OR_SHUT.test(x.fold.expanded || '')
+  : x.cursor === 'pointer' && x.role === 'button' && x.tabindex === '0' && OPEN_OR_SHUT.test(x.expanded || '') && x.chev !== 'none');
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
@@ -89,6 +91,8 @@ async function run(t) {
   /* The tool's name on the head, in the box it shares with the file's name (tool-file-row.js lead); not the file's name,
      which opens the file. */
   const HEAD_NAME = '#log .tool[data-tool="Edit"] > .tool-head .tool-name';
+  /* The count that folds the row's change once the row is given back (claude-ended-fold.js). */
+  const COUNT = '#log .tool[data-tool="Edit"] > .tool-head > .tool-state.ended-fold';
   let changedTheme = false;
   try {
     await C.send(f, MESSAGE);
@@ -135,7 +139,7 @@ async function run(t) {
     await C.tap(f, '#log .permission:not(.settled) button.perm-fold');
     const opened = await rowWhen((x) => button(x) && x.open && x.body !== 'none' && x.rows > 0) || await row();
     check(button(opened) && opened.open && opened.opens === 'true' && opened.rows > 0,
-      'with the card folded to its title the row has its button again, its count with the caret after it, the head out of the tab order, the hand pointer, and the row opens on its change by itself', opened);
+      'with the card folded to its title the row has its button again, its count with the caret after it, the head out of the tab order with the page\'s own pointer over it, and the row opens on its change by itself', opened);
     await f.evaluate(bringIn);
     await away();
     await shot('claude-row-waits-03-card-folded', { features: ['claude-row-waits'], part: C.EDITOR,
@@ -153,10 +157,12 @@ async function run(t) {
     check(C.fileText(folder, RATES.file) === RATES.before.replace(RATES.old, RATES.new), 'the Edit was made', C.fileText(folder, RATES.file));
     const ran = await rowWhen((x) => button(x) && !x.running && x.open && x.rows > 0) || await row();
     check(button(ran) && ran.open && ran.state.replace(/\s+/g, ' ').trim() === '+1 −1', 'once allowed and run its count "+1 −1" is the row\'s button again, open on the lines it changed', ran);
+    /* A click on the tool's name opens and shuts nothing, as the panel's head; the count's click after it shuts the row. */
     await C.tap(f, HEAD_NAME);
+    await C.tap(f, COUNT);
     const shut = await rowWhen((x) => button(x) && !x.open) || await row();
-    check(button(shut) && !shut.open && shut.opens === 'false' && shut.body === 'none', 'and a click on its head shuts it', shut);
-    await C.tap(f, HEAD_NAME);
+    check(button(shut) && !shut.open && shut.opens === 'false' && shut.body === 'none', 'and a click on its name does nothing, one on its count shuts it', shut);
+    await C.tap(f, COUNT);
     const reopened = await rowWhen((x) => button(x) && x.open && x.rows > 0) || await row();
     check(button(reopened) && reopened.open, 'and opens it again', reopened);
     await f.evaluate(bringIn);

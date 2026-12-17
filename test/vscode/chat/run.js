@@ -5062,6 +5062,11 @@ async function main() {
        Open in editor opening the command alone; and a subagent's report formatted under Show as written in its details,
        on the stand-in claude program (lib/claude-command-fold.js). */
     if (!real && step('claude-command-fold')) await require('./lib/claude-command-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A click on a call row's head where the row's state is the button that folds it (Declined, Failed, a count, a
+       write's lines, Command while a command waits): only the button opens and shuts the row, a click on the head's
+       name, folder or empty room does nothing and the pointer there is the page's own, on a Claude Code page in a dark
+       and a light theme and on an OpenCode page, on the stand-in claude program (lib/claude-head-click.js). */
+    if (!real && step('claude-head-click')) await require('./lib/claude-head-click').run({ page, call, check, shot, until, sleep, folder: p.folder, root, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

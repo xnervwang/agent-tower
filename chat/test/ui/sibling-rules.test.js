@@ -245,7 +245,10 @@ test('a Claude Code or OpenCode page marks those replies as it marks the lines, 
   const from = PAGE.indexOf('  function markLines() {');
   const body = PAGE.slice(from, PAGE.indexOf('\n  function showStaged(', from));
   assert.match(body, /if \(AGENT !== 'Codex'\) \{[\s\S]*P\.lastReplies\(kids\.map\(/);
-  assert.match(body, /ends: c\.contains\('tl'\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\)/);
+  /* A step ends the replies before it, the Interrupted row of a turn you stopped excepted, and so does your next message
+     (claude-reply-room.test.js has what the Interrupted row does). */
+  assert.match(body, /const ends = \(c\) => \(c\.contains\('tl'\) && !c\.contains\('interrupted-row'\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/);
+  assert.match(body, /P\.lastReplies\(kids\.map\(\(n\) => \{\n\s*const c = n\.classList;\n\s*return \{ reply: c\.contains\('msg'\) && c\.contains\('reply'\), ends: ends\(c\) \};/);
   assert.match(body, /n\.classList\.toggle\('last-reply', last\.has\(n\)\)/);
   assert.ok(CSS.includes('body:not([data-agent="Codex"]) .msg.reply.last-reply > .reply-acts > .reply-act,'));
   assert.ok(!/last-reply/.test(CSS.replace(/body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,|\(\.last-reply, chat\.js markLines\)/g, '')), 'nothing else reads the mark');

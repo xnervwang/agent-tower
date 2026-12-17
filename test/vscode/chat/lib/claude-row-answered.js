@@ -76,6 +76,7 @@ async function run(t) {
   const fold = () => C.tap(f, '#log .permission:not(.settled) button.perm-fold');
   const allow = (request) => C.tap(f, `#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${request}"]`);
   const nameOf = (tool) => `#log .tool[data-tool="${tool}"] > .tool-head .tool-name >> nth=-1`;
+  const countOf = (tool) => `#log .tool[data-tool="${tool}"] > .tool-head > .tool-state.ended-fold >> nth=-1`;
   const release = (i) => C.putFiles(folder, { [RELEASE[i]]: '' });
   const cardFor = (re, not = '') => until(async () => { const r = await f.evaluate(C.readCards); return r.cards.find((x) => re.test(`${x.label} ${x.tool}`) && x.request !== not) || null; }, 30000, 300);
   let changedTheme = false;
@@ -141,9 +142,11 @@ async function run(t) {
     await rowWhen('Edit', (x) => held(x) && x.light);
     await fold();
     await rowWhen('Edit', (x) => !!x && !x.held && x.open && x.waits);
+    /* A click on the tool's name opens and shuts nothing, as the panel's head; the count's click after it shuts the row. */
     await C.tap(f, nameOf('Edit'));
+    await C.tap(f, countOf('Edit'));
     const userShut = await rowWhen('Edit', (x) => !!x && !x.held && x.waits && !x.open && x.opens === 'false') || await row('Edit');
-    check(!!userShut && !userShut.open && userShut.opens === 'false', 'with its card folded the row opened by itself, and a click on its head shut it', userShut);
+    check(!!userShut && !userShut.open && userShut.opens === 'false', 'with its card folded the row opened by itself; a click on its name did nothing and one on its count shut it', userShut);
     await fold();
     await rowWhen('Edit', held);
     await allow(again.request);
