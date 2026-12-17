@@ -1313,4 +1313,10 @@
   "steps": ["cx-cx101shared"], "looks": ["cxs5-goal-row"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ,{ "id": "codex-open-elsewhere-box", "what": "A Codex conversation open in another app has its notice in the message box's place, as Codex's page has it: a box with 24px corners and a hairline, the lock, \"This is open in another app\" over \"Close it there to continue here.\" and Retry; the message box and Work locally out of sight until it opens here (held by the unit check chat/test/ui/codex-panel-cx101shared.test.js)",
   "steps": ["cx-cx101shared"], "looks": ["cxs6-lock"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
+,{ "id": "codex-interrupted-size", "what": "A stopped Codex turn ends with Interrupted at 12/13 of the chat's size on a line 1.5 of that, as a Claude Code page writes it (held by the unit check chat/test/ui/codex-panel-cx101shared2.test.js)",
+  "steps": ["cx-cx101shared2"], "looks": ["cxs2-1-interrupted"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
+,{ "id": "codex-change-box-sides", "what": "A Codex patch row draws its change side by side only in a box as wide as a Claude Code page's row needs for that, in one column in a narrower one, whatever it removes (held by the unit check chat/test/ui/codex-panel-cx101shared2.test.js)",
+  "steps": ["cx-cx101shared2"], "looks": ["cxs2-2-one-column"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
+,{ "id": "codex-user-message-fold", "what": "Your long message on a Codex page folds as on a Claude Code page, Show more on a row of its own under the faded lines; its words in the strong ink and its time at the start of its first line in a narrow tab (held by the unit check chat/test/ui/codex-panel-cx101shared2.test.js)",
+  "steps": ["cx-cx101shared2"], "looks": ["cxs2-3-long-message"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ]
