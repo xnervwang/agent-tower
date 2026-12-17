@@ -22,7 +22,9 @@
  *   Status     240 pixels wide, Environment's labels take "Organization", wider than 40% of the rows, whole
  *   MCP        262 pixels wide, Add server is its mark alone, 28px square, its words for a screen reader and its title,
  *              and the title stays on one line; 400 pixels wide its words show, 500 heavy; the link in the panel's link
- *              colour, underlined with the words of Add server in high contrast
+ *              colour, underlined with the words of Add server in high contrast; with no server the panel's empty
+ *              state, its words 24px over and under, a hairline 12px down and the link 12px under it, a run of its
+ *              own words
  *
  * Lengths within half a pixel; colours a channel off by one at most. The side bar's width, the theme, the engine for
  * new conversations and the channel setting are put back as they were.
@@ -31,6 +33,7 @@ const fs = require('fs');
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
+const { clearKept, clearPage } = require('./claude-mode-line-cleared');
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const VIEW = 'agentTower.chat.sidebarSecondary';
@@ -180,7 +183,13 @@ function readMcp() {
   const light = document.body.classList.contains('vscode-light');
   const linkWant = dark ? resolve('oklab(from rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2)) max(l, .76) a b / 1)')
     : light ? resolve('oklab(from var(--vscode-textLink-foreground) min(l, .52) a b / 1)') : resolve('var(--vscode-textLink-foreground)');
-  return { open: true, add: rect(add), close: rect(close), addTitle: add ? add.title : '', addWeight: add ? getComputedStyle(add).fontWeight : '', words: rect(words),
+  const none = box.querySelector('.cl-mcp-none');
+  const foot = box.querySelector('.cl-mcp-none ~ .cl-hook-foot');
+  const lineOf = (e) => parseFloat(getComputedStyle(e).lineHeight);
+  const empty = none && foot && link ? { none: rect(none), noneLine: lineOf(none), foot: rect(foot), footEdge: parseFloat(getComputedStyle(foot).borderTopWidth),
+    footEdgeColour: rgba(getComputedStyle(foot).borderTopColor), hairline: resolve('var(--at-hairline)', box), footPad: parseFloat(getComputedStyle(foot).paddingTop),
+    link: rect(link), linkDisplay: getComputedStyle(link).display, box: rect(box) } : null;
+  return { open: true, add: rect(add), close: rect(close), empty, addTitle: add ? add.title : '', addWeight: add ? getComputedStyle(add).fontWeight : '', words: rect(words),
     wordsLine: words ? getComputedStyle(words).textDecorationLine : '', titleHeight: title ? title.getBoundingClientRect().height : 0,
     titleLine: title ? parseFloat(getComputedStyle(title).lineHeight) || parseFloat(getComputedStyle(title).fontSize) * 1.2 : 0, link: link ? rgba(getComputedStyle(link).color) : null, linkWant,
     linkLine: link ? getComputedStyle(link).textDecorationLine : '' };
@@ -188,6 +197,8 @@ function readMcp() {
 
 const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= (i === 3 ? 0.01 : 1));
 const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
+/* A 1px edge. */
+const isOnePx = (w) => near(w, 1);
 
 /* t: { page, call, ext, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -245,6 +256,7 @@ async function run(t) {
   const command = async (f, words) => { await f.fill('#input', words); await f.press('#input', 'Enter'); };
 
   let side = null;
+  let putBack = async () => {};
   try {
     fs.mkdirSync(dir, { recursive: true });
     for (const n of FILES) fs.writeFileSync(path.join(dir, n), `${n}\n`);
@@ -255,10 +267,21 @@ async function run(t) {
     await engine('claude');
     await theme('Default Dark Modern');
     await call(`await vscode.commands.executeCommand("${VIEW}.focus"); return true;`).catch(() => {});
-    const before = ((await ext('return api.test.sidebar();')) || {}).current || '';
-    await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");');
-    side = await until(async () => { const s = (await ext('return api.test.sidebar();')) || {}; return s.current && s.current !== before ? s.current : null; }, 30000);
-    const f = side ? await inSide(side, 30000) : null;
+    /* A new conversation in the side bar: its id and the frame of its page. */
+    const newInSide = async () => {
+      const before = ((await ext('return api.test.sidebar();')) || {}).current || '';
+      await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");');
+      const id = await until(async () => { const s = (await ext('return api.test.sidebar();')) || {}; return s.current && s.current !== before ? s.current : null; }, 30000);
+      return { id, f: id ? await inSide(id, 30000) : null };
+    };
+    /* An auto mode line an earlier step closed is cleared, in the extension's record and on a first page, the line
+       looked at on a second one, and the record put back after. */
+    putBack = await clearKept(call);
+    const first = await newInSide();
+    if (first.f) await clearPage(first.f);
+    const fresh = await newInSide();
+    side = fresh.id;
+    const f = fresh.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code',
       'New Conversation in Side Bar shows a new Claude Code conversation in the secondary side bar', await ext('return api.test.sidebar();'))) return;
     check(Math.abs((await widthTo(WIDE)) - WIDE) <= 1, `the secondary side bar is ${WIDE} pixels wide`, null);
@@ -420,6 +443,13 @@ async function run(t) {
         check(!!m.close && near(m.close.left - m.add.right, 3), `Add server ends 3px before the close button (${name})`, { add: m.add, close: m.close });
       }
       check(same(m.link, m.linkWant), `the link is in the panel's link colour (${name})`, { link: m.link, want: m.linkWant });
+      /* No server: the panel's empty state, its words 24px over and under their line, a hairline 12px under that and the
+         link 12px under the hairline, a run of its own words 4px out at each side. */
+      const e = m.empty;
+      check(!!e && near(e.none.height, 48 + e.noneLine) && near(e.foot.top - (e.none.top + e.none.height), 12) && isOnePx(e.footEdge) && same(e.footEdgeColour, e.hairline)
+        && e.linkDisplay === 'inline' && near(e.link.left, e.foot.left - 4) && e.link.width < e.foot.width * 0.9,
+        `with no server the dialog lays out the panel's empty state: its words 24px over and under, a hairline 12px down and the link 12px under it, a run of its own words (${name})`, e);
+
       check(name === 'hc' ? m.linkLine === 'underline' && m.wordsLine === 'underline' : m.linkLine === 'none',
         name === 'hc' ? 'in high contrast the link and the words of Add server are underlined' : `the link is not underlined at rest (${name})`, m);
       if (name === 'hc') {
@@ -436,6 +466,7 @@ async function run(t) {
     await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
     await engine(engineWas === undefined ? null : engineWas).catch(() => {});
     await k.putBack(was).catch(() => {});
+    await putBack();
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* gone */ }
     await sleep(500);
   }

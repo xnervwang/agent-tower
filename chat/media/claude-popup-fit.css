@@ -19,7 +19,10 @@
      colour under the pointer. On a page at most 22em wide the mark alone in a 28px square against the close button,
      the words left for a screen reader.
    - the MCP servers dialog's link in the panel's link colour, at a lightness of at least .76 in a dark theme and at
-     most .52 in a light one, and in a high contrast theme underlined at 75% of its colour, 2px under the words.
+     most .52 in a light one, and in a high contrast theme underlined at 75% of its colour, 2px under the words;
+   - that dialog with no server laid out as the panel lays out its empty state: "No MCP servers configured" 24px over
+     and under its line, then 12px down a hairline across the dialog and the link 12px under it, a run of its own
+     words with 4px more at each side and 4.5px over and under them, rounded 4px, the more taking no room.
    After chat.css, claude-extras.css, claude-look.css and claude-file-rows.css, whose rules for these it replaces. A
    Codex page keeps its own. */
 
@@ -96,4 +99,26 @@ body.vscode-light:not([data-agent="Codex"]) .cl-mcp-box .cl-link {
 body.vscode-high-contrast:not([data-agent="Codex"]) .cl-mcp-box .cl-link {
   text-decoration: underline color-mix(in srgb, currentColor 75%, transparent);
   text-underline-offset: 2px;
+}
+
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
+  margin: 0;
+  padding: 24px 0;
+  border-bottom: none;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none ~ .cl-hook-foot {
+  display: block;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--at-hairline);
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none ~ .cl-hook-foot > .cl-link {
+  display: inline;
+  margin: 0 -4px;
+  padding: 4.5px 4px;
+  border-radius: 4px;
+  white-space: normal;
+}
+body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none ~ .cl-hook-foot > .cl-link:focus-visible {
+  outline-offset: -2px;
 }

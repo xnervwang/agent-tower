@@ -144,3 +144,13 @@ test("the hues are the panel's: Claude's orange turned, at three lightnesses by 
   assert.equal(rule(HUES, 'body:not([data-agent="Codex"]):not(.vscode-high-contrast) .cu-row:not(.cu-head) .cu-sw:not([class*="sw-"])').background, 'var(--at-hairline-strong)');
 });
 
+
+test("the MCP servers dialog with no server is laid out as the panel's empty state", () => {
+  const none = rule(FIT, `${SCOPE}.cl-mcp-box .cl-mcp-none`);
+  assert.deepEqual([none.margin, none.padding, none['border-bottom']], ['0', '24px 0', 'none'], '24px over and under its line, no edge of its own');
+  const foot = rule(FIT, `${SCOPE}.cl-mcp-box .cl-mcp-none ~ .cl-hook-foot`);
+  assert.deepEqual([foot.display, foot['margin-top'], foot['padding-top'], foot['border-top']], ['block', '12px', '12px', '1px solid var(--at-hairline)'], 'then 12px down a hairline and 12px under it the link');
+  const link = rule(FIT, `${SCOPE}.cl-mcp-box .cl-mcp-none ~ .cl-hook-foot > .cl-link`);
+  assert.deepEqual([link.display, link.margin, link.padding, link['border-radius'], link['white-space']], ['inline', '0 -4px', '4.5px 4px', '4px', 'normal'], 'the link a run of its own words');
+  assert.equal(rule(FIT, `${SCOPE}.cl-mcp-box .cl-mcp-none ~ .cl-hook-foot > .cl-link:focus-visible`)['outline-offset'], '-2px');
+});
