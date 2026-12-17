@@ -82,6 +82,25 @@
      conversation's page draws it (codex-chrome.js modeButtonMark), a hand for Ask for approval and the icon of its
      menu row for each other mode. */
   const modeMark = (mode) => chromeOf().modeButtonMark(mode);
+  /* The approval menu's rows as a conversation's page draws them (codex-chrome.css .cx-pop.cx-modes): Codex's icon of
+     each mode 18px, 11px in from the menu's edge and 5px from its name, and Codex's check of the one in use 16px at the
+     row's right end, both at three quarters until the row is under the pointer or has the focus; a row Codex rules out
+     greyed, and Full access in Codex's warning colour. The sidebar's page draws the rest of its menus
+     (chat/src/host/chat-sidebar.js); these rules go into it with the first such menu (modesStyle). */
+  const MODES_STYLE = [
+    '.home-pop.home-modes .home-item { gap: 5px; align-items: center; }',
+    '.home-pop.home-modes .home-item:disabled { opacity: 0.55; cursor: default; }',
+    '.home-pop.home-modes .home-mark { flex: none; display: inline-flex; width: 18px; height: 18px; margin-left: -1px; opacity: 0.75; }',
+    '.home-pop.home-modes .home-tick { flex: none; display: inline-flex; width: 16px; height: 16px; margin-left: auto; opacity: 0.75; }',
+    '.home-pop.home-modes .home-mark svg, .home-pop.home-modes .home-tick svg { display: block; }',
+    '.home-pop.home-modes .home-item:hover:not(:disabled) .home-mark, .home-pop.home-modes .home-item:focus-visible .home-mark,'
+      + ' .home-pop.home-modes .home-item:hover:not(:disabled) .home-tick, .home-pop.home-modes .home-item:focus-visible .home-tick { opacity: 1; }',
+    '.home-pop.home-modes .home-item.warn .home-desc { color: inherit; }',
+    'body.vscode-dark .home-pop.home-modes .home-item.warn { color: color-mix(in srgb, var(--vscode-charts-orange, #d18616) 50%, white); }',
+    'body.vscode-light .home-pop.home-modes .home-item.warn { color: color-mix(in srgb, var(--vscode-charts-orange, #d18616) 52%, black); }',
+    'body.vscode-high-contrast .home-pop.home-modes .home-item.warn { color: color-mix(in srgb, var(--vscode-charts-orange, #ab5a00) 50%, white); }',
+    'body.vscode-high-contrast-light .home-pop.home-modes .home-item.warn { color: color-mix(in srgb, var(--vscode-charts-orange, #0f4a85) 52%, black); }',
+  ].join('\n');
   /* The hovers of the toolbar's buttons, in Codex's words: the approval mode's, and the model's with its key, which the
      hover draws as Codex's tooltip draws a shortcut, a badge after the words in their line. */
   const MODE_HOVER = Object.freeze(['Change permissions']);
@@ -529,8 +548,18 @@
       const first = pop.querySelector('.home-item:not(:disabled)');
       if (first && focusFirst) first.focus();
     }
-    /* rows: [{ id, label, description?, current? }]; head: { text, learn } of the mode menu. */
-    function openList(anchor, rows, onPick, { above = false, head = null } = {}) {
+    /* The approval menu's style (MODES_STYLE), put into the page once. */
+    function modesStyle() {
+      if (document.getElementById('homeModesStyle')) return;
+      const s = node('style');
+      s.id = 'homeModesStyle';
+      s.textContent = MODES_STYLE;
+      (document.head || document.body).append(s);
+    }
+    /* rows: [{ id, label, description?, current?, mark?, tick?, warn?, disabled? }], a row with Codex's icon (`mark`) and
+       check (`tick`) drawing them in place of the text check, as the approval menu's rows; head: { text, learn } of the
+       mode menu; cls: the popup's class. */
+    function openList(anchor, rows, onPick, { above = false, head = null, cls = '' } = {}) {
       const again = popFor === anchor;
       closePop(false);
       if (again) return;
@@ -541,17 +570,21 @@
         pop.append(t);
       }
       for (const r of rows) {
-        const b = node('button', 'home-item');
+        const b = node('button', `home-item${r.warn ? ' warn' : ''}`);
         b.type = 'button';
         b.setAttribute('role', 'menuitem');
+        if (r.disabled) b.disabled = true;
+        if (r.mark) { const m = node('span', 'home-mark'); m.innerHTML = r.mark; b.append(m); }
         const words = node('span', 'home-words');
         words.append(node('span', 'home-name', r.label));
         if (r.description) words.append(node('span', 'home-desc', r.description));
-        b.append(words, node('span', 'home-check', r.current ? '✓' : ''));
-        b.addEventListener('click', () => { closePop(true); onPick(r); });
+        b.append(words);
+        if (r.tick) { if (r.current) { const t = node('span', 'home-tick'); t.innerHTML = r.tick; b.append(t); } }
+        else b.append(node('span', 'home-check', r.current ? '✓' : ''));
+        b.addEventListener('click', () => { if (r.disabled) return; closePop(true); onPick(r); });
         pop.append(b);
       }
-      show(anchor, '', above, true);
+      show(anchor, cls, above, true);
     }
 
     /* ---- the slash menu's MCP, Status, Feedback, and the page's notes ---- */
@@ -1084,9 +1117,13 @@
     gear.addEventListener('click', () => openList(gear, SETTINGS_ROWS, (r) => api.postMessage({ type: 'homeSettings', id: r.id })));
     addBtn.addEventListener('click', openPlus);
     /* Full access only once Codex's dialog is confirmed, as its composer asks on the home page too. */
-    modeBtn.addEventListener('click', () => openList(modeBtn, ((H.codex && H.codex.modes) || []).map((m) => ({ id: m.value, label: m.name, description: m.description, current: m.value === H.mode })),
+    /* The approval menu's rows as a conversation's page has them (codex-chrome.js approvalRows): Codex's icon of each mode
+       and its check of the one in use. */
+    const modeRows = () => CH.approvalRows((H.codex && H.codex.modes) || [], H.mode)
+      .map((r) => ({ id: r.value, label: r.name, description: r.description, current: r.current, mark: r.mark, tick: r.tick, warn: r.warn, disabled: r.disabled }));
+    modeBtn.addEventListener('click', () => { modesStyle(); openList(modeBtn, modeRows(),
       (r) => { const set = () => { H.mode = r.id; paint(); box.focus(); }; if (r.id === 'full-access') askFullAccess(set); else set(); },
-      { above: true, head: H.codex ? { text: H.codex.title, learn: !!H.codex.learn } : null }));
+      { above: true, head: H.codex ? { text: H.codex.title, learn: !!H.codex.learn } : null, cls: 'home-modes' }); });
     goalBtn.addEventListener('click', () => { H.goal = false; paint(); box.focus(); });
     planBtn.addEventListener('click', () => { H.plan = false; paint(); box.focus(); });
     modelBtn.addEventListener('click', openModel);
@@ -1342,7 +1379,7 @@
     };
   }
 
-  return { SETTINGS_ROWS, PLACEHOLDER, modeMark, MODE_HOVER, MODEL_KEY, modelHover, ADD_HOVER, IDE_WORDS, ideTip, GOAL_WORDS, PLAN_WORDS, TIP_GAP, TIP_GAP_MENU, TIP_EDGE, CLEAR_MARK, FULL_ACCESS_WORDS, cyberModel,
+  return { SETTINGS_ROWS, PLACEHOLDER, modeMark, MODES_STYLE, MODE_HOVER, MODEL_KEY, modelHover, ADD_HOVER, IDE_WORDS, ideTip, GOAL_WORDS, PLAN_WORDS, TIP_GAP, TIP_GAP_MENU, TIP_EDGE, CLEAR_MARK, FULL_ACCESS_WORDS, cyberModel,
     plusRows, atToken, namedIn, pickModel, slashMatcher, slashScore, goalQuery, beyondCommand, slashRows, slashToken, mcpRows, MCP_NONE, homeStatusRows, TOAST_MS, FEEDBACK_WORDS, TOOLS_GAP,
     INFO_ROWS, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ROW_KEEP, ROW_AGAIN, modelLabel, homeChoice, picksOf, create };
 }));

@@ -605,6 +605,13 @@
   /* The check of the mode in use, at the right of its row, as Codex's menu checks it: its checkmark, 16px
      (codex-chrome.css .cx-pop-tick). */
   const TICK_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.725 3c0.1625-0.2375 0.4875-0.3 0.725-0.1375 0.2375 0.1625 0.3 0.4875 0.1375 0.725l-6.3875 9.2625c-0.225 0.3125-0.675 0.3625-0.95 0.0875l-3.7875-3.7625c-0.2125-0.2-0.2125-0.525 0-0.7375 0.2-0.2 0.5375-0.2 0.7375 0l3.425 3.4 6.1-8.8375z" fill="currentColor"/></svg>';
+  /* The check of the effort in use in Reasoning's list, as Codex's slash menu checks a submenu's row: its medium
+     checkmark, 16px and as bright as the row's words (codex-chrome.css .cx-pop.cx-reasoning .cx-pop-tick), where the
+     approval menu's and Work in's are its large one at three quarters (TICK_MARK). */
+  const REASONING_TICK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5625 4.0375c0.1625-0.2375 0.4875-0.3125 0.725-0.1375 0.25 0.1625 0.3 0.4875 0.1375 0.725l-4.8875 7.1875c-0.2375 0.35-0.7375 0.4-1.0375 0.1l-2.875-2.875c-0.2-0.2125-0.2-0.5375 0-0.75 0.2125-0.2 0.5375-0.2 0.75 0l2.55 2.5625 4.6375-6.8125z" fill="currentColor"/></svg>';
+  /* Work in's Local row as Codex's menu draws it: a laptop, 16px, at three quarters until the row is under the pointer
+     or has the focus, as the row's check (TICK_MARK) is (codex-chrome.css .cx-pop.cx-where-pop). */
+  const LOCAL_MARK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.6625 2.475c1.025 0 1.8625 0.8375 1.8625 1.8625v5.8125c0.5 0.0375 0.85 0.4625 0.85 0.9375v0.85c0 0.9625-0.75 1.8-1.7375 1.8h-11.2875c-0.9875 0-1.7375-0.8375-1.7375-1.8v-0.85c0-0.475 0.3625-0.9125 0.8625-0.9375v-5.8125c0-1.025 0.8375-1.8625 1.8625-1.8625h9.325zM1.6625 11.9375c0 0.4375 0.3375 0.75 0.6875 0.75h11.2875c0.3625 0 0.6875-0.3125 0.6875-0.75v-0.75h-12.6625v0.75zM3.3375 3.525c-0.45 0-0.8125 0.3625-0.8125 0.8125v5.8h10.95v-5.8c0-0.45-0.3625-0.8125-0.8125-0.8125h-9.325z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/></svg>';
   /* The approval mode's button as Codex's permissions button draws its icon, which it shows only where it has no room
      for its words (codex-chrome.css): a hand for Ask for approval, Codex's own 16px one, and for every other mode the
      icon its menu row has, a gear for Custom, a named profile and a mode Codex has no icon for, each at 16px. */
@@ -803,10 +810,10 @@
     }));
   }
   /* The rows of Reasoning: the efforts of the effort option ({ value, values: [{ value, name }] }), by Codex's names, the
-     one in use checked. */
+     one in use checked with Codex's check for it (REASONING_TICK). */
   function reasoningRows(o) {
     const values = o && Array.isArray(o.values) ? o.values.filter((v) => v && typeof v.value === 'string' && v.value) : [];
-    return values.map((v) => ({ id: v.value, label: effortName(v.value), icon: 'lightbulb', current: v.value === o.value, effort: v.value }));
+    return values.map((v) => ({ id: v.value, label: effortName(v.value), icon: 'lightbulb', current: v.value === o.value, tick: REASONING_TICK, effort: v.value }));
   }
   /* The key over Recent models that opens it, as Codex has it: Ctrl+Cmd+M on a Mac, Alt+M elsewhere. */
   const RECENT_KEY = (mac) => (mac ? 'Ctrl+Cmd+M' : 'Alt+M');
@@ -2300,7 +2307,8 @@
     whereBtn.addEventListener('click', () => {
       hideTip();
       const head = el('div', 'cx-pop-title', whereTitle(started()));
-      openPop(whereBtn, [{ kind: 'title', el: head }, { id: 'local', label: 'Local', icon: 'device-desktop', current: true, hover: localHover(whereNow.branch) }], () => {}, { right: false, above: true });
+      openPop(whereBtn, [{ kind: 'title', el: head }, { id: 'local', label: 'Local', icon: 'device-desktop', mark: LOCAL_MARK, current: true, tick: TICK_MARK,
+        hover: localHover(whereNow.branch) }], () => {}, { right: false, above: true, cls: 'cx-where-pop' });
     });
 
     /* ---- the approval mode's menu, in place of the select ---- */
@@ -2927,7 +2935,7 @@
         const rows = reasoningRows(effortOption());
         if (!rows.length) return false;
         openPop(anchor, rows, (r) => { if (r.effort && r.effort !== effortOption().value) api.postMessage({ type: 'setOption', id: 'effort', value: r.effort }); },
-          { right: false, above: true, force: true });
+          { right: false, above: true, force: true, cls: 'cx-reasoning' });
         return true;
       }
       mcpAnchor = anchor;
@@ -3246,7 +3254,7 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, agentsShown, approvalRows, approvalWord, modeButtonMark, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
