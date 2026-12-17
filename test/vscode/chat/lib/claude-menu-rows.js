@@ -17,8 +17,8 @@
  *              the slash the row is not listed
  *   /skills    Enter opens the Slash commands dialog with a Filter commands… field that has the keyboard, then the
  *              skill /release-notes under a Skills heading with its plugin's name before its words, then the other
- *              commands under Other commands; each heading a pixel under the chat font, at weight 600, in the theme's
- *              description colour, 8px over and 4px under its words, the second 8px under the list before it
+ *              commands under Other commands; each heading at the dialog's font size on lines 1.5 high, at weight 600,
+ *              in the strong ink, 8px over and 6px under its words, the second 8px under the list before it
  * Each length within half a pixel, each colour compared with the theme's variable resolved in the page. The channel
  * setting, the theme and the tab are put back as they were.
  */
@@ -39,7 +39,7 @@ function readDialog() {
   if (!box || !box.getClientRects().length) return { open: false };
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const probe = document.createElement('span');
-  probe.style.cssText = 'font-size: calc(var(--vscode-chat-font-size, 13px) - 1px); color: var(--vscode-descriptionForeground)';
+  probe.style.cssText = 'font-size: 1em; color: var(--at-ink-strong)';
   box.append(probe);
   const want = getComputedStyle(probe);
   const exp = { size: parseFloat(want.fontSize), color: want.color };
@@ -47,7 +47,7 @@ function readDialog() {
   const heads = [...box.querySelectorAll('.cl-slash-heading')].map((h) => {
     const c = getComputedStyle(h);
     const prev = h.previousElementSibling;
-    return { text: text(h), size: parseFloat(c.fontSize), weight: c.fontWeight, color: c.color, padTop: parseFloat(c.paddingTop), padBottom: parseFloat(c.paddingBottom),
+    return { text: text(h), size: parseFloat(c.fontSize), lineHeight: parseFloat(c.lineHeight), weight: c.fontWeight, color: c.color, padTop: parseFloat(c.paddingTop), padBottom: parseFloat(c.paddingBottom),
       gapAbove: prev ? h.getBoundingClientRect().top - prev.getBoundingClientRect().bottom : null };
   });
   const lists = [...box.querySelectorAll('.cl-skill-list')].map((l) => ({ label: l.getAttribute('aria-label') || '',
@@ -136,12 +136,12 @@ async function run(t) {
       const others = (d.lists[1] || { rows: [] }).rows.map((r) => r.name);
       check(others.includes('/compact') && !others.includes('/release-notes'), `the other commands under Other commands (${name})`, others);
       for (const [i, h] of d.heads.entries()) {
-        check(near(h.size, d.exp.size) && h.weight === '600' && h.color === d.exp.color && near(h.padTop, 8) && near(h.padBottom, 4),
-          `the heading "${h.text}" a pixel under the chat font (${d.exp.size}px), at 600, in the description colour, 8px over and 4px under its words (${name})`, { h, exp: d.exp });
+        check(near(h.size, d.exp.size) && near(h.lineHeight, d.exp.size * 1.5) && h.weight === '600' && h.color === d.exp.color && near(h.padTop, 8) && near(h.padBottom, 6),
+          `the heading "${h.text}" at the dialog's font size (${d.exp.size}px) on lines 1.5 high, at 600, in the strong ink, 8px over and 6px under its words (${name})`, { h, exp: d.exp });
         if (i === 1) check(near(h.gapAbove, 8), `the second heading 8px under the list before it (${name})`, h.gapAbove);
       }
       const look = { features: ['claude-menu-rows'], part: EDITOR,
-        expect: `A Claude Code chat tab in ${name === 'dark' ? 'Dark Modern' : 'Light Modern'} with the "Slash commands" dialog over it: a "Filter commands…" field, a "Skills" heading with the row /release-notes whose words begin "(demo-plugin)", then an "Other commands" heading over /compact and the other commands. The headings are bold and a little smaller and paler than the rows. Not a dialog titled "Skills" with no field. No red error card.` };
+        expect: `A Claude Code chat tab in ${name === 'dark' ? 'Dark Modern' : 'Light Modern'} with the "Slash commands" dialog over it: a "Filter commands…" field, a "Skills" heading with the row /release-notes whose words begin "(demo-plugin)", then an "Other commands" heading over /compact and the other commands. The headings are bold, the size of the rows' names and a little brighter than them. Not a dialog titled "Skills" with no field. No red error card.` };
       if (name === 'dark') await shot('claude-menu-rows-03-skills-dark', look);
       else await shot('claude-menu-rows-04-skills-light', look);
     }
