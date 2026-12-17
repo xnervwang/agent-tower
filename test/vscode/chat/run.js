@@ -3225,7 +3225,10 @@ async function main() {
       const labelsBefore = await labelsOf();
       await w.reload();
       await until(() => ext('return !!(api && api.test);'), 60000);
-      /* Read before any tab is shown: VS Code does not load the page of a tab behind another until it is shown. */
+      /* Read before any tab is shown: VS Code does not load the page of a tab behind another until it is shown. A tab
+         whose resource was named before its conversation had a title is named after it a moment after the start
+         (src/host/restored-names.js), which api.test.startTabs waits for. */
+      await ext('return api.test.startTabs ? api.test.startTabs() : true;', undefined, 60000).catch(() => null);
       const labelsAfter = await labelsOf();
       const behind = (labelsAfter || []).filter((t) => !t.active);
       check(behind.length > 0 && behind.every((t) => { const b = (labelsBefore || []).find((x) => x.id === t.id); return !!b && t.label === b.label && !t.label.includes(t.id); }),

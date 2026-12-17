@@ -164,8 +164,10 @@ function readSides() {
   function headWords(h) {
     if (!h || !h.getClientRects().length) return null;
     const inside = (e) => { const c = getComputedStyle(e); return r1(e.getBoundingClientRect().left + (parseFloat(c.borderLeftWidth) || 0) + (parseFloat(c.paddingLeft) || 0)); };
-    const title = h.querySelector('.title-text, .page-title');
-    return title && title.getClientRects().length ? inside(title) : inside(h);
+    /* The first title shown: a Codex page's header starts with a sub-agent's title, hidden on a conversation's own page
+       (codex-chrome.js childTitleEl), before the title button. */
+    const title = [...h.querySelectorAll('.title-text, .page-title')].find((e) => e.getClientRects().length);
+    return title ? inside(title) : inside(h);
   }
 }
 
@@ -358,8 +360,17 @@ function lookOff(v, which) {
 async function run(t) {
   const { check, shot, until, sleep, window: w, folder } = t;
   const { page, call, ext } = w;
-  const tabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "${VIEW}")
-    .map((x) => ({ id: x.input.uri.path.split("/")[1], label: x.label, active: x.isActive }));`);
+  /* Each chat tab: the conversation it names, its name, and whether it is its group's active tab. A Codex tab that
+     waited for its first message is taken over by the thread that message starts and keeps its resource (chat/index.js
+     handTabOver), so the conversation is the one the window takes the tab for (api.test.tabConversations), and
+     `resource` the id its resource names where that differs. */
+  const tabs = async () => {
+    const list = await call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "${VIEW}")
+      .map((x) => ({ id: x.input.uri.path.split("/")[1], label: x.label, active: x.isActive }));`);
+    const named = await ext('return api.test.tabConversations ? api.test.tabConversations() : null;').catch(() => null);
+    if (!Array.isArray(list) || !Array.isArray(named) || named.length !== list.length) return list;
+    return list.map((x, i) => (named[i] && named[i] !== x.id ? { ...x, id: named[i], resource: x.id } : x));
+  };
   const theme = async (which) => {
     await call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', THEMES[which]);
     await until(() => page.evaluate((c) => { const wb = document.querySelector('.monaco-workbench'); return !!wb && wb.classList.contains(c); }, WORKBENCH[which]), 10000);
@@ -398,8 +409,8 @@ async function run(t) {
       const f = await pageOf(id);
       const said = f ? await f.evaluate(() => document.body.dataset.agent || '') : '';
       check(said === NAMES[agent], `logos: its chat page is a ${NAMES[agent]} conversation's`, said);
-      /* The message typed in the page's box and sent with Enter, as the user sends it. A new Codex conversation takes
-         the id of the thread Codex starts for it with its first message, so the tab in front is read again. */
+      /* The message typed in the page's box and sent with Enter, as the user sends it. A new Codex conversation's tab is
+         taken over by the thread Codex starts for its first message, so the tab in front is read again (tabs()). */
       if (f) { await f.fill('#input', ASKS[agent]); await f.press('#input', 'Enter'); }
       const answered = await until(async () => {
         const x = ((await tabs()) || []).find((y) => y.active);
@@ -834,8 +845,8 @@ async function run(t) {
 
       // AL8. The same page with its first message answered: the log's rows, the header's title and the message box
       // 16px from the page's sides, as the Claude Code panel's new look keeps its chat (16px, or the column centred in a
-      // page wider than it), in a dark, a light and a high contrast theme. A new Codex conversation takes the id of the
-      // thread Codex starts for it, so the tab in front is read again.
+      // page wider than it), in a dark, a light and a high contrast theme. A new Codex conversation's tab is taken over
+      // by the thread Codex starts for its first message, so the tab in front is read again (tabs()).
       await theme('dark');
       await f.fill('#input', ASKS[agent]).catch(() => {});
       await f.press('#input', 'Enter').catch(() => {});
