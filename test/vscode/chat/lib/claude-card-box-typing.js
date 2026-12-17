@@ -6,13 +6,13 @@
 /*
  * Typing into a Claude Code request card while its diff opens by itself, for test/vscode/chat/run.js on the stand-in
  * claude program (helper/stand-in-turns/claude-stopped-request.js, with its profile). Claude Code's panel opens that
- * diff with the focus kept where it is, so that nothing typed while the card waits is lost; a diff that took the focus
- * as it opened left the keys typed after that moment to its read-only side, the card's box for other words keeping only
- * those typed before it.
+ * diff with the focus kept where it is, so that nothing typed while the card waits is lost; a diff that takes the focus
+ * as it opens leaves the keys typed after that moment to its read-only side, and the card's box for other words keeps
+ * only those typed before it.
  *
  * The step waits until the diff has opened by itself in front of another group and drawn the request's change: VS Code
- * gives an editor that opens with the focus the focus as soon as its input is set, before the frame that draws its
- * lines, so from then on a diff that takes the focus has taken it, however fast or slow the window is. Then:
+ * focuses an editor opened without preserveFocus as soon as its input is set, before the frame that draws its lines,
+ * so from then on a diff that takes the focus has taken it, however fast or slow the window is. Then:
  *   - the page's message box, which the message was sent from, still has the keyboard, the window's focus being on the
  *     page and not in the diff, and a letter typed goes into it;
  *   - a click in the card's box for other words, then the words typed in one go: each key reaches the page and goes into
