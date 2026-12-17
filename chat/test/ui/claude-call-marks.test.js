@@ -123,12 +123,16 @@ test("a row's file link in a dark theme is the link colour mixed half with the p
 });
 
 test("a shell command of one line marks the rows it wraps onto with an arrow under its first word", () => {
-  const pre = decl('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.one-line pre');
+  const pre = decl('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in:not(.cmd-lines) pre');
   assert.equal(pre['padding-left'], 'calc(4px + 2ch)');
   assert.equal(pre['text-indent'], '-2ch');
   assert.equal(pre['position'], 'relative');
   const mark = decl('body:not([data-agent="Codex"]) .tool.cc-shell .tool-in.one-line pre::after');
-  assert.equal(mark['top'], 'calc(3px + 1lh)');
+  /* Level with the row it is on, from 2.25ch before the words: the pre has no padding over its lines here. */
+  assert.equal(mark['top'], '1lh');
+  assert.equal(mark['bottom'], '0');
+  assert.equal(mark['left'], 'calc(4px - .25ch)');
+  assert.equal(mark['width'], '1.5ch');
   assert.equal(mark['mask'], 'var(--wrap-mark) 0 0 / 100% 1lh repeat-y');
   assert.equal(mark['background'], 'var(--cc-control-border, var(--at-hairline-strong))');
   assert.match(read('chat.css'), /:root \{\s*--wrap-mark: url\("data:image\/svg\+xml,/);
