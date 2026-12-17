@@ -433,6 +433,8 @@ const NEEDS = {
   'claude-map-look': [],
   'claude-row-pills': [],
   'claude-box-foot': [],
+  'claude-call-heads': [],
+  'claude-call-outputs': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

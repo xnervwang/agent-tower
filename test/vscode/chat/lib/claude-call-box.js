@@ -134,7 +134,7 @@ async function run(t) {
       }
       if (kind === 'dark') {
         await shot('claude-call-box-01-boxes-dark', { features: ['claude-call-box'], part: EDITOR,
-          expect: 'A Claude Code chat tab after one turn in Dark Modern: a Bash row "Import a missing module" with a red "Exit code 1" at its right and a box under it with the command and the Python traceback; then a row "Rates MCP · lookup rate" with "Request" at its right and a box under it listing "category: groceries", "rate: 0.07", "currency: USD", "updated: 2026-12-01" in the same proportional font as the reply text, set in a little from the box\'s left edge; then "Claude-vscode MCP · get diagnostics bad.ts" and a box with "bad.ts" and "1:7 Error Type \'string\' is not assignable to type \'number\'. ts 2322". Every box has the same edge as the Bash box, which does not show against Dark Modern\'s page. No grey "OUT" column and no darker block inside the MCP box, and no line across the top inside the MCP box or the problems\' box.' });
+          expect: 'A Claude Code chat tab after one turn in Dark Modern: a Bash row "Import a missing module" with a red "Exit code 1" at its right and a box under it with the command and the Python traceback; then a row "Rates MCP · lookup rate" with "Request" at its right and a box under it listing "category: groceries", "rate: 0.07", "currency: USD", "updated: 2026-12-01" in the same proportional font as the reply text, set in a little from the box\'s left edge; then "Claude-vscode MCP · get diagnostics" with a smaller grey "bad.ts" and a box with "bad.ts" and "1:7 Error Type \'string\' is not assignable to type \'number\'. ts 2322". Every box has the same edge as the Bash box, which does not show against Dark Modern\'s page. No grey "OUT" column and no darker block inside the MCP box, and no line across the top inside the MCP box or the problems\' box.' });
       }
       // CB3. Narrowed, the words wrap rather than being cut.
       await f.evaluate(narrow, NARROW);
@@ -150,7 +150,7 @@ async function run(t) {
           `${kind}: the MCP call's Request stays at the end of the row's first line`, { req: n.mcp.req, name: n.mcp.name, head: n.mcp.head });
         if (kind === 'dark') {
           await shot('claude-call-box-02-narrow-dark', { features: ['claude-call-box'], part: EDITOR,
-            expect: 'The same turn with its Bash and MCP rows narrowed to about 180 pixels: the Bash row reads "Bash Import a" with "Exit code 1" at its right and "missing module" on the line under it; the MCP row reads "Rates MCP" with "Request" at the right end of that first line, and "· lookup rate" on the next one, from the row\'s left; the problems\' row reads "Claude-vscode MCP" and under it "· get diagnostics bad.ts". No "…" at the end of any of these rows.' });
+            expect: 'The same turn with its Bash and MCP rows narrowed to about 180 pixels: the Bash row reads "Bash Import a" with "Exit code 1" at its right and "missing module" on the line under it; the MCP row reads "Rates MCP ·" with "Request" at the right end of that first line, and "lookup rate" on the next one, from the row\'s left; the problems\' row reads "Claude-vscode MCP ·" and under it "get diagnostics" with a smaller grey "bad.ts". No "…" at the end of any of these rows, no line starting with "·".' });
         }
       }
       await f.evaluate(narrow, 0);

@@ -1286,8 +1286,9 @@
     return out;
   }
 
-  /* Whether a call runs a shell command, by its tool's name in OpenCode, Claude Code or Codex. */
-  const SHELLS = /^(bash|shell|exec_command|local_shell|run_terminal_cmd|terminal|command|exec)$/i;
+  /* Whether a call runs a shell command, by its tool's name in OpenCode, Claude Code or Codex: Claude Code's PowerShell
+     too, whose row the Claude Code panel draws as it draws a Bash row. */
+  const SHELLS = /^(bash|shell|exec_command|local_shell|run_terminal_cmd|terminal|command|exec|powershell)$/i;
   const isShell = (name) => SHELLS.test(String(name || ''));
 
   /* The non-zero exit code a shell call's output names on its first or last line, as the agents write it: "Exit code 2"
@@ -1318,7 +1319,8 @@
     return declineOf(agent, it.state, it.result || '');
   }
   function exitCode(name, text) {
-    if (!isShell(name)) return null;
+    /* A PowerShell call's output keeps its exit line, which its failed box draws first (claude-failed-out.js). */
+    if (!isShell(name) || /^powershell$/i.test(String(name))) return null;
     const lines = String(text || '').split('\n').filter((l) => l.trim());
     for (const line of [lines[0], lines[lines.length - 1]]) {
       const m = line ? EXIT_LINE.exec(line) : null;
@@ -2832,6 +2834,11 @@
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
      its folder cut at its start (tool-file-row.js). */
   const FR = AGENT !== 'Codex' && window.ToolFileRow ? window.ToolFileRow : null;
+  /* A failed command's and an MCP call's words as one run, what an MCP call works on in a part of its own, as the
+     Claude Code panel's new look writes them on a Claude Code or OpenCode page (claude-call-heads.js). */
+  const HD = AGENT !== 'Codex' && window.ClaudeCallHeads ? window.ClaudeCallHeads : null;
+  /* The measure of the names of an MCP call's input (HD.nameWidth), made the first time one is listed. */
+  let nameWidth = null;
   /* A shell call's command as the Claude Code panel's new look writes it on a Claude Code page: its odd characters boxed,
      the programs of a command of several parts marked (claude-shell-words.js). */
   const SW = AGENT === 'Claude Code' && window.ClaudeShellWords ? window.ClaudeShellWords : null;
@@ -4529,7 +4536,21 @@
     const CF = OL;
     const command = P.commandOf(it.input);
     if (CF) result = CF.trimmed(result);
-    const foldOf = (text) => (CF ? CF.foldOf(command, text, ps) : P.headFold(text));
+    /* There a git command's warnings about line endings, more than three, fold into one line over the rest, and git
+       status leaves its advice out of an output that folds, as the panel does (window.ClaudeOutHints). */
+    const OH = CF && window.ClaudeOutHints ? window.ClaudeOutHints : null;
+    const warned = OH ? OH.warnings(command, result) : null;
+    if (warned) result = warned.rest;
+    if (window.ClaudeOutHints && AGENT !== 'Codex') window.ClaudeOutHints.paintWarnings(entry, warned, () => api.postMessage({ type: 'openToolPart', itemId: it.id, part: 'output' }));
+    /* A unified diff a listing command printed has its lines marked by kind, and the lines about its file folded over
+       its hunk, as the panel draws it (window.ClaudeOutDiff). */
+    const OD = CF && window.ClaudeOutDiff && OL.listsOnly(command, true) ? window.ClaudeOutDiff : null;
+    const diffKinds = OD ? OD.kinds(command, result.split('\n')) : null;
+    const foldOf = (text) => {
+      if (!CF) return P.headFold(text);
+      const base = OH ? OH.fold(command, text, CF.foldOf(command, text, ps)) : CF.foldOf(command, text, ps);
+      return diffKinds ? OD.fold(command, text, base) : base;
+    };
     /* A command still running on a Codex page shows all it printed so far, which the Codex timeline keeps to its end
        (CodexTimeline paintLiveOutput): it is written once, not first folded here. */
     const live = !!CT && shell && it.state === 'running';
@@ -4543,7 +4564,7 @@
     let fold = shell && !entry.outAll && !live ? foldOf(result) : null;
     /* On a Claude Code page each press of a listing's count shows some more of its lines left out (ClaudeOutLines.unfold). */
     entry.outSteps = !!CF;
-    if (fold && CF && entry.outPresses && !fold.tail) { fold = CF.unfold(fold, entry.outPresses); if (!fold) entry.outAll = true; }
+    if (fold && CF && entry.outPresses && (!fold.tail || fold.diff)) { fold = fold.hints || fold.diff ? null : CF.unfold(fold, entry.outPresses); if (!fold) entry.outAll = true; }
     /* What a command that failed printed, a PowerShell call's too, is drawn line by line there, its errors in the error
        ink (window.ClaudeFailedOut). */
     const FO = AGENT !== 'Codex' && it.state === 'error' && window.ClaudeFailedOut
@@ -4568,12 +4589,19 @@
     if (OL) {
       OL.paint(entry, fold ? fold.head : result, command, !!fold, !!entry.outAll,
         CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest, ...(ps ? { ps: CF.linesOf(result) } : {}) } : undefined);
+      if (OH) OH.hide(entry.outPre, fold);
+      if (OH) entry.outPre.classList.toggle('out-status', OH.status(command, result, CF.foldOf(command, result, ps)));
+      if (window.ClaudeOutDiff) window.ClaudeOutDiff.paint(entry.outPre, result.split('\n'), diffKinds, fold, window.ClaudeCardDiff && window.ClaudeCardDiff.marksOf);
+      /* A folder's listing as PowerShell prints it is drawn in its columns, which a narrow box leaves out, until its
+         count is pressed, as the panel draws it (window.ClaudeOutTable). */
+      if (window.ClaudeOutTable) window.ClaudeOutTable.paint(entry.outPre, !diffKinds && !entry.outAll && !entry.outPresses);
     }
     if (tailed) TF.footOf(entry, again);
     /* On a Claude Code or OpenCode page (CF) a listing's output, folded under the box, is drawn as tall as the lines
        it shows once its count is pressed, all of them or some more at each press, under Show less
-       (ClaudeOutLines.less); an output folded over its middle has ClaudeOutTail's. */
-    if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result)) || (fold && entry.outPresses > 0 && !fold.tail)));
+       (ClaudeOutLines.less); an output folded over its middle has ClaudeOutTail's, and a diff whose lines about its
+       file were folded the foot's Show less (ClaudeOutLess.foot). */
+    if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result) && !foldOf(result).diff) || (fold && entry.outPresses > 0 && !fold.tail)));
     if (FO) FO.paint(entry, { text: fold ? fold.head : result, all: result, folded: !!fold, whole: !!entry.outAll, opens: FO.opens(it.result) });
     /* Under the whole output of any other command on a Claude Code page, a short listing's or a failed one's, the count's
        button says Show less (ClaudeOutLess.foot). */
@@ -4632,7 +4660,7 @@
     imageGeneration: 'Image', sleep: 'Sleep' });
   const callName = (item) => (AGENT === 'Codex' && Object.prototype.hasOwnProperty.call(CODEX_CALL_NAMES, item.name) ? CODEX_CALL_NAMES[item.name] : item.name);
   /* What each agent gives as the result of a command that printed nothing: Codex gives nothing at all. */
-  const SILENT_SHELL = Object.freeze({ 'Claude Code': /^\(Bash completed with no output\)$/, OpenCode: /^\(no output\)$/, Codex: /^$/ });
+  const SILENT_SHELL = Object.freeze({ 'Claude Code': /^\((?:Bash|PowerShell) completed with no output\)$/, OpenCode: /^\(no output\)$/, Codex: /^$/ });
   /* A Claude Code call named as the Claude Code panel's new look names it, or null for the call's own name: the file
      Claude Code keeps a plan in is "plan" on the row that writes it, which stays closed; the call that presents the plan
      is "Claude's plan" with the plan's title, which opens the plan's tab (planRow); a WebFetch is "Web fetch" and its
@@ -4660,7 +4688,8 @@
      (O.diagnosticsView). */
   function mcpRow(item) {
     const head = /^mcp__/.test(String(item.name || '')) && !O.diagnosticsView(item) ? O.mcpHead(item.name, item.input) : null;
-    return head ? { ...head, mcp: true } : null;
+    /* With HD what it works on is a part of its own after the tool's words, rather than words of theirs. */
+    return head ? { ...head, ...(HD ? { summary: head.tool } : {}), mcp: true } : null;
   }
   /* The MCP calls whose input the row shows only under Request (paintRequest), as the Claude Code panel's new look
      does: not those of the editor's own server, nor a chart's. */
@@ -6458,7 +6487,7 @@
           entry.reqFold = requestFold(entry);
           entry.state.after(entry.reqFold);
         }
-        if (FR) FR.lead(entry.name, entry.summary, document);
+        if (FR) entry.lead = FR.lead(entry.name, entry.summary, document);
         entry.bodyBox = el('div', 'tool-body');
         /* A Read's range after its file's name, in the lead with it (claude-read-lines.js). */
         if (RL) { entry.range = el('span', 'tool-range'); entry.range.hidden = true; entry.summary.after(entry.range); }
@@ -7618,6 +7647,13 @@
           const tip = FL && FL.TIPLESS && FL.TIPLESS.has(item.name) ? '' : FR.escaped(item.summary || '');
           if (entry.summary.title !== tip) entry.summary.title = tip;
         }
+        /* An MCP call's row, the editor's problems' too, keeps the tool's words together and has what the call works on
+           after them in a part of its own (HD), as the panel writes them. */
+        if (HD && (mcp || (problems && !asking))) {
+          const on = inFolder((mcp ? own.about : problems.head.about) || '');
+          HD.about(entry.summary, FR && AGENT === 'Claude Code' ? FR.escaped(on) : on, document);
+          HD.together(entry.summary, entry.summary.textContent);
+        }
         if (entry.range) { const range = RL.headWords(item); put(entry.range, range); entry.range.hidden = !range; }
         /* After a NotebookEdit's link, the cell an inserted one goes after (NBR.head), in the range's words. */
         if (NBR) {
@@ -7641,6 +7677,8 @@
         const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;
         entry.exit.hidden = code == null;
         put(entry.exit, code == null ? '' : `Exit code ${code}`);
+        /* The row's words keep room for it at the right of their first line (HD.beside). */
+        if (HD) HD.beside(entry.lead, code == null ? '' : `Exit code ${code}`);
         /* That code is not written again in the output (showOutput). */
         entry.exitAtEnd = code != null;
         fromSubagent(entry.from, item.subagent);
@@ -7892,6 +7930,12 @@
           if (CFD && ccShell) CFD.paint(entry, shownInput(entry, item.input), { win: window, bash: item.name !== 'PowerShell', open: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'command' }); } });
           else if (CFD) CFD.clear(entry);
           monitorFields(entry, monitorCmd ? MR.fields(item.input, !!MR.started(result, item.state)) : []);
+          /* An MCP call's input under its Request is a field to a line, as the panel lists it, with Open in editor
+             under a long one (HD.fields). */
+          if (HD && mcp && prompt == null) {
+            if (!nameWidth) nameWidth = HD.nameWidth(document);
+            HD.fields(entry.inPre, item.input, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
+          }
         }
         /* A row that is a line opens nothing, so it says nothing of opening. */
         if (oneLine) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }

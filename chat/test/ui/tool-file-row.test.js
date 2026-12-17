@@ -127,7 +127,7 @@ test('a file\'s folder is whole only when the row names the file by its own path
 test('chat.js builds the lead and the folder\'s isolate on a Claude Code or OpenCode page only, and paints the folder through them', () => {
   assert.match(PAGE, /\n  const FR = AGENT !== 'Codex' && window\.ToolFileRow \? window\.ToolFileRow : null;\n/, 'as the sheet, for every page but a Codex one');
   assert.match(PAGE, /entry\.dir = el\('span', 'tool-dir'\);\n\s*entry\.dir\.hidden = true;\n\s*if \(FR\) entry\.dirWords = FR\.folderBox\(entry\.dir, document\);\n/);
-  assert.match(PAGE, /entry\.head\.append\(entry\.name, entry\.summary, entry\.dir, [^\n]*\);\n(?:[^\n]*\n){1,5}?\s*if \(FR\) FR\.lead\(entry\.name, entry\.summary, document\);\n\s*entry\.bodyBox = el\('div', 'tool-body'\);/,
+  assert.match(PAGE, /entry\.head\.append\(entry\.name, entry\.summary, entry\.dir, [^\n]*\);\n(?:[^\n]*\n){1,5}?\s*if \(FR\) entry\.lead = FR\.lead\(entry\.name, entry\.summary, document\);\n\s*entry\.bodyBox = el\('div', 'tool-body'\);/,
     'the lead is made once the row\'s parts are in its head');
   assert.match(PAGE, /const where = item\.file && item\.file\.path \? inFolder\(item\.file\.path\) : '';\n/);
   assert.match(PAGE, /if \(entry\.dirWords\) FR\.paintFolder\(entry\.dir, entry\.dirWords, parts \? parts\.dir : '', !!parts && FR\.isWhole\(item\.file\.path, where\)\);\n\s*else put\(entry\.dir, parts \? parts\.dir : ''\);\n\s*entry\.dir\.hidden = !\(parts && parts\.dir\);/,

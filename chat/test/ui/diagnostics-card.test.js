@@ -24,7 +24,7 @@ const call = (input, files, over = {}) => ({ kind: 'tool', name: NAME, state: 'd
 
 test('the head names the server and the file asked about, while the call runs too', () => {
   assert.deepEqual(O.diagnosticsView(call({ uri: 'file:///w/samples/broken.json' }, undefined, { state: 'running' })),
-    { head: { name: 'Ide MCP', summary: 'get diagnostics /w/samples/broken.json' }, label: '', rows: [], more: 0, none: false });
+    { head: { name: 'Ide MCP', summary: 'get diagnostics', about: '/w/samples/broken.json' }, label: '', rows: [], more: 0, none: false });
   assert.deepEqual(O.diagnosticsView(call({}, undefined, { name: 'mcp__claude-vscode__getDiagnostics', state: 'running' })).head,
     { name: 'Claude-vscode MCP', summary: 'get diagnostics' }, 'Claude Code\'s panel\'s own name of the tool, and no file');
   assert.equal(O.diagnosticsView({ name: 'mcp__ide__executeCode', state: 'done' }), null, 'any other call is drawn as it was');
@@ -61,7 +61,7 @@ test('at most 60 rows, the rest counted; a result that is not the tool\'s list k
     const r = O.diagnosticsView(call({ uri: '/w/a.json' }, result));
     assert.deepEqual([r.label, r.rows], ['', []], result);
   }
-  assert.deepEqual(O.diagnosticsView(call({ uri: 'C:\\w\\a.json' }, [], { state: 'error' })).head.summary, 'get diagnostics C:\\w\\a.json');
+  assert.deepEqual(O.diagnosticsView(call({ uri: 'C:\\w\\a.json' }, [], { state: 'error' })).head.about, 'C:\\w\\a.json');
   assert.equal(O.diagnosticsView(call({ uri: 'file:///c%3A/w/a.json' }, [{ uri: 'file:///c%3A/w/a.json', diagnostics: [problem(0, 0, 'x', 'Error')] }])).rows[0].file, undefined,
     'a Windows file URI is the path asked about');
 });
@@ -75,7 +75,7 @@ test('the view model keeps what the row needs from a Claude Code call and its re
   ], s, 1000);
   const it = s.items.find((x) => x.kind === 'tool');
   const v = O.diagnosticsView(it);
-  assert.deepEqual([v.head.summary, v.label, v.rows[0]], ['get diagnostics /w/a.json', '1 problem',
+  assert.deepEqual([v.head.summary, v.head.about, v.label, v.rows[0]], ['get diagnostics', '/w/a.json', '1 problem',
     { line: 3, column: 21, severity: 'Error', message: 'Trailing comma', source: 'json' }]);
 });
 

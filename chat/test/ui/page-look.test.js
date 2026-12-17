@@ -47,7 +47,7 @@ test("a failed command's output leaves out the exit code its row ends with, on e
   assert.match(PAGE, /const output = entry\.exitAtEnd \? P\.exitLess\(item\.name, result\) : result;/);
   assert.match(PAGE, /entry\.outBox\.hidden = !\(output \|\| feedback\) \|\| \(!!todos && item\.state !== 'error'\) \|\| silent \|\| quiet \|\|/,
     'and the row shows only its command when that was all, or all but the sentence an agent gives for printing nothing');
-  assert.match(PAGE, /const SILENT_SHELL = Object\.freeze\(\{ 'Claude Code': \/\^\\\(Bash completed with no output\\\)\$\/, OpenCode: \/\^\\\(no output\\\)\$\/, Codex: \/\^\$\/ \}\);/, "each agent's sentence for it, Codex's none");
+  assert.match(PAGE, /const SILENT_SHELL = Object\.freeze\(\{ 'Claude Code': \/\^\\\(\(\?:Bash\|PowerShell\) completed with no output\\\)\$\/, OpenCode: \/\^\\\(no output\\\)\$\/, Codex: \/\^\$\/ \}\);/, "each agent's sentence for it, Codex's none");
 });
 
 test('a command row starts open, closed while its permission request waits, as the Claude Code panel\'s new look draws a Bash row, on every page', () => {
@@ -67,7 +67,7 @@ test("a long command output shows its first five lines, a count of the rest and 
   assert.equal(P.headFold(lines(P.HEAD_SHOWN + 3)), null, 'up to three lines past the five it shows whole');
   assert.deepEqual(P.headFold(`${lines(29)}\n`), { head: 'l1\nl2\nl3\nl4\nl5', hidden: 24 }, 'as the Claude Code panel shows a grep of 29 lines: 24 more lines');
   /* A Claude Code or OpenCode page folds a command that did not fail as the Claude Code panel does (claude-out-fold.test.js). */
-  assert.match(PAGE, /const foldOf = \(text\) => \(CF \? CF\.foldOf\(command, text, ps\) : P\.headFold\(text\)\);/, "any other page's, and a failed command's");
+  assert.match(PAGE, /const foldOf = \(text\) => \{\n\s*if \(!CF\) return P\.headFold\(text\);\n\s*const base = OH \? OH\.fold\(command, text, CF\.foldOf\(command, text, ps\)\) : CF\.foldOf\(command, text, ps\);\n\s*return diffKinds \? OD\.fold\(command, text, base\) : base;\n\s*\};/, "any other page's, and a failed command's");
   assert.match(PAGE, /let fold = shell && !entry\.outAll && !live \? foldOf\(result\) : null;/, "a Codex page's too, only a command, until the button shows it all");
   assert.ok(!PAGE.includes('outTail'), 'no last lines after the count');
   assert.match(PAGE, /entry\.outOpen = el\('button', 'out-open', 'Open in editor'\);/);

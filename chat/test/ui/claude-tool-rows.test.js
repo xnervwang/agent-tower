@@ -57,7 +57,7 @@ test('getDiagnostics: the row is named as the Claude Code panel names a server\'
   assert.deepEqual(O.diagnosticsView(diag({}, [])).head, { name: 'Ide MCP', summary: 'get diagnostics' },
     'the server this extension gives the program is `ide`, written with its first letter a capital');
   assert.deepEqual(O.diagnosticsView(diag({}, [], { name: 'mcp__claude-vscode__getDiagnostics' })).head.name, 'Claude-vscode MCP');
-  assert.match(CSS, /body \.tool\.diag-row > \.tool-head \.tool-summary::before \{\n\s*content: '\\00b7\\00a0';/, 'a dot before "get diagnostics"');
+  assert.match(CSS, /body \.tool\.diag-row > \.tool-head \.tool-name::after \{\n\s*content: '\\00a0\\00b7\\0020';/, 'a dot before "get diagnostics", at the end of the name\'s run');
   assert.match(PAGE, /entry\.el\.classList\.toggle\('diag-row', !!problems && AGENT !== 'Codex'\);/);
 });
 

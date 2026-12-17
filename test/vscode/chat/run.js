@@ -5204,6 +5204,15 @@ async function main() {
     /* The room under a Claude Code page's call boxes before the next row and before a reply's words, and a declined
        command's box edge in a high contrast theme, on the stand-in claude program (lib/claude-box-foot.js). */
     if (!real && step('claude-box-foot')) await require('./lib/claude-box-foot').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A failed command's and an MCP call's words as one run of text, what an MCP call works on after its tool's words,
+       a folder's zero width space written out, a PowerShell call drawn as a Bash call and an MCP call's input under
+       Request a field to a line, in Dark Modern and Light Modern, on the stand-in claude program
+       (lib/claude-call-heads.js). */
+    if (!real && step('claude-call-heads')) await require('./lib/claude-call-heads').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Command outputs the Claude Code panel draws in ways of their own: a git command's line ending warnings folded into
+       one line, git status's advice left out of a folded output, on the stand-in claude program
+       (lib/claude-call-outputs.js). */
+    if (!real && step('claude-call-outputs')) await require('./lib/claude-call-outputs').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

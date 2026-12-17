@@ -107,8 +107,10 @@ test('no sheet the page loads after tool-file-row.css lays out the lead again or
   for (const f of later) {
     for (const r of rules(read(f))) {
       for (const s of r.selectors) {
-        /* An MCP call's row (claude-call-box.css) is not a file's row: its lead wraps the tool's words under its name. */
-        if (/\.tool-lead$/.test(s) && !/\.mcp-row\b/.test(s) && ['display', 'gap', 'column-gap', 'flex'].some((p) => declared(r.body, p) !== null)) found.push(`${f}: ${s}`);
+        /* An MCP call's row and a failed command's (claude-call-heads.css) are not a file's row: their words are one run
+           of text, wrapping from the row's left. */
+        if (/\.(?:mcp-row|mcp-call|cc-shell)\b/.test(s)) continue;
+        if (/\.tool-lead$/.test(s) && ['display', 'gap', 'column-gap', 'flex'].some((p) => declared(r.body, p) !== null)) found.push(`${f}: ${s}`);
         if (/\.tool-head[^,]*\.tool-name/.test(s) && (/::after\b/.test(s) || declared(r.body, 'margin-right') !== null || declared(r.body, 'margin') !== null)) found.push(`${f}: ${s}`);
       }
     }

@@ -287,6 +287,19 @@ const STYLES = Object.freeze([
      on a Claude Code or OpenCode page, after chat.css, claude-row-look.css and claude-edit-failure.css, whose rules for
      them it replaces and whose error inks it takes. */
   ['media', 'claude-call-marks.css'],
+  /* A failed command's and an MCP call's words as one run, the dot after an MCP call's name and what it works on after
+     its tool's words, after tool-file-row.css, claude-row-look.css, claude-call-box.css and claude-call-marks.css, whose
+     rules for these rows' words it replaces. */
+  ['media', 'claude-call-heads.css'],
+  /* The line a git command's warnings about line endings fold into over its output, after chat.css and
+     claude-call-marks.css, whose .out-more and .out-open it takes. */
+  ['media', 'claude-out-hints.css'],
+  /* A unified diff's lines in their colours, after chat.css and claude-out-lines.css, whose rules for the box's lines
+     it adds to. */
+  ['media', 'claude-out-diff.css'],
+  /* A folder's listing as PowerShell prints it in its columns, after chat.css and claude-out-lines.css, whose rules for
+     the box's lines it adds to. */
+  ['media', 'claude-out-table.css'],
   /* Your message's box, its fold, its code, its button and its pinned copy on a Claude Code or OpenCode page, after
      chat.css and claude-row-look.css, whose rules for them it replaces there. */
   ['media', 'claude-own-message.css'],
@@ -389,6 +402,18 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-shell-failure.js'],
   ['media', 'claude-tool-notes.js'],
   ['media', 'tool-file-row.js'],
+  /* What an MCP call works on in a part of its own and what a row's first line keeps room for (claude-call-heads.css),
+     before chat.js, which wires it to its rows as window.ClaudeCallHeads. */
+  ['media', 'claude-call-heads.js'],
+  /* A git command's warnings about line endings folded into one line and git status's advice left out of a folded
+     output (claude-out-hints.css), before chat.js, which reads it as window.ClaudeOutHints. */
+  ['media', 'claude-out-hints.js'],
+  /* A unified diff's lines marked by kind and its lines about the file folded (claude-out-diff.css), before chat.js,
+     which reads it as window.ClaudeOutDiff. */
+  ['media', 'claude-out-diff.js'],
+  /* A folder's listing as PowerShell prints it parted into its columns (claude-out-table.css), before chat.js, which
+     reads it as window.ClaudeOutTable. */
+  ['media', 'claude-out-table.js'],
   ['media', 'claude-search-row.js'],
   ['media', 'claude-cloud.js'],
   ['media', 'claude-slash-dialog.js'],

@@ -134,28 +134,4 @@ body:not([data-agent="Codex"]) .tool-head > .tool-dir[data-whole] > span {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* An MCP call's row on a Claude Code page, the editor's problems among them: the server's name and the tool's words are
-   a run that wraps where the row runs out, 6px apart on a line as before, the tool's words moving whole to the start of
-   the next line rather than cut at the row's end, and the server's name wrapping between its words where it alone does
-   not fit; the dot before the tool's words is in the text's weight. So the panel's new look writes the row. On one line,
-   as wherever the row is wide enough, nothing changes. Only a Claude Code page marks such a row (chat.js mcp-call). */
-body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 6px;
-  row-gap: 0;
-  min-width: 0;
-}
-body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-name {
-  flex: 0 1 auto;
-  min-width: 0;
-  white-space: normal;
-}
-body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-summary {
-  max-width: 100%;
-}
-body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-summary::before {
-  font-weight: 400;
-}
+/* An MCP call's row on a Claude Code page, the editor's problems among them, is one run of text (claude-call-heads.css). */

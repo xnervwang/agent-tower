@@ -9305,10 +9305,12 @@ body .tool-head .tool-summary:not(.file-link):not(.plan-link) {
   color: var(--at-ink-read);
 }
 /* A Claude Code call of an MCP tool has the tool's words after a dot, "Importer MCP · import details", as the Claude
-   Code panel's new look writes it; a screen reader reads the dot as a colon. */
-body .tool.mcp-row > .tool-head .tool-summary:not(:empty)::before {
-  content: '\00b7\00a0' / ': ';
+   Code panel's new look writes it: the dot ends the name's run, after a space that does not break and before one that
+   does, so that it stays with the name where the words go to the next line; a screen reader reads it as a colon. */
+body .tool.mcp-row > .tool-head:has(> .tool-lead > .tool-summary:not(:empty)) .tool-name::after {
+  content: '\00a0\00b7\0020' / ': ';
   color: var(--at-ink-quiet, var(--muted));
+  font-weight: 400;
 }
 /* Request after the row's state, in small quiet type with the new look's caret, underlined under the pointer; it shows
    with the row's box, and the caret turns down while the call's input shows (chat.js paintRequest). */
@@ -9474,11 +9476,12 @@ body .tool.tool-line > .tool-body {
 body .tool.tool-card.open > .tool-head:not(:hover):not(:focus-visible) .chev::before {
   opacity: 0;
 }
-/* The editor's problems: the tool's words after a dot, and a box without OUT, which a screen reader still reads
-   (chat.js diag-row). */
-body .tool.diag-row > .tool-head .tool-summary::before {
-  content: '\00b7\00a0';
+/* The editor's problems: the tool's words after a dot at the end of the name's run, as on an MCP call's row, and a box
+   without OUT, which a screen reader still reads (chat.js diag-row). */
+body .tool.diag-row > .tool-head .tool-name::after {
+  content: '\00a0\00b7\0020';
   color: var(--at-ink-quiet, var(--muted));
+  font-weight: 400;
 }
 body .tool.diag-row .tool-out > .tool-row-label {
   position: absolute;

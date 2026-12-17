@@ -1,0 +1,40 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A folder's listing as PowerShell prints it, in a command's box on a Claude Code or OpenCode page, as the Claude Code
+   panel's new look draws it (claude-out-table.js marks the box's text out-table, with the widths of all the columns,
+   the time's and the length's in --all, --written and --lengths), after chat.css and claude-out-lines.css, whose rules
+   for the box's lines it adds to. A Codex page keeps its own boxes.
+
+   A box narrower than all the columns leaves out the time's, the length and the name then following the mode; one
+   narrower than the length's and the name's leaves the length out too: the column is drawn before the line's start,
+   out of sight, its room taken back. The spaces after a name take no room. A line naming the folder wraps anywhere,
+   after a part of its path first, its rows after the first set in by six characters; two blank lines in a row are
+   half a row each. */
+body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-table .out-line > :is(.out-written, .out-length) {
+  --out: 999px - round(down, 100% - var(--needs), 1px) * 999;
+  margin-right: clamp(0px, var(--out), 7ch);
+  margin-left: calc(-1 * clamp(0px, var(--out), var(--width) + 7ch));
+  unicode-bidi: isolate;
+}
+body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-table .out-line > .out-written {
+  --needs: var(--all);
+  --width: var(--written);
+}
+body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-table .out-line > .out-length {
+  --needs: (var(--all) - var(--written));
+  --width: var(--lengths);
+}
+body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-table .out-line > .out-pad {
+  font-size: 0;
+}
+body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-table .out-line.out-folder {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-indent: -6ch;
+  padding-left: 6ch;
+}
+body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-table .out-line.out-half {
+  line-height: 0.5lh;
+}
