@@ -4956,6 +4956,10 @@ async function main() {
     /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
        turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
     if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The keys the message box hands to a Claude Code question's card over it: the next question after one answered over
+       the box's unchanged draft, Up and Down in the empty box into its answers or to Submit answer, Esc there cancelling
+       it, on the stand-in claude program (lib/claude-ask-over-keys.js). */
+    if (!real && step('claude-ask-over-keys')) await require('./lib/claude-ask-over-keys').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

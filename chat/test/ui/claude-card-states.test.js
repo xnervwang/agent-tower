@@ -530,11 +530,11 @@ test('a message sent under a question over the box leaves Up to the question, as
   const p = page();
   const q = p.ask('ask-q');
   q.item.kind = 'question';
-  const list = answers(p, q);
   p.states.sent();
   p.box.focus();
   assert.equal(p.key(p.box, 'ArrowUp'), true);
-  assert.equal(p.doc.activeElement, list[3]);
+  /* Where the question's card puts the focus (askLanding): this card has none of a question's parts, so the card. */
+  assert.equal(p.doc.activeElement, q.el);
 });
 
 test('Shift+Tab from the box skips a shut control that is not shown', () => {
