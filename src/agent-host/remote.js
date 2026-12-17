@@ -357,7 +357,7 @@ function connectHost(options = {}) {
       p.epoch = r.epoch;
       p.snap = r.snap || p.snap;
       /* The requests the host still has open, whatever this window saw of them, and the work the conversation left
-         running, or ended with a report or as a claude --bg session, as the host keeps it (workLeft()). */
+         running, or ended as the host keeps it (workLeft()). */
       for (const ev of Array.isArray(r.pending) ? r.pending : []) if (ev && ev.requestId) keep(ev);
       if (Array.isArray(r.work)) p.work = r.work.filter((ev) => ev && typeof ev === 'object');
       if (r.full) {
@@ -549,6 +549,12 @@ function connectHost(options = {}) {
         try { await p.live(true); } catch (e) { if (e && e.code === 'notRunning') return null; throw e; }
         return p.ask('contextUsage', { estimate: !!(o && o.estimate) }).catch(() => null);
       },
+      /* The models of its own, where the engine's conversation lists them (a Codex one, its channel's): its pages list
+         them by themselves, which is not the user's doing (live()). */
+      ...(Array.isArray(p.snap.calls) && p.snap.calls.includes('listModels') ? { async listModels() {
+        await p.live(true);
+        return p.ask('convCall', { name: 'listModels', args: [] });
+      } } : {}),
       /* A side question, where its engine's conversation answers them (the snap's `asksAside`): `o.signal` aborted
          withdraws it in the host. Resolves, never rejects, as the conversation's does. */
       ...(p.snap.asksAside ? { async sideQuestion(question, o = {}) {
@@ -618,7 +624,7 @@ function connectHost(options = {}) {
       /* Messages the host has are its engine's to send; a window keeps none. */
       unsent() { return []; },
       /* The latest event of each piece of work the conversation left running, the ends of its latest claude --bg
-         sessions and of the subagents that handed back a report, and its latest pending event, as the host had them when
+         sessions and of its subagents that it keeps (host.js track()), and its latest pending event, as the host had them when
          this window last attached; null before it attached to a host that keeps them. */
       workLeft() { return Array.isArray(p.work) ? p.work.slice() : null; },
       /* Lets go of the conversation in this window; the host keeps it, and a turn that runs goes on. */

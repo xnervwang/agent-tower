@@ -21,7 +21,8 @@
  * account/login/completed and a finished account/gatewayOAuth/changed have it read again, at most once every DIRTY_MS.
  * These notifications do not say which app-server sent them: with one running they are its channel's, and with more
  * they are merged into none and have every channel read again. A channel that starts Codex otherwise after the
- * window's channels changed, or is gone, has its reading dropped and read again (channelsChanged).
+ * window's channels changed, or is gone, has its reading dropped and read again (channelsChanged). A sign-in the
+ * app-server does not tell of, as Codex's login in a terminal, has every channel read again (accountChanged()).
  *
  * A conversation's tokens are the totals of the last thread/tokenUsage/updated Codex sent for it, which it also sends
  * when a conversation is opened again.
@@ -30,7 +31,8 @@
  * left, each window of the main rate limit and of the one named for the conversation's model with the share left and
  * when it resets, and the alert Codex's box shows for a limit nearly used up, read anew when the reading is old.
  * authState(o) is how the channel is signed in, as Codex's page tells its menus (signInOf()); logOutState(o) and
- * logOutChannels() whether Log out is offered for it, as Codex's page enables its Log out (logOutOf()).
+ * logOutChannels() whether Log out is offered for it, as Codex's page enables its Log out except for Amazon Bedrock
+ * (logOutOf()).
  *
  * Codex reads the rate limits and the account's tokens only for a ChatGPT sign-in: for an API key, Amazon Bedrock or
  * Google Cloud it answers that a Codex account is needed, and the part has no bars and no token rows of the account.
@@ -343,17 +345,22 @@ function signInOf(st, channel = '') {
 }
 
 /*
- * Whether Log out is offered for one channel's reading `st`, as Codex's page enables its Log out: while Codex is signed
- * in through Amazon Bedrock, or with an OpenAI sign-in while its model provider needs one; not with Google Cloud Vertex
- * AI, a model provider that takes no OpenAI sign-in, or no sign-in at all. { channel, read, offered, why }: offered is
- * null before the channel is read, `why` says why it is not offered, naming the channel when `named`.
+ * Whether Log out is offered for one channel's reading `st`: with an OpenAI sign-in while the model provider needs one,
+ * as Codex's page enables its Log out; not with Amazon Bedrock, Google Cloud Vertex AI, a model provider that takes no
+ * OpenAI sign-in, or no sign-in at all. Codex's page offers Log out for Amazon Bedrock too, but Codex's account/logout
+ * then takes the Bedrock provider out of config.toml (model_provider, model and the provider's table), and its sign-in
+ * page has no way back to Bedrock, so it is left out here. { channel, read, offered, why }: offered is null before the
+ * channel is read, `why` says why it is not offered, naming the channel when `named`.
  */
 function logOutOf(st, channel = '', { named = false } = {}) {
   const s = st || {};
   if (!s.read) return { channel, read: false, offered: null, why: '' };
   const a = signInOf(s, channel);
-  if (a.authMethod === 'amazonBedrock' || (a.requiresAuth && !!a.openAIAuth)) return { channel, read: true, offered: true, why: '' };
   const on = named && channel ? ` on the channel ${channel}` : '';
+  if (a.authMethod === 'amazonBedrock') {
+    return { channel, read: true, offered: false, why: `Codex uses Amazon Bedrock${on}. Logging out would take its Amazon Bedrock settings out of config.toml, so Log out is not offered.` };
+  }
+  if (a.requiresAuth && !!a.openAIAuth) return { channel, read: true, offered: true, why: '' };
   if (a.requiresAuth && !a.authMethod) return { channel, read: true, offered: false, why: `Codex is not signed in${on}.` };
   const p = s.provider && s.provider.id !== 'openai' ? providerLine(s.provider) : '';
   const what = a.authMethod === 'gcp' ? ACCOUNT_KINDS.gcp : p || 'a model provider';
@@ -742,6 +749,19 @@ function create(api) {
         const reached = st.allowed === false || !!l.rateLimitReachedType || windows.some((w) => Number(w.usedPercent) >= 100);
         return { planType: (a && a.planType) || l.planType || null, reachedType: l.rateLimitReachedType || null,
           windows: reached ? windows.map((w) => ({ usedPercent: Number(w.usedPercent), resetsAt: Number(w.resetsAt) || 0 })) : [] };
+      },
+      /* Codex was signed in or out outside its app-server, as by Codex's login in a terminal: the app-server gives the
+         new account to the next account/read but sends no account/updated for it. Every channel read before is read
+         again: at once when its app-server runs (after the reading under way, if one is), else by the next that asks.
+         A change is told to onDidChangeAccountInfo's listeners. */
+      accountChanged() {
+        for (const name of [...states.keys()]) {
+          if (!isLive(name)) { states.delete(name); continue; }
+          const under = stateOf(name).loading;
+          (under ? under.catch(() => {}).then(() => load(name)) : load(name)).catch(() => {});
+        }
+        fire();
+        return true;
       },
       onDidChangeAccountInfo(fn) {
         if (typeof fn !== 'function') return { dispose() {} };

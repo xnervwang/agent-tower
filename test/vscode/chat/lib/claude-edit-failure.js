@@ -15,7 +15,8 @@
  * lines, the new look's caret follows the pill and the two are one button named "Failed, diff". Under the head, 2px under it and at 12/13 of the chat's text in the panel's text
  * colour, the panel's sentence for the reason, the program's words folded under it: "The text to replace isn't in the
  * file.", "The old and new text are the same.", "The file doesn't exist. Did you mean …?", "The file wasn't read
- * first."; a Read of a folder "This is a folder, not a file.", with no pill. An Edit whose result has words after the
+ * first."; a Read of a folder "This is a folder, not a file.", Failed in the same pill at its right as any failed call
+ * the panel draws a pill for. An Edit whose result has words after the
  * program's gets no sentence: its words show at once. The words are in one box with the change's lines, above them,
  * their OUT label for a screen reader only, 11px in from the box's left; a line's click shows and folds them. An Edit
  * whose old and new text are the same shows no lines. The colours are compared with what the theme's variables
@@ -177,7 +178,9 @@ async function run(t) {
       const says = [[notFound, SENTENCES.notFound], [same, SENTENCES.same], [missing, SENTENCES.missing], [write, SENTENCES.notRead], [folderRow, SENTENCES.folder]];
       check(says.every(([r, w]) => r && r.line && r.said === w && r.expanded === 'false' && r.label === `${w} Full text`),
         `${tag}: under each head the panel's sentence for the reason, its words folded: ${says.map(([, w]) => `"${w}"`).join(', ')}`, says.map(([r, w]) => r && [r.file, r.said, w, r.expanded]));
-      check(!!folderRow && folderRow.state === '' && !folderRow.pill, `${tag}: the Read of a folder has no pill`, folderRow && [folderRow.state, folderRow.pill]);
+      check(!!folderRow && folderRow.state === 'Failed' && folderRow.pill && folderRow.failedRow && !!notFound
+          && folderRow.pillLook.fill === notFound.pillLook.fill && folderRow.pillLook.colour === notFound.pillLook.colour,
+        `${tag}: the Read of a folder says Failed in the same pill as a failed Edit`, folderRow && { state: folderRow.state, pill: folderRow.pill, look: folderRow.pillLook, edit: notFound && notFound.pillLook });
       check(!!rewritten && !rewritten.line && !rewritten.out.hidden && rewritten.outFirst && rewritten.diff.shown,
         `${tag}: an Edit whose result has words after the program's has no sentence, its words shown above its lines`, rewritten && { line: rewritten.line, out: rewritten.out, first: rewritten.outFirst });
       check(!!notFound && notFound.out.hidden && notFound.outFirst && notFound.diff.shown, `${tag}: a row with a sentence has its words folded, their box above the change's lines`,
@@ -224,7 +227,7 @@ async function run(t) {
       await pointerAway(t.page, c.f, t.until);
       const where = tag === 'high-contrast' ? 'a high contrast' : `a ${tag}`;
       const opts = { features: ['claude-edit-failure'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${where} theme, the failed rows at the top. "Edit limit.js" with "Failed" in a small rounded pill at the right of its head and an arrow after it; under the head "The text to replace isn't in the file." with a small arrow, then a box with "− const limit = 9;" and "+ const limit = 12;". The second "Edit limit.js" with Failed and no sentence: a box whose first part is the program's words ("String to replace not found in file.", "String: module.exports = limit;" and the hook's line) and, under a thin rule in the same box, its lines. "Edit same.js" with Failed and "The old and new text are the same.", no box under it. "Edit missing.js" with Failed and "The file doesn't exist. Did you mean failure/limit.js?" with its arrow turned down, the box showing the program's words above "− q" and "+ r". "Read failure" with "This is a folder, not a file." and no pill; the Write's row is further down, out of view. Not: an OUT label in a box, the program's words under the lines, a pill on the Read, or lines under same.js.` };
+        expect: `A Claude Code conversation in ${where} theme, the failed rows at the top. "Edit limit.js" with "Failed" in a small rounded pill at the right of its head and an arrow after it; under the head "The text to replace isn't in the file." with a small arrow, then a box with "− const limit = 9;" and "+ const limit = 12;". The second "Edit limit.js" with Failed and no sentence: a box whose first part is the program's words ("String to replace not found in file.", "String: module.exports = limit;" and the hook's line) and, under a thin rule in the same box, its lines. "Edit same.js" with Failed and "The old and new text are the same.", no box under it. "Edit missing.js" with Failed and "The file doesn't exist. Did you mean failure/limit.js?" with its arrow turned down, the box showing the program's words above "− q" and "+ r". "Read failure" with "This is a folder, not a file." and "Failed" in the same red pill as the Edits'; the Write's row is further down, out of view. Not: an OUT label in a box, the program's words under the lines, a pill on the Read, or lines under same.js.` };
       if (tag === 'dark') await shot('claude-edit-failure-01-dark', opts);
       else if (tag === 'light') await shot('claude-edit-failure-02-light', opts);
       else await shot('claude-edit-failure-03-high-contrast', opts);

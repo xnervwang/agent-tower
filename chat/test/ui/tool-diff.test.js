@@ -56,12 +56,31 @@ test('the sides of an edit you declined are what it asked for, not the file read
   assert.deepEqual(toolDiffSides(edit, 'a\nlet x = 2;\nb\n').whole, true, 'an edit that went through is the whole file');
 });
 
+test('the sides of an edit that failed are what it asked to change, its old text against its new, as the panel opens them', () => {
+  for (const engine of ['claude', 'opencode']) {
+    const edit = callOf(engine === 'claude' ? 'Edit' : 'edit', engine === 'claude' ? { file_path: '/w/a.js', old_string: 'let x = 1;', new_string: 'let x = 2;' }
+      : { filePath: '/w/a.js', oldString: 'let x = 1;', newString: 'let x = 2;' }, engine).item;
+    const failed = { ...edit, state: 'error', result: 'String to replace not found in file.' };
+    assert.deepEqual(toolDiffSides(failed, 'a\nlet x = 2;\nb\n'), { before: 'let x = 1;', after: 'let x = 2;', whole: false },
+      `${engine}: the file it did not change says nothing of the edit, even where it holds the new text once`);
+    assert.deepEqual(toolDiffSides(failed, null), { before: 'let x = 1;', after: 'let x = 2;', whole: false }, `${engine}: nor where it cannot be read`);
+  }
+});
+
 test('the button is on an edit\'s or a write\'s row of a page other than Codex\'s, and asks the extension for that row', () => {
   const edit = callOf('Edit', { file_path: '/w/a.js', old_string: 'a', new_string: 'b' }).item;
   assert.equal(P.opensDiff(edit, 'Claude Code'), true);
   assert.equal(P.opensDiff(edit, 'OpenCode'), true);
   assert.equal(P.opensDiff(edit, 'Codex'), false, "Codex's page has its turn's change card");
-  assert.equal(P.opensDiff({ ...edit, state: 'error' }, 'Claude Code'), false, 'an edit that failed changed nothing');
+  const failed = { ...edit, state: 'error', result: 'String to replace not found in file.' };
+  assert.equal(P.opensDiff(failed, 'Claude Code'), true, 'an edit that failed opens what it asked to change, as the panel\'s row of it does');
+  assert.equal(P.opensDiff({ ...callOf('edit', { filePath: '/w/a.js', oldString: 'a', newString: 'b' }, 'opencode').item, state: 'error', result: 'oldString not found in content' }, 'OpenCode'), true,
+    'on an OpenCode page too');
+  assert.equal(P.opensDiff(failed, 'Codex'), false);
+  const write = callOf('Write', { file_path: '/w/n.txt', content: 'hello\n' }).item;
+  assert.equal(P.opensDiff(write, 'Claude Code'), true);
+  assert.equal(P.opensDiff({ ...write, state: 'error', result: 'EACCES: permission denied' }, 'Claude Code'), false,
+    'a write that failed has none: the panel\'s row of one opens its text in an editor instead');
   assert.equal(P.opensDiff(callOf('Bash', { command: 'ls' }).item, 'Claude Code'), false);
   assert.match(PAGE, /if \(entry\.item && entry\.item\.id\) api\.postMessage\(\{ type: 'openToolDiff', itemId: entry\.item\.id \}\);/);
   assert.match(PAGE, /if \(entry\.diffAct\) entry\.diffAct\.hidden = !P\.opensDiff\(item, AGENT\) && !\(HR && HR\.opensDiff\(item, card, AGENT\)\);/);

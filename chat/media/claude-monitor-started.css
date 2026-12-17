@@ -1,0 +1,81 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The line in a started Monitor's OUT box on a Claude Code page (claude-monitor-started.js), as the Claude Code panel's
+   new look draws it, after claude-call-parts.css, which gives the line its font and room:
+
+   - The box holds Show output at its right (flow-root), and while it has the focus, says so with the focus ring.
+   - "Started in the background" opens the call's whole text: the pointer is a hand on it, it is underlined in its own
+     colour at 75%, 2px under the text, and takes the primary ink under the pointer. While Show output runs, the words
+     are not underlined, but under the pointer, while the box has the focus, or in a high contrast theme, which also
+     underlines in the text's own colour.
+   - Show output sits at the right of the line, 12px from what is before it, on one line and not selected with the
+     text, in the quiet ink, underlined as the words are, the primary ink under the pointer or with the focus (and
+     always in a high contrast theme). Its words take their room from the box's own copy of them (::after), and the
+     link is laid over that copy with 4px around it, rounded at 6px. Once the watch ends it is hidden and keeps its
+     room.
+   - The task's id is in the editor's font, broken anywhere when the line is too narrow for it. */
+body[data-agent="Claude Code"] .tool .tool-out.started-line pre {
+  display: flow-root;
+}
+body[data-agent="Claude Code"] .tool .tool-out.started-line pre .opens-said {
+  cursor: pointer;
+  text-decoration: underline color-mix(in srgb, currentColor 75%, transparent);
+  text-underline-offset: 2px;
+}
+body[data-agent="Claude Code"] .tool .tool-out.started-line pre .opens-said:hover {
+  color: var(--cc-primary);
+}
+body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool .tool-out.started-line pre:not(:focus-visible) > [data-output-link=""] + .opens-said:not(:hover) {
+  text-decoration: none;
+}
+body.vscode-high-contrast[data-agent="Claude Code"] .tool .tool-out.started-line pre .opens-said {
+  color: var(--cc-primary);
+  text-decoration-color: currentColor;
+}
+body[data-agent="Claude Code"] .tool .tool-out.started-line pre > [data-output-link] {
+  float: right;
+  white-space: nowrap;
+  user-select: none;
+  margin-left: 12px;
+}
+body[data-agent="Claude Code"] .tool .tool-out.started-line pre > [data-output-link]::after {
+  content: attr(data-words) / "";
+  visibility: hidden;
+}
+body[data-agent="Claude Code"] .tool .tool-out.started-line pre > [data-output-link] > a {
+  position: absolute;
+  border-radius: 6px;
+  outline-offset: -2px;
+  color: var(--cc-quiet);
+  text-decoration: underline color-mix(in srgb, currentColor 75%, transparent);
+  text-underline-offset: 2px;
+  margin: -4px;
+  padding: 4px;
+}
+body[data-agent="Claude Code"] .tool .tool-out.started-line pre > [data-output-link] > a:hover,
+body[data-agent="Claude Code"] .tool .tool-out.started-line pre > [data-output-link] > a:focus-visible {
+  color: var(--cc-primary);
+}
+body.vscode-high-contrast[data-agent="Claude Code"] .tool .tool-out.started-line pre > [data-output-link] > a {
+  color: var(--cc-primary);
+  text-decoration-color: currentColor;
+}
+body[data-agent="Claude Code"] .tool .tool-out.started-line pre > [data-output-link="gone"] {
+  visibility: hidden;
+}
+body[data-agent="Claude Code"] .tool .tool-out.started-line pre .notice-id {
+  font-family: var(--vscode-editor-font-family, monospace);
+  overflow-wrap: anywhere;
+}
+/* A background command's line (claude-bg-started.js) keeps what the program said after its words, out of sight but read
+   out by a screen reader, as the panel keeps it past the box's right edge. */
+body[data-agent="Claude Code"] .tool .tool-out.started-line pre .notice-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}

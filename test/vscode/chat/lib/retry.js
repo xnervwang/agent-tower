@@ -6,7 +6,9 @@
 /*
  * The status line of a turn that OpenCode is about to retry, for test/vscode/chat/run.js after its other steps. Only
  * the fake backend runs it: a real provider is not made to fail on purpose. Its turn reports attempt 2 with a wait and
- * an error, clears it when the attempt starts, then replies. Then the turns that fail, as the Claude Code panel's new
+ * an error, clears it when the attempt starts, then replies; meanwhile the working line keeps the turn's word and has a
+ * note under it with the wait and the attempt, as the Claude Code panel's new look writes its spinner row (the error,
+ * which names none of the reasons the panel names, is not written). Then the turns that fail, as the Claude Code panel's new
  * look tells of them: one the provider fails is a row with a red dot, its time, its first words in red, Copy and
  * Switch model, and no figures; one whose program quits is a red box over the log with Details, Show logs and ×, gone
  * with the next message. Last, a click on the log's empty room gives the log the focus, as the Claude Code panel's list
@@ -30,24 +32,27 @@ async function run(t) {
     if (!s || s.hidden) return null;
     const mine = [...document.querySelectorAll('#log .msg.user')].pop();
     const q = document.getElementById('queued');
-    return { cls: s.className, text: s.textContent, inLog: s.parentElement === document.getElementById('log'), beforeQueue: s.nextElementSibling === q,
+    const note = s.querySelector(':scope > .st-note');
+    const word = s.querySelector('.st-word');
+    return { cls: s.className, text: s.textContent, note: note ? note.textContent : '', word: word ? word.textContent : '',
+      inLog: s.parentElement === document.getElementById('log'), beforeQueue: s.nextElementSibling === q,
       left: Math.round(s.getBoundingClientRect().left), mineLeft: mine ? Math.round(mine.getBoundingClientRect().left) : null,
       below: !!mine && s.getBoundingClientRect().top >= mine.getBoundingClientRect().bottom };
   });
-  const retrying = await until(async () => { const s = await status(); return s && s.cls === 'retry' ? s : null; }, 15000, 100);
-  check(!!retrying && /^Retrying, attempt 2 in \d+s · .*Too many requests/.test(retrying.text),
-    'while OpenCode waits to retry, the status line gives the attempt, the seconds left and the error', retrying);
+  const retrying = await until(async () => { const s = await status(); return s && s.note ? s : null; }, 15000, 100);
+  check(!!retrying && retrying.cls === 'working' && /…$/.test(retrying.word) && /^Retrying in \d+s · attempt 2$/.test(retrying.note) && !/Too many requests/.test(retrying.text),
+    'while OpenCode waits to retry, the working line keeps its word and the note under it gives the seconds left and the attempt', retrying);
   check(!!retrying && retrying.inLog && retrying.beforeQueue && retrying.below && retrying.left === retrying.mineLeft,
     'the status line is in the log, under your message and at its left, over the queue', retrying);
   if (retrying) {
     await page.mouse.move(2, 450);
     await shot('r1-retrying', { features: ['retry notice'],
-      expect: 'In the log, right under the user message, the status line reads "Retrying, attempt 2 in Ns" followed by the error about too many requests. No reply has started.',
+      expect: 'In the log, right under the user message, the working line: three dots and a word ending in "…"; on the line under it, in smaller grey figures starting under the word, "Retrying in Ns · attempt 2". No error words about too many requests, no reply yet.',
       part: '#workbench\\.parts\\.editor', settle: 0 });
   }
   /* "ready" is in the message too, so the reply is the second one. */
   const replied = await until(() => chat.evaluate(() => (document.querySelector('#log').textContent.split('ready').length > 2 ? true : null)), 20000);
-  const after = await until(async () => { const s = await status(); return !s || s.cls !== 'retry' ? (s || 'hidden') : null; }, 5000, 100);
+  const after = await until(async () => { const s = await status(); return !s || !s.note ? (s || 'hidden') : null; }, 5000, 100);
   check(!!replied && !!after, 'once the attempt starts, the notice disappears and the reply arrives', { replied: !!replied, after });
 
   /* Whether a computed colour is a red: its red well above its green and blue. A colour mixed in CSS comes as

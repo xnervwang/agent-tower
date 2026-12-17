@@ -341,6 +341,40 @@ function namedBy(file, command, startedAt = 0, { maxBytes = MAX_BYTES, chunkByte
 /* Whether a program's arguments include one of the `__` subcommands tools keep for themselves. */
 const internal = (command) => String(command).split(/\s+/).slice(1).some((w) => /^__[A-Za-z0-9]/.test(w));
 
+/* ---------- how a worker ended ---------- */
+
+/* How much of the end of a worker's transcript is read for its last record, as Claude Code Plus reads it. */
+const END_BYTES = 512 * 1024;
+
+/*
+ * Whether the worker whose transcript is `file` finished its turn before it ended, as Claude Code Plus judges it (its
+ * src/steward-watch.js howEnded): its last message, of the user or of Claude and not a subagent's, is a reply with no
+ * tool call. null when the transcript has no such record or cannot be read.
+ */
+function workerFinished(file, { bytes = END_BYTES } = {}) {
+  if (!file) return null;
+  let text = '', fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size, from = Math.max(0, size - bytes);
+    const buf = Buffer.alloc(size - from);
+    const got = fs.readSync(fd, buf, 0, buf.length, from);
+    text = buf.toString('utf8', 0, got);
+    if (from > 0) text = text.slice(text.indexOf('\n') + 1);
+  } catch (_) { return null; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
+  const lines = text.split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (!line || (line.indexOf('"assistant"') === -1 && line.indexOf('"user"') === -1)) continue;
+    let r;
+    try { r = JSON.parse(line); } catch (_) { continue; }
+    if (!r || r.isSidechain || (r.type !== 'assistant' && r.type !== 'user')) continue;
+    const blocks = r.message && Array.isArray(r.message.content) ? r.message.content : [];
+    return r.type === 'assistant' && !blocks.some((b) => b && b.type === 'tool_use');
+  }
+  return null;
+}
+
 /* ---------- the session records ---------- */
 
 const isWorkerRecord = (r) => !!r && /^sdk-/.test(r.entrypoint || '') && r.kind !== 'bg' && SESSION.test(r.sessionId || '');
@@ -601,7 +635,8 @@ const MAX_NAMED = 50;
  *     (its record's status: busy, idle, shell), status }
  *
  * `status` is 'running' and then 'done', with `outcome` 'ended' (its exit code cannot be known) or 'stopped' when
- * stopped() said this extension stopped it.
+ * stopped() said this extension stopped it. A worker's 'done' has `finished`, whether its transcript ends on a reply
+ * with no tool call (workerFinished()), when its transcript has a message to tell by.
  *
  * Off Linux only workers are listed, those whose session ids named(ids) was given (`needsNames` is true there), read by
  * `scanNamed(home, ids, launcher)` (namedSnapshot()) soon after each new id and every RECHECK_MS while one is listed or
@@ -628,6 +663,7 @@ function createTracker({ sessionId, home, transcript = () => '', now = Date.now,
     if (e.kind === 'detached') { ev.ran = e.ran; if (e.byWorker) ev.byWorker = e.byWorker; }
     else { ev.sessionId = e.sessionId; ev.state = e.state; }
     if (status === 'done') ev.outcome = stoppedHere.has(e.id) ? 'stopped' : 'ended';
+    if (status === 'done' && e.kind === 'worker') { const f = workerFinished(transcript(e.sessionId)); if (f !== null) ev.finished = f; }
     return ev;
   };
 
@@ -745,5 +781,5 @@ function createTracker({ sessionId, home, transcript = () => '', now = Date.now,
 module.exports = {
   snapshot, createScanner, scanner, createTracker, processes, parseStat, statNow, liveRecords, envValue, sameHome, titleOf, commandOf, argvOf,
   namedBy, programNames, withoutDocuments, internal, isWorkerRecord, KEEP_MS, RECHECK_MS, SOON_MS, RAN_BEFORE_MS, RAN_SLACK_MS, MAX_LISTED,
-  namedSnapshot, startsMatch, NAMED_WAIT_MS,
+  namedSnapshot, startsMatch, NAMED_WAIT_MS, workerFinished,
 };

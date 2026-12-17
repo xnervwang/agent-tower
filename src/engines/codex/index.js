@@ -61,7 +61,7 @@ const brand = require('../../../chat/src/brand');
    the parts' methods) a window may make there. */
 const REMOTE_FIELDS = Object.freeze(['runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'standsBy', 'resumable', 'memories']);
 const REMOTE_CALLS = Object.freeze(['stopBackground', 'stopAllBackground', 'implementPlan', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
-  'resumeInterrupted', 'resumeTurn', 'setMemories', 'setMemoryMode', 'dismissNudge', 'retrySafetyBuffered', 'stopSubagents']);
+  'resumeInterrupted', 'resumeTurn', 'setMemories', 'setMemoryMode', 'dismissNudge', 'retrySafetyBuffered', 'stopSubagents', 'listModels']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
    window keeps (Account & usage), told by the host's meta (canTemporary), or used only inside the engine. */
 const LOCAL_ONLY = Object.freeze(['accountInfo', 'onDidChangeAccountInfo', 'canTemporary', 'wakeupMessage', 'checkWakeups']);
@@ -333,6 +333,18 @@ function createEngine(ctx = {}) {
     idleTimer = setInterval(stopIdle, Math.max(50, Math.min(30000, Math.round(serverIdleMs / 4))));
     if (typeof idleTimer.unref === 'function') idleTimer.unref();
   };
+  /* fn() run with app-server `s` in use, as a listing uses its own (listNow): the idle sweep leaves it alone meanwhile,
+     also while fn() waits with nothing on its way to it, and its idle time counts from the end, unless in a background
+     read's context. */
+  async function inUse(s, fn) {
+    const entry = entryOf.get(s);
+    if (entry) entry.busy = (entry.busy || 0) + 1;
+    try {
+      return await fn();
+    } finally {
+      if (entry) { entry.busy -= 1; if (quiet.getStore() !== true) entry.usedAt = Date.now(); }
+    }
+  }
   const open = new Map();
   const sessionListeners = new Set();
   const unsent = createUnsentIds({ dir: ctx.storageDir, log });
@@ -748,19 +760,23 @@ function createEngine(ctx = {}) {
 
   /* thread/resume of `id` on handle `s`. Codex may hold a conversation's writer lock for a while after another
      app-server let it go. With `raw`, Codex's own refusal is what fails once `waitMs` is over, as for a move between
-     channels, which is not one held elsewhere. */
-  async function resume(s, id, { cwd = '', waitMs = 0, config = null, raw = false } = {}) {
+     channels, which is not one held elsewhere. The app-server is in use until it ends (inUse), also while it waits
+     between two tries with nothing on its way to it: the conversation being opened on it, or moved to it from another
+     channel, is not open on it yet, and nothing else may keep it running. */
+  function resume(s, id, { cwd = '', waitMs = 0, config = null, raw = false } = {}) {
     const end = Date.now() + waitMs;
-    for (;;) {
-      try {
-        return await s.request('thread/resume', { threadId: id, excludeTurns: true, ...(cwd ? { cwd } : {}), ...(config ? { config } : {}) }, { timeoutMs: 120000 });
-      } catch (e) {
-        if (!isHeldError(e)) throw e;
-        if (Date.now() >= end) throw raw ? e : heldError(id, holderInfo(id, s));
-        log(`thread/resume ${id}: its lock is still held, trying again`);
-        await new Promise((r) => setTimeout(r, RESUME_RETRY_MS));
+    return inUse(s, async () => {
+      for (;;) {
+        try {
+          return await s.request('thread/resume', { threadId: id, excludeTurns: true, ...(cwd ? { cwd } : {}), ...(config ? { config } : {}) }, { timeoutMs: 120000 });
+        } catch (e) {
+          if (!isHeldError(e)) throw e;
+          if (Date.now() >= end) throw raw ? e : heldError(id, holderInfo(id, s));
+          log(`thread/resume ${id}: its lock is still held, trying again`);
+          await new Promise((r) => setTimeout(r, RESUME_RETRY_MS));
+        }
       }
-    }
+    });
   }
 
   /* The part that keeps the window Codex works with for each conversation (page-info.js), or null. */
@@ -795,6 +811,9 @@ function createEngine(ctx = {}) {
     const channelNow = () => { try { return conv ? conv._channel : channelName; } catch (_) { return channelName; } };
     const conv = createConversation({
       server: s, thread, existing: !!extra.existing, model: extra.model, effort: extra.effort, policy: extra.policy, log, models: () => modelsOf(channelNow()),
+      /* What its pages list: the models of the channel it is on now, from the app-server that channel starts now; a
+         list read before the channel's settings changed is read again (channelsChanged). */
+      listModels: async () => (await modelList(await server(channelNow()))).map(withWindow),
       noFolder: extra.noFolder || '',
       standby: extra.standby === true,
       outputSchedule: ctx.outputSchedule,
@@ -1017,7 +1036,8 @@ function createEngine(ctx = {}) {
     for (const c of [...open.values()]) {
       const was = c._channel;
       const name = readsAs(c, list);
-      try { c._channelsChanged(name); } catch (e) { log(`the options of ${c.id}: ${e.message}`); }
+      /* Its pages list its models again where that channel now starts Codex otherwise, or it reads as another. */
+      try { c._channelsChanged(name, gone.some((g) => g.key === name)); } catch (e) { log(`the options of ${c.id}: ${e.message}`); }
       const kept = name !== was ? unsent.get(c.id) : null;
       if (kept) unsent.add(c.id, { ...kept, channel: name });
     }

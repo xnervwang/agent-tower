@@ -39,6 +39,8 @@
     const name = PANEL_LANGS.get(key || 'text') || 'Code';
     return name === 'Text' && /^[ -~]{0,14}\r?\n/.test(text) ? '' : name;
   }
+  /* Whether `id`, as a fence gives it, is a language the panel has a name for (PANEL_LANGS), in any case. */
+  const panelKnows = (id) => PANEL_LANGS.has(String(id || '').toLowerCase());
 
   /* The title of Fork from here under a reply. */
   const BRANCH_TITLE = 'Fork from here: a new conversation with everything up to this reply, in a new tab';
@@ -115,5 +117,5 @@
     return known ? m[0] : '';
   }
 
-  return { codeWrapTitle, codeLangName, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle, runsWhenPicked, sentCommandName };
+  return { codeWrapTitle, codeLangName, panelKnows, BRANCH_TITLE, replyForks, takesWords, typedPageCommand, modeTitle, runsWhenPicked, sentCommandName };
 }));

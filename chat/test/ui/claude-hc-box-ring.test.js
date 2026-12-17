@@ -220,10 +220,10 @@ test('the rule reaches a Claude Code or OpenCode page, not a Codex one, and only
   assert.equal(topLevel(DENY_RING).length, 1);
 });
 
-test("an OpenCode page's request card has no box for other words for the rule to ring, its agent taking no words with a denial", () => {
+test("an OpenCode page's request card has the box for other words for the rule to ring, as a Claude Code page's has", () => {
   const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-  assert.match(PANEL, /const DENY_MESSAGE_ENGINES = new Set\(\['claude'\]\);/, 'only Claude Code takes words with a denial');
+  assert.match(PANEL, /const DENY_MESSAGE_ENGINES = new Set\(\['claude', 'opencode'\]\);/, 'Claude Code and OpenCode take words with a denial, Codex not');
   assert.match(PAGE, /entry\.denyBox\.hidden = !open \|\| !caps\.denyMessage;\n\s*entry\.denyBox\.disabled = !open \|\| !!entry\.sent;\n\s*if \(entry\.denyRow\) entry\.denyRow\.hidden = entry\.denyBox\.hidden;/, 'the row goes with the box');
 });
 

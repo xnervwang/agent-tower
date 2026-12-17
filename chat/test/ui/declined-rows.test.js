@@ -96,3 +96,62 @@ test('an OpenCode call you denied on its card is marked declined, so that its ro
     { type: 'toolResult', id: 'c1', content: 'declined', isError: true, at: 5 }], vm.initialState(), 5);
   assert.equal(cc.items.find((it) => it.kind === 'tool').outcome, undefined, 'a Codex call keeps its own way of saying it');
 });
+
+test('reopened from its history, an OpenCode call you denied on its card is still marked declined, and a declined change keeps Open diff', () => {
+  const vm = require('../../src/ui/view-model');
+  const { createMapper } = require('../../src/opencode/mapper');
+  /* The updates of a session's replay (session/load) as OpenCode recorded them (2.4.1, and 1.19.6 on line 1). */
+  const replayOf = (file) => {
+    const out = [];
+    const walk = (x) => {
+      if (Array.isArray(x)) x.forEach(walk);
+      else if (x && typeof x === 'object') { if (x.notify === 'session/update' && x.params) out.push(x.params.update); else Object.values(x).forEach(walk); }
+    };
+    for (const line of fs.readFileSync(path.join(__dirname, '..', 'opencode', 'fixtures', file), 'utf8').split('\n').filter(Boolean)) {
+      const step = JSON.parse(line);
+      if (step.on === 'session/load') walk(step.send);
+    }
+    return out;
+  };
+  /* A call that failed as OpenCode 2.4.1 replays one: its error as its last content and as rawOutput.error. */
+  const failed = (id, name, kind, rawInput, error) => [
+    { sessionUpdate: 'tool_call', toolCallId: id, name, title: name, kind, status: 'pending', rawInput },
+    { sessionUpdate: 'tool_call_update', toolCallId: id, status: 'failed', kind, title: name, rawInput, content: [{ type: 'content', content: { type: 'text', text: error } }], rawOutput: { error } },
+  ];
+  const NO = 'The user declined this tool call';
+  const rowsOf = (updates) => {
+    const m = createMapper({ now: (() => { let t = 1000; return () => (t += 10); })() });
+    m.replayStart();
+    const evs = [...updates.flatMap((u) => m.update(u)), ...m.replayEnd()];
+    const st = vm.reduceAll([{ type: 'ui.agent', engine: 'opencode' }, ...evs], vm.initialState(), 5000);
+    return { evs, tools: vm.toView(st).items.filter((it) => it.kind === 'tool') };
+  };
+  const { evs, tools } = rowsOf([
+    ...replayOf('v2-load.jsonl'),
+    { sessionUpdate: 'user_message_chunk', messageId: 'msg_b', content: { type: 'text', text: 'Write the notes, then fix the sum.' } },
+    ...failed('w1', 'write', 'edit', { filePath: '/w/notes.txt', content: 'one\n' }, NO),
+    ...failed('e1', 'edit', 'edit', { filePath: '/w/sum.js', oldString: 'a - b', newString: 'a + b' }, NO),
+    ...failed('w2', 'write', 'edit', { filePath: '/w/gone.txt', content: 'two\n' }, 'Interaction cancelled because the location shut down'),
+    ...failed('s1', 'shell', 'execute', { command: 'false', cwd: '/w' }, 'Exit code: 1'),
+  ]);
+  const declined = evs.filter((e) => e.type === 'toolResult' && e.outcome === 'declined').map((e) => e.id);
+  assert.deepEqual(declined, ['call_e0cacfcbc23c597a90114ec7cf980b90', 'w1', 'e1'], "the replayed results in OpenCode's words for a call the user declined say so");
+  const row = (id) => tools.find((t) => t.toolId === id);
+  for (const id of declined) {
+    assert.equal(row(id).state, 'error');
+    assert.equal(row(id).outcome, 'declined');
+    assert.deepEqual(P.outcomeOf('OpenCode', row(id)), { label: 'Declined', reason: '' }, `${id}: Declined, not Failed`);
+  }
+  assert.equal(P.opensDiff(row('w1'), 'OpenCode'), true, 'a declined write keeps Open diff');
+  assert.equal(P.opensDiff(row('e1'), 'OpenCode'), true, 'a declined edit keeps Open diff');
+  for (const id of ['w2', 's1']) {
+    assert.equal(row(id).outcome, undefined, `${id}: a call that failed otherwise stays failed`);
+    assert.equal(P.outcomeOf('OpenCode', row(id)), null);
+  }
+  assert.equal(P.opensDiff(row('w2'), 'OpenCode'), false, 'a write that failed otherwise changed nothing, and has no Open diff');
+  const v1 = rowsOf(replayOf('v1-load.jsonl')).tools.find((t) => t.state === 'error');
+  assert.equal(v1 && v1.outcome, 'declined', "OpenCode 1.x's words for it too");
+  const live = createMapper({ now: () => 1 });
+  const ended = [...live.begin('t1', 'go', 1), ...failed('w3', 'write', 'edit', { filePath: '/w/a.txt', content: 'one' }, NO).flatMap((u) => live.update(u))].find((e) => e.type === 'toolResult');
+  assert.equal(ended.outcome, undefined, 'in a live turn the answer settled on the card marks it (permissionSettled)');
+});

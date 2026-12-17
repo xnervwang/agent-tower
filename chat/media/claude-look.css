@@ -190,6 +190,12 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title .tool-name 
   display: inline-block;
   text-wrap: balance;
 }
+/* A file the title names runs on in the title's lines after the words before it, as the panel's does: only a tool's
+   name is a block of balanced lines of its own. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title .tool-name:has(> .perm-file) {
+  display: inline;
+  text-wrap: inherit;
+}
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-title :is(.perm-file, .perm-mono) {
   font-weight: 700;
 }
@@ -584,8 +590,8 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .p
   border-color: var(--vscode-focusBorder);
 }
 /* While the focus is in the box, No says what Esc does from there, as the panel's new look words it: it declines the
-   request and leaves the box's words to the message box (chat.js escapeFromDeny), on a Claude Code page. */
-body[data-agent="Claude Code"]:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"]::after {
+   request and leaves the box's words to the message box (chat.js escapeFromDeny), on a Claude Code or OpenCode page. */
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"]::after {
   content: "Esc to cancel";
 }
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-deny-row .perm-deny {

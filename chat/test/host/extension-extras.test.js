@@ -58,12 +58,13 @@ test('through extension.js: the time zone, the info box, the chimes, Fork from t
 
   /* The info box. */
   const rows = await api.test.infoRows(id);
-  assert.deepStrictEqual(rows.map((r) => r.label), ['Session', 'Process', 'Project', 'Transcripts', 'Token mode']);
+  assert.deepStrictEqual(rows.map((r) => r.label), ['Session', 'Process', 'Version', 'Project', 'Transcripts', 'Token mode']);
   assert.strictEqual(rows[0].value, id);
   assert.match(rows[1].value, /^\d+$/, "the acp process's number alone");
-  assert.strictEqual(rows[2].value, api.test.snapshot(id).cwd);
-  assert.match(rows[3].value, /fake-backend\.json$/, "OpenCode's session database");
-  assert.strictEqual(rows[4].value, 'All features');
+  assert.strictEqual(rows[2].value, '2.0.0-fake', 'the version the running OpenCode printed');
+  assert.strictEqual(rows[3].value, api.test.snapshot(id).cwd);
+  assert.match(rows[4].value, /fake-backend\.json$/, "OpenCode's session database");
+  assert.strictEqual(rows[5].value, 'All features');
 
   /* The chimes are on until muted; the setting is kept, and every page is told. */
   assert.strictEqual(panel.webview.posted.filter((m) => m.type === 'sound').pop().on, true);

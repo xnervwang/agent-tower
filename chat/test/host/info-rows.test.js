@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * The information box's rows (src/host/info-rows.js), the same six for every agent as Claude Code Plus's box has them:
- * Session, Process, Project, Transcripts, On disk and Token mode, a row with nothing to say left out.
+ * The information box's rows (src/host/info-rows.js), the six Claude Code Plus's box has: Session, Process, Project,
+ * Transcripts, On disk and Token mode, a row with nothing to say left out. An OpenCode conversation's box also has a
+ * Version row after Process, as OpenCode Agent Plus's box named the OpenCode running.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -43,9 +44,14 @@ test("an engine whose info() failed keeps its Details row; no folder and no toke
     ['Session', 's-5'], ['Process', 'unknown'], ['Project', '/w'], ['Token mode', 'All features']]);
 });
 
-test("an OpenCode conversation's rows: the acp process, and the session database for its transcripts; no size of its own", () => {
-  assert.deepEqual(pairs(openCodeRows({ id: 'ses_1', cwd: '/w', pid: 812, db: '/h/.local/share/opencode/opencode.db', mode: 'All features' })), [
-    ['Session', 'ses_1'], ['Process', '812'], ['Project', '/w'], ['Transcripts', '/h/.local/share/opencode/opencode.db'], ['Token mode', 'All features']]);
-  assert.deepEqual(pairs(openCodeRows({ id: 'ses_2', cwd: '/w', pid: 0, db: 'not named by OpenCode', mode: 'All features' })), [
-    ['Session', 'ses_2'], ['Process', 'none running'], ['Project', '/w'], ['Transcripts', 'not named by OpenCode'], ['Token mode', 'All features']], 'OpenCode not running in this window');
+test("an OpenCode conversation's rows: the acp process and the version of the OpenCode running it, and the session database for its transcripts; no size of its own", () => {
+  assert.deepEqual(pairs(openCodeRows({ id: 'ses_1', cwd: '/w', pid: 812, version: '1.14.39', db: '/h/.local/share/opencode/opencode.db', mode: 'All features' })), [
+    ['Session', 'ses_1'], ['Process', '812'], ['Version', '1.14.39'], ['Project', '/w'], ['Transcripts', '/h/.local/share/opencode/opencode.db'], ['Token mode', 'All features']]);
+  assert.deepEqual(pairs(openCodeRows({ id: 'ses_2', cwd: '/w', pid: 0, version: '', db: 'not named by OpenCode', mode: 'All features' })), [
+    ['Session', 'ses_2'], ['Process', 'none running'], ['Project', '/w'], ['Transcripts', 'not named by OpenCode'], ['Token mode', 'All features']], 'OpenCode not running in this window: no version to name');
+});
+
+test('no Version row for Claude Code or Codex: Show Status names their program and its version', () => {
+  const own = [{ label: 'Version', value: '2.1.347' }, { label: 'Process', value: 'pid 1' }];
+  assert.equal(engineRows({ id: 's-6', cwd: '/w', own, mode: 'All features' }).some((r) => r.label === 'Version'), false);
 });

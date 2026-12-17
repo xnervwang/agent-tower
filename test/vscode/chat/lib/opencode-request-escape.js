@@ -6,12 +6,18 @@
 /*
  * The ways of leaving an OpenCode request card that waits, as on a Claude Code page and as the Claude Code panel ends
  * each, for test/vscode/chat/run.js on the fake backend, whose "Run the command ..." turn asks to run a shell command
- * and says "The command was not run." when it is denied. The card has no box for other words, OpenCode taking no words
- * with a denial, and its Deny names Esc.
+ * and says "The command was not run." when it is denied. The card has the box for other words as its fourth answer,
+ * as a Claude Code card has, and its Deny names Esc. OpenCode's answer carries no words, so a denial with them denies
+ * the request and sends them as the next message, which waits for the turn the denial ends.
  *   OE1  Esc with the focus on the card's first answer: the request is denied, the turn going on to say the command was
  *        not run, rather than the turn stopped;
  *   OE2  Esc with the focus in the message box: the turn is stopped, the request not denied;
- *   OE3  Stop: the turn is stopped, the request not denied.
+ *   OE3  Stop with words in the box: the turn is stopped, the request not denied, and the words go to the message box;
+ *   OE4  4 with the focus on the card's first answer goes to the box, whose No then says "Esc to cancel"; Enter there
+ *        denies the request, and the words, "Reply with only the word oe4instead.", come after the turn's "The
+ *        command was not run." as your next message, held until that turn is over, and get the reply "oe4instead";
+ *   OE5  Esc in the box with words in it: the request is denied without them, the turn saying the command was not run,
+ *        and the words go to the message box, nothing sent.
  * The tab is closed at the end.
  */
 const C = require('./t2-cards');
@@ -20,21 +26,30 @@ const { kit } = require('./t1-menu');
 const OPEN = '#log .permission:not(.settled)';
 const FIRST = `${OPEN} .perm-actions > button[data-decision]`;
 const NOT_RUN = 'The command was not run.';
+const BOX = `${OPEN} input.perm-deny`;
+const INSTEAD = 'Reply with only the word oe4instead.';
 const ask = (n) => `Run the command \`echo oe${n}\` with the shell tool, then reply with only the word oe${n}done.`;
 
 /* In the page: the open cards, the decision of the last card answered, the page's status, whether the open card shows a
-   box for other words, what its Deny names, how many times the log says the command was not run, and its end. */
+   box for other words, its placeholder and the key its row writes, whether the focus is in it, what its Deny names and
+   what it says after its words, how many times the log says the command was not run, your messages in the log, the
+   messages queued, what the message box holds, and the log's end. */
 function readPage(notRun) {
   const settled = [...document.querySelectorAll('#log .permission.settled')];
   const last = settled[settled.length - 1];
   const open = document.querySelector('#log .permission:not(.settled)');
-  const box = open ? open.querySelector('.perm-deny-row, input.perm-deny') : null;
+  const row = open ? open.querySelector('.perm-deny-row') : null;
+  const box = open ? open.querySelector('input.perm-deny') : null;
   const no = open ? open.querySelector('.perm-actions > button[data-decision="deny"]') : null;
   const log = document.getElementById('log').textContent;
+  const after = no ? getComputedStyle(no, '::after').content : '';
   return { open: document.querySelectorAll('#log .permission:not(.settled)').length, settled: settled.length,
     decision: last ? ([...last.classList].find((c) => c.startsWith('decision-')) || '').slice('decision-'.length) : '',
-    status: document.body.dataset.status || '', box: !!box && box.getClientRects().length > 0, esc: no ? no.dataset.esc || '' : null,
-    notRun: log.split(notRun).length - 1, end: log.slice(-300) };
+    status: document.body.dataset.status || '', box: !!box && box.getClientRects().length > 0, placeholder: box ? box.placeholder : '',
+    key: row ? (row.querySelector('.perm-key') || {}).textContent || '' : '', inBox: !!box && document.activeElement === box,
+    esc: no ? no.dataset.esc || '' : null, after: after === 'none' || after === 'normal' ? '' : after.replace(/^"|"$/g, ''),
+    notRun: log.split(notRun).length - 1, log, users: [...document.querySelectorAll('#log .msg.user')].map((m) => (m.querySelector('.bubble') || m).textContent.trim()),
+    queued: document.querySelectorAll('#queued > *').length, input: document.getElementById('input').value, end: log.slice(-300) };
 }
 
 /* t: { page, call, check, shot, until } */
@@ -63,11 +78,12 @@ async function run(t) {
     // OE1. Esc with the focus on the card's first answer.
     const one = await asks(1);
     if (!one) return;
-    check(!one.box && one.esc === 'Esc', 'OE1: the card shows no box for other words, and its Deny names Esc', one);
+    check(one.box && one.key === '4' && one.placeholder === 'Tell OpenCode what to do instead' && one.esc === 'Esc',
+      'OE1: the card shows the box for other words as its fourth answer, "Tell OpenCode what to do instead", and its Deny names Esc', { ...one, log: undefined });
     await f.focus(FIRST);
     check(await f.evaluate((sel) => document.activeElement === document.querySelector(sel), FIRST), 'OE1: the focus is on the card\'s first answer', {});
     await shot('opencode-request-escape-01-card', { features: ['opencode-request-escape'], part: C.EDITOR,
-      expect: 'An OpenCode chat tab with a request card asking to run "echo oe1": its answers 1 Allow once (with the focus), 2 Allow in this project and 3 Deny, Deny followed by "Esc" in a quieter ink, and no box for other words under them.' });
+      expect: 'An OpenCode chat tab with a request card asking to run "echo oe1": its answers 1 Allow once (with the focus), 2 Allow in this project and 3 Deny, Deny followed by "Esc" in a quieter ink, and under them a fourth row, 4 and a box whose grey placeholder reads "Tell OpenCode what to do instead".' });
     await page.keyboard.press('Escape');
     const denied = await over(1, (v) => v.notRun === 1);
     check(denied.decision === 'deny' && denied.notRun === 1, 'OE1: Esc on the answer denies the request, and the turn goes on to say the command was not run', denied);
@@ -77,15 +93,47 @@ async function run(t) {
     await f.focus('#input');
     await page.keyboard.press('Escape');
     const stopped = await over(2);
-    check(stopped.decision !== 'deny' && stopped.notRun === 1, 'OE2: Esc in the message box stops the turn rather than denying the request', stopped);
+    check(stopped.decision !== 'deny' && stopped.notRun === 1, 'OE2: Esc in the message box stops the turn rather than denying the request', { ...stopped, log: undefined });
 
-    // OE3. Stop.
+    // OE3. Stop with words in the box.
     if (!(await asks(3))) return;
+    await f.fill(BOX, 'oe3words');
     await C.tap(f, '#stop');
     const halted = await over(3);
-    check(halted.decision !== 'deny' && halted.notRun === 1, 'OE3: Stop stops the turn rather than denying the request', halted);
+    check(halted.decision !== 'deny' && halted.notRun === 1, 'OE3: Stop stops the turn rather than denying the request', { ...halted, log: undefined });
+    check(halted.input === 'oe3words' && !halted.users.includes('oe3words'), 'OE3: the words in the box go to the message box, not sent', { input: halted.input, users: halted.users });
+
+    // OE4. 4 goes to the box; Enter there denies with its words, which go as the next message.
+    if (!(await asks(4))) return;
+    await f.focus(FIRST);
+    await page.keyboard.press('4');
+    const inBox = await read();
+    check(inBox.inBox, 'OE4: 4 with the focus on the card\'s first answer puts the focus in the box for other words', { ...inBox, log: undefined });
+    await page.keyboard.type(INSTEAD);
+    const typed = await read();
+    check(typed.inBox && typed.after === 'Esc to cancel', 'OE4: with the focus and words in the box, Deny says "Esc to cancel"', { after: typed.after, inBox: typed.inBox });
+    await shot('opencode-request-escape-03-words', { features: ['opencode-request-escape'], part: C.EDITOR,
+      expect: `An OpenCode chat tab with a request card asking to run "echo oe4": its answers 1 Allow once, 2 Allow in this project and 3 Deny, Deny followed by "Esc to cancel" in a quieter ink, and in the fourth row the box with the focus, its 4 hidden while it has it, holding "${INSTEAD}" with "Enter to send" in a quieter ink at its right end.` });
+    await page.keyboard.press('Enter');
+    const said = await over(4, (v) => {
+      const at = v.log.lastIndexOf(NOT_RUN), words = v.log.lastIndexOf(INSTEAD);
+      return v.notRun === 2 && v.queued === 0 && at >= 0 && words > at && v.log.indexOf('oe4instead', words + INSTEAD.length) > words;
+    });
+    check(said.decision === 'deny' && said.notRun === 2, 'OE4: Enter in the box denies the request, and the turn goes on to say the command was not run', { ...said, log: undefined });
+    const at = said.log.lastIndexOf(NOT_RUN), words = said.log.lastIndexOf(INSTEAD);
+    check(said.users[said.users.length - 1] === INSTEAD && words > at && said.log.indexOf('oe4instead', words + INSTEAD.length) > words && said.queued === 0,
+      `OE4: the words come after "${NOT_RUN}" as your next message, once the turn the denial ended is over, and get their reply`, { users: said.users, end: said.end, queued: said.queued });
+
+    // OE5. Esc in the box with words in it.
+    if (!(await asks(5))) return;
+    await f.fill(BOX, 'oe5words');
+    await f.focus(BOX);
+    await page.keyboard.press('Escape');
+    const left = await over(5, (v) => v.notRun === 3);
+    check(left.decision === 'deny' && left.notRun === 3, 'OE5: Esc in the box denies the request without its words, and the turn says the command was not run', { ...left, log: undefined });
+    check(left.input === 'oe5words' && !left.users.includes('oe5words'), 'OE5: the words go to the message box, not sent', { input: left.input, users: left.users });
     await shot('opencode-request-escape-02-after', { features: ['opencode-request-escape'], part: C.EDITOR,
-      expect: `The same OpenCode chat tab after three requests to run a command: the first denied, followed by "${NOT_RUN}"; the second and third ended by stopping the turn, each with an Interrupted row and no "${NOT_RUN}" after it. No request card still waits.` });
+      expect: `The same OpenCode chat tab after five requests to run a command: the first denied, followed by "${NOT_RUN}"; the second and third ended by stopping the turn, each with an Interrupted row and no "${NOT_RUN}" after it; the fourth denied, followed by "${NOT_RUN}", then your message "${INSTEAD}" and the reply "oe4instead"; the fifth denied, followed by "${NOT_RUN}". The message box holds "oe5words". No request card still waits.` });
   } finally {
     if (id) await k.close(id);
   }

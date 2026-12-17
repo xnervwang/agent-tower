@@ -19,7 +19,7 @@ const path = require('path');
 
 const LIB = path.join(__dirname, '..', '..', '..', 'test', 'vscode', 'chat', 'lib');
 const { movedBlocks, near } = require(path.join(LIB, 'claude-view-themes.js'));
-const { panelView, PANEL_JUMP } = require(path.join(LIB, 'claude-command-view.js'));
+const { panelView } = require(path.join(LIB, 'claude-command-view.js'));
 
 /* A read as the steps take one: a page `page` high whose log is `log` high, with `rows` over the message box and the
    message box laid out `laid` high and given in whole pixels as `height`; its view the one its own page gives. */
@@ -31,7 +31,6 @@ function read({ page = 899, log = 864, height = 106, laid = 105.5, rows = [] } =
 }
 
 test('a read\'s view is its page\'s: the log and 35px, at most the page, less the blocks under the card and the panel\'s 26px', () => {
-  assert.equal(PANEL_JUMP, 26);
   assert.equal(read().viewSet, 899 - 106 - 26);
   assert.equal(read({ page: 798, log: 763 }).viewSet, 798 - 106 - 26);
   assert.equal(read({ log: 800 }).viewSet, 800 + 35 - 106 - 26, 'a log shorter than the page less 35px');

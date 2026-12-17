@@ -63,7 +63,8 @@
  * auto mode's classifier refused it.
  *
  * The reducer also takes a `context` event, the agent's own account of what fills the context, of which the AgentEvent
- * types of src/engines/contract.js list only the one an engine sends (the Claude engine's after a switch of model):
+ * types of src/engines/contract.js list only the one an engine sends (the Claude engine's after a switch of model, and
+ * the OpenCode engine's of where OpenCode compacts):
  *   { type: 'context', used?, window?, modelWindow?, autoCompactAt?, categories?: [{ label, tokens, free? }], parts?: [{ label,
  *     tokens, count?, since? }], memoryFiles?: [{ path, tokens }], agents?: [{ name, tokens }] }
  * `used` and `window` are the agent's count of the context in use and of the window, `modelWindow`, where the agent
@@ -80,6 +81,8 @@
  * completed compaction leaves only autoCompactAt of it, and a change of model none: the rest tells of the context before.
  * The Claude engine gives one that counts nothing when its program switches model, { window, autoCompactAt, model,
  * modelId } (src/engines/claude/conversation.js readWindow()), `modelId` being the model picked as ui.model names it.
+ * The OpenCode engine gives one that counts nothing too, { window, autoCompactAt, modelId }, once it has worked out
+ * where OpenCode compacts the conversation on that model (src/opencode/compaction-point.js).
  * Such an account leaves one that counts in the same window and compacts at the same point as it is, since what that
  * one counted still holds; and a ui.model of the model it names keeps it, whichever of the two comes first.
  *
@@ -559,6 +562,13 @@ const shareWindow = (s, turn) => {
   const own = d && d.window > 0 ? (d.modelWindow === undefined ? d.window : d.modelWindow) : 0;
   return own > 0 ? own : turn.contextWindow;
 };
+/* The window a row's share is of while its turn runs: shareWindow's, but not the model list's alone, which in a Claude
+   Code conversation says 200,000 for a model it knows no window of (reportedFirst, the turn's `windowGuessed`). Until
+   the agent reports one, a call waits for it (callShares), as Claude Code Plus writes no share without a window. */
+const callWindow = (s, turn) => {
+  const w = shareWindow(s, turn);
+  return turn.windowGuessed && w === turn.contextWindow ? 0 : w;
+};
 
 /* OpenCode's replay of a saved turn has no times and no usage, so a duration under a second and a context share
    without usage are left out; they would show as 0s and ctx 0%. A Codex turn that took any time at all says it, 0s
@@ -642,7 +652,7 @@ function callFigures(s) {
   const own = s.engine !== 'claude' || turn.contextUsed != null;
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const facts = {
-    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, shareWindow(s, turn)), costUsd: s.costKnown && own ? s.costUsd : null,
+    durationMs: 0, contextUsed: used || 0, contextPct: contextPct(used, callWindow(s, turn)), costUsd: s.costKnown && own ? s.costUsd : null,
     model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved), effort: turn.effort || '', fast: turn.fast === true,
   };
   const waits = s.engine === 'claude' && facts.contextPct == null && facts.contextUsed > 0;
@@ -698,10 +708,10 @@ function figuresPatch(s, id, figures) {
    (rowFigures), with their shares of it once it is known. */
 function callShares(s) {
   const turn = s.turn;
-  if (!turn || !turn.unwindowed || !(turn.contextWindow > 0)) return s;
+  if (!turn || !turn.unwindowed || !(turn.contextWindow > 0) || !(callWindow(s, turn) > 0)) return s;
   for (const it of s.items) {
     if (!it || it.turn !== turn.id || !it.callFacts || !['tool', 'text', 'reasoning'].includes(it.kind)) continue;
-    const text = figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, shareWindow(s, turn)) }, s.engine);
+    const text = figuresText({ ...it.callFacts, contextPct: contextPct(it.callFacts.contextUsed, callWindow(s, turn)) }, s.engine);
     s = replace(s, it.id, it.kind === 'tool' ? { callFigures: text, callFacts: null } : { rowModel: text, callFacts: null });
   }
   return { ...s, turn: { ...s.turn, unwindowed: false } };
@@ -1044,6 +1054,7 @@ function startTurn(s, id, at, effort) {
       effort: typeof effort === 'string' ? effort : '',
       modelId: model ? model.id : '',
       contextWindow: model ? model.contextWindow || 0 : 0,
+      windowGuessed: !!model && model.contextWindow > 0 && !model.windowFromUsage && reportedFirst(s),
       tools: {},
       others: [],
       costUsd: 0,
@@ -1170,6 +1181,25 @@ function hushTurn(s, id) {
   return s;
 }
 
+/*
+ * The time a turn's duration counts from on a Claude Code or OpenCode page: the time of the turn's latest message at
+ * or before `end`, as its row shows it, which is where each of the turn's rows counts its delay from (chat.js delayIn),
+ * as Claude Code Plus times a reply from the latest prompt before it. A Claude Code message shows the time the program
+ * recorded it at once the program says so (userMessageTime), which a slow start puts seconds after the moment the turn
+ * began here; a conversation drawn again from its transcript begins the turn at that recorded time, so the duration
+ * reads the same before and after. A turn no message of its own began, and a Codex turn, count from when it began.
+ */
+function turnFrom(s, turn, end) {
+  if (s.engine === 'codex') return turn.startedAt;
+  for (let i = s.items.length - 1; i >= 0; i--) {
+    const it = s.items[i];
+    if (!it) continue;
+    if (it.kind === 'figures' && it.turn !== turn.id) break;
+    if (it.kind === 'user' && it.turn === turn.id && it.at > 0 && it.at <= end) return it.at;
+  }
+  return turn.startedAt;
+}
+
 function endTurn(s, ev, at) {
   const turn = s.turn;
   for (const toolItemId of Object.values(turn.tools)) {
@@ -1227,7 +1257,7 @@ function endTurn(s, ev, at) {
   const used = turn.contextUsed != null ? turn.contextUsed : own ? s.contextUsed : 0;
   const figures = {
     /* An engine that measured the turn (Codex's Turn.durationMs) says so; its start and end may be whole seconds. */
-    durationMs: Number.isFinite(ev.durationMs) && ev.durationMs >= 0 ? ev.durationMs : Math.max(0, at - turn.startedAt),
+    durationMs: Number.isFinite(ev.durationMs) && ev.durationMs >= 0 ? ev.durationMs : Math.max(0, at - turnFrom(s, turn, at)),
     contextUsed: used || 0,
     contextWindow: shareWindow(s, turn),
     contextPct: contextPct(used, shareWindow(s, turn)),
@@ -1544,25 +1574,73 @@ function foldUnchanged(rows) {
   return out;
 }
 
-/* The rows of a patch: OpenCode's apply_patch text (*** Update File: …) or a unified diff. */
+/* What git writes between a file's "diff --git" line and its "---" line: what was done to the file, none of its lines. */
+const GIT_FILE_HEAD = /^(?:(?:new|deleted) file mode \d+|(?:old|new) mode \d+|index \S+(?: \d+)?|(?:dis)?similarity index \d+%|(?:rename|copy) (?:from|to) .+)$/;
+
+/* The paths of a "diff --git a/<from> b/<to>" line: the same path twice in the usual case, which a space in it
+   leaves no doubt about, else split at the first " b/". */
+function gitDiffPaths(rest) {
+  const s = rest.trim();
+  const half = (s.length - 1) / 2;
+  if (Number.isInteger(half) && s[half] === ' ' && s.startsWith('a/') && s.startsWith('b/', half + 1) && s.slice(2, half) === s.slice(half + 3)) {
+    return { from: s.slice(2, half), to: s.slice(2, half) };
+  }
+  const m = /^a\/(.+?) b\/(.+)$/.exec(s);
+  return m ? { from: m[1], to: m[2] } : { from: s, to: s };
+}
+
+/* The path a "---" or "+++" line names, without git's "a/" or "b/" and without the time diff(1) writes after a tab
+   (git quotes a path with a tab in it); null for /dev/null, the side a file added or deleted does not have. */
+function diffSide(rest, prefix) {
+  const p = rest.split('\t')[0].trim();
+  return p === '/dev/null' ? null : p.startsWith(prefix) ? p.slice(prefix.length) : p;
+}
+
+/*
+ * The rows of a patch: OpenCode's apply_patch text (*** Update File: …) or a unified diff. Each file of a diff has a
+ * row naming it, "Add <path>" for one the diff adds and "Delete <path>" for one it deletes, by the side of its "---"
+ * and "+++" lines that is /dev/null or by what git says of it: a git diff's files start at their "diff --git" lines, so
+ * that one with no "---" and "+++" lines (an empty file added or deleted, a file only moved or made executable) is
+ * named too, and git's lines before its name are not taken for lines of the file.
+ */
 function patchOps(text) {
   const rows = [];
   const files = [];
   const lines = textLines(text);
+  /* A git diff's file whose row is still to come: its paths before and after, and 'Add' or 'Delete' when git says so. */
+  let git = null;
+  const name = (path, verb) => { files.push(path); rows.push({ k: 'f', t: verb ? `${verb} ${path}` : path }); git = null; };
+  const named = () => { if (git) name(git.verb === 'Delete' ? git.from : git.to, git.verb); };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     let m;
-    if (/^\*\*\* (Begin|End) Patch/.test(line) || /^(diff --git |index )/.test(line) || line.startsWith('\\')) continue;
+    if ((m = /^diff --git (.+)$/.exec(line))) { named(); git = { ...gitDiffPaths(m[1]), verb: '' }; continue; }
+    if (git && GIT_FILE_HEAD.test(line)) {
+      if (/^new file mode /.test(line)) git.verb = 'Add';
+      else if (/^deleted file mode /.test(line)) git.verb = 'Delete';
+      else if ((m = /^(?:rename|copy) (from|to) (.+)$/.exec(line))) git[m[1] === 'from' ? 'from' : 'to'] = m[2].trim();
+      continue;
+    }
+    if (/^\*\*\* (Begin|End) Patch/.test(line) || /^index /.test(line) || line.startsWith('\\')) continue;
     /* A file's two header lines; a removed line that starts with "--" is not one. */
-    if (line.startsWith('--- ') && (lines[i + 1] || '').startsWith('+++ ')) continue;
+    if (line.startsWith('--- ') && (lines[i + 1] || '').startsWith('+++ ')) {
+      const from = diffSide(line.slice(4), 'a/');
+      const to = diffSide(lines[i + 1].slice(4), 'b/');
+      const verb = to === null ? 'Delete' : from === null ? 'Add' : git ? git.verb : '';
+      if (to !== null || from !== null) name(to === null ? from : to, verb);
+      git = null;
+      i++;
+      continue;
+    }
+    named();
     if ((m = /^\*\*\* (Add|Update|Delete) File: (.+)$/.exec(line))) { files.push(m[2].trim()); rows.push({ k: 'f', t: `${m[1]} ${m[2].trim()}` }); continue; }
     if ((m = /^\*\*\* Move to: (.+)$/.exec(line))) { rows.push({ k: 'f', t: `Move to ${m[1].trim()}` }); continue; }
-    if ((m = /^\+\+\+ (?:b\/)?(.+)$/.exec(line)) && (lines[i - 1] || '').startsWith('--- ')) { const f = m[1].trim(); if (f !== '/dev/null') { files.push(f); rows.push({ k: 'f', t: f }); } continue; }
     if (line.startsWith('@@')) { rows.push({ k: '@', t: line }); continue; }
     if (line.startsWith('+')) rows.push({ k: '+', t: line.slice(1) });
     else if (line.startsWith('-')) rows.push({ k: '-', t: line.slice(1) });
     else rows.push({ k: ' ', t: line.startsWith(' ') ? line.slice(1) : line });
   }
+  named();
   return { rows, path: files[0] || '' };
 }
 
@@ -1713,9 +1791,9 @@ function todoSummary(todos) {
    that a row still finds its file at their start, however deep the folder the file is in. */
 const FILE_PATH_MAX = 1024;
 
-/* The file a call reads or writes: { path, line? }. */
+/* The file a call reads or writes: { path, line? }; a notebook a Claude Code NotebookEdit edits is its file too. */
 function fileOf(input, change) {
-  const where = input && typeof input === 'object' ? pick(input, PATH_KEYS) : undefined;
+  const where = input && typeof input === 'object' ? pick(input, [...PATH_KEYS, 'notebook_path']) : undefined;
   const p = where || (change && change.path) || '';
   if (!p || p.length > FILE_PATH_MAX || /[\n\0]/.test(p)) return null;
   const from = input && Number(input.offset);
@@ -2436,7 +2514,8 @@ function reduce(s, ev, now) {
         if (s.engine === 'codex' && found && found.todos && typeof ev.content === 'string' && ev.content.trim()) patch.explanation = clip(ev.content.trim(), 4000);
         if (s.engine === 'claude' && !ev.isError) s = taskCreated(s, found, ev.content);
         /* An OpenCode call the user denied on its card ends failed, in OpenCode's own words; it is marked declined, as
-           Claude Code says of a call the user declined, so that its row says Declined rather than Failed. */
+           Claude Code says of a call the user declined, so that its row says Declined rather than Failed. A replayed one
+           has no request: the OpenCode engine marks its result so (src/opencode/mapper.js outcomeOfError). */
         if (s.engine === 'opencode' && patch.state === 'error' && !patch.outcome && deniedOnCard(s, itemId)) patch.outcome = 'declined';
         s = replace(s, itemId, patch);
         const asked = s.items[indexOf(itemId)].questionItem;
@@ -2699,6 +2778,7 @@ function reduce(s, ev, now) {
           turn: {
             ...s.turn,
             contextWindow: win || s.turn.contextWindow,
+            ...(win ? { windowGuessed: false } : {}),
             contextUsed: used,
             costUsd: s.turn.costUsd + (cost || 0),
             costKnown: s.turn.costKnown || cost != null,
@@ -2743,12 +2823,16 @@ function reduce(s, ev, now) {
           waitMs: typeof ev.waitMs === 'number' ? ev.waitMs : 0,
           error: errorText(ev.error, s.engine),
           at,
-          /* What Codex says of its reconnects, for its page's line in the timeline: of how many attempts, whether its
-             server is busy, the details it gave and its own words. */
+          /* Of how many attempts, which Claude Code says too; and what Codex says of its reconnects, for its page's
+             line in the timeline: whether its server is busy, the details it gave and its own words. */
           ...('maxAttempts' in ev ? { maxAttempts: Number.isFinite(ev.maxAttempts) ? ev.maxAttempts : null } : {}),
           ...(typeof ev.serverBusy === 'boolean' ? { serverBusy: ev.serverBusy } : {}),
           ...(typeof ev.details === 'string' ? { details: ev.details } : {}),
           ...(typeof ev.message === 'string' ? { message: ev.message } : {}),
+          /* Why Claude Code retries, and whether it says when the retried request goes out, for the page's spinner
+             row and its note under it (media/retry-note.js). */
+          ...(typeof ev.reason === 'string' && ev.reason ? { reason: ev.reason } : {}),
+          ...(ev.hears === true ? { hears: true } : {}),
         },
       };
 
@@ -2796,7 +2880,8 @@ function reduce(s, ev, now) {
       const model = { id: m.id, name: m.name || '', vendor: m.vendor || '', contextWindow: kept || m.contextWindow || 0, ...(kept ? { windowFromUsage: true } : {}) };
       /* A running turn on this model gets its context window too, which OpenCode learns from the model's first call. */
       const turn = s.turn && (s.turn.modelId === m.id || !s.turn.modelId)
-        ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow } : s.turn;
+        ? { ...s.turn, modelId: m.id, contextWindow: model.contextWindow || s.turn.contextWindow,
+          windowGuessed: kept ? false : model.contextWindow > 0 ? reportedFirst(s) : !!s.turn.windowGuessed } : s.turn;
       /* The account stays with the model: the same model with or without its window's mark is one model, as a Claude Code
          conversation names it with the mark while a turn runs and without it between turns. One the agent gave for the
          model now picked (`modelId`, after its switch) stays too, should it come before the pick does. */

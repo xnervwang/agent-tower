@@ -62,9 +62,11 @@ test('a page in a tab has a header over the conversation with its title, Bookmar
     assert.deepEqual(buttons, [['headMarks', 'Bookmarks', 'bookmark'], ['headHistory', 'Open another conversation of this folder', 'history'], ['headNew', 'New conversation', 'add']]);
     chat.dispose();
   }
-  for (const engine of ['claude', 'opencode', 'codex']) {
+  /* In the sidebar a Claude Code or OpenCode page has the panel's header there, the title and Bookmarks
+     (claude-side-head.test.js). */
+  for (const engine of ['codex']) {
     const { panel, chat } = setup({ engine, inSidebar: true });
-    assert.doesNotMatch(panel.webview.html, /id="pageHead"/, `${engine} in the sidebar, whose title bar has those buttons${engine === 'codex' ? ', and where a Codex page draws Codex\'s own' : ''}`);
+    assert.doesNotMatch(panel.webview.html, /id="pageHead"/, `${engine} in the sidebar, whose title bar has those buttons, and where a Codex page draws Codex's own`);
     chat.dispose();
   }
 });

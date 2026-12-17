@@ -317,6 +317,7 @@ function dimShare(fg, bg, least) {
     head.append(SECTION_ICON[kind] ? icon(SECTION_ICON[kind]) : el('span', 'sl-head-gap'));
     head.append(name, count);
     const list = el('div', 'sl-list');
+    list.setAttribute('role', 'list');
     s.append(head, list);
     s._p = { head, name, count, list, rows: new Map() };
     return s;
@@ -325,11 +326,14 @@ function dimShare(fg, bg, least) {
   account._p.name.textContent = 'Account & usage';
   account._p.count.remove();
   account._p.list.className = 'sl-accounts';
+  account._p.list.removeAttribute('role');
   body.appendChild(account);
   const sectionEls = new Map();
 
   /* ── rows ── */
-  /* Each row is drawn by src/page/session-row.js, which the chat pages' history list draws its rows with too. */
+  /* Each row is drawn by src/page/session-row.js, which the chat pages' history list draws its rows with too. Here a
+     section's rows are a list and each row an item of it, so that a screen reader reads the name the row is given
+     (rowName); the buttons in a row stay buttons of their own. */
   const { makeRow, fillRow, markTitle } = agentTowerSessionRow.createRowPainter({
     el, icon, button, setText, themeColor, setLogo,
     term: () => term(),
@@ -353,7 +357,7 @@ function dimShare(fg, bg, least) {
     for (const row of rows) {
       seen.add(row.key);
       let r = cache.get(row.key);
-      if (!r) { r = makeRow(); cache.set(row.key, r); }
+      if (!r) { r = makeRow(); r.setAttribute('role', 'listitem'); cache.set(row.key, r); }
       fillRow(r, row, place);
       const at = list.children[i];
       if (at !== r) list.insertBefore(r, at || null);

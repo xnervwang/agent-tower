@@ -1013,7 +1013,7 @@ async function main() {
           && /^ctx 14% · cost \$0\.01 · \S/.test(callLine.figures || '') && callLine.aboveHead && callLine.turnFigures === 0,
           "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), as Claude Code Plus writes them over each tool call, not counted as a turn's figures", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
-          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with a grey dot of its own, its words starting where the calls\' names do, its time, delay and the model in small grey type before them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the four dots joined by a thin line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with nothing at its right, and under them a small grey "View diff" with no fill.',
+          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with a grey dot of its own, its words starting where the calls\' names do, its time, delay and the model in small grey type before them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the four dots joined by a thin line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Allow once (filled), 2 Allow in this project, 3 Deny with a small grey "Esc" at its right end, a fourth row of 4 and a box whose grey placeholder reads "Tell OpenCode what to do instead", and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
         // 3a. Folding a permission request with its arrow, across a reload of the page.
         if (asked) {
@@ -1118,10 +1118,13 @@ async function main() {
         await chat.click('#infoBtn');
         const infoRows = await until(() => chat.evaluate(() => { const b = document.getElementById('infoBox'); return b && !b.hidden ? [...b.querySelectorAll('.info-row')].map((r) => [r.querySelector('.info-label').textContent, r.querySelector('.info-value').textContent]) : null; }), 10000);
         const infoProcess = ((infoRows || []).find((r) => r[0] === 'Process') || [])[1] || '';
-        check(!!infoRows && infoRows.map((r) => r[0]).join() === 'Session,Process,Project,Transcripts,Token mode' && infoRows[0][1] === sessionId && /^\d+$/.test(infoProcess),
-          "the info button opens a box with the session id, the agent's process, the folder, where the agent keeps the conversation and the token mode", infoRows);
+        const infoVersion = ((infoRows || []).find((r) => r[0] === 'Version') || [])[1] || '';
+        const ranVersion = ((await ext('return api.test.backendInfo();')) || {}).version || {};
+        check(!!infoRows && infoRows.map((r) => r[0]).join() === 'Session,Process,Version,Project,Transcripts,Token mode' && infoRows[0][1] === sessionId && /^\d+$/.test(infoProcess)
+          && !!infoVersion && infoVersion === ranVersion.text,
+          "the info button opens a box with the session id, the agent's process, the version of the OpenCode running, the folder, where the agent keeps the conversation and the token mode", { infoRows, ranVersion });
         await shot('04y-info', { features: ['session info'],
-          expect: 'Above the message box, opened from its "ℹ" button, a box about 400 pixels wide with rows Session (an id starting ses_), Process (a number), Project, Transcripts (a path) and Token mode (All features), each a grey label and its value; no "Copy all" button.',
+          expect: 'Above the message box, opened from its "ℹ" button, a box about 400 pixels wide with rows Session (an id starting ses_), Process (a number), Version (2.0.0-fake), Project, Transcripts (a path) and Token mode (All features), each a grey label and its value; no "Copy all" button.',
           part: '#workbench\\.parts\\.editor' });
         await chat.press('#input', 'Escape');
         const infoClosed = await chat.evaluate(() => document.getElementById('infoBox').hidden);
@@ -1148,6 +1151,35 @@ async function main() {
         check(!!ringBox && /10% of context remaining\./.test(ringBox) && /28\.8k \/ 32\.0k tokens \(90%\)/.test(ringBox) && ringBoxClosed,
           'hovered, the ring opens a box with what is left of the window and the count; Esc closes it', { ringBox, ringBoxClosed });
         await chat.hover('#input');
+        /* With where OpenCode compacts the conversation on its own, as the OpenCode engine gives it (a `context` event,
+           src/opencode/compaction-point.js), the box's first line says how much is left until then, as the Claude Code
+           panel says it of Claude Code: 20,000 tokens in use of the 170,000 at which OpenCode 2.4.1 compacts a
+           200,000-token window with no compaction buffer set. Without that point, with compaction.auto off, it says how
+           much of the window is left. The head is the view model's for those events. */
+        const viewModel = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
+        const ringModel = { id: 'fake/fake-large', name: 'Fake Large', contextWindow: 200000 };
+        const pointHead = (point) => {
+          const at = Date.now();
+          const events = [{ type: 'ui.model', model: ringModel, at }, { type: 'userMessage', text: 'Count.', at }, { type: 'turnStart', turnId: 'ring1', at },
+            { type: 'usage', input: 20000, output: 200, contextUsed: 20000, contextWindow: 200000, at },
+            ...(point ? [{ type: 'context', window: 200000, autoCompactAt: point, modelId: ringModel.id, at }] : []),
+            { type: 'turnEnd', turnId: 'ring1', reason: 'endTurn', at }];
+          const head = viewModel.toView(viewModel.reduceAll(events, viewModel.reduce(viewModel.initialState(), { type: 'ui.agent', engine: 'opencode' }), at)).head;
+          return { ...head, status: 'idle', title: 'Renamed in the fake run', queued: [], background: [] };
+        };
+        const firstLineWith = async (point) => {
+          await chat.evaluate((h) => window.postMessage({ type: 'update', items: [], head: h }, '*'), pointHead(point));
+          await sleep(300);
+          await chat.hover('#ring');
+          const lines = await until(() => chat.evaluate(() => { const b = document.getElementById('ctxBox'); return b && !b.hidden ? [...b.querySelectorAll(':scope > .ctx-remaining')].map((x) => x.textContent) : null; }), 5000);
+          await chat.press('#ring', 'Escape');
+          await until(() => chat.evaluate(() => document.getElementById('ctxBox').hidden), 5000);
+          await chat.hover('#input');
+          return lines;
+        };
+        const untilCompact = await firstLineWith(170000), noPoint = await firstLineWith(0);
+        check(!!untilCompact && untilCompact[0] === '88% of context remaining until auto-compact.' && !!noPoint && noPoint[0] === '90% of context remaining.',
+          'with where OpenCode compacts the conversation, the box over the ring says how much is left until then; without it, how much of the window is left', { untilCompact, noPoint });
         /* An arc with round caps reaches past each end of its dash. When the ring is nearly full, the dash is short enough
            that the caps leave a gap; with nothing used the arc is its least share (chat.js RING_LEAST), as the Claude Code
            panel draws a new conversation's ring. Each head carries the count and the window
@@ -1469,8 +1501,8 @@ async function main() {
           await chat.press('#input', 'Escape');
           const v1Backend = await ext('return api.test.backendInfo();');
           const v1Version = v1Backend && v1Backend.version ? v1Backend.version.text || `${v1Backend.version.major}.${v1Backend.version.minor}.${v1Backend.version.patch}` : '';
-          check(v1Items.includes('Fork Conversation') && !v1Rewind && v1Version === '1.19.6' && !!v1Backend && (v1Info || '').includes(`Process${v1Backend.pid}`),
-            'on OpenCode 1 the tab offers Fork (its ACP has session/fork), the page offers no rewind, and the info box names the acp process of OpenCode 1.19.6',
+          check(v1Items.includes('Fork Conversation') && !v1Rewind && v1Version === '1.19.6' && !!v1Backend && (v1Info || '').includes(`Process${v1Backend.pid}Version1.19.6`),
+            'on OpenCode 1 the tab offers Fork (its ACP has session/fork), the page offers no rewind, and the info box names the acp process and its version, OpenCode 1.19.6',
             { items: v1Items, rewind: v1Rewind, info: v1Info, version: v1Version });
           await shot('04z2-v1-info', { features: ['session info on OpenCode 1'],
             expect: 'The chat page of OpenCode 1.19.6 with no "Rewind to here" on the user messages; the info box may still be closing.',
@@ -2870,11 +2902,13 @@ async function main() {
             const runs = real ? { db: path.join(xdgEnv.XDG_DATA_HOME, 'opencode', 'opencode.db') } : { db: path.join(p.agentHome, 'fake-backend.json') };
             /* On Windows the folder's drive letter can come back upper or lower case. */
             const samePath = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
-            check(!!info && info.map((r) => r[0]).join() === 'Session,Process,Project,Transcripts,Token mode' && infoOf.Session === sessionId && /^\d+$/.test(infoOf.Process || '')
+            const ranVersion = ((await ext('return api.test.backendInfo();')) || {}).version || {};
+            check(!!info && info.map((r) => r[0]).join() === 'Session,Process,Version,Project,Transcripts,Token mode' && infoOf.Session === sessionId && /^\d+$/.test(infoOf.Process || '')
+              && !!infoOf.Version && infoOf.Version === ranVersion.text
               && samePath(infoOf.Project, p.folder) && samePath(infoOf.Transcripts || '', runs.db) && infoOf['Token mode'] === 'All features',
-            "the info box shows the session, OpenCode's acp process, the folder, the session database and the token mode, in that order", infoOf);
+            "the info box shows the session, OpenCode's acp process, the version of that OpenCode, the folder, the session database and the token mode, in that order", { infoOf, ranVersion });
             await shot('21-info', { features: ['session info'],
-              expect: `A box with no heading, about 400 pixels wide, opened from the "ℹ" button under the message box and drawn 6 pixels above it, with Session, Process (a number), Project, Transcripts (a path ending ${path.basename(runs.db)}) and Token mode (All features), each a grey label and its value; no Copy all button.`,
+              expect: `A box with no heading, about 400 pixels wide, opened from the "ℹ" button under the message box and drawn 6 pixels above it, with Session, Process (a number), Version (${ranVersion.text || 'the version of OpenCode'}), Project, Transcripts (a path ending ${path.basename(runs.db)}) and Token mode (All features), each a grey label and its value; no Copy all button.`,
               part: '#workbench\\.parts\\.editor' });
             await chat.press('#input', 'Escape');
 
@@ -3098,6 +3132,43 @@ async function main() {
       //    right (lib/gap-ci.js).
       const firstText = real ? '列出工作目录下的文件' : 'subtracted instead of adding';
       const reloadCtx = { page, call, ext, check, until };
+      /* A write and an edit denied on their cards, for their rows once the conversation is reopened from OpenCode's
+         history, which holds no requests: as while their turn ran, each ends in Declined, not Failed, and the edit keeps
+         Open diff, as the Claude Code panel's row of a change you declined does (a write of a new file has Open in editor
+         whatever its end, claude-write-open.js). Fake backend only: the fake asks before it writes. */
+      const DENIED_WRITE = 'declined-on-card.txt', DENIED_EDIT = 'declined-edit.txt';
+      const deniedRows = (names) => names.map((name) => {
+        const row = [...document.querySelectorAll('#log .tool')].find((t) => ((t.querySelector('.tool-summary') || {}).textContent || '').includes(name));
+        const state = row && row.querySelector('.tool-state');
+        const diff = row && row.querySelector('.tool-open-diff');
+        return row && state && state.textContent.trim()
+          ? { name, state: state.textContent.trim(), declined: state.classList.contains('declined'), button: !!diff && !diff.hidden ? diff.title : '' } : null;
+      });
+      const bothRead = (f) => until(async () => { const r = await f.evaluate(deniedRows, [DENIED_WRITE, DENIED_EDIT]); return r.every(Boolean) ? r : null; }, 15000);
+      const rowsDeclined = (r) => !!r && r.every((x) => x.state === 'Declined' && x.declined) && r[1].button === 'Open diff';
+      let deniedLive = null;
+      if (!real) {
+        fs.writeFileSync(path.join(p.folder, DENIED_EDIT), 'before\n');
+        const deniedPage = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
+        if (deniedPage) {
+          const DENY = '#log .permission:not(.settled) .perm-actions > button[data-decision="deny"]:not([hidden])';
+          const settled = () => deniedPage.evaluate(() => document.querySelectorAll('#log .permission.settled').length);
+          const from = await settled();
+          await deniedPage.fill('#input', `Use the write tool to create a file named ${DENIED_WRITE} containing exactly no, then use the edit tool to change ${DENIED_EDIT} so that it contains exactly: after Then reply with only the word declinedboth.`);
+          await deniedPage.press('#input', 'Enter');
+          for (let n = 1; n <= 2; n++) {
+            const deny = await until(() => deniedPage.$(DENY), 30000);
+            if (!deny) break;
+            await deny.click();
+            await until(async () => ((await settled()) >= from + n) || null, 10000);
+          }
+          await until(() => deniedPage.evaluate(() => (document.body.dataset.status === 'idle' && !document.querySelector('#log .permission:not(.settled)')) || null), 30000);
+          deniedLive = await bothRead(deniedPage);
+        }
+        const kept = (() => { try { return fs.readFileSync(path.join(p.folder, DENIED_EDIT), 'utf8'); } catch (_) { return null; } })();
+        check(rowsDeclined(deniedLive) && !fs.existsSync(path.join(p.folder, DENIED_WRITE)) && kept === 'before\n',
+          'a write and an edit denied on their cards change nothing, and their rows end in Declined, the edit with Open diff', { rows: deniedLive, kept });
+      }
       /* Opening a tab again under its conversation's title (extension.js retitleTab) is on for this check only: where VS
          Code names a tab after its resource alone, it replaces the page that the other steps hold. Turned on, it looks at
          the tab in front, which has had a title since before its resource could carry one; this VS Code shows the title
@@ -3156,6 +3227,11 @@ async function main() {
       const again = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
       const history = again && await until(() => again.evaluate((re) => new RegExp(re).test(document.getElementById('log').textContent), firstText), 30000);
       check(!!history, 'the restored tab shows the conversation so far');
+      if (!real) {
+        const deniedAfter = again ? await bothRead(again) : null;
+        check(rowsDeclined(deniedAfter),
+          "reopened from OpenCode's history, the write and the edit denied on their cards still end in Declined, not Failed, and the edit keeps Open diff", { live: deniedLive, reopened: deniedAfter });
+      }
       if (again && documentsSent) {
         const cards = await until(() => again.evaluate((words) => {
           const u = [...document.querySelectorAll('#log .msg.user')].find((m) => m.textContent.includes(words));
@@ -3204,7 +3280,7 @@ async function main() {
       }
       await gapCi.checkTabs(reloadCtx, reloadTabs);
       await shot('07-after-reload', { features: ['reload', 'restored history'],
-        expect: 'After the reload the editor area is split in two again. On the left, two chat tabs; the one in front shows the same conversation as before: its messages, the tool rows on the line down the left and its last reply. A question answered before the reload, where it is in view, is the same row as before: "Question" with "Answered" and a chevron at the right, and its box with the choice checked, and no plain "question" tool row. On the right, a third chat tab with "Reply with only the word charlie." and the reply "charlie".',
+        expect: 'After the reload the editor area is split in two again. On the left, two chat tabs; the one in front shows the same conversation as before: its messages, the tool rows on the line down the left and its last reply. The write of declined-on-card.txt and the edit of declined-edit.txt denied before the reload, where they are in view, each end in a grey "Declined", not a red "Failed". A question answered before the reload, where it is in view, is the same row as before: "Question" with "Answered" and a chevron at the right, and its box with the choice checked, and no plain "question" tool row. On the right, a third chat tab with "Reply with only the word charlie." and the reply "charlie".',
         part: '#workbench\\.parts\\.editor' });
       // 7b. Messages delivered while a turn runs wait behind it: a supervisor's for the user, one from another
       // conversation and a hand-off. A reload stops the turn; once the window is back, each is sent once, in the order
@@ -4959,6 +5035,86 @@ async function main() {
        light theme, and Tab through the row in the order it is seen with the model's name over the buttons, on the
        stand-in claude program (lib/claude-footer-marks.js). */
     if (!real && step('claude-footer-marks')) await require('./lib/claude-footer-marks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A quote in a Claude Code reply as the Claude Code panel's new look draws one: no fill, a 2px bar in the control
+       edge colour, the words 10px in and one quoted line one line high, in a dark, a light and a high contrast theme, on
+       the stand-in claude program (lib/claude-reply-quote.js). */
+    if (!real && step('claude-reply-quote')) await require('./lib/claude-reply-quote').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A subagent picked in the subagent filter with Focus view on shows its rows alone, no line of the main
+       conversation's calls, on the stand-in claude program (lib/claude-subagent-only-rows.js). */
+    if (!real && step('claude-subagent-only-rows')) await require('./lib/claude-subagent-only-rows').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
+       turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
+    if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* What a Claude Code request card says, as the Claude Code panel's new look says it: more than two rules named one
+       by one in the second answer while that takes five of its lines, and read out in full; a switch to plan mode alone
+       not named; a file's name in the title's lines, a backslash part of it on Linux and macOS; no View diff line; a
+       Read headed by its file, its folder in full under it; the box of the input's fields of a Monitor, a WebSocket
+       Monitor and an MCP tool's call, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-card-asks.js). */
+    if (!real && step('claude-card-asks')) await require('./lib/claude-card-asks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The dialog of the change a Claude Code call proposes while its request waits with its card folded to its title,
+       opened from the row's change by a click or Enter: its place, look, focus and how it closes, in a dark, a light and
+       a high contrast theme, on the stand-in claude program (lib/claude-diff-preview.js). */
+    if (!real && step('claude-diff-preview')) await require('./lib/claude-diff-preview').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
+    /* /reset lighting Clear session, /copy's words, a table's long words breaking, Needs input's pill, the sidebar's +
+       reading New Session and Ctrl+Esc from the sidebar's message box to the file editor, on the stand-in claude
+       program (lib/claude-y6-misc.js). */
+    if (!real && step('claude-y6-misc')) await require('./lib/claude-y6-misc').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* What a failed command printed, line by line on a Claude Code page about 742 pixels wide, as the new look draws
+       it: its errors in the panel's error ink, a PowerShell record's message among them, the lines of a long output
+       held to six, four, two or eight rows, Show more under them and every line whole after it, in a dark, a light
+       and a high contrast theme, where the box is edged in the error ink, on the stand-in claude program; then an
+       OpenCode page drawn the same, and a Codex page keeping its own box (lib/claude-failed-out.js). */
+    if (!real && step('claude-failed-out')) await require('./lib/claude-failed-out').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* /clear with words in a Claude Code conversation with no reply yet: a new conversation, none of the words sent, and
+       only "The text after /clear wasn’t sent." on its page, in Dark Modern and Light Modern, on the stand-in claude
+       program (lib/claude-clear-empty.js). */
+    if (!real && step('claude-clear-empty')) await require('./lib/claude-clear-empty').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* /fork on a Claude Code page in the side bar: the copy shows there in place of the original, with what a /rename
+       printed after the reply, no figures of the original's under the reply it copied, and the original's time on its
+       first message, on the stand-in claude program (lib/claude-side-fork.js). */
+    if (!real && step('claude-side-fork')) await require('./lib/claude-side-fork').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* A background command's row, hover text and details on the Agent map have the whole description its Bash call was
+       given, as the Claude Code panel shows them, the details' title at most three lines, on the stand-in claude
+       program (lib/claude-map-task-title.js). */
+    if (!real && step('claude-map-task-title')) await require('./lib/claude-map-task-title').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The foot of a Claude Code command's whole output where no other fold draws one, a short listing's and a failed
+       command's: Show less with the focus where its count of more lines or Show more was, its arrow up and read out as
+       its words, Open in editor at its right, in the quiet ink, its words underlined in a high contrast theme; Show less
+       folds the box again, the button kept where it was in the view, and Show more is back at once under the short
+       listing; from the keyboard too, a held key's repeat doing nothing, in a dark, a light and a high contrast theme,
+       on the stand-in claude program (lib/claude-out-less.js). */
+    if (!real && step('claude-out-less')) await require('./lib/claude-out-less').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code turn's duration counted from the time the program recorded its message at, and the MCP tools row of
+       the Context usage table, on the stand-in claude program, slow to start (lib/claude-mcp-row-turn-time.js). */
+    if (!real && step('claude-mcp-row-turn-time')) await require('./lib/claude-mcp-row-turn-time').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The working line of a Claude Code turn whose model call is retried: the reason on the row and "Retrying in 15s ·
+       attempt 7 of 15" under it, in a dark and a light theme, on the stand-in claude program (lib/claude-retry-note.js). */
+    if (!real && step('claude-retry-note')) await require('./lib/claude-retry-note').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
+    /* The header of a Claude Code conversation in the secondary side bar as the Claude Code panel's new look draws it
+       there: the title and Bookmarks alone, 28px high with no hairline, not drawn before a title; the title renamed in
+       its box, in Dark 2026 and Light 2026, on the stand-in claude program (lib/claude-side-head.js). */
+    if (!real && step('claude-side-head')) await require('./lib/claude-side-head').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* The command menu the / button opens on a Claude Code page: a Filter commands… field at its top that has the
+       keyboard and filters the list, the box left as it was and the button drawn pressed, in a dark, a light and a high
+       contrast theme, with its keys, on the stand-in claude program (lib/claude-filter-commands.js). */
+    if (!real && step('claude-filter-commands')) await require('./lib/claude-filter-commands').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The keys the message box hands to a Claude Code question's card over it: the next question after one answered over
+       the box's unchanged draft, Up and Down in the empty box into its answers or to Submit answer, Esc there cancelling
+       it, on the stand-in claude program (lib/claude-ask-over-keys.js). */
+    if (!real && step('claude-ask-over-keys')) await require('./lib/claude-ask-over-keys').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The lists and fenced code of a message you typed on a Claude Code page as the Claude Code panel's new look draws
+       them: each list item's mark a dot, the block filled with its language at its top right and its fences taking no
+       room, every character kept, in a dark, a light and a high contrast theme, on the stand-in claude program
+       (lib/claude-user-marks.js). */
+    if (!real && step('claude-user-marks')) await require('./lib/claude-user-marks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The agent map of a Claude Code conversation once a subagent its turn waited for has ended: listed while only a command
+       left in the background runs, and the pill kept, grey, once nothing runs, on the stand-in claude program
+       (lib/claude-ended-subagents.js). */
+    if (!real && step('claude-ended-subagents')) await require('./lib/claude-ended-subagents').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A started Monitor's line: Show output while the watch runs, opening the agent map on its task, the words opening
+       the call's whole text, on the stand-in claude program (lib/claude-monitor-started.js). */
+    if (!real && step('claude-monitor-started')) await require('./lib/claude-monitor-started').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A Codex conversation's agent map pill for a paused and a blocked goal on a line of its own under the row of buttons,
        at its right end, at widths from 262 to 786px (lib/cx-goalpill.js). */
     if (!real && step('cx-goalpill')) await require('./lib/cx-goalpill').run({ page, call, check, shot, until, sleep, frameWith });
@@ -4966,6 +5122,30 @@ async function main() {
        lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
        nothing (lib/cx-bgstop.js). */
     if (!real && step('cx-bgstop')) await require('./lib/cx-bgstop').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex conversation signed in through Amazon Bedrock: no Log out in its Settings menu, Log Out of Codex run anyway
+       says why and logs nothing out, and the Command Palette then leaves it out (lib/cx-bedrocklogout.js). */
+    if (!real && step('cx-bedrocklogout')) await require('./lib/cx-bedrocklogout').run({ page, call, check, shot, until, sleep, frameWith });
+    /* The words of a Claude Code page's switch line plain while they fit and a button that opens them once a narrowed
+       page cuts them short, "Switched model" on a page 330px wide or less, on the stand-in claude program
+       (lib/claude-switch-cut.js). */
+    if (!real && step('claude-switch-cut')) await require('./lib/claude-switch-cut').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Open diff on a wide Claude Code page's Edit rows: drawn and opening the diff where it has room before the counts,
+       not drawn where a long folder runs up to them, the pointer there finding the folder's words, in a dark, a light
+       and a high contrast theme, on the stand-in claude program (lib/claude-open-diff-wide.js). */
+    if (!real && step('claude-open-diff-wide')) await require('./lib/claude-open-diff-wide').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Grep's and a Glob's count that opens the whole result, a NotebookEdit's link to its notebook and a background
+       command's Show output, on the stand-in claude program (lib/claude-call-entries.js). */
+    if (!real && step('claude-call-entries')) await require('./lib/claude-call-entries').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A long shell command of one line folded to four rows of its box with Show more and Open in editor under it, the
+       command that ran and the same one declined, in a dark, a light and a high contrast theme; Show more and Show less,
+       Open in editor opening the command alone; and a subagent's report formatted under Show as written in its details,
+       on the stand-in claude program (lib/claude-command-fold.js). */
+    if (!real && step('claude-command-fold')) await require('./lib/claude-command-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A click on a call row's head where the row's state is the button that folds it (Declined, Failed, a count, a
+       write's lines, Command while a command waits): only the button opens and shuts the row, a click on the head's
+       name, folder or empty room does nothing and the pointer there is the page's own, on a Claude Code page in a dark
+       and a light theme and on an OpenCode page, on the stand-in claude program (lib/claude-head-click.js). */
+    if (!real && step('claude-head-click')) await require('./lib/claude-head-click').run({ page, call, check, shot, until, sleep, folder: p.folder, root, frameWith });
     /* A new Codex conversation's first message, in a tab, in the sidebar's empty view and from New Codex Conversation in
        the Sidebar: the conversation it starts takes over the page it was typed on, which is not loaded again, and no tab
        is opened or closed for it; before it the page offers no Branch chat (lib/cx-firstsend.js). */

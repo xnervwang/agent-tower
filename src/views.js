@@ -38,6 +38,9 @@ const sessionStore = require('./session-store');
 const sessionRules = require('./session-rules');
 const noticeTime = require('./notice-time');
 const { createUnshown } = require('./unshown-runs');
+const { createEndedWork } = require('./supervisors/turn-ends');
+const windowEvents = require('./supervisors/window-events');
+const supervisorKeys = require('./supervisors/keys');
 
 const CONFIG = 'agentTower';
 const REFRESH_MS = 30000;
@@ -629,6 +632,17 @@ function create(host, opts = {}) {
   keep(sessionList);
   listed = sessionList.list;
   let attentionLists = [];
+  /* The background work the conversations of this window's chat pages started that ended without finishing, from their
+     events (src/supervisors/window-events.js, turn-ends.js), for the supervisors' notices while the conversation host
+     does not carry them out: this window's session table has it (supervisors/window.js endedWorkOf), and so does its
+     attention file, from which the window that shows a conversation's lead tells the lead of it. */
+  const unfinished = createEndedWork();
+  keep(windowEvents.onEvent((x) => unfinished.event(x.key, x.ev)));
+  const endedWorkOf = (sourceId, sessionId) => unfinished.of(supervisorKeys.keyOf(sourceId, sessionId));
+  const withEnded = (sourceId, list) => list.map((c) => {
+    const w = c ? endedWorkOf(sourceId, c.sessionId) : [];
+    return w.length ? Object.assign({}, c, { endedWork: w }) : c;
+  });
   /* The sources' lists with the conversations the conversation host runs with no window showing them, which no source
      lists, taken from the session list's rows (src/unshown-runs.js). */
   const unshown = createUnshown();
@@ -709,7 +723,7 @@ function create(host, opts = {}) {
       if (passManaged()) recheckSummaries();
     }
     attentionLists = gathered.map(({ entry, all, askedAt }) => ({ sourceId: entry.id, label: sources.labelOf(entry.source),
-      conversations: withQuestions(entry.id, all), askedAt }));
+      conversations: withEnded(entry.id, withQuestions(entry.id, all)), askedAt }));
     needs.publish(withUnshown(attentionLists));
     needs.refresh();
   };
@@ -1685,7 +1699,8 @@ function create(host, opts = {}) {
         procsOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.procs) ? r.procs : []; },
         workOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.work) ? r.work : undefined; },
         archivedOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return !!(r && r.archived); },
-        createdOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && r.createdAt) || 0; } }));
+        createdOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && r.createdAt) || 0; },
+        endedWorkOf }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }
   claimTab(true);

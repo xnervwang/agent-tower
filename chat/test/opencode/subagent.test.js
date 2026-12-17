@@ -29,8 +29,10 @@ function setup(t, script, version, more = {}) {
   if (!more.root) t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const starter = fakeStarter(script, more.extra || []);
   const calls = [];
-  /* `opencode debug paths` names OpenCode's database, for when the user last wrote (user-times.js): not a question about sessions. */
-  const execFile = more.execFile || ((file, args, opts, cb) => { if (!(args[0] === 'debug' && args[1] === 'paths')) calls.push(args); cb(new Error('not expected')); });
+  /* `opencode debug paths` names OpenCode's database, for when the user last wrote (user-times.js), and `opencode api
+     config.get` and `model.list` read where OpenCode compacts (compaction-point.js): not questions about sessions. */
+  const notAboutSessions = (args) => (args[0] === 'debug' && args[1] === 'paths') || (args[0] === 'api' && (args[1] === 'config.get' || args[1] === 'model.list'));
+  const execFile = more.execFile || ((file, args, opts, cb) => { if (!notAboutSessions(args)) calls.push(args); cb(new Error('not expected')); });
   const oc = createOpenCode({
     root,
     findOpenCode: () => ({ path: '/fake/bin/opencode', version }),

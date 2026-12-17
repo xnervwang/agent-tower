@@ -19,8 +19,9 @@ body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* What the title names runs on in its one line, cut by the ellipsis where the line ends: the panel sets it apart as a
-   block of balanced lines only while the card is open (claude-look.css .perm-title .tool-name). */
+/* What the title names runs on in its one line, cut by the ellipsis where the line ends: the panel sets a tool's name
+   apart as a block of balanced lines only while the card is open, and a file's name never (claude-look.css .perm-title
+   .tool-name). */
 body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title .tool-name {
   display: inline;
   text-wrap: inherit;

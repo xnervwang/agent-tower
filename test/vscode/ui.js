@@ -2884,6 +2884,35 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       .map((r) => [r.querySelector('.sl-title').textContent, r.querySelector('.sl-away').dataset.away]).sort());
     check(sameList(away.map((x) => x.join(':')), [`${SLT.other}:window`, `${SLT.ocTerm}:terminal`].sort()),
       'a row open in another VS Code window ends in a windows icon and one open in a terminal ends in a terminal icon; no other row has one', away);
+    /* A row's name for a screen reader says what it is doing before its title and its time, as the Claude Code panel's
+       session rows do; a worktree's name goes after the title. */
+    const names = await sl.evaluate(() => Object.fromEntries([...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')]
+      .map((r) => [r.querySelector('.sl-title').textContent, { name: r.getAttribute('aria-label') || '', time: r.querySelector('.sl-time').textContent }])));
+    const nameWants = [[SLT.perm, 'Needs input'], [SLT.ask, 'Needs input'], [SLT.askrun, 'Needs input'], [SLT.run, 'Working in this window'],
+      [SLT.ocTerm, 'Working in a terminal or another program'], [SLT.other, 'Open in another VS Code window'], [SLT.unread, 'Unread'], [SLT.quiet, ''],
+      [SLT.weeks, '', 'feature-x']];
+    const nameMisses = nameWants.filter(([t, doing, tree]) => !names[t] || !names[t].time || names[t].name !== [doing, t, tree, names[t].time].filter(Boolean).join(', '));
+    check(!nameMisses.length,
+      'each row\'s name for a screen reader starts with Needs input on the three waiting for the user, Working in this window or in a terminal on a running one, Unread, or where it is open, and with its title on a closed idle one; then its title, its worktree and its time',
+      nameMisses.map(([t, doing, tree]) => ({ title: t, want: [doing, t, tree].filter(Boolean).join(', '), got: names[t] })));
+    /* A name on an element with no role may not be read, so each section's rows are a list and each row an item of it;
+       a row's buttons stay buttons of their own, inside no other control. The Account & usage section's lines are not
+       conversations and are no list. */
+    const roles = await sl.evaluate(() => {
+      const sections = [...document.querySelectorAll('.sl-section')].filter((s) => s.dataset.key !== 'account').map((s) => {
+        const list = s.querySelector(':scope > .sl-list');
+        const rows = list ? [...list.children] : [];
+        return { key: s.dataset.key, list: list ? list.getAttribute('role') : null, rows: rows.length,
+          items: rows.filter((r) => r.getAttribute('role') === 'listitem' && !!r.getAttribute('aria-label')).length,
+          buttons: rows.flatMap((r) => [...r.querySelectorAll('.sl-act')]).map((b) => [b.tagName, b.getAttribute('aria-label') || '', b.parentElement.closest('[role]') === b.closest('.sl-row')]) };
+      });
+      const accounts = document.querySelector('.sl-section[data-key="account"] > .sl-accounts');
+      return { sections, account: accounts ? accounts.getAttribute('role') : 'missing' };
+    });
+    const roleFaults = roles.sections.filter((s) => s.list !== 'list' || s.items !== s.rows || !s.buttons.every(([tag, name, own]) => tag === 'BUTTON' && !!name && own));
+    check(roles.sections.some((s) => s.key === 'ungrouped' && s.rows > 0) && !roleFaults.length && roles.account === null,
+      'each section\'s rows are a list (role list) of items (role listitem) that carry the row\'s name, and each row\'s buttons are buttons with their names inside no other control; Account & usage is no list',
+      { faults: roleFaults, account: roles.account, sections: roles.sections.map((s) => [s.key, s.list, s.rows, s.items]) });
     await look('sessions-dark', { expect: 'The Conversations side bar of Agent Tower in a dark theme: a New bar (an agent logo with a caret, New in tab highlighted with its whole label, then New in sidebar, or only a side bar icon for it where its label does not fit), then the hourglass toggle in a square of its own with a small gap before it; under them, at the right on a row of its own, the filter button: a small funnel drawn in lines, with no fill and no frame; then the section bands: no RECENTLY CLOSED, and UNGROUPED with a count (the list goes on below the picture). Rows have a logo (blue square for Codex, orange circle for Claude Code, a dark square with a light core for OpenCode) with a coloured dot at its top right where something runs or waits: green, a hollow green ring, red, a hollow red ring; no dot is blue. Fix the sessions page filter has a solid deep blue stripe at its start and a blue-tinted background; Open in another window and OpenCode in a terminal have a stripe outlined in that blue and dimmed text. Review archive sweep has a small orange dot just before its time, and the times of all rows line up at the right edge. Quiet for three weeks, if it is in the picture, has a feature-x badge and a red · 2 processes after its title.' },
       sidebarBox());
     await exec('notifications.clearAll');
@@ -3332,6 +3361,15 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await slRowLoc(SLT.other).hover();
     const said = await until(async () => { const t = await slHover(); return /Open in the VS Code window "proj-b \[SSH: host-b\]"/.test(t) && t; }, 5000, 200);
     check(!!said && /Session ID: sl-other/.test(said) && /Ungrouped/.test(said), 'the hover box of a conversation open in another window names that window, the section and the session id', said || await slHover());
+    /* Hovered, the row keeps its name, and the buttons drawn in place of its time keep theirs. */
+    const hoveredName = await sl.evaluate((t) => {
+      const r = [...document.querySelectorAll('.sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
+      return r ? { name: r.getAttribute('aria-label') || '', time: r.querySelector('.sl-time').textContent,
+        buttons: [...r.querySelectorAll('.sl-act:not(.sl-hidden)')].map((b) => b.getAttribute('aria-label') || '') } : null;
+    }, SLT.other);
+    check(!!hoveredName && !!hoveredName.time && hoveredName.name === `Open in another VS Code window, ${SLT.other}, ${hoveredName.time}`
+      && hoveredName.buttons.includes('Pin') && hoveredName.buttons.includes('Archive') && hoveredName.buttons.every(Boolean),
+    'hovered, that row\'s name for a screen reader is still Open in another VS Code window, its title and its time, and its buttons keep their names', hoveredName);
     await look('sessions-hover', { pointer: true, expect: 'A hover box next to the row Open in another window (under it, or above it when there is no room below), saying Codex · Ungrouped, the session ID sl-other, when it started and when it was last active on two lines, and Open in the VS Code window "proj-b [SSH: host-b]".' }, sidebarBox());
     await page.mouse.move(5, 5);
     await sleep(300);
@@ -5061,6 +5099,31 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         page.locator('#workbench\\.parts\\.panel'));
       await f.hover('.who');
       check(!!(await until(() => f.evaluate(() => !document.querySelector('[data-sup-why]')), 5000, 200)), 'and moving off takes the box away');
+      /* The background work a conversation of this window's chat pages started that ended without finishing, as those
+         pages hear of it from its events (src/supervisors/window-events.js, src/views.js), with the conversation host not
+         carrying the supervisors out: its lead is told of each once, a `claude --bg` session another program stopped and
+         a `claude -p` worker that ended in the middle of a turn, and not of a session the conversation removed itself in
+         a loop over the ids. */
+      const toldBefore = (await answers()).length;
+      await call(`const bus = require(require('path').join(vscode.extensions.getExtension('xnervwang.agent-tower').extensionPath, 'src', 'supervisors', 'window-events.js'));
+        const send = (ev) => bus.emit({ key: 'codex:svp-a', ev: Object.assign({ at: Date.now() }, ev) });
+        send({ type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'for j in 2a2a2a2a; do "$CC" rm $j; done' } });
+        for (const [id, title] of [['8ad5c2bf', 'sleep-900'], ['2a2a2a2a', 'own']]) {
+          send({ type: 'background', kind: 'session', id, title, status: 'running' });
+          send({ type: 'background', kind: 'session', id, title, status: 'done', outcome: 'stopped' });
+        }
+        const sid = '5b5b5b5b-1111-4222-8333-444455556666';
+        send({ type: 'background', kind: 'worker', id: 'worker:' + sid, sessionId: sid, title: 'worker', status: 'running', state: 'busy' });
+        send({ type: 'background', kind: 'worker', id: 'worker:' + sid, sessionId: sid, title: 'worker', status: 'done', outcome: 'ended', finished: false });
+        return true;`);
+      const endedTold = await until(async () => {
+        const t = (await answers()).slice(toldBefore).filter((a) => a.sessionId === 'svp-lead').map((a) => a.text).join('\n');
+        return /ended in the middle of a turn/.test(t) && t;
+      }, 90000, 500);
+      check(!!endedTold && (endedTold.match(/\(codex:svp-a\): its background session "sleep-900" \(8ad5c2bf\) ended without finishing: its state is stopped\./g) || []).length === 1
+        && (endedTold.match(/its `claude -p` worker \(5b5b5b5b\) ended in the middle of a turn\./g) || []).length === 1 && !/2a2a2a2a/.test(endedTold),
+      'with the window carrying the supervisors out, the lead is told once of the conversation\'s claude --bg session another program stopped and of its claude -p worker that ended in the middle of a turn, as its chat pages heard of them, and not of a session it removed itself in a loop',
+      endedTold);
       /* The heading at the panel's widths, from as wide as the window allows (at most 1138 px) down to 290 px every 30 px:
          the panel moved beside the editor, the side bars closed, and narrowed by dragging the edge between the editor
          and it. At every width the title is whole, the heading's words being narrower than the panel, and the two

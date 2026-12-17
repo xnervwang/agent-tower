@@ -113,6 +113,7 @@ const { createWork, durableJobs } = require('./background');
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
 const { patchOf } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
+const { searchCountOf } = require('./search-count');
 const { createSubagentData, decorate } = require('./subagent-data');
 const { resumeFailure } = require('./channel-pin');
 
@@ -709,6 +710,24 @@ function errorOf(result) {
   return { kind: 'unavailable', message: words };
 }
 
+/* The attempt from which a retried call that failed with no HTTP status and no known cause reads as one with no answer
+   (or the program's last attempt, if it allows fewer). */
+const NO_ANSWER_FROM = 3;
+
+/*
+ * Why the program retries a model call, from its api_retry message, as Claude Code's panel names it on its spinner
+ * row: 'overloaded' for an overloaded provider, 'serverError' for an HTTP status of 500 or above, 'noAnswer' for a
+ * request that got no headers in time (no_response) or, from the third attempt on, one that failed with no status and
+ * no known cause; '' for any other (a rate limit, an early failed connection), which the row does not name.
+ */
+function retryReason(msg) {
+  if (msg.error === 'overloaded') return 'overloaded';
+  if (num(msg.error_status) >= 500) return 'serverError';
+  const late = typeof msg.max_retries === 'number' && num(msg.attempt) >= Math.min(NO_ANSWER_FROM, msg.max_retries);
+  if (msg.no_response || (msg.error === 'unknown' && msg.error_status === null && late)) return 'noAnswer';
+  return '';
+}
+
 /* The usage figures of one model call; contextUsed is its input, cache and output tokens together. */
 function usageOf(u) {
   const input = num(u.input_tokens), output = num(u.output_tokens);
@@ -745,6 +764,10 @@ function grantOf(suggestions, at = '') {
 
 /* A rule as Claude Code's settings write it: Bash(npm test *), or the tool's name alone for the whole tool. */
 const ruleText = (r) => (r && r.toolName ? (r.ruleContent ? `${r.toolName}(${r.ruleContent})` : String(r.toolName)) : '');
+/* Whether rule `rule` (ruleText()) is a Read rule on a whole folder, Read(//<folder>/**), its folder without any
+   character the panel writes out. */
+const wholeFolderRule = (rule) => /^Read\(\/\/[^/*?[\]{}!\\<\u00ab][^*?[\]{}!\\<\u00ab]*\/\*\*\)$/.test(rule)
+  && !/[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/u.test(rule);
 
 /*
  * What allowing a call in the project grants (PermissionRequest.allowSession in src/engines/contract.js), from the
@@ -774,7 +797,9 @@ function allowSessionOf(suggestions, at = '') {
   if (!rules.length && !directories.length && !mode) return null;
   if (!destination) destination = (granted.find((s) => typeof s.destination === 'string') || {}).destination || 'session';
   const place = DESTINATIONS[destination] || { where: destination, file: '' };
-  const named = rules.length === 1 ? rules[0] : rules.length === 2 ? `${rules[0]} and ${rules[1]}` : rules.length ? `${rules[0]} and ${rules.length - 1} more` : '';
+  /* A Read rule on a whole folder is named after the other rules, as Claude Code's panel orders them. */
+  const ordered = [...rules.filter((r) => !wholeFolderRule(r)), ...rules.filter(wholeFolderRule)];
+  const named = ordered.length === 1 ? ordered[0] : ordered.length === 2 ? `${ordered[0]} and ${ordered[1]}` : ordered.length ? `${ordered[0]} and ${ordered.length - 1} more` : '';
   const folders = directories.length === 1 ? directories[0] : directories.length ? `${directories.length} directories` : '';
   const modeWords = mode === 'acceptEdits' ? 'all edits and deletes this session' : mode === 'default' ? 'switching back to normal mode' : mode ? `${mode} mode this session` : '';
   const access = destination === 'session' ? 'access' : 'lasting access';
@@ -869,7 +894,8 @@ const domainsOf = (v) => [v].flat().filter((d) => typeof d === 'string' && d.tri
  *   description      what a Bash or PowerShell call says its command does (its input's description), which the panel
  *                    shows under the command
  * `detail` is then that address, query or host rather than the call's whole input, and no input at all ({}) is no
- * detail.
+ * detail. Any other call's request carries its input as it is in `input`, beside its JSON in `detail`, and a Read's
+ * the file it reads in `path`.
  */
 function requestOf(req) {
   const tool = String(req.tool_name || '');
@@ -911,7 +937,9 @@ function requestOf(req) {
   else if (tool === 'EnterPlanMode') out.summary = 'Enter plan mode';
   else {
     const detail = JSON.stringify(input);
-    if (detail !== '{}') out.detail = detail;
+    if (detail !== '{}') Object.assign(out, { detail, input });
+    /* A Read names the file it reads, which the panel's card is headed by. */
+    if (tool === 'Read' && file) out.path = file;
   }
   return out;
 }
@@ -963,6 +991,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   let callModel = '';
   /* When the program said it starts a turn of its own while none ran; 0 when it has not. */
   let opening = 0;
+  /* Whether the program has said it sends a model request (a status message of 'requesting'), which tells a page that
+     it will also say when a retried request goes out. */
+  let saysRequesting = false;
   /* The model call in progress, by its message's id, and whether the program streams its calls: a call begins at its
      message_start, or, without streaming, at its first assistant message. */
   let callKey = '';
@@ -1310,6 +1341,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       /* The lines a Read gave, for the words at the end of its row (readLinesOf()). */
       const lines = readLinesOf(toolNames.get(id), ev.content, meta, ev.isError);
       if (lines) ev.display = { ...ev.display, lines };
+      /* What a Grep or a Glob found, for the words at the end of its row (search-count.js). */
+      const search = searchCountOf(toolNames.get(id), ev.content, meta, ev.isError);
+      if (search) ev.display = { ...ev.display, search };
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);
         const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');
@@ -1453,6 +1487,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       estimateIs(out, msg.estimated_tokens);
       return;
     }
+    if (s === 'status' && msg.status === 'requesting') saysRequesting = true;
     if (!turn && !opening && (s === 'init' || (s === 'status' && msg.status === 'requesting'))) opening = at;
     if (s === 'init') {
       if (typeof msg.session_id === 'string') state.sessionId = msg.session_id;
@@ -1499,6 +1534,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const ev = { type: 'retry', attempt: num(msg.attempt), at };
       if (num(msg.retry_delay_ms)) ev.waitMs = num(msg.retry_delay_ms);
       if (msg.error_status || msg.error) ev.error = errorOf({ api_error_status: msg.error_status, result: typeof msg.error === 'string' ? msg.error : '' });
+      if (num(msg.max_retries) > 0) ev.maxAttempts = num(msg.max_retries);
+      const reason = retryReason(msg);
+      if (reason) ev.reason = reason;
+      if (saysRequesting) ev.hears = true;
       out.push(ev);
     } else if (s === 'informational' && typeof msg.content === 'string' && msg.content) {
       const blocked = promptBlockedOf(msg.content, msg.prompt_submit_outcome, { id: msg.uuid, at });
@@ -1643,4 +1682,4 @@ function commandsOf(list) {
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
-  thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf };
+  thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason };

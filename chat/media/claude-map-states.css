@@ -14,7 +14,7 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast):not(.vscode-high-contr
 }
 
 /* The name of a slash command you sent, in the panel's command style: semibold, in the editor's font at nine tenths of
-   the words' size (claude-map-states.js commandParts). */
+   the words' size (chat.js userWords). */
 body:not([data-agent="Codex"]) .msg [data-command-name] {
   margin-inline-end: 2px;
   font: 600 calc(var(--vscode-chat-font-size, 13px) * .9) / 1 var(--vscode-editor-font-family, monospace);
@@ -38,4 +38,11 @@ body:not([data-agent="Codex"]) .map-top > .map-dot.dot-background {
   border: calc(2px / 1.71429) solid #22c55e;
   opacity: 1;
   scale: 1.71429;
+}
+
+/* The pill's dot once nothing runs and only work that ended is left, as the Claude Code panel's new look draws its idle
+   status dot there: the quiet ink at three quarters. */
+body[data-agent="Claude Code"] #background[data-dot="idle"] > summary::before {
+  background: var(--cc-quiet);
+  opacity: .75;
 }

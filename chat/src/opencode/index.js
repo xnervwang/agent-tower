@@ -64,6 +64,7 @@ const { createUserTimes } = require('./user-times');
 const { notTyped } = require('../notices');
 const { stopSession } = require('../host/agent-stop');
 const turnPages = require('../host/turn-pages');
+const compactionPoints = require('./compaction-point');
 
 const PROTOCOL_VERSION = 1;
 /* The checkpoint's format (adopt()), and how far past the last request id it saw a host that takes OpenCode on numbers
@@ -123,6 +124,9 @@ const EXPORT_WAIT_MS = 5000;
 /* Without the limit, tabs restored together would start one export each. */
 const EXPORTS_AT_ONCE = 2;
 const EXPORT_BUFFER = 64 * 1024 * 1024;
+/* How long the compaction settings and models read for a folder stand (compactionPoint()), and for how many folders. */
+const COMPACTION_READ_MS = 10 * 60 * 1000;
+const COMPACTION_READS_KEPT = 20;
 const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]/g;
 const MIME = Object.freeze({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf' });
 
@@ -762,6 +766,39 @@ function createOpenCode(opts = {}) {
     });
   }
 
+  /* Where OpenCode compacts a conversation in folder `cwd` on model `model` with a window of `window` tokens on its own
+     (compaction-point.js): 0 when it does not, or when that cannot be known. The folder's settings and models come from
+     `opencode api config.get` and `model.list` in a private server, one after the other (each starts an OpenCode for a
+     second or so), read at most once in COMPACTION_READ_MS for each folder and OpenCode. The settings are those
+     OpenCode reads for the folder in this environment: the configuration Agent Tower adds when it starts `acp` holds no
+     compaction settings. */
+  const compactionReads = new Map();
+  async function compactionPoint(cwd, model, window) {
+    let found;
+    try { found = foundNow(); } catch (_) { return 0; }
+    if (!cwd || !compactionPoints.knows(found.version)) return 0;
+    const key = `${found.path}\0${cwd}`;
+    let r = compactionReads.get(key);
+    if (!r || now() - r.at >= COMPACTION_READ_MS) {
+      compactionReads.delete(key);
+      r = { at: now(), read: compactionFacts(found, cwd) };
+      compactionReads.set(key, r);
+      while (compactionReads.size > COMPACTION_READS_KEPT) compactionReads.delete(compactionReads.keys().next().value);
+    }
+    const { entries, models } = await r.read;
+    return compactionPoints.pointOf({ version: found.version, entries, models, model, window });
+  }
+  /* { entries, models } of folder `cwd`: config.get's documents (null when it could not be read) and model.list's rows. */
+  async function compactionFacts(found, cwd) {
+    const read = (op) => runSub(found, ['api', op, '--param', `location[directory]=${cwd}`], 'compactionRead', { timeout: 60000 }).then((x) => JSON.parse(x.stdout));
+    let entries = null;
+    try { const v = await read('config.get'); entries = Array.isArray(v) ? v : null; } catch (e) { log(`reading OpenCode's settings for ${cwd} failed: ${e.message}`); }
+    if (!entries) return { entries: null, models: [] };
+    let models = [];
+    try { const v = await read('model.list'); models = v && Array.isArray(v.data) ? v.data : []; } catch (e) { log(`reading OpenCode's models for ${cwd} failed: ${e.message}`); }
+    return { entries, models };
+  }
+
   /* The export of a session, parsed, or null; never rejects. */
   function exportOf(found, id) {
     const major = (found && found.version && found.version.major) || 1;
@@ -860,11 +897,32 @@ function createOpenCode(opts = {}) {
     Object.defineProperty(h, 'takenSignal', { value: true, enumerable: true });
     let optionsKey = '[]';
 
+    /* Where OpenCode compacts this conversation on its own, for the box over the context ring: the model and window last
+       asked about and when, and the `context` event that last gave the page the point, which a listener that comes
+       later gets too. Asked again for another model or window, or COMPACTION_READ_MS later; given again only when the
+       point is another (0 once compaction.auto is turned off). */
+    let compactAsked = null;
+    let compactEvent = null;
+    function noteCompaction(window) {
+      const model = h.model;
+      if (!model || !(window > 0) || h.disposed) return;
+      const key = `${model}\0${window}`;
+      if (compactAsked && compactAsked.key === key && now() - compactAsked.at < COMPACTION_READ_MS) return;
+      compactAsked = { key, at: now() };
+      compactionPoint(h.cwd, model, window).then((at) => {
+        if (h.disposed || h.model !== model) return;
+        const sent = compactEvent && compactEvent.modelId === model && compactEvent.window === window ? compactEvent.autoCompactAt : 0;
+        if (at === sent) return;
+        compactEvent = { type: 'context', window, autoCompactAt: at, modelId: model };
+        emit([compactEvent]);
+      }, (e) => log(`working out where OpenCode compacts ${id} failed: ${(e && e.message) || e}`));
+    }
+
     function emit(evs) {
       let moved = false;
       for (const ev of evs) {
         if (ev.type === 'title') h.title = ev.title;
-        if (ev.type === 'usage' && m.contextWindow) noteContextWindow(h.model, m.contextWindow);
+        if (ev.type === 'usage' && m.contextWindow) { noteContextWindow(h.model, m.contextWindow); noteCompaction(m.contextWindow); }
         if (ev.type === 'background' || ev.type === 'subagent') moved = true;
         for (const fn of [...subs]) { try { fn(ev); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } }
       }
@@ -1378,8 +1436,13 @@ function createOpenCode(opts = {}) {
       on(listener) {
         if (typeof listener !== 'function') return () => {};
         subs.add(listener);
+        /* Where OpenCode compacts, once known, for a listener that came after it was given. */
+        const given = compactEvent;
+        if (given) setImmediate(() => { if (subs.has(listener) && compactEvent === given) { try { listener(given); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } } });
         return () => { subs.delete(listener); };
       },
+      /* Asks where OpenCode compacts this conversation on its own, for a window of `window` tokens (noteCompaction()). */
+      noteCompaction,
       /* Resolves with the turnEnd event once this message's turn is over; never rejects. `extra` is { images, documents,
          files }, or an array taken as the images. */
       send(text, extra) {
@@ -1971,6 +2034,9 @@ function createOpenCode(opts = {}) {
       h.model = current;
       h.modelGen = p.gen;
       h.loadedGen = p.gen;
+      /* Where OpenCode compacts it, with the window its model last reported, here or in the history loaded. */
+      const reported = [...h.events].reverse().find((e) => e && e.type === 'usage' && e.contextWindow > 0);
+      h.noteCompaction(cache.contextWindows[current] || (reported ? reported.contextWindow : 0));
       const kept = readChoices()[id];
       if (kept && (lineOf(p) < 2 || kept.asked === true)) {
         await h.takeChoice(kept, p);

@@ -6,9 +6,10 @@
 /*
  * A Claude Code row's `live` (src/engines/contract.js listSessions) on its whole way to the session list: through the
  * chat pages' backend (chat/src/host/backend.js normInfo) and their source (chat/src/host/engine-source.js) to a row of
- * src/session-list.js. Its tab closed, the row is drawn running with no tab open; once the engine stops its program,
- * which changes nothing but `live`, and says so for that conversation alone (changed({ sessionId })), the list reads
- * the row again on its own and draws it closed. Against stand-ins for VS Code, Agent Tower and the engine module.
+ * src/session-list.js. Its tab closed while its engine runs a turn in it, the row is drawn running with no tab open
+ * (one the engine keeps idle is closed from when its tab closed, as the Claude Code panel's is: 92u-session-live.js);
+ * once the engine stops its program, which changes nothing but `live`, and says so for that conversation alone
+ * (changed({ sessionId })), the list reads the row again on its own and draws it closed. Against stand-ins for VS Code, Agent Tower and the engine module.
  */
 const path = require('path');
 
@@ -24,7 +25,7 @@ module.exports = async ({ eq, root, tmp, wait }) => {
   const { vscode, control } = fake.create({ trusted: true });
   const folder = tmp('live-path-ws');
   vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(folder) }];
-  const row = { id: CC, title: 'Parser', cwd: folder, createdAt: 1, lastActiveAt: Date.now() - 60e3, status: 'idle', live: true };
+  const row = { id: CC, title: 'Parser', cwd: folder, createdAt: 1, lastActiveAt: Date.now() - 60e3, status: 'working', live: true };
   let lists = 0;
   const changes = new Set();
   const backend = createBackend({ load: () => ({

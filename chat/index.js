@@ -645,11 +645,13 @@ function start(context, log, gate, channel, core) {
          conversation it opens again, which the session manager takes in as they came (sinceHistory). */
       conv.sinceHistory = since;
       conv.on(onAuth);
-      /* The messages it gets, for the supervisors this window carries out (src/supervisors/window-events.js). */
+      /* The messages it gets, and its background work with the Bash calls that may stop it, for the supervisors this
+         window carries out (src/supervisors/window-events.js). */
       {
         const key = require('../src/supervisors/keys').keyOf(require('../src/agent-host/module-api').sourceIdOf(inner.engine || 'opencode'), id);
         const windowEvents = require('../src/supervisors/window-events');
-        if (key) conv.on((ev) => { if (ev && ev.type === 'userMessage') windowEvents.emit({ key, ev }); });
+        const wanted = (ev) => !!ev && (ev.type === 'userMessage' || ev.type === 'background' || (ev.type === 'toolCall' && ev.name === 'Bash'));
+        if (key) conv.on((ev) => { if (wanted(ev)) windowEvents.emit({ key, ev }); });
       }
       replies.track(id, conv, events);
       retitles.track(id, conv, events);
@@ -1029,15 +1031,19 @@ function start(context, log, gate, channel, core) {
       trustGate: conv.engine === 'claude' ? folderTrust : null,
       commandsStore,
       recent: () => recentConversations(conv.id),
-      worktreeOf: (cwd) => worktreeOf(cwd),
+      /* A Claude Code conversation's bar follows it into the worktree it entered with EnterWorktree, as the panel's does:
+         the folder its transcript's last message was written in, else the one it started in. */
+      worktreeOf: (cwd) => worktreeOf((conv.engine === 'claude' && claudeFolderNow(entry.id, cwd)) || cwd),
       /* The sidebar's page opens a conversation it lists in the sidebar, as its home page and Claude Code's sidebar do. */
       openRecent: (id) => openSession(id, panel.inSidebar === true ? 'sidebar' : 'tab'),
       /* The sidebar's page in its empty view: its program waits for the user (src/host/chat-sidebar.js standby). */
       waitToStart: typeof panel.waitsToStart === 'function' ? () => panel.waitsToStart() : undefined,
       /* A Codex one has no thread: its first message starts a conversation in its place (startFromStandby). */
       startAnew: conv.engine === 'codex' ? (m) => startFromStandby(entry.id, m) : undefined,
-      /* The agent's model list changed under this tab: its other tabs list the models again too. */
+      /* The agent's model list changed under this tab: its other tabs list the models again too. A conversation that
+         lists its own (a Codex one, its channel's) says so itself, and the others keep theirs. */
       modelsChanged: () => {
+        if (typeof conv.listModels === 'function') return;
         for (const c of chats) if (c !== chat && !c.disposed && c.conversation && (c.conversation.engine || 'opencode') === (conv.engine || 'opencode')) c.reloadModels();
       },
       /* Slash commands the host runs for this tab. */
@@ -1062,7 +1068,8 @@ function start(context, log, gate, channel, core) {
         if (codex) list.push({ name: 'goal', description: 'Set a goal to keep pursuing', icon: 'target', args: true });
         if (engine === 'opencode') list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
         /* Claude Code's Clear session, in place of the program's /clear, which a chat page does not run. */
-        if (engine === 'claude') list.push({ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true });
+        /* /reset finds it too, as the program's /clear is also named. */
+        if (engine === 'claude') list.push({ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true, aliases: ['reset'] });
         if (cxComposer) {
           list.push(...cxComposer.pageCommands(), { name: 'mcp', description: 'Show MCP server status', icon: 'server' },
             { name: 'settings', description: 'Open Codex Settings: MCP servers, hooks, plugins, instructions and memories', icon: 'settings-gear' });
@@ -1077,7 +1084,7 @@ function start(context, log, gate, channel, core) {
         list.push({ name: 'extension-settings', description: "Open Agent Tower's settings", icon: 'gear' });
         list.push({ name: 'docs', description: "Open Agent Tower's help", icon: 'question' },
           /* `over`: Claude Code's own are commands of its terminal (src/host/transcript.js). */
-          { name: 'copy', description: 'Copy the latest reply, or with a number N the N-th latest', icon: 'copy', args: true, over: true },
+          { name: 'copy', description: 'Copy the last response to clipboard (/copy 2 for the one before)', icon: 'copy', args: true, over: true },
           { name: 'export', description: 'Save this conversation as Markdown, to the file named after it or one you pick', icon: 'save', args: true, over: true });
         return list;
       },
@@ -1094,7 +1101,7 @@ function start(context, log, gate, channel, core) {
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
         if (name === 'mcp') return showMcp(entry.id);
-        if (name === 'clear' && conv.engine === 'claude') return claudeClear.clear(conv, panel);
+        if (name === 'clear' && conv.engine === 'claude') return claudeClear.clear(conv, panel, text);
         if (cxComposer && cxComposer.runs(name)) return cxComposer.run(name);
         if (clExtras && clExtras.runs(name)) return clExtras.run(name, text);
         /* Codex Settings, at the section the page names (a plugin a message names opens Plugins). */
@@ -1111,7 +1118,10 @@ function start(context, log, gate, channel, core) {
         if (name === 'export') return exportConversation(typeof text === 'string' ? text : '');
         return undefined;
       },
-      listModels: () => models.list().then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
+      /* The models of the conversation's own when it lists them (a Codex one, those of the channel it is on, which may
+         differ from channel to channel), else the window's of its agent. */
+      listModels: () => (typeof conv.listModels === 'function' ? Promise.resolve(conv.listModels()).then((l) => (Array.isArray(l) ? l : [])) : models.list())
+        .then((l) => l.filter((m) => engineOfModel(m) === (conv.engine || 'opencode'))),
       /* Why this conversation's engine could not list its models, when its last listing failed. */
       modelsError: () => backend.modelErrors().then((e) => String(e[conv.engine || 'opencode'] || '')),
       visibleModels: (list, current) => visibleModels(list, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), current),
@@ -1778,8 +1788,20 @@ function start(context, log, gate, channel, core) {
     return true;
   }
   /* Clear session on a Claude Code page: a new conversation in its place (src/host/claude-clear.js). */
-  const claudeClear = require('./src/host/claude-clear').createClaudeClear({ vscode, snapshot: (id) => manager.snapshot(id), asking: (st) => asking(st),
-    goesOn: () => backend.usesHost, create: (o) => newConversationId(o), log });
+  const { createClaudeClear, repliedOn } = require('./src/host/claude-clear');
+  const claudeClear = createClaudeClear({ vscode, snapshot: (id) => manager.snapshot(id), asking: (st) => asking(st),
+    goesOn: () => backend.usesHost, create: (o) => newConversationId(o), log, rename: (id, t) => renameConversation(id, t),
+    /* The line for the new conversation's page, once its page is open (at most CLEAR_NOTE_MS later). */
+    noteOn: async (id, text) => {
+      const chatOf = () => [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === id) || null;
+      const until = Date.now() + CLEAR_NOTE_MS;
+      let chat = chatOf();
+      while (!chat && Date.now() < until) { await new Promise((r) => setTimeout(r, 100)); chat = chatOf(); }
+      if (chat) chat.post({ type: 'note', text });
+    },
+    /* Whether the conversation has had a reply, as its pages here show it (repliedOn). */
+    replied: (id) => repliedOn(pagesOf(id).map((c) => c.state)) });
+  const CLEAR_NOTE_MS = 15000;
 
   /* The name of a conversation's agent, for the words the page and the commands show. */
   function engineLabel(id) {
@@ -1787,7 +1809,7 @@ function start(context, log, gate, channel, core) {
     return e === 'claude' ? 'Claude Code' : e === 'codex' ? 'Codex' : 'OpenCode';
   }
 
-  /* The information box's rows, the same six for every agent (src/host/info-rows.js). */
+  /* The information box's rows (src/host/info-rows.js): Claude Code Plus's six, and for OpenCode the version running. */
   async function infoRows(id) {
     const e = manager.get(id);
     const engine = backend.engineOf(id) || 'opencode';
@@ -1802,7 +1824,8 @@ function start(context, log, gate, channel, core) {
     const info = backend.info();
     let db = '';
     try { db = (await backend.dataPaths()).db || 'not named by OpenCode'; } catch (err) { db = `unknown: ${(err && err.message) || err}`; }
-    return infoBoxRows.openCodeRows({ id, cwd, pid: info ? info.pid : 0, db, mode });
+    const version = info && info.version ? info.version.text || `${info.version.major}.${info.version.minor}.${info.version.patch}` : '';
+    return infoBoxRows.openCodeRows({ id, cwd, pid: info ? info.pid : 0, version, db, mode });
   }
 
   /* Connect a Model Provider. OpenCode is restarted only when no turn of an OpenCode conversation in this window is
@@ -1860,7 +1883,14 @@ function start(context, log, gate, channel, core) {
     if (e && typeof e.accountChanged === 'function') Promise.resolve().then(() => e.accountChanged()).catch((err) => log(`Claude Code's account could not be read again: ${(err && err.message) || err}`));
     if (engineSources && typeof engineSources.accountChanged === 'function') engineSources.accountChanged();
   };
-  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => { if (engineId === 'claude') claudeAccountChanged(); } });
+  /* Codex's account read again after its sign-in in a terminal, which Codex's app-server takes in without saying so
+     (src/engines/codex/account.js accountChanged); its pages and Account & usage hear the change from the engine. */
+  const codexAccountChanged = () => {
+    let e = null;
+    try { e = backend.engine('codex'); } catch (_) { e = null; }
+    if (e && typeof e.accountChanged === 'function') Promise.resolve().then(() => e.accountChanged()).catch((err) => log(`Codex's account could not be read again: ${(err && err.message) || err}`));
+  };
+  const signIn = createSignIn({ vscode, engines: () => backend.engines(), log, onClosed: (engineId) => { if (engineId === 'claude') claudeAccountChanged(); else if (engineId === 'codex') codexAccountChanged(); } });
   /* Open Claude Code in Terminal: a new claude in a terminal, as Claude Code's panel opens one (src/host/claude-terminal.js). */
   const claudeTerminal = createClaudeTerminal({ vscode, engine: () => (backend.engines() || []).find((x) => x && x.id === 'claude') || null, log });
   /* The MCP servers dialog's Add server: `claude mcp add` (src/host/claude-mcp-add.js). */
@@ -2201,17 +2231,36 @@ function start(context, log, gate, channel, core) {
     });
   }).catch(() => []);
   /* The linked working tree of the window folder's repository that holds `cwd`, { name, dir }, or null for a folder of
-     the window's own tree. */
+     the window's own tree. The innermost one, so that a worktree Claude Code made inside the folder
+     (.claude/worktrees/<name>) is found; not one that holds the window folder itself. A miss reads the list once more,
+     for a worktree made since it was last read (git-info.js keeps it a few seconds). */
   const worktreeGit = createGitInfo();
+  /* The folder a Claude Code conversation's last message was written in, as its transcript says (sessions.js
+     summarize, which reads the file's head and tail): a worktree it entered, or back where it started once it left;
+     '' when there is no transcript yet. */
+  function claudeFolderNow(id, cwd) {
+    try {
+      const S = require('../src/engines/claude/sessions');
+      const claude = engineAgents.AGENTS.find((a) => a.engine === 'claude');
+      const file = S.transcriptOf(id, { cwd, env: { ...process.env, CLAUDE_CONFIG_DIR: claude.home(process.env, os.homedir()) } });
+      const s = file ? S.summarize(file) : null;
+      return s && typeof s.cwd === 'string' ? s.cwd : '';
+    } catch (_) { return ''; }
+  }
   async function worktreeOf(cwd) {
     const home = folder();
     if (!cwd || !home) return null;
     const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
     const at = real(cwd);
     const own = real(home);
-    if (at === own || at.startsWith(own + path.sep)) return null;
-    const trees = await worktreeGit.worktreesOf(home);
-    return trees.find((t) => at === t.dir || at.startsWith(t.dir + path.sep)) || null;
+    if (at === own) return null;
+    const holds = (dir, p) => p === dir || p.startsWith(dir + path.sep);
+    const pick = (trees) => trees.filter((t) => holds(real(t.dir), at) && !holds(real(t.dir), own))
+      .sort((a, b) => real(b.dir).length - real(a.dir).length)[0] || null;
+    const hit = pick(await worktreeGit.worktreesOf(home));
+    if (hit) return hit;
+    worktreeGit.forget();
+    return pick(await worktreeGit.worktreesOf(home));
   }
 
   /* The Command Palette's Open Conversation; with `where` 'sidebar', the conversation picked opens in the sidebar. */
@@ -2789,6 +2838,8 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.newClaudeConversation`, () => newConversationId({ engine: 'claude' }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newCodexConversation`, () => newConversationId({ engine: 'codex', waits: true }).then((id) => inNewTab(!!id))),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInSidebar`, () => newConversationId({ where: 'sidebar', waits: true }).then((id) => !!id)),
+    /* The + in the chat sidebar's title bar, named New Session there as on the Claude Code panel's. */
+    vscode.commands.registerCommand(`${brand.prefix}.sidebarNewSession`, () => vscode.commands.executeCommand(`${brand.prefix}.newConversationInSidebar`)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInNewWindow`, () => newConversationId({ where: 'window', waits: true }).then((id) => !!id)),
     vscode.commands.registerCommand(`${brand.prefix}.newConversationInPrimaryEditor`, () => newConversationId({ where: 'primary', waits: true }).then((id) => !!id)),
     /* Ctrl+N (Cmd+N on macOS) where a chat page has focus, as Claude Code's and Codex's own panels have it: a new
@@ -3144,7 +3195,13 @@ function start(context, log, gate, channel, core) {
       const files = (given.length ? given : ed ? [ed.document.uri] : []).filter((u) => u.scheme === 'file');
       const open = typeof vscode.TabInputTextMerge === 'function' ? vscode.window.tabGroups.all.flatMap((g) => g.tabs)
         .filter((tab) => tab.input instanceof vscode.TabInputTextMerge && files.some((u) => String(u) === String(tab.input.result))) : [];
-      if (open.length) { tell('Finish or close the open merge editor first. Choose Don\'t Save to keep the conflict markers that the agent needs.'); return false; }
+      /* A warning, as Claude Code's; a Claude Code conversation in front (or none yet, which opens one) is named. */
+      if (open.length) {
+        const front = frontChat();
+        const engine = front && front.conversation ? front.conversation.engine : '';
+        warn(`Finish or close the open merge editor first. Choose Don't Save to keep the conflict markers that ${!engine || engine === 'claude' ? 'Claude' : 'the agent'} needs.`);
+        return false;
+      }
       const refs = files.map((u) => mentions.refFor(u.fsPath, { folders: folderPaths() })).filter(Boolean);
       if (!refs.length) { tell('There is no file to add.'); return false; }
       /* A Claude Code conversation leaves out a file whose path Claude Code would read as another mention, and says

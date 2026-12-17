@@ -50,12 +50,18 @@ test('Clear session comes under Session after Export session, with Start a new s
   assert.ok(session(PAGE.concat([CLEAR]), 'new').some(([label]) => label === 'New session'));
 });
 
+test('/reset finds Clear session, lit first, and Enter runs it, as the program names its /clear reset too', () => {
+  const typed = C.slashItems(AGENT, PAGE.concat([{ ...CLEAR, aliases: ['reset'] }]), 'reset', how);
+  assert.deepEqual(typed[0] && [typed[0].section, typed[0].label, typed[0].page], ['Session', 'Clear session', true]);
+  assert.deepEqual(C.slashEnter({ items: typed, index: -1, query: 'reset', moved: false }), { pick: 0 });
+});
+
 test("an OpenCode page's /clear stays its own slash command, and a Codex page lists no Clear session", () => {
   const oc = C.slashItems([], [{ name: 'clear', description: "OpenCode's own" }], 'clear', { agentName: 'OpenCode' });
   assert.deepEqual(oc.map((c) => [c.section, c.name, !!c.action]), [['Slash Commands', 'clear', false]]);
   const cx = C.slashItems([{ name: 'clear', description: 'Clear the terminal' }], [{ name: 'new', description: 'Start a blank chat' }], 'clear', { agentName: 'Codex' });
   assert.equal(cx.some((c) => c.label === 'Clear session'), false);
-  assert.match(INDEX, /if \(engine === 'claude'\) list\.push\(\{ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true \}\);/, 'the host gives it to a Claude Code page alone');
+  assert.match(INDEX, /if \(engine === 'claude'\) list\.push\(\{ name: 'clear', description: 'Start a new session', icon: 'clear-all', over: true, aliases: \['reset'\] \}\);/, 'the host gives it to a Claude Code page alone');
 });
 
 /* ---------- the MCP servers dialog ---------- */

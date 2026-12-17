@@ -513,6 +513,12 @@
   /* The error a turn ended with because Codex is not signed in (the view model's errorKind auth). */
   const authNotice = (item) => !!item && item.kind === 'notice' && item.errorKind === 'auth';
   const AUTH_WORDS = 'Codex is not signed in.';
+  /* Whether the host's reading of how Codex is signed in ('cxChromeAuth', chat/src/host/codex-chrome.js authForPage)
+     says it is: read, and either Codex takes no OpenAI sign-in or it has one, as the header's Settings menu offers no
+     Sign in with ChatGPT then (codex-chrome.js settingsRows). */
+  const OPENAI_SIGN_INS = Object.freeze(['chatgpt', 'apiKey', 'personalAccessToken']);
+  const signedInReading = (m) => !!m && typeof m === 'object' && m.read === true
+    && !(m.required === true && m.openAIAuth !== true && !OPENAI_SIGN_INS.includes(m.kind));
 
   /*
    * What a folded aside says on its one line, as Codex's page folds a hook's feedback and a notice Agent Tower sent
@@ -892,8 +898,28 @@
       repaint();
       return true;
     }
+    /* How Codex is signed in, as the conversation's host last said ('cxChromeAuth', sent once the page has loaded and
+       again whenever it changes, chat/src/host/codex-chrome.js), and how many times it has changed since to a reading
+       that says Codex is signed in: a sign-in that ends after a turn failed for want of one takes that turn's Sign in
+       away (paintSignIn). The first reading the page hears is where it starts, not a change. */
+    let authKey = null;
+    let signIns = 0;
+    function setAuth(m) {
+      if (!m || typeof m !== 'object' || m.type !== 'cxChromeAuth') return false;
+      const key = JSON.stringify([m.read === true, m.kind || '', m.openAIAuth === true, m.required === true, m.email || null, m.userId || null, m.plan || null, m.workspace || null]);
+      const was = authKey;
+      authKey = key;
+      if (was === null || was === key || !signedInReading(m)) return false;
+      signIns += 1;
+      repaint();
+      return true;
+    }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.addEventListener('message', (ev) => { const m = ev && ev.data; if (m && m.type === 'cxTimelineDetail') setDetail(m.mode); });
+      window.addEventListener('message', (ev) => {
+        const m = ev && ev.data;
+        if (m && m.type === 'cxTimelineDetail') setDetail(m.mode);
+        else if (m && m.type === 'cxChromeAuth') setAuth(m);
+      });
     }
     if (deps.api && typeof deps.api.postMessage === 'function') deps.api.postMessage({ type: 'cxTimelineReady' });
 
@@ -2094,9 +2120,11 @@
       entry.cxRetry.hidden = false;
     }
     /* Under the error a turn ended with because Codex is not signed in (authNotice), while that turn is the
-       conversation's last: a line that says so and Sign in, which asks the host to sign in to Codex ('cxSignIn'). */
+       conversation's last and Codex has not been signed in since it first showed (setAuth): a line that says so and
+       Sign in, which asks the host to sign in to Codex ('cxSignIn'). */
     function paintSignIn(entry, on) {
-      if (!on) { if (entry.cxAuth) entry.cxAuth.hidden = true; return; }
+      if (on && entry.cxAuthAt == null) entry.cxAuthAt = signIns;
+      if (!on || entry.cxAuthAt !== signIns) { if (entry.cxAuth) entry.cxAuth.hidden = true; return; }
       if (!entry.cxAuth) {
         const box = el('div', 'cx-auth-note');
         const b = el('button', 'cx-retry cx-auth-signin', 'Sign in');
@@ -2905,7 +2933,7 @@
       for (const e of entries) if (e && e.cxAsk && e.item && e.item.kind === 'question' && !e.item.decision && e.item.blocking === false && e.el) paintQuestion(e, e.item);
     }
 
-    return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail };
+    return { paintTool, paintOther, paintRequest, paintItem, pillTip, paintParent, paintTimeline, tick, clockName, setDetail, detail: () => detail, setAuth };
   }
 
   /* A long conversation's older turns on a Codex page, as Codex's own page loads them: the reader within OLDER_EDGE px of
@@ -2926,7 +2954,7 @@
   return { timeOfDay, replyTime, unwrapShell, shellCommand, declinedCommand, STOPPED_END, LEFT_END, clockName, DETAIL_MODES, OLDER_EDGE, olderDue, olderView,
     detailLevel, everydayRequest, unshown, stoppedTurns, stopNote, imageGalleries, otherDetailShown, dividerOf,
     MODEL_CHANGE_TIP, mcpForm, IMPLEMENT_WORDS, compactionWords, LONG_COMPACTION, childLine, diffFiles,
-    fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice,
+    fileChange, fileCounts, langOf, usageLimitNotice, commandOutput, reroutedWarning, reconnectWords, busyNotice, signedInReading,
     asideFold, fullTime, reviewView, DIFF_EMPTY, mcpResult, rawOutput, NO_CONTENT, settingsRequest, settingsTooLow,
     mcpApproval, highRisk, paramList, permissionAnswer, REQUESTED_PERMISSION, create, askWords, linkRequest, quietReview, callIds, autoDeclined,
     RECOURSE_KIND, RECOURSE_WORDS, recourseOf, recourseText, recourseLabel, recourseShown, recourseOut };

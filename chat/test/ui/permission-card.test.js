@@ -29,20 +29,25 @@ const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
 const begin = () => vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 10 }, { type: 'userMessage', text: 'go', at: 10 }], vm.initialState(), 10);
 
-/* A panel over a conversation of `engine` whose answers are recorded with every argument the panel passed. */
-function setup(engine) {
+/* A panel over a conversation of `engine` whose answers are recorded with every argument the panel passed, and the
+   messages sent to it with theirs; `opts.answer` is what respond() returns (true by default). `fire` gives the
+   conversation an event. `order` lists both as they came: 'respond <requestId>' and 'send <text>'. */
+function setup(engine, opts = {}) {
   const listeners = new Set();
+  const sent = [];
+  const order = [];
   const conversation = {
     ...(engine ? { engine } : {}),
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    send() {}, abort() {}, setModel: async () => {}, dispose() {},
+    send(...args) { sent.push(args); order.push(`send ${args[0]}`); return new Promise(() => {}); }, abort() {}, setModel: async () => {}, dispose() {},
     attachments: () => ({ images: false, files: false, selection: false }),
   };
   const answers = [];
   const panel = createFakePanel();
   const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [],
-    respond: (...args) => { answers.push(args); return true; } });
-  return { panel, chat, answers };
+    respond: (...args) => { answers.push(args); order.push(`respond ${args[0]}`); return 'answer' in opts ? opts.answer : true; } });
+  const fire = (ev) => { for (const fn of listeners) fn(ev); };
+  return { panel, chat, answers, sent, order, fire };
 }
 
 test('a Claude Code page offers the deny box, and its words reach respond() as the third argument only with a denial that has them', async () => {
@@ -68,17 +73,56 @@ test('a Claude Code page offers the deny box, and its words reach respond() as t
   chat.dispose();
 });
 
-test('an OpenCode or Codex page has no deny box, and words sent for one are not passed on', async () => {
-  for (const engine of [undefined, 'opencode', 'codex']) {
-    const { panel, chat, answers } = setup(engine);
+test('a Codex page has no deny box, and words sent for one are neither passed on nor sent', async () => {
+  for (const engine of [undefined, 'codex']) {
+    const { panel, chat, answers, sent } = setup(engine);
     panel.fromPage({ type: 'ready' });
     await settle();
     assert.equal(posted(panel, 'caps').pop().denyMessage, false, String(engine));
     panel.fromPage({ type: 'permission', requestId: 'p1', decision: 'deny', message: 'Use yarn test instead' });
     await settle();
     assert.deepEqual(answers, [['p1', 'deny']], String(engine));
+    assert.deepEqual(sent, [], String(engine));
     chat.dispose();
   }
+});
+
+test('an OpenCode page offers the deny box; its words, which OpenCode\'s answer cannot carry, go as the next message once the request is denied', async () => {
+  const { panel, chat, answers, sent, order, fire } = setup('opencode');
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  assert.equal(posted(panel, 'caps').pop().denyMessage, true, 'the page shows the box');
+  fire({ type: 'turnStart', turnId: 't1', at: 10 });
+  fire({ type: 'userMessage', text: 'go', at: 10 });
+  panel.fromPage({ type: 'permission', requestId: 'p1', decision: 'deny', message: '  Use yarn test instead  ' });
+  await settle();
+  assert.deepEqual(answers, [['p1', 'deny']], 'the request is denied with no words, which OpenCode would drop');
+  assert.deepEqual(sent, [['Use yarn test instead']], 'the words, trimmed, are sent as a message of their own');
+  assert.deepEqual(order, ['respond p1', 'send Use yarn test instead'], 'after the denial');
+  assert.deepEqual(chat.state.queued.map((q) => q.text), ['Use yarn test instead'], 'shown queued behind the running turn, as a message sent from the box is');
+  for (const [msg, why] of [[{}, 'a plain denial'], [{ message: '   ' }, 'an empty box'], [{ message: 42 }, 'words that are not text']]) {
+    panel.fromPage({ type: 'permission', requestId: 'p2', decision: 'deny', ...msg });
+    await settle();
+    assert.deepEqual([answers.pop(), sent.length], [['p2', 'deny'], 1], `${why}: the denial alone`);
+  }
+  panel.fromPage({ type: 'permission', requestId: 'p3', decision: 'allowOnce', message: 'ignored' });
+  await settle();
+  assert.deepEqual([answers.pop(), sent.length], [['p3', 'allowOnce'], 1], 'words with an allowance go nowhere');
+  panel.fromPage({ type: 'permission', requestId: 'p4', decision: 'deny', message: 'x'.repeat(5000) });
+  await settle();
+  assert.equal(sent.pop()[0].length, 4000, 'a sentence is cut to 4000 characters');
+  chat.dispose();
+
+  const gone = setup('opencode', { answer: false });
+  gone.panel.fromPage({ type: 'ready' });
+  gone.panel.fromPage({ type: 'permission', requestId: 'p9', decision: 'deny', message: 'Use yarn test instead' });
+  await settle();
+  assert.deepEqual([gone.answers, gone.sent], [[['p9', 'deny']], []], 'a request no longer open sends nothing: the words were for it');
+  gone.chat.dispose();
+});
+
+test('on an OpenCode page Stop gives the words in the box for other words to the message box, as on a Claude Code page', () => {
+  assert.match(PAGE, /const asked = CESC && NEW_LOOK \? openPermission\(\) : null;/);
 });
 
 test('the model-choice facade passes the words of a denial on to the conversation, an allow\'s edited input as { input }, and nothing more without them', () => {
@@ -272,7 +316,7 @@ test('the allowSession button names what it grants, as Claude Code does, and kee
   for (const req of [null, {}, { allowRules: [] }, { allowRules: [null, { content: 'x' }, 'Bash'] }, { allowMode: { mode: 'plan', destination: 'session' } }, { allowDirectories: [{ path: '' }] }]) {
     assert.equal(label(req), null, JSON.stringify(req));
   }
-  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT, entry\.places\.length \? entry\.place : ''\);\n\s*const words = grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project';\n\s*\/\*[^\n]*\*\/\n\s*if \(NEW_LOOK && grant && grant\.parts && !\(RC && RC\.plainGrant\(req\)\)\) putGrant\(entry, grant\);\n\s*else \{ entry\.decide\[1\]\.partsKey = ''; put\(entry\.decide\[1\], words\); \}\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
+  assert.match(PAGE, /const grant = decided \? null : P\.allowLabel\(req, AGENT, entry\.places\.length \? entry\.place : ''\);\n\s*const words = grant \? grant\.text : AGENT === 'Claude Code' \? CLAUDE_ALWAYS : 'Allow in this project';\n\s*\/\*[^\n]*\*\/\n\s*if \(NEW_LOOK && grant && grant\.parts && !\(RC && RC\.plainGrant\(req\)\)\) putGrant\(entry, grant\);\n\s*else \{ entry\.decide\[1\]\.partsKey = ''; entry\.decide\[1\]\.removeAttribute\('data-names-rules'\); put\(entry\.decide\[1\], words\); \}\n\s*entry\.decide\[1\]\.title = grant \? grant\.title : '';/,
     'drawn on the second answer, with the words it has had without a grant');
   assert.match(PAGE, /button\('allowSession', ccWords \? CLAUDE_ALWAYS : 'Allow in this project', ''\),/);
 });
@@ -328,8 +372,8 @@ test('a plan request whose plan has no card shows the plan in the request, where
   assert.match(CSS, /\.ask-plan-box \.ask-plan \{[^}]*max-height: 300px;/);
 });
 
-test("on a Claude Code request, key 4 goes to the box for what to do instead, Claude Code's fourth answer", () => {
-  assert.match(PAGE, /if \(entry && AGENT === 'Claude Code' && !entry\.choiceKey && e\.key === '4' && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/);
+test("on a Claude Code or OpenCode request, key 4 goes to the box for what to do instead, Claude Code's fourth answer", () => {
+  assert.match(PAGE, /if \(entry && AGENT !== 'Codex' && !entry\.choiceKey && e\.key === '4' && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); return; \}/);
 });
 
 test("a Claude Code request's second answer names the grant the engine gives with it (allowSession)", () => {

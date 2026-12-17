@@ -146,7 +146,7 @@ The banner stays until you select its **x**, add files again or send the message
 
 ### Finding your way in a conversation
 
-A chat tab shows the conversation title in bold on the left of its header. On the right are **Bookmarks**, the history button and **New conversation**. The sidebar page has no header; its own history button is under the message box.
+A chat tab shows the conversation title in bold on the left of its header. On the right are **Bookmarks**, the history button and **New conversation**. In the sidebar, a Claude Code or OpenCode page shows only the title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has no header; its history button is under the message box.
 
 In Codex, the header also has **Chat actions** and **Settings** before **Bookmarks**. The history button turns while a Codex conversation is in progress. See [Codex](codex.md).
 
@@ -311,7 +311,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.viewFilter` | `true` | Shows the subagent filter in the message box's toolbar; off shows every row |
 | `agentTower.chat.conversationNavigation` | `true` | Shows the rail on the right edge that moves between your messages, and its list of them. Without it, `,` and `.` do not move between messages either |
 | `agentTower.chat.userMessageEdge` | `true` | Marks your own messages with a bar down their leading edge and a light blue fill |
-| `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar, with the session ID, the process ID, the folder, where the transcript is and the [token mode](token-costs.md#choose-a-token-mode) |
+| `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar, with the session ID, the process ID, the folder, where the transcript is and the [token mode](token-costs.md#choose-a-token-mode). In an OpenCode conversation it also shows the version of OpenCode running it |
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context meter once little of the context window is left |
 | `agentTower.chat.contextMeter` | `true` | Shows the context meter in the message box's toolbar, with its details on hover |
 | `agentTower.chat.detachedCommands` | `true` | Lists the commands a conversation left running detached in its Agent map and counts them on the background pill |

@@ -157,6 +157,7 @@ const { createTurnOwner } = require('../../chat/src/host/turn-owner');
 const { createQuietTurn } = require('../../chat/src/host/quiet-turn');
 const { receive } = require('../delivery-receipt');
 const { createListings } = require('./listings');
+const { createEndedWork } = require('../supervisors/turn-ends');
 
 const IDLE_CONVERSATION_MS = 30 * 60 * 1000;
 const IDLE_HOST_MS = 10 * 60 * 1000;
@@ -285,6 +286,9 @@ function createHost(deps) {
   const records = new Map();
   const opening = new Map();
   const eventListeners = new Set();
+  /* The background work each conversation started that ended without finishing (src/supervisors/turn-ends.js), for the
+     state file, from which a window that carries the supervisors out tells their leads of it. */
+  const unfinished = createEndedWork();
   let backendSub = null;
   const moduleSubs = [];
   /* The runners an earlier host left: requests that may start a program wait until they have been stopped or taken
@@ -476,6 +480,8 @@ function createHost(deps) {
     /* A turn a message from another conversation or a notice started, with nothing from the user, so that a window
        does not tell the user of its reply (src/attention.js). */
     if (rec.lastTurnByUser === false) row.lastTurnByUser = false;
+    const ended = unfinished.of(rec.key);
+    if (ended.length) row.endedWork = ended;
     if (row.state === 'waiting') row.waitingFor = waitingOf(rec.conv);
     if (rec.pending && rec.pending.length) row.pending = rec.pending;
     else if (rec.background.size) row.pending = [...rec.background.values()];
@@ -543,8 +549,8 @@ function createHost(deps) {
   /* `rec.work` keeps the latest event of each piece of work that still runs, and the latest pending event, whole: a
      window that attaches gets them (attach's `work`), as no later event repeats them and a reload of the conversation
      starts its ring again from the engine's record. It also keeps the end of each claude --bg session and of each
-     subagent that handed back a report, the MAX_ENDED_WORK latest, which the agent map goes on showing (as the session
-     manager keeps them, chat/src/host/session-manager.js). */
+     subagent that handed back a report, and of each other subagent of a Claude Code conversation, the MAX_ENDED_WORK
+     latest, which the agent map goes on showing (as the session manager keeps them, chat/src/host/session-manager.js). */
   function track(rec, ev) {
     if (ev.type === 'background') {
       const k = `command:${ev.id}`;
@@ -568,9 +574,10 @@ function createHost(deps) {
         rec.over.add(k);
         if (rec.over.size > MAX_OVER) rec.over.delete(rec.over.values().next().value);
         rec.background.delete(k);
-        /* An end without a report leaves the report an earlier end gave. */
+        /* An end without a report leaves the report an earlier end gave. A Claude Code conversation's subagent that
+           ended with no report is kept too, as the session manager keeps it for the agent map. */
         if (typeof ev.summary === 'string' && ev.summary.trim()) keepEnded(rec, k, ev);
-        else if (!endedWork(rec.work.get(k))) rec.work.delete(k);
+        else if (!endedWork(rec.work.get(k))) { if (rec.engine === 'claude') keepEnded(rec, k, ev); else rec.work.delete(k); }
       }
     } else if (ev.type === 'pending') { rec.pending = pendingItems(ev); rec.work.set('pending', ev); }
   }
@@ -623,6 +630,7 @@ function createHost(deps) {
     }
     rec.lastActiveAt = now();
     const ended = endsWork(rec, ev);
+    unfinished.event(rec.key, ev);
     track(rec, ev);
     noteHeld(rec, ev);
     /* Work that ended: the program may begin a turn of its own for it (LET_GO_SETTLE_MS), at once, or once the turn

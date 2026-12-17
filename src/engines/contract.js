@@ -167,12 +167,15 @@
  *                              everything else of Codex's that reads its models (defaultModel, defaultChoice,
  *                              newConversationModel, serviceTiers, persistentModels, modelUpgrade, catalogModel), share one model/list
  *                              of the app-server while it is under way, with its answer or its failure; the next ask
- *                              after it settled sends another (src/engines/codex/model-catalog.js).
+ *                              after it settled sends another (src/engines/codex/model-catalog.js). Codex's is the first
+ *                              channel's; a Codex conversation lists its own channel's (its listModels()).
  *   defaultModel()             optional: Promise of the model new conversations get, or null for the program's own
- *   defaultChoice(), newConversationModel({ cwd?, model? })   optional (Codex, src/engines/codex/page-info.js, among its
- *                              remoteCalls): the model model/list marks as its default with its default effort, as
- *                              { model, effort } or null; and what a new conversation in `cwd` runs, { model, effort,
- *                              models: [{ id, name, efforts, defaultEffort }], def }, for a page that starts one
+ *   defaultChoice({ sessionId?, channel? }), newConversationModel({ cwd?, model? })   optional (Codex,
+ *                              src/engines/codex/page-info.js, among its remoteCalls): the model model/list marks as its
+ *                              default with its default effort, as { model, effort } or null, of the channel of the open
+ *                              conversation `sessionId`, else of `channel`, else of the first; and what a new
+ *                              conversation in `cwd` runs, { model, effort, models: [{ id, name, efforts, defaultEffort }],
+ *                              def }, for a page that starts one
  *   renameSession(id, title), deleteSession(id), forkSession(id), userMessages(id)   optional, with canRename(),
  *                              canFork() saying whether they work. Codex's renameSession rejects with an EngineError
  *                              'unsupported' for a conversation Codex keeps no record of to hold the name (one started
@@ -651,6 +654,7 @@
  *   blockedDomains?: string[],
  *   host?: string,
  *   outsideSandbox?: true,
+ *   input?: object,
  *   files?: Array<{ path: string, movePath?: string, kind: 'add' | 'delete' | 'update', added: number, removed: number, tooLarge?: true, patch?: string }>
  * }} PermissionRequest
  * Codex's approval to edit files lists each file in `files`: its lines added and removed, and its git-style diff in `patch`
@@ -695,7 +699,9 @@
  * fields of its own, which `detail` then carries in place of the call's whole input: `url` the address WebFetch fetches,
  * which a page shows and does not open; `query` what WebSearch searches for, with `allowedDomains` the only sites it
  * searches and `blockedDomains` those it leaves out; `host` the host SandboxNetworkAccess connects to. `outsideSandbox`
- * marks a command the model asks to run outside the sandbox.
+ * marks a command the model asks to run outside the sandbox. `input`, from Claude Code, is the call's input as the
+ * program gave it, on an `other` request whose `detail` is that input's JSON: its panel's new look shows it as a box of
+ * the input's fields. A Read's `other` request names the file it reads in `path`.
  * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
  * in the browser before it answers with the choice that opens it. Such a request names no tool (`tool` ''), and the
  * conversation waits for it with waitingKind 'choice'.
@@ -892,14 +898,19 @@
  *                    says which reconnect of how many as its page reads them from the message (`attempt`,
  *                    `maxAttempts`, null when the message says none), `serverBusy` when the server is overloaded or out
  *                    of capacity, Codex's own `message` and `details`, and `errorInfo`, its error kind as given.
+ *                    Claude Code's carries `maxAttempts`, the attempts the program allows, when it says them;
+ *                    `reason`, why it retries when the program's words name it ('noAnswer' for no answer from the
+ *                    server, 'overloaded', 'serverError' for a status of 500 or above); and `hears` once the program
+ *                    has said it sends a model request, so that it will also say when the retried one goes out.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
  *   compaction       the agent compacting the conversation: 'running', then 'completed' with the summary it wrote,
  *                    or 'failed' / 'cancelled'. Claude Code's 'completed' carries `trigger`, 'manual' for /compact or
  *                    'auto', and `preTokens` and `postTokens`, the context's tokens before and after it, when the
  *                    program says them. Claude Code's carries `at`, live and replayed.
- *   context          Claude Code's account, after a switch of model, of the window the program now counts the context
- *                    in and where it compacts, before a turn on that model reports them: `window` in tokens,
+ *   context          the window the program counts the context in and where it compacts: Claude Code's account of
+ *                    them after a switch of model, before a turn on that model reports them, and OpenCode's as its
+ *                    engine reckons them from the model's limits and the compaction settings: `window` in tokens,
  *                    `autoCompactAt` the count at which the program compacts on its own (0 when it does not), `model`
  *                    the model the program says it counts for, when it names one, and `modelId` the conversation's model,
  *                    named as turnStart's. It counts nothing: the share in use comes with the next usage.
@@ -952,7 +963,8 @@
  *                    as for one that ended with the program's process. Claude Code's panel draws a stopped one's row
  *                    with a hollow grey ring, a failed one's with a red dot, and one of unknown end with a quiet dot.
  *                    Its 'session' says 'done', 'failed', 'stopped' or 'died', its 'detached' and 'worker' 'ended' or
- *                    'stopped' (left-running.js).
+ *                    'stopped' (left-running.js); a 'worker' also says whether it `finished` its turn first, by its
+ *                    transcript, when that transcript has a message to tell by.
  *                    Codex's are also the commands its subagents run, at any depth, during their turns and after
  *                    (src/engines/codex/subagent-work.js): the `id` of one (`subagent:<thread>:<item>`) names no call of
  *                    the conversation, and its `subagent` is { childId, title } of the subagent that runs it.
@@ -1042,7 +1054,7 @@
  *     autoReviewStats?: object, memoryCitations?: object[], skills?: Array<{ name: string, path: string }>, kept?: true, unsure?: true } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number, maxAttempts?: number | null, serverBusy?: boolean, message?: string,
- *     details?: string, errorInfo?: any } |
+ *     details?: string, errorInfo?: any, reason?: 'noAnswer' | 'overloaded' | 'serverError', hears?: true } |
  *   { type: 'options', options: ConfigOption[] } |
  *   { type: 'commands', commands: Array<{ name: string, description: string, aliases?: string[] }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string,
@@ -1051,7 +1063,7 @@
  *   { type: 'subagent', childId: string, title: string, status?: 'running' | 'done' | 'stopped' | 'failed' | 'interrupted' | 'unavailable', sent?: true, toolId?: string, error?: string, event?: AgentEvent, noLine?: true,
  *     tokens?: number, transcript?: string, model?: string, startedAt?: number, at?: number } |
  *   { type: 'background', id: string, kind: string, title: string, status: 'running' | 'done', pid?: number, at: number,
- *     subagent?: { childId: string, title: string }, outcome?: 'completed' | 'failed' | 'stopped' | 'done' | 'died' | 'ended' } |
+ *     subagent?: { childId: string, title: string }, outcome?: 'completed' | 'failed' | 'stopped' | 'done' | 'died' | 'ended', finished?: boolean } |
  *   { type: 'runningInTurn', count: number, at: number } |
  *   { type: 'foreground', toolId: string, at: number } |
  *   { type: 'pending', items: PendingItem[] } |
@@ -1226,6 +1238,11 @@
  *   givenEffort      optional (Codex, among its remoteCalls): Promise of the effort Codex runs the conversation with, ''
  *                    when it gives none; a page names it for a model Codex does not list, whose options() have no effort.
  *                    A change of it sends the conversation's `options` again.
+ *   listModels       optional (Codex, among its remoteCalls): Promise<ModelInfo[]>, the models of the channel the
+ *                    conversation is on, which its pages list in place of the engine's listModels() (the first
+ *                    channel's): channels can run Codexes with models of their own. A move to another channel, or a
+ *                    change of its channel's settings, sends a { type: 'modelsChanged' } event, and its pages list
+ *                    them again.
  *   policy           optional (Codex): answers at once with { approvalPolicy, sandbox }, the approval policy and sandbox
  *                    the next turn runs with as Codex writes them: the mode's own for 'read-only' and 'full-access',
  *                    and for 'default' what Codex reported when the conversation started or was opened; null when it
@@ -1416,6 +1433,7 @@
  *   compact?(): Promise<void>,
  *   usePersistent?(model?: string): Promise<string>,
  *   givenEffort?(): Promise<string>,
+ *   listModels?(): Promise<ModelInfo[]>,
  *   policy?(): { approvalPolicy: string | object, sandbox: object | null } | null,
  *   goal?(): Goal | null,
  *   readGoal?(): Promise<Goal | null>,

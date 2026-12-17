@@ -11,7 +11,7 @@
  *
  *   { format: 1, instanceId, pid, version, protocol, startedAt, at,
  *     conversations: { "<engine>:<id>": { engine, id, state, waitingFor?, pending?, title, cwd, attached,
- *                                         lastActiveAt, lastReplyAt?, quietAt?, lastTurnByUser?, standby? } } }
+ *                                         lastActiveAt, lastReplyAt?, quietAt?, lastTurnByUser?, standby?, endedWork? } } }
  *
  * `state` is 'working', 'waiting' (on a permission request or a question: waitingFor { kind, tool }), 'background'
  * (the turn is over and background work goes on, listed in pending) or 'stopped'.
@@ -20,6 +20,8 @@
  * that ended last ended, when it answered with quiet replies only (chat/src/host/quiet-turn.js); `lastReplyAt` then
  * leaves that reply out. `standby` is true, and only then given, for one made for a page that waits for its first
  * message, with no thread (host.js standsBy): no conversation yet, which the windows' lists leave out (alive.js).
+ * `endedWork`, given only when there is some, is the background work the conversation started that ended without
+ * finishing, [{ key, running: false, why }] (src/supervisors/turn-ends.js), for the supervisors' notices of a window.
  */
 const fs = require('fs');
 const path = require('path');

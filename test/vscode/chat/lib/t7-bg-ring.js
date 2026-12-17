@@ -36,19 +36,32 @@ const RELOAD_ASK = '[turn:t7-bg-reload] Run the slow check.';
 /* What the message box says while the conversation is busy (media/chat.js BUSY_PLACEHOLDER). */
 const BUSY = 'Queue another message…';
 
-/* The Bash rows of the log, last turn last, and the pill, as the page draws them. */
+/* The Bash rows of the log, last turn last, and the pill, as the page draws them; each dot's fill also as [r, g, b, a]
+   (0..255, a 0..1) whatever colour space its rule gives it in, and so the page's error mark (--cc-error-mark,
+   media/claude-look.css), the red of a failed call's dot on a Claude Code page. */
 function readRing() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
   const rows = [...document.querySelectorAll('#log .tool:not(.other)')].filter((r) => text(r.querySelector('.tool-name')) === 'Bash').map((row) => {
     const s = getComputedStyle(row, '::before');
     return { classes: row.className, summary: text(row.querySelector('.tool-summary')), shown: text(row),
-      dot: { borderWidth: s.borderTopWidth, borderStyle: s.borderTopStyle, borderColor: s.borderTopColor, background: s.backgroundColor } };
+      dot: { borderWidth: s.borderTopWidth, borderStyle: s.borderTopStyle, borderColor: s.borderTopColor, background: s.backgroundColor, fill: rgba(s.backgroundColor) } };
   });
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--cc-error-mark)';
+  (document.getElementById('log') || document.body).append(probe);
+  const errorMark = rgba(getComputedStyle(probe).color);
+  probe.remove();
   const pill = document.getElementById('background');
   const input = document.getElementById('input');
-  return { rows, last: rows[rows.length - 1] || null, pill: pill && !pill.hidden ? text(pill.querySelector('summary')) : null,
+  return { rows, last: rows[rows.length - 1] || null, pill: pill && !pill.hidden ? text(pill.querySelector('summary')) : null, errorMark,
     status: document.body.dataset.status || '', placeholder: input ? input.placeholder : '', log: text(document.getElementById('log')) };
 }
+/* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
+const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 
 /* t: { page, call, check, shot, until, sleep, folder, root, reload } */
 async function run(t) {
@@ -94,8 +107,8 @@ async function rounds(t) {
         await shot('t7-bg-ring-02-completed', { features: ['claude-background-row'], part: kit.EDITOR,
           expect: `The same chat tab: the "Bash" row with "${TASK.description}" now has a filled green dot like the rows of calls that finished, no hollow ring; nothing red on it. No pill under the message box.` });
       } else if (round.status === 'failed') {
-        check(!!done && /\bbg-failed\b/.test(row.classes) && kit.filled(row.dot) && kit.reddish(row.dot.background),
-          'once the build\'s task ends as failed, its row has the red dot of a failed call, filled, and the pill under the box goes', after);
+        check(!!done && /\bbg-failed\b/.test(row.classes) && kit.filled(row.dot) && same(row.dot.fill, after.errorMark) && kit.reddish(`rgb(${row.dot.fill.slice(0, 3).join(', ')})`),
+          'once the build\'s task ends as failed, its row has the red dot of a failed call, filled in the panel\'s error mark, and the pill under the box goes', after);
         await shot('t7-bg-ring-03-failed', { features: ['claude-background-row'], part: kit.EDITOR,
           expect: `The same chat tab, scrolled to its end: the last turn, the message "${round.ask}", its "Bash" row "${TASK.description}" with a filled red dot (no ring, no orange), and the reply "${TASK.closing}"; the turn above it still has its green dot. No pill under the message box, no red card saying "Something went wrong".` });
       } else {

@@ -149,7 +149,8 @@ test("an empty page's wordmark and the marks of its latest conversations' rows a
     const html = pageHtml(engine);
     assert.ok(!/\n/.test(want[engine]), `${engine}: the mark on one line`);
     assert.match(html, /\n<div id="welcome">[^\n]*<template id="agentMarks">[^\n]*<\/template><\/div>\n/, `${engine}: the empty view on one line`);
-    assert.equal(wordmarkOf(html), want[engine], `${engine}: the wordmark's mark`);
+    if (engine === 'claude') assert.match(html, /<div class="wordmark"><svg class="wordmark-graphic" role="img" aria-label="Claude Code" width="172" height="24" viewBox="0 0 172 24" fill="none"><path /, 'claude: the drawn wordmark');
+    else assert.equal(wordmarkOf(html), want[engine], `${engine}: the wordmark's mark`);
     for (const [other, name] of Object.entries(names)) assert.equal(rowMarkOf(html, name), want[other], `${engine} page: the mark of a row of ${name}'s`);
   }
   assert.equal(wordmarkOf(pageHtml('nobody')), want.opencode, "an unknown agent gets OpenCode's, as its name");

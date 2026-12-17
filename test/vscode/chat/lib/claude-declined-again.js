@@ -12,9 +12,10 @@
  *     the page without a click (chat-panel.js focusAfterDiff);
  *   - Esc in the card's box and No: the program is told the user declined it (decisionClassification user_reject), with
  *     Esc also byEscape, and records the call as refused; Stop tells it neither;
- *   - the row that ends each turn says Interrupted at 12/13 of the chat's size, its line 1.5 of that, its hollow dot on
- *     the middle of the line in the panel's quiet ink, the line from above ending half a line down the row
- *     (claude-interrupted.css), in a dark and a light theme;
+ *   - the row that ends each turn but the stopped one says Interrupted at 12/13 of the chat's size, its line 1.5 of
+ *     that, its hollow dot on the middle of the line in the panel's quiet ink, the line from above ending half a line
+ *     down the row (claude-interrupted.css), in a dark and a light theme; the stopped turn, whose Edit row already ends
+ *     in Interrupted, has none, as on the panel (media/chat.js stoppedCallEnds);
  *   - in the conversation host (agentTower.chat.runInBackground), the tab of a conversation whose turn was stopped
  *     while its request waited, closed and opened again while the host still holds the conversation: the call ends in
  *     Declined, as the panel reads it from the transcript (host/claude-drawn-again.js), not Interrupted.
@@ -156,7 +157,7 @@ async function run(t) {
     for (const [name, light] of [['Dark 2026', false], ['Light 2026', true]]) {
       await theme(name);
       const w = await settled(f, 3, light) || await f.evaluate(readEnds);
-      check(w.ends.length === 3, `${name}: each turn ends in an Interrupted row`, w.ends.length);
+      check(w.ends.length === 2, `${name}: the two declined turns end in an Interrupted row, the stopped one, its Edit row ending in Interrupted, in none`, w.ends.length);
       for (const [i, e] of w.ends.entries()) {
         check(near(e.font, w.want.font) && near(w.want.font, 12) && near(e.line, e.font * 1.5) && near(e.height, e.line + 10),
           `${name}: Interrupted ${i + 1} is at 12/13 of the chat's size, its line 1.5 of it, the row its line and 10px`, { e, want: w.want });
@@ -165,9 +166,9 @@ async function run(t) {
       }
       await pointerAway(page, f, until);
       if (!light) await shot('claude-declined-again-01-dark', { features: ['claude-declined-again'], part: C.EDITOR,
-        expect: 'Three turns, each the message "[turn:claude-stopped-request] Count each item in the total.", the line "I will count each item in the total." and a row "Edit total.js" with its lines, then a smaller "Interrupted" row with a hollow dot. The first Edit row ends in a pill "Interrupted", the second and third in a pill "Declined". The message box is empty; no diff tab is open. Not: a card still open, or an Interrupted row in the size of the reply text.' });
+        expect: 'Three turns, each the message "[turn:claude-stopped-request] Count each item in the total.", the line "I will count each item in the total." and a row "Edit total.js" with its lines. The first Edit row ends in a pill "Interrupted" with no row under it in its turn; the second and third end in a pill "Declined", each followed by a smaller "Interrupted" row with a hollow dot. The message box is empty; no diff tab is open. Not: a card still open, a turn-end "Interrupted" row under the first Edit row, or an Interrupted row in the size of the reply text.' });
       else await shot('claude-declined-again-02-light', { features: ['claude-declined-again'], part: C.EDITOR,
-        expect: 'The same three turns in the light theme: the first "Edit total.js" ends in "Interrupted", the second and third in "Declined", each turn ending in a small "Interrupted" row with a grey hollow dot. Not: a card still open.' });
+        expect: 'The same three turns in the light theme: the first "Edit total.js" ends in "Interrupted" with no row under it, the second and third in "Declined", each of those two turns ending in a small "Interrupted" row with a grey hollow dot. Not: a card still open, or a turn-end "Interrupted" row under the first Edit row.' });
     }
     await theme('Dark 2026');
     await closeTab(id);

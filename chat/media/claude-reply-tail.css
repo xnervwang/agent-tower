@@ -14,7 +14,8 @@ body:not([data-agent="Codex"]) .md img.reply-image {
 
 /* Copy and Bookmark are the panel's buttons: 24px wide with a 16px icon, side by side with no gap, the row reaching
    5px left of the words so the first icon sits under their start, in the panel's quiet ink. The row stays 22px high,
-   the room under the reply that claude-reply-room.css measures. */
+   each button a pixel into the room above and below it, except where claude-reply-room.css gives a Claude Code
+   reply's row its own height (24px under the last reply of a turn, as the panel's). */
 body:not([data-agent="Codex"]) .msg.reply > .reply-acts {
   gap: 0;
   margin-left: -5px;

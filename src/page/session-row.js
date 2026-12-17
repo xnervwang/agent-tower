@@ -8,7 +8,9 @@
  * background with no tab open, closed here lately), the agent's logo with the status dot at its top right, the title with its marks, and at its end a window or
  * terminal icon when it is open somewhere else, the pin, the orange dot of an unread reply, the time, and the row's
  * buttons, which take the place of the last three while the row is hovered. The row's data is what src/session-list.js
- * gives for it (rowView). A field is written only when its value differs, so a one-row change rewrites one row.
+ * gives for it (rowView). A field is written only when its value differs, so a one-row change rewrites one row. The
+ * row's name for a screen reader (rowName) says what it is doing before its title, as the Claude Code panel's session
+ * row's name does.
  *
  * Exported as one global, agentTowerSessionRow, loaded before the page that draws with it; under Node it is also a
  * module, for the tests.
@@ -38,10 +40,21 @@
   /* The stripe's hover. A grey stripe alone reads as a conversation that has stopped, so one whose turn or background
      work is still running says so. */
   const stripeWords = (row) => (row.stripe === 'closed' && row.runs ? 'Closed here lately, still running' : STRIPE_WORDS[row.stripe] || '');
-  /* The hover of the icon at the row's end, by where else it is open (src/session-list.js awayOf); the background
-     process's has the terminal drawing. */
-  const AWAY_WORDS = { window: 'Open in another VS Code window', terminal: 'Open in a terminal or another program',
-    background: 'Open in the Agent Tower background process' };
+  /* Where else a row is open, by the icon at its end (src/session-list.js awayOf); the background process's has the
+     terminal drawing. AWAY_WORDS is that icon's hover. */
+  const AWAY_PLACES = { window: 'another VS Code window', terminal: 'a terminal or another program', background: 'the Agent Tower background process' };
+  const AWAY_WORDS = Object.fromEntries(Object.entries(AWAY_PLACES).map(([k, place]) => [k, `Open in ${place}`]));
+  /* Where a row is open: this window, the place its icon names, or, for a row whose agent still runs it with no tab
+     open, the background. */
+  const placeOf = (row) => (row.here ? 'this window' : AWAY_PLACES[row.away] || (row.stripe === 'live' ? 'the background' : ''));
+  /* The row's name for a screen reader, in the Claude Code panel's order: what it is doing (Needs input for one waiting
+     for the user, else Working and where, Unread for a reply not read, or where it is open while idle; nothing for a
+     closed idle one), its title, the worktree it is in and its time, joined by commas. */
+  function rowName(row) {
+    const place = placeOf(row);
+    const doing = row.needs ? 'Needs input' : row.runs ? (place ? `Working in ${place}` : 'Working') : row.unread ? 'Unread' : place ? `Open in ${place}` : '';
+    return [doing, row.title, row.worktree, row.time].filter(Boolean).join(', ');
+  }
 
   /* The index in `title` of the suffix an agent adds to a fork's title, " (fork)" from Claude Code or " (fork #2)" from
      OpenCode, or the title's length when it has none. The row keeps that suffix in view when it cuts the title short, so
@@ -146,6 +159,8 @@
       r.dataset.dot = row.dot || 'none';
       r.dataset.stripe = row.stripe || 'none';
       r.dataset.away = row.away || '';
+      const name = rowName(row);
+      if (r.getAttribute('aria-label') !== name) r.setAttribute('aria-label', name);
       r._p.stripe.className = `sl-stripe s-${row.stripe || 'none'}`;
       r._p.stripe.title = stripeWords(row);
       o.setLogo(r._p.img, row.s);
@@ -224,5 +239,5 @@
     return { makeRow, fillRow, markTitle };
   }
 
-  return { ICONS, ACTS, STRIPE_WORDS, AWAY_WORDS, stripeWords, forkEnd, letterLogo, kit, createRowPainter };
+  return { ICONS, ACTS, STRIPE_WORDS, AWAY_WORDS, stripeWords, rowName, forkEnd, letterLogo, kit, createRowPainter };
 }));
