@@ -31,15 +31,16 @@ body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act:not(:hover,
 body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act > .codicon {
   font-size: 16px;
 }
-/* The panel's copy icon: two squares, one behind and above the other. */
+/* The panel's copy icon, the one its code blocks have (chat.js copySquares): two squares with round corners in lines
+   1.25 wide, the front one over the top left of the one behind. */
 body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-copy > .codicon-copy::before {
   content: "";
   display: block;
   width: 16px;
   height: 16px;
   background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.1'%3E%3Crect x='5.5' y='5.5' width='8' height='8' rx='1.5'/%3E%3Cpath d='M10.5 3.5V3.75A1.25 1.25 0 0 0 9.25 2.5H3.75A1.25 1.25 0 0 0 2.5 3.75V9.25A1.25 1.25 0 0 0 3.75 10.5H3.5'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.1'%3E%3Crect x='5.5' y='5.5' width='8' height='8' rx='1.5'/%3E%3Cpath d='M10.5 3.5V3.75A1.25 1.25 0 0 0 9.25 2.5H3.75A1.25 1.25 0 0 0 2.5 3.75V9.25A1.25 1.25 0 0 0 3.75 10.5H3.5'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.625' y='2.625' width='7.75' height='7.75' rx='1.6'/%3E%3Cpath d='M10.375 5.625h1.4a1.6 1.6 0 0 1 1.6 1.6v4.55a1.6 1.6 0 0 1-1.6 1.6h-4.55a1.6 1.6 0 0 1-1.6-1.6v-1.4'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.625' y='2.625' width='7.75' height='7.75' rx='1.6'/%3E%3Cpath d='M10.375 5.625h1.4a1.6 1.6 0 0 1 1.6 1.6v4.55a1.6 1.6 0 0 1-1.6 1.6h-4.55a1.6 1.6 0 0 1-1.6-1.6v-1.4'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
 }
 
 /* A reply's time line starts its first line at every width, the reply's words going on after it, as Claude Code Plus

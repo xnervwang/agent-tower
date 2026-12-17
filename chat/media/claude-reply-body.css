@@ -1,0 +1,96 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A reply's words, tables and the buttons under it on a Claude Code or OpenCode page, as the Claude Code panel's new
+   look draws them: after chat.css, claude-reply-prose.css, claude-reply-room.css and claude-reply-tail.css, whose rules
+   for these parts it replaces there. A Codex page keeps chat.css's. */
+
+/* A link to a web page ends in the panel's arrow out of a box (the drawing of the panel's [data-outward] mark), as
+   wide as its small icon, 2px after the link's last word and 1px before what follows, in the link's colour; the
+   word joiner keeps it on the line of that word. */
+body:not([data-agent="Codex"]) .md a:is([href^="http://" i], [href^="https://" i]):not(.image-link, .conv-link)::after {
+  --outward: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.375 10L11.375 10.175C11.375 11.295 11.375 11.855 11.157 12.283C10.965 12.659 10.659 12.965 10.283 13.157C9.855 13.375 9.295 13.375 8.175 13.375L5.825 13.375C4.705 13.375 4.145 13.375 3.717 13.157C3.341 12.965 3.035 12.659 2.843 12.283C2.625 11.855 2.625 11.295 2.625 10.175L2.625 7.825C2.625 6.705 2.625 6.145 2.843 5.717C3.035 5.341 3.341 5.035 3.717 4.843C4.145 4.625 4.705 4.625 5.825 4.625L6 4.625'/%3E%3Cpath d='M7 9L13.375 2.625M13.375 6.625L13.375 2.625L9.375 2.625'/%3E%3C/svg%3E");
+  --outward-size: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 16px);
+  content: "\2060" / "";
+  margin: 0 1px 0 2px;
+  padding-left: var(--outward-size);
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  vertical-align: baseline;
+  background: linear-gradient(currentColor 0 0) center / var(--outward-size) var(--outward-size) no-repeat;
+  -webkit-mask: var(--outward) center / var(--outward-size) no-repeat;
+  mask: var(--outward) center / var(--outward-size) no-repeat;
+}
+
+/* Code in a line keeps its spaces, so that where it breaks after a space its fill runs on under that space, as the
+   panel's paragraphs keep theirs. In a high contrast theme it has the theme's preformatted text colours, a grey of 15%
+   under it where the theme has none; in a link it keeps the link's colour. */
+body:not([data-agent="Codex"]) .md :not(pre) > code {
+  white-space: pre-wrap;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .md :not(pre, a) > code {
+  color: var(--vscode-textPreformat-foreground, var(--cc-primary, currentColor));
+  background: var(--vscode-textPreformat-background, #7f7f7f26);
+}
+
+/* A code block's words not highlighted as a kind of code are in the panel's text colour, not the reply's reading
+   ink. */
+body:not([data-agent="Codex"]) .md pre {
+  color: var(--cc-primary, inherit);
+}
+
+/* A table that scrolls sideways has the panel's thin scroll bar: 4px of its 8px drawn, with round ends, 6px in from
+   each side of the box; and the side that has more fades out over 36px. */
+body:not([data-agent="Codex"]) .md .md-table > .table-scroll {
+  scrollbar-color: auto;
+}
+body:not([data-agent="Codex"]) .md .md-table > .table-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+body:not([data-agent="Codex"]) .md .md-table > .table-scroll::-webkit-scrollbar-track {
+  margin-inline: 6px;
+}
+body:not([data-agent="Codex"]) .md .md-table > .table-scroll::-webkit-scrollbar-thumb {
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 4px;
+}
+body:not([data-agent="Codex"]) .md .md-table > .table-scroll.more-right {
+  mask-image: linear-gradient(to left, transparent, #000 36px);
+}
+body:not([data-agent="Codex"]) .md .md-table > .table-scroll.more-left {
+  mask-image: linear-gradient(to right, transparent, #000 36px);
+}
+body:not([data-agent="Codex"]) .md .md-table > .table-scroll.more-left.more-right {
+  mask-image: linear-gradient(to left, transparent, #000 36px calc(100% - 36px), transparent);
+}
+
+/* On a Claude Code page a reply's first paragraph, the one its time line starts, is 20px narrower than the reply, as
+   the panel keeps a reply's first paragraph. */
+body[data-agent="Claude Code"] .msg.reply.tl > .md > p:first-child {
+  max-width: calc(100% - 20px);
+}
+
+/* Under the pointer Copy and Bookmark have the panel's hover fill; in a high contrast theme, which has none, a dashed
+   frame 1px in in the theme's focus colour, unless the keyboard's focus ring is on them. */
+body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act:hover {
+  background: var(--at-fill-hover);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+/* In a page no wider than 380px each is 20px wide, its 16px icon 2px in from each side, and the row starts 3px left of
+   the words, as the panel narrows them there. */
+@media (max-width: 380px) {
+  body:not([data-agent="Codex"]) .msg.reply > .reply-acts,
+  body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts {
+    margin-left: -3px;
+  }
+  body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act,
+  body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act {
+    width: 20px;
+  }
+}

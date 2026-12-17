@@ -335,6 +335,11 @@ const STYLES = Object.freeze([
   /* The header of a Claude Code or OpenCode conversation in the sidebar, after claude-page-head.css, whose header it
      changes there. */
   ['media', 'claude-side-head.css'],
+  /* A reply's link mark, code in a line, code block words, table scroll bar and fade, first paragraph, and the hover
+     and narrow widths of its Copy and Bookmark on a Claude Code or OpenCode page, after chat.css,
+     claude-reply-prose.css, claude-reply-room.css and claude-reply-tail.css, whose rules for these parts it replaces
+     there. */
+  ['media', 'claude-reply-body.css'],
   /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
      after the sheets whose rules for the card and its blocks it replaces. */
   ['media', 'claude-view-under.css'],

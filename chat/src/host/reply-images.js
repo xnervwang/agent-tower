@@ -44,20 +44,36 @@ function fileOf(src, platform = process.platform) {
   return src.startsWith('/') ? src : null;
 }
 
-/* The page shows `reason` where the image would be. */
-async function loadImage(src, { platform = process.platform, maxBytes = MAX_BYTES } = {}) {
+/* Why a file is not shown, in the words of the page it is shown on: a Claude Code conversation's page says three of
+   them as Claude Code Plus does under the Claude Code panel's replies, the other pages as OpenCode Agent Plus does. */
+const WORDS = Object.freeze({
+  claude: Object.freeze({
+    extension: () => `This is not ${NAMES} file.`,
+    size: (mb, max) => `The file is ${mb} MB; images up to ${max} MB are shown.`,
+    contents: () => `The file is not ${NAMES}.`,
+  }),
+  other: Object.freeze({
+    extension: () => 'The file name does not end in .png, .jpg, .jpeg, .gif, .webp or .svg.',
+    size: (mb, max) => `The file is ${mb} MB, over the ${max} MB limit for images.`,
+    contents: () => `The file's contents are not ${NAMES}.`,
+  }),
+});
+
+/* The page shows `reason` where the image would be; `engine` is the conversation's ('claude' for Claude Code's). */
+async function loadImage(src, { platform = process.platform, maxBytes = MAX_BYTES, engine = '' } = {}) {
   const max = Number.isFinite(maxBytes) && maxBytes > 0 ? Math.min(maxBytes, CODEX_MAX_BYTES) : MAX_BYTES;
+  const say = engine === 'claude' ? WORDS.claude : WORDS.other;
   const file = fileOf(src, platform);
   if (!file) return { ok: false, reason: 'Only an absolute path or a file:// address is shown as an image.' };
-  if (!BY_EXTENSION[path.extname(file).toLowerCase()]) return { ok: false, reason: 'The file name does not end in .png, .jpg, .jpeg, .gif, .webp or .svg.' };
+  if (!BY_EXTENSION[path.extname(file).toLowerCase()]) return { ok: false, reason: say.extension() };
   let st;
   try { st = await fs.promises.stat(file); } catch (_) { return { ok: false, reason: 'There is no such file.' }; }
   if (!st.isFile()) return { ok: false, reason: 'This is not a file.' };
-  if (st.size > max) return { ok: false, reason: `The file is ${(st.size / 1048576).toFixed(1)} MB, over the ${max / 1048576} MB limit for images.` };
+  if (st.size > max) return { ok: false, reason: say.size((st.size / 1048576).toFixed(1), max / 1048576) };
   let buf;
   try { buf = await fs.promises.readFile(file); } catch (e) { return { ok: false, reason: `The file could not be read (${(e && e.code) || 'error'}).` }; }
   const type = sniff(buf);
-  if (!type) return { ok: false, reason: `The file's contents are not ${NAMES}.` };
+  if (!type) return { ok: false, reason: say.contents() };
   return { ok: true, dataUrl: `data:${type};base64,${buf.toString('base64')}` };
 }
 
