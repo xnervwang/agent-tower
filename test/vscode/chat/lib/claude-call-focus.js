@@ -35,7 +35,8 @@ const PARTS = Object.freeze({
   request: (tool) => `#log .tool[data-tool="${tool}"] > .tool-head > .tool-request`,
 });
 
-/* Gives the focus to what `sel` finds, as the keyboard would, and reads it then: whether it shows the keyboard's focus,
+/* Gives the focus to what `sel` finds, as the keyboard would (from the message box, which holds the keyboard's focus,
+   so that the focus a script moves on from it is the keyboard's too), and reads it then: whether it shows the keyboard's focus,
    its outline, corners, colour and box, its ::after's, the box of its words, their decoration, and the row's Open diff;
    with what the page's focus ring is (--at-focus-outline) and the theme. `focus` false reads it without the focus. */
 function readFocus({ sel, focus }) {
@@ -49,8 +50,11 @@ function readFocus({ sel, focus }) {
   probe.remove();
   const el = document.querySelector(sel);
   if (!el) return { theme, ring, missing: sel };
-  if (focus) el.focus();
-  else if (document.activeElement === el) el.blur();
+  if (focus) {
+    const box = document.getElementById('input');
+    if (box) box.focus();
+    el.focus();
+  } else if (document.activeElement === el) el.blur();
   const s = getComputedStyle(el);
   const a = getComputedStyle(el, '::after');
   const box = el.getBoundingClientRect();
@@ -83,15 +87,15 @@ async function run(t) {
     const ended = await c.ended(FOCUS.done);
     check(!!ended, `the turn ends with "${FOCUS.done}"`, ended || await c.state().catch(() => null));
     /* The MCP row open, so that its Request shows. */
-    await c.f.locator(PARTS.head(FOCUS.mcp)).first().click({ timeout: 10000 }).catch(() => {});
-    await until(() => c.f.evaluate((s) => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; }, PARTS.request(FOCUS.mcp)), 10000, 200);
+    const mcpOpen = () => c.f.evaluate((tool) => { const r = document.querySelector(`#log .tool[data-tool="${tool}"]`); return !!r && r.classList.contains('open'); }, FOCUS.mcp);
+    if (!(await mcpOpen())) await c.f.locator(PARTS.head(FOCUS.mcp)).first().click({ timeout: 10000 }).catch(() => {});
+    const shown = await until(() => c.f.evaluate((s) => { const e = document.querySelector(s); return (!!e && e.getClientRects().length > 0) || null; }, PARTS.request(FOCUS.mcp)), 10000, 200);
+    check(!!shown, 'the MCP row is open, its Request shown at the end of its head', { open: await mcpOpen() });
     for (const [name, tag] of THEMES) {
       await setting('workbench.colorTheme', name);
       await c.again();
       await until(() => c.f.evaluate((x) => (document.body.classList.contains('vscode-light') ? 'light' : 'dark') === x || null, tag), 20000, 200);
       await page.mouse.move(2, 450);
-      /* A key pressed in the message box, so that the focus given next is the keyboard's. */
-      await c.f.press('#input', 'Shift');
 
       const head = await read(PARTS.head('Read'));
       check(head.visible && ringed(head.outline, head.ring) && near(head.outline.offset, 1) && head.radius === '6px',

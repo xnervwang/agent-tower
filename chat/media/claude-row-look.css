@@ -191,10 +191,6 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-
 body:not([data-agent="Codex"]).vscode-high-contrast .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
   color: var(--cc-primary, var(--vscode-foreground));
 }
-/* In a high contrast theme their underline lets a quarter through, as the panel draws it there. */
-body:not([data-agent="Codex"]).vscode-high-contrast .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
-  text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
-}
 /* Held by the keyboard, those words keep their ink and have the page's focus ring (--at-focus-outline, chat.css: the
    panel's accent) with the panel's medium corners, 4px past the words at either side and at least 24px high, as the
    panel rings its row's secondary line and as a fold's button here is ringed (claude-ended-fold.css), rather than the

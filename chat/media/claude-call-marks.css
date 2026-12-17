@@ -53,12 +53,9 @@ body:not([data-agent="Codex"]) .tool-out .fail-line.fail-last {
 }
 
 /* The words at the end of a row that open something are underlined in their own colour at 75%, as the panel underlines
-   them; in a high contrast theme in their own colour. */
+   them, in a high contrast theme too. */
 body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
   text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
-}
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
-  text-decoration-color: currentColor;
 }
 
 /* In a dark theme the file a row names is in the theme's link colour mixed half with the faint light that lifts a
