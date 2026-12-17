@@ -6,7 +6,7 @@ In Agent Tower, `claude` uses the same settings and files as it does when you wo
 
 [Chat pages](chat.md) covers the features you can use with all agents: starting and opening conversations, the message box, the `/` list, `@`, attachments, **Find in session** and images in replies. For the other two agents, see the chapters on [Codex conversations](codex.md) and [OpenCode conversations](opencode.md).
 
-![A Claude Code conversation on Agent Tower's chat page, with tool rows, a reply and the message box](../images/shots/claude-chat-page.png)
+![A Claude Code conversation on Agent Tower's chat page, with a reply holding a table, the plan bar and the message box](../images/shots/claude-chat-page.png)
 
 ## The `claude` program
 
