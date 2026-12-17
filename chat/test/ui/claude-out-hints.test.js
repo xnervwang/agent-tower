@@ -32,11 +32,11 @@ test('when a git command that touches files first prints more than three line en
   const old = ['warning: LF will be replaced by CRLF in a.js.', 'The file will have its original line endings in your working directory',
     'warning: CRLF will be replaced by LF in b.js.', 'warning: LF will be replaced by CRLF in c.js.', 'warning: LF will be replaced by CRLF in d.js.', 'done'].join('\n');
   const o = OH.warnings('git add .', old);
-  assert.deepEqual([o.lines.length, o.words, o.rest], [5, '4 line ending warnings', 'done'], 'git\'s older words, the line after a warning in the fold but not counted');
+  assert.deepEqual([o.lines.length, o.words, o.rest], [5, '4 line ending warnings', 'done'], 'with git\'s older wording, the line after a warning goes into the fold but is not counted');
   assert.equal(OH.warnings('git add .', `x\n${[1, 2, 3, 4].map((i) => warning(`${i}.js`)).join('\n')}`), null, 'only warnings it prints first');
 });
 
-test('git status leaves its advice out of a folded output, counted with the lines under the count', () => {
+test('git status\'s advice is left out of a folded output and counted with the hidden lines', () => {
   const text = OL.trimmed(OUTPUTS.status.output);
   const base = OL.foldOf(OUTPUTS.status.command, text);
   assert.deepEqual([base.hidden, base.total], [9, 14], 'the page folds it as a listing');
@@ -50,7 +50,7 @@ test('git status leaves its advice out of a folded output, counted with the line
   const short = ['On branch main', '', 'Changes not staged for commit:', '  (use "git add <file>..." to update what will be committed)',
     '\tmodified:   a.js', '\tmodified:   b.js', '\tmodified:   c.js', '\tmodified:   d.js', '\tmodified:   e.js'];
   assert.equal(OH.fold('git status', short.join('\n'), { head: '', hidden: 1, rest: '', total: short.length }), null, 'with three or fewer lines hidden the output shows whole');
-  assert.deepEqual([OH.status(OUTPUTS.status.command, text, base), OH.status('git status', short.join('\n'), { head: '', hidden: 1 })], [true, true], 'a status with advice that folds has its tabs two characters wide, shown whole or not');
+  assert.deepEqual([OH.status(OUTPUTS.status.command, text, base), OH.status('git status', short.join('\n'), { head: '', hidden: 1 })], [true, true], 'a git status with advice that folds has tabs two characters wide, whether it is shown whole or not');
   assert.deepEqual([OH.status('git log', text, base), OH.status(OUTPUTS.status.command, text, null), OH.status(OUTPUTS.status.command, text, { head: '', hidden: 1, tail: '' })], [false, false, false],
     'none for another command, for an output that does not fold, or for one folded over its middle');
 });

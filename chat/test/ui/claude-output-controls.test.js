@@ -130,7 +130,7 @@ test('the count of more lines has no fill under the pointer and its focus ring i
   assert.equal(of(ROW, 'body[data-agent] .tool.cc-shell .out-more:focus-visible')['outline-offset'], '-2px');
 });
 
-test('an MCP row\'s Request is pressed in a block of the row\'s height, its words lit under the pointer, quiet and underlined in the focus', () => {
+test('an MCP row\'s Request is a button as tall as the row; its words light up under the pointer and stay quiet and underlined when focused', () => {
   const r = of(CHAT, 'body:not([data-agent="Codex"]) .tool-head > .tool-request');
   assert.equal(r.display, 'inline-flex');
   assert.equal(r['align-items'], 'center');

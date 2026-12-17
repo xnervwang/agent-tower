@@ -158,7 +158,7 @@ test('a question card\'s fold and cancel buttons: the panel\'s carets and cross 
 
 /* ---------- warnings ---------- */
 
-test('the untrusted folder\'s line: the panel\'s warning at the size of a sign beside words, centred on the first line, in the warning colour', () => {
+test('the untrusted folder\'s line has the panel\'s warning sign at the size used beside words, centred on the first line, in the warning colour', () => {
   const sheet = read('claude-trust-line.css');
   const rules = css.rulesOf(sheet);
   const I = `${P} #dock > .trust-line > .codicon`;

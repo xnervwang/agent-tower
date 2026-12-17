@@ -41,7 +41,7 @@ function decl(css, selector) {
 }
 const C = ':not([data-agent="Codex"])';
 
-test('the sheet loads after the sheets whose inks it uses, before the last one', () => {
+test('the sheet loads after the sheets whose colours it uses, and before the last sheet', () => {
   const me = at('claude-page-inks.css');
   assert.ok(me > 0);
   for (const before of ['chat.css', 'claude-look.css']) {
@@ -123,7 +123,7 @@ test('the Interrupted row of a turn you stopped does not end the reply before it
   const stopped = { ends: false, row: true };
   assert.deepEqual(P.replyRooms([user, R, stopped]), ['', 'last-later', ''], 'the reply before the Interrupted row shows its buttons at rest, 5px under its row');
   assert.deepEqual(P.lastReplies([user, R, stopped]), [1]);
-  assert.deepEqual(P.replyRooms([user, R, stopped, user, R, stopped]), ['', 'in-turn', '', '', 'last-later', ''], 'an earlier one keeps the room of a row its turn follows');
+  assert.deepEqual(P.replyRooms([user, R, stopped, user, R, stopped]), ['', 'in-turn', '', '', 'last-later', ''], 'an earlier reply keeps the in-turn room, as its turn goes on after it');
   /* In markLines a step ends the replies before it, except the Interrupted row; on a Codex page, a step kept out of
      sight does not end them either. */
   assert.match(PAGE, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(AGENT === 'Codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| /);

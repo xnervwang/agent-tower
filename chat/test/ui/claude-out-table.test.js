@@ -23,7 +23,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-table.css'), 'utf8');
 const LINES = OL.trimmed(OUTPUTS.listing.output).split('\n');
 
-test('table() parts a listing\'s lines into their columns and measures them', () => {
+test('table() splits a listing\'s lines into columns and measures them', () => {
   const t = OT.table(LINES);
   assert.deepEqual([t.all, t.written, t.lengths], [59, 36, 6], 'the names start at 49, the longest " notes.txt"');
   assert.deepEqual(t.rows.map((r) => (r ? r.name : null)), [null, null, ' Name', ' ----', ' sum.js', ' table.js', ' notes.txt']);
@@ -34,7 +34,7 @@ test('table() parts a listing\'s lines into their columns and measures them', ()
   const wide = OT.table([...LINES.slice(0, 5), `${LINES[4].slice(0, 49)} \u8868.txt`]);
   assert.equal(wide.all, 49 + 7, 'a wide character counts as two');
   const long = OT.table([...LINES.slice(0, 5), `${LINES[4].slice(0, 49)} ${'n'.repeat(80)}`]);
-  assert.equal(long.all, 49 + OT.NAME_MOST, 'a name counts sixty characters at most');
+  assert.equal(long.all, 49 + OT.NAME_MOST, 'a name counts for at most sixty characters');
   const rest = OT.rowOf(`${LINES[4].slice(0, 49)} a.js   `);
   assert.deepEqual([rest.name, rest.rest], [' a.js', '   '], 'the spaces after a name apart');
   assert.ok(OT.rowOf(`${' '.repeat(50)}rest-of-a-long-name.txt`), 'the rest of a long name on a line of its own');
@@ -79,7 +79,7 @@ test('paint() draws each row in its columns with the widths set on the box\'s te
   assert.equal(row.className, 'out-line out-listed');
   assert.deepEqual(row.children.map((c) => (typeof c === 'string' ? c : `${c.className}:${c.textContent}`)),
     ['-a---  ', 'out-written:        12/1/2026  10:00 AM         ', 'out-length:   120', ' sum.js', '\n']);
-  assert.equal(pre.textContent, `${LINES.join('\n')}`, 'its words as they were');
+  assert.equal(pre.textContent, `${LINES.join('\n')}`, 'its text is unchanged');
   assert.equal(pre.children[0].className, 'out-line out-folder', 'the line naming the folder');
   OT.paint(pre, true);
   assert.equal(row.children.length, 5, 'painted again, the row is split into columns only once');
@@ -90,7 +90,7 @@ test('paint() draws each row in its columns with the widths set on the box\'s te
   assert.equal(other.className, '', 'no listing, no table');
 });
 
-test('the line naming the folder may wrap after a part of its path, and two blank lines in a row are half a row each', () => {
+test('the line naming the folder may wrap after a part of its path, and two blank lines in a row take half a row each', () => {
   const folder = '    Directory: C:\\Users\\someone\\projects\\src';
   const pre = box(['', '', folder, '', ...LINES.slice(2)]);
   OT.paint(pre, true);

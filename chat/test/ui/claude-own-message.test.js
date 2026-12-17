@@ -75,7 +75,7 @@ test('Fork or rewind is a 24px square inside the box, 6px from its right, with a
   assert.strictEqual(rule(`${P} .msg-actions-icon`), 'width: 16px; height: 16px;');
 });
 
-test('the pinned copy leaves 35px at its right for a 24px arrow in the text colour, placed from the bottom, 10px under the log\'s top', () => {
+test('the pinned copy leaves 35px on its right for a 24px arrow in the text colour, placed from the bottom, and sits 10px under the log\'s top', () => {
   assert.strictEqual(rule(`${P} #pinned`, true), 'padding: 7px 35px 7px 9px;');
   /* On Claude Code and OpenCode pages claude-pin-place.css places it 10px under the log's top and fills those 10px
      with the page's background. */
@@ -86,7 +86,7 @@ test('the pinned copy leaves 35px at its right for a 24px arrow in the text colo
   assert.strictEqual(rule(`${P} #pinned > .pin-more`), 'position: absolute; right: 5px; bottom: calc(var(--vscode-chat-font-size, 13px) * 0.75 - 5px); width: 24px; height: 24px; color: var(--at-fg);');
 });
 
-test('the pinned copy closed runs its words on as one paragraph, cut with the ellipsis after the last letter; opened it keeps their lines', () => {
+test('closed, the pinned copy runs its words together as one paragraph, cut with an ellipsis after the last letter; opened, it keeps their lines', () => {
   assert.strictEqual(rule(`${P} #pinned:not(.open) .pinned-text`), 'white-space: normal;');
   assert.ok(!css.includes(`${P} #pinned.open .pinned-text`), 'opened, its lines are the ones chat.css gives');
 });

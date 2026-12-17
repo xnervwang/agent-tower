@@ -98,7 +98,7 @@ test("a code block's words are in the panel's text colour", () => {
   assert.equal(value(`${NOT_CX} .md pre`, 'color'), 'var(--cc-primary, inherit)');
 });
 
-test("a table's scroll bar is the panel's thin one, and the side with more fades over 36px", () => {
+test("a table's scroll bar is the panel's thin one, and the side with more content fades over 36px", () => {
   const scroll = `${NOT_CX} .md .md-table > .table-scroll`;
   assert.equal(value(scroll, 'scrollbar-color'), 'auto', 'a scrollbar-color would have the page ignore the bar\'s own styles');
   assert.equal(value(`${scroll}::-webkit-scrollbar`, 'height'), '8px');

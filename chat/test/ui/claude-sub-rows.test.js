@@ -116,7 +116,7 @@ test('a failed Agent call keeps its result, and a row painted again with no prom
   assert.equal(e.head.children.some((c) => c.classList.contains(AP.CARET)), false);
 });
 
-test('the page paints every call\'s row with it at the end of fill, on the new look of a Claude Code page', () => {
+test('on a Claude Code page in the new look, fill ends by painting every call\'s row with claude-agent-prompt.js', () => {
   assert.match(PAGE, /const AP = AGENT === 'Claude Code' && window\.ClaudeAgentPrompt \? window\.ClaudeAgentPrompt : null;/);
   const i = PAGE.indexOf("if (AP) AP.paint(entry, NEW_LOOK ? AP.promptOf(item, AGENT, P.inputField) : ''");
   const end = PAGE.indexOf('if (CT) CT.paintTool(entry, item);\n        break;');
@@ -124,7 +124,7 @@ test('the page paints every call\'s row with it at the end of fill, on the new l
   assert.ok(at('claude-agent-prompt.js') >= 0 && at('claude-agent-prompt.js') < at('chat.js'), 'loaded before chat.js');
 });
 
-test('the prompt box is drawn as the panel\'s: its label for a screen reader only, Prompt before the words, no arrow at the end', () => {
+test('the prompt box is drawn as the panel\'s: its label read only by a screen reader, Prompt before the words, and no arrow at the end', () => {
   const box = 'body[data-agent="Claude Code"] .tool.agent-prompt > .tool-body > .tool-in';
   assert.match(rule(CSS, `${box} > .tool-row-label`), /position: absolute;.*clip-path: inset\(50%\);.*width: 1px;.*height: 1px;/);
   const pre = rule(CSS, `${box} pre`);
@@ -179,7 +179,7 @@ test('in the agent map a card that runs has the tree\'s green, and the conversat
   assert.equal(rule(MAP, 'body[data-agent="Claude Code"] .map-dialog .map-card .map-dot.dot-working'), 'background: var(--map-working-mark);');
   assert.match(flat(MAP), /--map-working-mark: #22c55e;/);
   assert.match(rule(MAP, 'body:not([data-agent="Codex"]) .map-main .map-dot.dot-background, body:not([data-agent="Codex"]) .map-top > .map-dot.dot-background'),
-    /border: 0;.*box-shadow: inset 0 0 0 calc\(3px \/ 1\.71429\) #22c55e;.*scale: 1\.71429;/, 'a shadow, which is not cut to whole pixels before the scale as a border is');
+    /border: 0;.*box-shadow: inset 0 0 0 calc\(3px \/ 1\.71429\) #22c55e;.*scale: 1\.71429;/, 'a shadow, because unlike a border it is not rounded to whole pixels before the scale');
   /* chat.css's rule for every agent's page keeps var(--ok): OpenCode's and Codex's pages have green marks of their
      own. */
   assert.match(flat(read('chat.css')), /\.map-dot\.dot-working \{ background: var\(--ok\); \}/);
