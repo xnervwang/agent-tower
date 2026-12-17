@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Where the dot of a Claude Code page's call and answered question sits (media/chat.css): level with the row's name,
- * as the Claude Code panel's new look puts a row's dot on the middle of the row's first line, so under the line of the
- * row's time and figures that Claude Code Plus writes over the name, however high that line is, and on the row's first
- * line where the settings leave that line nothing to show. The row's name is the anchor of the dot and of the line down
- * the rows, which stays 7px clear of the dot's middle on either side. Other pages, a subagent's row and the other rows
+ * Where the dot of a Claude Code or OpenCode page's call and answered question sits (media/chat.css): level with the
+ * row's name, as the Claude Code panel's new look puts a row's dot on the middle of the row's first line, so under the
+ * line of the row's time and figures written over the name, however high that line is, and on the row's first line
+ * where the settings leave that line nothing to show. The row's name is the anchor of the dot and of the line down
+ * the rows, which stays 7px clear of the dot's middle on either side. A Codex page, a subagent's row and the other rows
  * keep their dot where it was.
  */
 const test = require('node:test');
@@ -34,7 +34,8 @@ const SCOPED = rulesOf((() => {
   return out;
 })());
 
-const CC = 'body[data-agent="Claude Code"]';
+/* A Claude Code or an OpenCode page; not a Codex page, whose timeline is Codex's own. */
+const CC = 'body:not([data-agent="Codex"])';
 const ROW = `${CC} :is(.tool:not(.subagent), .question.settled).tl`;
 const NAMES = [`${CC} .tool.tl:not(.subagent) > .tool-head .tool-name`, `${CC} .question.settled.tl > .perm-title > .perm-label`];
 const ANCHOR = '--cc-row-name';
@@ -44,7 +45,7 @@ const MID = `anchor(${ANCHOR} center, 14.5px)`;
 const setting = (rules, prop, word) => rules.filter((r) => prop in r.decl && r.decl[prop].includes(word)).map((r) => r.selector);
 const px = (v) => { const m = /^(-?[\d.]+)px$/.exec(String(v || '').trim()); return m ? Number(m[1]) : NaN; };
 
-test('a Claude Code call\'s and answered question\'s dot is placed by the row\'s own name', () => {
+test('a Claude Code or OpenCode call\'s and answered question\'s dot is placed by the row\'s own name', () => {
   assert.equal(of(SCOPED, ROW)['anchor-scope'], ANCHOR, 'each row keeps the name to itself');
   for (const sel of NAMES) assert.equal(of(SCOPED, sel)['anchor-name'], ANCHOR, sel);
   assert.deepEqual(setting(SCOPED, 'anchor-name', ANCHOR), NAMES, 'nothing else is that name');
@@ -83,16 +84,16 @@ test('the line down the rows stays 7px clear of the dot\'s middle, on a step bet
   }
 });
 
-test('only a Claude Code page places the dot so, and no other rule moves a call\'s dot', () => {
+test('a Claude Code or OpenCode page places the dot so, not a Codex page, and no other rule moves a call\'s dot', () => {
   const all = [...RULES, ...SCOPED];
   for (const sel of [...setting(all, 'anchor-scope', ANCHOR), ...setting(all, 'anchor-name', ANCHOR), ...setting(all, 'top', ANCHOR), ...setting(all, 'bottom', ANCHOR)]) {
-    assert.ok(sel.startsWith(`${CC} `), `${sel} is on a Claude Code page only`);
+    assert.ok(sel.startsWith(`${CC} `), `${sel} is on a Claude Code or OpenCode page, not a Codex page`);
   }
   /* Every page's rules keep the dot and the line where they were. */
   assert.equal(of(RULES, 'body .tl::before').top, '11px');
   assert.equal(of(RULES, 'body .tl::after')['--dot-mid'], '14.5px');
   /* A subagent's row has no name over its box: it keeps its dot. */
   assert.ok(ROW.includes('.tool:not(.subagent)') && NAMES[0].includes('.tool.tl:not(.subagent)'), 'a subagent\'s row is left out');
-  const moves = RULES.filter((r) => 'top' in r.decl && /::before$/.test(r.selector) && /\.tool(?![\w-])/.test(r.selector) && !/data-agent="Codex"|cx-tl/.test(r.selector)).map((r) => r.selector);
+  const moves = RULES.filter((r) => 'top' in r.decl && /::before$/.test(r.selector) && /\.tool(?![\w-])/.test(r.selector) && !/body\[data-agent="Codex"\]|cx-tl/.test(r.selector)).map((r) => r.selector);
   assert.deepEqual(moves, [`${ROW}::before`], 'one rule places a call\'s dot');
 });
