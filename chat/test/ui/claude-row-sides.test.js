@@ -8,7 +8,7 @@
  * (media/claude-row-sides.js, wired in media/chat.js): a change that both adds and removes lines in a box at least
  * 1200 pixels wide; in one column otherwise, and for a change with lines on one side only. The box's width taken before
  * it is measured, and followed once it is, as the panel follows it; the row drawn again as the width crosses the line,
- * what fills its lines made once. A Codex page draws a change side by side whenever it removes lines.
+ * what fills its lines made once. Every agent's page follows the widths; a page without the file draws one column.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -232,18 +232,18 @@ test("a row whose change has been replaced is not drawn again with the old one, 
   assert.ok(r.drawn.slice(2).every((d) => d.change === WRITE && d.split === false), 'the write in one column, the edit not drawn again');
 });
 
-test("a Codex page draws a change side by side whenever it removes lines, whatever the width", () => {
+test("a page without the widths draws a change in one column, whatever it adds or removes", () => {
   const r = rowBlock({ SIDES: null });
   const entry = { diffBox: box(), change: undefined };
   r.draw(entry, EDIT);
   r.draw(entry, WRITE);
   r.draw(entry, CUT);
-  assert.deepEqual(r.drawn.map((d) => d.split), [true, false, true]);
+  assert.deepEqual(r.drawn.map((d) => d.split), [false, false, false]);
   assert.equal(r.flips.length, 0);
 });
 
-test('the page follows the widths on a Claude Code or OpenCode page, not a Codex one, and loads the file before chat.js', () => {
-  assert.match(PAGE, /const SIDES = AGENT !== 'Codex' && window\.ClaudeRowSides \? window\.ClaudeRowSides\.sides\(window\) : null;/);
+test('the page follows the widths on every agent\'s page, and loads the file before chat.js', () => {
+  assert.match(PAGE, /const SIDES = window\.ClaudeRowSides \? window\.ClaudeRowSides\.sides\(window\) : null;/);
   assert.match(PAGE, /if \(SIDES && change\) SIDES\.follow\(entry\.diffBox, \(\) => \{ if \(entry\.change === change\) draw\(\); \}\);/);
   assert.ok(at('claude-row-sides.js') > at('claude-card-diff.js') && at('claude-row-sides.js') < at('chat.js'), 'loaded after claude-card-diff.js, before chat.js');
 });

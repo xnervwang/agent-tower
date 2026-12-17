@@ -180,7 +180,10 @@ test('the instructions box keeps what is being typed over what AGENTS.md holds',
 
 test('the tab draws in the theme\'s colours, with the spacing and corners of the chat pages', () => {
   assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(/i);
-  for (const m of CSS.matchAll(/border-radius: (\d+)px/g)) assert.ok(['4', '6', '8', '12', '50'].includes(m[1]) || m[0].includes('%'), m[0]);
+  for (const m of CSS.matchAll(/border-radius: (\d+)px/g)) assert.ok(['4', '6', '8', '10', '12', '50'].includes(m[1]) || m[0].includes('%'), m[0]);
+  /* 10px: Add server, Codex's secondary button in its toolbar size, as Codex's page rounds it. */
+  assert.equal([...CSS.matchAll(/border-radius: 10px/g)].length, 1);
+  assert.match(CSS, /\.secondary\.add \{[^}]*border-radius: 10px;/);
 });
 
 test('Usage & billing says when a limit resets as Codex does: the minutes rounded up, the whole date on hover', () => {

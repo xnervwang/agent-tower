@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The words of your own messages on a Claude Code or OpenCode page, in the log and pinned at its top, in the strong ink
- * the Claude Code panel's new look writes a message in (chat.css), where agentTower.chat.userMessageColor gives them no
+ * The words of your own messages on every agent's page, in the log and pinned at its top, in the strong ink the
+ * Claude Code panel's new look writes a message in (chat.css), where agentTower.chat.userMessageColor gives them no
  * colour. The strong ink is worked out from the foreground of Dark 2026 and Light 2026 and held against the panel's
- * words measured in those themes; a Codex page keeps the text colour.
+ * words measured in those themes.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,7 +19,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const RULES = css.rulesOf(CHAT_CSS);
 const of = (selector) => css.of(RULES, selector);
-const P = 'body:not([data-agent="Codex"])';
+const P = 'body';
 
 /* The grey of a neutral colour `g` (0-255) as oklab's lightness, and back. */
 const lin = (g) => { const c = g / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
@@ -36,10 +36,10 @@ function strongInk(selector, g) {
   return grey(Function(`'use strict'; return (${js});`)());
 }
 
-test('your message\'s words, in the log and pinned, are in the strong ink on a Claude Code or OpenCode page, the setting\'s colour first', () => {
+test('your message\'s words, in the log and pinned, are in the strong ink on every agent\'s page, the setting\'s colour first', () => {
   const words = [`${P} .msg.user:not(.peer) .bubble`, `${P} #pinned:not(.peer) .pinned-text`];
   for (const s of words) assert.equal(of(s).color, 'var(--own-text, var(--at-ink-strong))', s);
-  /* Over chat.css's rule for every page, which a Codex page keeps. */
+  /* Over chat.css's plainer rule before it. */
   assert.equal(of('.msg.user:not(.peer) .bubble').color, 'var(--own-text, var(--vscode-foreground))');
   for (const [mine, theirs] of [[words[0], '.msg.user:not(.peer) .bubble'], [words[1], '#pinned:not(.peer) .pinned-text']]) {
     assert.ok(css.compare(css.specificity(mine), css.specificity(theirs)) > 0, `${mine} over ${theirs}`);
