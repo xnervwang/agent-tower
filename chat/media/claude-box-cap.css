@@ -9,7 +9,8 @@
 
 /* A file's change: at most 40% of the view, or 13.5 of the chat's lines when that is less (11 for a long change), and
    1.85 lines more while its lines fit; without those once they do not, when it scrolls. Its lines are its own, not a
-   box of their own that scrolls. On the card it is what gives way, keeping 5.25 of its lines; its 8px scrollbar, inset
+   box of their own that scrolls. On the card it is what gives way, keeping 5.25 lines of the panel's box, whose text is
+   .99 of the chat's size (claude-box-cap.js BOX_FONT); its 8px scrollbar, inset
    4px at its ends with the thumb 2px in, shows only with the row under the box. */
 body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff {
   --spare: calc(var(--vscode-chat-font-size, 13px) * 1.85);
@@ -17,7 +18,7 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff {
   overflow-x: hidden;
   overflow-y: auto;
   flex-shrink: 1;
-  min-height: calc-size(max-content, min(size, 5.25em));
+  min-height: calc-size(max-content, min(size, var(--vscode-chat-font-size, 13px) * .99 * 5.25));
 }
 body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-diff[data-long] {
   --cap: 11;
@@ -305,4 +306,16 @@ body:not([data-agent="Codex"]) .permission:not(.settled) > .cc-cut-note > .cc-cu
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) > .cc-cut-note > .cc-cut-open:hover {
   box-shadow: inset 0 0 0 1px var(--at-accent);
+}
+
+/* What else a request is about (an address, a query, a host), spaced as the panel spaces its box: nothing over the
+   boxes but the box's own 2px, 5px over and under its words, and 6px under the boxes, which a card under 400 takes off
+   its last block (claude-view-under.css) and which is 1px over and under under 360 there. */
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-boxes {
+  margin-top: 0;
+  margin-bottom: 6px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-box-text {
+  margin-top: 2px;
+  padding-block: 5px;
 }

@@ -1236,4 +1236,7 @@
 ,{ "id": "claude-refusal-line", "what": "A Claude Code shell call of one row that a deny rule, a hook or Don't ask mode refused keeps the 1px line between its command and the row that says why, as the Claude Code panel keeps it over a refusal's reason, while a one-row command that ran and failed has none, in Dark 2026 and Light 2026",
   "steps": ["claude-refusal-line"], "looks": ["claude-refusal-line-01-dark", "claude-refusal-line-02-light"], "settings": ["agentTower.chat.claude.channels"],
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "claude-asked-box-edges", "what": "The box of what else a Claude Code request is about, on a WebFetch's card, spaced as the Claude Code panel's new look spaces it: 2px under what is over it and 5px over and under the address, nothing over the boxes besides and 6px under them on the whole group, and under 400 the box 1px over and under once under 360 and the boxes as the last block before the answers keeping nothing under them.",
+  "steps": ["claude-view-under"], "looks": ["claude-view-under-03-fetch"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ]
