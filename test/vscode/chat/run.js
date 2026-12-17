@@ -4673,6 +4673,10 @@ async function main() {
        conversation's group is the active one: it goes, and the conversation's tab stays open and in front with its
        draft; Enter on the card right after opens it again, on the stand-in claude program (lib/claude-paste-close.js). */
     if (!real && step('claude-paste-close')) await require('./lib/claude-paste-close').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code row whose folder is written whole from the root: after the file's name while it fits there with the
+       room its first line keeps for the row's words, else from the next line, those words at the end of its first
+       line, in a dark and a light theme, on the stand-in claude program (lib/claude-whole-folder.js). */
+    if (!real && step('claude-whole-folder')) await require('./lib/claude-whole-folder').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
