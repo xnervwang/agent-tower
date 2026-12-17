@@ -11,9 +11,12 @@
  *   - while only a command it left in the background runs, the pill says "1 task" and the map lists the subagent that
  *     ended under the conversation's row, "Finished", how long it ran and "13.7k tokens", with its dot in the success
  *     green (--cc-success-mark);
+ *   - a click on the subagent's row shows its details with its report, the call's result without its hand-back frame
+ *     line, its indent, the subagent's id and usage: two paragraphs formatted as a reply is, in the reading ink
+ *     (--cc-ink-read), not in a box of the call's result;
  *   - once that command has ended too and nothing runs, the pill stays: "Agents", its dot the quiet ink (--cc-quiet) at
  *     three quarters, 6px across, its hover "No agents are working · Click to open the agent map", and a click on it
- *     opens the map, which still lists the subagent.
+ *     opens the map, which still lists the subagent, whose details still have its report.
  * The theme and the tab are put back as they were.
  */
 const kit = require('./t7-bg-kit');
@@ -41,19 +44,35 @@ function read() {
   const cards = dlg ? [...dlg.querySelectorAll('.map-card')].map((c) => {
     const dot = c.querySelector('.map-dot');
     const ds = dot ? getComputedStyle(dot) : null;
-    return { name: text(c.querySelector('.map-name')), meta: text(c.querySelector('.map-meta')), all: text(c),
+    return { name: text(c.querySelector('.map-name')), meta: text(c.querySelector('.map-meta')), all: text(c), detail: c.dataset.detail || '',
       dot: dot ? { cls: dot.className, fill: ds.backgroundColor, opacity: ds.opacity } : null };
   }) : [];
+  /* A subagent's details, shown in the list's place: its report and what holds it. */
+  const det = dlg ? dlg.querySelector('.map-sub') : null;
+  const rep = det ? det.querySelector('.map-report') : null;
+  const body = rep ? rep.querySelector('.map-report-body') : null;
+  const rs = rep ? getComputedStyle(rep) : null;
+  const detail = det ? {
+    state: text(det.querySelector('.map-meta')), back: !!dlg.querySelector('.map-back'),
+    paras: body ? [...body.querySelectorAll('p')].map(text) : [], words: body ? text(body) : '', formatted: !!body && body.classList.contains('md'),
+    color: rs ? rs.color : '', lineHeight: rs ? parseFloat(rs.lineHeight) : 0, fontSize: rs ? parseFloat(rs.fontSize) : 0,
+    boxes: [...det.querySelectorAll('pre')].map((p) => p.textContent),
+  } : null;
   const t = (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '';
   return {
     theme: t === 'high-contrast' ? 'hc' : t,
     shown: !!bg && !bg.hidden, open: !!bg && !bg.hidden && bg.open, solo: !!bg && bg.classList.contains('solo'),
     label: text(sum), title: sum ? sum.title : '', dotState: bg ? bg.dataset.dot || '' : '',
     dot: before ? { fill: before.backgroundColor, opacity: before.opacity, width: parseFloat(before.width), height: parseFloat(before.height) } : null,
-    quiet: ink('var(--cc-quiet)'), success: ink('var(--cc-success-mark)', 'backgroundColor'),
-    cards, status: document.body.dataset.status || '', log: text(document.getElementById('log')).slice(-400),
+    quiet: ink('var(--cc-quiet)'), success: ink('var(--cc-success-mark)', 'backgroundColor'), readInk: ink('var(--cc-ink-read)'),
+    cards, detail, status: document.body.dataset.status || '', log: text(document.getElementById('log')).slice(-400),
   };
 }
+
+/* The report's paragraphs as the details draw them, and the words of the call's result the model reads, which the
+   details leave out. */
+const PARAS = RUN.agent.report.split('\n\n');
+const FRAME_WORDS = /\[Subagent hand-back\]|agentId:|<usage>|subagent_tokens/;
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -68,6 +87,25 @@ async function run(t) {
   const sub = (r) => r.cards.find((x) => x.name === RUN.agent.description) || null;
   const openMap = async () => { await c.f.click('#background > summary'); return when((r) => r.open && !!sub(r)); };
   const closeMap = async () => { await c.f.click('#background .map-close').catch(() => {}); await when((r) => !r.open, 10000); };
+  /* Shows the subagent's details from the map's list `m` and checks its report there; whether they show it. */
+  const report = async (tag, m) => {
+    const s = m && sub(m);
+    if (!s || !s.detail) { check(false, `${tag}: the subagent's row opens its details`, m); return false; }
+    await c.f.click(`#background .map-card[data-detail=${JSON.stringify(s.detail)}]`);
+    const d = await when((r) => !!r.detail && r.detail.back && r.detail.paras.length > 0, 10000);
+    const got = d && d.detail;
+    check(!!got && /^Finished\b/.test(got.state) && JSON.stringify(got.paras) === JSON.stringify(PARAS) && got.formatted,
+      `${tag}: the subagent's details show its report, two paragraphs formatted as a reply is: ${PARAS.join(' / ')}`, got || await now());
+    check(!!got && !FRAME_WORDS.test(got.words) && !got.boxes.some((b) => b.includes(PARAS[0])),
+      `${tag}: without the hand-back frame line, the subagent's id or its usage, and not in a box of the call's result`, got);
+    check(!!got && got.color === d.readInk && Math.abs(got.lineHeight - got.fontSize * 1.5) <= 0.5,
+      `${tag}: the report in the reading ink, ${d ? d.readInk : '?'}, at a line height of 1.5`, got && { color: got.color, readInk: d.readInk, lineHeight: got.lineHeight, fontSize: got.fontSize });
+    return !!got;
+  };
+  /* Back from the details to the map's list. */
+  const back = async () => { await c.f.click('#background .map-back').catch(() => {}); await when((r) => !r.detail && !!sub(r), 10000); };
+  const reportLook = (tag) => ({ features: ['claude-subagent-report'], part: kit.EDITOR,
+    expect: `A Claude Code chat tab in a ${tag} theme with the Agent map showing the details of "${RUN.agent.description}": a back arrow and its title, a line "Finished" with a time in seconds and "13.7k tokens", the report as two plain paragraphs, "${PARAS[0]}" and "${PARAS[1]}", in the dialog's normal text colour under a small "Show as written" button, then "Prompt" and the buttons below. Not: "[Subagent hand-back]", "agentId:", "<usage>" or "subagent_tokens" anywhere in the details, the report in a monospace box, a "transcript isn't available" line in its place, an empty space where the report should be.` });
   try {
     check(await c.send(`[turn:claude-ended-subagents] List the expense files, then wait in the background.`), 'the message goes to the stand-in program', await now());
     const left = await when((r) => r.status === 'idle' && r.log.includes(RUN.closing) && r.shown && r.label === '1 task', 60000);
@@ -83,6 +121,9 @@ async function run(t) {
     check(!!m1 && m1.cards.some((x) => x.name === RUN.command.description), 'and the command that still runs', m1 && m1.cards.map((x) => x.name));
     await shot('claude-ended-subagents-01-task', { features: ['claude-ended-subagents'], part: kit.EDITOR,
       expect: 'A Claude Code chat tab in a dark theme with the Agent map open near its top: the title "Agent map", a close cross, this conversation\'s row, a row "List expense files" whose line says "Finished" with a time in seconds and "13.7k tokens" by a green dot, and a row "Wait in the background" for the command that runs. Not: an empty map, a "Nothing is running" line, an error.' });
+    // Its details: the report its call's result gave.
+    if (await report('dark', m1)) await shot('claude-ended-subagents-04-report', reportLook('dark'));
+    await back();
     await closeMap();
 
     // Once the command has ended too: the pill stays, grey, and opens the map.
@@ -104,6 +145,9 @@ async function run(t) {
         expect: `A Claude Code chat tab in a ${tag} theme with the Agent map open near its top: this conversation's row and a row "List expense files" whose line says "Finished" with a time in seconds and "13.7k tokens". Under the message box, behind the dimmed page, a pill "Agents" with a small grey dot. Not: a row for "Wait in the background", an empty map, an error.` };
       if (tag === 'dark') await shot('claude-ended-subagents-02-dark', opts);
       else if (tag === 'light') await shot('claude-ended-subagents-03-light', opts);
+      // The window's record of it keeps the report once nothing runs.
+      if (await report(tag, m2) && tag === 'light') await shot('claude-ended-subagents-05-report-light', reportLook(tag));
+      await back();
       await closeMap();
     }
   } finally {
