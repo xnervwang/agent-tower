@@ -86,6 +86,11 @@ async function run(t) {
 
     // OR3. In an editor already open on the file: a whole file's read leaves its selection, an offset of 0 puts the
     // cursor at the start of line 1, as the panel gives the editor line 1 for any read with an offset.
+    /* The ledger's selection would go with the message ahead of its words: it is closed, and the message sent once
+       the pill under the box no longer offers it. */
+    await closeLedger();
+    const unlit = await until(() => c.f.evaluate(() => { const p = document.getElementById('ctxPill'); return !p || p.hidden || !p.classList.contains('on'); }), 10000, 200);
+    check(!!unlit, 'with the ledger closed, none of it goes with the next message', unlit);
     await c.send('[turn:claude-read-offset-zero]');
     const again2 = await c.ended(ZERO.DONE);
     if (!check(!!again2, 'a second turn of three Reads of the ledger ends', again2 && again2.log.slice(-400))) return;
