@@ -6951,6 +6951,9 @@
            until the call's result comes (HR.answered). */
         const card = HR ? HR.cardOf(item, nodes, foldedAsks) : null;
         const freed = !!HR && (HR.freed(item, card) || HR.answered(item, entry, card));
+        /* An edit or a write Claude Code runs with no request (accept edits, auto mode) counts its change, its row closed
+           until clicked, before its result comes, as the Claude Code panel's row does then. */
+        const unasked = AGENT === 'Claude Code' && item.state === 'running' && !item.permissionItem && !card && !freed;
         /* A shell call opens as Claude Code's panel shows one: "$ " and the command, the output under it. */
         const ccShell = P.isShell(item.name) && prompt == null;
         entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}${entry.open ? ' open' : ''}${prompt != null ? ' has-prompt' : ''}${asking ? ' asking' : ''}${ccShell ? ' cc-shell' : ''}${bgRows.has(item.id) ? ' bg-runs' : ''}${backgroundEnd(item)}`;
@@ -7065,7 +7068,7 @@
         else if (failedWord) entry.state.textContent = failedWord;
         /* A change's row whose request's card is folded, or whose request was answered before the call's result, counts
            its lines as the panel's does then (HR.freed, HR.answered). */
-        else if (freed && change) changeLabel(entry.state, change);
+        else if ((freed || unasked) && change) changeLabel(entry.state, change);
         else if (item.state === 'error' || waiting) entry.state.textContent = '';
         else if (silent) entry.state.textContent = 'No output';
         /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
@@ -7229,7 +7232,7 @@
            and so is the change's count, or a write's count of its lines while its folded card frees the row; after HR,
            which gives a row that is not held its arrow back, as this hides the row's arrow for the caret's. */
         if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, change })
-          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, change }), entry.open);
+          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed: freed || unasked, change }), entry.open);
         /* A Read's row is a line whose head opens nothing, without the call's input; after HR, which gives a row its
            head's button back (claude-read-row.js). */
         if (RR) RR.paint(entry, item, AGENT);
