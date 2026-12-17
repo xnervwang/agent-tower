@@ -3198,6 +3198,17 @@ body:not([data-agent="Codex"]) .compaction-summary .md {
   background: var(--vscode-editor-background);
   overflow: hidden;
 }
+/* On a Codex page the card of a turn is in the turn's last reply (chat.js placeChanges): under the reply's words, its
+   box 16px down from them as Codex's page puts it, at their left and with no dot or line of a row of its own; the
+   reply's Copy and the buttons after it come under the card. */
+body[data-agent="Codex"] .msg.reply > .changes-card.tl {
+  margin: 12px 0 0;
+  padding: 0;
+}
+body[data-agent="Codex"] .msg.reply > .changes-card.tl::before,
+body[data-agent="Codex"] .msg.reply > .changes-card.tl::after {
+  display: none;
+}
 .changes-head {
   display: flex;
   align-items: center;

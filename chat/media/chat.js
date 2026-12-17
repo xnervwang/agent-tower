@@ -5296,7 +5296,9 @@
   const PLAN_COPY = 'Copy the plan';
   const PLAN_SAVE = 'Download the plan as PLAN.md';
   /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it stays
-     where Codex first sent it. */
+     where Codex first sent it. On a Codex page a reply's card goes into the reply, after its words and before its Copy
+     and the buttons after it (replyActions appends those after the card when they come later), as Codex's page puts a
+     turn's card right under the reply's words and the turn's actions under the card. */
   const endedTurns = new Set();
   function placeChanges() {
     if (CX) CX.undoTurns(endedTurns);
@@ -5306,7 +5308,11 @@
     for (const c of cards) {
       const spot = P.changesSpot(rows, { id: c.item.id, turn: c.item.turn }, endedTurns);
       const host = spot ? nodes.get(spot) : null;
-      if (host && host.el && host.el.parentNode && host.el.nextElementSibling !== c.el) host.el.after(c.el);
+      if (!host || !host.el || !host.el.parentNode) continue;
+      if (AGENT === 'Codex' && host.el.classList.contains('reply')) {
+        const acts = host.acts && host.acts.parentNode === host.el ? host.acts : null;
+        if (c.el.parentNode !== host.el || c.el.nextElementSibling !== acts) host.el.insertBefore(c.el, acts);
+      } else if (host.el.nextElementSibling !== c.el) host.el.after(c.el);
     }
   }
 

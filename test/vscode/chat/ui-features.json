@@ -1319,4 +1319,6 @@
   "steps": ["cx-cx101shared2"], "looks": ["cxs2-2-one-column"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ,{ "id": "codex-user-message-fold", "what": "Your long message on a Codex page folds as on a Claude Code page, Show more on a row of its own under the faded lines; its words in the strong ink and its time at the start of its first line in a narrow tab (held by the unit check chat/test/ui/codex-panel-cx101shared2.test.js)",
   "steps": ["cx-cx101shared2"], "looks": ["cxs2-3-long-message"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
+,{ "id": "codex-change-card-order", "what": "A Codex turn's change card is right under its last reply's words and the reply's Copy and the buttons after it come under the card, as Codex's page closes a turn (held by the unit check chat/test/ui/codex-panel-cx101shared2.test.js)",
+  "steps": ["cx-cx101shared2"], "looks": ["cxs2-4-card-under-reply"], "settings": [], "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ]

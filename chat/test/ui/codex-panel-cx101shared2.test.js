@@ -70,3 +70,16 @@ test('your message on a Codex page lies on the shared fill, in the strong ink, i
   assert.ok(narrow.includes('.tl > .meta {'));
   assert.doesNotMatch(narrow, /data-agent="Codex"\] \.msg\.user \.meta/);
 });
+
+test('a Codex turn\'s change card goes in its last reply, before the reply\'s actions, with no dot of its own', () => {
+  const at = JS.indexOf('  function placeChanges() {');
+  const body = JS.slice(at, JS.indexOf('\n  }\n', at));
+  assert.match(body, /if \(AGENT === 'Codex' && host\.el\.classList\.contains\('reply'\)\) \{\n\s*const acts = host\.acts && host\.acts\.parentNode === host\.el \? host\.acts : null;\n\s*if \(c\.el\.parentNode !== host\.el \|\| c\.el\.nextElementSibling !== acts\) host\.el\.insertBefore\(c\.el, acts\);/,
+    'in the reply, before its actions, or at its end while it has none yet');
+  assert.match(body, /\} else if \(host\.el\.nextElementSibling !== c\.el\) host\.el\.after\(c\.el\);/, 'after the turn\'s last row elsewhere');
+  /* The actions made later go after the card: replyActions appends them to the reply. */
+  assert.match(JS, /\n {6}host\.el\.appendChild\(host\.acts\);\n/);
+  assert.deepEqual(rule('body[data-agent="Codex"] .msg.reply > .changes-card.tl'), { margin: '12px 0 0', padding: '0' }, 'its box 4px further down, 16px under the words');
+  assert.deepEqual(rule('body[data-agent="Codex"] .msg.reply > .changes-card.tl::before,\nbody[data-agent="Codex"] .msg.reply > .changes-card.tl::after'), { display: 'none' });
+  assert.match(CSS, /\n\.changes-box \{\n\s*clear: left;\n\s*margin-top: 4px;/);
+});
