@@ -240,7 +240,7 @@ test('a Claude Code or OpenCode page folds a command that did not fail with fold
     'the lines under the row and those it leaves out go to the box');
   assert.match(PAGE, /const pre = e\.target\.closest && e\.target\.closest\('pre'\);\n(?:\s*\/\*.*\*\/\n)?\s*if \(e\.target\.closest && e\.target\.closest\('button'\)\) return;\n\s*if \(!pre \|\| !box\.contains\(pre\)/,
     'a press of the count in the row does not also open the editor');
-  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,800}entry\.outAll = true;/, 'the count in the row shows more of the middle at each press (claude-out-tail.js press), any other count the whole output');
+  assert.match(PAGE, /const more = target\.closest\('button\.out-more'\);[\s\S]{0,1400}entry\.outAll = true;/, 'the count in the row shows more of the middle at each press (claude-out-tail.js press), any other count the whole output');
   assert.match(FIND, /if \(has\(foot, 'out-fold'\)\) return \[String\(foot\.outRest \|\| ''\)\];/, 'the search looks in the lines the row leaves out, not again in those under it');
 });
 
@@ -262,8 +262,9 @@ function shown(agent, text, state = 'done') {
   };
   const put = (node, words) => { node.words = words; };
   const setText = (entry, key, node, value) => { node.text = value; };
-  /* MR: a Monitor's row (claude-monitor-row.js), which these calls are not. */
-  const run = new Function('AGENT', 'P', 'window', 'CT', 'MR', 'put', 'setText', `${body}\nreturn showOutput;`)(agent, P, { ClaudeOutLines: OL }, null, null, put, setText);
+  /* MR: a Monitor's row (claude-monitor-row.js), which these calls are not; OF: the Show less of a whole output that no
+     fold here draws (claude-out-less.js), left out. */
+  const run = new Function('AGENT', 'P', 'window', 'CT', 'MR', 'OF', 'put', 'setText', `${body}\nreturn showOutput;`)(agent, P, { ClaudeOutLines: OL }, null, null, null, put, setText);
   const entry = { item: { name: 'bash', state, input: JSON.stringify({ command: 'sh long.sh' }) }, outPre: {}, outMore: {}, outOpen: {} };
   run(entry, text);
   return { calls, entry };
