@@ -65,11 +65,13 @@ test('times and sizes are written as the Claude Code panel writes them', () => {
   assert.deepEqual(D.taskNumbers(task({ startMs: 0 }), 95000), ['']);
 });
 
-test("a background task's details show a shell command's line, and nothing for a Monitor or a line not known", () => {
+test("a background task's details show a shell command's line, a Claude Code Monitor's too, and nothing for another kind or a line not known", () => {
   assert.equal(D.commandOf(task({ commandLine: 'sleep 400; echo bg-done' }), 'Claude Code'), 'sleep 400; echo bg-done');
   assert.equal(D.commandOf(task(), 'Claude Code'), '', "a Claude Code task's command is its description");
   assert.equal(D.commandOf(task({ command: 'sleep 25; echo bg-done' }), 'OpenCode'), 'sleep 25; echo bg-done');
-  assert.equal(D.commandOf(task({ taskKind: 'monitor', commandLine: 'tail -f x' }), 'Claude Code'), '');
+  assert.equal(D.commandOf(task({ taskKind: 'monitor', commandLine: 'tail -f x' }), 'Claude Code'), 'tail -f x', 'a Monitor that runs a script is a shell task to the Claude Code panel');
+  assert.equal(D.commandOf(task({ taskKind: 'monitor', command: 'tail -f x' }), 'OpenCode'), '');
+  assert.equal(D.commandOf(task({ taskKind: 'workflow', commandLine: 'x' }), 'Claude Code'), '');
   assert.equal(D.commandOf(sub(), 'Claude Code'), '');
 });
 
@@ -153,7 +155,7 @@ test('the page draws a Claude Code or OpenCode conversation\'s subagents and bac
   const ROW = PAGE.slice(PAGE.indexOf('  function taskRow(e, title, notes) {'), PAGE.indexOf('  function detailTask(m) {'));
   assert.match(ROW, /c\.dataset\.detail = e\.key;/);
   assert.doesNotMatch(ROW, /withStop|stopButton/, 'no Stop on the row');
-  assert.match(PAGE, /if \(MX\) asRow\(c, meta, \(\) => MX\.subNumbers\(e, hostNow\(\), C\.tokenText\), !e\.ended && !waiting && e\.parked === true \? MX\.PARKED : ''\);/);
+  assert.match(PAGE, /if \(MX\) asRow\(c, meta, \(\) => MX\.subNumbers\(e, hostNow\(\), C\.tokenText\), ML \? ML\.rowWord\(e, waiting\) : !e\.ended && !waiting && e\.parked === true \? MX\.PARKED : ''\);/);
   const DETAIL = PAGE.slice(PAGE.indexOf('  function taskDetail(e) {'), PAGE.indexOf('  function paintOutput(key) {'));
   assert.match(DETAIL, /el\('span', 'map-state', stopping\.has\(e\.key\) \? 'Stopping…' : 'Running'\), kindOf\(e\)/);
   assert.match(DETAIL, /if \(cmd\) out\.push\(el\('pre', 'map-cmdline', `\$ \$\{cmd\}`\)\);/);

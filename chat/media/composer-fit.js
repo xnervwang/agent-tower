@@ -13,8 +13,12 @@
  *   readings   the context ring, and the cache's watch, go after the model's name
  *   word       the selection's pill says "3 lines" for "3 lines selected"
  *   menu       the / button goes up too, the information, history, Focus view, sound and sub-agent buttons with it
+ *   agents-up  on a Claude Code page, the agent map's pill goes up after the model's name, its words whole
+ *   agents     on a Claude Code page, the agent map's pill says its count alone after its diagram mark
  *
- * After each step the row is read again and the next step is picked from what it reads then, as the panel does: while
+ * After each step the row is read again and the next step is picked from what it reads then, as the panel does: the
+ * agent map's pill goes up first, wherever the model's line has room for 8em, or gives up the words after its count
+ * where it is itself wider than that room; then, while
  * the send button is off its line or the mode's words are cut, the cache's minutes go first; then the ring and the
  * watch where the model's line has room for them, or the pill's last word where leaving it out would make that room;
  * the ring and the watch go up even so where the mode would lose too much of its words. Where none of that applies,
@@ -27,7 +31,8 @@
  * A wider box's row, on a Claude Code or OpenCode page, is fitted as the panel's new look picks its footer's fit stage:
  * as it is where its parts fit on its line; else squeezed (#tools data-fit="1", claude-composer-footer.css: no gaps,
  * the selection's pill without its mark and its last word), and where even that does not fit, taking the squeezes the
- * row has one at a time (data-squeeze): the warm cache's watch without its mark, then without its minutes; else the
+ * row has one at a time (data-squeeze): the warm cache's watch without its mark, the agent map's pill without the words
+ * after its count, then the watch without its minutes; else the
  * narrow box's lines (#composer data-fit="lines", to which chat.css's rules for the narrow box answer too), with the
  * steps above. Each is read from stage 0, with no mark, each time. The parts fit where none of them is cut short and
  * the last ends inside the row, to the fraction of a pixel; squeezed, the pill may be a pixel short of its words and
@@ -41,7 +46,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ComposerFit = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  const STEPS = Object.freeze(['countdown', 'readings', 'word', 'menu']);
+  const STEPS = Object.freeze(['countdown', 'readings', 'word', 'menu', 'agents-up', 'agents']);
 
   /*
    * The step to take next in the row `m`, as look() reads it, with `taken` taken; null where there is none, or where
@@ -50,10 +55,15 @@
    * cut and still shown, `font` the mode's font size; `warm` while the cache's watch shows its minutes; `readings` the
    * room the ring and the watch take on the buttons' line; `room` what the model's line has left, the pill's width
    * over 7em counted as room, and `roomNoWord` that with the pill's last word left out; `wordCut` while the pill's
-   * words are cut short.
+   * words are cut short; on a Claude Code page, `agents` the room the agent map's pill takes on the buttons' line (0
+   * once it went up), `em8` 8em of its words' size, and `rest` while it still says words after its count.
    */
   function next(m, taken) {
     const has = (s) => taken.includes(s);
+    if (m.agents > 0 && m.em8 > 0 && m.em8 <= m.room) {
+      const up = m.rest && m.agents > m.room ? 'agents' : 'agents-up';
+      return has(up) ? null : up;
+    }
     const cut = m.off ? Infinity : m.modeCut;
     const fits = (w) => w > 0 && w <= m.room;
     /* The mode loses too much of its words to stay as it is: (cut + font size) x 3 > shown - font size. */
@@ -83,8 +93,9 @@
     return taken;
   }
 
-  /* The squeezes of a row wider than the narrow box, in the panel's order. */
-  const SQUEEZES = Object.freeze(['clock', 'countdown']);
+  /* The squeezes of a row wider than the narrow box, in the panel's order: the agent map's pill gives up the words
+     after its count ('agents', claude-map-look.css) after the watch's mark and before its minutes. */
+  const SQUEEZES = Object.freeze(['clock', 'agents', 'countdown']);
 
   /*
    * How a row wider than the narrow box fits, as the panel's new look picks its footer's fit stage: stage 0 where its
@@ -197,6 +208,9 @@
     return end <= edge + GRAIN / (window.devicePixelRatio || 1);
   }
   const warmClock = () => shown(tools.querySelector('.cl-cache[data-cache-window="warm"]'));
+  /* Whether the row has squeeze `s` to take: the warm watch for 'clock' and 'countdown', the words after the agent
+     map pill's count for 'agents' (chat.js paintMap). */
+  const hasSqueeze = (s) => (s === 'agents' ? [...tools.querySelectorAll('#background:not(.solo) > summary [data-pill-rest]')].some((e) => !!e.textContent && shown(e.closest('#background'))) : warmClock());
 
   function look(steps) {
     set(steps);
@@ -247,7 +261,13 @@
       room = edge - end + give;
       roomNoWord = edge - end + giveNoWord;
     }
-    return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, wordCut: shown(word) && overflow(label) > 0 };
+    /* The agent map's pill of a Claude Code page, on the buttons' line until it goes up. */
+    const bg = document.body.dataset.agent === 'Claude Code' ? document.getElementById('background') : null;
+    const pillShown = !!bg && shown(bg) && !bg.classList.contains('solo');
+    const agents = pillShown && !steps.includes('agents-up') ? takes(bg) : 0;
+    const em8 = pillShown ? 8 * px(getComputedStyle(bg).fontSize) : 0;
+    const rest = pillShown && !steps.includes('agents') && [...bg.querySelectorAll(':scope > summary [data-pill-rest]')].some((e) => !!e.textContent);
+    return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, wordCut: shown(word) && overflow(label) > 0, agents, em8, rest };
   }
 
   let queued = false;
@@ -258,7 +278,7 @@
     if (narrow()) { set(F.lower(look)); return; }
     set([]);
     if (!squeezes) return;
-    const got = F.wide((stage, squeeze, last) => { stageAt(stage, squeeze); return lineFits(stage, last); }, warmClock);
+    const got = F.wide((stage, squeeze, last) => { stageAt(stage, squeeze); return lineFits(stage, last); }, hasSqueeze);
     stageAt(got.stage, got.squeeze);
     if (got.stage === 2) {
       composer.dataset.fit = 'lines';
