@@ -288,6 +288,9 @@ const STYLES = Object.freeze([
   /* A unified diff's lines in their colours, after chat.css and claude-out-lines.css, whose rules for the box's lines
      it adds to. */
   ['media', 'claude-out-diff.css'],
+  /* A folder's listing as PowerShell prints it in its columns, after chat.css and claude-out-lines.css, whose rules for
+     the box's lines it adds to. */
+  ['media', 'claude-out-table.css'],
   /* Your message's box, its fold, its code, its button and its pinned copy on a Claude Code or OpenCode page, after
      chat.css and claude-row-look.css, whose rules for them it replaces there. */
   ['media', 'claude-own-message.css'],
@@ -382,6 +385,9 @@ const SCRIPTS = Object.freeze([
   /* A unified diff's lines marked by kind and its lines about the file folded (claude-out-diff.css), before chat.js,
      which reads it as window.ClaudeOutDiff. */
   ['media', 'claude-out-diff.js'],
+  /* A folder's listing as PowerShell prints it parted into its columns (claude-out-table.css), before chat.js, which
+     reads it as window.ClaudeOutTable. */
+  ['media', 'claude-out-table.js'],
   ['media', 'claude-search-row.js'],
   ['media', 'claude-cloud.js'],
   ['media', 'claude-slash-dialog.js'],

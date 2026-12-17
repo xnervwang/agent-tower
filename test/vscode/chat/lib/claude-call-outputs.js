@@ -21,6 +21,11 @@
  *       rgba(58, 214, 123, 0.12) with its sign in rgb(146, 189, 157); the box 164px tall with nothing to scroll
  *       sideways; pressed, all twelve lines show over Show less at the box's left and Open in editor, the box
  *       230.3px tall; Show less folds it again.
+ *   OC4 a PowerShell listing of a folder in its columns: with its text 420px wide, the times from 7 characters in, the
+ *       lengths from 43 and the names from 49 (each from the spaces it starts with); 300px wide, the times left out,
+ *       the lengths from 7 and the names from 13; 140px wide, the lengths left out too and the names from 7, the line
+ *       naming the folder on two rows, "src" on the second 11 characters in; its words as PowerShell printed them at
+ *       each width.
  * Lengths within half a pixel. The theme and the channel setting are put back.
  */
 const { kit, sentIn } = require('./t1-menu');
@@ -90,6 +95,36 @@ function readDiff() {
     count: count ? { text: count.textContent, top: textAt(count).top - first, open: shown(count.parentElement.querySelector('.out-open')) } : null,
     foot: [...out.querySelectorAll('.out-foot > button')].filter(shown).map((b) => ({ text: b.textContent, left: b.getBoundingClientRect().left - box.left })),
   };
+}
+
+/* In the page: the PowerShell listing's box (the last of the turn's rows) with its text `width` px wide, each line's
+   parts in sight with their left from the text's start and their top, in characters, and the box's words; then the
+   box as it was. */
+async function readListing(width) {
+  const row = [...document.querySelectorAll('#log .tool.cc-shell')].filter((r) => r.getClientRects().length).slice(-4)[3];
+  if (!row) return null;
+  const pre = row.querySelector(':scope > .tool-body > .tool-out pre');
+  const probe = document.createElement('span');
+  probe.textContent = 'x'.repeat(100);
+  pre.append(probe);
+  const ch = probe.getBoundingClientRect().width / 100;
+  probe.remove();
+  Object.assign(pre.style, { width: `${width}px`, boxSizing: 'content-box', paddingInline: '0px', marginInline: '0px' });
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const left = pre.getBoundingClientRect().left;
+  const first = pre.getBoundingClientRect().top;
+  const parts = [];
+  const tw = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = tw.nextNode())) {
+    if (!n.textContent.trim()) continue;
+    const rg = document.createRange();
+    rg.selectNodeContents(n);
+    for (const r of [...rg.getClientRects()].filter((x) => x.width > 0)) parts.push({ text: n.textContent.trim(), at: Math.round((r.left - left) / ch * 10) / 10, row: Math.round((r.top - first) / 16.575) });
+  }
+  const words = pre.textContent;
+  Object.assign(pre.style, { width: '', boxSizing: '', paddingInline: '', marginInline: '' });
+  return { ch, parts, words, table: pre.classList.contains('out-table') };
 }
 
 async function run(t) {
@@ -165,6 +200,18 @@ async function run(t) {
     await f.evaluate(() => [...document.querySelectorAll('#log .tool.cc-shell')][2].querySelector('.out-foot .out-more').click());
     const again = await until(async () => { const x = await f.evaluate(readDiff); return x && x.count && x.lines.length === 8 ? x : null; }, 5000, 100);
     check(!!again, 'Show less folds it again over "4 more lines"', again && again.lines.map((l) => l.text));
+    // OC4. The PowerShell listing.
+    const at = (x, text, row) => x && x.parts.filter((p) => p.text === text && (row === undefined || p.row === row)).map((p) => p.at);
+    const listed = OUTPUTS.listing.output.replace(/^\n|\n$/g, '');
+    const wide = await f.evaluate(readListing, 420);
+    check(!!wide && wide.table && JSON.stringify(at(wide, 'LastWriteTime')) === '[7]' && JSON.stringify(at(wide, '120')) === '[43]' && JSON.stringify(at(wide, 'sum.js')) === '[49]' && wide.words === listed,
+      'a PowerShell listing 420px wide shows its times, lengths and names in their columns', wide && { ch: wide.ch, parts: wide.parts.slice(0, 12) });
+    const mid = await f.evaluate(readListing, 300);
+    check(!!mid && at(mid, 'LastWriteTime').every((x) => x < 0) && JSON.stringify(at(mid, 'Length')) === '[7]' && JSON.stringify(at(mid, 'sum.js')) === '[13]' && mid.words === listed,
+      '300px wide, its times are left out, the lengths and names following the modes', mid && mid.parts.slice(0, 12));
+    const narrow = await f.evaluate(readListing, 140);
+    check(!!narrow && at(narrow, 'Length').every((x) => x < 0) && JSON.stringify(at(narrow, 'sum.js')) === '[7]' && JSON.stringify(at(narrow, 'src', 1)) === '[11]' && narrow.words === listed,
+      '140px wide, the lengths are left out too, the names following the modes, the folder\'s line on two rows the second set in', narrow && narrow.parts.slice(0, 12));
   } finally {
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});
@@ -172,4 +219,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readOutputs, readDiff };
+module.exports = { run, readOutputs, readDiff, readListing };

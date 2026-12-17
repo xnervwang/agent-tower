@@ -4569,6 +4569,9 @@
         CF ? { total: fold ? fold.total : CF.linesOf(result).length, tail: fold && fold.tail, rest: fold && fold.rest, ...(ps ? { ps: CF.linesOf(result) } : {}) } : undefined);
       if (OH) OH.hide(entry.outPre, fold);
       if (window.ClaudeOutDiff) window.ClaudeOutDiff.paint(entry.outPre, result.split('\n'), diffKinds, fold);
+      /* A folder's listing as PowerShell prints it is drawn in its columns, which a narrow box leaves out, until its
+         count is pressed, as the panel draws it (window.ClaudeOutTable). */
+      if (window.ClaudeOutTable) window.ClaudeOutTable.paint(entry.outPre, !diffKinds && !entry.outAll && !entry.outPresses);
     }
     if (tailed) TF.footOf(entry, again);
     /* On a Claude Code or OpenCode page (CF) a listing's output, folded under the box, is drawn as tall as the lines
