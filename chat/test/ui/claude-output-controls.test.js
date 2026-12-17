@@ -114,3 +114,39 @@ test('an MCP row\'s Request is pressed in a block of the row\'s height, its word
   assert.equal(f.color, 'var(--vscode-foreground)');
   assert.equal(f['outline-offset'], '-1px');
 });
+
+/* ---------- a search row's words (media/claude-search-row.js, claude-row-look.css) ---------- */
+
+const SR = require(path.join(ROOT, 'media', 'claude-search-row.js'));
+
+test('a search row puts the folder\'s words in a span after the two spaces, its words as they were', () => {
+  const text = (t) => ({ nodeType: 3, textContent: t });
+  const el = (tag) => {
+    const n = { tagName: tag.toUpperCase(), nodeType: 1, className: '', childNodes: [],
+      classList: { contains: (c) => n.className.split(' ').includes(c) },
+      get firstChild() { return n.childNodes[0] || null; },
+      get firstElementChild() { return n.childNodes.find((c) => c.nodeType === 1) || null; },
+      get textContent() { return n.childNodes.map((c) => c.textContent).join(''); },
+      set textContent(t) { n.childNodes = t === '' ? [] : [text(t)]; },
+      replaceChildren: (...kids) => { n.childNodes = kids; } };
+    return n;
+  };
+  const doc = { createElement: el, createTextNode: text };
+  const node = el('span');
+  SR.paint(node, SR.patternParts('def load  in expenses', { pattern: 'def load', path: 'expenses' }), doc);
+  assert.deepEqual(node.childNodes.map((c) => [c.className || '', c.textContent]), [['tool-pattern', 'def load'], ['', '  '], ['tool-folder', 'in expenses']]);
+  assert.equal(node.textContent, 'def load  in expenses');
+  const kids = node.childNodes;
+  SR.paint(node, SR.patternParts('def load  in expenses', { pattern: 'def load', path: 'expenses' }), doc);
+  assert.equal(node.childNodes, kids, 'left as it is when it already holds those parts');
+  SR.paint(node, SR.patternParts('tests/*.py', { pattern: 'tests/*.py' }), doc);
+  assert.deepEqual(node.childNodes.map((c) => [c.className || '', c.textContent]), [['tool-pattern', 'tests/*.py']]);
+});
+
+test('the pattern is drawn in quotes and the folder in brackets', () => {
+  const S = 'body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary';
+  assert.equal(of(ROW, `${S} > .tool-pattern::before`).content, '\'"\'');
+  assert.equal(of(ROW, `${S} > .tool-pattern::after`).content, '\'"\'');
+  assert.equal(of(ROW, `${S} > .tool-folder::before`).content, '\'(\'');
+  assert.equal(of(ROW, `${S} > .tool-folder::after`).content, '\')\'');
+});

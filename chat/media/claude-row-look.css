@@ -90,6 +90,17 @@ body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" 
 body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary:not(.file-link) > .tool-pattern {
   color: var(--cc-primary, var(--at-ink-read));
 }
+/* The pattern in quotes and the folder searched in brackets, "def load" (in expenses), as the panel writes them. */
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-pattern::before,
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-pattern::after {
+  content: '"';
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-folder::before {
+  content: '(';
+}
+body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-folder::after {
+  content: ')';
+}
 
 /* The arrow that opens a row. The panel draws one only after the words that fold the row's box (a change's counts,
    Command while the request waits, a plan's +N), 3px after them and always; a row with no such words has none and
