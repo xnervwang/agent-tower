@@ -14,6 +14,13 @@ body:not([data-agent="Codex"]):not(.vscode-high-contrast) #modelMenu .menu-item.
 body:not([data-agent="Codex"]):not(.vscode-high-contrast) #modelMenu .menu-item.current .menu-name {
   color: var(--cc-menu-strong);
 }
+/* The model in use's drawn check (chat.js drawnCheck) in the strong ink. */
+body:not([data-agent="Codex"]) #modelMenu .model-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--cc-menu-strong);
+}
 /* In a high contrast theme a model's line is drawn whole in the lit row too, and the list fades at neither end. */
 body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu .menu-item.active .menu-desc {
   opacity: 1;

@@ -146,3 +146,18 @@ test('the page wires the effort slider to the Effort row of its model list', () 
   const js = read('chat.js');
   assert.match(js, /rowOf: \(t\) => \(effortBox\.contains\(t\) && modelRows\(\)\.find\(\(r\) => effortBox\.contains\(r\)\)\) \|\| null/);
 });
+
+test('the model in use is checked with a drawn check in the strong ink on a Claude Code or OpenCode page, the codicon on a Codex page', () => {
+  const js = read('chat.js');
+  assert.match(js, /if \(current\) row\.append\(AGENT === 'Codex' \? icon\('check'\) : drawnCheck\(\)\);/);
+  assert.match(js, /function drawnCheck\(\) \{[^}]*'model-check'[^}]*'stroke-width', '1\.5'/);
+  const CHECK = set(`${CC} #modelMenu .model-check`);
+  assert.deepEqual([CHECK.flex, CHECK.width, CHECK.height, CHECK.color], ['none', '16px', '16px', 'var(--cc-menu-strong)']);
+});
+
+test('Plan\'s icon is a drawn page with lines across it, the other modes keeping theirs', () => {
+  const js = read('chat.js');
+  assert.match(js, /plan: 'plan', auto: 'auto'/);
+  assert.match(js, /DRAWN_ICONS = Object\.freeze\(\{\n    plan: \['M4\.4 2\.2h7\.2/);
+  assert.match(js, /acceptEdits: 'code'/);
+});
