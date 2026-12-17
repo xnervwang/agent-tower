@@ -110,7 +110,7 @@
   border: none; border-radius: 6px; background: transparent; color: var(--vscode-icon-foreground, var(--vscode-foreground)); cursor: pointer;
   font-size: 14px; }
 .goal-bar button.codicon::before { font-size: 14px; }
-.goal-bar button:hover { background: var(--vscode-toolbar-hoverBackground); }
+.goal-bar button:hover { background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent); }
 .goal-bar button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 .goal-bar button:disabled { opacity: 0.5; cursor: default; }
 .goal-achieved { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; font-size: var(--small, 12px);

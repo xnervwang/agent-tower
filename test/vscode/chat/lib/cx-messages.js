@@ -243,6 +243,19 @@ async function chatStep(t) {
     check(!!look && look.gap !== null && look.gap >= 32 && look.gap <= 40, "Work locally's words stand about 36px under the goal's", look);
     check(!!look && !/•/.test(look.figure) && !look.narrow.labelCut && look.narrow.objectiveCut && look.narrow.figureShown,
       'in a narrow bar the objective and its dot give way first, the label staying whole beside the figure', look);
+    /* Under the pointer each of the goal's buttons shows its words in the page's own hover box, as Codex's panel does. */
+    await chat.evaluate(() => {
+      const b = [...document.querySelectorAll('.goal-bar button')].find((x) => x.getAttribute('aria-label') === 'Clear goal');
+      if (b) { b.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); b.dispatchEvent(new MouseEvent('mouseenter')); }
+    });
+    const goalTip = await until(() => chat.evaluate(() => {
+      const t = document.querySelector('.cx-tip');
+      const b = [...document.querySelectorAll('.goal-bar button')].find((x) => x.getAttribute('aria-label') === 'Clear goal');
+      if (!t || t.hidden || !b || !t.textContent.trim()) return null;
+      return { text: t.textContent.trim(), above: Math.round(t.getBoundingClientRect().bottom) <= Math.round(b.getBoundingClientRect().top) + 1, title: b.getAttribute('title') };
+    }), 5000);
+    check(!!goalTip && goalTip.text === 'Clear goal' && goalTip.above && !goalTip.title, "the goal's Clear shows its words in the page's hover box over it, not a title", goalTip);
+    await chat.evaluate(() => { const b = document.querySelector('.goal-bar button'); if (b) b.dispatchEvent(new MouseEvent('mouseleave')); });
     await page.mouse.move(2, 450);
     await shot('cxm5-goal-bar', { features: ['codex goal bar'], part: EDITOR,
       expect: 'Over the message box one panel of two rows: on top the goal\'s row, a target mark, "Pursuing goal" and "Ship the parser fix with its tests" with the time it has been pursued (a few seconds) and at its right the Clear, Pause and Edit buttons; right under it, with no line between them, "Work locally" with its desktop icon. The two rows are as wide as each other and have the same background, the panel\'s top corners round, and the message box is right under it.' });
