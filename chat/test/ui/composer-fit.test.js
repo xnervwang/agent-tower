@@ -161,6 +161,54 @@ test('in a box where the buttons fit under the model\'s name, as with an editor 
   assert.deepEqual(F.lower(rowOf({ width: 337, model: 230, pill: 135 }).look), ['word']);
 });
 
+/*
+ * The row of a page 346 pixels wide, as it is laid out in the window: the row's inner edges at 22 and 324 pixels, its
+ * parts 26 wide with gaps of 2, the send button 4 after the mode. The buttons' line: +, / and the ring, the spacer, the
+ * buttons in `more` (the information, Focus view and sound buttons, and a side bar's history button), the cache's watch
+ * where `clock`, the mode (`mode` wide as its words need, 32 of it besides the words) and the send button. The model's
+ * name (`model` wide) over it, with the ring and the watch after it once they go up. `look(steps)` reads it as
+ * composer-fit.js reads the page.
+ */
+function cellOf({ left = 22, right = 324, model, mode, more = 3, clock = false }) {
+  const MODE_OWN = 32;
+  return (steps) => {
+    const up = steps.includes('readings');
+    const watch = clock ? 28 : 0;
+    const before = left + 3 * 28 - (up ? 28 : 0);
+    const room = right - 26 - 4 - (more * 28 + (up ? 0 : watch)) - (before + 2);
+    const words = mode - MODE_OWN;
+    const shown = Math.max(0, Math.min(mode, room) - MODE_OWN);
+    const end = left + model + (up ? 28 + watch : 0);
+    return { off: room < MODE_OWN, modeCut: Math.max(0, words - shown - 1), modeShown: shown, font: 13, warm: false, readings: 28 + watch,
+      room: right - end, roomNoWord: right - end, wordCut: false, ring: up ? { line: 'model', x: left + model + 2 } : { line: 'buttons', x: left + 2 * 28 } };
+  };
+}
+
+test('346 pixels wide, the ring goes after the model\'s name where the mode\'s words do not fit with it on the buttons\' line, as the panel takes its readings step, and not where they fit', () => {
+  /* An OpenCode page: Ask before edits 121.3px wide, its name 197.4px; the readings in the window put the ring at x 221.4. */
+  const opencode = cellOf({ model: 197.4, mode: 121.3 });
+  assert.ok(opencode([]).modeCut > 0, 'the words cut with the ring on the buttons\' line');
+  const steps = F.lower(opencode);
+  assert.deepEqual(steps, ['readings']);
+  const m = opencode(steps);
+  assert.equal(m.modeCut, 0, 'the words whole once the ring is up');
+  assert.deepEqual(m.ring, { line: 'model', x: 221.4 }, 'the ring right after the model\'s name');
+  /* The panel's own modes at the same width: Manual 71.2px and Accept edits 99px fit, so nothing moves and the ring
+     stays at x 78; a mode wider than the 102px the mode has there takes the step, as the panel's Bypass permissions does. */
+  for (const mode of [71.2, 99, 102]) {
+    const cell = cellOf({ model: 109.7, mode });
+    assert.deepEqual(F.lower(cell), [], `a ${mode}px mode fits with the ring on the buttons' line`);
+    assert.deepEqual(cell([]).ring, { line: 'buttons', x: 78 });
+  }
+  assert.deepEqual(F.lower(cellOf({ model: 109.7, mode: 104 })), ['readings'], 'a mode 2px too wide for its room takes it');
+  /* The same step, nothing else, where the words lose their room to a side bar's history button and the cold cache's
+     watch instead: a Claude Code page in Manual in a side bar 344 pixels wide. */
+  const side = cellOf({ right: 322, model: 109.2, mode: 72.2, more: 4, clock: true });
+  assert.ok(side([]).modeCut > 0);
+  assert.deepEqual(F.lower(side), ['readings']);
+  assert.equal(side(['readings']).modeCut, 0);
+});
+
 test('each step is picked from the row as it reads after the steps before it, and it stops at a pick already taken', () => {
   const seen = [];
   const m = { off: true, modeCut: 0, modeShown: 0, font: 13, warm: false, readings: 0, room: 0, roomNoWord: 0, wordCut: false };
