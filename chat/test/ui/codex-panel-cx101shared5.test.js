@@ -140,3 +140,10 @@ test('a Codex page\'s rows take the link ink the other pages take, with the lift
   assert.ok(lift);
   assert.equal(decl(codex.body, '--cm-link'), page.replace('var(--cc-lift)', lift));
 });
+
+test('a Codex page\'s command lines take the lightness the other pages\' take in a dark theme, its other boxes not', () => {
+  const fill = rules(read('claude-card-fill.css')).find((r) => r.sels.includes('body.vscode-dark[data-agent="Codex"] .permission .perm-what.mono > .cmd-line'));
+  assert.ok(fill, 'a new item for a Codex page\'s command lines');
+  assert.ok(fill.sels.includes('body.vscode-dark:not([data-agent="Codex"]) .permission .perm-what.mono > .cmd-line'), 'in the rule the other pages take');
+  assert.ok(!fill.sels.some((x) => x.startsWith('body.vscode-dark[data-agent="Codex"]') && x.includes('perm-box-text')));
+});
