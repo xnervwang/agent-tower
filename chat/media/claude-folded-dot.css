@@ -8,8 +8,8 @@
    (claude-look.css --cc-waiting-mark); it is not drawn on an open card nor on an answered one. */
 
 /* The folded title: one line cut with an ellipsis, 4px under the card's top padding and none under it. The fold button
-   inside it is placed in the card, so the title is not positioned: the dot floats at the start of the line, its middle
-   half a pixel over the line's, where the panel places it (16.5px under the card's top on one line of the chat's size). */
+   inside it is placed in the card, so the title is not positioned: the dot floats at the start of the line, centred on
+   it, where the panel places it. */
 body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title {
   padding-top: 4px;
   padding-bottom: 0;
@@ -28,7 +28,7 @@ body:not([data-agent="Codex"]) .permission.folded:not(.settled) > .perm-title::b
   float: left;
   width: 6px;
   height: 6px;
-  margin: calc(.5lh - 3.5px) 8px 0 0;
+  margin: calc(.5lh - 3px) 8px 0 0;
   border-radius: 50%;
   background: var(--cc-waiting-mark);
 }
