@@ -18,7 +18,8 @@
  * kept), and Codex's report that the account's conversations were flagged for cybersecurity risk again and again
  * (Continue with GPT-5.6 Terra, out of use while the model list lacks that model, and ×; it stays past the next
  * message). Then the safer suggestions under a refused request: while they are made a status line in place of the
- * turn and no banner; then the explanation, Codex's words before the choices and three choices, the banner back; a
+ * turn and no banner, after Codex's hand (16px, 8px before the words); then the explanation, Codex's words before the
+ * choices and three choices, each after Codex's arrow curving round to the right (lib/cx-icons.js), the banner back; a
  * choice holds all three and makes the chosen one shimmer until the host says it is done, which the step gives the
  * page itself. The host's own try at a new chat is held meanwhile (the stand-in app-server does not answer while a file
  * of the step says so) and then fails, since the made-up turn is not in the conversation: the host says so in
@@ -31,6 +32,7 @@ const REPO = path.join(__dirname, '..', '..', '..', '..');
 const vm = require(path.join(REPO, 'chat', 'src', 'ui', 'view-model.js'));
 const approvals = require(path.join(REPO, 'src', 'engines', 'codex', 'approvals.js'));
 const mapper = require(path.join(REPO, 'src', 'engines', 'codex', 'mapper.js'));
+const ICONS = require('./cx-icons');
 const FAKE_SERVER = path.join(REPO, 'test', 'fake-codex-app-server.js');
 const FAKE_ACCOUNT = path.join(REPO, 'test', 'fake-codex', 'account.js');
 const TH = 'th-safety';
@@ -115,14 +117,24 @@ function readRecourse() {
     : r.classList.contains('cx-recourse') ? 'suggestions' : r.className.split(/\s+/).slice(0, 3).join('.')));
   const line = box && box.querySelector('.cx-recourse-loading');
   const b = document.querySelector('.cx-stop');
+  /* An icon of the suggestions: its drawing, its size, and whether a codicon is there too. */
+  const iconOf = (holder) => {
+    const svg = holder && holder.querySelector('svg');
+    if (!svg) return null;
+    const r = svg.getBoundingClientRect();
+    return { svg: svg.outerHTML, w: Math.round(r.width), h: Math.round(r.height), right: r.right, codicon: !!holder.querySelector('.codicon') };
+  };
+  const mark = line ? iconOf(line) : null;
+  const words = line && line.querySelector('.cx-recourse-loading-words');
   return {
     rows, working: latest.some((r) => r.classList.contains('working')), banner: b && b.offsetParent !== null ? t(b.querySelector('.cx-stop-title')) : '',
-    loading: line ? { words: t(line), role: line.getAttribute('role'), live: line.getAttribute('aria-live') } : null,
+    loading: line ? { words: t(line), role: line.getAttribute('role'), live: line.getAttribute('aria-live'), mark,
+      gap: mark && words ? Math.round(words.getBoundingClientRect().left - mark.right) : null } : null,
     text: t(box && box.querySelector('.cx-recourse-text')),
     links: box ? [...box.querySelectorAll('.cx-recourse-text a.cx-link')].map((a) => `${t(a)} ${a.getAttribute('href')}`) : [],
     intro: t(box && box.querySelector('.cx-recourse-intro')),
     choices: box ? [...box.querySelectorAll('.cx-recourse-choice')].map((c) => ({ label: t(c), role: c.getAttribute('role'), held: c.getAttribute('aria-disabled') === 'true',
-      shimmer: !!c.querySelector('.cx-recourse-label.cx-shimmer'), bold: [...c.querySelectorAll('strong')].map((s) => t(s)) })) : [],
+      shimmer: !!c.querySelector('.cx-recourse-label.cx-shimmer'), bold: [...c.querySelectorAll('strong')].map((s) => t(s)), arrow: iconOf(c.querySelector('.cx-recourse-arrow')) })) : [],
   };
 }
 
@@ -257,6 +269,9 @@ async function run(t) {
       || await chat.evaluate(readRecourse);
     if (!check(!!made.loading, 'while Codex prepares its suggestions the turn shows a status line', made)) return;
     check(made.loading.words === LOADING && made.loading.role === 'status' && made.loading.live === 'polite', "the status line says Codex's words and is read out politely", made.loading);
+    const hand = made.loading.mark && { ...ICONS.against(made.loading.mark.svg, 'hand'), ...made.loading.mark, svg: undefined, gap: made.loading.gap };
+    check(!!hand && hand.same && hand.w === 16 && hand.h === 16 && !hand.codicon && hand.gap === 8,
+      "the status line starts with Codex's hand, 16px, 8px before the words, no codicon", hand);
     check(made.rows.join(', ') === 'user, suggestions' && !made.banner, "the rest of the turn is put away and no banner shows over the message box until the suggestions come", made);
     await shot('cx-safety-5-recourse-loading', { features: ['codex safety recourse'], part: editor,
       expect: `The message "${ask}" and right under it one grey line with a small no-entry (circle with a slash) icon: "${LOADING}". No command row, no reply and no red error line in that turn, and no banner over the message box; under it the page\'s line that the turn is working.` });
@@ -269,6 +284,9 @@ async function run(t) {
     check(shown.choices.map((c) => c.label).join(' | ') === 'Explain lab biosafety levels | Summarize the research ethics | Point me to safety resources'
       && shown.choices.every((c) => c.role === 'button' && !c.held && !c.shimmer) && shown.choices[1].bold.join() === 'research ethics',
       'three choices by their labels, each a button, the bold of a label kept', shown.choices);
+    const arrows = shown.choices.map((c) => c.arrow && { ...ICONS.against(c.arrow.svg, 'recourseArrow'), w: c.arrow.w, h: c.arrow.h, codicon: c.arrow.codicon });
+    check(arrows.every((a) => !!a && a.same && a.w === 20 && a.h === 20 && !a.codicon),
+      "each choice starts with Codex's arrow curving round to the right, 20px, no codicon", arrows);
     check(shown.rows.join(', ') === 'user, suggestions' && shown.banner === BIO_TITLE, 'the turn still shows only your message and the suggestions, and the biology banner is back', shown);
     await shot('cx-safety-6-recourse', { features: ['codex safety recourse'], part: editor,
       expect: `Under the message "${ask}" a paragraph "${BIO_EXPLAINED}", then a gap and "${INTRO}" in slightly heavier type, and three lines under it, each a right arrow and a label with a dotted underline: "Explain lab biosafety levels", "Summarize the research ethics" (with "research ethics" in bold) and "Point me to safety resources". Nothing else from that turn in the log. Right above the message box the banner "This content can't be shown" with its biology words, Learn more and a close button (×).` });

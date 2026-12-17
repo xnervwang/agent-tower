@@ -649,6 +649,8 @@
         : `Auto-review denied ${n} actions. View the actions and why they were denied.`,
     };
   }
+  /* The icon before how many actions automatic review denied, Codex's own: a shield with a prompt in it, 16px. */
+  const DENIED_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.7625 7.975c0.2875 0 0.525 0.2375 0.525 0.525 0 0.2875-0.2375 0.525-0.525 0.525h-2.0625c-0.2875 0-0.525-0.2375-0.525-0.525 0-0.2875 0.2375-0.525 0.525-0.525h2.0625z" fill="currentColor"/> <path d="M5.025 5.4625c0.2125-0.2 0.5375-0.2 0.75 0l1.2125 1.2125c0.2625 0.275 0.2625 0.7125 0 0.975l-1.2125 1.225c-0.2125 0.2-0.5375 0.2-0.75 0-0.2-0.2125-0.2-0.5375 0-0.75l0.9625-0.9625-0.9625-0.9625c-0.2-0.2-0.2-0.5375 0-0.7375z" fill="currentColor"/> <path fill-rule="evenodd" clip-rule="evenodd" d="M7.25 1.1375c0.475-0.2125 1.025-0.2125 1.5 0l3.9875 1.75c0.675 0.2875 1.1125 0.9625 1.1125 1.7v3.8c0 1.8-0.625 3.2-1.65 4.275-1 1.075-2.3625 1.8-3.8 2.3l0 0c-0.25 0.0875-0.5375 0.075-0.7875-0.0125-1.4375-0.5-2.8-1.2125-3.8125-2.275-1.0125-1.0875-1.65-2.4875-1.65-4.2875v-3.8c0-0.7375 0.4375-1.4125 1.1125-1.7l3.9875-1.75zM8.325 2.1c-0.2-0.1-0.4375-0.1-0.65 0l-4 1.75c-0.2875 0.125-0.475 0.4125-0.475 0.7375v3.8c0 1.525 0.525 2.675 1.3625 3.5625 0.75 0.7875 1.75 1.375 2.9 1.825l0.5 0.1875 0 0c0.0375 0.0125 0.075 0.0125 0.1 0 1.3375-0.4625 2.525-1.1125 3.375-2.0125 0.8375-0.8875 1.3625-2.0375 1.3625-3.5625v-3.8c0-0.325-0.1875-0.6125-0.475-0.75l-4-1.7375z" fill="currentColor"/></svg>';
 
   /* The agent map's section of the commands Codex still runs after their turn, as Codex's overview panel names it. */
   const TERMINALS_NOTE = 'The commands Codex still runs after their turn. Stop all background terminals, on a card, stops every one of them; '
@@ -1548,7 +1550,10 @@
       r.chev = el('span', 'chev');
       r.denied = el('span', 'cx-worked-denied');
       r.deniedWords = el('span', '');
-      r.denied.append(icon('circle-slash'), r.deniedWords);
+      const shield = el('span', 'cx-worked-mark');
+      shield.setAttribute('aria-hidden', 'true');
+      shield.innerHTML = DENIED_SVG;
+      r.denied.append(shield, r.deniedWords);
       r.el.append(r.label, r.chev, r.denied);
       const toggle = () => { opened.set(turn, !r.open); repaint(); };
       r.el.addEventListener('click', toggle);

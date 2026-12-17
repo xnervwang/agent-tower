@@ -128,6 +128,7 @@ function hookLook() {
     row: box(row), fold: box(fold), foldWhite: fs.whiteSpace, foldOverflow: fs.textOverflow, color: fs.color,
     time: time ? { text: time.textContent, hidden: time.hidden, display: getComputedStyle(time).display, font: getComputedStyle(time).fontFamily, box: box(time) } : null,
     link: box(link), linkPad: ls.padding, linkRadius: ls.borderRadius, labelColor: ls.color, wordSize: word ? getComputedStyle(word).fontSize : '',
+    linkTag: link ? link.tagName : '', linkHref: link ? link.getAttribute('href') : null, underline: ls.textDecorationLine,
     svg: box(svg), svgMark: svg ? svg.outerHTML : '', copy: box(copy), copyLabel: copy ? copy.getAttribute('aria-label') : '', copyVis: copy ? getComputedStyle(copy).visibility : '',
   };
 }
@@ -226,6 +227,8 @@ async function run(t) {
     && hook.copy.x + hook.copy.w <= hook.link.x - 11.5,
     'a Copy message button of 22px is 12px left of it, shown only with the pointer on the feedback', hook && { copy: hook.copy, label: hook.copyLabel, vis: hook.copyVis, link: hook.link });
   check(!!hook && hook.color === hook.labelColor, 'its words are in the dim colour of Hook feedback', hook && { words: hook.color, label: hook.labelColor });
+  check(!!hook && hook.linkTag === 'A' && hook.linkHref === '#' && hook.underline === 'none', 'Hook feedback is a link, as on Codex\'s page, with no line under its words',
+    hook && { tag: hook.linkTag, href: hook.linkHref, underline: hook.underline });
   check(later.wake === 'Scheduled wake-up', "the wake-up's message has its badge", later.wake);
   check(later.answers.map((a) => `${a.key} ${a.id}`).join(', ') === CHOICES.map((c, i) => `${i + 1} ${c.id}`).join(', '),
     "the request offers Codex's five answers in its order, numbered 1 to 5", { answers: later.answers, title: later.title, hint: later.hint, where: later.where });
@@ -237,6 +240,20 @@ async function run(t) {
   const pressed = await pressInPage(t, chat, '3');
   const answered = pressed && await until(async () => { const r = await chat.evaluate(readPage); return !r.answers.length || r.answers.every((a) => a.off) ? r : null; }, 5000);
   check(!!answered, 'the key 3 answers the request with the third of its answers', answered || { pressed, page: await chat.evaluate(readPage) });
+  /* A click on Hook feedback opens the Codex settings at Hooks, as Codex's page opens its hooks' settings from it; the
+     feedback stays as it was, folded or not. */
+  const SETTINGS_TABS = `return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((x) => x.input instanceof vscode.TabInputWebview && /codexSettings/i.test(x.input.viewType))
+    .map((x) => ({ label: x.label, viewType: x.input.viewType, active: x.isActive })));`;
+  const settingsBefore = await call(SETTINGS_TABS).catch(() => []);
+  const foldedBefore = await chat.evaluate(() => { const r = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice')); return r ? r.classList.contains('cx-folded') : null; });
+  const clicked = await chat.click('#log details.aside.cx-hook:not(.cx-notice) .cx-hook-link', { timeout: 5000 }).then(() => true, () => false);
+  const settingsOpen = clicked && await until(async () => { const tabs = await call(SETTINGS_TABS).catch(() => []); return tabs.length > settingsBefore.length ? tabs : null; }, 10000);
+  const foldedAfter = await chat.evaluate(() => { const r = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice')); return r ? r.classList.contains('cx-folded') : null; }).catch(() => null);
+  check(!!settingsOpen && foldedAfter === foldedBefore, 'a click on Hook feedback opens the Codex settings, and the feedback stays as it was', { clicked, settingsOpen, settingsBefore, foldedBefore, foldedAfter });
+  if (settingsOpen) {
+    await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /codexSettings/i.test(x.input.viewType));
+      if (t.length) await vscode.window.tabGroups.close(t); return t.length;`).catch(() => {});
+  }
   await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.toString() === arg);
     if (t) await vscode.window.tabGroups.close(t); return true;`, uri).catch(() => {});
   await dropStandIn(call);
