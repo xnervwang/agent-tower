@@ -24,10 +24,12 @@
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const SP = require('./screen-px');
 const { LIMIT, SAME, MISSING, FOLDER, DONE, SENTENCES } = require('../helper/stand-in-turns/claude-edit-failure');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
-/* How far two lengths may be apart and still be the same. */
+/* How far two lengths may be apart and still be the same; a window that is zoomed out allows one screen pixel
+   (screen-px.js). */
 const NEAR = 0.5;
 
 /* The panel's error colour from the theme's (--vscode-errorForeground), in the dark, light and high contrast themes. */
@@ -141,7 +143,8 @@ async function run(t) {
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   const c = await common.open(t, 'edit-failure');
   if (!c) return;
-  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
+  const PX = await SP.screenPx(t.page);
+  const near = (a, b) => SP.near(a, b, PX, NEAR);
   const base = (f) => path.basename(f);
   try {
     await c.send('[turn:claude-edit-failure] Raise the limit and tidy the files.');

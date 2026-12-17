@@ -1,0 +1,15 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Claude Code request opened in the message box's place, as the Claude Code panel's new look opens a folded card
+   there (claude-card-states.js): the box is out of the page until the request is answered or withdrawn, its text kept,
+   and the bar under the log fades no strip of the log over it, so that the card, standing on the bar, stands where the
+   box stood, its foot as high over the page's foot as the box's. */
+body[data-agent="Claude Code"] #bottom[data-covered] {
+  padding-top: 0;
+  background: none;
+}
+body[data-agent="Claude Code"] #bottom[data-covered] #composer {
+  display: none;
+}

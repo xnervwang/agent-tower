@@ -107,7 +107,9 @@
  *   readOnly   { text, retry }: the page shows a history only, of a conversation another program has open. It draws
  *              `text` in a banner above the log, with a Retry button when `retry` is set ('readOnly' { text, retry,
  *              busy }), and its message box sends nothing. setReadOnly({ text, retry, busy }) changes the banner;
- *              `busy` says the conversation is being opened again, and Retry waits meanwhile. A page of an open
+ *              `busy` says the conversation is being opened again, and Retry waits meanwhile. With `live` the message
+ *              box stays in use under the banner: its messages, Stop and Run in background go to the conversation, as
+ *              for one whose turn runs on in the Agent Tower background process (src/host/held-page.js). A page of an open
  *              conversation is held the same way while a program outside this window writes it (hold(info, retry),
  *              src/opencode/outside.js), and release() takes the banner down ('readOnly' { clear: true })
  *   retry      called when the banner's Retry is pressed ('retry')
@@ -131,6 +133,12 @@
  * `shift`, how many items came in above the ones it had. A failure goes to the page as 'earlier' { ok: false, error }, and none read as 'earlier'
  * { ok: false, none: true }. onEarlier(older, before), optional, gets the turns read, so that the host can keep them
  * for a tab opened again.
+ *
+ * A replay of a conversation other than Codex's that makes more than about turnPages.SHOWN_ROWS rows is drawn from
+ * its latest turns, as Claude Code's panel keeps the latest rows of a conversation it reads whole: the panel holds
+ * the turns before them (this.olderHeld, { events, before }) and begins the view with an earlierHistory event of its
+ * own, whose `before` is how many events it holds. Show older messages takes about turnPages.OLDER_ROWS rows of them
+ * at a time, and, once they are all shown, the turns before the replay's own earlierHistory event from history().
  *
  * delivered(text) is called for a message that reaches the conversation without the page, such as one Agent Tower
  * delivers for a supervisor: while a turn runs, the page shows it queued, like a message sent from the box.
@@ -168,6 +176,7 @@ const chatFonts = require('./chat-fonts');
 /* The files the page loads, in their order (page-files.js). */
 const pageFiles = require('./page-files');
 const { historyFor, withEarlier } = require('../host/history');
+const turnPages = require('../host/turn-pages');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
 const { logoFiles } = require('../host/logo');
@@ -912,6 +921,8 @@ class ChatPanel {
     this.events = Array.isArray(opts.history) && opts.history.length ? null : [];
     this.loadingEarlier = null;
     this.onEarlier = typeof opts.onEarlier === 'function' ? opts.onEarlier : null;
+    /* The turns before the latest ones of a long replay, held here until the page asks for them (heldPage()). */
+    this.olderHeld = null;
 
     const webview = this.panel.webview;
     const mdDir = vscode.Uri.joinPath(this.extensionUri, ...MARKDOWN_IT);
@@ -1023,6 +1034,8 @@ class ChatPanel {
     const bar = (y) => `<path d="M1.6 ${y}h6.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none"/>`;
     const tri = (d) => `<path d="${d}" fill="currentColor"/>`;
     const chevron = (d) => `<path d="${d}" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+    /* The message box is named for a screen reader as the Claude Code panel names its own, Message input, on every page
+       but a Codex one, which keeps its box as Codex's own has it. */
     /* The toolbar is the Claude Code panel's on every page: +, /, the context ring and the model at the left, then what
        the editor offers with the message (the selection's pill, or a Codex page's IDE context in its place), ℹ and ♪
        (chat.js puts Focus view between them) at the right, then the mode and the send button. A Codex page puts its
@@ -1082,7 +1095,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
     <div id="modelMenu" role="dialog" aria-label="Models" hidden><input class="model-filter" type="text" placeholder="Filter models" aria-label="Filter models"><div class="model-actions"></div><div class="model-list" role="listbox"></div></div>
     <form id="composer">
       <div id="attachments"></div>
-      <textarea id="input" rows="1" placeholder="Ask ${agent}…"></textarea>
+      <textarea id="input" rows="1"${engine === 'codex' ? '' : ' aria-label="Message input"'} placeholder="Ask ${agent}…"></textarea>
       <div id="tools">
         <button id="attach" class="tool-btn" type="button" title="Add images" hidden>${icon('add')}</button>
         <input id="attachFile" type="file" accept="image/*" multiple hidden>
@@ -1400,6 +1413,28 @@ ${files.scripts}
     return vm.reduceAll(events, state, this.now());
   }
 
+  /* The next page of the turns held (this.olderHeld), as history({ before }) would give it: its latest turns after an
+     earlierHistory event of the panel's while some are still held, else all of them, beginning as the replay did. The
+     ones still held after it go in this.olderHeld.next. */
+  heldPage() {
+    const held = this.olderHeld;
+    const p = turnPages.page(held.events, turnPages.OLDER_ROWS);
+    if (!p) { held.next = null; return held.events; }
+    held.next = { events: p.older, before: p.older.length };
+    return p.shown;
+  }
+
+  /* `events`, a replay, as the view is drawn from it: its latest turns when it makes too many rows, the ones before them
+     held in this.olderHeld. Codex's engine reads a long conversation a page at a time itself. */
+  cutReplay(events) {
+    this.olderHeld = null;
+    if (this.conversation && this.conversation.engine === 'codex') return events;
+    const p = turnPages.page(events, turnPages.SHOWN_ROWS);
+    if (!p) return events;
+    this.olderHeld = { events: p.older, before: p.older.length };
+    return p.shown;
+  }
+
   /*
    * Loads the turns before the earliest one shown ('loadEarlier' from the page) and builds the view again with them in
    * front. Turns read after the view was drawn again from other events go before those only if they still begin
@@ -1410,25 +1445,27 @@ ${files.scripts}
     if (this.loadingEarlier) return this.loadingEarlier;
     const fail = (text) => { if (this.ready && !this.disposed) this.post({ type: 'earlier', ok: false, error: text }); };
     const mark = this.state.earlier;
-    if (!mark || !this.events || typeof this.conversation.history !== 'function') {
+    const local = !!(mark && this.olderHeld && this.olderHeld.before === mark.before);
+    if (!mark || !this.events || (!local && typeof this.conversation.history !== 'function')) {
       fail('This conversation cannot load its earlier messages.');
       return Promise.resolve();
     }
     const before = mark.before;
     this.loadingEarlier = Promise.resolve()
-      .then(() => this.conversation.history({ before }))
+      .then(() => (local ? this.heldPage() : this.conversation.history({ before })))
       .then((got) => {
         if (this.disposed) return;
-        const older = historyFor(got).events;
+        const older = local ? got : historyFor(got).events;
         /* None read: the page says so as Claude Code's panel does, and no longer offers them. */
         if (!older.length) { if (this.ready && !this.disposed) this.post({ type: 'earlier', ok: false, none: true }); return; }
         if (!this.state.earlier || this.state.earlier.before !== before || !this.events) return;
         const events = withEarlier(older, this.events);
         if (!events) return;
         const had = this.state.items.length;
+        if (local) this.olderHeld = this.olderHeld && this.olderHeld.next;
         this.state = this.rebuilt(events);
         this.events = this.state.earlier ? events : null;
-        try { if (this.onEarlier) this.onEarlier(older, before); } catch (_) { /* the caller's */ }
+        try { if (this.onEarlier && !local) this.onEarlier(older, before); } catch (_) { /* the caller's */ }
         if (this.ready) this.sendReset(Math.max(0, this.state.items.length - had));
       })
       .catch((err) => fail((err && err.message) || String(err)))
@@ -1710,6 +1747,7 @@ ${files.scripts}
      not be the one the conversation uses now (`model`, a ModelInfo); the head and the model list then show `model`. */
   replay(events, model) {
     if (this.disposed) return;
+    events = this.cutReplay(Array.isArray(events) ? events : []);
     this.replaying = true;
     try {
       /* The view's items are copied once for the whole replay (view-model inBatch, as reduceAll does), not once for each
@@ -1725,10 +1763,11 @@ ${files.scripts}
 
   /* Shows the view of another page of the same conversation, and keeps the events it was built from (that page's
      `events`). The pages can share the state because a view's state is replaced, never changed in place. */
-  adopt(state, events) {
+  adopt(state, events, held = null) {
     if (this.disposed || !state) return;
     this.state = state;
     this.events = state.earlier && Array.isArray(events) ? events.slice() : null;
+    this.olderHeld = state.earlier && held ? { events: held.events, before: held.before } : null;
     if (this.ready) this.sendReset();
   }
 
@@ -1756,8 +1795,8 @@ ${files.scripts}
   replaceHistory(events, draft) {
     if (this.disposed) return;
     const now = this.now();
-    const list = (Array.isArray(events) ? events : []).filter((e) => e && typeof e.type === 'string')
-      .map((e) => (typeof e.at === 'number' && isFinite(e.at) ? e : { ...e, at: now }));
+    const list = this.cutReplay((Array.isArray(events) ? events : []).filter((e) => e && typeof e.type === 'string')
+      .map((e) => (typeof e.at === 'number' && isFinite(e.at) ? e : { ...e, at: now })));
     const model = this.state.model;
     let state = this.rebuilt(list);
     if (otherModel(state, model)) state = vm.reduce(state, { type: 'ui.model', model });
@@ -2144,7 +2183,7 @@ ${files.scripts}
       /* Where putting back the code alone is offered in a message's menu, as Claude Code's Rewind code to here. Codex's
          panel has it as Undo on a turn's change card instead (chat/media/codex-undo.js), not in the menu. */
       codeRewind: this.rewind && this.rewindModes.includes('code') && this.conversation.engine !== 'codex' ? 'menu' : '',
-      detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function', compact: typeof this.conversation.compact === 'function',
+      detached: !!this.detached, denyMessage: this.denyMessages(), earlier: typeof this.conversation.history === 'function' || !!this.olderHeld, compact: typeof this.conversation.compact === 'function',
       implementPlan: typeof this.conversation.implementPlan === 'function', savePlan: true, branch: !!this.branch,
       cwd: typeof this.conversation.cwd === 'string' && !!this.conversation.cwd, queue: this.takesQueue(),
       editMessage: typeof this.conversation.editMessage === 'function', goal: typeof this.conversation.setGoal === 'function',
@@ -2360,11 +2399,16 @@ ${files.scripts}
       .then((results) => this.post({ type: 'paths', results }));
   }
 
-  /* Reveal in Explorer View from the page's right-click menu on a link to a file. */
+  /* Reveal in Explorer View from the page's right-click menu on a link to a file; whether the Explorer shows it. A file
+     not there is said so as the Claude Code panel says it when it reveals one (claude-missing-file.js). */
   async revealFile(ref) {
     const file = fileRef(ref) ? await this.resolveFile(fileRef(ref), true) : '';
-    if (!file) throw new Error(`${ref || 'That file'} is not there any more.`);
+    if (!file) {
+      Promise.resolve(noticeTime.warning(this.vscode, missingFile.notFoundWords(ref || ''))).catch(() => {});
+      return false;
+    }
     await this.vscode.commands.executeCommand('revealInExplorer', this.vscode.Uri.file(file));
+    return true;
   }
 
   /* Quote Reply Text from the page's right-click menu: the words go into the message box as a quote. */
@@ -2689,7 +2733,7 @@ ${files.scripts}
         break;
       }
       case 'send': {
-        if (this.readOnly) break;
+        if (this.readOnly && !this.readOnly.live) break;
         const text = String(msg.text || '');
         /* In a folder Claude Code does not trust no session starts, as in Claude Code's panel: the message goes back to
            the box and the page's line says why. A folder this window's answer trusts is judged again first, which tells
@@ -3413,7 +3457,10 @@ ${files.scripts}
     const file = (item.file && item.file.path) || (item.change && item.change.path) || '';
     let now = null;
     if (file && path.isAbsolute(file)) { try { now = await fs.promises.readFile(file, 'utf8'); } catch (_) { now = null; } }
-    const sides = toolDiffSides(item, now);
+    /* A call whose request still waits, as a Claude Code page's row has Open diff then (claude-row-waits.js), opens
+       that request's change. */
+    const ask = item.permissionItem ? this.state.items.find((it) => it.id === item.permissionItem && it.kind === 'permission') : null;
+    const sides = toolDiffSides(item, now, ask && this.state.diffs ? this.state.diffs[ask.requestId] || null : null);
     if (!sides || this.disposed) return;
     const { Uri, commands } = this.vscode;
     const name = path.basename(file || 'file') || 'file';
@@ -3720,10 +3767,11 @@ function toOff(disposable) {
 }
 
 /* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text; `error` too when set, for a
-   conversation that did not open (src/host/resume-failed.js). */
+   conversation that did not open (src/host/resume-failed.js), and `live` for one whose message box stays in use. */
 function readOnlyOf(info) {
   if (!info || typeof info.text !== 'string' || !info.text.trim()) return null;
-  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}) };
+  return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}),
+    ...(info.live === true ? { live: true } : {}) };
 }
 
 module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, PROPOSED_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText };

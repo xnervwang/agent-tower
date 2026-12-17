@@ -70,15 +70,18 @@ async function run(t) {
   const keys = Object.values(PM.KEYS);
   /* Has `w` add the listener to the pages it loads from now on. */
   const listening = async (w) => { await w.page.addInitScript(listen); return w; };
-  /* The page of conversation `id` in window `w` once its listener has heard the auto mode: { f, line, heard }, with
-     `heard` null when it heard none in time. */
+  /* The page of conversation `id` in window `w` once its listener has heard the auto mode with the conversation in auto
+     mode: { f, line, heard, mode }, with `heard` null when it heard none in time. The host sends the message again when
+     the program's options come, so the first one may still carry the mode the conversation had before them; the last
+     one heard is taken when none says auto in time. */
   const settled = async (w, id) => {
     const f = await until(async () => {
       const g = await frameWith(w.page, '#input', 5000, id);
       return g && await g.evaluate(() => !!window.__mlkHeard).catch(() => false) ? g : null;
     }, 30000, 300);
     if (!f) return { f: null, line: null, heard: null };
-    const heard = await until(async () => (await f.evaluate(heardNow)).filter((m) => m.auto).pop() || null, 30000, 200);
+    const heard = await until(async () => (await f.evaluate(heardNow)).filter((m) => m.auto && m.mode === 'auto').pop() || null, 30000, 200)
+      || (await f.evaluate(heardNow)).filter((m) => m.auto).pop() || null;
     return { f, line: await f.evaluate(readLine), heard, mode: await f.evaluate(modeNow) };
   };
   const tOf = (w) => ({ page: w.page, call: w.call, check, until, frameWith, root, folder });

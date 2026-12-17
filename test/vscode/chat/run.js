@@ -215,6 +215,7 @@ const titleOrder = require('./lib/title-order');
 const gapCi = require('./lib/gap-ci');
 const sessionList = require('./lib/session-list');
 const stepFilter = require('./lib/steps');
+const stepGuard = require('./lib/step-guard');
 const { stepLog } = require('./lib/step-log');
 const { KNOWN } = require('./lib/known');
 
@@ -567,6 +568,17 @@ async function main() {
     fs.writeFileSync(path.join(shots, 'look.json'), JSON.stringify(steps, null, 2));
     void frame;
   };
+  /* A step in a lib/ module that throws fails as "<step>: the step ran to its end", with a picture of the window as it
+     was, and the run goes on to the steps after it while the window is still there (lib/step-guard.js); the summary
+     comes at the end as ever. A step written out in this file that throws still ends the run (the catch below). */
+  stepGuard.guardSteps(path.join(__dirname, 'lib'), {
+    gone: () => page.isClosed() || (!!w.proc && w.proc.exitCode !== null),
+    onThrow: async (e) => {
+      const at = stepNow;
+      check(false, `${at}: the step ran to its end`, (e && e.stack) || String(e));
+      try { await shot(`99-failure-${at}`, { expect: `The window as it was when the step ${at} failed.`, note: String(e && e.message) }); } catch (_) { /* no window */ }
+    },
+  });
   /* Runs `body` in the extension host with the chat pages' test handle in `api` (lib/window.js CHAT). */
   const ext = (body, arg, ms) => call(`${CHAT} ${body}`, arg, ms);
   const ownSource = async () => (await ext('return api.test.source ? api.test.source.id : "";')) || 'opencode';
@@ -1110,7 +1122,8 @@ async function main() {
           'hovered, the ring opens a box with what is left of the window and the count; Esc closes it', { ringBox, ringBoxClosed });
         await chat.hover('#input');
         /* An arc with round caps reaches past each end of its dash. When the ring is nearly full, the dash is short enough
-           that the caps leave a gap; with nothing used there is no arc at all. Each head carries the count and the window
+           that the caps leave a gap; with nothing used the arc is its least share (chat.js RING_LEAST), as the Claude Code
+           panel draws a new conversation's ring. Each head carries the count and the window
            with the share, as the page's head does: the ring is the count's share of the window (context-usage.js
            ringShare). */
         const ringAt = async (pct, text) => {
@@ -1126,8 +1139,8 @@ async function main() {
         };
         const nearlyFull = await ringAt(98, '31.4k of 32.0k tokens'), unused = await ringAt(0, '0 of 32.0k tokens');
         await ringAt(90, '28.8k of 32.0k tokens');
-        check(nearlyFull.dash > 0 && nearlyFull.dash + nearlyFull.caps <= nearlyFull.round * 0.98 + 0.01 && nearlyFull.shown === 'visible' && unused.shown === 'hidden',
-          'at 98% the ring\'s arc, caps included, leaves a gap before where it starts; with nothing used no arc is drawn', { nearlyFull, unused });
+        check(nearlyFull.dash > 0 && nearlyFull.dash + nearlyFull.caps <= nearlyFull.round * 0.98 + 0.01 && nearlyFull.shown === 'visible' && unused.shown === 'visible' && unused.dash === 6,
+          'at 98% the ring\'s arc, caps included, leaves a gap before where it starts; with nothing used the arc is its least share, 6 of 100', { nearlyFull, unused });
 
         // 4x. Fork from the chat tab's menu.
         const forkItems = await tabMenu((await tabOf(sessionId) || {}).label || '');
@@ -3522,11 +3535,11 @@ async function main() {
             return (await chat10.evaluate(() => document.body.dataset.status)) === 'idle' ? true : null;
           }, real ? 180000 : 30000, 500);
         }
-        const after = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); return { dirty: !!d && d.isDirty };', unsaved);
+        const after = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath); return { dirty: !!d && d.isDirty };', unsaved);
         check(!after.dirty && fs.readFileSync(unsaved, 'utf8') === 'as in the editor\n', 'sending a message saves the edited file first, so OpenCode reads what the editor shows', after);
         /* With agentTower.chat.autosave off a message goes with the edited file left unsaved. */
         await setting('agentTower.chat.autosave', false);
-        const dirtyAgain = await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg);
+        const dirtyAgain = await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath);
           const e = await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preview: false });
           await e.edit((b) => b.replace(new vscode.Range(0, 0, d.lineCount, 0), "edited and not saved\\n"));
           return d.isDirty;`, unsaved);
@@ -3538,12 +3551,12 @@ async function main() {
           await until(async () => (await chat10b.evaluate(() => document.body.dataset.status)) === 'idle'
             && await chat10b.evaluate(() => /Sent with the file unsaved\./.test(document.getElementById('log').textContent)) || null, real ? 180000 : 30000, 500);
         }
-        const unsavedAfter = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg); return { dirty: !!d && d.isDirty };', unsaved);
+        const unsavedAfter = await call('const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath); return { dirty: !!d && d.isDirty };', unsaved);
         check(dirtyAgain === true && unsavedAfter.dirty && fs.readFileSync(unsaved, 'utf8') === 'as in the editor\n',
           'with agentTower.chat.autosave off a message goes without saving the edited file', { dirtyAgain, unsavedAfter });
         await setting('agentTower.chat.autosave', undefined);
         /* Put back as on disk, so that no window is left with an unsaved file. */
-        await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === arg);
+        await call(`const d = vscode.workspace.textDocuments.find((x) => x.uri.fsPath === vscode.Uri.file(arg).fsPath);
           if (d) { await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preview: false }); await vscode.commands.executeCommand("workbench.action.files.revert"); }
           return true;`, unsaved).catch(() => {});
         if (process.platform !== 'win32') {
@@ -4284,6 +4297,9 @@ async function main() {
        words drawn alike, in a dark and a light theme and once the conversation is opened again from its transcript, on
        the stand-in claude program (lib/claude-stopped-request.js). */
     if (!real && step('claude-stopped-request')) await require('./lib/claude-stopped-request').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
+    /* A Claude Code conversation whose transcript is over 5 MiB opened from it: from its last compaction, the turns
+       before it coming in above the compaction's line once the log is scrolled to its top (lib/claude-older-pages.js). */
+    if (!real && step('claude-older-pages')) await require('./lib/claude-older-pages').run({ page, call, check, shot, until, frameWith, folder: p.folder, root, home: p.home });
     /* The line across a Claude Code page's log once Default is picked again from the model menu, which names the model
        the program set, and the menu's foot on the inside of the message box's edge, in a dark and a light theme, on the
        stand-in claude program (lib/claude-switch-default.js). */
@@ -4644,6 +4660,47 @@ async function main() {
        name, and on the row's first line where the settings leave that line nothing, the gaps of the line down the rows
        around it, in a dark and a light theme, on the stand-in claude program (lib/claude-dot-line.js). */
     if (!real && step('claude-dot-line')) await require('./lib/claude-dot-line').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The edge round a Claude Code Edit's and Write's change on its row drawn by the change's box, as the new look draws
+       it on its diff box: none on the row's body, 1px on the box in the body's colour and corners, the focus ring right
+       inside it, the lines cut by the room inside it; a failed Edit's words above its lines keep the edge on the body;
+       the same on an OpenCode page, on the stand-in claude program (lib/claude-diff-box-edge.js). */
+    if (!real && step('claude-diff-box-edge')) await require('./lib/claude-diff-box-edge').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
+    /* Where a Claude Code Edit's or Write's long words break on its row, as the Claude Code panel's new look breaks them: a
+       <wbr> after a long word's punctuation, its arrows and flags kept on one row, the rows the panel's are on at as many
+       columns, on a page 393 and 346 pixels wide in a dark theme and 346 in a light one, on the stand-in claude program
+       (lib/claude-long-words.js). */
+    if (!real && step('claude-long-words')) await require('./lib/claude-long-words').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Open diff, or Open in editor, in the head of a Claude Code change's row while its request waits with its card
+       folded, as the Claude Code panel's new look has it then: placed and coloured as its count, it opens the request's
+       change, the request still waiting; in a dark and a light theme, on the stand-in claude program
+       (lib/claude-folded-open-diff.js). */
+    if (!real && step('claude-folded-open-diff')) await require('./lib/claude-folded-open-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The figures over a Claude Code page's rows of words and thinking: those of the reply each came from, as over its
+       calls, the cost so far in a later turn, in the ink, size and opacity of the row's time, in a dark, a light and a
+       high contrast theme, wrapping between the figures in a narrow log, on the stand-in claude program
+       (lib/claude-row-figures.js). */
+    if (!real && step('claude-row-figures')) await require('./lib/claude-row-figures').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A long command output on a Claude Code page folded as the panel's new look folds it: a script's first three and last
+       five lines about a row with the count and Open in editor, a listing's first five over the count, a copy taking the
+       lines left out, the count's press opening no editor, Find in session going into them; in a dark, a light and a high
+       contrast theme, on the stand-in claude program (lib/claude-out-fold.js). */
+    if (!real && step('claude-out-fold')) await require('./lib/claude-out-fold').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Pasted text's Attachment editor beside a Claude Code conversation, closed by its document while the
+       conversation's group is the active one: it goes, and the conversation's tab stays open and in front with its
+       draft; Enter on the card right after opens it again, on the stand-in claude program (lib/claude-paste-close.js). */
+    if (!real && step('claude-paste-close')) await require('./lib/claude-paste-close').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code row whose folder is written whole from the root: after the file's name while it fits there with the
+       room its first line keeps for the row's words, else from the next line, those words at the end of its first
+       line, in a dark and a light theme, on the stand-in claude program (lib/claude-whole-folder.js). */
+    if (!real && step('claude-whole-folder')) await require('./lib/claude-whole-folder').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Claude Code's command card on a low view narrowed under each step of its view as the Claude Code panel's new look
+       narrows it (data-view-under), in a dark and a light theme, on the stand-in claude program (lib/claude-view-under.js). */
+    if (!real && step('claude-view-under')) await require('./lib/claude-view-under').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The states of the Claude Code request that waits first: over the empty message box, folded to its title as it comes
+       in over the box's words, in the box's place once opened, the box out of the page and back with its words and caret
+       once it is answered, the next request opened after one answered there, with their views, groups, focus and keys, in
+       a dark and a light theme, on the stand-in claude program (lib/claude-card-states.js). */
+    if (!real && step('claude-card-states')) await require('./lib/claude-card-states').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A Claude Code request that comes before the conversation's first message: the command's description under its
        box, the conversation not running and the status bar saying it needs the user, the empty page over the card;
        once No answers it, the auto mode line and the empty page gone in that frame though no row comes, in a dark and a
