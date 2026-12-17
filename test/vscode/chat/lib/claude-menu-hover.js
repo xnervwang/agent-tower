@@ -97,7 +97,7 @@ function readPick(P) {
   const ghost = rgba(getComputedStyle(probe).color);
   probe.remove();
   const inset = (c.boxShadow.match(/^(rgba?\([^)]*\)|oklab\([^)]*\)|color\([^)]*\))/) || [''])[0];
-  return { focus: document.activeElement === sel, keys: sel.matches(':focus-visible'), expanded: pick.getAttribute('aria-expanded') === 'true', hover: pick.matches(':hover'),
+  return { focus: document.activeElement === sel, keys: sel.matches(':focus-visible'), own: getComputedStyle(sel).outlineStyle, expanded: pick.getAttribute('aria-expanded') === 'true', hover: pick.matches(':hover'),
     bg: rgba(c.backgroundColor), ghost, inset: inset ? rgba(inset) : null, shadow: c.boxShadow,
     outline: { style: c.outlineStyle, width: parseFloat(c.outlineWidth), color: rgba(c.outlineColor), offset: parseFloat(c.outlineOffset) } };
 }
@@ -234,8 +234,8 @@ async function run(t) {
       const modes = await rowsWhen('.mode-menu .mode-row', null, (x) => x.rows.some((r) => r.current));
       const used = modes ? modes.rows.find((r) => r.current) : null;
       const pressed = await until(async () => { const x = await f.evaluate(readPick, EXPECT.dark.P); return x && x.focus && x.expanded ? x : null; }, 5000, 100) || await f.evaluate(readPick, EXPECT.dark.P);
-      check(!!pressed && pressed.focus && !pressed.keys && !!modes && !modes.rows.some((r) => r.focus),
-        `the mode menu in ${label}, opened with the pointer: the mode button keeps the focus, with no ring of the keys, and no row has it`, { pressed, modes });
+      check(!!pressed && pressed.focus && !pressed.keys && pressed.own === 'none' && !!modes && !modes.rows.some((r) => r.focus),
+        `the mode menu in ${label}, opened with the pointer: the mode button keeps the focus, with no ring of the keys and none round its select, and no row has it`, { pressed, modes });
       check(!!used && !used.focus && (high ? line(used.outline, 'solid', 1, want.edge, -1) : none(used.outline)),
         `the mode menu in ${label}: the mode in use ${high ? 'inside a 1px edge of the contrast border' : 'not framed'}`, used);
       check(!!pressed && pressed.hover && (high ? clear(pressed.bg) && line(pressed.outline, 'dashed', 1, want.focus, -1) && same(pressed.inset, want.edge)

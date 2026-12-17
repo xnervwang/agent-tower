@@ -114,13 +114,13 @@ test('the mode button: the ghost fill under the pointer and while open, the fill
   const ring = of(`${PICK}:has(> #mode:focus-visible)`);
   assert.equal(ring.outline, '1px solid var(--at-accent)', 'round the whole button');
   assert.equal(ring['outline-offset'], '-2px');
-  assert.equal(of(`${PICK} > #mode:focus-visible`).outline, 'none', 'not round the select inside it');
+  assert.equal(of(`${PICK} > #mode:focus`).outline, 'none', 'not round the select inside it, with the focus from the pointer too');
   assert.equal(of(`${HC} #tools .mode-pick:has(> #mode:focus-visible)`)['outline-width'], '2px');
   const dashed = of(`${HC} #tools .mode-pick:hover:not(:has(> #mode:focus-visible))`);
   assert.equal(dashed.outline, '1px dashed var(--at-accent)', 'a dashed ring under the pointer in a high contrast theme');
   assert.equal(dashed['outline-offset'], '-1px');
   /* Over chat.css's `.mode-pick:hover` and the footer's `#tools select:focus-visible`. */
   assert.ok(css.compare(css.specificity(`${PICK}:is(:hover, [aria-expanded="true"])`), css.specificity('.mode-pick:hover')) > 0);
-  assert.ok(css.compare(css.specificity(`${PICK} > #mode:focus-visible`), css.specificity(`${P} #tools select:focus-visible`)) > 0);
-  assert.ok(css.compare(css.specificity(`${PICK} > #mode:focus-visible`), css.specificity('select:focus-visible')) > 0);
+  assert.ok(css.compare(css.specificity(`${PICK} > #mode:focus`), css.specificity(`${P} #tools select:focus-visible`)) > 0);
+  assert.ok(css.compare(css.specificity(`${PICK} > #mode:focus`), css.specificity('select:focus-visible')) > 0);
 });
