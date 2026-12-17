@@ -4644,6 +4644,11 @@ async function main() {
        name, and on the row's first line where the settings leave that line nothing, the gaps of the line down the rows
        around it, in a dark and a light theme, on the stand-in claude program (lib/claude-dot-line.js). */
     if (!real && step('claude-dot-line')) await require('./lib/claude-dot-line').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The edge round a Claude Code Edit's and Write's change on its row drawn by the change's box, as the new look draws
+       it on its diff box: none on the row's body, 1px on the box in the body's colour and corners, the focus ring right
+       inside it, the lines cut by the room inside it; a failed Edit's words above its lines keep the edge on the body;
+       the same on an OpenCode page, on the stand-in claude program (lib/claude-diff-box-edge.js). */
+    if (!real && step('claude-diff-box-edge')) await require('./lib/claude-diff-box-edge').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
