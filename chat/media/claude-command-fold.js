@@ -9,9 +9,9 @@
  *
  * - A command of one line longer than LONG characters shows its first ROWS rows of the box, the last of them ending in
  *   "…" (`cmd-folds` on the box, `--rows` on its command).
- * - Once the box is laid out, the rows the whole command takes are counted (rowsOf): one row more than it shows is shown
- *   too (`--spare`); more than that puts a row under the command, Show more where its words start and Open in editor
- *   at the right (footOf).
+ * - Once the box is laid out, the rows the whole command takes are counted (rowsOf): one row more than it shows is
+ *   shown too (`--spare`); more than that puts a row under the command, Show more where its words start and Open in
+ *   editor at the right (footOf).
  * - Show more shows the whole command (shownRows), under Show less, which folds it again.
  * - Open in editor opens the command in an editor, as a click on its words does while some of it is hidden (chat.js
  *   partOpens).
@@ -161,5 +161,6 @@
   /* Whether a click on `entry`'s box opens the command, not the call's whole input: its command is folded. */
   const folds = (entry) => !!(entry && entry.inBox && entry.inBox.classList.contains('cmd-folds'));
 
-  return { ROW_CHARS, LONG, ROWS, ALL, SHOW_MORE, SHOW_LESS, OPEN, takes, shownRows, footOf, rowsOf, paint, clear, folds };
+  return { ROW_CHARS, LONG, ROWS, ALL, SHOW_MORE, SHOW_LESS, OPEN, takes, shownRows, footOf, rowsOf, paint, clear,
+    folds };
 }));

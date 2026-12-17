@@ -53,9 +53,10 @@ body:not([data-agent="Codex"]) .cmd-foot > :is(.cmd-more, .cmd-open) {
   cursor: pointer;
 }
 /* Show more and Show less, as the panel's buttons of more or fewer lines: reaching 8px left of their words and 4px
-   over and under the row, with the 12px arrow of which way they go after their words; under the pointer only their
-   words change, to the text's colour; their focus ring 2px inside their edge; in a high contrast theme underlined, and
-   a dashed line 1px inside them under the pointer while they are not marked as focused. */
+   over and under the row, with the 12px arrow of which way they go 3px after their words and 1px from their end;
+   under the pointer only their words change, to the text's colour; their focus ring 2px inside their edge; in a high
+   contrast theme underlined, and a dashed line 1px inside them under the pointer while they are not marked as
+   focused. */
 body:not([data-agent="Codex"]) .cmd-foot > .cmd-more {
   display: inline-flex;
   align-items: center;
@@ -67,7 +68,7 @@ body:not([data-agent="Codex"]) .cmd-foot > .cmd-more {
 }
 body:not([data-agent="Codex"]) .cmd-foot > .cmd-more::after {
   content: '\eab4';
-  margin-left: 3px;
+  margin: 0 1px 0 3px;
   font-family: codicon;
   font-size: 12px;
   line-height: 1;

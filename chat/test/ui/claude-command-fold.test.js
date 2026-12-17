@@ -242,7 +242,7 @@ test('the folded command and the row under it take the Claude Code panel\'s look
   assert.match(rule('body:not([data-agent="Codex"]) .cmd-foot > :is(.cmd-more, .cmd-open)'), /font-family: var\(--at-page-font\);/);
   const more = rule('body:not([data-agent="Codex"]) .cmd-foot > .cmd-more');
   for (const d of ['margin: -4px 0 -4px -8px;', 'padding: 3px 5px 3px 7px;', 'border: 1px solid transparent;', 'border-radius: 6px;', 'background: transparent;']) assert.ok(more.includes(d), d);
-  assert.match(rule('body:not([data-agent="Codex"]) .cmd-foot > .cmd-more::after'), /content: '\\eab4';[\s\S]*font-size: 12px;/);
+  assert.match(rule('body:not([data-agent="Codex"]) .cmd-foot > .cmd-more::after'), /content: '\\eab4';\s*margin: 0 1px 0 3px;[\s\S]*font-size: 12px;/);
   assert.match(rule('body:not([data-agent="Codex"]) .cmd-foot > .cmd-more.cmd-less::after'), /content: '\\eab7';/);
   assert.match(rule('body:not([data-agent="Codex"]) .cmd-foot > .cmd-more:hover'), /color: var\(--cc-primary, var\(--vscode-foreground\)\);/);
   const open = rule('body:not([data-agent="Codex"]) .cmd-foot > .cmd-open');
