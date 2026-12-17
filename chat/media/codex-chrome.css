@@ -344,7 +344,25 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   font-size: 12px;
 }
 .cx-pop.cx-modes .cx-pop-item {
+  gap: 5px;
   padding: 4px 8px;
+}
+/* Each mode's icon is Codex's drawing (codex-chrome.js MODE_MARKS), 18px and 11px in from the menu's edge, at three
+   quarters until its row is under the pointer or has the focus, as Codex's menu draws its icons; a greyed row's stays
+   so. */
+.cx-pop.cx-modes .cx-pop-mark {
+  flex: none;
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  margin-left: -1px;
+  opacity: 0.75;
+}
+.cx-pop.cx-modes .cx-pop-mark svg {
+  display: block;
+}
+.cx-pop.cx-modes .cx-pop-item:hover:not(:disabled) .cx-pop-mark, .cx-pop.cx-modes .cx-pop-item:focus-visible .cx-pop-mark {
+  opacity: 1;
 }
 .cx-pop.cx-modes .cx-pop-item + .cx-pop-item {
   margin-top: 0;

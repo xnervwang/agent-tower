@@ -18,6 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
 const { codexPage, dropStandIn, pointerAway, pngOf } = require('./cx-timeline-rows');
+const ICONS = require('./cx-icons');
 
 const WAKEUP = '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]\n';
 const DIFF = ['diff --git a/note.txt b/note.txt', '--- a/note.txt', '+++ b/note.txt', '@@ -1 +1,2 @@', ' a', '+b',
@@ -109,7 +110,7 @@ function readPage() {
    around the page. So the page is clicked in its message box, as the user would to put the focus there, and the box
    gives the focus up again. */
 /* How a hook's feedback is drawn (chat/media/codex-timeline.css): its dot and line, the width of its words against its
-   row's, its time, and the Hook feedback block with its anchor and the Copy message button beside it. */
+   row's, its time, and the Hook feedback block with its hook icon and the Copy message button beside it. */
 function hookLook() {
   const row = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice'));
   if (!row) return null;
@@ -127,7 +128,7 @@ function hookLook() {
     row: box(row), fold: box(fold), foldWhite: fs.whiteSpace, foldOverflow: fs.textOverflow, color: fs.color,
     time: time ? { text: time.textContent, hidden: time.hidden, display: getComputedStyle(time).display, font: getComputedStyle(time).fontFamily, box: box(time) } : null,
     link: box(link), linkPad: ls.padding, linkRadius: ls.borderRadius, labelColor: ls.color, wordSize: word ? getComputedStyle(word).fontSize : '',
-    svg: box(svg), copy: box(copy), copyLabel: copy ? copy.getAttribute('aria-label') : '', copyVis: copy ? getComputedStyle(copy).visibility : '',
+    svg: box(svg), svgMark: svg ? svg.outerHTML : '', copy: box(copy), copyLabel: copy ? copy.getAttribute('aria-label') : '', copyVis: copy ? getComputedStyle(copy).visibility : '',
   };
 }
 
@@ -218,7 +219,9 @@ async function run(t) {
     'its time is on a line of its own over its words, in the type of the page\'s other times', hook && { time: hook.time, fold: hook.fold });
   check(!!hook && !!hook.link && Math.abs(hook.link.h - 20) < 0.6 && hook.linkPad === '2px 4px' && hook.linkRadius === '8px' && hook.wordSize === '12px'
     && !!hook.svg && Math.abs(hook.svg.w - 16) < 0.6 && Math.abs(hook.svg.h - 16) < 0.6 && Math.abs(hook.link.y - hook.fold.y - 34) < 1.5,
-    'Hook feedback is a block 20px high, 2px 4px inside, rounded 8px, a 16px drawn anchor and 12px words, 34px under the words', hook && { link: hook.link, pad: hook.linkPad, radius: hook.linkRadius, size: hook.wordSize, svg: hook.svg, fold: hook.fold });
+    'Hook feedback is a block 20px high, 2px 4px inside, rounded 8px, a 16px icon and 12px words, 34px under the words', hook && { link: hook.link, pad: hook.linkPad, radius: hook.linkRadius, size: hook.wordSize, svg: hook.svg, fold: hook.fold });
+  const hookIcon = hook && ICONS.against(hook.svgMark, 'hook');
+  check(!!hookIcon && hookIcon.same, 'the icon before Hook feedback is Codex\'s hook, its frame and path', hookIcon);
   check(!!hook && !!hook.copy && Math.abs(hook.copy.w - 22) < 0.6 && Math.abs(hook.copy.h - 22) < 0.6 && hook.copyLabel === 'Copy message' && hook.copyVis === 'hidden'
     && hook.copy.x + hook.copy.w <= hook.link.x - 11.5,
     'a Copy message button of 22px is 12px left of it, shown only with the pointer on the feedback', hook && { copy: hook.copy, label: hook.copyLabel, vis: hook.copyVis, link: hook.link });
@@ -230,7 +233,7 @@ async function run(t) {
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   await pointerAway(chat);
   await shot('cx2-codex-answers', { features: ['codex own rows'], part: '#workbench\\.parts\\.editor',
-    expect: 'At the right, in grey, "Stop hook: the lint still fails. · Run npm run lint and fix it." with a small "Hook feedback" under it; centred across the log in small grey words with no dot, "Agent Tower notice: The command `make serve` this conversation left running has ended."; then the message "Check the build again." with a "Scheduled wake-up" badge at the top of its bubble, and the row "Shell git push origin dev" whose dot is blue with a ring. Right above the message box the request "Allow this command?" with "$ git push origin dev" in a box, "in repo /w" under it, and five numbered answers in Codex\'s order, Yes first and highlighted, Esc beside the fourth.' });
+    expect: 'At the right, in grey, "Stop hook: the lint still fails. · Run npm run lint and fix it." with a small hook icon and "Hook feedback" under it; centred across the log in small grey words with no dot, "Agent Tower notice: The command `make serve` this conversation left running has ended."; then the message "Check the build again." with a "Scheduled wake-up" badge at the top of its bubble, and the row "Shell git push origin dev" whose dot is blue with a ring. Right above the message box the request "Allow this command?" with "$ git push origin dev" in a box, "in repo /w" under it, and five numbered answers in Codex\'s order, Yes first and highlighted, Esc beside the fourth.' });
   const pressed = await pressInPage(t, chat, '3');
   const answered = pressed && await until(async () => { const r = await chat.evaluate(readPage); return !r.answers.length || r.answers.every((a) => a.off) ? r : null; }, 5000);
   check(!!answered, 'the key 3 answers the request with the third of its answers', answered || { pressed, page: await chat.evaluate(readPage) });

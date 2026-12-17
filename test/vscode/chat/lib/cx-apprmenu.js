@@ -7,15 +7,19 @@
  * The approval mode's menu on a Codex conversation's page in an editor tab, for test/vscode/chat/run.js, as Codex's
  * permissions dropdown draws it: the input surface at 90% with no border and a 16px radius, its question at 12px,
  * each mode's name at 12px over its description at 11px in the description colour, wrapping where the page is narrow
- * rather than cut short, Full access in Codex's warm yellow, rows about 38px high, and, opened by a click, no row lit
- * and the arrows still moving through the rows. The conversation is a new Codex conversation on the stand-in
- * app-server (lib/cx-timeline-rows.js).
+ * rather than cut short, Full access in Codex's warm yellow, rows about 38px high, each mode's icon Codex's own drawing
+ * (lib/cx-icons.js), 18px, 11px in from the menu's edge and 5px before the words, at three quarters, and, opened by a
+ * click, no row lit and the arrows still moving through the rows. The conversation is a new Codex conversation on the
+ * stand-in app-server (lib/cx-timeline-rows.js).
  */
 const cx = require('./cx-timeline-rows');
+const ICONS = require('./cx-icons');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 /* Codex's warm yellow for Full access in a dark theme, as its page reads in Dark 2026. */
 const WARM_DARK = 'rgb(230, 195, 141)';
+/* Each row's icon in lib/cx-icons.js, by the mode's name. */
+const ICON_OF = Object.freeze({ 'Ask for approval': 'ask', 'Approve for me': 'autoReview', 'Full access': 'fullAccess', 'Custom (config.toml)': 'custom' });
 
 /* In the page: the open approval mode menu, its rows and what the focus is on. */
 function readMenu() {
@@ -33,7 +37,13 @@ function readMenu() {
   const rows = [...box.querySelectorAll('.cx-pop-item')].map((b) => {
     const name = b.querySelector('.cx-pop-name');
     const desc = b.querySelector('.cx-pop-desc');
+    const mark = b.querySelector('.cx-pop-mark');
+    const svg = mark && mark.querySelector('svg');
+    const words = b.querySelector('.cx-pop-words');
+    const at = (n) => { if (!n) return null; const q = n.getBoundingClientRect(); return [Math.round((q.left - r.left) * 10) / 10, Math.round(q.width * 10) / 10, Math.round(q.height * 10) / 10]; };
     return {
+      mark: svg ? svg.outerHTML : '', markBox: at(mark), markOpacity: mark ? cs(mark).opacity : '', wordsX: words ? at(words)[0] : null,
+      codicon: !!b.querySelector('.codicon:not(.codicon-check)'),
       name: name ? name.textContent : '', h: Math.round(b.getBoundingClientRect().height * 10) / 10,
       current: b.classList.contains('current'), warn: b.classList.contains('warn'), bg: cs(b).backgroundColor,
       nameSize: name ? cs(name).fontSize : '', nameColour: name ? cs(name).color : '',
@@ -91,10 +101,15 @@ async function run(t) {
       }
       check(rows.every((r) => !r.descCut), `${want} wide: no description is cut short with an ellipsis`, rows.map((r) => [r.name, r.descCut, r.descLines]));
       check(rows.every((r) => clear(r.bg)) && m.focus === 'menu', `${want} wide: opened by a click no row is lit, the current one only checked, and the menu holds the focus`, { focus: m.focus, bg: rows.map((r) => r.bg) });
+      const drawn = rows.map((r) => ({ name: r.name, ...ICONS.against(r.mark, ICON_OF[r.name] || ''), box: r.markBox, words: r.wordsX, opacity: r.markOpacity, codicon: r.codicon }));
+      check(drawn.length >= 3 && drawn.every((d) => d.same && !d.codicon), `${want} wide: each mode's icon is Codex's own drawing, its frame and paths (a hand, a shield with a prompt, a shield with an exclamation mark), no codicon in its place`,
+        drawn.map((d) => [d.name, d.same, d.viewBox, d.paths, d.digest, d.codicon]));
+      check(drawn.every((d) => d.box && d.box[1] === 18 && d.box[2] === 18 && Math.abs(d.box[0] - 11) <= 1 && Math.abs(d.words - 34) <= 1 && d.opacity === '0.75'),
+        `${want} wide: each icon 18px, 11px in from the menu's edge, the words 34px in, at three quarters, as Codex's`, drawn.map((d) => [d.name, d.box, d.words, d.opacity]));
       if (want === 541) {
         check(Math.abs(m.w - 408) <= 12 && rows.every((r) => Math.abs(r.h - 38) <= 1), `541 wide: the menu about 408 pixels wide with rows about 38 high, as Codex's 407.6 and 38`, { w: m.w, h: m.h, rows: rows.map((r) => r.h) });
         await shot('cx-apprmenu-541', { features: ['codex-approval-menu-look'], part: EDITOR,
-          expect: 'The editor area split in two: on the left a new Codex conversation about 541 pixels wide, its approval mode menu open over the message box\'s row with no border and round corners. At its top a grey "How should Codex actions be approved?" and an underlined "Learn more"; under it three rows, none with a coloured band behind it: "Ask for approval" with a check at its right, "Approve for me", and "Full access" in a warm pale yellow, each name over a smaller grey line of description, the Full access one yellow too.' });
+          expect: 'The editor area split in two: on the left a new Codex conversation about 541 pixels wide, its approval mode menu open over the message box\'s row with no border and round corners. At its top a grey "How should Codex actions be approved?" and an underlined "Learn more"; under it three rows, none with a coloured band behind it, each led by a filled icon a little dimmer than its words: "Ask for approval" after a hand, with a check at its right, "Approve for me" after a shield with a small prompt in it, and "Full access" after a shield with an exclamation mark, in a warm pale yellow, each name over a smaller grey line of description, the Full access one yellow too.' });
       } else {
         check(rows.some((r) => r.descLines >= 2), '262 wide: a description too long for one line goes on to a second line, as Codex\'s', rows.map((r) => [r.name, r.descLines]));
         await shot('cx-apprmenu-262', { features: ['codex-approval-menu-look'], part: EDITOR,

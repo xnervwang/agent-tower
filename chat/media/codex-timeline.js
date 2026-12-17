@@ -588,11 +588,9 @@
   const SIGNAL_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round">'
     + '<path d="M6.16 11.66A2.6 2.6 0 0 1 9.84 11.66M4.32 9.82A5.2 5.2 0 0 1 11.68 9.82M2.48 7.98A7.8 7.8 0 0 1 13.52 7.98"/>'
     + '<circle cx="8" cy="13.5" r="0.9" fill="currentColor" stroke="none"/></g></svg>';
-  /* The anchor before Hook feedback under a hook's feedback, drawn in lines in a 16px frame: a ring, the shank with its
-     stock across it, and the arms curving up on either side. */
-  const ANCHOR_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">'
-    + '<circle cx="8" cy="3.2" r="1.45"/><path d="M8 4.65V14.2M5.4 7.1H10.6M3 9.4A5 5 0 0 0 13 9.4M3 9.4L2.2 10.6M3 9.4L4.3 9.9M13 9.4L13.8 10.6M13 9.4L11.7 9.9"/>'
-    + '</g></svg>';
+  /* The icon before Hook feedback under a hook's feedback, Codex's own: a hook, its eye at the top and its two barbs
+     curving up from the bend, filled, in Codex's 16px frame. */
+  const ANCHOR_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M8 1.6c1.4 0 2.525 1.125 2.525 2.525 0 1.2125-0.8625 2.225-2 2.4625v4.45c0 1.175 0.95 2.1375 2.1375 2.1375 1.1875 0 2.15-0.95 2.15-2.1375v-1.0875l-1 0.725c-0.2375 0.175-0.5625 0.125-0.7375-0.1125-0.175-0.2375-0.1125-0.5625 0.1125-0.7375l1.55-1.1125c0.4625-0.35 1.125-0.0125 1.125 0.575v1.75c0 1.7625-1.4375 3.2-3.2125 3.1875-1.1125 0-2.0875-0.575-2.65-1.45-0.575 0.8625-1.55 1.4375-2.6625 1.4375-1.7625 0-3.2-1.425-3.2-3.1875v-1.7375c0-0.5875 0.6625-0.925 1.125-0.575l1.55 1.1125c0.225 0.175 0.2875 0.5 0.1125 0.7375-0.175 0.2375-0.5 0.2875-0.7375 0.1125l-1-0.725v1.075c0 1.175 0.9625 2.1375 2.15 2.1375 1.175 0 2.1375-0.9625 2.1375-2.1375v-4.4375c-1.1375-0.2375-2-1.25-2-2.4625 0-1.4 1.125-2.525 2.525-2.525zM8 2.65c-0.8125 0-1.475 0.6625-1.475 1.475 0 0.8125 0.6625 1.475 1.475 1.475 0.8125 0 1.475-0.6625 1.475-1.475 0-0.8125-0.6625-1.475-1.475-1.475z" fill="currentColor"/></svg>';
   /* Whether a notice is the line Codex's page draws across the log when the account's usage limit stops a turn (the view
      model gives it errorKind usageLimit): centred words after an ⓘ, a rule on either side. */
   const usageLimitNotice = (item) => !!item && item.kind === 'notice' && item.errorKind === 'usageLimit';
