@@ -5062,6 +5062,11 @@ async function main() {
        Open in editor opening the command alone; and a subagent's report formatted under Show as written in its details,
        on the stand-in claude program (lib/claude-command-fold.js). */
     if (!real && step('claude-command-fold')) await require('./lib/claude-command-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Shell commands of several lines folded by their lines: three lines and a count of the others with Open in editor,
+       a script's lines after its here-document kept under a count between the lines, a long line held to two rows
+       under Show more, in a dark, a light and a high contrast theme; the counts, Show less and Open in editor, on the
+       stand-in claude program (lib/claude-command-lines.js). */
+    if (!real && step('claude-command-lines')) await require('./lib/claude-command-lines').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
