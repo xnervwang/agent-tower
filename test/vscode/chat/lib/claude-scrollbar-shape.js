@@ -29,7 +29,18 @@ const MODELS = '#modelMenu > .model-list';
 const DIALOG = '.cl-cover > .cl-status-box > .cl-dialog-content';
 /* What the panel draws, read off its new look in a window of the same size. */
 const PANEL = Object.freeze({ log: { lane: 10, width: 6, right: 4, top: 6, bottom: 6 }, models: { width: 4, right: 2 }, dialog: { width: 4, right: 2 } });
-const near = (a, b) => typeof a === 'number' && Math.abs(a - b) <= 0.5;
+const SP = require('./screen-px');
+let PX = 1;
+const near = (a, b) => SP.near(a, b, PX, 0.5);
+/* The part `box` (page pixels) of the window's picture `all`, which has the window's screen pixels from its top left: the
+   screen pixels the box touches. */
+function cutOut(all, box) {
+  const x0 = Math.max(0, Math.floor(box.x / PX)), y0 = Math.max(0, Math.floor(box.y / PX));
+  const w = Math.max(1, Math.min(all.width - x0, Math.ceil((box.x + box.width) / PX) - x0)), h = Math.max(1, Math.min(all.height - y0, Math.ceil((box.y + box.height) / PX) - y0));
+  const data = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++) { const from = ((y0 + y) * all.width + x0) * 4; all.data.copy(data, y * w * 4, from, from + w * 4); }
+  return { width: w, height: h, data };
+}
 
 /* In the page: the log scrolled to its top or its end, once two frames are drawn and it stays there. */
 function logTo(end) {
@@ -48,6 +59,7 @@ function lane() {
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -75,17 +87,20 @@ async function run(t) {
       if (!outer) return null;
       const right = outer.x + b.x - b.left + b.w, top = outer.y + b.y - b.top;
       const clip = { x: Math.round(right) - 16, y: Math.round(top), width: 16, height: Math.floor(b.h) };
+      /* A picture of `clip` alone is taken from its place in page pixels read as screen pixels in a zoomed-out window,
+         which is somewhere else; there it is cut out of the picture of the whole window. */
+      const picture = async () => (PX > 1 ? cutOut(pixels.decode(await page.screenshot()), clip) : pixels.decode(await page.screenshot({ clip })));
       await f.evaluate(C.hideThumb, [sel, true]);
-      const bare = pixels.decode(await page.screenshot({ clip }));
+      const bare = await picture();
       await f.evaluate(C.hideThumb, [sel, false]);
-      const drawn = pixels.decode(await page.screenshot({ clip }));
+      const drawn = await picture();
       const px = (img, x, y) => { const i = (y * img.width + x) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
       let x0 = Infinity, x1 = -1, y0 = Infinity, y1 = -1;
       for (let y = 0; y < drawn.height; y++) for (let x = 0; x < drawn.width; x++) {
         if (!C.close(px(drawn, x, y), px(bare, x, y), 12)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       }
       if (x1 < 0) return { found: false, box: b, clip };
-      const s = drawn.width / clip.width;
+      const s = PX > 1 ? 1 / PX : drawn.width / clip.width;
       const cx = Math.floor((x0 + x1) / 2), cy = Math.floor((y0 + y1) / 2);
       return { found: true, clip, width: (x1 - x0 + 1) / s, right: (drawn.width - 1 - x1) / s, top: y0 / s, bottom: (drawn.height - 1 - y1) / s,
         pixel: px(drawn, cx, cy), ground: px(bare, cx, cy) };
@@ -115,7 +130,9 @@ async function run(t) {
       const atTop = long && !!(await until(async () => (await f.evaluate(logTo, false)) || null, 15000, 100));
       await page.mouse.move(2, 2);
       const l = await f.evaluate(lane);
-      check(l.lane === PANEL.log.lane && l.sb === `${PANEL.log.lane}px`, `(${name}) the log's lane is ${PANEL.log.lane}px, as the panel's, and the room the rail and an open request allow for (--sb) is the same`, l);
+      /* A zoomed-out window draws the lane in whole screen pixels and gives the box's widths back in whole page pixels:
+         there the lane may come out up to two screen pixels off, the room for it the same as the lane. */
+      check((PX > 1 ? Math.abs(l.lane - PANEL.log.lane) <= 2 * PX : l.lane === PANEL.log.lane) && l.sb === `${l.lane}px`, `(${name}) the log's lane is ${PANEL.log.lane}px, as the panel's, and the room the rail and an open request allow for (--sb) is the same`, l);
       const top = atTop ? await thumbOf(LOG) : null;
       check(!!top && top.found && near(top.width, PANEL.log.width) && near(top.right, PANEL.log.right),
         `(${name}) the log's thumb is drawn ${PANEL.log.width}px wide, its right edge ${PANEL.log.right}px left of the lane's right, as the panel's`, top);

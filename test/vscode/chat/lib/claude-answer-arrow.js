@@ -62,7 +62,18 @@ function readArrow() {
   };
 }
 
-const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const SP = require('./screen-px');
+let PX = 1;
+const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
+/* The part `box` (page pixels) of the window's picture `all`, which has the window's screen pixels from its top left: the
+   screen pixels the box touches. */
+function cutOut(all, box) {
+  const x0 = Math.max(0, Math.floor(box.x / PX)), y0 = Math.max(0, Math.floor(box.y / PX));
+  const w = Math.max(1, Math.min(all.width - x0, Math.ceil((box.x + box.width) / PX) - x0)), h = Math.max(1, Math.min(all.height - y0, Math.ceil((box.y + box.height) / PX) - y0));
+  const data = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++) { const from = ((y0 + y) * all.width + x0) * 4; all.data.copy(data, y * w * 4, from, from + w * 4); }
+  return { width: w, height: h, data };
+}
 const r2 = (v) => Math.round(v * 100) / 100;
 const luma = (p) => 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
 
@@ -94,6 +105,7 @@ function inkOf(img, scale, ink, inset = 0) {
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder, root } = t;
   const k = kit(t);
   const was = await k.channels();
@@ -148,15 +160,24 @@ async function run(t) {
       check(x.arrow.fill === x.answer.colour && x.arrow.rgb.every((v, i) => Math.abs(v - x.answer.rgb[i]) <= 1),
         `${at}: the arrow is in the answer's own colour (${x.answer.colour})`, { arrow: x.arrow.fill, answer: x.answer.colour, rgb: [x.arrow.rgb, x.answer.rgb] });
 
-      const png = await f.locator(ANSWERS).nth(1).locator(':scope > .perm-more').screenshot();
-      const img = pixels.decode(png);
+      /* In a zoomed-out window a picture of the strip alone is taken from its place in page pixels read as screen
+         pixels, which is somewhere else; there the strip is cut out of the picture of the whole window. */
+      const strip = f.locator(ANSWERS).nth(1).locator(':scope > .perm-more');
+      let img;
+      if (PX > 1) {
+        await strip.scrollIntoViewIfNeeded();
+        img = cutOut(pixels.decode(await page.screenshot()), await strip.boundingBox());
+      } else img = pixels.decode(await strip.screenshot());
       const scale = img.width / x.strip.width;
       const ink = inkOf(img, scale, x.arrow.rgb, INSET);
       const bb = ink.bbox;
+      /* A zoomed-out window draws the 1.25px line thinner than a screen pixel: no screen pixel is wholly in it, the
+         darkest one at most that share of the answer's colour, and the caret's box up to a screen pixel larger each way. */
+      const slack = PX > 1 ? PX : 0, peakAt = 0.9 * Math.min(1, 1.25 / PX), solidAt = PX > 1 ? 0 : 4;
       const mid = bb && { x: (bb.left + bb.right) / 2, y: (bb.top + bb.bottom) / 2, width: bb.right - bb.left, height: bb.bottom - bb.top };
-      check(!!mid && near(mid.x, x.strip.width / 2, 1) && near(mid.y, x.strip.height / 2, 1) && mid.width >= 7 && mid.width <= 9 && mid.height >= 3 && mid.height <= 6,
+      check(!!mid && near(mid.x, x.strip.width / 2, 1) && near(mid.y, x.strip.height / 2, 1) && mid.width >= 7 - slack && mid.width <= 9 + slack && mid.height >= 3 - slack && mid.height <= 6 + slack,
         `${at}: in a picture of the strip, a caret about 8 pixels wide and 4 high in its middle`, { mid, strip: [r2(x.strip.width), r2(x.strip.height)], ground: ink.ground });
-      check(ink.peak >= 0.9 && ink.solid >= 4,
+      check(ink.peak >= peakAt && ink.solid >= solidAt,
         `${at}: the caret's line reaches the answer's colour, .9 of the way from the ground, and .85 on at least 4 pixels`, ink);
       check(ink.sum >= 11 && ink.sum <= 15, `${at}: the caret's ink is that of a line 1.25 pixels wide, between 11 and 15 pixels' worth`, ink);
 
