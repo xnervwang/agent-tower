@@ -68,7 +68,8 @@ test('the mode menu: a menu\'s shadow, 5px over and under its rows, its names on
   const MENU = set(`${CC} .mode-menu`);
   assert.equal(MENU['box-shadow'], 'var(--cc-menu-shadow)');
   assert.equal(MENU.padding, '5px 0');
-  assert.equal(MENU.width, 'min(377px, 100%)');
+  assert.equal(MENU.width, 'clamp(min(29em, 100%), 34965em - 999 * (100% - 2px), 100%)');
+  assert.equal(MENU.width, set(`${CC} #modelMenu`, 'claude-look.css').width, 'as wide as the model menu');
   assert.ok(beats(`${CC} .mode-menu`, 'claude-menu-inks.css', '.mode-menu', 'chat.css'));
   assert.equal(set(`${CC} .mode-menu .mode-row`)['padding-inline-start'], '11px');
   const NAME = set(`${CC} .mode-menu .mode-row .menu-name`);

@@ -71,6 +71,7 @@ function readMenus() {
       padTop: first ? first.getBoundingClientRect().top - (head ? head.getBoundingClientRect().top : mb.top) : null,
       padBottom: last ? mb.bottom - 1 - last.getBoundingClientRect().bottom : null,
       menuPad: [cs(md).paddingTop, cs(md).paddingBottom],
+      width: mb.width, boxWidth: md.offsetParent ? md.offsetParent.clientWidth : null, em: parseFloat(cs(md).fontSize),
       nameLine: other ? cs(other.querySelector('.menu-name')).lineHeight : '', descLine: other && other.querySelector('.menu-desc') ? cs(other.querySelector('.menu-desc')).lineHeight : '',
       otherName: other ? cs(other.querySelector('.menu-name')).color : '', currentName: mc ? cs(mc.querySelector('.menu-name')).color : '',
       desc: other && other.querySelector('.menu-desc') ? [cs(other.querySelector('.menu-desc')).color, cs(other.querySelector('.menu-desc')).opacity] : [],
@@ -147,6 +148,8 @@ async function run(t) {
       check(d.shadow === d.shadowWant, `${name}: the mode menu has a menu's shadow`, d);
       check(d.menuPad[0] === '5px' && d.menuPad[1] === '5px', `${name}: 5px over its head and under its last row`, d);
       check(d.nameLine === '18px' && d.descLine === '15px', `${name}: names on 18px lines, lines on 15px`, d);
+      const wide = d.boxWidth - 2 >= 35 * d.em;
+      check(d.boxWidth !== null && Math.abs(d.width - (wide ? 29 * d.em : d.boxWidth)) <= 0.5, `${name}: the mode menu 29em wide over a box 35em wide or more, the box's width under that`, d);
       check(d.otherName === d.ink && d.currentName === d.strong, `${name}: names in the menu's ink, the mode in use's in the strong ink`, d);
       check(d.desc[0] === d.quiet && d.desc[1] === '1', `${name}: a mode's line in the quiet ink, drawn whole`, d);
       check(Math.abs(parseFloat(d.head[0]) - d.chat * 12 / 13) <= 0.5 && d.head[1] === '500' && d.head[2] === d.quiet, `${name}: "Mode" 12px at weight 500 in the quiet ink`, d);

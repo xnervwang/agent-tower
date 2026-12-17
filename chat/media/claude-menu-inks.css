@@ -29,10 +29,11 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu > .model-list {
   mask-image: none;
 }
 
-/* The mode menu as the panel's: a menu's shadow, 5px over its first row and under its last, one more pixel wide to
-   the left, and its rows' icons 3px further in. */
+/* The mode menu as the panel's: as wide as the model menu (claude-look.css), 29em over a message box 35em wide or more
+   and the box's whole width under that; a menu's shadow, 5px over its first row and under its last, and its rows'
+   icons 3px further in. */
 body:not([data-agent="Codex"]) .mode-menu {
-  width: min(377px, 100%);
+  width: clamp(min(29em, 100%), 34965em - 999 * (100% - 2px), 100%);
   padding: 5px 0;
   color: var(--cc-menu-ink);
   box-shadow: var(--cc-menu-shadow);
