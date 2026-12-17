@@ -1,0 +1,134 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Claude Code page's plan tab as the Claude Code panel's new look draws its plan preview, for test/vscode/chat/run.js
+ * on the stand-in claude program (lib/t6-asks-claude.js; chat/src/host/plan-preview.js, media/plan-preview.css): the
+ * tab's body marked for the new look, the plan 1px over the chat's size on lines 1.6 high in a column 4% of the tab in
+ * from each side (16px to 28px) with 72px under it; "Ready for review" a strip at the top with only a hairline under
+ * it, its hint on the same line in the quiet ink at 12/13 of the chat's size; the headings at weight 600, the first 1.6
+ * and the second 1.3 of the plan's size; inline code at 0.9 of it with 1px over and under, 4px at the sides and 4px
+ * corners on the control fill, a high contrast theme keeping its own pair of colours; and the whole of a plan taller
+ * than the plan card's 360px in the tab, its last step in view at the end of the page. In Dark Modern, Light Modern and
+ * Default High Contrast. Each colour is the one the tab's own variable resolves to, compared a channel off by one at
+ * most; each length within half a pixel. The step gives the page a plan request as the plan preview step does
+ * (api.test.dispatchTo); the theme is put back, the tab and the conversation closed.
+ */
+const { open } = require('./t6-asks-claude');
+
+const STEPS = Array.from({ length: 14 }, (_, i) => `${i + 1}. Step ${i + 1} of the plan, which reads \`expenses/cli.py\` and writes a test for it.`).join('\n');
+const PLAN = `# Add a version flag\n\n## Context\n\nThe \`expenses\` tool keeps its version in \`pyproject.toml\` and has no way to print it.\n\n## Steps\n\n${STEPS}\n`;
+const LAST = 'Step 14 of the plan';
+const CHOICES = [{ id: 'acceptEdits', label: 'Yes, and auto-accept edits' }, { id: 'deny', label: 'No, keep planning' }];
+const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],
+  ['high contrast', 'Default High Contrast', 'vscode-high-contrast']]);
+
+/* In the tab: what the step checks, with the colours the tab's variables resolve to. */
+function readTab(last) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
+  const resolve = (prop, value, inside = document.body) => {
+    const p = document.createElement('span');
+    p.style.setProperty(prop, value);
+    inside.append(p);
+    const c = rgba(getComputedStyle(p)[prop === 'color' ? 'color' : 'backgroundColor']);
+    p.remove();
+    return c;
+  };
+  const body = document.body, bs = getComputedStyle(body);
+  const banner = document.getElementById('banner'), ns = getComputedStyle(banner), nb = banner.getBoundingClientRect();
+  const strong = banner.querySelector('strong'), hint = banner.querySelector('.banner-hint');
+  const content = document.getElementById('content');
+  const h1 = content.querySelector('h1'), h2 = content.querySelector('h2');
+  const code = content.querySelector('p > code'), cs = getComputedStyle(code);
+  const lastLi = [...content.querySelectorAll('li')].find((li) => li.textContent.includes(last));
+  const fs = parseFloat(bs.fontSize);
+  return {
+    look: body.dataset.look || '', vw: document.documentElement.clientWidth, size: fs, line: parseFloat(bs.lineHeight),
+    chat: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vscode-chat-font-size')) || 13,
+    pad: [parseFloat(bs.paddingLeft), parseFloat(bs.paddingRight), parseFloat(bs.paddingBottom)],
+    bannerText: banner.innerText.replace(/\s+/g, ' ').trim(),
+    banner: { top: nb.top, left: nb.left, bodyLeft: body.getBoundingClientRect().left + parseFloat(bs.paddingLeft), borders: [ns.borderTopWidth, ns.borderRightWidth, ns.borderBottomWidth, ns.borderLeftWidth].map(parseFloat),
+      line: rgba(ns.borderBottomColor), bg: rgba(ns.backgroundColor), size: parseFloat(ns.fontSize) },
+    strong: { weight: strong && getComputedStyle(strong).fontWeight, top: strong && strong.getBoundingClientRect().top, bottom: strong && strong.getBoundingClientRect().bottom, right: strong && strong.getBoundingClientRect().right },
+    hint: { top: hint.getBoundingClientRect().top, bottom: hint.getBoundingClientRect().bottom, left: hint.getBoundingClientRect().left, size: parseFloat(getComputedStyle(hint).fontSize), color: rgba(getComputedStyle(hint).color), display: getComputedStyle(hint).display },
+    h1: { size: parseFloat(getComputedStyle(h1).fontSize), weight: getComputedStyle(h1).fontWeight }, h2: { size: parseFloat(getComputedStyle(h2).fontSize), weight: getComputedStyle(h2).fontWeight },
+    code: { size: parseFloat(cs.fontSize), pad: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat), radius: parseFloat(cs.borderTopLeftRadius), bg: rgba(cs.backgroundColor), color: rgba(cs.color) },
+    cut: content.scrollHeight > content.clientHeight + 0.5, contentHeight: content.getBoundingClientRect().height, lastShown: !!lastLi && lastLi.getClientRects().length > 0,
+    want: { hairline: resolve('background-color', 'var(--at-hairline)'), quiet: resolve('color', 'var(--at-ink-quiet)'), fill: resolve('background-color', 'var(--at-fill)'),
+      text: rgba(getComputedStyle(content.querySelector('p')).color),
+      hcFill: resolve('background-color', 'var(--vscode-textPreformat-background, rgba(127, 127, 127, 0.15))'),
+      hcInk: resolve('color', 'var(--vscode-textPreformat-foreground, var(--vscode-editor-foreground))') },
+  };
+}
+
+/* Whether colours `a` and `b` ([r, g, b, a]) are the same, a channel off by one at most. */
+const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
+const near = (a, b) => Math.abs(a - b) <= 0.5;
+
+/* t: { page, call, ext, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { page, call, ext, check, shot, until } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
+  const closeTabs = () => call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType)); await vscode.window.tabGroups.close(t); return t.length;').catch(() => 0);
+  const conv = await open(t, 'claude-plan-tab-look');
+  if (!conv) return;
+  const { id } = conv;
+  try {
+    await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'turnStart', turnId: 'plan-tab-look', at: Date.now() } });
+    await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'permission', requestId: 'plan-tab-look-1',
+      request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: PLAN, choices: CHOICES } } });
+    const tab = async () => {
+      for (const f of page.frames()) {
+        try { if (await f.evaluate(() => document.body.classList.contains('plan-preview') && !!document.querySelector('#content h1'))) return f; } catch (_) { /* detached */ }
+      }
+      return null;
+    };
+    const f = await until(tab, 15000);
+    if (!check(!!f, 'the plan request opens its plan in a tab of its own')) return;
+    for (const [name, themeId, cls] of THEMES) {
+      await theme(themeId);
+      const on = await until(async () => (await f.evaluate((c2) => document.body.classList.contains(c2), cls)) || null, 15000, 100);
+      if (!check(!!on, `the tab takes ${themeId}`, await f.evaluate(() => document.body.className))) continue;
+      const x = await f.evaluate(readTab, LAST);
+      const hc = name === 'high contrast';
+      check(x.look === 'new', `the tab of a Claude Code page is marked for the new look (${name})`, x.look);
+      check(near(x.size, x.chat + 1) && near(x.line, x.size * 1.6), `the plan is 1px over the chat's size on lines 1.6 high (${name})`, { size: x.size, line: x.line, chat: x.chat });
+      const side = Math.min(28, Math.max(16, x.vw * 0.04));
+      check(near(x.pad[0], side) && near(x.pad[1], side) && near(x.pad[2], 72), `the column is 4% of the tab in from each side, 72px over its end (${name})`, { pad: x.pad, side, vw: x.vw });
+      check(near(x.banner.top, 0) && near(x.banner.left, x.banner.bodyLeft) && x.banner.borders.join() === '0,0,1,0' && same(x.banner.line, x.want.hairline) && x.banner.bg[3] === 0,
+        `Ready for review is a strip at the top of the column with only a hairline under it (${name})`, { banner: x.banner, want: x.want.hairline });
+      check(near(x.banner.size, x.chat) && x.strong.weight === '600' && x.hint.display === 'inline-block' && x.hint.top < x.strong.bottom && x.hint.bottom > x.strong.top && x.hint.left > x.strong.right
+        && near(x.hint.size, x.chat * 12 / 13) && same(x.hint.color, x.want.quiet), `its words at the chat's size, the hint after them on their line in the quiet ink at 12/13 of it (${name})`, { strong: x.strong, hint: x.hint, want: x.want.quiet });
+      check(x.bannerText === 'Ready for review Select text to add comments on the plan', `the strip reads its two sentences apart, as the panel's page has a space between them (${name})`, x.bannerText);
+      check(near(x.h1.size, x.size * 1.6) && x.h1.weight === '600' && near(x.h2.size, x.size * 1.3) && x.h2.weight === '600', `the headings at weight 600, 1.6 and 1.3 of the plan's size (${name})`, { h1: x.h1, h2: x.h2 });
+      check(near(x.code.size, x.size * 0.9) && x.code.pad.every((v, i) => near(v, [1, 4, 1, 4][i])) && near(x.code.radius, 4), `inline code at 0.9 of the plan's size, 1px by 4px of room, 4px corners (${name})`, x.code);
+      check(hc ? same(x.code.bg, x.want.hcFill) && same(x.code.color, x.want.hcInk) : same(x.code.bg, x.want.fill) && same(x.code.color, x.want.text),
+        hc ? 'in a high contrast theme the code keeps the theme\'s own pair of colours' : `the code is on the control fill in the text's colour (${name})`, { code: x.code, want: x.want });
+      check(!x.cut && x.contentHeight > 360 && x.lastShown, `the whole plan is in the tab, not cut to the plan card's 360px (${name})`, { cut: x.cut, height: x.contentHeight, last: x.lastShown });
+      if (name === 'dark') {
+        await shot('claude-plan-tab-look-01-dark', { features: ['claude-plan-tab-look'], part: '#workbench\\.parts\\.editor', frame: f,
+          expect: 'Two editor groups. Right: a tab titled "Add a version flag" whose top line reads "Ready for review" in bold-ish strong ink then "Select text to add comments on the plan" in smaller grey on the same line, with only a thin line under them across the column and no box, no rounded frame and no gap above it. Under it the heading "Add a version flag" in large semi-bold type, "Context" and "Steps" smaller semi-bold headings, and the paragraph with "expenses" and "pyproject.toml" as code on a faint grey fill with small rounded corners. The text starts about 16-28px from the tab\'s left edge, not 40px.' });
+      } else if (name === 'light') {
+        await shot('claude-plan-tab-look-02-light', { features: ['claude-plan-tab-look'], part: '#workbench\\.parts\\.editor', frame: f,
+          expect: 'The same plan tab in Light Modern: "Ready for review" and its grey hint on one line with a thin grey line under them and no framed box; the semi-bold headings and the code chips on a faint grey fill in the text\'s colour.' });
+      }
+    }
+    /* The end of the page: the plan's last step in view. */
+    await f.evaluate(() => document.scrollingElement.scrollTo(0, document.scrollingElement.scrollHeight));
+    const end = await f.evaluate((last) => { const li = [...document.querySelectorAll('#content li')].find((x) => x.textContent.includes(last)); const r = li && li.getBoundingClientRect(); return r ? { top: r.top, bottom: r.bottom, view: innerHeight } : null; }, LAST);
+    check(!!end && end.bottom <= end.view + 0.5 && end.top >= 0, 'at the end of the page the plan\'s last step is in view', end);
+  } finally {
+    await theme(themeWas || 'Default Dark Modern').catch(() => {});
+    await closeTabs();
+    await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id, ev: { type: 'turnEnd', turnId: 'plan-tab-look', reason: 'endTurn', at: Date.now() } }).catch(() => {});
+    await conv.close();
+  }
+}
+
+module.exports = { run, readTab };

@@ -108,7 +108,7 @@ async function run(t) {
   check(!!onCard && onCard.title === 'Comments (1)' && onCard.quote === '"read the exporter"' && onCard.head === 'Send 1 comment?',
     "the card lists the tab's comment and asks to send it", onCard);
   await shot('plan-preview-01-comment', { features: ['plan preview'], part: '#workbench\\.parts\\.editor',
-    expect: 'Two editor groups. Left: the conversation, with a plan request card at the bottom: "Send 1 comment?", a line "Claude’s plan Add CSV export" with the title in the colour of a link, and "Comments (1)" listing ① with "read the exporter" and "Do it after step two"; no plan text on the left. Right: a tab titled "Add CSV export" with a framed "Ready for review" banner and the hint "Select text to add comments on the plan" over the plan, its heading "Add CSV export", "read the exporter" lit and marked ①.' });
+    expect: 'Two editor groups. Left: the conversation, with a plan request card at the bottom: "Send 1 comment?", a line "Claude’s plan Add CSV export" with the title in the colour of a link, and "Comments (1)" listing ① with "read the exporter" and "Do it after step two"; no plan text on the left. Right: a tab titled "Add CSV export" with "Ready for review" and the hint "Select text to add comments on the plan" on one line at its top, only a thin line under them and no framed box, its heading "Add CSV export", "read the exporter" lit and marked ①.' });
 
   // P3. Removed on the card, gone from the tab.
   await c.click('#log .plan-note-remove');

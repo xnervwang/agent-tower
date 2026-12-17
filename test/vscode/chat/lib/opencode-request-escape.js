@@ -12,6 +12,8 @@
  *        not run, rather than the turn stopped;
  *   OE2  Esc with the focus in the message box: the turn is stopped, the request not denied;
  *   OE3  Stop: the turn is stopped, the request not denied.
+ *   OE4  The Interrupted rows those two leave: the word at 12/13 of the chat's size and the hollow dot in the quiet ink,
+ *        as on a Claude Code page.
  * The tab is closed at the end.
  */
 const C = require('./t2-cards');
@@ -84,6 +86,25 @@ async function run(t) {
     await C.tap(f, '#stop');
     const halted = await over(3);
     check(halted.decision !== 'deny' && halted.notRun === 1, 'OE3: Stop stops the turn rather than denying the request', halted);
+    /* OE4. Each Interrupted row as on a Claude Code page (claude-interrupted.css): its word at 12/13 of the chat's size,
+       its hollow dot in the quiet ink, as the Claude Code panel's new look draws the row. */
+    const ends = await f.evaluate(() => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 1;
+      const cx = cv.getContext('2d', { willReadFrequently: true });
+      const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].join(); };
+      const chat = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vscode-chat-font-size')) || 13;
+      return [...document.querySelectorAll('#log .interrupted-row')].map((r) => {
+        const p = document.createElement('span');
+        p.style.color = 'var(--cc-quiet)';
+        r.append(p);
+        const quiet = rgba(getComputedStyle(p).color);
+        p.remove();
+        return { words: r.textContent.trim(), size: parseFloat(getComputedStyle(r.querySelector('.interrupted-words') || r).fontSize), want: chat * 12 / 13, dot: rgba(getComputedStyle(r, '::before').borderTopColor), quiet };
+      });
+    });
+    check(ends.length >= 2 && ends.every((e) => e.words === 'Interrupted' && Math.abs(e.size - e.want) <= 0.5 && e.dot === e.quiet),
+      'OE4: each Interrupted row says it at 12/13 of the chat\'s size, its dot in the quiet ink, as on a Claude Code page', ends);
     await shot('opencode-request-escape-02-after', { features: ['opencode-request-escape'], part: C.EDITOR,
       expect: `The same OpenCode chat tab after three requests to run a command: the first denied, followed by "${NOT_RUN}"; the second and third ended by stopping the turn, each with an Interrupted row and no "${NOT_RUN}" after it. No request card still waits.` });
   } finally {

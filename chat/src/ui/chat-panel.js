@@ -1638,7 +1638,7 @@ ${files.scripts}
   planTab() {
     if (!this.planPreview) {
       this.planPreview = new PlanPreview({ vscode: this.vscode, extensionUri: this.extensionUri, ...this.previewDirs,
-        onMessage: (m) => { if (PLAN_TAB_SAYS.includes(m.type)) this.onMessage(m); } });
+        onMessage: (m) => { if (PLAN_TAB_SAYS.includes(m.type)) this.onMessage(m); }, look: this.state.engine === 'codex' ? '' : 'new' });
     }
     return this.planPreview;
   }
@@ -2351,9 +2351,11 @@ ${files.scripts}
     this.post({ type: 'sound', shown: !!this.sound, on });
   }
 
-  /* VS Code's chat fonts once one of them changed (chat-fonts.js): the page puts them in place of the ones it has. */
+  /* VS Code's chat fonts once one of them changed (chat-fonts.js): the page puts them in place of the ones it has, and
+     so does the plan's tab of a Claude Code or OpenCode page (src/host/plan-preview.js fonts). */
   postFonts() {
     this.post(chatFonts.message(chatFonts.read(this.vscode)));
+    if (this.planPreview) this.planPreview.fonts();
   }
 
   /* Finds the user message `itemId` and its 0-based position among the user's messages, or returns null. A hidden row

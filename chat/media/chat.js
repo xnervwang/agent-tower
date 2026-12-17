@@ -6626,9 +6626,15 @@
         entry.body = el('div', 'md');
         entry.details.append(el('summary', null, 'Summary'), entry.body);
         entry.el.append(line, entry.details);
-        /* In the new look the line itself opens the summary, "Compacted · … ›" as the Claude Code panel has it. */
+        /* In the new look the line itself opens the summary, "Compacted · … ›" as the Claude Code panel has it;
+           from the keyboard too, as the panel's summary element: the line takes the focus while there is a summary
+           (fill), and Enter or Space opens and closes it (the log's keydown). */
         line.addEventListener('click', () => { if (NEW_LOOK && !entry.details.hidden) entry.details.open = !entry.details.open; });
-        entry.details.addEventListener('toggle', () => entry.el.classList.toggle('open', entry.details.open));
+        entry.details.addEventListener('toggle', () => {
+          entry.el.classList.toggle('open', entry.details.open);
+          if (line.hasAttribute('aria-expanded')) line.setAttribute('aria-expanded', String(entry.details.open));
+        });
+        entry.compactLine = line;
         break;
       }
       case 'subagent':
@@ -8167,6 +8173,11 @@
           : item.status === 'completed' ? compactedWords(item.detail)
             : item.status === 'failed' ? `Compacting failed${item.error ? `: ${item.error}` : ''}` : 'Compacting was cancelled';
         entry.details.hidden = !item.summary;
+        if (NEW_LOOK && item.summary) {
+          entry.compactLine.tabIndex = 0;
+          entry.compactLine.setAttribute('role', 'button');
+          entry.compactLine.setAttribute('aria-expanded', String(entry.details.open));
+        } else for (const a of ['tabindex', 'role', 'aria-expanded']) entry.compactLine.removeAttribute(a);
         /* While it compacts, the new look draws no line: the working line under it says Compacting…, as the Claude Code
            panel's new look has it. */
         entry.el.hidden = NEW_LOOK && item.status === 'running';
@@ -14804,6 +14815,7 @@
   log.addEventListener('keydown', (e) => {
     if (e.target.matches && e.target.matches('.ask-plan-line > [role="link"]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     if (e.target.matches && e.target.matches('.msg.user .mention-chip') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
+    if (e.target.matches && e.target.matches('.compaction > .compaction-line[role="button"]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); return; }
     /* A Read's file name is a link: Enter opens it, and no key goes to its row's head (claude-read-row.js). */
     if (RR && RR.linkKey(e)) return;
     if (PL && PL.linkKey(e)) return;
