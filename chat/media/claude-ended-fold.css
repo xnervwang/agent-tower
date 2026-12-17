@@ -84,3 +84,9 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.count-fold:hover {
 body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold:hover > .ended-caret {
   stroke: var(--cc-primary, var(--vscode-foreground));
 }
+
+/* Command takes no part in a selection, as the panel's button that shows a command (claude-ended-fold.js keeps a press
+   on any such button from starting one outside its words). */
+body:not([data-agent="Codex"]) .tool-head > .tool-state.ended-fold.named-fold {
+  user-select: none;
+}

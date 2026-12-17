@@ -22,6 +22,9 @@
  *   Command and expanded while the row shows the command, as the panel draws its button that shows the command
  *   (commands).
  * - The row's own arrow (.chev) is not drawn then: the one in the button takes its place, so that the row has one.
+ * - A press on the button starts no selection off its words (on the caret or the room round them that takes the
+ *   pointer), nor as the second of a double click, which folds the box twice, as the panel's buttons there; its words
+ *   are selected as any of the row's. Command's words take no part in a selection (claude-ended-fold.css).
  * - Any other row's state is left as chat.js paints it; what this file gave a state it takes back once the state no
  *   longer folds a change, and only that.
  */
@@ -36,6 +39,8 @@
   const COUNT = 'count-fold';
   /* The words of a shell command's row while its permission request waits (chat.js). */
   const COMMAND = 'Command';
+  /* The class of such a button named by its words alone (commands), as well as ON and COUNT. */
+  const NAMED = 'named-fold';
   const CARET = 'ended-caret';
 
   /* Whether the row of call `item` ends in a pill that folds its change: its state's words `words` are how the call
@@ -113,6 +118,8 @@
       const name = own ? on : label(spoken(state));
       state.classList.add(ON);
       state.classList.toggle(COUNT, own || isCount(state));
+      state.classList.toggle(NAMED, own);
+      holdSelection(state);
       if (state.getAttribute('role') !== 'button') state.setAttribute('role', 'button');
       if (state.getAttribute('tabindex') !== '0') state.setAttribute('tabindex', '0');
       if (state.getAttribute('aria-label') !== name) state.setAttribute('aria-label', name);
@@ -123,7 +130,7 @@
       return;
     }
     if (!was) return;
-    state.classList.remove(ON, COUNT);
+    state.classList.remove(ON, COUNT, NAMED);
     if (state.getAttribute('role') === 'button') state.removeAttribute('role');
     if (!state.dataset.opens) state.removeAttribute('tabindex');
     if (state.getAttribute('aria-label') === state.dataset.foldName) state.removeAttribute('aria-label');
@@ -136,6 +143,27 @@
     if (arrow && head && head.getAttribute && head.getAttribute('role') === 'button') arrow.hidden = false;
   }
 
+  /* Whether press `e` on state `state`, while it is such a button, would start a selection the panel's button does not:
+     off the state's own box, where the caret and the room that takes the pointer are, or the second of a double
+     click; on Command, any press. */
+  function startsNoSelection(state, e) {
+    if (!state.classList.contains(ON)) return false;
+    if (e.detail > 1 || state.classList.contains(NAMED)) return true;
+    const b = state.getBoundingClientRect();
+    return e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom;
+  }
+  /* Keeps a press on state `state` from starting a selection where startsNoSelection says so, the focus going to the
+     button all the same; once for each state. */
+  function holdSelection(state) {
+    if (state.efHolds || typeof state.addEventListener !== 'function') return;
+    state.efHolds = true;
+    state.addEventListener('mousedown', (e) => {
+      if (!startsNoSelection(state, e)) return;
+      e.preventDefault();
+      if (state.getAttribute('tabindex') === '0' && typeof state.focus === 'function') state.focus({ preventScroll: true });
+    });
+  }
+
   /* That button's state of being open, `open`, once the row is opened or folded; nothing for any other state. */
   function expand(state, open) {
     if (!state || !state.classList || !state.classList.contains(ON)) return;
@@ -143,5 +171,5 @@
     if (state.getAttribute('aria-expanded') !== v) state.setAttribute('aria-expanded', v);
   }
 
-  return { folds, counts, commands, label, caret, paint, expand, ON, COUNT, COMMAND, CARET, CARET_LINE };
+  return { folds, counts, commands, label, caret, paint, expand, startsNoSelection, ON, COUNT, NAMED, COMMAND, CARET, CARET_LINE };
 }));
