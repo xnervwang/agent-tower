@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The icons Codex's own page draws where a Codex page draws them too, for the window steps that read them
- * (cx-apprmenu, cx-tl-cards, codex-own) and for chat/test/ui/codex-panel-cx101icon.test.js and
- * codex-panel-cx101icon2.test.js: each one's frame (viewBox),
+ * (cx-apprmenu, cx-tl-cards, codex-own, cx-messages-chat) and for chat/test/ui/codex-panel-cx101icon.test.js,
+ * codex-panel-cx101icon2.test.js and codex-panel-cx101goalbar.test.js: each one's frame (viewBox),
  * how many paths it has, and a digest of its paths, the path data and the fill rule of each, in order. A drawing read
  * off the page, as markup or as a mask's url(), is the same icon when its frame, its paths' count and their digest are
  * these.
@@ -36,7 +36,16 @@ const OFFICIAL = Object.freeze({
   viewChanges: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'dea4c85376d70799' }),
   /* The hook before Hook feedback under a hook's feedback. */
   hook: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: 'e85ff9cb657a169f' }),
+  /* The goal's row over the message box: the target before its words (also before Sent as goal under a message), and
+     its buttons' trash, pause in a ring, play in a ring and pencil. */
+  goalTarget: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: 'c011cfcd5f238454' }),
+  goalClear: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '4d14be0c86b09964' }),
+  goalPause: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: 'f8b7f8b1f8882b55' }),
+  goalResume: Object.freeze({ viewBox: '0 0 20 20', paths: 2, digest: '32e31024033d1341' }),
+  goalEdit: Object.freeze({ viewBox: '0 0 20 21', paths: 1, digest: 'cada7488f96e7726' }),
 });
+/* The goal bar's buttons' icons in OFFICIAL, by the button's name (goal-bar.js data-goal). */
+const GOAL_KEYS = Object.freeze({ clear: 'goalClear', pause: 'goalPause', resume: 'goalResume', edit: 'goalEdit' });
 /* The approval modes' keys in OFFICIAL, by the mode's value. */
 const MODE_KEYS = Object.freeze({ ask: 'ask', 'auto-review': 'autoReview', 'full-access': 'fullAccess', custom: 'custom' });
 /* The permissions button's icon in OFFICIAL, by the mode's value. */
@@ -66,4 +75,4 @@ function against(svg, key) {
   return { same: !!want && got.viewBox === want.viewBox && got.paths === want.paths && got.digest === want.digest, ...got, width: d.width, height: d.height };
 }
 
-module.exports = { OFFICIAL, MODE_KEYS, BUTTON_KEYS, drawing, digest, maskSvg, against };
+module.exports = { OFFICIAL, MODE_KEYS, BUTTON_KEYS, GOAL_KEYS, drawing, digest, maskSvg, against };

@@ -5,10 +5,10 @@
 'use strict';
 /*
  * The goal bar of a Codex conversation (media/goal-bar.js) and Work locally under it (media/codex-chrome.css) as
- * Codex's own panel draws them: the bar's words at 13px on a 20px line, its buttons' icons at 14px in 20px buttons;
- * the label kept whole and the objective cut short with the dot after it, so that a narrow bar shows the label and
- * the figure alone; the figure the time Codex counted for a goal that is not active; the row of Work locally further
- * under the goal's row; and Work locally as its icon alone on a narrow page.
+ * Codex's own panel draws them: the bar's words at 13px on a 20px line, its buttons' icons at 14px in 24px buttons;
+ * the label kept whole and the objective cut short with the dot after it, and the figure after them in the same box,
+ * so that a narrow bar shows the label alone; the figure the time Codex counted for a goal that is not active; the row
+ * of Work locally further under the goal's row; and Work locally as its icon alone on a narrow page.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -53,10 +53,10 @@ test("the bar's words are 13px on a 20px line, as on Codex's panel", () => {
   assert.match(bar, /line-height: 20px;/);
 });
 
-test("the bar's buttons are 20px with 14px icons, as Codex's panel's smaller buttons", () => {
+test("the bar's buttons are 24px with 14px icons, as Codex's panel's", () => {
   const css = styleOf();
   const button = ruleOf(css, '.goal-bar button');
-  assert.match(button, /width: 20px; height: 20px;/);
+  assert.match(button, /width: 24px; height: 24px;/);
   assert.match(button, /font-size: 14px;/);
   assert.match(ruleOf(css, '.goal-bar button.codicon::before'), /font-size: 14px;/);
 });
@@ -70,8 +70,8 @@ test('the label stays whole and the objective is cut short with the dot after it
   const doc = fakeDoc();
   const bar = GB.create(doc, { now: () => T0 });
   bar.update({ status: 'blocked', objective: 'Keep the monthly totals right', timeUsedSeconds: 4, updatedAt: T0 - 85000, actions: ['resume', 'clear'] });
-  const [, text, figure] = bar.el.children;
-  const [label, , objective] = text.children;
+  const [, text] = bar.el.children;
+  const [label, , objective, figure] = text.children;
   assert.strictEqual(label.textContent, 'Goal stalled');
   assert.strictEqual(objective.textContent, 'Keep the monthly totals right•', 'the dot goes in the box that is cut short');
   assert.strictEqual(objective.children[1].attrs['aria-hidden'], 'true');
@@ -84,7 +84,7 @@ test('a goal that is not active shows the time Codex counted for it, not the tim
 });
 
 test("Work locally's row stands further under the goal's row, as on Codex's panel", () => {
-  assert.match(ruleOf(styleOf(), '.goal-bar:not([hidden]) + .cx-where > .cx-where-btn'), /margin-top: 10px;/);
+  assert.match(ruleOf(styleOf(), '.goal-bar:not([hidden]) + .cx-where > .cx-where-btn'), /margin-top: 7px;/);
 });
 
 test('on a page no wider than 440px Work locally shows its icon alone', () => {
