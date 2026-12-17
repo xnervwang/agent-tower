@@ -121,7 +121,7 @@ test("on every agent's page a reply's time, and the turn's figures on its last, 
   assert.match(block, /body \.msg\.reply\.tl > \.reply-acts \{\n  clear: left;\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
   assert.match(block, /@container \(max-width: 600px\) \{\n  body \.msg\.reply\.tl > \.meta \{\n    float: none;\n    height: auto;\n    margin: 0;/, 'a narrow log gives them a line of their own, as tall as they wrap');
   assert.doesNotMatch(block.slice(0, block.indexOf('/* A call\'s row')), /:not\(:has\(> \.reply-acts\)\) > \.meta/, 'a reply in the middle of its turn shows its time too');
-  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time \} = metaRow\(\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.body = el\('div', 'md'\);\n\s*entry\.el\.append\(meta, entry\.body\);/,
+  assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time, stamp \} = metaRow\('', true\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.stamp = stamp \|\| null;\n\s*entry\.body = el\('div', 'md'\);\n\s*entry\.el\.append\(meta, entry\.body\);/,
     'the time comes before the words in the row');
 });
 

@@ -21,6 +21,7 @@ const path = require('path');
 const pixels = require('../../lib/pixels');
 const { kit } = require('./t1-menu');
 const C = require('./claude-scrollbar-colors');
+const { pointerAway } = require('./pointer-away');
 
 const ZOOM = '#scrollbar-shape-zoom';
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light']]);
@@ -128,7 +129,7 @@ async function run(t) {
       // The log's bar.
       const long = await f.evaluate(C.longLog, true);
       const atTop = long && !!(await until(async () => (await f.evaluate(logTo, false)) || null, 15000, 100));
-      await page.mouse.move(2, 2);
+      await pointerAway(page, f, until);
       const l = await f.evaluate(lane);
       /* A zoomed-out window draws the lane in whole screen pixels and gives the box's widths back in whole page pixels:
          there the lane may come out up to two screen pixels off, the room for it the same as the lane. */

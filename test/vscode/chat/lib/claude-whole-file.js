@@ -16,6 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-whole-file] Write the report.';
 const DARK = 'Default Dark Modern';
@@ -119,7 +120,7 @@ async function run(t) {
 
     // WF1. The card, dark and then light.
     judge('the card, dark', await readIn('card', 'dark'), false);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('whole-file-01-card-dark', { features: ['claude-whole-file'], part: C.EDITOR,
       expect: 'Over the message box the card "Allow write to report.js?" with "Creates the file." under it, then a box of the first eight or so lines of the new file, which scrolls, and joined under it a row "4 more lines" with an arrow down: each line with its number from 1 at the left in the text colour, right-aligned in a narrow column, then the code ("const rows = [", "{ name: \'rent\', amount: 1200 },", …) in the colours of its kinds on the box\'s own background. Not: a green line background, a + before any line, or two columns.' });
     await theme(LIGHT);
@@ -133,19 +134,19 @@ async function run(t) {
     check(C.fileText(folder, WRITE.file) === WRITE.after, 'the file was written', C.fileText(folder, WRITE.file));
     await f.evaluate(bringIn, first);
     judge('the row, dark', await readIn('row', 'dark'), true);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('whole-file-02-row-dark', { features: ['claude-whole-file'], part: C.EDITOR,
       expect: 'In the conversation the row "Write report.js" with "+12" at its right, open: its first six lines in one column, each with its number, 1 to 6, at the left in grey, right-aligned, and its code in colour (const blue, the strings orange-brown, the numbers light green) on the background of the box, the text of every line starting at the same place; under them, small and grey, "6 more lines" with a chevron down. Not: a green line background, a + before any line, or two columns.' });
     await theme(LIGHT);
     await f.evaluate(bringIn, first);
     judge('the row, light', await readIn('row', 'light'), true);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('whole-file-03-row-light', { features: ['claude-whole-file'], part: C.EDITOR,
       expect: 'The window in a light theme. The row "Write report.js", open: its first six lines with their numbers 1 to 6 in a mid grey at the left, the code in the light theme\'s colours (keywords blue, strings dark red) on the white of the box, and "6 more lines" under them. Not: a green line background or a + before any line.' });
     await theme(HC);
     await f.evaluate(bringIn, first);
     judge('the row, high contrast', await readIn('row', 'hc'), true);
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('whole-file-04-row-high-contrast', { features: ['claude-whole-file'], part: C.EDITOR,
       expect: 'The window in the high contrast theme, black with white edges. The row "Write report.js", open: its first six lines with their numbers 1 to 6 at the left, the code on black, and "6 more lines" underlined under them. Not: a coloured line background, a coloured bar at the left of the lines, or a + before any line.' });
   } finally {

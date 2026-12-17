@@ -16,6 +16,7 @@
  * Colours are compared as the page resolves the theme's variables; lengths within NEAR. The theme and the width are
  * put back to Dark 2026 and WIDTH.
  */
+const { pointerAway } = require('./pointer-away');
 const WIDE = 786;
 const NEAR = 0.5;
 
@@ -61,7 +62,7 @@ async function run(t) {
   await lookTheme(theme('Dark 2026'));
   let f = await widen(width);
   if (!check(!!f, `claude empty page: the page about ${width} pixels wide`)) return;
-  await page.mouse.move(5, 5);
+  await pointerAway(page, f, until);
   const first = await until(async () => { const v = await f.evaluate(readEmpty).catch(() => null); return v && v.wordmark && v.head && v.times.length ? v : null; }, 10000);
   if (!check(!!first, 'claude empty page: the wordmark over Recent sessions with its rows', first)) return;
   console.log(`  note  claude empty page, Dark 2026 ${say(first)}`);
@@ -91,7 +92,7 @@ async function run(t) {
       await shot('claude-empty-page-01-hover-dark', { on: page, part: '[data-test-look]', features: ['empty page wordmark recent'],
         expect: 'A new Claude Code conversation\'s chat tab in the Dark 2026 theme, a little under 400 pixels wide, empty: the wordmark, Claude Code\'s orange starburst and "Claude Code" in serif letters a little shorter than 21 pixels, over "Recent sessions" and its rows. The pointer is on the first row: that row alone has a faint light grey fill with rounded corners and no edge, and its time at the right is as bright as its title, brighter than the times of the other rows. No row has a dashed edge.' });
     }
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
   }
 
   /* A wide page: the wordmark 1.9 times the text size high, and Recent sessions lower by what it grew. */

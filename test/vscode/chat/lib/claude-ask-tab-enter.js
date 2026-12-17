@@ -22,6 +22,7 @@ const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { readFocus } = require('./claude-ask-tab-focus');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-count');
+const { pointerAway } = require('./pointer-away');
 
 const [DRINK, COLOR] = ASK.questions;
 /* [name, theme, the class the page's body has in it, the formulas of the ring's colours]. */
@@ -65,7 +66,7 @@ async function run(t) {
       }, 15000, 200);
       check(!!want, `the page follows ${id}`, await c.f.evaluate(() => document.body.className));
       accentWas = want && want.accent;
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return want || {};
     };
     const now = () => c.f.evaluate(readFocus);
@@ -88,7 +89,7 @@ async function run(t) {
       && r.rows.every((x, i) => i === at || x.ring.style === 'none');
     const pickRow = async (name, question) => {
       await c.f.locator('.question.cc-ask.docked:not(.settled) .q-field:not([hidden]) label.q-option', { hasText: name }).first().click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return until(async () => { const r = await now(); return r && r.question === question && r.rows.some((x) => x.name === name && x.picked) ? r : null; }, 15000, 100);
     };
     const ready = () => c.f.evaluate(() => { const b = document.querySelector('.question.cc-ask.docked:not(.settled) .q-submit'); return !!b && !b.disabled && /Submit answers/.test(b.textContent); });
@@ -99,7 +100,7 @@ async function run(t) {
     if (!check(!!first, 'the turn asks two questions, the card on the first', first || await now())) return;
     /* A pick of the first question goes on to the second by itself: that it shows with Coffee picked is the pick done. */
     await c.f.locator('.question.cc-ask.docked:not(.settled) .q-field:not([hidden]) label.q-option', { hasText: 'Coffee' }).first().click();
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     check(!!(await shows(COLOR.question)), 'picking Coffee goes on to the second question by itself', await now());
     const blue = await pickRow('Blue', COLOR.question);
     check(!!blue && await ready(), 'Blue picked, both are answered and the card is ready to send', blue || await now());

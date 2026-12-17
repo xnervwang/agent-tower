@@ -21,6 +21,7 @@ const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { readFocus } = require('./claude-ask-tab-focus');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-count');
+const { pointerAway } = require('./pointer-away');
 
 const [DRINK, COLOR] = ASK.questions;
 /* [name, theme, the class the page's body has in it, the formulas of the ring's colours]. */
@@ -57,14 +58,14 @@ async function run(t) {
       }, 15000, 200);
       check(!!want, `the page follows ${id}`, await c.f.evaluate(() => document.body.className));
       quietWas = want && want.quiet;
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return want || {};
     };
     const now = () => c.f.evaluate(readFocus);
     const shows = (question) => until(async () => { const r = await now(); return r && r.question === question ? r : null; }, 15000, 100);
     const header = async (name, question) => {
       await c.f.locator(`${CARD} .q-tab`, { hasText: name }).first().click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return shows(question);
     };
     /* A click on the main button while it says Next question; the question it shows. */
@@ -73,7 +74,7 @@ async function run(t) {
       const said = (await b.innerText()).replace(/\s+/g, ' ').trim();
       check(said.startsWith('Next question'), 'the main button says Next question', said);
       await b.click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return shows(question);
     };
     const press = async (key, question) => { await page.keyboard.press(key); return shows(question); };
@@ -89,7 +90,7 @@ async function run(t) {
     if (!check(!!first, 'the turn asks two questions, the card on the first', first || await now())) return;
     /* A pick of the first question goes on to the second by itself: that it shows is the pick done. */
     await c.f.locator(`${CARD} .q-field:not([hidden]) label.q-option`, { hasText: 'Coffee' }).first().click();
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     const on = await shows(COLOR.question);
     check(!!on, 'picking Coffee goes on to the second question by itself', on || await now());
     const back = await header(DRINK.header, DRINK.question);

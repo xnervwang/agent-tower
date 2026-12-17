@@ -23,6 +23,7 @@ const common = require('./t3-replies-common');
 const { inks, EXPECT } = require('./claude-styleset');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-count');
 const { ASK: ONE } = require('../helper/stand-in-turns/claude-other-box');
+const { pointerAway } = require('./pointer-away');
 
 const [DRINK, COLOR] = ASK.questions;
 const [FRUIT] = ONE.questions;
@@ -94,7 +95,7 @@ async function run(t) {
       }, 15000, 200);
       check(!!want, `the page follows ${id}`, await c.f.evaluate(() => document.body.className));
       quietWas = want && want.quiet;
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return want || {};
     };
     const now = () => c.f.evaluate(readCard);
@@ -103,7 +104,7 @@ async function run(t) {
     /* The card folded with its fold button: that it shows its head alone is the click done. */
     const fold = async () => {
       await c.f.locator(`${CARD} .q-card-fold`).first().click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       const r = await until(async () => { const x = await now(); return x && x.folded && !x.open && x.expanded === 'false' ? x : null; }, 15000, 100);
       check(!!r, 'the fold button folds the card to its head, its headers still shown', r || await now());
       return r;
@@ -111,12 +112,12 @@ async function run(t) {
     /* A click on header `name`: the card as it is once open on `question`. */
     const header = async (name, question) => {
       await c.f.locator(`${CARD} .q-tab`, { hasText: name }).first().click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return opened(question);
     };
     const answer = async (name, question) => {
       await c.f.locator(`${CARD} .q-field:not([hidden]) label.q-option`, { hasText: name }).first().click();
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       return until(async () => { const r = await now(); return r && r.question === question && r.rows.some((x) => x.name === name && x.picked) ? r : null; }, 15000, 100);
     };
     /* Whether `r` has the focus on answer `at` alone, ringed `width` px of `color` `width` px inside its edge. */
@@ -152,7 +153,7 @@ async function run(t) {
     check(!!tea, `on the open card ${DRINK.header} shows its question`, tea || await now());
     /* A pick of the first question goes on to the second by itself: that it shows is the pick done. */
     await c.f.locator(`${CARD} .q-field:not([hidden]) label.q-option`, { hasText: 'Coffee' }).first().click();
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     const on = await opened(COLOR.question);
     check(!!on, 'picking Coffee goes on to the second question by itself', on || await now());
     const blue = await answer('Blue', COLOR.question);

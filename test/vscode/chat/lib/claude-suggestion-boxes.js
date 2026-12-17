@@ -18,6 +18,7 @@
  */
 const common = require('./t3-replies-common');
 const { BOXES } = require('../helper/stand-in-turns/claude-suggestion-boxes');
+const { pointerAway } = require('./pointer-away');
 
 const DARK = 'Default Dark Modern';
 const LIGHT = 'Default Light Modern';
@@ -74,7 +75,7 @@ async function run(t) {
     check(!!h && idle.hint.shown && idle.hint.text === BOXES.suggestion && near(h.left, ib.left + idle.input.padLeft) && near(h.top, ib.top + idle.input.padTop)
       && h.right <= idle.composer.right + 0.5 && h.bottom <= idle.composer.bottom + 0.5,
     'the page draws it inside the message box, where the box\'s words start', { hint: idle.hint, input: idle.input, composer: idle.composer });
-    await page.mouse.move(2, 450);
+    await pointerAway(page, c.f, until);
     await shot('suggestion-boxes-01-idle', { features: ['claude-suggestion-boxes'], part: common.EDITOR,
       expect: `A Claude Code conversation in a dark theme: the message "${TAG} reply" and the reply "${BOXES.reply}"; at the foot of the page the empty message box shows, in grey placeholder letters, "${BOXES.suggestion}". Nothing else on the page shows those words.` });
 
@@ -93,7 +94,7 @@ async function run(t) {
         `${tag}: the box is inside its row`, { deny: d.box, row: v.card.row.box });
       check(!v.card.says, `${tag}: nothing on the request card says the suggestion, which came again while it waits`, v.card);
       check(v.input.placeholder === BUSY && v.hint && v.hint.text === BUSY, `${tag}: the message box says ${BUSY} while the turn runs`, { input: v.input, hint: v.hint });
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const opts = { features: ['claude-suggestion-boxes'], part: common.EDITOR,
         expect: `A Write's request card in a ${tag} theme, "Allow write to drink.txt?", with the diff of drink.txt open beside the chat; its three numbered answers, and under them the box numbered 4 showing only its grey placeholder "${DENY}"; the message box under the card says "${BUSY}". The words "${BOXES.suggestion}" are nowhere on the card or in the box.` };
       if (which === DARK) await shot('suggestion-boxes-02-card-dark', opts);
@@ -115,7 +116,7 @@ async function run(t) {
     check(!!o && o.shown && o.value === '' && o.placeholder === 'Type your answer…', 'with Other picked, its box is empty with its own placeholder', other.ask);
     check(!!other.ask && !other.ask.says, 'nothing on the question card says the suggestion', other.ask);
     check(other.input.placeholder === BUSY, `the message box says ${BUSY} while the question waits`, other.input);
-    await page.mouse.move(2, 450);
+    await pointerAway(page, c.f, until);
     await shot('suggestion-boxes-03-other', { features: ['claude-suggestion-boxes'], part: common.EDITOR,
       expect: `A question card "Which drink?" in a dark theme with Tea, Coffee and Other, Other picked and under it an empty box showing only its grey placeholder "Type your answer…"; the message box under the card says "${BUSY}". The words "${BOXES.suggestion}" are nowhere on the card or in the box.` });
     await c.f.fill('.question.cc-ask:not(.settled) .q-other', 'Water');
