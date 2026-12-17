@@ -13461,6 +13461,9 @@
 
   /* ---------- clicks in the log ---------- */
 
+  /* Where the last press in the log was, for the click it ends (below). */
+  let pressedOn = null;
+  log.addEventListener('mousedown', (e) => { pressedOn = e.target; }, true);
   log.addEventListener('click', (e) => {
     const target = e.target;
     const shown = target.closest('.md img');
@@ -13671,6 +13674,9 @@
          opens and shuts nothing, as the Claude Code panel's row, whose head is no button, keeps it. */
       const sel = EFOLD && e.detail === 1 && window.getSelection ? window.getSelection() : null;
       if (sel && !sel.isCollapsed && sel.containsNode(toolHead, true)) return;
+      /* Nor does one pressed on the button at the head's end and let go off it, which the panel's button, the head no
+         button of its own, takes for no click. */
+      if (EFOLD && e.detail === 1 && pressedOn && pressedOn.closest && pressedOn.closest('.tool-state.ended-fold') && !target.closest('.tool-state.ended-fold')) return;
       if (entry && entry.head === toolHead && !entry.el.classList.contains('asking') && (!HR || HR.opens(entry))) { entry.touched = true; setOpen(entry, !entry.open); fill(entry, entry.item); }
     }
   });

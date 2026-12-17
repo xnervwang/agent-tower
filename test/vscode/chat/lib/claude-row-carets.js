@@ -174,6 +174,15 @@ async function run(t) {
     check(/\+1/.test(dragged) && /levels\.py/.test(dragged) && !!kept && kept.open === was, 'a drag from the end of the count\'s figures to the row\'s start selects them with the file\'s name, and opens and shuts nothing',
       { selected: JSON.stringify(dragged), open: kept && kept.open, was });
     await c.f.evaluate(() => getSelection().removeAllRanges());
+    /* A press on the caret dragged to the row's start and let go there selects nothing and opens and shuts nothing. */
+    const cbox = await head(DONE).locator(':scope > .tool-state > .ended-caret').boundingBox();
+    await page.mouse.move(cbox.x + cbox.width / 2, cbox.y + cbox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(hb.x + 2, cbox.y + cbox.height / 2, { steps: 8 });
+    await page.mouse.up();
+    const offCaret = await selected();
+    const still = rowOf(await read(), DONE);
+    check(offCaret === '' && !!still && still.open === was, 'a press on the caret let go at the row\'s start selects nothing and opens and shuts nothing', { selected: JSON.stringify(offCaret), open: still && still.open, was });
     const cb = counted.caret;
     await c.f.evaluate(() => getSelection().removeAllRanges());
     await head(DONE).locator(':scope > .tool-state').click({ position: { x: cb.left - counted.state.left + cb.width / 2, y: cb.top - counted.state.top + cb.height / 2 }, force: true });

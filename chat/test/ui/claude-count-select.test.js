@@ -96,6 +96,17 @@ test('a press that ends a drag over a row\'s head keeps the selection and opens 
   const at = page.indexOf(guard);
   assert.ok(at > 0, 'a single press with words of the head selected');
   const toggles = page.indexOf('{ entry.touched = true; setOpen(entry, !entry.open); fill(entry, entry.item); }', at);
-  assert.ok(toggles > at && toggles - at < 400, 'before the head opens or shuts the row');
+  assert.ok(toggles > at && toggles - at < 800, 'before the head opens or shuts the row');
   assert.ok(page.lastIndexOf("const toolHead = target.closest('.tool-head');", at) > page.lastIndexOf("log.addEventListener('click'", at), "in the log's click handler, for a row's head");
+});
+
+test('a press on the button at a row\'s end let go off it opens and shuts nothing, as the panel takes it for no click', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  assert.ok(page.includes("  let pressedOn = null;\n  log.addEventListener('mousedown', (e) => { pressedOn = e.target; }, true);\n  log.addEventListener('click', (e) => {"),
+    'the log notes where each press was, before its clicks are handled');
+  const guard = "      if (EFOLD && e.detail === 1 && pressedOn && pressedOn.closest && pressedOn.closest('.tool-state.ended-fold') && !target.closest('.tool-state.ended-fold')) return;\n";
+  const at = page.indexOf(guard);
+  assert.ok(at > 0);
+  const toggles = page.indexOf('{ entry.touched = true; setOpen(entry, !entry.open); fill(entry, entry.item); }', at);
+  assert.ok(toggles > at && toggles - at < 400, 'before the head opens or shuts the row');
 });
