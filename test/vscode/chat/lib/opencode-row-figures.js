@@ -18,6 +18,7 @@
  */
 const oc = require('./opencode-turns');
 const { readRows } = require('./claude-row-figures');
+const { widthTo } = require('./editor-room');
 
 const THEMES = Object.freeze([['Dark 2026', 'dark'], ['Light 2026', 'light']]);
 const NARROW = 346;
@@ -45,7 +46,6 @@ async function run(t) {
   const { page, call, check, shot, until } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const c = await oc.open(t);
   if (!c) return;
   try {
@@ -106,22 +106,9 @@ async function run(t) {
     /* The page narrowed beside an empty group: the rows' lines wrap between their figures. */
     await theme(THEMES[0][0]);
     await until(() => c.f.evaluate(tag, THEMES[0][1]), 20000, 200);
-    const area = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
-    const frameWidth = async () => { const fe = c.f ? await c.f.frameElement().catch(() => null) : null; const bb = fe ? await fe.boundingBox() : null; return bb ? Math.round(bb.width) : 0; };
-    let part = area > 0 ? Math.min(0.8, Math.max(0.15, NARROW / area)) : 0.3;
-    let w = 0;
-    for (let i = 0; i < 4; i++) {
-      const was = await frameWidth();
-      await layout(part);
-      w = await until(async () => {
-        await c.again(5000);
-        const fw = await frameWidth();
-        const iw = c.f ? await c.f.evaluate(() => innerWidth) : 0;
-        return fw && iw === fw && (fw !== was || Math.abs(fw - NARROW) <= 1) ? iw : null;
-      }, 15000, 100) || (c.f ? await c.f.evaluate(() => innerWidth) : 0);
-      if (!w || Math.abs(w - NARROW) <= 1) break;
-      part = Math.min(0.8, Math.max(0.15, part * NARROW / w));
-    }
+    /* Laid out once the layout under the page is done (lib/editor-room.js). */
+    const w = (await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), NARROW, { most: 0.8 })).width;
+    await c.again(5000);
     check(Math.abs(w - NARROW) <= 2, `the chat's page is about ${NARROW} pixels wide`, w);
     await install();
     const v = await readAll();

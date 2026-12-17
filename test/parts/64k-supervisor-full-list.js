@@ -6,7 +6,8 @@
 /*
  * A supervisor's list at its limit of 100, as Claude Code Plus keeps it (src/supervisors/service.js roomOf, relay.js,
  * the panel's Select all): a conversation keeps its place while it is open, at work, asks the user a question in its
- * plan, runs background work it started, or joined in the last hour; the others give theirs up, the longest idle first.
+ * plan, runs background work it started, or joined in the last hour, and another agent's (Codex, OpenCode) closed one
+ * always keeps it; the others give theirs up, the longest idle first.
  * A supervisor opens a conversation on a full list when one can make room, and is refused with why none can otherwise;
  * Select all past the limit ticks one by one in the places given up, and says how many it left out.
  */
@@ -69,5 +70,14 @@ module.exports = async ({ eq, tmp, root }) => {
     const r1 = await svc.panel.selectAll(SUP, extra);
     const now = table.read(dir)[SUP].manages;
     eq([r1.outcome, extra.every((k) => now.includes(k)), now.length], ['ticked', true, 100], 'Select all past the limit ticks them one by one in the places given up');
+
+    /* Another agent's closed conversation keeps its place, as in Claude Code Plus, however long it has been idle. */
+    const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));
+    const cx = keys.keyOf('codex', id(300)), oc = keys.keyOf(keys.OTHER_SOURCES[1], id(301));
+    for (const k of [cx, oc]) rows.push({ key: k, title: k, activity: 'stopped', running: false, open: false, lastActiveAt: clock - 9e9 });
+    table.setManaged(SUP, [cx, oc, ids[10]], {}, { dir, title: 'Lead', now: clock - 3 * 3600000 });
+    for (const r of rows) if (r.key !== SUP) r.open = false;
+    clock += 1000; await svc.pass();
+    eq(svc.roomOf(SUP), [ids[10]], 'a closed Codex or OpenCode conversation keeps its place on a full list; only a Claude Code one gives its up');
   } finally { svc.dispose(); }
 };

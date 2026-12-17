@@ -9,7 +9,8 @@
  * plan it could not copy is a warning, the bookmarks of the original's page go to the copy's page by the records the
  * copy names, and a rewind's copy takes the original's place in the session list before the original is archived.
  * Fork Conversation of a conversation with nothing in it, or whose engine says a turn still runs, says so by a line in
- * the conversation, as Claude Code's /fork does; any other failure is still an error.
+ * the conversation, as Claude Code's /fork does; any other failure is still an error. /fork with words typed after it
+ * puts them in the copy's message box without sending them, as Claude Code's panel does.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -125,6 +126,20 @@ test('a copy warns of what it could not copy, takes the bookmarks over, and a re
   const original = rowsOf(panel).find((r) => r.kind === 'user' && r.text === 'Say: first');
   assert.deepStrictEqual([marks.map((m) => m.add), copiedFirst.messageId === `${original.messageId}c`], [[[replyAfter(rowsOf(next), 'Say: first')]], true],
     'the copy\'s page gets the bookmark on the reply that follows the copy\'s own record of the message');
+
+  /* /fork with words, from the page's menu: as Claude Code's panel, the words wait in the copy's message box, not sent */
+  const shownBefore = opened.length;
+  panel.fromPage({ type: 'pageCommand', name: 'fork', text: '  Say: third ' });
+  await until(() => opened.length > shownBefore);
+  const worded = idOf(opened[opened.length - 1]);
+  assert.ok(worded !== id && worded !== copy, 'the /fork words make a copy of their own');
+  const wordedPage = await open(worded);
+  await until(() => wordedPage.webview.posted.some((m) => m.type === 'compose'));
+  await new Promise((r) => setTimeout(r, 600));
+  const sentInCopy = () => (readDb().sessions[worded] || { events: [] }).events.some((e) => e.type === 'userMessage' && e.text === 'Say: third')
+    || rowsOf(wordedPage).some((r) => r.kind === 'user' && r.text === 'Say: third');
+  assert.deepStrictEqual([wordedPage.webview.posted.filter((m) => m.type === 'compose').map((m) => m.draft), sentInCopy()], [['Say: third'], false],
+    'the copy\'s page gets the words in its box, and no turn of the copy is run with them');
 
   /* A turn still running */
   process.env.FORK_COPY_BUSY = '1';

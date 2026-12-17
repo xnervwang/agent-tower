@@ -69,6 +69,13 @@ async function run(t) {
     const alphaTab = first && first[2] ? ours(first[2])[0] : null;
     check(!!first && first.length === 3 && !!alphaTab && alphaTab.front && !alphaTab.preview && first[2].tabs.some((x) => x.label === 'alpha.txt'),
       "in front of alpha.txt's own tab there, as a tab of its own rather than a preview one, and no fourth group", first);
+    /* As Claude Code's panel opens it, the diff leaves the focus in the conversation's message box, and its group, the
+       third, is the active one, its title bar having the answers before any click on its tab. */
+    const kept = await f.evaluate(() => ({ box: document.activeElement === document.getElementById('input'), page: document.hasFocus() }));
+    const shown = await C.titleButtons(page);
+    check(kept.box && kept.page && !!first && first[2].active && shown.includes('Accept Proposed Changes') && shown.includes('Reject Proposed Changes'),
+      "the diff opening by itself leaves the focus in the conversation's message box, its group the active one with Accept Proposed Changes and Reject Proposed Changes in its title bar",
+      { focus: kept, active: first && first.map((g) => g.active), buttons: shown });
     await shot('cards-queue-01-head-only', { features: ['claude-diff-queue', 'claude-diff-group'],
       expect: 'Three editor groups. Left, the Claude Code chat tab with the cards that wait over the message box: "Make this edit to beta.txt?" and "Make this edit to gamma.txt?", each with "#from subagent Bump …" and no "View diff" line under its answers, and above them the bottom of alpha.txt\'s card, scrolled up. In the middle group, notes.txt, unchanged. In the right group, whose tabs wrap onto two rows as it is narrow, the tab "alpha.txt" and, in front, one diff tab only, "alpha.txt · Claude Code" cut short to "alpha.t…", its name upright, not in italics, showing version = 1 against version = 2, with a check and a reverting arrow among the buttons at the right end of its tab row. No fourth group, and no diff of beta.txt or gamma.txt is open.' });
 

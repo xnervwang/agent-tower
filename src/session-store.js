@@ -343,4 +343,33 @@ function colorsIn(dir = path.join(sharedHome(), STORE_DIR)) {
   return out;
 }
 
-module.exports = { createStore, projectOf, keyOf, storeKey, cleanName, tempOf, colorsIn, STORE_DIR, FORMAT, LOCK_STALE_MS, COLORS, NAME_MAX, GROUPS_MAX, TEMP_BY };
+/*
+ * The conversations archived in any project's record under `dir`, as a Set of storeKey(): for whichever carries the
+ * supervisors' requests out with no session list of its own (the conversation host, src/agent-host/host-supervisors.js),
+ * so that an archived supervisor gives up its leads there too. A conversation archived in one project and unarchived
+ * in another keeps the later change. A file is parsed again only when it changes.
+ */
+const archiveFiles = new Map();
+function archivedIn(dir = path.join(sharedHome(), STORE_DIR)) {
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((n) => STORE_FILE.test(n)); } catch (_) { names = []; }
+  const latest = new Map(), seen = new Set();
+  for (const n of names) {
+    const file = path.join(dir, n);
+    let sig = '';
+    try { const st = fs.statSync(file); sig = `${st.ino}:${st.size}:${st.mtimeMs}:${sourceIds.opencodeId()}`; } catch (_) { continue; }
+    seen.add(file);
+    let got = archiveFiles.get(file);
+    if (!got || got.sig !== sig) {
+      const s = readFile(file).s, marks = [];
+      for (const k of Object.keys(s)) if (Array.isArray(s[k].a)) marks.push([k, s[k].a[0] === true, +s[k].a[s[k].a.length - 1] || 0]);
+      got = { sig, marks };
+      archiveFiles.set(file, got);
+    }
+    for (const [k, on, at] of got.marks) { const had = latest.get(k); if (!had || !(had.at > at)) latest.set(k, { on, at }); }
+  }
+  for (const file of [...archiveFiles.keys()]) if (file.startsWith(dir + path.sep) && !seen.has(file)) archiveFiles.delete(file);
+  return new Set([...latest].filter(([, v]) => v.on).map(([k]) => k));
+}
+
+module.exports = { createStore, projectOf, keyOf, storeKey, cleanName, tempOf, colorsIn, archivedIn, STORE_DIR, FORMAT, LOCK_STALE_MS, COLORS, NAME_MAX, GROUPS_MAX, TEMP_BY };

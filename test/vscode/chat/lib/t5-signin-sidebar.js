@@ -12,10 +12,12 @@
  * reach. Cancel shows that conversation's page, its message box in reach. The conversation's channel is the launcher
  * named claude of lib/t5-signin.js, so it runs on Linux and macOS only. New Conversation, the channels and the
  * view's conversation are put back as they were.
+ * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const path = require('path');
 const s = require('./t5-signin');
 const { VIEWS } = require('./sidebar');
+const { sideLeftAsFound } = require('./editor-room');
 
 const SCHEME = 'agenttowerchat-session:';
 const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
@@ -89,4 +91,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run };
+module.exports = { run: sideLeftAsFound(run) };

@@ -21,9 +21,15 @@ const { kit, sentIn } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
 const { programFolder } = require('./windows-text');
 const { ROWS } = require('../helper/stand-in-turns/claude-call-rows');
+const SP = require('./screen-px');
+const { widthTo } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const WIDTH = 393;
+/* One screen pixel in the page's pixels, more than one where the window is zoomed out, where a 1px edge is a whole
+   number of screen pixels (screen-px.js). */
+let PX = 1;
+const hairline = (w) => SP.isEdge(w, 1, PX);
 
 /* In the page: each call row, what it shows and how. */
 function readRows() {
@@ -60,11 +66,11 @@ const alphaOf = (c) => { const m = /\/\s*([\d.]+)\)\s*$/.exec(String(c)); return
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, folder, root } = t;
+  PX = await SP.screenPx(page);
   const k = kit(t);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const log = path.join(root, 'claude-call-rows.jsonl');
   /* A path the program writes, in the folder it works in (windows-text.js programFolder). */
   const at = (rel) => `${programFolder(folder)}/${rel}`;
@@ -77,14 +83,8 @@ async function run(t) {
     id = c.id;
     const f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
-    const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
-    let share = area > 0 ? Math.min(0.8, Math.max(0.15, WIDTH / area)) : 0.3;
-    for (let i = 0; i < 3; i++) {
-      await layout(share);
-      const w = await until(async () => { const x = await f.evaluate(() => innerWidth); return Math.abs(x - share * area) < share * area * 0.2 ? x : null; }, 5000, 200) || await f.evaluate(() => innerWidth);
-      if (Math.abs(w - WIDTH) <= 1) break;
-      share = Math.min(0.8, Math.max(0.15, share * WIDTH / w));
-    }
+    /* Laid out once the layout under the page is done (lib/editor-room.js). */
+    await widthTo(t, f, WIDTH, { most: 0.8 });
     await theme('Dark 2026');
     await until(async () => (await f.evaluate(() => document.body.classList.contains('vscode-dark'))) || null, 15000, 200);
     const waitCard = () => until(async () => (await f.evaluate(() => !!document.querySelector('.permission:not(.settled) .perm-actions > button[data-decision]'))) || null, 30000, 200);
@@ -121,7 +121,7 @@ async function run(t) {
     const one = row(x, 'Bash', (r) => r.input === ROWS.one.command);
     check(!!one && one.programs.length === 0, 'a command of one part has none', one);
     const bidi = row(x, 'Bash', (r) => r.odd.length > 0);
-    check(!!bidi && bidi.input === "echo 'ab\\u202Ecd' > bidi.txt" && bidi.odd.length === 1 && bidi.odd[0].text === '\\u202E' && bidi.odd[0].width === '1px' && bidi.odd[0].outline === x.oddEdge && !bidi.raw,
+    check(!!bidi && bidi.input === "echo 'ab\\u202Ecd' > bidi.txt" && bidi.odd.length === 1 && bidi.odd[0].text === '\\u202E' && hairline(bidi.odd[0].width) && bidi.odd[0].outline === x.oddEdge && !bidi.raw,
       'the refused command writes U+202E as \\u202E in a 1px box of the odd characters\' colour, with no such character left as it is', bidi && { input: bidi.input, odd: bidi.odd, edge: x.oddEdge, raw: bidi.raw });
     for (const rel of ROWS.untidy) {
       const want = at(rel).slice(0, at(rel).lastIndexOf('/'));
@@ -170,7 +170,7 @@ async function run(t) {
       if (!check(!!y, `the page takes ${idOf}`, idOf)) continue;
       /* A call that failed or was refused keeps its own edge in a high contrast theme (claude-call-marks.css). */
       const boxes = y.rows.filter((r) => r.edge && !r.failed && ['Monitor', 'Bash', 'Edit', 'NotebookEdit'].includes(r.tool));
-      check(boxes.length >= 4 && boxes.every((r) => r.edge.color === y.well && (!['Bash', 'Monitor'].includes(r.tool) || r.edge.width === '1px')),
+      check(boxes.length >= 4 && boxes.every((r) => r.edge.color === y.well && (!['Bash', 'Monitor'].includes(r.tool) || hairline(r.edge.width))),
         `(${idOf}) every call's box has the well's edge, a shell call's and a Monitor's 1px`, { well: y.well, boxes: boxes.map((r) => [r.tool, r.edge]) });
       if (light) check(Math.abs(alphaOf(y.well) - 0.11) < 0.005, `(${idOf}) which is the text colour at 11%`, y.well);
       const p = row(y, 'Bash', (r) => r.input === ROWS.two.command);
