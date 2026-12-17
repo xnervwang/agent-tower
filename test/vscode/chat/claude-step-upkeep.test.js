@@ -14,8 +14,9 @@
  *                            yet, as when t1-menu-session runs alone, and keeps what a record has
  *   a long chain's card      the stand-in turn of claude-command-end asks for a chain of 6 commands or more with no
  *                            permission_suggestions, as the program does, and for a shorter command with them
- *   the long lines cut       claude-long-lines cuts its lines on a page 320px wide, and clicks the words after a cut
- *                            only where there is one
+ *   the long lines cut       claude-long-lines cuts its lines on a page narrowed until the change's box is 258px wide,
+ *                            as the panel cuts by the box's width, and clicks the words after a cut only where there
+ *                            is one
  *   four features' words     the count's button, the folds of a waiting row, Open in editor on a declined Write and a
  *                            stopped request opened again are told as the steps check them
  */
@@ -163,15 +164,19 @@ test('the stand-in asks for a chain of 6 commands or more with no permission_sug
   assert.equal(turn.commandsIn('a && b; c | d\n# note\ne || f'), 6, 'commands are counted across &&, ||, ;, | and lines, a comment line not counted');
 });
 
-test('claude-long-lines cuts its lines on a page 320px wide, and clicks the words after a cut only where there is one', () => {
+test('claude-long-lines cuts its lines on a page narrowed until the change\'s box is 258px wide, and clicks the words after a cut only where there is one', () => {
   const s = source('claude-long-lines.js');
-  assert.match(s, /^const NARROW = 320;$/m);
-  assert.doesNotMatch(s, /346/, 'no 346px page left in the step');
+  assert.match(s, /^const CUT_BOX = 258;$/m);
+  assert.match(s, /const narrow = Math\.round\(WIDE - \(\(e && e\.width\) \|\| WIDE\) \+ CUT_BOX\);\n\s*got = await sizeTo\(narrow\);/, 'the page narrowed by what the box is over 258px at 393px');
+  assert.doesNotMatch(s, /\b(?:346|320)\b|NARROW/, 'no page width of its own for the cut');
+  /* The panel's characters a row, (width - 98) / (.6 of 11.05px), at 24 or more; a line over 5 rows of them is cut. */
+  const per = (box) => Math.max(24, (box - 98) / (11.05 * 0.6));
+  assert.ok(5 * per(258) < 125 && 5 * per(258 + 8) >= 126, 'a 258px box cuts both lines of 125 and 126 characters, one 8px wider neither');
   const click = s.indexOf("await words.first().click()");
   assert.ok(click > 0 && s.lastIndexOf('if (await words.count() > 0) {', click) > 0, 'the click is made only when the words are there');
   const f = feature('claude-long-lines');
-  assert.match(f.what, /on a page about 320 pixels wide a line added or removed over 5 rows/);
-  assert.deepEqual(f.looks, ['claude-long-lines-01-wrap-393', 'claude-long-lines-02-cut-320', 'claude-long-lines-03-cut-320-hc']);
+  assert.match(f.what, /on a page narrowed until the change's box is about 258 pixels wide, as the panel cuts its lines by its box's width, a line added or removed over 5 rows/);
+  assert.deepEqual(f.looks, ['claude-long-lines-01-wrap-393', 'claude-long-lines-02-cut', 'claude-long-lines-03-cut-hc']);
   for (const look of f.looks) assert.ok(s.includes(`'${look}'`), `the step takes ${look}`);
 });
 
