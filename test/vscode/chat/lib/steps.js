@@ -405,6 +405,7 @@ const NEEDS = {
   'claude-mcp-row-turn-time': [],
   'claude-retry-note': [],
   'claude-side-head': [],
+  'claude-filter-commands': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

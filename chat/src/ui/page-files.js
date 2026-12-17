@@ -285,6 +285,10 @@ const STYLES = Object.freeze([
   /* The / and @ lists' corners and shadow and the / list's inks and lit row on a Claude Code or OpenCode page, after
      chat.css, claude-look.css, claude-command-sections.css and claude-menu-hover.css, whose rules for them it replaces. */
   ['media', 'claude-menu-look.css'],
+  /* The Filter commands… field of the menu the / button opens on a Claude Code or OpenCode page, its list and the
+     button pressed, after chat.css, claude-command-rows.css, claude-command-sections.css and
+     claude-composer-footer.css, whose rules for them it replaces. */
+  ['media', 'claude-command-filter.css'],
   /* A Claude Code page in plan mode and around a plan: the stop button's colour, a plan row's title and a failed turn's
      error words, after the sheets whose rules for these parts it replaces. */
   ['media', 'claude-plan-states.css'],
@@ -426,6 +430,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-footer-tab.js'],
   /* The program's version at the foot of the command menu, which chat.js reads as window.ClaudeVersionRow. */
   ['media', 'claude-version-row.js'],
+  /* The Filter commands… field of the menu the / button opens, which chat.js reads as window.ClaudeCommandFilter. */
+  ['media', 'claude-command-filter.js'],
   ['media', 'claude-file-name-link.js'],
   /* A command's output line by line, which chat.js draws its box with. */
   ['media', 'claude-out-lines.js'],

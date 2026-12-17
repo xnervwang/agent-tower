@@ -5006,6 +5006,10 @@ async function main() {
        there: the title and Bookmarks alone, 28px high with no hairline, not drawn before a title; the title renamed in
        its box, in Dark 2026 and Light 2026, on the stand-in claude program (lib/claude-side-head.js). */
     if (!real && step('claude-side-head')) await require('./lib/claude-side-head').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* The command menu the / button opens on a Claude Code page: a Filter commands… field at its top that has the
+       keyboard and filters the list, the box left as it was and the button drawn pressed, in a dark, a light and a high
+       contrast theme, with its keys, on the stand-in claude program (lib/claude-filter-commands.js). */
+    if (!real && step('claude-filter-commands')) await require('./lib/claude-filter-commands').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

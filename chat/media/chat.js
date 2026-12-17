@@ -2581,6 +2581,9 @@
   let attSeq = 0;
   /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
   let menu = null;
+  /* The Filter commands… field of the command menu the / button opens on a Claude Code or OpenCode page
+     (media/claude-command-filter.js); such a menu has `filter`. Set where the button is wired. */
+  let CF = null;
   /* A Codex page's log in Codex's words, with its Worked for lines and groups of calls (codex-timeline.js). */
   const CT = AGENT === 'Codex' && window.CodexTimeline ? window.CodexTimeline.create({ el, icon, api, entries: () => ordered, head: () => head, now: () => hostNow(), inFolder: (t) => inFolder(t), menuOpen: () => !!menu, lines: () => markLines() }) : null;
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
@@ -13333,8 +13336,11 @@
   }
 
   function closeMenu() {
+    const was = menu;
     menu = null;
     clearTimeout(fileTimer);
+    /* The / button's menu gives the keyboard back to the box while its field has it (media/claude-command-filter.js). */
+    if (was && was.filter) was.filter.closed();
     menuEl.hidden = true;
     menuEl.replaceChildren();
     delete menuEl.dataset.kind;
@@ -13621,26 +13627,33 @@
     /* The kind of list sets how wide it is drawn (chat.css #menu[data-kind]). */
     menuEl.dataset.kind = menu.kind;
     menuEl.hidden = false;
-    menuEl.replaceChildren(...rows);
-    if (anew) menuEl.scrollTop = 0;
+    /* The / button's menu draws its rows in the list under its field, which scrolls on its own; another list drawn in
+       its place puts the field away first. */
+    if (!menu.filter && 'filter' in menuEl.dataset && CF) CF.closed();
+    const pane = menu.filter ? menu.filter.list : menuEl;
+    if (pane === menuEl) menuEl.replaceChildren(...rows);
+    else menu.filter.fill(rows);
+    if (anew) pane.scrollTop = 0;
     /* The lit row comes into view the least way, a section's first row with the section's name over it, as the panel
        keeps room for the name and Codex's composer keeps its names in view, and the list's first row with the list at
        its top; on a Claude Code or OpenCode page the command menu's last row with the list at its end (VR.toEnd). Only
        the list scrolls: scrollIntoView would move the page too. */
-    const active = menuEl.querySelector('.menu-item.active');
+    const active = pane.querySelector('.menu-item.active');
     if (active) {
-      const from = menuEl.getBoundingClientRect().top + (menuEl.clientTop || 0) - menuEl.scrollTop;
+      const from = pane.getBoundingClientRect().top + (pane.clientTop || 0) - pane.scrollTop;
       const head = active.previousElementSibling;
       const room = head && head.classList.contains('model-group-label') ? head : active;
       const top = room.previousElementSibling ? room.getBoundingClientRect().top - from : 0;
       const bottom = active.getBoundingClientRect().bottom - from;
-      if (top < menuEl.scrollTop) menuEl.scrollTop = Math.max(0, top);
-      else if (bottom > menuEl.scrollTop + menuEl.clientHeight) menuEl.scrollTop = bottom - menuEl.clientHeight;
-      if (menu.kind === 'slash' && VR && VR.toEnd(menuEl, active)) menuEl.scrollTop = menuEl.scrollHeight - menuEl.clientHeight;
+      if (top < pane.scrollTop) pane.scrollTop = Math.max(0, top);
+      else if (bottom > pane.scrollTop + pane.clientHeight) pane.scrollTop = bottom - pane.clientHeight;
+      if (menu.kind === 'slash' && VR && VR.toEnd(pane, active)) pane.scrollTop = pane.scrollHeight - pane.clientHeight;
     }
   }
 
   function updateMenu() {
+    /* The / button's menu follows its own field, not the box. */
+    if (menu && menu.filter) { filterMenu(); return; }
     const caret = input.selectionStart;
     const text = input.value;
     /* The words after "/review " filter its menu while it is open. */
@@ -13922,7 +13935,48 @@
     accept(Number(row.dataset.index));
   });
   slashBtn.addEventListener('mousedown', (e) => e.preventDefault());
+  /* The / button's menu on a Claude Code or OpenCode page, as the Claude Code panel's new look opens it from its
+     button: its Filter commands… field takes the keyboard and filters the menu (filterMenu), the box keeps what it
+     holds, and the button pressed again closes it. A row is taken as one picked in the menu "/" typed in the box opens
+     (accept), with nothing in front of the box's words; once the menu closes with the keyboard in its field, the
+     keyboard goes back to the box. A box that starts with a slash opens the menu of its words, as before. */
+  CF = AGENT !== 'Codex' && NEW_LOOK && window.ClaudeCommandFilter ? window.ClaudeCommandFilter.create({ doc: document, menu: menuEl, button: slashBtn, box: input,
+    words: () => filterMenu(), keys: (e) => filterKeys(e), leave: () => { if (menu && menu.filter) closeMenu(); } }) : null;
+  function filterMenu() {
+    const t = window.ClaudeCommandFilter.typed(CF.value());
+    const items = window.ClaudeCommandFilter.listed(slashCommands(t.query, input.value), t);
+    /* The row lit stays lit while the words stay the same (a switch flipped, the commands said again). */
+    const keep = menu && menu.filter && menu.token.query === t.query ? menu.items[menu.index] : null;
+    const kept = keep ? items.findIndex((x) => x.name === keep.name && x.page === keep.page) : -1;
+    menu = { kind: 'slash', items, index: kept >= 0 ? kept : window.ClaudeCommandFilter.firstLit(t), token: { start: 0, end: 0, query: t.query }, filter: CF };
+    renderMenu();
+  }
+  function filterKeys(e) {
+    const lit = menu && menu.items[menu.index];
+    const act = window.ClaudeCommandFilter.keyAction(e, { count: menu ? menu.items.length : 0, index: menu ? menu.index : -1, empty: !CF.value() });
+    if (!act) return;
+    if (act === 'effort') { if (ES && lit && lit.action === 'effort-level' && effortShown()) stepEffortByKey(e, takeEffort); return; }
+    e.preventDefault();
+    e.stopPropagation();
+    if (act === 'stay') return;
+    if (act === 'close') { closeMenu(); return; }
+    if (act === 'down' || act === 'up') {
+      const n = menu.items.length;
+      menu.index = menu.index < 0 ? (act === 'down' ? 0 : n - 1) : (menu.index + (act === 'down' ? 1 : n - 1)) % n;
+      renderMenu();
+      return;
+    }
+    pickByTab = act === 'tab';
+    accept(menu.index);
+  }
   slashBtn.addEventListener('click', () => {
+    if (menu && menu.filter) { closeMenu(); return; }
+    if (CF && !input.value.startsWith('/')) {
+      CF.open();
+      filterMenu();
+      CF.focus();
+      return;
+    }
     if (!input.value) input.value = '/';
     input.focus();
     /* With words in the box the button still opens the commands, as the Claude Code panel's does (a copy a fork or a
@@ -14312,7 +14366,8 @@
     stepEffortByKey(e, takeEffort);
   });
   input.addEventListener('click', () => updateMenu());
-  input.addEventListener('blur', () => closeMenu());
+  /* The / button's menu closes once the focus leaves its own field (media/claude-command-filter.js). */
+  input.addEventListener('blur', () => { if (!(menu && menu.filter)) closeMenu(); });
   /* Esc pressed twice in the empty box of an idle Claude Code conversation opens the list /rewind opens, as in the
      Claude Code panel (C.escTwice): when the first Esc came, 0 for none. Any other key starts the count again. */
   let escAt = 0;
@@ -15244,7 +15299,7 @@
       historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       showReplyForks();
       placeholder();
-      if (document.activeElement === input) updateMenu();
+      if (document.activeElement === input || (menu && menu.filter)) updateMenu();
     } else if (m.type === 'caps') {
       const imagesWere = caps.replyImages;
       const osWas = caps.hostOs;
