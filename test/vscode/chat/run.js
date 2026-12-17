@@ -4577,6 +4577,11 @@ async function main() {
        the row's ink at the stamp's size and opacity, in a dark, a light and a high contrast theme, on the stand-in
        claude program (lib/claude-figures-window.js). */
     if (!real && step('claude-figures-window')) await require('./lib/claude-figures-window').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Esc with the focus on a waiting Claude Code card's answers declines it as Esc in its box does, the row ending in
+       Declined and the box's words going to the message box; on a folded card, and for a held key's repeat, it does
+       nothing; in a dark and a light theme and opened again from the transcript, on the stand-in claude program
+       (lib/claude-card-escape.js). */
+    if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
