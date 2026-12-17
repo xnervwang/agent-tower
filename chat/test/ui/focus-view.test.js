@@ -271,7 +271,7 @@ test('the page loads the words before chat.js and draws them in its log, working
   assert.match(PAGE, /const focusLineOf = FV \? FV\.rows\(\{/);
   assert.match(PAGE, /post: \(m\) => api\.postMessage\(m\),/, 'Run in background sends what the call row sends');
   assert.match(PAGE, /function placeFocusLines\(out\) \{\n\s*const lines = out \? P\.focusLines\(ordered\.map\(\(e\) => e\.item\), out\) : new Map\(\);\n\s*if \(!out\) focusOpen\.clear\(\);\n\s*focusLineOf\.place\(lines\);/);
-  assert.match(PAGE, /paintWorking\(lead, why \? '' : \[P\.workedWords\(worked\.ms\), thinking\]\.filter\(Boolean\)\.join\(' · '\), tail\);\n\s*paintFocusClock\(right\);/);
+  assert.match(PAGE, /paintWorking\(lead, \[P\.workedWords\(worked\.ms\), thinking\]\.filter\(Boolean\)\.join\(' · '\), tail\);\n\s*paintFocusClock\(right\);/);
   assert.match(PAGE, /FV\.fitClock\(c\.end, c\.long, c\.short, words\.right \+ 12, statusEl\.getBoundingClientRect\(\)\.right - 8\);/);
   assert.doesNotMatch(PAGE, /focusDoing|focusLineWords/, 'the call is no longer written after the working line\'s words');
 });

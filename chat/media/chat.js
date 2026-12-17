@@ -11685,8 +11685,8 @@
       statusEl.textContent = head.waitingFor === 'question' ? 'Waiting for your answer' : 'Waiting for you to allow or deny a request';
     } else {
       statusEl.className = 'working';
-      const asleep = !r && CC ? CC.status() : '';
-      if (asleep) { RN && RN.paint(statusEl, null, now); statusEl.textContent = asleep; return; }
+      const asleep = CC ? CC.status() : '';
+      if (asleep) { statusEl.textContent = asleep; return; }
       /* The calls still running whose rows are not in view, by name and since when. In Focus view, which hides them
          all, the line's right end says instead which call runs and since when, or when the last one ended, as Claude
          Code Plus writes it beside the panel's spinner (media/focus-view.js clockWords). */
@@ -11715,13 +11715,12 @@
       };
       /* While the conversation is compacted, the Claude Code panel's new look says so. */
       const compacting = lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running');
-      /* A retry whose reason the program names says it instead of the word and the time. */
-      const why = r ? RN.reasonOf(r, now) : null;
-      const lead = why ? why.words : compacting ? 'Compacting…' : AGENT === 'Claude Code' ? ccLead() : `${word}…`;
+      const lead = compacting ? 'Compacting…' : AGENT === 'Claude Code' ? ccLead() : `${word}…`;
       /* While Claude Code thinks without showing it, the panel adds "thinking · N tokens" after the time. */
       const thinking = AGENT === 'Claude Code' && Number.isInteger(head.thinkingTokens) ? P.thinkingWords(head.thinkingTokens) : '';
-      paintWorking(lead, why ? '' : [P.workedWords(worked.ms), thinking].filter(Boolean).join(' · '), tail);
+      paintWorking(lead, [P.workedWords(worked.ms), thinking].filter(Boolean).join(' · '), tail);
       paintFocusClock(right);
+      /* A retry whose reason the program names says it instead of the word and the time, with the note under it. */
       if (RN) RN.paint(statusEl, r, now);
     }
   }

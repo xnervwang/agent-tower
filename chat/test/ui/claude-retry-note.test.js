@@ -126,7 +126,7 @@ function fakeLine() {
     kids, dataset: {}, ownerDocument: doc,
     get lastElementChild() { return kids[kids.length - 1] || null; },
     appendChild(n) { const i = kids.indexOf(n); if (i >= 0) kids.splice(i, 1); kids.push(n); return n; },
-    querySelector(sel) { assert.equal(sel, ':scope > .st-note'); return kids.find((k) => k.className === 'st-note') || null; },
+    querySelector(sel) { const m = /^:scope > \.([\w-]+)$/.exec(sel); assert.ok(m, sel); return kids.find((k) => k.className === m[1]) || null; },
     toggleAttribute(a, on) { if (on) attrs.set(a, ''); else attrs.delete(a); },
     setAttribute(a, v) { attrs.set(a, v); },
     removeAttribute(a) { attrs.delete(a); },
@@ -136,11 +136,15 @@ function fakeLine() {
 
 test('paint marks the line and puts the note last, and takes them away with the retry', () => {
   const el = fakeLine();
-  const words = { className: 'st-word' };
+  const words = { className: 'st-word', textContent: 'Clauding…' };
+  const time = { className: 'st-time', textContent: '12s', hidden: false };
   el.appendChild(words);
+  el.appendChild(time);
   const r = { at: 0, waitMs: 15000, attempt: 7, maxAttempts: 15, reason: 'noAnswer' };
   RN.paint(el, r, 0);
   assert.equal(el.dataset.retry, 'warns');
+  assert.equal(words.textContent, 'No answer from the server', 'the reason in the word\'s place');
+  assert.equal(time.hidden, true, 'and no time after it');
   assert.ok(el.hasAttribute('data-retry-still') && el.hasAttribute('data-retry-note'));
   assert.equal(el.lastElementChild.className, 'st-note');
   assert.equal(el.lastElementChild.textContent, 'Retrying in 15s · attempt 7 of 15');
@@ -150,8 +154,11 @@ test('paint marks the line and puts the note last, and takes them away with the 
   assert.equal(el.lastElementChild, note, 'the same note, moved back to the end');
   assert.equal(el.dataset.retry, 'quiet');
   assert.ok(!el.hasAttribute('data-retry-still'), 'its dots move 2 seconds after it was due');
+  words.textContent = 'Clauding…';
+  time.hidden = false;
   RN.paint(el, { ...r, reason: undefined }, 0);
   assert.equal(el.dataset.retry, undefined, 'no reason, no data-retry');
+  assert.ok(words.textContent === 'Clauding…' && time.hidden === false, 'and the word and the time as the line has them');
   assert.ok(el.hasAttribute('data-retry-note'));
   RN.paint(el, null, 0);
   assert.ok(!el.kids.includes(note) && !el.hasAttribute('data-retry-note') && !el.hasAttribute('data-retry-still'));
@@ -162,9 +169,7 @@ test('the page paints its working line with it on a Claude Code or OpenCode page
   assert.ok(at('retry-note.css') > at('chat.css') && at('retry-note.css') > at('claude-look.css') && at('retry-note.css') < at('claude-view-under.css'));
   assert.match(CHAT, /const RN = AGENT !== 'Codex' && window\.ChatRetryNote \? window\.ChatRetryNote : null;/);
   assert.match(CHAT, /RN\.lapsed\(head\.retry, now\)/);
-  assert.match(CHAT, /const why = r \? RN\.reasonOf\(r, now\) : null;/);
-  assert.match(CHAT, /paintWorking\(lead, why \? '' : /);
-  assert.match(CHAT, /if \(RN\) RN\.paint\(statusEl, r, now\);/);
+  assert.match(CHAT, /paintFocusClock\(right\);\n[^\n]*\n\s*if \(RN\) RN\.paint\(statusEl, r, now\);/, 'after the line\'s own words');
   assert.doesNotMatch(CHAT, /Retrying, attempt/);
   assert.doesNotMatch(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'), /#status\.retry\b/);
 });

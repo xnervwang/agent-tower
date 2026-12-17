@@ -221,7 +221,7 @@ test("a Claude Code turn in progress reads as one of Claude Code's verbs, or of 
   assert.ok(PAGE.includes('if (verbsOwn) return claudeVerb(head.turnStartedAt, slot, verbsOwn.listed, verbsOwn.mode === \'replace\');'),
     "the listed words alone in replace mode, added to Claude Code's own in append mode");
   assert.ok(PAGE.includes('return listed ? `${word}…` : claudeVerb(head.turnStartedAt, slot);'), 'a host that sends the words only combined');
-  assert.ok(PAGE.includes("const lead = why ? why.words : compacting ? 'Compacting…' : AGENT === 'Claude Code' ? ccLead() : `${word}…`;\n      /* While Claude Code thinks without showing it, the panel adds \"thinking · N tokens\" after the time. */\n      const thinking = AGENT === 'Claude Code' && Number.isInteger(head.thinkingTokens) ? P.thinkingWords(head.thinkingTokens) : '';\n      paintWorking(lead, why ? '' : [P.workedWords(worked.ms), thinking].filter(Boolean).join(' · '), tail);"),
+  assert.ok(PAGE.includes("const lead = compacting ? 'Compacting…' : AGENT === 'Claude Code' ? ccLead() : `${word}…`;\n      /* While Claude Code thinks without showing it, the panel adds \"thinking · N tokens\" after the time. */\n      const thinking = AGENT === 'Claude Code' && Number.isInteger(head.thinkingTokens) ? P.thinkingWords(head.thinkingTokens) : '';\n      paintWorking(lead, [P.workedWords(worked.ms), thinking].filter(Boolean).join(' · '), tail);"),
     'an OpenCode turn has its word with "…", and every such page the time it has worked');
   assert.match(PAGE, /const compacting = lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'running'\);/,
     'while the conversation is compacted, the new look says "Compacting…", on every agent\'s page');

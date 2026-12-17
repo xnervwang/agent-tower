@@ -63,12 +63,18 @@
     return { words: said.words, warns: said.warns, still: now < dueAt(r) + UNDER_WAY_MS };
   }
 
-  /* Marks line `el` (the page's #status) for retry `r`, null for none, at `now`: its data-retry ('warns' or 'quiet')
-     when it names a reason, data-retry-still while the dots stand, and the note as its last part. */
+  /* Paints line `el` (the page's #status, as chat.js paintWorking left it) for retry `r`, null for none, at `now`: the
+     reason, when it names one, in its word's place (.st-word) with its time (.st-time) hidden, and its data-retry
+     ('warns' or 'quiet'); data-retry-still while the dots stand; and the note as its last part. */
   function paint(el, r, now) {
     const why = r ? reasonOf(r, now) : null;
-    if (why) el.dataset.retry = why.warns ? 'warns' : 'quiet';
-    else delete el.dataset.retry;
+    if (why) {
+      el.dataset.retry = why.warns ? 'warns' : 'quiet';
+      const word = el.querySelector(':scope > .st-word');
+      const time = el.querySelector(':scope > .st-time');
+      if (word && word.textContent !== why.words) word.textContent = why.words;
+      if (time) time.hidden = true;
+    } else delete el.dataset.retry;
     el.toggleAttribute('data-retry-still', !!why && why.still);
     let note = el.querySelector(':scope > .st-note');
     if (!r) { if (note) note.remove(); el.removeAttribute('data-retry-note'); return; }

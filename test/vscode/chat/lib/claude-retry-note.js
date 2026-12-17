@@ -73,7 +73,6 @@ async function run(t) {
       check(!!none && !!none.noteBox && !!none.wordBox && Math.abs(none.noteBox.left + none.notePad - none.wordBox.left) <= 0.5 && none.noteBox.top >= none.wordBox.bottom - 0.5,
         `${name}: the note is on a line of its own under the row, its words starting where the row's words start`, none && { note: none.noteBox, pad: none.notePad, word: none.wordBox });
       if (none) {
-        await t.page.mouse.move(2, 450);
         const look = { features: ['claude retry note'], part: '#workbench\\.parts\\.editor', settle: 0,
           expect: `A Claude Code conversation in a ${name} theme, no message sent, so the empty page's mark and Recent sessions stay in the middle. At the top of the log the working line reads "No answer from the server" with three small dots before it in a muted amber, not orange, and no time after it; on the line under it, in smaller grey figures that start under the "N" of "No", "Retrying in 15s · attempt 7 of 15" (or 14s). No "Retrying, attempt", no "unknown" anywhere.` };
         if (light) await shot('claude-retry-note-02-light', look);

@@ -355,6 +355,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'early-send.js'],
   ['media', 'agent-map-detail.js'],
   ['media', 'notice-queue.js'],
+  /* The working line's words and note while the agent retries a model call (window.ChatRetryNote), before chat.js,
+     which paints the line with it. */
+  ['media', 'retry-note.js'],
   ['media', 'view-state.js'],
   ['media', 'focus-view.js'],
   ['media', 'slash-match.js'],
@@ -439,9 +442,6 @@ const SCRIPTS = Object.freeze([
   ['media', 'plan-bar.js'],
   ['media', 'agent-own.js'],
   ['media', 'codex-turn.js'],
-  /* The working line's words and note while the agent retries a model call (window.ChatRetryNote), before chat.js,
-     which paints the line with it. */
-  ['media', 'retry-note.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
   ['media', 'chat.js'],
