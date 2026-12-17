@@ -1442,8 +1442,13 @@ async function commands(t) {
     { type: 'turnEnd', turnId: 'cm1', reason: 'endTurn', at: at(11) },
   ];
   await post(chat, viewOf(events, now));
-  const seen = await until(async () => { const r = await chat.evaluate(readCommands); return r.rows.length >= 3 ? r : null; }, 10000);
-  if (!check(!!seen, 'the Codex page draws the three commands\' rows', await chat.evaluate(readCommands))) return;
+  const drawn = await until(async () => { const r = await chat.evaluate(readCommands); return r.rows.length >= 3 ? r : null; }, 10000);
+  if (!check(!!drawn, 'the Codex page draws the three commands\' rows', await chat.evaluate(readCommands))) return;
+  /* The declined command's row is drawn as automatic review's in the page's pass over the log after its rows are made
+     (codex-timeline.js paintTimeline, from chat.js renderSide on the next animation frame): the rows are read once that
+     pass has drawn it so, or as they are when it does not in time. */
+  const seen = await until(async () => { const r = await chat.evaluate(readCommands); return r.rows[1] && r.rows[1].cls.includes('cx-autodeclined') ? r : null; }, 5000)
+    || await chat.evaluate(readCommands);
   const [ok, bad, bg] = seen.rows;
   check(!/Auto-review|Auto-reviewing|Requires explicit/.test(seen.seen), 'automatic review has no row of its own, for the command it let run nor for the one it declined', seen.seen.slice(0, 800));
   check(ok.summary === OK_LINE && !/\/bin\/bash/.test(ok.summary) && !ok.cls.includes('cx-autodeclined'), 'the command it let run is named without the shell round it', ok);

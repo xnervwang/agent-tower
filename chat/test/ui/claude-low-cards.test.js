@@ -109,6 +109,39 @@ test('a card rises only while what is over its answers can give way to the least
   assert.ok(q.card.hasAttribute('data-rises'), 'within a room of 266px the 114px left take the least, and the card rises');
 });
 
+test('a card with a file\'s change rises only while its folder line, its change at its least and the row under it fit over its answers with its title', () => {
+  /* A write card whose title has 4px under it, its folder line 2px over the change, the change at the 3.4 em it keeps
+     under 400 and 1px into the row under it. */
+  const change = ({ title = 42, ...opts }) => {
+    const p = page(opts);
+    const block = (cls, height, margins = {}) => ({ classes: new Set(cls.split(' ')), hidden: false, offsetHeight: height, margins });
+    const kids = [block('perm-title', title, { marginBottom: '4px' }), block('cc-file-line', 18, { marginBottom: '2px' }),
+      block('tool-diff perm-diff', 43.75, { marginBottom: '-1px' }), block('box-row', 23.4), p.actions];
+    const one = (e, sel) => {
+      const m = /^:scope > ((?:\.[\w-]+)+)$/.exec(sel.trim());
+      return !!m && m[1].split('.').filter(Boolean).every((c) => e.classes.has(c));
+    };
+    p.card.querySelectorAll = (q) => kids.filter((e) => q.split(',').some((sel) => one(e, sel)));
+    p.card.querySelector = (q) => p.card.querySelectorAll(q)[0] || null;
+    p.doc.defaultView.getComputedStyle = (e) => (e === p.card ? { fontSize: '13px', paddingTop: '8px', paddingBottom: '8px' }
+      : e === p.actions ? { marginTop: '8px' } : e.margins || {});
+    return p;
+  };
+  const rest = 18 + 2 + 43.75 - 1 + 23.4;
+  /* A Codex page's card in a 259px side bar 494px high: its title and its answers on two lines each. */
+  const p = change({ view: 259, natural: 303, room: 263, bottom: 305, logTop: 30, answers: 147 });
+  R.paint(p.card);
+  assert.ok(!p.card.hasAttribute('data-rises'), `within a room of 263px, its answers 155px with the margin over them, 16px of padding leave 92px, under the ${42 + 4 + rest}px`);
+  assert.equal(p.card.style.props['--risen'], undefined);
+  const lowest = R.lowestOf(p.card, p.doc.defaultView);
+  assert.ok(Math.abs(lowest - (42 + 4 + rest)) < 0.01, `the title, the folder line, the change and the row under it: ${lowest}`);
+  /* A title of nine lines, of which the panel keeps 7.5: the rest of it gives way, and the card rises. */
+  const q = change({ view: 340, natural: 366, room: 320, bottom: 380, title: 153, answers: 99 });
+  assert.ok(Math.abs(R.lowestOf(q.card, q.doc.defaultView) - (7.5 * 13 + rest)) < 0.01, 'the title counts 7.5 of its lines');
+  R.paint(q.card);
+  assert.ok(q.card.hasAttribute('data-rises'), `within a room of 320px, its answers 107px with the margin over them leave 197px, over the ${7.5 * 13 + rest}px`);
+});
+
 test('with the chat\'s text larger the step a card rises under grows with it, up to 600', () => {
   assert.equal(R.lowView(400, 16 / 13), true, '360 at 16px is 443');
   assert.equal(R.lowView(450, 16 / 13), false);
