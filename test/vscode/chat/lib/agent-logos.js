@@ -548,7 +548,7 @@ async function run(t) {
     }, label);
     const bars = [
       ['tab', 'Agent Tower: Open', 'New Codex Conversation in a Tab', 'editor-title'],
-      ['sidebar', 'Open the Chat Sidebar', 'Agent Tower: Open Codex in Side Bar', 'editor-title'],
+      ['sidebar', 'Open the Chat Sidebar', 'Agent Tower: Open Codex Sidebar', 'editor-title'],
     ];
     for (const [where, ours, codex] of bars) {
       await setting('agentTower.chat.tabBarButton', where === 'tab' ? undefined : where);

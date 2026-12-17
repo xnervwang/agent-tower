@@ -11,7 +11,8 @@
  * open claims the files by renaming them, tells it, and leaves a `.done` file for each, so that no window writes the
  * end down again, and a `<thread>.sent` file, so that the conversation hears at most once every BATCH_MS. An end, a
  * `.done` and a `.sent` file are kept KEEP_MS; a claim left by a window that went away mid-send is given back after
- * CLAIM_STALE_MS. Without a shared folder the same is kept in this process.
+ * CLAIM_STALE_MS, and one this process holds stays its own for as long as its notice waits (a notice may wait behind a
+ * card in the message box). Without a shared folder the same is kept in this process.
  */
 const fs = require('fs');
 const path = require('path');
@@ -40,6 +41,8 @@ const safe = (k) => String(k).replace(/[^A-Za-z0-9.-]/g, '-').slice(0, 160);
  */
 function createEnds({ folder = () => '', now = Date.now } = {}) {
   const mem = { ends: new Map(), done: new Map(), sent: new Map() };
+  /* The claim files this process holds until it has told their ends or given them back. */
+  const mine = new Set();
   const dir = () => { try { return folder() || ''; } catch (_) { return ''; } };
   const ensure = (d) => { try { fs.mkdirSync(d, { recursive: true }); return true; } catch (_) { return false; } };
 
@@ -78,6 +81,7 @@ function createEnds({ folder = () => '', now = Date.now } = {}) {
     for (const n of names) {
       const file = path.join(d, n);
       if (SENDING.test(n)) {
+        if (mine.has(file)) continue;
         let st = null;
         try { st = fs.statSync(file); } catch (_) { /* gone */ }
         if (st && now() - st.mtimeMs > CLAIM_STALE_MS) { try { fs.renameSync(file, file.replace(SENDING, '')); } catch (_) { /* taken */ } }
@@ -112,7 +116,7 @@ function createEnds({ folder = () => '', now = Date.now } = {}) {
     for (const e of waiting().get(id) || []) {
       const from = path.join(d, `${e.key}.json`);
       const to = `${from}.${process.pid}.sending`;
-      try { fs.renameSync(from, to); taken.push({ e, to }); } catch (_) { /* another window took it */ }
+      try { fs.renameSync(from, to); taken.push({ e, to }); mine.add(to); } catch (_) { /* another window took it */ }
     }
     return {
       ends: taken.map((t) => t.e),
@@ -120,9 +124,10 @@ function createEnds({ folder = () => '', now = Date.now } = {}) {
         for (const t of taken) {
           try { fs.writeFileSync(path.join(d, `${t.e.key}.done`), JSON.stringify({ at: now() })); } catch (_) { /* told again at worst */ }
           unlink(t.to);
+          mine.delete(t.to);
         }
       },
-      back() { for (const t of taken) { try { fs.renameSync(t.to, t.to.replace(SENDING, '')); } catch (_) { /* gone */ } } },
+      back() { for (const t of taken) { mine.delete(t.to); try { fs.renameSync(t.to, t.to.replace(SENDING, '')); } catch (_) { /* gone */ } } },
     };
   }
 
