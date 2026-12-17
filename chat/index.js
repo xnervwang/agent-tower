@@ -3085,7 +3085,13 @@ function start(context, log, gate, channel, core) {
       const files = (given.length ? given : ed ? [ed.document.uri] : []).filter((u) => u.scheme === 'file');
       const open = typeof vscode.TabInputTextMerge === 'function' ? vscode.window.tabGroups.all.flatMap((g) => g.tabs)
         .filter((tab) => tab.input instanceof vscode.TabInputTextMerge && files.some((u) => String(u) === String(tab.input.result))) : [];
-      if (open.length) { tell('Finish or close the open merge editor first. Choose Don\'t Save to keep the conflict markers that the agent needs.'); return false; }
+      /* A warning, as Claude Code's; a Claude Code conversation in front (or none yet, which opens one) is named. */
+      if (open.length) {
+        const front = frontChat();
+        const engine = front && front.conversation ? front.conversation.engine : '';
+        warn(`Finish or close the open merge editor first. Choose Don't Save to keep the conflict markers that ${!engine || engine === 'claude' ? 'Claude' : 'the agent'} needs.`);
+        return false;
+      }
       const refs = files.map((u) => mentions.refFor(u.fsPath, { folders: folderPaths() })).filter(Boolean);
       if (!refs.length) { tell('There is no file to add.'); return false; }
       /* A Claude Code conversation leaves out a file whose path Claude Code would read as another mention, and says
