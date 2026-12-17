@@ -109,8 +109,8 @@ test('an MCP call\'s row, the editor\'s problems among them, has nothing under i
 });
 
 test('an MCP call\'s row wraps its server\'s name and its words where the row runs out, the words moving whole', () => {
-  const ROW = rulesOf(read('claude-row-look.css'));
-  const FILE = rulesOf(read('tool-file-row.css'));
+  const ROW = rulesOf(read('tool-file-row.css'));
+  const FILE = ROW;
   const LEAD = 'body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead';
   assert.deepEqual(of(ROW, LEAD), { display: 'block', flex: '1 1 auto', 'min-width': '0', 'text-wrap': 'balance' });
   /* Every other row's lead is no box of its own; this outweighs that. */

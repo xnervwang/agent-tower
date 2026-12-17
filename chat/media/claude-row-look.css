@@ -416,25 +416,3 @@ body:not([data-agent="Codex"]) .cc-live-box > .cc-live-note {
   color: var(--cc-quiet, var(--at-ink-quiet));
   font-size: var(--small);
 }
-/* An MCP call's row on a Claude Code page, the editor's problems among them: the server's name and the tool's words are
-   one run of balanced lines that wraps where the row runs out, the tool's words moving whole to the next line rather
-   than cut at the row's end, and the dot between them is in the text's weight, as the panel's new look writes the row.
-   On one line, as wherever the row is wide enough, nothing changes. Only a Claude Code page marks such a row (chat.js
-   mcp-call). */
-body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead {
-  display: block;
-  flex: 1 1 auto;
-  min-width: 0;
-  text-wrap: balance;
-}
-body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-name {
-  white-space: normal;
-}
-body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-summary {
-  display: inline-block;
-  max-width: 100%;
-  vertical-align: top;
-}
-body:not([data-agent="Codex"]) .tool.mcp-call > .tool-head > .tool-lead > .tool-summary::before {
-  font-weight: 400;
-}
