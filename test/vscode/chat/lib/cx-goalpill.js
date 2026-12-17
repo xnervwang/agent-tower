@@ -31,7 +31,8 @@ function measure(w) {
   const sum = bg && bg.querySelector('summary');
   const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
   const kids = () => [...tools.children].filter((n) => n !== bg && shown(n));
-  const boxes = () => kids().map((n) => { const r = n.getBoundingClientRect(); return [n.id || n.className, Math.round(r.left), Math.round(r.top), Math.round(r.width)]; });
+  /* Where each part is in the row, from the row's top: the line under it grows the box upward, moving the row as a whole. */
+  const boxes = () => { const top = tools.getBoundingClientRect().top; return kids().map((n) => { const r = n.getBoundingClientRect(); return [n.id || n.className, Math.round(r.left), Math.round(r.top - top), Math.round(r.width)]; }); };
   const cut = (n) => !!n && shown(n) && n.scrollWidth > n.clientWidth + 1;
   const words = [document.querySelector('#tools .model-pill #model'), document.querySelector('#tools .cx-mode .cx-mode-words'), document.querySelector('#tools #ideCtx > span:not(.codicon)')];
   const tr = tools.getBoundingClientRect(), send = document.getElementById('send').getBoundingClientRect();
