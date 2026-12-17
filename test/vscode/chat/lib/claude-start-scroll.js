@@ -188,12 +188,18 @@ async function run(t) {
           expect: 'An empty Claude Code conversation in Dark Modern in a window about 320 pixels high. In the middle a square block with a thin grey outline, its lower part fading out above the message box; at the right edge of the page, a few pixels under the header, a narrow grey thumb about 4 pixels wide and 2 pixels from the edge. Not a block running on under the message box with no thumb beside it.' });
       }
 
-      // A turn of the wheel scrolls it to its end, turned once the page has the pointer over the empty page.
+      /* A turn of the wheel scrolls it to its end, turned once the page has the pointer over the empty page. A move into
+         the page can leave it with the pointer where it was (seen on Windows in the second theme), so the pointer is
+         moved again, a pixel to one side and back, until the page has it there. */
       const outer = await f.locator(BOX).first().boundingBox();
       let pointed = false;
       if (outer) {
-        await page.mouse.move(outer.x + 12, outer.y + outer.height / 2);
-        pointed = !!(await until(async () => (await f.evaluate(pointerIn, BOX).catch(() => false)) || null, 5000, 50));
+        let side = 0;
+        pointed = !!(await until(async () => {
+          await page.mouse.move(outer.x + 12 + side, outer.y + outer.height / 2);
+          side = 1 - side;
+          return (await f.evaluate(pointerIn, BOX).catch(() => false)) || null;
+        }, 5000, 100));
         if (pointed) await page.mouse.wheel(0, 600);
       }
       check(pointed, `(${name}) the page has the pointer over the empty page before the wheel turns`,
