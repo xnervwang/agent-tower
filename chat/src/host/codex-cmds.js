@@ -17,7 +17,7 @@
  *   Open Codex Sidebar                      the sidebar, with the Codex conversation it holds, else a new Codex
  *                                           conversation's page in it, as New Chat in ChatGPT Sidebar. The editor title
  *                                           bar's Codex button with tabBarButton set to `sidebar` runs it as Agent
- *                                           Tower: Open Codex in Side Bar (tabBarSidebar), a name of the kind Claude
+ *                                           Tower: Open Codex Sidebar (tabBarSidebar), a name of the kind Claude
  *                                           Code gives its title bar buttons: Codex's extension has a button named Open
  *                                           Codex Sidebar on that bar
  *   Ctrl+N                                  in a Codex chat tab whose message box has the focus, a new Codex conversation
