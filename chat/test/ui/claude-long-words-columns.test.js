@@ -34,6 +34,15 @@ test('the page width to try: the pixels of the missing or extra columns away, at
   assert.equal(COL.widthFor(393, 40, 41, 0.2), 394, 'at least a pixel');
 });
 
+test('the page moves a little at a time until the new file\'s line holds the columns and the Edit\'s one fewer', () => {
+  assert.ok(COL.STEP * 2 < 6.63, 'a step is less than half a column');
+  assert.equal(COL.nextWidth(398, 41, 40, 41), 398, 'both hold theirs: left as it is');
+  assert.equal(COL.nextWidth(398, 41, 39, 41), 400, 'the Edit\'s line a column short: wider');
+  assert.equal(COL.nextWidth(392, 40, 38, 41), 394, 'both short: wider');
+  assert.equal(COL.nextWidth(405, 42, 41, 41), 403, 'the new file\'s line a column over: narrower');
+  assert.equal(COL.nextWidth(402, 41, 41, 41), 400, 'the Edit\'s line a column over: narrower');
+});
+
 test('each width the step sizes the page to names columns the panel\'s rows were measured at', () => {
   const src = fs.readFileSync(STEP, 'utf8');
   const widths = src.match(/const WIDTHS = Object\.freeze\(\[([\s\S]*?)\]\);/);
@@ -42,6 +51,6 @@ test('each width the step sizes the page to names columns the panel\'s rows were
   assert.deepEqual(wants, [[393, 41], [346, 34], [346, 34], [700, 68]]);
   const PANEL_ROWS = Object.fromEntries([...src.matchAll(/^ {2}(\d+): \[$/gm)].map((m) => [m[1], true]));
   for (const [, want] of wants) assert.ok(PANEL_ROWS[want], `the panel's rows at ${want} columns are in PANEL_ROWS`);
-  assert.match(src, /COL\.widthFor\(page, held, want, first\.ch\)/, 'the page is moved toward those columns');
+  assert.match(src, /COL\.nextWidth\(page, held, edit, want\)/, 'the page is moved toward those columns');
   assert.match(src, /const cols = COL\.columnsOf\(fetchRow\.lines\[0\]\.width, fetchRow\.lines\[0\]\.ch\);/, 'the rows are compared at the columns read off the line');
 });

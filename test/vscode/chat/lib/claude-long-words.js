@@ -234,16 +234,20 @@ async function run(t) {
       await c.f.evaluate(bringIn, "fetch('https://example.com/api");
       let seen = await settled(tag);
       if (!check(!!seen, `${tag} at ${px}px: the rows are drawn for the width of their box`, seen)) continue;
-      /* The columns a page of this width gives a line depend on the machine's monospace font: the page is moved by the
-         pixels of the missing or extra columns until the line holds those the panel's rows were measured at. */
+      /* The columns a page of this width gives a line depend on the machine's monospace font: the page is moved a
+         little at a time until the new file's line holds those the panel's rows were measured at and the Edit's added
+         line one fewer, as the panel's (claude-long-words-columns.js nextWidth). */
       let page = got;
       const tried = [];
-      for (let i = 0; i < 3 && seen; i++) {
+      for (let i = 0; i < 12 && seen; i++) {
         const first = seen.rows[0].lines[0];
+        const added = seen.rows[3].lines.find((l) => l.kind === '+') || first;
         const held = COL.columnsOf(first.width, first.ch);
-        tried.push({ page, cols: held, ch: first.ch });
-        if (held === want) break;
-        page = await sizeTo(COL.widthFor(page, held, want, first.ch));
+        const edit = COL.columnsOf(added.width, added.ch);
+        tried.push({ page, cols: held, edit, ch: first.ch });
+        const next = COL.nextWidth(page, held, edit, want);
+        if (next === page) break;
+        page = await sizeTo(next);
         await c.f.evaluate(bringIn, "fetch('https://example.com/api");
         seen = await settled(tag);
       }
@@ -258,7 +262,8 @@ async function run(t) {
       check(lines.length === 6 && notesRow.lines.map((l) => l.kind).join('') === ' -+',
         `${tag} at ${px}px: the three new files' lines and the Edit's unchanged, removed and added line`, lines.map((l) => [l.kind, l.text]));
       const cols = COL.columnsOf(fetchRow.lines[0].width, fetchRow.lines[0].ch);
-      check(cols === want, `${tag} at ${px}px: the line holds the ${want} columns the panel's rows were measured at (${tried.map((t) => `${t.page}px: ${t.cols} of ${t.ch}px`).join(', ')})`, tried);
+      const editCols = COL.columnsOf(notesRow.lines[2].width, notesRow.lines[2].ch);
+      check(cols === want && editCols === want - 1, `${tag} at ${px}px: the new file's line holds the ${want} columns the panel's rows were measured at and the Edit's ${want - 1} (${tried.map((t) => `${t.page}px: ${t.cols}/${t.edit} of ${t.ch}px`).join(', ')})`, tried);
 
       // LW1. Each line's <wbr>s and kept arrows where the panel puts them, for the characters a row of its box holds.
       const texts = [WORDS.call, WORDS.arrows, null, WORDS.see, WORDS.old, WORDS.new];

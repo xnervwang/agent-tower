@@ -24,4 +24,14 @@ function widthFor(page, cols, want, ch) {
   return want > cols ? page + step : page - step;
 }
 
-module.exports = { columnsOf, widthFor };
+/* The page width to try next for the new file's line to hold `want` columns and the Edit's added line, whose text the
+   panel draws a column narrower, `want` - 1, where a page `page` pixels wide gives them `file` and `edit`: `page` once
+   both do, else STEP pixels toward them, less than half a column, so that the step does not jump past the widths where
+   both hold theirs. */
+const STEP = 2;
+function nextWidth(page, file, edit, want) {
+  if (file === want && edit === want - 1) return page;
+  return file > want || (file === want && edit > want - 1) ? page - STEP : page + STEP;
+}
+
+module.exports = { columnsOf, widthFor, nextWidth, STEP };
