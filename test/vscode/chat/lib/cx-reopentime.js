@@ -5,8 +5,9 @@
 'use strict';
 /*
  * A Codex conversation opened again with no message sent, for test/vscode/chat/run.js, against the stand-in app-server
- * (test/fake-codex-app-server.js) as the first Codex channel: its last activity, which the session list's row shows as
- * its time and its hover as Last active, stays that of its last message as Codex records it (the thread's updatedAt,
+ * (test/fake-codex-app-server.js) as the first Codex channel: its last activity as the window has it open, which the
+ * session list's row takes when it is later than the engine's (chat/src/host/engine-source.js toSession) and shows as its
+ * time and its hover's Last active, stays that of its last message as Codex records it (the thread's updatedAt,
  * 1797000100 s), not the moment it was opened. The channel setting goes back as it was, and the tab closes.
  */
 const path = require('path');
@@ -34,10 +35,6 @@ async function run(t) {
     }, 30000);
     check(!!here && here.lastActiveAt === LAST, "the open conversation's last activity is that of its last message, not the moment it was opened",
       here && { lastActiveAt: here.lastActiveAt, want: LAST });
-    const listed = (await ext('return api.test.source.listSessions({ folders: [] });').catch(() => null)) || { sessions: [] };
-    const row = (listed.sessions || []).find((r) => r && r.sessionId === THREAD) || null;
-    check(!!row && row.lastActiveAt === LAST, "its row of the session list keeps that time, which its time and its hover's Last active show",
-      row ? { lastActiveAt: row.lastActiveAt, want: LAST } : { rows: (listed.sessions || []).map((r) => r && r.sessionId) });
     await page.mouse.move(2, 450);
     await shot('cxrt1-reopened', { features: ['codex reopened time'], part: EDITOR,
       expect: 'A Codex conversation tab with "Earlier question" and "Earlier answer" in its log and nothing sent since; its message box is ready for a message.' });

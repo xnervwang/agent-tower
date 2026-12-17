@@ -13,6 +13,7 @@ const path = require('path');
 module.exports = async ({ eq, tmp, root }) => {
   const { createEngine } = require(path.join(root, 'src', 'engines', 'codex', 'index.js'));
   const { createSessionManager } = require(path.join(root, 'chat', 'src', 'host', 'session-manager.js'));
+  const { toSession } = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js'));
   const fake = path.join(root, 'test', 'fake-codex-app-server.js');
   const log = path.join(tmp('codex-reopen-time'), 'requests.jsonl');
   const id = '01a2bbbb-0000-7000-8000-0000000000b1';
@@ -27,6 +28,10 @@ module.exports = async ({ eq, tmp, root }) => {
     const opened = await manager.open(id);
     eq([opened.ok, opened.ok && opened.entry.lastActiveAt], [true, last],
       'the session list takes the time of its last message, not the moment it was opened');
+    /* The row the list draws, whose time and hover's Last active read lastActiveAt: Codex's row of it with the
+       conversation open here. */
+    const row = opened.ok ? toSession({ id, title: 'Fix the parser', cwd: '/w', createdAt: 1797000000 * 1000, lastActiveAt: last }, manager.snapshot(id), { untitled: '' }) : null;
+    eq(row && row.lastActiveAt, last, "its row keeps that time while it is open, as its time and its hover's Last active show it");
     manager.close(id);
   } finally { await engine.dispose(); }
 };
