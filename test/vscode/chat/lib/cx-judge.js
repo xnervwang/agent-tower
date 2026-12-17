@@ -72,7 +72,7 @@ async function run(t) {
       "each block's copy button puts its code on the clipboard with no line break at its end, as Codex's panel copies it (a block of two lines and one of one line)", got);
     await page.mouse.move(2, 450);
     await shot('cxj1-code-copied', { features: ['codex code block copy'], part: EDITOR,
-      expect: 'A Codex conversation tab: "Show me two code blocks" in your message, under it a reply "Two blocks:" with two code blocks, the first headed Python with the lines "x = 1" and "print(x)", the second with the one line print("hi"); the second block\'s copy button at its top right shows a tick.' });
+      expect: 'A Codex conversation tab: "Show me two code blocks" in your message, under it a reply "Two blocks:" with two code blocks, the first headed Python with the lines "x = 1" and "print(x)", the second with the one line print("hi"); the copy button at the top right of each block shows a tick.' });
 
     // J2. Persistent mode.
     const before = asked().length;
@@ -102,6 +102,7 @@ async function run(t) {
     const after = { menu: await chat.evaluate(readMenu), model: await chat.evaluate(readModel) };
     check(!!again && !after.menu && after.model.effort === 'Persistent' && /Long/.test(after.model.name),
       "picked again while the conversation's model takes the effort, it lists nothing and the pill stays", after);
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
     await page.mouse.move(2, 450);
     await shot('cxj3-persistent-on', { features: ['codex persistent mode'], part: EDITOR,
       expect: 'A Codex conversation tab whose model pill under the message box names the model GPT Long, with "Persistent" after its name; no menu is open over the box.' });
