@@ -14480,9 +14480,14 @@
     /* Shift+Tab moves the permission mode on to the next one, as in Claude Code's panel. */
     if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)) {
       const sel = optionSels.mode;
-      const stepped = sel && !sel.hidden && !sel.disabled ? C.nextMode([...sel.options].filter((o) => !o.disabled).map((o) => o.value), sel.value) : null;
+      const next = sel && !sel.hidden && !sel.disabled ? C.nextMode([...sel.options].filter((o) => !o.disabled).map((o) => o.value), sel.value) : null;
       /* Bypass permissions the running program refused is passed over for the default mode, as Claude Code's panel does. */
-      const next = stepped === 'bypassPermissions' && (modeOption() || {}).bypassRefused === true ? 'default' : stepped;
+      if (next === 'bypassPermissions' && (modeOption() || {}).bypassRefused === true) {
+        e.preventDefault();
+        sel.value = 'default';
+        sel.dispatchEvent(new Event('change'));
+        return;
+      }
       if (next === 'bypassPermissions' && CL && CL.askBypassSwitch(true)) { e.preventDefault(); return; }
       if (next) {
         e.preventDefault();
