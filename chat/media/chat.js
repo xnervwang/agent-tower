@@ -15256,10 +15256,10 @@
     loadBar.querySelector('.load-retry').disabled = m.busy === true;
   }
 
-  /* The head's `exited` ({ at, by, details }) on a Claude Code or OpenCode page: the agent's program quit while a turn
+  /* The head's `exited` ({ at, by, details, open?, end? }) on a Claude Code or OpenCode page: the agent's program quit while a turn
      ran, and a red box over the log says so, as the Claude Code panel's new look does: its error mark, "<agent> stopped
      unexpectedly.", "Send a message to continue this session.", Details with the signal or exit code, which opens to
-     what the engine said, Show logs (and on a Claude Code page Troubleshooting 10px after it, to its troubleshooting page), and ×
+     `details` and is open from the start when `open`, Show logs (and on a Claude Code page Troubleshooting 10px after it, to its troubleshooting page), and ×
      at the right, which closes it for that exit while the page lives. The next message takes it away (view-model
      reduce). A program that ended with exit code 1 having written words to its error output (`failed`) is an ordinary
      error in the same box, as the panel tells of it: its words for the exit, then that output open, then the links. */
@@ -15285,6 +15285,7 @@
       fold.addEventListener('click', () => {
         detail.hidden = !detail.hidden;
         fold.setAttribute('aria-expanded', detail.hidden ? 'false' : 'true');
+        if (!detail.hidden && exitBox && exitBox.end) detail.scrollTop = detail.scrollHeight;
       });
       const logs = el('button', 'exit-logs', 'Show logs');
       logs.type = 'button';
@@ -15317,11 +15318,15 @@
     put(exitBox.title, said.title);
     put(exitBox.next, said.next);
     put(exitBox.foldWords, said.fold);
-    if (exitBox.at !== x.at) {
-      exitBox.detail.hidden = true;
-      exitBox.fold.setAttribute('aria-expanded', 'false');
+    /* Details is open from the start when the program's error output may say why it stopped (`open`), as the panel's
+       is; it opens at its end for an output that lost its start (`end`). */
+    const fresh = exitBox.at !== x.at;
+    if (fresh) {
+      exitBox.detail.hidden = x.open !== true;
+      exitBox.fold.setAttribute('aria-expanded', x.open === true ? 'true' : 'false');
     }
     exitBox.at = x.at;
+    exitBox.end = x.end === true;
     /* An ordinary error's output is open under its words, a line to a row so that a line too long for the box goes on
        under its own start, as the panel's does. */
     const failed = typeof said.output === 'string';
@@ -15330,10 +15335,15 @@
     if (failed) {
       if (exitBox.output !== said.output) exitBox.detail.replaceChildren(...said.output.split('\n').map((line) => el('span', 'exit-line', line)));
       exitBox.detail.hidden = false;
-    } else put(exitBox.detail, String(x.details || ''));
+    } else if (exitBox.output !== null || exitBox.details !== x.details) {
+      /* What Details opens to, a line to a row as the panel draws it. */
+      exitBox.detail.replaceChildren(...String(x.details || '').split('\n').map((line) => el('span', 'exit-line', line)));
+    }
     exitBox.output = failed ? said.output : null;
+    exitBox.details = failed ? null : x.details;
     exitBox.fold.hidden = failed || !x.details;
     exitBox.box.hidden = false;
+    if (fresh && !failed && !exitBox.detail.hidden && exitBox.end) exitBox.detail.scrollTop = exitBox.detail.scrollHeight;
   }
 
   /* 'parent' { parent: { id, title, agentName? }, open }: a sub-agent's tab has a line above the log with a back arrow to the

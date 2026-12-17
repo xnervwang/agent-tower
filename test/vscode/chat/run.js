@@ -5298,6 +5298,10 @@ async function main() {
        and without a comment on the plan, and the key that goes into it, on the stand-in claude program
        (lib/claude-plan-deny-key.js). */
     if (!real && step('claude-plan-deny-key')) await require('./lib/claude-plan-deny-key').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
+    /* Details in the box over a Claude Code page's log once the program stops unexpectedly having written words to its
+       error output: open from the start to that output and the exit's sentence, as the Claude Code panel has it
+       (lib/claude-exit-details.js). */
+    if (!real && step('claude-exit-details')) await require('./lib/claude-exit-details').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
