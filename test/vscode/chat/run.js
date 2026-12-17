@@ -5168,6 +5168,11 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* A Claude Code page's message box and its row of buttons as the Claude Code panel's new look has them: the / button's
+       tooltip, a recent session's tooltip on its title only, the send button's tint and arrow in Plan and Accept edits
+       with nothing to send, and the mode button ringed whole, in a dark and a light theme, on the stand-in claude
+       program (lib/claude-composer-row.js). */
+    if (!real && step('claude-composer-row')) await require('./lib/claude-composer-row').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
