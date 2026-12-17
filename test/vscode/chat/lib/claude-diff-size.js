@@ -25,6 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('./t2-cards');
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 const MESSAGE = '[turn:claude-row-diff] Raise the version, write the total and raise its limit.';
 /* The width the Claude Code panel draws a change bigger from (its YL). */
@@ -36,7 +37,8 @@ const NARROW_PAGE = 420;
    { width, notApplied, coloured, split, rows: { size, line, top, bottom }, lines: [{ k, cell, size, line, height, left,
    right, top, bottom, first, last }], want: { editor, secondary, meta, wide } }: `size` and `line` the font size and
    the line height, `left`, `right`, `top` and `bottom` of a line the space around its words, `first` and `last`
-   whether its top or bottom is the box's, `cell` whether it is a cell of a pair side by side; `want` the editor's size,
+   whether its top or bottom is the box's inside its edge (within one screen pixel where the window is zoomed out),
+   `cell` whether it is a cell of a pair side by side; `want` the editor's size,
    12/13 and 0.85 of the chat's, and the bigger of the first two. Null when no row shows such a change. */
 function readSizes(has) {
   const diff = [...document.querySelectorAll('#log .tool .tool-diff')].find((d) => !d.hidden && [...d.querySelectorAll('.diff-text')].some((t) => t.textContent.includes(has)));
@@ -44,6 +46,12 @@ function readSizes(has) {
   const px = (v) => parseFloat(v) || 0;
   const r2 = (n) => Math.round(n * 100) / 100;
   const box = diff.getBoundingClientRect();
+  /* The box draws its own edge, as the panel's new look does (media/claude-diff-edge.css): its lines start inside it. */
+  const ds = getComputedStyle(diff);
+  const inTop = box.top + px(ds.borderTopWidth);
+  const inBottom = box.bottom - px(ds.borderBottomWidth);
+  const onePx = 1 / window.devicePixelRatio;
+  const by = onePx > 1 ? onePx : 0.5;
   const list = diff.querySelector('.diff-rows');
   const ls = getComputedStyle(list);
   const lines = [...list.querySelectorAll('.diff-row')].filter((r) => !r.classList.contains('d-none')).map((r) => {
@@ -55,7 +63,7 @@ function readSizes(has) {
     const clear = s.borderLeftStyle !== 'none' && s.borderLeftColor === 'rgba(0, 0, 0, 0)' ? px(s.borderLeftWidth) : 0;
     return { k: r.classList.contains('d-add') ? 'add' : r.classList.contains('d-del') ? 'del' : r.classList.contains('d-gap') ? 'gap' : 'ctx', cell: !!r.closest('.diff-split'),
       size: px(t.fontSize), line: px(t.lineHeight), height: r2(b.height), left: clear + px(s.paddingLeft), right: px(s.paddingRight), top: px(s.paddingTop), bottom: px(s.paddingBottom),
-      first: Math.abs(b.top - box.top) <= 0.5, last: Math.abs(b.bottom - box.bottom) <= 0.5 };
+      first: Math.abs(b.top - inTop) <= by, last: Math.abs(b.bottom - inBottom) <= by };
   });
   const root = getComputedStyle(document.body);
   const editor = px(root.getPropertyValue('--vscode-editor-font-size')) || 12;
@@ -153,7 +161,7 @@ async function run(t) {
     check(!!denied && !!edit && (denied.rows.size < edit.rows.size || near(edit.want.wide, edit.want.secondary)),
       "wide: the declined Edit's lines are smaller than the allowed Edit's", { denied: denied && denied.rows.size, edit: edit && edit.rows.size });
     await f.evaluate(bringIn, 'function total(items) {');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('diff-size-01-wide', { features: ['claude-diff-size'], part: C.EDITOR,
       expect: 'A Claude Code conversation as wide as the window. The Edit row of pyproject.toml, open, its change side by side or in one column, and the Write row of total.js, open, its lines in one column: the words of both in the same size as each other, the editor\'s size, as big as the code in an editor, the lines evenly spaced with no gap between one line and the next; a green first line reaching the top edge of its box. Further down, the declined Edit row of total.js, its two lines in smaller words than the rows above. Not: the Write\'s lines smaller than the Edit\'s, a strip of the box\'s own colour above a green first line, or a gap between one line of the Edit and the next.' });
 
@@ -177,7 +185,7 @@ async function run(t) {
     const small = narrow[0] ? narrow[0].want.meta : 0;
     for (const [r, what] of [[narrow[0], 'the Edit'], [narrow[1], 'the Write'], [narrow[2], 'the declined Edit']]) sizedAs(check, r, small, what, 'narrow');
     await f.evaluate(bringIn, 'function total(items) {');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('diff-size-02-narrow', { features: ['claude-diff-size'], part: C.EDITOR,
       expect: 'The same conversation in a narrow group on the left, an empty group on the right. The Edit row of pyproject.toml and the Write row of total.js, open, their words smaller than in the wide picture, both in the same small size, the long line of total.js wrapping; a green first line still reaching the top edge of its box. Not: the Edit\'s or the Write\'s words as big as in the wide picture, or one of the two rows bigger than the other.' });
 
@@ -195,7 +203,7 @@ async function run(t) {
     }
     await setting('workbench.colorTheme', 'Default Dark Modern');
     await f.evaluate(bringIn, 'function total(items) {');
-    await page.mouse.move(5, 5);
+    await pointerAway(page, f, until);
     await shot('diff-size-03-chosen', { features: ['claude-diff-size'], part: C.EDITOR,
       expect: 'The same conversation in the narrow group, in Dark Modern, with VS Code\'s chat code size set to 16: the Edit row of pyproject.toml and the Write row of total.js, open, their words bigger than in the narrow picture before, as big as or bigger than the reply\'s words, the long line of total.js wrapping onto more lines. Not: the code as small as in the narrow picture before.' });
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;');

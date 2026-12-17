@@ -194,10 +194,13 @@ Once you are done, remove the comment.`;
 }
 
 /* The status bar's words after the chat tabs VS Code did not restore were opened again: "Codex tabs" when `engines`,
-   the agents of the tabs reopened, are all Codex, else "conversation tabs". */
+   the agents of the tabs reopened, are all Codex, "Claude Code tabs" when they are all Claude, as each agent's own
+   extension words it, else "conversation tabs". */
+const DROPPED_AGENT_WORDS = { codex: 'Codex', claude: 'Claude Code' };
 const droppedNote = (n, engines = []) => {
-  const all = Array.isArray(engines) && engines.length > 0 && engines.every((e) => e === 'codex');
-  return `Reopened ${n} ${all ? 'Codex' : 'conversation'} tab${n === 1 ? '' : 's'} VS Code did not restore`;
+  const one = Array.isArray(engines) && engines.length > 0 && engines.every((e) => e === engines[0]) ? engines[0] : null;
+  const agent = (one && Object.prototype.hasOwnProperty.call(DROPPED_AGENT_WORDS, one) && DROPPED_AGENT_WORDS[one]) || 'conversation';
+  return `Reopened ${n} ${agent} tab${n === 1 ? '' : 's'} VS Code did not restore`;
 };
 
 /* A setting's value the user set, in any scope; undefined while it has only its default. */

@@ -10,7 +10,8 @@
  * does not decide, since that is often a split to the right, and no new split is opened.
  *
  * placeChat() (agentTower.chat.lockEditorGroups, agentTower.chat.openSessionsInActiveGroup): a conversation picked in a
- * list with openSessionsInActiveGroup on goes into the active group. Otherwise, with lockEditorGroups on, it goes into a
+ * list with openSessionsInActiveGroup on goes into a group that already holds chat tabs, as Claude Code's panel opens a
+ * session where its tabs are, and only with no such group into the active one. Otherwise, with lockEditorGroups on, it goes into a
  * group that holds chat tabs alone, else into an empty group, else into a new group beside the active one, and that
  * group is locked once the tab is in it, so that files open in the others. With lockEditorGroups off, chatColumn()
  * decides and nothing is locked. Returns { viewColumn, lock }.
@@ -22,10 +23,15 @@ function groupsOf(vscode, isChatTab) {
   });
 }
 
+/* A group that holds chat tabs: one of chat tabs alone first, the active one before the others. */
+function groupWithChats(groups) {
+  const pick = (test) => (groups.find((g) => g.isActive && test(g)) || groups.find(test) || {}).viewColumn;
+  return pick((g) => g.chats > 0 && g.other === 0) || pick((g) => g.chats > 0);
+}
+
 function chatColumn(vscode, isChatTab) {
   const groups = groupsOf(vscode, isChatTab);
-  const pick = (test) => (groups.find((g) => g.isActive && test(g)) || groups.find(test) || {}).viewColumn;
-  const found = pick((g) => g.chats > 0 && g.other === 0) || pick((g) => g.chats > 0);
+  const found = groupWithChats(groups);
   if (found) return found;
   const columns = groups.map((g) => g.viewColumn).filter((c) => typeof c === 'number');
   return columns.length ? Math.min(...columns) : vscode.ViewColumn.One;
@@ -33,6 +39,8 @@ function chatColumn(vscode, isChatTab) {
 
 function placeChat(vscode, isChatTab, { lock = true, fromList = false, inActiveGroup = false } = {}) {
   if (fromList && inActiveGroup) {
+    const found = groupWithChats(groupsOf(vscode, isChatTab));
+    if (found) return { viewColumn: found, lock: false };
     const active = vscode.window.tabGroups.activeTabGroup;
     if (active && typeof active.viewColumn === 'number') return { viewColumn: active.viewColumn, lock: false };
   }

@@ -13,7 +13,7 @@
  *   thing or a class, or when it follows a word that declares a function; a property when a single dot is right before
  *   it; in a script, a tag or an attribute when it stands in markup; a type when it starts with a capital letter that a
  *   small one follows; a variable otherwise. The names of JavaScript's and TypeScript's own types of value, and of
- *   Rust's, are primitives.
+ *   Rust's, are primitives; Python's `self` and `super`, but as a member, are its own, a parameter's too.
  * - A run of marks (marksKind) is an operator, but a script's arrow is a declaration, and an angle bracket alone, or a
  *   script's colon, is one only with a space on each side.
  * - In Python a minus right before a number is part of the number, a decorator is a function, and an expression set
@@ -27,7 +27,8 @@
  * gives them as { text, kind }, the same text in order, pieces of one kind side by side joined. It tells the pieces
  * without a kind (plain text, a function's parameters) and those of an expression set into a string by their names and
  * marks, and, in JavaScript, TypeScript and Python, the names highlight.js knows as built in or as classes as any other
- * name, keeping those that are the language's own types and `this`, `self` and `super`. A language not in LANGUAGES
+ * name, keeping those that are the language's own types and `this`, `self` and `super` (Python's but as a member,
+ * which is a property). A language not in LANGUAGES
  * keeps its pieces.
  */
 (function (root, factory) {
@@ -55,6 +56,9 @@
   const ONE_NAME = new RegExp(`^${NAME}$`, 'u');
   const OPERATOR = /^(?::=|[=<>!&|+\-*/%^~?]+)$/;
   const SELF = /^(?:this|self|super)$/;
+  /* Python's words for the object itself and its parent class, which are its own wherever they stand but as a member:
+     a parameter's `self` as much as `self.size`, and `super` before its bracket. */
+  const PYTHON_SELF = /^(?:self|super)$/;
   /* An expression set into a Python string: its opening brace and what follows up to a quote, a conversion, a format,
      an equals sign or its closing brace; what it has of those before that brace; the brace. */
   const PYTHON_EXPRESSION = /^(\{[^}':!=]+)([!:=][^}]*)?(\})$/;
@@ -72,6 +76,7 @@
   function nameKind(word, line, start, end, id) {
     const before = line.slice(0, start);
     const member = line[start - 1] === '.' && line[start - 2] !== '.';
+    if (!member && id === 'python' && PYTHON_SELF.test(word)) return 'self';
     if (!member && PRIMITIVES[id] && PRIMITIVES[id].test(word)) return 'primitive';
     if (line[end] === '(' && !/\b(?:new|class|record) $/.test(before)) return 'function';
     if (member) return 'property';
@@ -160,7 +165,7 @@
         out.push({ text: '-', kind: marksKind('-', whole, start, start + 1, id) }, { text: p.text.slice(1), kind });
         continue;
       }
-      const builtIn = (scope === 'built_in' && kind !== 'primitive') || (scope === 'variable.language' && !SELF.test(p.text)) || /^title\.class\b/.test(scope);
+      const builtIn = (scope === 'built_in' && kind !== 'primitive') || (scope === 'variable.language' && (!SELF.test(p.text) || id === 'python')) || /^title\.class\b/.test(scope);
       if (builtIn && PLAIN_BUILT_INS.has(id) && ONE_NAME.test(p.text)) { out.push({ text: p.text, kind: nameKind(p.text, whole, start, at, id) }); continue; }
       out.push({ text: p.text, kind });
     }

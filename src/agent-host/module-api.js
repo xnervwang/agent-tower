@@ -16,7 +16,9 @@
  *                          `key` as src/supervisors/keys.js makes it, OpenCode's with the source id in
  *                          use (src/source-ids.js). The conversations the host has open come first, `open` and
  *                          `running`: a message reaches them whether or not a window shows them (`shown`); not one
- *                          made for a page that waits for its first message (inner.standsBy). The others
+ *                          made for a page that waits for its first message (inner.standsBy). One of them with
+ *                          `unstarted` true is a Codex conversation that has had no message yet
+ *                          (codex-deliver.js unstartedRecord), which takes no message from another one. The others
  *                          come from the engines' lists as stopped; that list is read again in the background once it
  *                          is LIST_MS old, so a call never waits, as a background listing (listSessions opts.background):
  *                          one that starts no engine program and keeps none running, so that a host no window is
@@ -122,8 +124,9 @@ function waitingWhy(conv) {
  * inner (host.js): records (Map of host key to record), open(id, cwd), create(cwd, opts), close(rec, opts), backend(),
  * listSessions(opts) (optional: the backend's listing, in turn with the host's other listings, listings.js),
  * stateOf(rec), standsBy(rec) (optional: whether the record was made for a page that waits for its first message),
- * recordOut(rec), send(key, text, extra) (the host's send request), hand(key, text, extra) (the message
- * handed to the conversation with its receipt, src/delivery-receipt.js; null when the host does not have it open),
+ * userAtOf(rec) (optional: when the user last wrote in it), recordOut(rec), send(key, text, extra) (the host's send
+ * request), hand(key, text, extra) (the message handed to the conversation with its receipt, src/delivery-receipt.js;
+ * null when the host does not have it open),
  * actions (window-actions.js), runsUnasked(engine) (null when that cannot be told), now(), log(line), inbound({ config,
  * cwd }) (optional, for the checks: Claude Code's crossSessionInbound in place of chat/src/host/peer-inbound.js's
  * reading). A record's `handed` lists the latest messages handed to it with their receipts.
@@ -131,6 +134,8 @@ function waitingWhy(conv) {
 function createModuleApi(inner) {
   const log = (line) => { try { inner.log(line); } catch (_) { /* not logged */ } };
   const now = inner.now || Date.now;
+  /* When the user last wrote in a conversation the host runs, leaving out the messages that were not the user's. */
+  const userAtOf = (rec) => (typeof inner.userAtOf === 'function' ? inner.userAtOf(rec) : Number(rec.conv && rec.conv.lastUserAt) || 0);
   const requests = new Map();
   let listed = [];
   let listedAt = 0;
@@ -192,8 +197,9 @@ function createModuleApi(inner) {
       const c = rec.conv;
       out.push({ key, sourceId: sourceIdOf(rec.engine), sessionId: rec.id, engine: rec.engine, label: LABELS[rec.engine] || rec.engine,
         title: String(c.title || ''), cwd: String(c.cwd || ''), activity: inner.stateOf(rec), running: true, waitingFor: waitingFor(c),
-        lastUserAt: Number(c.lastUserAt) || 0, lastActiveAt: Number(rec.lastActiveAt) || 0, createdAt: createdOf.get(rec.id) || 0,
-        plan: planOf(rec.engine, rec.id), open: true, shown: rec.clients.size > 0, supervises: true, procs: procsOf(rec.id) });
+        lastUserAt: userAtOf(rec), lastActiveAt: Number(rec.lastActiveAt) || 0, createdAt: createdOf.get(rec.id) || 0,
+        plan: planOf(rec.engine, rec.id), open: true, shown: rec.clients.size > 0, supervises: true, procs: procsOf(rec.id),
+        ...(codexDeliver.unstartedRecord(rec) ? { unstarted: true } : {}) });
     }
     for (const r of listed) {
       if (seen.has(r.id) || child(r.id)) continue;

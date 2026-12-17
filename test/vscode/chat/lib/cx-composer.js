@@ -17,7 +17,8 @@
  *                      "/stat" lights Status and Enter takes it: the Status dialog over the page, with no Session/Chat
  *                      row before the first message, closed by Esc, by its × and by a click beside it.
  *   cx-composer-page   another new conversation: a 6000-character paste leaves the box empty for a card over it with
- *                      its first words and Show in text field, which puts the words back, and × takes it away; the page's notes in
+ *                      its first words and Show in text field in Codex's card look (52px high, the icon in a 40px square,
+ *                      the × only under the pointer), which puts the words back, and × takes it away; the page's notes in
  *                      one place of toasts, the newest first and three shown; the button back to the end of a long log,
  *                      marked with a dot once rows come in below.
  *   cx-composer-turn   a turn that asks to run three commands: Enter in the empty box answers the first request with its
@@ -340,6 +341,37 @@ async function pageStep(t) {
   const { chat } = await openCodex(t);
   if (!check(!!chat, 'a second new Codex conversation opens a Codex page')) { await leave(t, 1); return; }
 
+  /* The parts of the empty message box it shares with the Claude Code panel, as that panel's new look has them: the
+     text's room, the placeholder in the quiet ink, Focus view dimmed while off, the model a 26px button read out as
+     Switch model or effort. */
+  const shared = await chat.evaluate(() => {
+    const box = document.getElementById('input');
+    const cs = getComputedStyle(box);
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--at-ink-quiet)';
+    document.body.appendChild(probe);
+    const quiet = getComputedStyle(probe).color;
+    probe.remove();
+    const focus = document.getElementById('focusBtn');
+    const model = document.getElementById('model');
+    return { empty: box.value === '', padding: cs.padding, height: box.getBoundingClientRect().height,
+      placeholder: getComputedStyle(box, '::placeholder').color, quiet,
+      /* The rule that colours the placeholder, from the page's own sheets, where the pseudo-element's computed style
+         is the box's own. */
+      placeholderRule: [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } })
+        .filter((r) => { try { return /^[^,]*::placeholder$/.test(r.selectorText || '') && box.matches(r.selectorText.replace(/::placeholder$/, '')); } catch { return false; } })
+        .map((r) => r.style.getPropertyValue('color').trim()).pop() || '',
+      focusOpacity: focus && focus.getAttribute('aria-pressed') !== 'true' ? getComputedStyle(focus).opacity : '',
+      modelHeight: model ? model.getBoundingClientRect().height : 0, modelLabel: model ? model.getAttribute('aria-label') : '' };
+  });
+  check(shared.empty && shared.padding === '12px 3px 10px 11px' && Math.abs(shared.height - 41.5) <= 0.6,
+    'the empty message box\'s text 12px under its edge, 10px over the buttons, 11px in at the left and 3px at the right, the box 41.5px high, as the Claude Code panel\'s', shared);
+  check(!!shared.quiet && (shared.placeholder === shared.quiet || shared.placeholderRule === 'var(--at-ink-quiet)'),
+    'the placeholder in the quiet ink, as the Claude Code panel draws its own', shared);
+  check(shared.focusOpacity === '0.6', 'the Focus view button at 0.6 of its opacity while Focus view is off', shared);
+  check(Math.abs(shared.modelHeight - 26) <= 0.5 && shared.modelLabel === 'Switch model or effort',
+    'the model button 26px high and read out as Switch model or effort, as the Claude Code panel\'s', shared);
+
   /* A long paste, through the clipboard and the key that pastes. */
   const words = filler(6000);
   await call('await vscode.env.clipboard.writeText(arg); return true;', words);
@@ -363,8 +395,41 @@ async function pageStep(t) {
   check(!!pasted && pasted.name.startsWith('Reply with exactly: PASTED. The lines below are filler. line 0000') && pasted.name.endsWith('…')
     && pasted.show === 'Show in text field' && pasted.remove === 'Remove pasted text attachment' && pasted.above,
     'the card is over the box with the paste\'s first words on one line, Show in text field under them and Remove pasted text attachment', pasted);
+  /* Its look, as Codex's panel draws the card: about 52px by 224px, the icon in a 40px filled square, the first words
+     at 13px in the page's own colour, and the × out of sight until the pointer is on the card. */
+  const pasteOff = () => chat.hover('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
+  const pasteLook = () => chat.evaluate(() => {
+    const card = [...document.querySelectorAll('#dock .att-paste, #composer .att-paste')].find((c) => c.getBoundingClientRect().width > 0);
+    if (!card) return null;
+    const r = card.getBoundingClientRect();
+    const icon = card.querySelector(':scope > .codicon');
+    const ir = icon ? icon.getBoundingClientRect() : { width: 0, height: 0 };
+    const name = card.querySelector('.att-name');
+    const x = card.querySelector('.att-remove');
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--vscode-foreground)';
+    document.body.append(probe);
+    const page = getComputedStyle(probe).color;
+    probe.remove();
+    return { w: Math.round(r.width), h: Math.round(r.height), iconW: Math.round(ir.width), iconH: Math.round(ir.height),
+      iconFill: icon ? getComputedStyle(icon).backgroundColor : '', nameSize: name ? getComputedStyle(name).fontSize : '',
+      nameColor: name ? getComputedStyle(name).color : '', page, x: x ? getComputedStyle(x).opacity : '' };
+  });
+  await pasteOff();
+  const looks = await pasteLook();
+  check(!!looks && looks.h >= 50 && looks.h <= 54 && looks.w >= 200 && looks.w <= 228,
+    'the paste card is about 52px high and 224px wide, as Codex\'s panel draws it', looks);
+  check(!!looks && looks.iconW === 40 && looks.iconH === 40 && !/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(looks.iconFill),
+    'its icon sits in a 40px filled square', looks);
+  check(!!looks && looks.nameSize === '13px' && looks.nameColor === looks.page,
+    'its first words are in the page\'s own size and colour', looks);
+  check(!!looks && looks.x === '0', 'its × is out of sight while the pointer is off the card', looks);
+  await chat.hover('#dock .att-paste .att-name, #composer .att-paste .att-name', { timeout: 5000 }).catch(() => {});
+  const hovered = await pasteLook();
+  check(!!hovered && hovered.x === '1', 'its × shows while the pointer is on the card', hovered);
+  await pasteOff();
   await shot('cx-composer-paste', { features: ['codex long paste'], part: EDITOR,
-    expect: 'A new Codex conversation whose message box is empty, with one card over it: a note icon, "Reply with exactly: PASTED. The lines below are filler. line 0000 of a long paste…" on one line cut with "…", and under it "Show in text field ›" underlined, and a × at the card\'s right. No pasted words in the box.' });
+    expect: 'A new Codex conversation whose message box is empty, with one card over it about 52px high: a note icon in a 40px rounded grey square, "Reply with exactly: PASTED. The li…" in the page\'s own size and colour on one line cut with "…", and under it "Show in text field ›" small, grey and underlined; no × on the card while the pointer is off it. No pasted words in the box.' });
   await chat.click('#dock .att-paste .cx-paste-show, #composer .att-paste .cx-paste-show');
   const restored = await until(() => read().then((r) => (r.whole && !r.cards ? r : null)), 5000);
   check(!!restored, 'Show in text field puts the paste\'s words back in the box and takes the card away', restored || await read());

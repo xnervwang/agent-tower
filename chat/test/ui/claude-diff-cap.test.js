@@ -191,6 +191,7 @@ function standIn(width) {
     }
   }
   doc.createElement = (tag) => new El(tag);
+  doc.createElementNS = (ns, tag) => new El(tag);
   doc.createTextNode = text;
   doc.body = new El('body');
   const win = { document: doc, innerWidth: 800, innerHeight: 900, navigator: { userAgent: 'Linux' },
@@ -220,15 +221,16 @@ test('the row draws the lines a fold shows, the rest\'s text hidden until found,
   assert.equal(rest.textContent.split('\n').length, 110);
   const foot = () => box.children.find((c) => c.classList.contains('diff-foot'));
   const words = () => foot().children.map((b) => b.textContent);
-  assert.deepEqual(words(), ['110 more lines'], 'after the rest, its words and a chevron');
+  assert.deepEqual(words(), ['110 more lines'], 'after the rest, its words and a caret');
   const btn = foot().children[0];
   assert.equal(btn.type, 'button');
-  assert.equal(btn.children[0].className, 'codicon codicon-chevron-down');
+  assert.equal(btn.children[0].getAttribute('class'), 'diff-fold-caret');
   assert.ok(box.children.indexOf(rest) < box.children.indexOf(foot()));
   btn.fire('click');
   assert.deepEqual(drawn, [10, 50]);
   assert.deepEqual(words(), ['70 more lines', 'Show less']);
-  assert.equal(foot().children[1].children[0].className, 'codicon codicon-chevron-up');
+  assert.equal(foot().children[1].children[0].getAttribute('class'), 'diff-fold-caret');
+  assert.ok(foot().children[1].className.split(' ').includes('less'), 'Show less, whose caret the sheet turns up');
   foot().children[0].fire('click');
   assert.deepEqual(drawn, [10, 50, 120]);
   assert.deepEqual(words(), ['Show less'], 'all shown');
@@ -321,6 +323,8 @@ function rulesOf(css) {
     const head = body.slice(i, open).trim();
     let depth = 1, j = open + 1;
     while (j < body.length && depth) { if (body[j] === '{') depth++; else if (body[j] === '}') depth--; j++; }
+    /* The rules of a container query, each with the query it holds under (`at`). */
+    if (head.startsWith('@container')) { out.push(...rulesOf(body.slice(open + 1, j - 1)).map((r) => ({ ...r, at: head }))); i = j; continue; }
     const decl = {};
     for (const part of body.slice(open + 1, j - 1).split(/;(?![^(]*\))/)) {
       const colon = part.indexOf(':');
@@ -332,7 +336,8 @@ function rulesOf(css) {
   return out;
 }
 const sheet = (file) => rulesOf(fs.readFileSync(path.join(MEDIA, file), 'utf8'));
-const declOf = (rules, selector) => Object.assign({}, ...rules.filter((r) => r.selector === selector).map((r) => r.decl));
+/* What the rules for `selector` set whatever the box's size: not those of a container query. */
+const declOf = (rules, selector) => Object.assign({}, ...rules.filter((r) => r.selector === selector && !r.at).map((r) => r.decl));
 const FOLD = sheet('claude-diff-fold.css');
 const CAP = sheet('claude-box-cap.css');
 const CMD = sheet('claude-command-cap.css');
@@ -361,8 +366,9 @@ test('a row\'s lines do not scroll; its buttons are the panel\'s, and the rest a
   assert.equal(declOf(FOLD, `${ROW} .diff-fold-more:hover`).color, 'var(--cc-primary)');
   const fv = declOf(FOLD, `${ROW} .diff-fold-more:focus-visible`);
   assert.deepEqual([fv.outline, fv['outline-offset']], ['1px solid var(--at-accent)', '-2px']);
-  const icon = declOf(FOLD, `${ROW} .diff-fold-more > .codicon`);
-  assert.deepEqual([icon.margin, icon['font-size'], icon['vertical-align']], ['0 -2px 0 3px', '12px', 'round(.3em - 6px, 1px)']);
+  /* The caret is the new look's (claude-fold-caret.test.js). */
+  const icon = declOf(FOLD, `${ROW} .diff-fold-more > .diff-fold-caret`);
+  assert.deepEqual([icon.margin, icon['vertical-align']], ['0 -2px 0 3px', 'round(.3em - var(--cc-fold-caret) / 2, 1px)']);
   const rest = declOf(FOLD, `${ROW} > .diff-rest:not([hidden])`);
   assert.deepEqual([rest['max-height'], rest.overflow, rest.padding, rest['border-block'], rest['white-space'], rest['tab-size']],
     ['21lh', 'auto', '6px 10px', '1px solid var(--at-box-border)', 'pre', '2']);
@@ -376,7 +382,8 @@ test('a card\'s change is held to 40% of the view or 13.5 lines (11 when long), 
   assert.equal(box['max-height'], 'calc(min(var(--view, 100vh) * .4, var(--vscode-chat-font-size, 13px) * var(--cap, 13.5)) + var(--spare))');
   assert.equal(box['--spare'], 'calc(var(--vscode-chat-font-size, 13px) * 1.85)');
   assert.equal(box['overflow-y'], 'auto');
-  assert.deepEqual([box['flex-shrink'], box['min-height']], ['1', 'calc-size(max-content, min(size, 5.25em))'], 'what gives way on the card');
+  assert.deepEqual([box['flex-shrink'], box['min-height']], ['1', 'calc-size(max-content, min(size, var(--vscode-chat-font-size, 13px) * .99 * 5.25))'],
+    'what gives way on the card, keeping 5.25 lines of the panel\'s box, whose text is .99 of the chat\'s size');
   assert.equal(declOf(CAP, `${CARD} > .perm-diff[data-long]`)['--cap'], '11');
   assert.equal(declOf(CAP, `${CARD} > .perm-diff[data-full]`)['--spare'], '0px');
   const lines = declOf(CAP, `${CARD} > .perm-diff > .diff-rows`);

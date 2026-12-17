@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { readModel } = require('./claude-default-label');
+const { pointerAway } = require('./pointer-away');
 
 const PROFILE = 'claude-default-label';
 const DARK = 'Default Dark Modern';
@@ -67,7 +68,7 @@ async function run(t) {
   const when = (read, ok, ms = 20000) => until(async () => { const r = await read().catch(() => null); return r && ok(r) ? r : null; }, ms, 200);
   /* Picks model `id` from the model list and waits for the program to have moved to it and the button to say `name`. */
   const pick = async (id, name) => {
-    await page.mouse.move(2, 2);
+    await pointerAway(page, c.f, until);
     await c.f.click('#model');
     await when(model, (r) => r.open && r.rows.some((x) => x.id === id));
     const before = moved().length;
@@ -114,7 +115,7 @@ async function run(t) {
     for (const which of [DARK, LIGHT]) {
       const tag = which === DARK ? 'dark' : 'light';
       if (which !== DARK) await theme(which);
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
       const got = await when(card, (r) => r.theme === tag && r.open && r.parts[1] === 'Opus 5.5' && !!r.want);
       inks[tag] = got ? got.ink : '';
       check(!!got && got.ink === got.want, `${tag}: the card's model name is in the dialog's quiet ink, ${got ? got.want : '?'}`, got || await card());

@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { INSIDE, OUTSIDE, DONE } = require('../helper/stand-in-turns/claude-file-row-long-path');
+const { pointerAway } = require('./pointer-away');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -63,7 +64,10 @@ function readLongRows() {
       const all = words ? lines(words) : [];
       const bottom = cut ? cut.getBoundingClientRect().bottom : 0;
       const shown = all.filter((l) => l.top < bottom - 1);
-      return { tool: name.textContent, file: file.textContent, hover: file.title, fileLines: lines(file).length,
+      /* The hover shown over the file's name: the title of the nearest element from the name out that has one, as the
+         browser picks it; null for none. */
+      const tipped = file.closest('[title]');
+      return { tool: name.textContent, file: file.textContent, hover: tipped ? tipped.getAttribute('title') : null, fileLines: lines(file).length,
         dir: dir && !dir.hidden ? { folder: words ? words.textContent : dir.textContent, title: dir.title, whole: dir.hasAttribute('data-whole'),
           colour: ds.color, size: ds.fontSize, lineHeight: ds.lineHeight, box: box(dir),
           cut: cut ? { box: box(cut), direction: getComputedStyle(cut).direction, overflow: getComputedStyle(cut).textOverflow, clamp: getComputedStyle(cut).webkitLineClamp } : null,
@@ -128,10 +132,10 @@ async function run(t) {
         got.rows.map((r) => [r.tool, r.file, r.dir && r.dir.folder]));
       for (const r of near) {
         const d = r.dir;
-        /* The program names the file from the folder it runs in, which a system may write otherwise (a drive letter's
-           case, a link resolved): its hover ends in a path that long ending in the file's path from the workspace. */
-        check(r.fileLines === 1 && r.hover.length > CUT && norm(r.hover).endsWith(`/${INSIDE.file}`),
-          `${tag}: ${r.tool}'s file name is whole on one line, the whole path in its hover`, { file: r.file, lines: r.fileLines, hover: r.hover });
+        /* As on the panel, the name has no hover of its own, nor the row's: the folder after it gives the rest of the
+           path (claude-file-name-link.js tipOf). */
+        check(r.fileLines === 1 && !r.hover,
+          `${tag}: ${r.tool}'s file name is whole on one line, with no hover`, { file: r.file, lines: r.fileLines, hover: r.hover });
         check(norm(d.folder) === insideDir && norm(d.title) === insideDir,
           `${tag}: ${r.tool}'s folder is the file's whole folder from the workspace, which is also its hover`, { folder: d.folder, title: d.title });
         check(!!d.cut && d.cut.direction === 'rtl' && d.cut.overflow === 'ellipsis' && d.lines === 1 && d.first < d.cut.box.left - 20
@@ -142,14 +146,14 @@ async function run(t) {
       }
       if (far) {
         const d = far.dir;
-        check(far.fileLines === 1 && far.hover.endsWith(outside), `${tag}: the outside Read's file name is whole on one line, the whole path in its hover`, { file: far.file, lines: far.fileLines, hover: far.hover });
+        check(far.fileLines === 1 && !far.hover, `${tag}: the outside Read's file name is whole on one line, with no hover`, { file: far.file, lines: far.fileLines, hover: far.hover });
         check(d.folder === outsideDir && d.title === outsideDir, `${tag}: the outside Read's folder is its whole folder from the root, which is also its hover`, { folder: d.folder, title: d.title });
         check(!!d.cut && d.cut.clamp === '4' && d.shown >= 2 && d.shown <= 4 && (d.lines === d.shown || d.shown === 4)
           && Math.abs(d.cut.box.height - d.shown * parseFloat(d.lineHeight)) <= SLACK && Math.abs(d.first - d.cut.box.left) <= SLACK && d.box.top >= far.name.bottom - 2,
         `${tag}: the outside Read's folder is on up to four lines of their own under its name, one longer cut at the end of the fourth`, d);
         check(d.size === '12px' && d.lineHeight === '18px' && d.colour === got.quiet, `${tag}: in the panel's quiet ink, 12px on 18px lines`, { size: d.size, lineHeight: d.lineHeight, colour: d.colour, quiet: got.quiet });
       }
-      await page.mouse.move(2, 450);
+      await pointerAway(page, c.f, until);
       const opts = { features: ['claude-file-row-long-path'], part: common.EDITOR,
         expect: `A Claude Code conversation in a ${tag} theme, its page about ${WIDTH} pixels wide on the left, an empty group on the right. In the log, after the message: "Read notes.toml" with notes.toml in the link colour and whole, then after it on the same line in smaller grey words its folder cut at its start, "…household-supplies/final-reviewed" or a little more of it, ending near the row's right end; "Read notes.toml" with, on four lines of their own under it, its folder from the root in grey, broken after slashes, the fourth ending in "…"; "Edit notes.toml" with its folder cut at its start as the first Read's, "+1 −1" at its right and its change under it; and the reply "${DONE}". No row shows a path in place of the file's name, and none has a path cut at its end with "…" after the tool's name.` };
       if (which === DARK) await shot('claude-file-row-long-path-01-dark', opts);

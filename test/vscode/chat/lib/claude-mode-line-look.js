@@ -44,6 +44,7 @@ const { inks, EXPECT } = require('./claude-styleset');
 const { learnPlace, learnTop } = require('./claude-mode-line-place');
 const PM = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'media', 'claude-permission-mode.js'));
 const SP = require('./screen-px');
+const { pointerAway } = require('./pointer-away');
 
 /* The chat's page this wide, as in a window of common size with an editor beside the chat. */
 const WIDTH = 393;
@@ -136,7 +137,7 @@ async function run(t) {
   let f = conv.f;
   let changedTheme = false;
   const lineNow = () => f.evaluate(readLine);
-  const focus = async () => { await f.focus('#input'); await page.mouse.move(5, 5); };
+  const focus = async () => { await f.focus('#input'); await pointerAway(page, f, until); };
   try {
     const shown = await until(async () => { const x = await lineNow(); return x && x.learn && x.box ? x : null; }, 30000, 300);
     if (!check(!!shown, 'a new conversation in auto mode as the default shows the auto mode line at the top of its message box', await lineNow())) return;

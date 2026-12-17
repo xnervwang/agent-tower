@@ -1,0 +1,19 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The row that ends a turn you stopped or that ended as you declined a request (chat.js paintInterrupted), on a Claude
+   Code page, as the Claude Code panel's new look draws it: Interrupted at 12/13 of the chat's size, the row's line as
+   high as that; its hollow dot in the panel's quiet ink (claude-look.css --cc-quiet) on the middle of that line, and
+   the line down from the step above it ending half a line down the row; after chat.css, whose rules for the row it
+   replaces. */
+body[data-agent="Claude Code"] .interrupted-row {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+body[data-agent="Claude Code"] .interrupted-row::before {
+  top: calc(5px + 0.5lh - 3.5px);
+  border-color: var(--cc-quiet, var(--muted));
+}
+body[data-agent="Claude Code"] .interrupted-row[data-steps="last"]::after {
+  height: 0.5lh;
+}

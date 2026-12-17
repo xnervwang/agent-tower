@@ -62,10 +62,37 @@ test("the outcome the engine gives names the row's end in Claude Code's words, w
 test('a turn you stopped or that ended as you declined a request ends with an Interrupted row on every agent\'s page, as the new look ends it', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   assert.ok(PAGE.includes('paintAchieved(entry, item);\n        paintInterrupted(entry, item);'), "drawn with the turn's figures");
-  assert.ok(PAGE.includes("if (item.reason !== 'aborted') {"), 'only for a turn stopped, a Codex page\'s too');
+  assert.ok(PAGE.includes("if (item.reason !== 'aborted' || stoppedCallEnds(item.turn)) {"), 'only for a turn stopped, a Codex page\'s too, but for a Claude Code turn whose last call you stopped');
   assert.ok(PAGE.includes("entry.stopRow = el('div', 'interrupted-row tl');"), 'a row of the line down the reply, as a step');
   assert.ok(PAGE.includes("entry.stopRow.append(el('span', 'interrupted-words', 'Interrupted'));"));
   assert.ok(PAGE.includes('if (row) { if (row.previousElementSibling !== entry.stopRow) { row.before(entry.stopRow); moved = true; } }'), "before the figures' own row");
   assert.ok(PAGE.includes('else if (after && after.nextElementSibling !== entry.stopRow) { after.after(entry.stopRow); moved = true; }'), "else after the turn's last row");
   assert.match(CSS, /\nbody \.interrupted-row::before \{\n\s*box-sizing: border-box;\n\s*background: none;\n\s*border: 1\.5px solid var\(--muted\);/, 'a hollow dot');
+});
+
+test('an OpenCode call you denied on its card is marked declined, so that its row says Declined, not Failed', () => {
+  const vm = require('../../src/ui/view-model');
+  const OC = 'The user declined this tool call';
+  const asked = (id, req) => ({ type: 'permission', requestId: req, toolId: id, request: { tool: 'write', path: '/w/a.txt' }, at: 3 });
+  const st = vm.reduceAll([{ type: 'ui.agent', engine: 'opencode' }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'userMessage', text: 'go', at: 1 },
+    { type: 'toolCall', id: 'c1', name: 'write', input: { filePath: '/w/a.txt', content: 'one' }, at: 2 }, asked('c1', 'r1'),
+    { type: 'permissionSettled', requestId: 'r1', decision: 'deny', at: 4 },
+    { type: 'toolResult', id: 'c1', content: OC, isError: true, at: 5 },
+    { type: 'toolCall', id: 'c2', name: 'write', input: { filePath: '/w/b.txt', content: 'one' }, at: 6 }, asked('c2', 'r2'),
+    { type: 'toolResult', id: 'c2', content: OC, isError: true, at: 7 },
+    { type: 'permissionSettled', requestId: 'r2', decision: 'deny', at: 8 },
+    { type: 'toolCall', id: 'c3', name: 'write', input: { filePath: '/w/c.txt', content: 'one' }, at: 9 }, asked('c3', 'r3'),
+    { type: 'permissionSettled', requestId: 'r3', decision: 'allowOnce', at: 10 },
+    { type: 'toolResult', id: 'c3', content: 'Error: disk full', isError: true, at: 11 },
+    { type: 'toolCall', id: 'c4', name: 'bash', input: { command: 'false' }, at: 12 },
+    { type: 'toolResult', id: 'c4', content: 'Exit code: 1', isError: true, at: 13 }], vm.initialState(), 13);
+  const tools = st.items.filter((it) => it.kind === 'tool');
+  assert.deepEqual(tools.map((t) => [t.state, t.outcome]), [['error', 'declined'], ['error', 'declined'], ['error', undefined], ['error', undefined]],
+    'denied before or after the call ended; a call allowed, or never asked about, that failed stays failed');
+  assert.deepEqual(P.outcomeOf('OpenCode', tools[0]), { label: 'Declined', reason: '' }, "OpenCode's own words are not shown in the row");
+  const cc = vm.reduceAll([{ type: 'ui.agent', engine: 'codex' }, { type: 'turnStart', turnId: 't1', at: 1 },
+    { type: 'toolCall', id: 'c1', name: 'shell', input: { command: 'ls' }, at: 2 }, asked('c1', 'r1'),
+    { type: 'permissionSettled', requestId: 'r1', decision: 'deny', at: 4 },
+    { type: 'toolResult', id: 'c1', content: 'declined', isError: true, at: 5 }], vm.initialState(), 5);
+  assert.equal(cc.items.find((it) => it.kind === 'tool').outcome, undefined, 'a Codex call keeps its own way of saying it');
 });

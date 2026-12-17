@@ -27,7 +27,9 @@ const NARROW = 346;
 const WIDE = 566;
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'high-contrast']]);
 const NEAR = 0.5;
-const near = (a, b, d = NEAR) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const SP = require('./screen-px');
+let PX = 1;
+const near = (a, b, d = NEAR) => SP.near(a, b, PX, d);
 
 /* In the page: the call row whose change has `has` in it, marked `mark` for the test to click in: its rows (a line by
    its kind, the row in place of removed lines by its words in brackets), that row's box, its button's and its
@@ -57,7 +59,7 @@ function readRow({ has, mark }) {
     const after = getComputedStyle(fold, '::after');
     const prev = fold.previousElementSibling;
     const next = fold.nextElementSibling;
-    row = { box: rect(fold), button: rect(b), words: b.textContent.trim(), label: b.getAttribute('aria-label'), icon: (b.querySelector('.codicon') || {}).className || '',
+    row = { box: rect(fold), button: rect(b), words: b.textContent.trim(), label: b.getAttribute('aria-label'), icon: (() => { const c = b.querySelector(':scope > svg.diff-fold-caret'); return c ? `caret ${getComputedStyle(c).rotate}` : ''; })(),
       color: bs.color, fill: bs.webkitTextFillColor, size: parseFloat(bs.fontSize), family: bs.fontFamily, line: parseFloat(bs.lineHeight), deco: bs.textDecorationLine,
       gap: parseFloat(s.columnGap), padding: [parseFloat(s.paddingLeft), parseFloat(s.paddingRight)],
       before: { width: parseFloat(before.width), top: parseFloat(before.borderTopWidth), color: before.borderTopColor },
@@ -88,6 +90,7 @@ function bringIn(has) {
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  PX = await SP.screenPx(t.page);
   const { page, call, check, shot, until, folder } = t;
   const file = path.join(folder, FOLD.file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -141,12 +144,12 @@ async function run(t) {
     check(!!e && e.kinds === folded(2, 12, 3), 'at 346px the Edit of 14 lines shows 2 removed lines, "12 more removed lines" and 3 added', e && { kinds: e.kinds, width: e.width });
     check(!!e && e.foot[0] === `${LINES - 3} more lines` && e.foot.includes('Open diff'), 'under the lines "11 more lines", the added lines left, and Open diff', e && e.foot);
     const r = e && e.row;
-    check(!!r && r.label === 'Show 12 more removed lines' && /codicon-chevron-down/.test(r.icon), 'the row\'s words are a button, "Show 12 more removed lines" to a reader, with a chevron down', r && { label: r.label, icon: r.icon });
+    check(!!r && r.label === 'Show 12 more removed lines' && r.icon === 'caret 90deg', 'the row\'s words are a button, "Show 12 more removed lines" to a reader, with the new look\'s caret turned down', r && { label: r.label, icon: r.icon });
     check(!!r && near(r.size, e.chat * 0.85) && near(r.line, e.chat * 0.85 * 1.5) && near(r.box.height, r.line) && near(r.prev, r.box.top) && near(r.next, r.box.bottom),
       'the row is as tall as its line, 1.5 of the meta size, right under the removed lines and over the added ones', r && { size: r.size, line: r.line, box: r.box, prev: r.prev, next: r.next, chat: e.chat });
     check(!!r && near(r.button.left - r.box.left, 10 + 12 + 8 - 7) && near(r.button.top, r.box.top - 1) && near(r.button.height, r.box.height + 2),
       'its button 23px in from the row (10 in, a hairline of 12, 8 between, 7 over it) and a pixel over it at its top and bottom', r && { button: r.button, box: r.box });
-    check(!!r && r.before.width === 12 && r.before.top === 1 && r.after.top === 1 && r.before.color === e.hairline && r.after.color === e.hairline && r.gap === 8 && r.padding.join() === '10,10',
+    check(!!r && (PX > 1 ? near(r.before.width, 12) : r.before.width === 12) && SP.isEdge(r.before.top, 1, PX) && SP.isEdge(r.after.top, 1, PX) && r.before.color === e.hairline && r.after.color === e.hairline && r.gap === 8 && r.padding.join() === '10,10',
       'between a hairline 12px wide and one to the row\'s end, 8px from the words, in the hairline\'s ink', r && { before: r.before, after: r.after, gap: r.gap, padding: r.padding, hairline: e.hairline });
     check(!!r && r.color === e.quiet && r.fill === e.quiet && r.deco === 'none', 'its words in the quiet ink, not underlined', r && { color: r.color, fill: r.fill, quiet: e.quiet, deco: r.deco });
     await away();

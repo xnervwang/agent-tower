@@ -525,7 +525,9 @@ function connectHost(options = {}) {
         const place = message && typeof message === 'object' && typeof message.destination === 'string' && message.destination ? { destination: message.destination.slice(0, 40) } : {};
         /* Whether the user read the request to its end, which a claude.ai tool's approval asks for (src/engines/claude/cloud.js). */
         const read = message && typeof message === 'object' && message.readToEnd === true ? { readToEnd: true } : {};
-        p.ask('respondPermission', { requestId, decision, ...words, ...input, ...place, ...read }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
+        /* Whether a deny was given with Esc, which Claude Code's card tells the program (src/engines/claude/conversation.js). */
+        const esc = message && typeof message === 'object' && message.byEscape === true ? { byEscape: true } : {};
+        p.ask('respondPermission', { requestId, decision, ...words, ...input, ...place, ...read, ...esc }).catch((e) => log(`answering ${requestId} of ${p.id}: ${(e && e.message) || e}`));
         return true;
       },
       /* Moves a call running in the foreground to the background: 'moved', 'notFound', 'disabled' or 'failed'. */
@@ -533,6 +535,12 @@ function connectHost(options = {}) {
         await p.live();
         const r = await p.ask('runInBackground', { toolId: String(toolId || '') }).catch(() => 'failed');
         return typeof r === 'string' ? r : 'failed';
+      },
+      /* What a command running in the foreground has printed so far, or null; the page asks it by itself, so that it
+         does not count as the user's doing (live()). */
+      async commandOutput(toolId) {
+        try { await p.live(true); } catch (_) { return null; }
+        return p.ask('commandOutput', { toolId: String(toolId || '') }).catch(() => null);
       },
       /* The context window's use by category from the engine's conversation, or null. */
       async contextUsage(o) {

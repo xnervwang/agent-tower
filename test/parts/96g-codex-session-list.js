@@ -146,6 +146,19 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
         'an unchanged conversation is not read again; one whose turn ended in another process is, and its row has the new reply\'s time');
     });
 
+    await step('a conversation Codex took in after its last turn', async () => {
+      /* Codex's database dates recency_at to when it took in a transcript put in its sessions folder later, days after
+         the conversation's last turn: the row has the time of that turn, as Claude Code's panel has a transcript's last
+         message, not when Codex took it in. */
+      const d = load();
+      const u = d.threads.find((x) => x.id === U1);
+      u.updatedAt = 1797400000; u.recencyAt = 1797400000;
+      save(d);
+      const rows3 = byId(await engine.listSessions({ folders: [proj] }));
+      eq([rows3.get(U1).lastActiveAt, rows3.get(U1).lastReplyAt], [1797000500000, 1797000500000],
+        'a conversation not running has the time its last turn ended, though Codex dates its record days later');
+    });
+
     await step('a turn still running elsewhere', async () => {
       const d = load();
       const u = d.threads.find((x) => x.id === U1);

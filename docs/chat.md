@@ -34,7 +34,7 @@ You can also open a Claude Code or Codex conversation from the **Conversations**
 
 With `agentTower.chat.lockEditorGroups` on (the default), Agent Tower opens a new chat tab in an editor group that holds only chat tabs. Its next choice is an empty group. If neither is available, Agent Tower creates a group beside the active one. Agent Tower locks the group so that files you open go to other groups. With the setting off, it uses a group that already has chat tabs or falls back to the first group, without creating or locking a group.
 
-Turn on `agentTower.chat.openSessionsInActiveGroup` to open a conversation you pick in the **Conversations** sidebar or the history list in your active editor group. This setting is off by default. If the conversation already has a chat tab, that tab comes to the front regardless of either setting.
+Turn on `agentTower.chat.openSessionsInActiveGroup` to open a conversation you pick in the **Conversations** sidebar or the history list in your active editor group. If a group already has chat tabs, the conversation opens there instead. This setting is off by default. If the conversation already has a chat tab, that tab comes to the front regardless of either setting.
 
 ### A conversation open somewhere else
 
@@ -235,7 +235,7 @@ On Claude Code and OpenCode pages, selecting text in a reply shows a bar beside 
 
 Right-click a web link in a reply and select **Open in Integrated Browser** to open it in VS Code. In versions without an integrated browser, the link opens in **Simple Browser**. Right-click a file link for **Reveal in Explorer View**, or select **Copy Link** for either kind of link.
 
-Right-click elsewhere on the page and select **Add to Group...** to put the conversation in a group in the **Conversations** sidebar. Choose an existing group or select **New Group...** and name it.
+Right-click elsewhere on the page and select **Add to Group...** to put the conversation in a group in the **Conversations** sidebar. Choose an existing group or select **New group…** and name it.
 
 Click an image displayed smaller than its real size to open it over the page, as large as the panel allows. Press Esc or click anywhere except a button to close it. In Codex, this view also shows **Download image**, zoom buttons and the alt text, plus **Previous image** and **Next image** when the reply has several images.
 

@@ -371,6 +371,8 @@ function createEngine(ctx = {}) {
     return k.stamp === listStampNow() ? rowsCopy(k.rows) : null;
   };
   const rowsCopy = (rows) => rows.map((r) => ({ ...r }));
+  /* Rows given again with no app-server read, with where each is open now (elsewhere.js keptRows). */
+  const marked = (rows) => { each('keptRows', rows); return rows; };
   /* The rows the last listing of the same folders gave, else the newest listing's, else none. */
   const lastListed = (opts) => {
     const k = listings.get(JSON.stringify(opts || {}));
@@ -1274,11 +1276,11 @@ function createEngine(ctx = {}) {
       if (background !== true) {
         /* Nothing changed since the last listing (quietRows): its rows, with no app-server started or kept. */
         const kept = quietRows(o);
-        if (kept) return Promise.resolve(mine(kept));
+        if (kept) return Promise.resolve(mine(marked(kept)));
         if (entry) entry.usedAt = Date.now();
         return listShared(o, listNow).then(mine);
       }
-      if (!entry) return Promise.resolve(mine(lastListed(o)));
+      if (!entry) return Promise.resolve(mine(marked(lastListed(o))));
       return quietly(() => listShared(o, listNow)).then(mine);
     },
     /* The app-servers running, as the idle sweep sees them (stopIdle): [{ channel, pid, usedAt }], `usedAt` the time
@@ -1412,9 +1414,11 @@ function createEngine(ctx = {}) {
       if (thread && thread.cwd && thread.cwd !== recorded) { folderNow.delete(String(id)); fireSessions({ sessionId: id }); }
       const conv = wrap(s, channel.name, thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null,
         memories: memoriesOfConfig(await folderRead) });
-      /* Its last activity is that of its record, as its row of the session list has it (mapper.js sessionInfoOf), until
-         a message is sent or answered: opening it again is no activity of its own. */
-      const since = secondsToMs(thread && thread.recencyAt) || secondsToMs(thread && thread.updatedAt);
+      /* Its last activity is when its last turn read ended, as its row of the session list has it (session-list.js), or
+         that of its record when none is read, until a message is sent or answered: opening it again is no activity of
+         its own. */
+      const ends = (thread && Array.isArray(thread.turns) ? thread.turns : []).map((x) => secondsToMs(x && x.completedAt)).filter((x) => x > 0);
+      const since = (ends.length ? Math.max(...ends) : 0) || secondsToMs(thread && thread.recencyAt) || secondsToMs(thread && thread.updatedAt);
       if (since && !('lastActiveAt' in conv)) {
         Object.defineProperty(conv, 'lastActiveAt', { get: () => Math.max(since, Number(conv.lastUserAt) || 0, Number(conv.lastReplyAt) || 0), enumerable: true, configurable: true });
       }

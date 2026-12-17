@@ -282,10 +282,14 @@ test('over the box, Up and Down in the empty box go into the card\'s answers fro
   p.openList(false);
   assert.equal(p.key(p.box, 'ArrowDown', { shiftKey: true }), false);
   assert.equal(p.doc.activeElement, p.box);
-  /* Once a message was sent under the card, Up in the empty box is the box's own, Down still the card's. */
+  /* Once a message was sent under the card, Up in the empty box is the box's own, Down still the card's: Enter in the
+     box is the box's own, the page telling the states of the send, by Enter or Ctrl+Enter alike. */
   p.box.value = 'a message';
   assert.equal(p.key(p.box, 'Enter'), false);
   p.box.value = '';
+  assert.equal(p.key(p.box, 'ArrowUp'), true);
+  p.box.focus();
+  p.states.sent();
   assert.equal(p.key(p.box, 'ArrowUp'), false);
   assert.equal(p.doc.activeElement, p.box);
   assert.equal(p.key(p.box, 'ArrowDown'), true);
@@ -476,4 +480,85 @@ test('the page loads the states before chat.js, and their sheet after the sheets
   assert.ok(at('claude-card-states.js') < at('chat.js'));
   assert.ok(at('claude-card-states.css') > at('chat.css'));
   assert.ok(at('claude-card-states.css') > at('claude-row-look.css'));
+});
+
+test('a question waits in the same line: over an empty box, folded over text, opened from folded, a group until then, and answering it counts as an answer', () => {
+  const p = page();
+  p.type('draft');
+  const q = p.ask('ask-q');
+  q.item.kind = 'question';
+  assert.equal(q.el.getAttribute(S.STATE), S.FOLDED);
+  p.toggle(q, true);
+  assert.equal(q.el.getAttribute(S.STATE), S.OPENED);
+  assert.equal(p.bar.hasAttribute(S.COVERED), true);
+  /* Opened, the card takes the focus, a tab stop of its own given it as the panel's card has. */
+  assert.equal(q.el.getAttribute('tabindex'), '-1');
+  assert.equal(p.doc.activeElement, q.el);
+  p.answer(q);
+  assert.equal(p.bar.hasAttribute(S.COVERED), false);
+  /* Answered, the next request over the box's unchanged text is over, not folded; changed text folds the one after. */
+  const a = p.ask('req-a');
+  assert.equal(a.el.getAttribute(S.STATE), S.OVER);
+  p.answer(a);
+  p.type('draft, changed');
+  const b = p.ask('req-b');
+  assert.equal(b.el.getAttribute(S.STATE), S.FOLDED);
+});
+
+test('a number key in the box under a card over it answers while the box is empty or unchanged since an answer, and is typed otherwise', () => {
+  const p = page();
+  const a = p.ask('req-a');
+  assert.equal(a.el.getAttribute(S.STATE), S.OVER);
+  assert.equal(p.states.numberAnswers(p.box, false), true);
+  assert.equal(p.states.numberAnswers(p.box, true), false);
+  /* Out of the box the page's own rule decides. */
+  assert.equal(p.states.numberAnswers(p.doc.body, false), null);
+  p.box.value = 'draft';
+  assert.equal(p.states.numberAnswers(p.box, false), false);
+  p.answer(a);
+  const b = p.ask('req-b');
+  assert.equal(b.el.getAttribute(S.STATE), S.OVER);
+  assert.equal(p.states.numberAnswers(p.box, false), true);
+  p.type('draft, changed');
+  assert.equal(p.states.numberAnswers(p.box, false), false);
+  /* No card over the box: the page's own rule. */
+  p.answer(b);
+  assert.equal(p.states.numberAnswers(p.box, false), null);
+});
+
+test('a message sent under a question over the box leaves Up to the question, as the panel counts no send under one', () => {
+  const p = page();
+  const q = p.ask('ask-q');
+  q.item.kind = 'question';
+  const list = answers(p, q);
+  p.states.sent();
+  p.box.focus();
+  assert.equal(p.key(p.box, 'ArrowUp'), true);
+  assert.equal(p.doc.activeElement, list[3]);
+});
+
+test('Shift+Tab from the box skips a shut control that is not shown', () => {
+  const doc = { activeElement: null };
+  const card = element(doc, 'div');
+  const hidden = element(doc, 'button');
+  hidden.setAttribute('aria-expanded', 'false');
+  hidden.hidden = true;
+  const arrow = element(doc, 'button');
+  arrow.setAttribute('aria-expanded', 'false');
+  card.append(hidden, arrow);
+  card.querySelectorAll = () => [hidden, arrow];
+  assert.equal(S.shiftTabTo(card), arrow);
+  arrow.hidden = true;
+  assert.equal(S.shiftTabTo(card), card);
+});
+
+test('chat.js puts a question in the line of the states, its fold through them, a send counted by whichever key sends, and the box\'s number keys by their rule', () => {
+  assert.match(PAGE, /first: \(\) => \{ const e = openPermission\(\); return e \? \(e\.approvalCard \? null : e\) : dockedAsk\(\); \}/);
+  assert.match(PAGE, /e\.item\.kind === 'question' \? 'question'/);
+  assert.match(PAGE, /entry\.toggleAsk = \(on, withPointer\) => \{/);
+  assert.match(PAGE, /states\.folded\(entry, on, withPointer\);/);
+  assert.match(PAGE, /if \(typeof CS !== 'undefined' && CS\) \{\n            if \(!resetting\) CS\.sync\(entry\);\n            const state = CS\.paint\(entry\);/);
+  assert.match(PAGE, /CG\.paintQuestion\(entry, \{ pending: !decided && state !== 'opened' \}\)/);
+  assert.match(PAGE, /const msg = \{ type: 'send', text \};\n[^\n]*\n    if \(CS\) CS\.sent\(\);/);
+  assert.match(PAGE, /\(CS && CS\.numberAnswers\(document\.activeElement, !!menu\) !== null \? CS\.numberAnswers\(document\.activeElement, !!menu\) : P\.keysAnswer\(/);
 });

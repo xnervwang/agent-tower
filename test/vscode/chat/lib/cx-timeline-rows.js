@@ -703,6 +703,77 @@ async function cards(t) {
   const hover = async (sel) => { await hoverOn(chat, sel); await sleep(250); return chat.evaluate((s) => getComputedStyle(document.querySelector(s)).backgroundColor, sel); };
   const lit = { more: await hover('#log .changes-card .changes-more'), file: await hover('#log .changes-card .changes-files .changes-file') };
   check(lit.more === lit.file && lit.more !== 'rgba(0, 0, 0, 0)', 'under the pointer it is lit as a file row is', lit);
+  /* The card's head, as Codex's page draws it in every theme: a faint 1px edge rounded 10px, a 64px head, the icon on no
+     block of its own, the title 13px and medium, the counts 12px on one line, Undo and View changes 28px high, rounded
+     10px, in 12px words, View changes a 2.5% fill in an 8% edge of the words' colour. The stand-in's turn gives no
+     change, so View changes is hidden on this card: it is shown while the card is read, and hidden again after. */
+  await pointerAway(chat);
+  const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
+  const look = await chat.evaluate(() => {
+    const c = document.querySelector('#log .changes-card');
+    const s = (n) => (n ? getComputedStyle(n) : null);
+    const h = (n) => (n ? Math.round(n.getBoundingClientRect().height * 10) / 10 : null);
+    const box = c.querySelector('.changes-box');
+    const icon = c.querySelector('.changes-icon');
+    const glyph = icon && icon.querySelector('.codicon');
+    const title = c.querySelector('.changes-title');
+    const add = c.querySelector('.changes-counts .n-add');
+    const del = c.querySelector('.changes-counts .n-del');
+    const undo = c.querySelector('.changes-undo:not([hidden])');
+    const view = c.querySelector('.changes-view');
+    const wasHidden = view.hidden;
+    view.hidden = false;
+    const btn = (n) => (n ? { font: s(n).fontSize, height: h(n), radius: s(n).borderTopLeftRadius, edge: s(n).borderTopColor, edgeWidth: s(n).borderTopWidth, fill: s(n).backgroundColor,
+      glyph: n.querySelector('.codicon') ? s(n.querySelector('.codicon')).fontSize : null } : null);
+    const out = { edge: s(box).borderTopColor, edgeWidth: s(box).borderTopWidth, radius: s(box).borderTopLeftRadius, head: h(c.querySelector('.changes-head')),
+      iconFill: s(icon).backgroundColor, iconBox: [Math.round(icon.getBoundingClientRect().width), Math.round(icon.getBoundingClientRect().height)], glyph: glyph ? s(glyph).fontSize : null,
+      title: { font: s(title).fontSize, weight: s(title).fontWeight }, counts: { font: s(add).fontSize, oneLine: Math.abs(add.getBoundingClientRect().top - del.getBoundingClientRect().top) <= 1, add: s(add).color },
+      undo: btn(undo), view: btn(view) };
+    /* Where the words start from the card's left, the room between Undo and View changes and after View changes. */
+    const bx = box.getBoundingClientRect();
+    const wl = c.querySelector('.changes-words').getBoundingClientRect().left;
+    const ur = undo ? undo.getBoundingClientRect().right : NaN;
+    const vr = view.getBoundingClientRect();
+    out.place = { words: Math.round((wl - bx.left) * 10) / 10, undoToView: Math.round((vr.left - ur) * 10) / 10, afterView: Math.round((bx.right - vr.right) * 10) / 10 };
+    view.hidden = wasHidden;
+    return out;
+  });
+  check(look.edgeWidth === '1px' && Math.abs(alpha(look.edge) - 0.08) < 0.01 && look.radius === '10px' && look.head === 64,
+    'the change card has a 1px edge of the words\' colour at 8%, rounded 10px, and a 64px head', look);
+  check(look.iconFill === 'rgba(0, 0, 0, 0)' && look.glyph === '24px' && look.iconBox[0] === 40 && look.iconBox[1] === 24,
+    'its icon is 24px in a 40px cell with no block under it', look);
+  check(look.title.font === '13px' && look.title.weight === '500' && look.counts.font === '12px' && look.counts.oneLine,
+    'its title is 13px and medium, its counts 12px on one line', look);
+  check(!!look.undo && look.undo.font === '12px' && look.undo.height === 28 && look.undo.radius === '10px' && look.undo.glyph === '14px' && alpha(look.undo.fill) === 0,
+    'Undo is 28px high, rounded 10px, in 12px words with a 14px arrow, on no fill', look.undo);
+  check(!!look.view && look.view.font === '12px' && look.view.height === 28 && look.view.radius === '10px' && look.view.edgeWidth === '1px'
+    && Math.abs(alpha(look.view.edge) - 0.08) < 0.01 && Math.abs(alpha(look.view.fill) - 0.025) < 0.01,
+    'View changes is 28px high, rounded 10px, in 12px words, a 2.5% fill in a 1px edge at 8% of the words\' colour', look.view);
+  check(Math.abs(look.place.words - 63) <= 1 && Math.abs(look.place.undoToView - 8) <= 1 && Math.abs(look.place.afterView - 13) <= 1,
+    'its words start 63px in from the card\'s left, View changes 8px after Undo and 12px in from the card\'s right edge', look.place);
+  /* Narrow, the title and the counts give up their room before Undo and View changes, cut at the card's edge rather
+     than folded onto a second line: at 192px (a 262px page) they are gone, at 276px (346) the title is cut short. */
+  const narrowCard = async (w) => chat.evaluate((width) => {
+    const c = document.querySelector('#log .changes-card');
+    const box = c.querySelector('.changes-box');
+    box.style.width = `${width}px`;
+    const words = c.querySelector('.changes-words');
+    const add = c.querySelector('.changes-counts .n-add');
+    const del = c.querySelector('.changes-counts .n-del');
+    const view = c.querySelector('.changes-view');
+    const wasHidden = view.hidden;
+    view.hidden = false;
+    const b = box.getBoundingClientRect();
+    const out = { words: Math.round(words.getBoundingClientRect().width), oneLine: Math.abs(add.getBoundingClientRect().top - del.getBoundingClientRect().top) <= 1,
+      head: Math.round(c.querySelector('.changes-head').getBoundingClientRect().height), viewIn: view.getBoundingClientRect().left < b.right, undo: !!c.querySelector('.changes-undo:not([hidden])') };
+    box.style.width = '';
+    view.hidden = wasHidden;
+    return out;
+  }, w);
+  const n262 = await narrowCard(192);
+  const n346 = await narrowCard(276);
+  check(n262.words <= 1 && n262.oneLine && n262.head === 64 && n262.viewIn, 'on a 192px card the title and the counts are gone, not folded, and View changes still starts in the card', n262);
+  check(n346.words > 0 && n346.oneLine && n346.head === 64, 'on a 276px card the title is cut short and the counts stay on one line', n346);
   /* The line it was forked with (1005). */
   await pointerAway(chat);
   const fork = await chat.evaluate(() => {
@@ -789,8 +860,74 @@ async function cards(t) {
   await shot('cx-tl-fork-narrow', { features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
     expect: 'The line at the top of the log narrowed to 400 pixels at its left: "Continued from chat" in blue in the middle of that line, with no branch icon before it and no thin lines at its sides; the rest of the conversation as before.' });
   await chat.evaluate(() => { document.querySelector('#log .cx-forked').style.width = ''; });
+  await oneFileCard(t, chat, now);
   await closeTab(call, uri);
   await dropStandIn(call);
+}
+
+/* A turn that added one file, with the diff of it as Codex's replay gives it (git's new file mode line before its
+   name): once the pointer has stayed on the card's head the file's diff is over the page above the card, 64px narrower
+   than it edge to edge, rounded 12px, on the drop-downs' colour, as on Codex's page; under the pointer View changes has
+   no tip and a fill of 8% white in the edge it has at rest. */
+async function oneFileCard(t, chat, now) {
+  const { check, sleep, until } = t;
+  const at = (sec) => now - 30000 + sec * 1000;
+  const diff = 'diff --git a/budget.py b/budget.py\nnew file mode 100644\n--- /dev/null\n+++ b/budget.py\n@@ -0,0 +1,2 @@\n+def over_budget(total):\n+    return total > 100\n';
+  await post(chat, viewOf([
+    { type: 'userMessage', text: 'Add a budget check.', at: at(1) },
+    { type: 'turnStart', turnId: 'cd2', at: at(1) },
+    { type: 'text', delta: 'The check is in budget.py.', at: at(2) },
+    { type: 'other', kind: 'turn/diff/updated', title: 'Changed 1 file', id: 'diff:cd2', status: 'done', text: diff, at: at(3),
+      detail: { files: [{ path: 'budget.py', kind: 'update', added: 2, removed: 0 }] } },
+    { type: 'turnEnd', turnId: 'cd2', reason: 'endTurn', at: at(4) },
+  ], now));
+  const card = await until(() => chat.evaluate(() => {
+    const c = document.querySelector('#log .changes-card');
+    const view = c && c.querySelector('.changes-view');
+    if (!c || !c.querySelector('.cx-changes-hit') || !view || view.hidden) return null;
+    const files = c.querySelector('.changes-files');
+    return { title: (c.querySelector('.changes-title') || {}).textContent, rows: files && !files.hidden ? files.children.length : 0, view: !view.hidden };
+  }), 10000);
+  if (!check(!!card && card.rows === 0, 'a turn that changed one file has its card with View changes and no rows of files', card)) return;
+  await pointerAway(chat);
+  await sleep(300);
+  await chat.evaluate(() => { const c = document.querySelector('#log .changes-card'); window.cxEnter = 0; c.addEventListener('mouseenter', () => { window.cxEnter += 1; }); });
+  await hoverOn(chat, '#log .changes-card .cx-changes-hit');
+  await sleep(1300);
+  const shown = await chat.evaluate(() => {
+    const c = document.querySelector('#log .changes-card');
+    const box = document.querySelector('.cx-diff-preview');
+    const r = (n) => { const b = n.getBoundingClientRect(); return { left: Math.round(b.left), top: Math.round(b.top), bottom: Math.round(b.bottom), width: Math.round(b.width), height: Math.round(b.height) }; };
+    const probe = document.createElement('div');
+    probe.style.background = 'var(--vscode-dropdown-background)';
+    document.body.append(probe);
+    const dropDown = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return { entered: window.cxEnter, hovered: c.matches(':hover'), box: !!box, hidden: box ? box.hidden : null, card: r(c), at: box && !box.hidden ? r(box) : null,
+      radius: box ? getComputedStyle(box).borderTopLeftRadius : null, fill: box ? getComputedStyle(box).backgroundColor : null, dropDown,
+      name: box ? [...box.querySelectorAll('.cx-diff-name')].map((n) => n.textContent.trim()) : null, label: box ? box.getAttribute('aria-label') : null,
+      text: box ? (box.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 120) : null };
+  });
+  check(!!shown.at && shown.name && shown.name.join() === 'budget.py' && Math.abs(shown.at.bottom - shown.card.top) <= 2 && Math.abs(shown.at.width - (shown.card.width - 64)) <= 2,
+    "after a second on the card's head its file's diff is over the page, right above the card and 64px narrower than it", shown);
+  check(!!shown.at && shown.radius === '12px' && shown.fill === shown.dropDown && /\+2/.test(shown.text || '') && /-0/.test(shown.text || '') && !/new file mode/.test(shown.text || ''),
+    'the box is rounded 12px on the drop-downs\' colour, its file +2 -0, git\'s new file mode line not among its lines', shown);
+  await pointerAway(chat);
+  await sleep(300);
+  const gone = await chat.evaluate(() => { const box = document.querySelector('.cx-diff-preview'); return !box || box.hidden; });
+  check(gone, 'and gone once the pointer leaves the card', gone);
+  await hoverOn(chat, '#log .changes-card .changes-view');
+  await sleep(900);
+  const lit = await chat.evaluate(() => {
+    const v = document.querySelector('#log .changes-card .changes-view');
+    const s = getComputedStyle(v);
+    const tip = [...document.querySelectorAll('.cx-tip')].find((n) => !n.hidden && n.getBoundingClientRect().width > 0);
+    return { fill: s.backgroundColor, edge: s.borderTopColor, tip: tip ? tip.textContent : null, title: v.getAttribute('title'), name: v.textContent.trim() };
+  });
+  const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
+  check(lit.fill === 'rgba(255, 255, 255, 0.08)' && Math.abs(alpha(lit.edge) - 0.08) < 0.01 && !lit.tip && !lit.title && lit.name === 'View changes',
+    'under the pointer View changes is filled 8% white in its 8% edge, with no tip over it, named by its words', lit);
+  await pointerAway(chat);
 }
 
 /* ---------- cx-tl-commands ---------- */
