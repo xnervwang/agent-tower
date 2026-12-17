@@ -4494,6 +4494,11 @@ async function main() {
        folder and a path's rule, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-grant-hidden.js). */
     if (!real && step('claude-grant-hidden')) await require('./lib/claude-grant-hidden').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The answers of Claude Code's card for a chain of commands, as the Claude Code panel's new look draws them: for a
+       chain of 23, for which the program suggests nothing to keep, Yes 1 and No 2 and the box for other words 3, with
+       no answer that allows the call from now on, 3 going to the box and 2 saying No; for a chain of 5 the three
+       answers again, in a dark and a light theme, on the stand-in claude program (lib/claude-chain-answers.js). */
+    if (!real && step('claude-chain-answers')) await require('./lib/claude-chain-answers').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

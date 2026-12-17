@@ -10940,8 +10940,8 @@
       const declines = entry && entry.rejectsAll && RC ? RC.keyedButton(e.key, entry.decide, true) : null;
       if (declines) { e.preventDefault(); answer(entry, declines.dataset.decision); return; }
       if (pressed) { e.preventDefault(); answer(entry, pressed.dataset.decision); return; }
-      /* Once the second answer went for a changed command (CE.answerKeys), the box for what to do instead is 3, and 4
-         answers nothing. */
+      /* Once the second answer went, on a request that offers none or for a changed command (CE.answerKeys), the box
+         for what to do instead is 3, and 4 answers nothing. */
       if (entry && entry.denyKey === '3' && (e.key === '3' || e.key === '4')) { if (e.key === '3' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); } return; }
       /* Claude Code's fourth answer: the box for what to do instead, after the three. */
       if (entry && AGENT === 'Claude Code' && !entry.choiceKey && e.key === '4' && !entry.denyBox.hidden && !entry.denyBox.disabled) { e.preventDefault(); entry.denyBox.focus(); return; }
