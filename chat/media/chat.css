@@ -1245,6 +1245,11 @@ body:not(.cx-prose) .md .code:has(> .wrap-code):not(.wrapped) pre code .code-lin
 body.vscode-high-contrast .md pre code .code-line::after {
   background: var(--vscode-foreground);
 }
+/* A code line's indent does not break, so that the code after it never leaves it alone on a row: the code breaks
+   further on instead, as in the Claude Code panel's new look (chat.js P.codeLines). */
+.md pre code .code-indent {
+  white-space: pre;
+}
 /* Where a code line breaks, as the Claude Code panel's new look lets it (chat.js P.codeGlue): a held space or word does
    not break, the first characters of a word with a "-" stay whole, and a last-resort break waits; a line longer than
    24 characters is a container, and once it is at most 26ch wide its glue lets go and its last-resort breaks are
