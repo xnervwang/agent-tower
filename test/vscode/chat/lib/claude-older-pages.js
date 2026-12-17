@@ -135,7 +135,7 @@ async function run(t) {
       const short = await until(async () => { const v = await readShort(); return same(v.rows, ['compaction', ...after]) ? v : null; }, 30000, 300) || await readShort();
       check(same(short.rows, ['compaction', ...after]), `under 5 MiB it opens from its last compaction too, as Claude Code's panel opens one: the compaction's line, then questions ${after[0]} to ${after[after.length - 1]}, and none of the ${BEFORE} before it`, short);
       /* Left where it opens, at its foot: scrolled to its top the log would ask for the turns before the compaction. */
-      await page.mouse.move(5, 5);
+      await pointerAway(page, g, until);
       await shot('claude-older-pages-02-short', { features: ['claude-older-pages-short'], part: EDITOR,
         expect: `The same Claude Code conversation opened again from a transcript under 5 MiB, its log at its foot: "Question ${after[after.length - 1]}" and under it its reply beginning "Answer ${after[after.length - 1]}." with three short lines, the questions before it above, and the message box at the bottom. Not: a red error card, or a message saying older messages could not be read.` });
     }
