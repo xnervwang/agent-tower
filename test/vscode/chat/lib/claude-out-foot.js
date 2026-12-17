@@ -117,9 +117,9 @@ async function run(t) {
       const k = v && v.rows.list && v.rows.list.foot && v.rows.list.foot.caret;
       check(!!k && k.display === 'inline-block' && k.w === '12px' && k.h === '12px' && k.ml === '3px' && k.mr === '1px' && k.va === '-3px',
         `${tag}: the caret after "31 more lines" is 12px, 3px after the words and 1px before the button's end, its foot 3px under their baseline`, k);
-      check(!!k && k.bg === k.color && /M4 6l4 4 4-4/.test(k.mask), `${tag}: it is a caret pointing down in the button's colour, not a glyph`, k);
+      check(!!k && k.bg === k.color && /M4 6l4 4 4-4|M4 6L8 10L12 6/.test(k.mask), `${tag}: it is a caret pointing down in the button's colour, not a glyph`, k);
       const fk = v && v.rows.rows && v.rows.rows.fold && v.rows.rows.fold.caret;
-      check(!!fk && fk.w === '12px' && fk.bg === fk.color && /M4 6l4 4 4-4/.test(fk.mask), `${tag}: so is the caret after "22 more lines" in the script's fold row`, fk);
+      check(!!fk && fk.w === '12px' && fk.bg === fk.color && /M4 6l4 4 4-4|M4 6L8 10L12 6/.test(fk.mask), `${tag}: so is the caret after "22 more lines" in the script's fold row`, fk);
     }
     await theme('Default Dark Modern');
     await until(async () => { const x = await read(); return x && x.classes.includes('vscode-dark') ? x : null; }, 20000, 200);
@@ -173,7 +173,7 @@ async function run(t) {
       const lines = U.lines;
       check(near(U.foot.less.h, U.foot.open.h + 8) && near(U.foot.less.left, lines[0].left - 8), 'Show less under them reaches 4px over and under its words and starts 8px before the lines', { less: U.foot.less, open: U.foot.open, lines: lines[0] });
       check(near(U.foot.open.top, U.foot.less.bottom - 4 + 8), 'in a box 160px wide Open in editor is on the next line, 8px under Show less\'s words', { less: U.foot.less, open: U.foot.open });
-      check(!!U.foot.lessCaret && /M4 10l4-4 4 4/.test(U.foot.lessCaret.mask) && U.foot.lessCaret.w === '12px', 'Show less\'s caret points up', U.foot.lessCaret);
+      check(!!U.foot.lessCaret && /M4 10l4-4 4 4|M4 10L8 6L12 10/.test(U.foot.lessCaret.mask) && U.foot.lessCaret.w === '12px', 'Show less\'s caret points up', U.foot.lessCaret);
     }
     await width('rows', 0);
 

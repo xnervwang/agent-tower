@@ -147,7 +147,7 @@ body:not([data-agent="Codex"]) .tool.cc-shell .tool-out.out-lined .out-foot:not(
   margin-top: 0;
 }
 /* The arrow after a count of more lines, Show more and Show less, in or under an output, is the new look's small caret
-   drawn in lines rather than the icon font's chevron (chat.css): 1px less than the chat's text rounded down to an even
+   drawn in lines (claude-panel-icons.css) rather than the icon font's chevron (chat.css): 1px less than the chat's text rounded down to an even
    size, so 12px at its 13px, a caret 1.67 units wide in a 16-unit square with round ends and joins, in the words'
    colour, 3px after them and 1px before the button's end, its foot level with .3em under their middle; up on Show less.
    The button sets its words and the caret on one line, as the panel's does. */
@@ -157,7 +157,7 @@ body:not([data-agent="Codex"]) .tool-out :is(.out-more, .out-less) {
 body:not([data-agent="Codex"]) .tool-out :is(.out-more, .out-less)::after,
 body:not([data-agent="Codex"]) .tool-out .out-more.out-foot-less::after {
   --cc-out-caret: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
-  --cc-out-caret-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  --cc-out-caret-sign: var(--cc-sign-caret-down-small);
   content: "" / "";
   display: inline-block;
   width: var(--cc-out-caret);
@@ -172,7 +172,7 @@ body:not([data-agent="Codex"]) .tool-out .out-more.out-foot-less::after {
 }
 body:not([data-agent="Codex"]) .tool-out .out-less::after,
 body:not([data-agent="Codex"]) .tool-out .out-more.out-foot-less::after {
-  --cc-out-caret-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10l4-4 4 4'/%3E%3C/svg%3E");
+  --cc-out-caret-sign: var(--cc-sign-caret-up-small);
 }
 /* With the system's colours forced, a background is forced too: the caret keeps the button's text colour. */
 @media (forced-colors: active) {

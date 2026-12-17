@@ -135,7 +135,9 @@ async function run(t) {
       'open, its title "Allow write to new_rates.py?" has no dot and keeps the open card\'s spacing', r1);
     /* The fold button's arrow is the panel's caret, not the icon font's chevron: 16px square, two strokes 1.25px wide,
        pointing down while the card is open, in the button's colour. */
-    const caretIs = (c, path) => !!c && near(c.width, 16) && near(c.height, 16) && c.path === path && c.stroke === '1.25' && c.fill === c.ink;
+    /* The panel's caret, its path written either way: relative, or as claude-panel-icons.css writes it. */
+    const SAME = { 'M4 6l4 4 4-4': 'M4 6L8 10L12 6', 'M4 10l4-4 4 4': 'M4 10L8 6L12 10' };
+    const caretIs = (c, path) => !!c && near(c.width, 16) && near(c.height, 16) && (c.path === path || c.path === SAME[path]) && c.stroke === '1.25' && c.fill === c.ink;
     check(!!r1.fold && caretIs(r1.fold.caret, 'M4 6l4 4 4-4'), 'open, the fold button draws the panel\'s caret 16px square, two strokes 1.25px wide pointing down, in the button\'s colour', r1.fold);
 
     // FD2. Folded with its fold button: the title alone with the dot before it, in each theme's colour.

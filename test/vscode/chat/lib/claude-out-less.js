@@ -31,8 +31,8 @@ const call = (key) => OUT.calls.find((c) => c.key === key);
 /* The arrow after the button, as the page's style computes it: a caret drawn as a shape (claude-out-fold.css), with no
    glyph and no words for a screen reader, pointing up after Show less and down after a count. */
 const NO_WORDS = '"" / ""';
-const isUp = (m) => !!m && m.after === NO_WORDS && /M4 10l4-4 4 4/.test(m.afterMask);
-const isDown = (m) => !!m && m.after === NO_WORDS && /M4 6l4 4 4-4/.test(m.afterMask);
+const isUp = (m) => !!m && m.after === NO_WORDS && /M4 10l4-4 4 4|M4 10L8 6L12 10/.test(m.afterMask);
+const isDown = (m) => !!m && m.after === NO_WORDS && /M4 6l4 4 4-4|M4 6L8 10L12 6/.test(m.afterMask);
 
 /* In the page: the box of command `cmd`, its lines, its foot, whether the foot's button has the focus, the colours the
    theme's variables resolve to, and the log's scroll. */

@@ -11,7 +11,9 @@
 
    --cc-sign-arrow-down, --cc-sign-arrow-up   small arrows, after the words of a row that shows more lines or options
    --cc-sign-caret-down, --cc-sign-caret-up   a card's fold button while it is open, and once it is folded
-   --cc-sign-caret-down-small                 the small caret at the end of an answer that opens more
+   --cc-sign-caret-down-small                 the small caret at the end of an answer that opens more, and after a long
+                                              output's count and Show more (claude-out-fold.css)
+   --cc-sign-caret-up-small                   the small caret after a long output's Show less
    --cc-sign-x                                a card's cancel button
    --cc-sign-warning                          a warning: a triangle with rounded corners, a stroke and a dot in it */
 body[data-agent] {
@@ -20,6 +22,7 @@ body[data-agent] {
   --cc-sign-caret-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6L8 10L12 6'/%3E%3C/svg%3E");
   --cc-sign-caret-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10L8 6L12 10'/%3E%3C/svg%3E");
   --cc-sign-caret-down-small: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6L8 10L12 6'/%3E%3C/svg%3E");
+  --cc-sign-caret-up-small: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.67' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10L8 6L12 10'/%3E%3C/svg%3E");
   --cc-sign-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.625 3.62L12.375 12.38M12.375 3.62L3.625 12.38'/%3E%3C/svg%3E");
   --cc-sign-warning: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.196 9.45L10.163 4.65L10.163 4.65C9.445 3.52 9.086 2.95 8.627 2.75C8.226 2.58 7.773 2.58 7.373 2.75C6.914 2.95 6.555 3.52 5.836 4.65L2.804 9.45C2 10.73 1.588 11.37 1.629 11.9C1.664 12.36 1.897 12.78 2.268 13.06C2.694 13.37 3.451 13.37 4.967 13.37L11.033 13.37C12.549 13.37 13.306 13.37 13.732 13.06C14.103 12.78 14.336 12.36 14.371 11.9C14.412 11.37 14 10.73 13.196 9.45Z'/%3E%3Cline x1='8' y1='6.13' x2='8' y2='7.88'/%3E%3Ccircle cx='8' cy='10.5' r='0.375' fill='black'/%3E%3C/svg%3E");
 }

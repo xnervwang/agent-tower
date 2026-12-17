@@ -28,8 +28,6 @@ const LESS = rulesOf(read('claude-out-less.css'));
 const ROWS = rulesOf(read('claude-row-look.css'));
 const MARKS = rulesOf(read('claude-call-marks.css'));
 const PAGES = 'body:not([data-agent="Codex"])';
-const DOWN = "M4 6l4 4 4-4";
-const UP = "M4 10l4-4 4 4";
 
 /* The later of two rules wins a tie: whether `a`, in a sheet loaded at `aAt`, wins over `b` loaded at `bAt`. */
 const wins = (a, aAt, b, bAt) => { const c = compare(specificity(a), specificity(b)); return c > 0 || (c === 0 && aAt > bAt); };
@@ -47,10 +45,11 @@ test('the arrow after a count, Show more and Show less is a 12px caret drawn in 
   assert.equal(d.background, 'currentColor', 'in the words\' colour, under the pointer too');
   assert.equal(d.mask, 'var(--cc-out-caret-sign) center / 100% 100% no-repeat');
   assert.equal(d.font, 'inherit', 'its em the words\' size, not the icon font\'s 12px');
-  assert.ok(d['--cc-out-caret-sign'].includes(DOWN) && d['--cc-out-caret-sign'].includes("stroke-width='1.67'")
-    && d['--cc-out-caret-sign'].includes("stroke-linecap='round'"), 'a caret pointing down, 1.67 units wide in 16, round ends');
+  /* The panel's small carets (claude-panel-icons.css, whose drawings claude-panel-icons.test.js reads): 1.67 units wide
+     in 16, round ends. */
+  assert.equal(d['--cc-out-caret-sign'], 'var(--cc-sign-caret-down-small)', 'a caret pointing down');
   const up = of(FOLD, `${PAGES} .tool-out .out-less::after`)['--cc-out-caret-sign'];
-  assert.ok(up.includes(UP), 'pointing up on Show less');
+  assert.equal(up, 'var(--cc-sign-caret-up-small)', 'pointing up on Show less');
   assert.equal(of(FOLD, `${PAGES} .tool-out .out-more.out-foot-less::after`)['--cc-out-caret-sign'], up, 'and on the Show less under a whole output');
   assert.equal(of(FOLD, `${PAGES} .tool-out :is(.out-more, .out-less)`).display, 'inline-block', 'the button sets its words and the caret on one line');
   assert.match(read('claude-out-fold.css'), /@media \(forced-colors: active\) \{\s*body:not\(\[data-agent="Codex"\]\) \.tool-out :is\(\.out-more, \.out-less\)::after \{\s*forced-color-adjust: none;\s*background: ButtonText;/);

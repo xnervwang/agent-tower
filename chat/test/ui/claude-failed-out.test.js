@@ -348,9 +348,9 @@ test('every line wraps set in, its errors in the error ink, a held one to its ro
   /* The edge claude-row-look.css draws a shell call's box with, in a high contrast theme the contrast border, and its
      line over the output in a colour of its own. */
   const row = rulesOf(fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8'));
-  assert.equal(of(row, 'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body').border, '1px solid var(--cc-well-border)');
+  assert.equal(of(row, 'body[data-agent] .tool.cc-shell > .tool-body').border, '1px solid var(--cc-well-border)');
   assert.equal(of(row, 'body:not([data-agent="Codex"]).vscode-high-contrast')['--cc-well-border'], 'var(--vscode-contrastBorder)');
-  assert.equal(of(row, 'body:not([data-agent="Codex"]) .tool.cc-shell .tool-row + .tool-row')['border-top-color'], 'var(--cc-box-divider)');
+  assert.equal(of(row, 'body[data-agent] .tool.cc-shell .tool-row + .tool-row')['border-top-color'], 'var(--cc-box-divider)');
   assert.ok(rules.every((r) => /^body(?:\.vscode-high-contrast)?:not\(\[data-agent="Codex"\]\)/.test(r.selector)), 'a Codex page keeps its own box');
   /* The row's exit code is that span in its head (chat.js), hidden while it has none. */
   assert.match(PAGE, /entry\.exit = el\('span', 'exit-code'\);/);

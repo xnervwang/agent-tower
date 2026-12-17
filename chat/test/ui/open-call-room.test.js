@@ -45,11 +45,11 @@ test('the room wins over every page\'s, which a Codex page keeps', () => {
 });
 
 test('a folded message\'s Show more is a pixel over its faded lines and 3px out at the box\'s right and foot', () => {
-  const more = of(OWN, `${PAGE} .msg.user .fold-more`);
+  const more = of(OWN, 'body[data-agent] .msg.user .fold-more');
   assert.equal(more.margin, '-1px -3px -3px auto');
   assert.equal(more.position, 'static', 'on a row of its own under the lines');
   /* The box's edge and room it reaches into: 1px and 11px at the right, 1px and 7px at the foot, so 9px and 5px. */
-  assert.equal(of(OWN, 'body:not(.vscode-high-contrast):not([data-agent="Codex"]) .msg.user .user-box')['border-width'], '1px 1px 1px 3px');
-  const pad = of(OWN, `${PAGE} .msg.user .user-box`).padding.split(' ').map(px);
+  assert.equal(of(OWN, 'body:not(.vscode-high-contrast)[data-agent] .msg.user .user-box')['border-width'], '1px 1px 1px 3px');
+  const pad = of(OWN, 'body[data-agent] .msg.user .user-box').padding.split(' ').map(px);
   assert.deepEqual([1 + pad[1] - 3, 1 + pad[2] - 3], [9, 5]);
 });
