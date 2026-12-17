@@ -384,7 +384,7 @@ async function logOutRefused(t, { log, file, words, label }) {
 
 /* t: { page, call, ext, check, shot, until, sleep, root } */
 async function runSignIn(t) {
-  const { page, call, ext, check, shot, until, sleep } = t;
+  const { page, call, ext, check, shot, until, sleep, frameWith } = t;
   const dir = path.join(t.root, 'cx-chrome-signin');
   fs.mkdirSync(dir, { recursive: true });
   const log = path.join(dir, 'codex.jsonl');
@@ -461,6 +461,29 @@ async function runSignIn(t) {
       channelOf('Codex own provider', { ...withModels('account', 'settings'), FAKE_CODEX_ACCOUNT_STATE: JSON.stringify({ account: { account: null, requiresOpenaiAuth: false } }),
         FAKE_CODEX_SETTINGS_FILE: ownFile }, ownLog));
     await logOutRefused(t, { log: ownLog, file: ownFile, words: 'Codex uses Ollama, which takes no OpenAI sign-in, so there is nothing to log out of.', label: 'a model provider that takes no OpenAI sign-in' });
+
+    /* Signed in with an API key, the sidebar shows a new conversation's page; Log Out of Codex, said yes to, has it show
+       Codex's sign-in page, as Codex's page goes to its sign-in page after Log out. */
+    const keyLog = path.join(dir, 'codex-api-key.jsonl');
+    await call('await vscode.workspace.getConfiguration().update("agentTower.chat.codex.channels", arg, vscode.ConfigurationTarget.Global); return true;',
+      channelOf('Codex API key', { FAKE_CODEX_EXTRA: parts('chatgpt'), FAKE_CODEX_CHATGPT_STATE: JSON.stringify({ models: modelsOf(), account: { account: { type: 'apiKey' }, requiresOpenaiAuth: true } }) }, keyLog));
+    await call('const c = vscode.workspace.getConfiguration(); await c.update("agentTower.chat.engine", "claude", vscode.ConfigurationTarget.Global); await c.update("agentTower.chat.engine", "codex", vscode.ConfigurationTarget.Global); return vscode.commands.executeCommand(arg + ".focus");', where.viewId).catch(() => {});
+    const codexPageIn = () => until(async () => { const f = await frameWith(page, 'body[data-agent="Codex"] #input', 1000); return f || null; }, 30000);
+    const signedIn = await codexPageIn();
+    check(!!signedIn && !(await frameWith(page, '#cxSignIn:not([hidden])', 1000)), 'signed in with an API key, the sidebar shows a new Codex conversation\'s page, not the sign-in page',
+      { asked: asked(keyLog).slice(-20), sidebar: await ext('return api.test.sidebar();').catch(() => null) });
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+    void call('return vscode.commands.executeCommand("agentTower.chat.logOutOfCodex");').catch(() => {});
+    const askedOut = await until(async () => ((await dialogText(page)).includes('Log out?') ? true : null), 15000);
+    const yes = !!askedOut && (await dialogButton(page, 'Log out'));
+    check(yes, 'Log Out of Codex asks "Log out?" for an API key sign-in, and Log out is said', { dialog: await dialogText(page), notices: await notices(page) });
+    const out = yes ? await inView() : null;
+    check(!!out && asked(keyLog).includes('account/logout'), 'once Codex logs out, the sidebar shows Codex\'s sign-in page in place of the new conversation\'s page',
+      { asked: asked(keyLog).slice(-20), sidebar: await ext('return api.test.sidebar();').catch(() => null) });
+    if (out) {
+      await shot('cxs4-codex-logged-out', { features: ['cx-chrome-signin'], part,
+        expect: 'After Log Out of Codex, the chat sidebar\'s whole view is Codex\'s sign-in page again: the "Codex" wordmark, "How do you want to sign in?" and the three ways in. No message box and no conversation.' });
+    }
   } finally {
     await restore();
   }
