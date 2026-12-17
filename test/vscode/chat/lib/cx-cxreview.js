@@ -119,7 +119,7 @@ function inSide(t, area, selector, ms) {
   }, ms);
 }
 
-/* t: { page, call, ext, check, shot, until, frameWith } */
+/* t: { page, call, ext, check, shot, until, sleep, frameWith } */
 async function run(t) {
   const { page, call, ext, check, until, frameWith } = t;
   await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
