@@ -77,6 +77,15 @@
     const w = split && width >= SIDES_WIDE ? width / 2 : width;
     return Math.max(LEAST_CHARS, (w - BOX_ROOM) / ((fontSize || 13 * META) * CHAR_EM));
   }
+  /* The size of a line's text the whole characters a row holds are reckoned at, for where its long words break, as the
+     panel reckons them: lineFont's where the editor's size `editor` is not VS Code's own; else, in a box `width` wide,
+     WIDE or wider, whose change is applied, the editor's where it is over 12/13 of the page's `page`, the size such a
+     box draws its lines at (chat.css); else META of the page's. */
+  function wordFont(editor, page, mac, width = 0, notApplied = false) {
+    if (editor > 0 && !(editor === 12 || (editor === 14 && !mac))) return editor;
+    if (width >= WIDE && !notApplied && editor * 13 > (page || 13) * 12) return editor;
+    return (page || 13) * META;
+  }
   /* The whole characters such a line holds, as a long word longer than that may break at its punctuation
      (claude-line-cut.js breaksOf); Infinity, none breaking there, when that is fewer than LEAST_WHOLE. */
   const LEAST_WHOLE = 20;
@@ -150,9 +159,10 @@
    * is, `digits` the columns the widest number of a whole file's rows shown takes, `left`
    * the lines (not other rows) not shown and `behind` those the button counts, with the change's lines past those the
    * page was given (its `more`), `rest` their text, one a line, each after
-   * its sign unless the change is a whole file. `o`: the box's `width`, `fontSize` the size of its lines' text (lineFont),
-   * `split` whether it is drawn side by side, `whole` a whole file's text, `notApplied`, and `more` the pressings of its
-   * button.
+   * its sign unless the change is a whole file; `longest` the whole characters a row holds, for where long words break.
+   * `o`: the box's `width`, `fontSize` the size of its lines' text (lineFont), `wordSize` the size its long words are
+   * reckoned at (wordFont; `fontSize` where not given), `split` whether it is drawn side by side, `whole` a whole file's
+   * text, `notApplied`, and `more` the pressings of its button.
    */
   function fold(change, o = {}) {
     const given = change && Array.isArray(change.rows) ? change.rows : [];
@@ -201,7 +211,7 @@
     const drawn = units.map((u) => (typeof u === 'number' ? rows[u] : u));
     /* The removed lines the rows in their place hold, which the button does not count. */
     const folded = drawn.reduce((n, r) => (r.k === 'r' ? n + r.count : n), 0);
-    const longest = longestOf(o.width || 0, o.fontSize, split);
+    const longest = longestOf(o.width || 0, o.wordSize || o.fontSize, split);
     return {
       change: { ...change, rows: drawn, more: left ? 0 : change && change.more },
       index: units.map((u) => (typeof u === 'number' ? u : -1)),
@@ -265,9 +275,14 @@
     const state = new WeakMap();
     let watch = null;
     const mac = /Macintosh/.test(String(win.navigator && win.navigator.userAgent));
-    const fontOf = () => {
+    const sizes = () => {
       const s = win.getComputedStyle(doc.body);
-      return lineFont(parseFloat(s.getPropertyValue('--vscode-editor-font-size')) || 0, parseFloat(s.fontSize) || 13, mac);
+      return [parseFloat(s.getPropertyValue('--vscode-editor-font-size')) || 0, parseFloat(s.fontSize) || 13];
+    };
+    /* What a fold of box state `s` `width` wide is reckoned at: the box's width, its lines' size and its long words'. */
+    const sized = (s, width) => {
+      const [editor, page] = sizes();
+      return { width, fontSize: lineFont(editor, page, mac), wordSize: wordFont(editor, page, mac, width, !!(s.opts && s.opts.notApplied)) };
     };
     const widthNow = (box, s) => (s.measured ? s.width : box.clientWidth || (widthOf ? widthOf(box) : 0) || 0);
     const redraw = (s) => {
@@ -287,7 +302,7 @@
         s.width = width;
         s.page = page;
         s.measured = true;
-        if (s.change && fold(s.change, { ...s.opts, width, fontSize: fontOf(), more: s.more, removed: s.removed }).sig !== s.shown) redraw(s);
+        if (s.change && fold(s.change, { ...s.opts, ...sized(s, width), more: s.more, removed: s.removed }).sig !== s.shown) redraw(s);
       }
     };
     const stateOf = (box) => {
@@ -347,7 +362,7 @@
       if (!s || !change) return null;
       s.change = change;
       s.opts = { split: !!split, whole: !!whole, notApplied: !!s.notApplied() };
-      const kept = fold(change, { ...s.opts, width: widthNow(box, s), fontSize: fontOf(), more: s.more, removed: s.removed });
+      const kept = fold(change, { ...s.opts, ...sized(s, widthNow(box, s)), more: s.more, removed: s.removed });
       s.shown = kept.sig;
       s.kept = kept;
       return kept;
@@ -369,7 +384,7 @@
     function showAll(box) {
       const s = state.get(box);
       if (!s || !s.change || !s.draw) return false;
-      const o = { ...s.opts, width: widthNow(box, s), fontSize: fontOf() };
+      const o = { ...s.opts, ...sized(s, widthNow(box, s)) };
       let kept = fold(s.change, { ...o, more: s.more, removed: s.removed });
       if (!kept.left) return false;
       while (kept.left && s.more < 30 && s.removed < 30) {
@@ -525,5 +540,5 @@
   }
 
   return { WIDE, SIDES_WIDE, LINES, WHOLE_LINES, SLACK, REMOVED, STEP, LEAST_CHARS, LEAST_WHOLE, BOX_ROOM, CHAR_EM, META, FOLLOW_STEP,
-    OPEN_HINTS, CONTROLS, DRAG, lineFont, perLine, longestOf, budget, fit, foldRemoved, places, fold, nextMore, pressOf, footWords, moreLines, folds, painterOf };
+    OPEN_HINTS, CONTROLS, DRAG, lineFont, wordFont, perLine, longestOf, budget, fit, foldRemoved, places, fold, nextMore, pressOf, footWords, moreLines, folds, painterOf };
 }));

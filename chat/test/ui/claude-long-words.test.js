@@ -84,6 +84,33 @@ test('the characters a row holds: whole ones, half the box\'s on two sides, none
   assert.equal(at(360), at(380), 'nor in rows of 42');
 });
 
+test('the size they are reckoned at: the editor\'s in a wide box whose change is applied, where it is over 12/13 of the page\'s', () => {
+  assert.equal(F.wordFont(14, 13, false, 600), 14, 'a wide box draws its lines at the editor\'s 14px');
+  assert.equal(F.wordFont(14, 13, false, 447), 13 * 0.85, 'a narrow one at the meta size');
+  assert.equal(F.wordFont(14, 13, false, 600, true), 13 * 0.85, 'nor a change not applied');
+  assert.equal(F.wordFont(12, 13, false, 600), 13 * 0.85, 'an editor size not over 12/13 of the page\'s');
+  assert.equal(F.wordFont(16, 13, false, 300), 16, 'an editor size of the user\'s own, at any width');
+  assert.equal(F.wordFont(14, 13, true, 300), 14, 'on a Mac 14 is the user\'s own');
+  const change = { kind: 'edit', rows: [{ k: '+', t: URL_LINE, n: 1 }] };
+  assert.equal(F.fold(change, { width: 600, fontSize: FONT, wordSize: 14 }).longest, 59, '(600 - 98) / 8.4');
+  assert.equal(F.fold(change, { width: 600, fontSize: FONT }).longest, 75, 'the lines\' size where none is given');
+
+  const sized = (editor) => ({ document: {}, navigator: { userAgent: 'Linux' },
+    getComputedStyle: () => ({ fontSize: '13px', getPropertyValue: (k) => (k === '--vscode-editor-font-size' ? `${editor}px` : '') }) });
+  const box = { clientWidth: 600 };
+  const DF = F.folds(sized(14));
+  let applied = true;
+  DF.hold(box, () => !applied);
+  assert.equal(DF.fold(box, change, false, false).longest, 59, 'the page\'s fold reckons a wide box at the editor\'s size');
+  applied = false;
+  assert.equal(DF.fold(box, change, false, false).longest, 75, 'and one not applied at the meta size');
+  box.clientWidth = 400;
+  applied = true;
+  const narrow = F.folds(sized(14));
+  narrow.hold(box, () => false);
+  assert.equal(narrow.fold(box, change, false, false).longest, 45, 'a narrow box at the meta size: (400 - 98) / 6.63');
+});
+
 /* ---------- the page: a stand-in DOM ---------- */
 
 class Text {
