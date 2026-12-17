@@ -99,7 +99,7 @@ async function run(t) {
     };
     /* The sums of the card and its box as the panel works them out. */
     const sums = (r, where) => {
-      check(near(r.view, r.viewFor) && r.view > 300, `${where}: the card's view is the column it stands in less the other blocks of the bar under the log (${r.view}px)`, { view: r.view, viewFor: r.viewFor });
+      check(near(r.view, r.viewFor, 1.5) && r.view > 300, `${where}: the card's view is the column it stands in less the other blocks of the bar under the log (${r.view}px)`, { view: r.view, viewFor: r.viewFor });
       check(near(r.cardMax, r.roomWant) && near(r.boxMax, r.boxWant), `${where}: the card is at most its room and the questions' box at most the room less 8.5 of its lines and the row under it, as the panel's are`,
         { cardMax: r.cardMax, want: r.roomWant, boxMax: r.boxMax, boxWant: r.boxWant, under: r.under, text: r.text });
     };

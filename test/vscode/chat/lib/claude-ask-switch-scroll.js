@@ -102,6 +102,8 @@ async function run(t) {
     await inTheme('Default Dark Modern', 'vscode-dark');
     await c.send('[turn:claude-ask-long] Ask two long questions.');
     const first = await shows(ALPHA);
+    /* The card laid out for its view (claude-ask-room.js), before its questions' box is scrolled. */
+    await until(() => c.f.evaluate((sel) => { const card = document.querySelector(sel); return !!card && card.hasAttribute('data-view-under'); }, CARD), 10000, 50);
     if (!check(!!first && first.end > 100, `the turn asks two long questions, the card on the first, its questions' box able to scroll by more than 100px`, first || await now())) return;
 
     // S1. A pick that goes on by itself: Space on Alpha's first answer with the box at its end.

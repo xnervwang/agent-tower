@@ -31,6 +31,8 @@
   const TITLE_MOST = 240;
   /* What the box keeps above an answer it scrolls to, as its scroll padding. */
   const EDGE = 16;
+  /* The least change of the view that lays the card out again. */
+  const VIEW_STEP = 1.5;
   /* The answers' words, and the answers. */
   const LABELS = '.q-option > span:not(.q-num):not(.q-hint)';
   const ANSWERS = '.q-option';
@@ -161,7 +163,9 @@
     if (s.stopped || !card.isConnected) return;
     const win = s.doc.defaultView;
     const view = viewFor(card, s.doc);
-    if (view !== s.view) { s.view = view; card.style.setProperty('--view', `${view}px`); }
+    /* The blocks' heights are whole pixels and the card's is not: the view the card's own new height gives can differ by
+       a pixel, which is not a new view. */
+    if (s.view === null || Math.abs(view - s.view) >= VIEW_STEP) { s.view = view; card.style.setProperty('--view', `${view}px`); }
     const scale = (parseFloat(win.getComputedStyle(card).fontSize) || 13) / 13;
     const under = tiersOf(view, scale).join(' ');
     if (card.getAttribute('data-view-under') !== under) card.setAttribute('data-view-under', under);
