@@ -67,10 +67,10 @@ test('a code block\'s head is named at its top left as the new look names it; on
   assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/);
 });
 
-test('an image a reply\'s page cannot show says why, and a reply\'s buttons show without the pointer on it', () => {
+test('an image a reply\'s page cannot show says why, and a reply\'s buttons show as on the other pages', () => {
   assert.match(PAGE, /else img\.replaceWith\(imageNote\(src, got\.reason\)\);/);
   assert.ok(!PAGE.includes('imageBlank'));
-  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.reply > .reply-acts'));
+  assert.ok(CSS.includes('\nbody[data-agent] .msg.reply > .reply-acts > .reply-act {\n  opacity: 0;\n}'), 'at rest under the last reply alone, as on the other pages and under Codex\'s latest turn');
 });
 
 test('the messages sent while a turn runs wait at the end of the log, Codex\'s own queue as queued boxes with Steer among their buttons', () => {

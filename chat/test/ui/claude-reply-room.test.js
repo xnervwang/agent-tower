@@ -128,12 +128,12 @@ test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page o
 });
 
 test('the row under a reply keeps its place whether or not Copy and Bookmark show', () => {
-  const shown = rule(CSS, 'body:not([data-agent="Codex"]) .msg.reply.last-reply > .reply-acts > .reply-act,\n'
-    + 'body:not([data-agent="Codex"]) .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,\n'
-    + 'body:not([data-agent="Codex"]) .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act');
+  const shown = rule(CSS, 'body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,\n'
+    + 'body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,\n'
+    + 'body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act');
   assert.ok(shown, 'the rule that shows them under the pointer, with the focus and bookmarked');
   assert.deepEqual(shown.split(';').map((d) => d.trim()).filter(Boolean), ['opacity: 1'], 'it only shows them');
-  assert.deepEqual(rule(CSS, 'body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act').split(';').map((d) => d.trim()).filter(Boolean),
+  assert.deepEqual(rule(CSS, 'body[data-agent] .msg.reply > .reply-acts > .reply-act').split(';').map((d) => d.trim()).filter(Boolean),
     ['opacity: 0'], 'at rest they are only hidden');
   /* No sheet changes the row's or its buttons' size, place or display on the pointer, the focus or a bookmark. */
   const LAYOUT = /(?:^|;)\s*(display|visibility|height|min-height|max-height|width|margin[\w-]*|padding[\w-]*|position|top|bottom|inset[\w-]*|flex[\w-]*|line-height|font-size|border-width|border)\s*:/;
@@ -157,9 +157,9 @@ test('the Codex page keeps chat.css\'s room under a reply', () => {
 
 test('a turn you stopped keeps Copy and Bookmark under its reply, its Interrupted row not ending the replies before it', () => {
   const marks = PAGE.slice(PAGE.indexOf('  function markLines() {'));
-  assert.match(marks, /const ends = \(c\) => \(c\.contains\('tl'\) && !c\.contains\('interrupted-row'\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/,
+  assert.match(marks, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(AGENT === 'Codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/,
     'the Interrupted row is no step that ends the replies before it');
-  assert.equal((marks.slice(0, marks.indexOf('\n  }\n')).match(/ends: ends\(c\)/g) || []).length, 2, 'the last replies and the rooms read the same rule');
+  assert.equal((marks.slice(0, marks.indexOf('\n  }\n')).match(/ends: ends\(c, n\)/g) || []).length, 2, 'the last replies and the rooms read the same rule');
   assert.match(PAGE, /if \(NEW_LOOK && item\.reason === 'aborted'\) \{ const stopped = figuresHost\(item\); if \(stopped\) replyActions\(stopped\); \}/,
     'the stopped turn\'s reply gets its Copy and Bookmark row');
 });

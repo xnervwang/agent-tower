@@ -5179,6 +5179,10 @@ async function main() {
     if (!real && step('opencode-edit-search')) await require('./lib/opencode-edit-search').run({ page, call, check, shot, until, folder: p.folder });
     if (!real && step('opencode-row-figures')) await require('./lib/opencode-row-figures').run({ page, call, check, shot, until });
     if (!real && step('opencode-folded-open-diff')) await require('./lib/opencode-folded-open-diff').run({ page, call, check, shot, until, folder: p.folder });
+    /* Where a Codex page differs from the other agents' pages in the parts the three share: its header, its replies'
+       actions at rest, a review's folded line, a patch's file rows, the / menu's Goal row and a conversation open in
+       another app (lib/cx-cx101shared.js). */
+    if (!real && step('cx-cx101shared')) await require('./lib/cx-cx101shared').run({ page, call, ext, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

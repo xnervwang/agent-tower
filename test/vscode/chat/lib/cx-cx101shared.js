@@ -1,0 +1,221 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Where a Codex page differs from the other agents' pages in the parts the three share, for test/vscode/chat/run.js on
+ * the fake backend: a new Codex conversation in a tab on the stand-in app-server (lib/cx-timeline-rows.js), with
+ * made-up turns posted to its page the way the extension posts them.
+ *
+ *   cx-cx101shared   the header is the new look's, as a Claude Code or OpenCode page's: 28px buttons, Codex's More and
+ *                    Settings, then Bookmarks, Session history and New session; a new conversation's page has no
+ *                    heading to see or hear; of two turns only the last reply shows Copy and the others at rest, the
+ *                    first's under the pointer; a review's Worked line folded has no line running on under it; a patch
+ *                    of three files names each file under the folder with its lines added and removed, a deleted one's
+ *                    with none; "/goo" and "/gooal" title the Goal row Gooal and "/go" Goal; and a conversation open in
+ *                    another app has its notice, a box with Retry, in the message box's place, the box and Work locally
+ *                    out of sight until it opens here
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const cx = require('./cx-timeline-rows');
+const review = require('./cx-cxreview');
+const { toolCallOf } = require(path.join(ROOT, 'src', 'engines', 'codex', 'mapper.js'));
+
+const TIMELINE = require.resolve('./cx-timeline-rows');
+const GOALS = path.join(ROOT, 'test', 'fake-codex', 'goals.js');
+const EDITOR = '#workbench\\.parts\\.editor';
+const HELD = 'This is open in another app\nClose it there to continue here.';
+
+/* In the page: the header, its buttons and the headings a reader of the page finds. */
+function readHead() {
+  const h = document.getElementById('pageHead');
+  const seen = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
+  const buttons = h ? [...h.querySelectorAll('.page-acts > button')].filter(seen).map((b) => {
+    const r = b.getBoundingClientRect();
+    return { id: b.id || b.className, title: b.title, label: b.getAttribute('aria-label') || '', w: Math.round(r.width), h: Math.round(r.height),
+      mark: b.querySelector('svg.head-mark') ? 'drawn' : b.querySelector('.codicon') ? 'codicon' : '' };
+  }) : [];
+  const cs = h ? getComputedStyle(h) : null;
+  return { cls: h ? h.className : null, buttons, padLeft: cs ? parseFloat(cs.paddingLeft) : 0, padRight: cs ? parseFloat(cs.paddingRight) : 0,
+    width: h ? h.getBoundingClientRect().width : 0,
+    headings: [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(seen).length };
+}
+
+/* In the page: each reply's id, whether it is marked the last, and the opacity of its Copy. */
+function readActs() {
+  return [...document.querySelectorAll('#log > .msg.reply')].map((r) => {
+    const copy = r.querySelector(':scope > .reply-acts > .reply-copy');
+    return { words: (r.querySelector('.bubble, .text') || r).textContent.trim().slice(0, 40), last: r.classList.contains('last-reply'),
+      copy: copy ? getComputedStyle(copy).opacity : null };
+  });
+}
+
+/* In the page: the review's Worked line, where the turn's line goes after it, and the rows it folds away. */
+function readWorked() {
+  const w = document.querySelector('#log > .cx-review-worked');
+  if (!w) return null;
+  const out = [...document.querySelectorAll('#log > .cx-review-work-out')];
+  return { next: w.dataset.next || '', line: w.dataset.line || '', open: w.getAttribute('aria-expanded'), out: out.length,
+    outShown: out.filter((n) => getComputedStyle(n).display !== 'none').length };
+}
+
+/* In the page: each file's row of the open change box, its words and its counts. */
+function readFiles() {
+  return [...document.querySelectorAll('#log .diff-row.d-file')].filter((r) => r.getClientRects().length > 0).map((r) => {
+    const c = r.querySelector('.d-file-count');
+    const add = c && c.querySelector('.n-add'), del = c && c.querySelector('.n-del');
+    const name = r.firstChild && r.firstChild.nodeType === 3 ? r.firstChild.textContent : r.textContent;
+    return { name, text: r.textContent, title: r.title, add: add ? add.textContent : null, del: del ? del.textContent : null,
+      addColor: add ? getComputedStyle(add).color : null, gap: c ? getComputedStyle(c).columnGap : null };
+  });
+}
+
+/* In the page: the rows of the / menu, each its name. */
+function readMenu() {
+  const m = document.getElementById('menu');
+  if (!m || m.hidden) return null;
+  return [...m.querySelectorAll('.menu-item')].map((r) => (r.querySelector('.menu-name') || r).textContent.replace(/\s+/g, ' ').trim());
+}
+
+/* In the page: the notice of a conversation open elsewhere, where it is, and what is out of sight meanwhile. */
+function readLock() {
+  const b = document.getElementById('heldBar');
+  const shown = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
+  const form = document.getElementById('composer');
+  const where = document.querySelector('#dock > .cx-where');
+  if (!b) return { bar: false, composer: shown(form), where: shown(where) };
+  const cs = getComputedStyle(b);
+  const r = b.getBoundingClientRect();
+  const fr = form ? form.getBoundingClientRect() : null;
+  const retry = b.querySelector('.held-retry');
+  return { bar: shown(b), inDock: !!b.closest('#dock'), beforeForm: b.nextElementSibling === form, overLog: b.nextElementSibling === document.getElementById('middle'),
+    radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, left: Math.round(r.left), width: Math.round(r.width), formLeft: fr ? Math.round(fr.left) : null,
+    bottomGap: Math.round(window.innerHeight - r.bottom), text: (b.querySelector('.held-text') || {}).textContent || '',
+    retry: shown(retry) ? retry.textContent.trim() : '', composer: shown(form), where: shown(where) };
+}
+
+/* t: { page, call, ext, check, shot, until, sleep, frameWith } */
+async function run(t) {
+  const { page, call, check, shot, until, sleep } = t;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-101shared-'));
+  await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+  try {
+    const opened = await cx.codexPage(t, { FAKE_CODEX_EXTRA: [TIMELINE, GOALS].join(path.delimiter), FAKE_CODEX_GOALS: path.join(dir, 'goals.json') }, 'Shared parts stand-in');
+    if (!check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab')) return;
+    const chat = opened.chat;
+
+    /* The header, and no heading on the new conversation's page. */
+    const head = await until(async () => { const h = await chat.evaluate(readHead); return h.buttons.length >= 5 ? h : null; }, 15000) || await chat.evaluate(readHead);
+    check(/\bcc-head\b/.test(head.cls || ''), "the header is the new look's, as a Claude Code or OpenCode page's", head.cls);
+    check(JSON.stringify(head.buttons.map((b) => b.title || b.label)) === JSON.stringify(['Chat actions', 'Settings', 'Bookmarks', 'Session history', 'New session']),
+      "Codex's More and Settings, then Bookmarks, Session history and New session", head.buttons);
+    check(head.buttons.every((b) => b.w === 28 && b.h === 28), 'each button a 28px square', head.buttons.map((b) => [b.w, b.h]));
+    check(head.buttons.slice(2).every((b) => b.mark === 'drawn'), 'the shared buttons\' marks drawn in lines', head.buttons.map((b) => b.mark));
+    const edge = Math.max(16, (head.width - 1280) / 2);
+    check(Math.abs(head.padLeft - (edge - 6)) <= 1 && Math.abs(head.padRight - (edge - 7)) <= 1,
+      "its sides 6px and 7px inside the column's edges, as a Claude Code page's", { padLeft: head.padLeft, padRight: head.padRight, edge });
+    check(head.headings === 0, 'a new conversation\'s page has no heading, empty or over the log, as Codex\'s', head.headings);
+    await cx.pointerAway(chat);
+    await shot('cxs1-head', { features: ['codex page header'], part: EDITOR,
+      expect: 'A new Codex conversation in an editor tab. Along the top a header with no title and, at its right, five square buttons of one size in one row: three dots, a gear, a bookmark, a clock with an arrow turning back and a plus, the last three drawn in thin lines. Under it Codex\'s empty page and the message box "Ask Codex".' });
+
+    /* Two turns: Copy and the others at rest under the last reply alone. */
+    const now = Date.now();
+    const at = (s) => now - 120000 + s * 1000;
+    const two = cx.viewOf([
+      { type: 'userMessage', text: 'Sum the October rows.', at: at(1) }, { type: 'turnStart', turnId: 's0', at: at(1) },
+      { type: 'text', delta: 'October comes to 412.', at: at(2) }, { type: 'turnEnd', turnId: 's0', reason: 'endTurn', at: at(3) },
+      { type: 'userMessage', text: 'And November?', at: at(4) }, { type: 'turnStart', turnId: 's1', at: at(4) },
+      { type: 'text', delta: 'November comes to 388.', at: at(5) }, { type: 'turnEnd', turnId: 's1', reason: 'endTurn', at: at(6) },
+    ], now);
+    await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), two);
+    await cx.pointerAway(chat);
+    const acts = await until(async () => { const a = await chat.evaluate(readActs); return a.length === 2 && a.every((x) => x.copy !== null) ? a : null; }, 10000) || await chat.evaluate(readActs);
+    check(acts.length === 2 && !acts[0].last && acts[1].last && acts[0].copy === '0' && acts[1].copy === '1',
+      'at rest Copy shows under the last reply alone, as on the other pages and under Codex\'s latest turn', acts);
+    await chat.hover('#log > .msg.reply >> nth=0', { timeout: 5000 }).catch(() => {});
+    const hovered = await until(async () => { const a = await chat.evaluate(readActs); return a[0] && a[0].copy === '1' ? a : null; }, 3000);
+    check(!!hovered, "under the pointer the first reply's Copy shows", hovered || await chat.evaluate(readActs));
+    await shot('cxs2-reply-acts', { features: ['codex reply actions'], part: EDITOR,
+      expect: 'A Codex conversation of two turns, "Sum the October rows." answered "October comes to 412." and "And November?" answered "November comes to 388.". The pointer is on the first reply, under which a row of small grey buttons shows (copy, bookmark, three dots); the same row shows under the last reply. Nothing else is open.' });
+    await cx.pointerAway(chat);
+    await sleep(300);
+    const rest = await chat.evaluate(readActs);
+    check(rest[0] && rest[0].copy === '0', "with the pointer away the first reply's Copy is out of sight again, keeping its place", rest);
+
+    /* A review: folded, its Worked line has no line running on under it to the rows it folds away. */
+    await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), review.viewOf(Date.now()));
+    const worked = await until(async () => { const w = await chat.evaluate(readWorked); return w && w.out > 0 ? w : null; }, 10000);
+    check(!!worked && worked.outShown === 0 && worked.next !== 'row', "folded, the Worked line's line goes on to the reply, not to the rows it folds away", worked || await chat.evaluate(readWorked));
+    await cx.pointerAway(chat);
+    await shot('cxs3-review-folded', { features: ['codex review worked line'], part: EDITOR,
+      expect: 'A Codex conversation: "Draft a dry-run for the importer." answered "Here is the plan.", then a review prompt drawn as a message of yours, under it one line "Worked" with a chevron, then the reply "The check is right for categories that have a limit.". At the left of the rows no bit of vertical line hangs under "Worked" into the gap before the reply.' });
+
+    /* A patch of three files: each file's row with its counts, a deleted file's with none. */
+    const folder = (await call('const f = vscode.workspace.workspaceFolders; return f && f[0] ? f[0].uri.fsPath : "";')) || '';
+    const call3 = toolCallOf({ type: 'fileChange', id: 'sp1', status: 'completed', changes: [
+      { path: path.join(folder, 'NOTES.md'), kind: { type: 'update' }, diff: '@@ -5,2 +5,3 @@\n-Keep one statement per file.\n+Keep one statement per file, named by month.\n+Name it by month.\n context\n' },
+      { path: path.join(folder, 'tests', 'test_notes.py'), kind: { type: 'add' }, diff: 'def test_notes():\n    assert True\n' },
+      { path: path.join(folder, 'old.md'), kind: { type: 'delete' }, diff: 'gone\n' },
+    ] });
+    const patch = cx.viewOf([
+      { type: 'userMessage', text: 'Tidy the notes.', at: at(1) }, { type: 'turnStart', turnId: 's2', at: at(1) },
+      { type: 'toolCall', id: call3.id, name: call3.name, input: call3.input, at: at(2) }, { type: 'toolResult', id: call3.id, content: 'Success.', isError: false, at: at(3) },
+      { type: 'text', delta: 'The notes are tidy.', at: at(4) }, { type: 'turnEnd', turnId: 's2', reason: 'endTurn', at: at(5) },
+    ], Date.now());
+    await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), patch);
+    let files = await until(async () => { const f = await chat.evaluate(readFiles); return f.length ? f : null; }, 3000);
+    if (!files) {
+      await chat.click('#log .tool .tool-head >> nth=0', { timeout: 5000 }).catch(() => {});
+      files = await until(async () => { const f = await chat.evaluate(readFiles); return f.length ? f : null; }, 8000);
+    }
+    const want = [['Update NOTES.md', '+2', '-1'], ['Add tests/test_notes.py', '+2', '-0'], ['Delete old.md', null, null]];
+    const got = (files || []).map((f) => [f.name, f.add, f.del]);
+    check(!!files && JSON.stringify(got) === JSON.stringify(want), "each file's row names it under the folder, then its lines added and removed; a deleted file's none, as Codex's page", files);
+    check(!!files && files[0].gap === '4px', 'the two counts 4px apart', files && files[0]);
+    await cx.pointerAway(chat);
+    await shot('cxs4-patch-files', { features: ['codex patch file rows'], part: EDITOR,
+      expect: 'A Codex conversation: "Tidy the notes." and a row of a change of three files, open on its lines. Inside it a row "Update NOTES.md" ending with a green "+2" and a red "-1", later "Add tests/test_notes.py" ending with "+2" and "-0", and "Delete old.md" with no numbers after it. No row writes a whole path from the root of the disk.' });
+
+    /* The / menu's Goal row as Codex's composer titles it. */
+    const rowsFor = async (text) => {
+      await chat.fill('#input', '');
+      await chat.click('#input');
+      await chat.type('#input', text);
+      return until(async () => { const r = await chat.evaluate(readMenu); return r && r.length ? r : null; }, 8000);
+    };
+    const goo = await rowsFor('/goo');
+    check(!!goo && goo.includes('Gooal') && !goo.includes('Goal'), 'with "/goo" the Goal row is titled Gooal', goo);
+    await shot('cxs5-goal-row', { features: ['codex slash goal title'], part: EDITOR,
+      expect: 'A Codex conversation with "/goo" in the message box and the slash menu open over it; its row for the goal command is titled "Gooal", its letters typed in bold, with its description after it. No row reads "Goal".' });
+    const gooal = await rowsFor('/gooal');
+    check(!!gooal && gooal.includes('Gooal'), 'with "/gooal" too', gooal);
+    const go = await rowsFor('/go');
+    check(!!go && go.includes('Goal') && !go.includes('Gooal'), 'and with "/go" it is Goal', go);
+    await page.keyboard.press('Escape');
+    await chat.fill('#input', '');
+
+    /* Open in another app: the notice in the message box's place. */
+    await chat.evaluate((text) => window.postMessage({ type: 'readOnly', text, retry: true, busy: false }, '*'), HELD);
+    const lock = await until(async () => { const l = await chat.evaluate(readLock); return l.bar ? l : null; }, 5000) || await chat.evaluate(readLock);
+    check(lock.bar && lock.inDock && lock.beforeForm && !lock.overLog, "the notice is in the message box's place, not over the log", lock);
+    check(!lock.composer && !lock.where, 'the message box and Work locally are out of sight meanwhile', lock);
+    check(lock.radius === '24px' && lock.border === '1px' && lock.text === HELD && lock.retry === 'Retry', 'a box with 24px corners and a hairline, the title over its line and Retry', lock);
+    await cx.pointerAway(chat);
+    await shot('cxs6-lock', { features: ['codex open elsewhere'], part: EDITOR,
+      expect: 'A Codex conversation tab: the log of "Tidy the notes." above, and at the bottom, where the message box would be, a box with round corners and a thin grey edge holding a lock, "This is open in another app" in bold over "Close it there to continue here." in a quieter grey, and at its right, after a short vertical line, a plain "Retry". There is no message box, no Work locally row, and nothing over the log.' });
+    await chat.evaluate(() => window.postMessage({ type: 'readOnly', clear: true }, '*'));
+    const back = await until(async () => { const l = await chat.evaluate(readLock); return !l.bar && l.composer ? l : null; }, 5000);
+    check(!!back, 'once it opens here the notice goes and the message box is back', back || await chat.evaluate(readLock));
+  } finally {
+    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+    await cx.dropStandIn(call);
+  }
+}
+
+module.exports = { run, readHead, readActs, readWorked, readFiles, readLock };

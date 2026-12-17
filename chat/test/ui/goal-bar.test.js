@@ -95,7 +95,7 @@ function fakeDoc() {
   const doc = { head: make('head'), documentElement: make('html'), createElement: make, getElementById: (id) => byId.get(id) || null };
   return doc;
 }
-const buttonsOf = (bar) => bar.el.children[3].children.filter((c) => typeof c === 'object');
+const buttonsOf = (bar) => bar.el.children[2].children.filter((c) => typeof c === 'object');
 
 test('the bar in the page: hidden without a goal, its buttons and its words ask the extension or open Edit, and all wait for the answer', () => {
   const doc = fakeDoc();
@@ -108,26 +108,26 @@ test('the bar in the page: hidden without a goal, its buttons and its words ask 
   GB.ensureStyle(doc);
   assert.strictEqual(doc.head.children.length, 1);
   assert.match(doc.head.children[0].textContent, /\.goal-achieved \{/, 'the style holds the achieved line\'s too');
-  assert.match(doc.head.children[0].textContent, /\.goal-bar \.goal-text \{ flex: 0 1 auto;/, 'the figure follows the objective, as on Codex\'s panel');
+  assert.match(doc.head.children[0].textContent, /\.goal-bar \.goal-text \{ flex: 1 1 0;/, 'the words and the figure after them fill the row up to the buttons, as Codex\'s panel\'s do');
   assert.match(doc.head.children[0].textContent, /\.goal-bar \.goal-buttons \{ display: flex; gap: 4px; margin-left: auto;/, 'and the buttons keep to the right');
   bar.update(goal({ status: 'paused', actions: ['resume', 'clear'] }));
   assert.strictEqual(bar.el.hidden, false);
   assert.strictEqual(bar.el.textContent, 'Paused goal Keep the import tests green• 6s');
   const [clear, resume, edit] = buttonsOf(bar);
-  assert.deepStrictEqual([clear.title, resume.title, edit.title, resume.className], ['Clear goal', 'Resume goal', 'Edit goal', 'codicon codicon-play']);
-  const click = (btn) => bar.el.children[3].listeners.click({ target: btn });
+  assert.deepStrictEqual([clear.title, resume.title, edit.title, resume.className, resume.innerHTML], ['Clear goal', 'Resume goal', 'Edit goal', '', GB.MARKS.resume]);
+  const click = (btn) => bar.el.children[2].listeners.click({ target: btn });
   click(resume);
   assert.deepStrictEqual(asked, ['resume']);
   assert.strictEqual(buttonsOf(bar)[0].disabled, true, 'waiting for the extension');
   click(buttonsOf(bar)[0]);
   assert.deepStrictEqual(asked, ['resume'], 'not asked twice');
-  assert.strictEqual(buttonsOf(bar)[1].className, 'codicon codicon-loading codicon-modifier-spin', 'the one pressed turns');
+  assert.deepStrictEqual([buttonsOf(bar)[1].className, buttonsOf(bar)[1].innerHTML], ['codicon codicon-loading codicon-modifier-spin', ''], 'the one pressed turns');
   click(buttonsOf(bar)[2]);
   const words = bar.el.children[1];
   words.listeners.click({ target: words });
   assert.strictEqual(edits, 0, 'Edit waits too, and so does a click on the goal\'s words');
   bar.done();
-  assert.strictEqual(buttonsOf(bar)[1].className, 'codicon codicon-play');
+  assert.deepStrictEqual([buttonsOf(bar)[1].className, buttonsOf(bar)[1].innerHTML], ['', GB.MARKS.resume]);
   words.listeners.click({ target: words });
   assert.strictEqual(edits, 1, 'a click on the goal\'s words opens Edit goal, as on Codex\'s own bar');
   click(buttonsOf(bar)[2]);

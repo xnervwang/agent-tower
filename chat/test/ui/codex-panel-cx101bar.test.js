@@ -1,0 +1,181 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The row under a Codex page's message box laid out as Codex's composer footer is with the official panel's buttons
+ * beside it (media/codex-chrome.js rowLayout, drawn by media/codex-chrome.css):
+ *
+ *   - in a box wider than the narrow one, on one line where every part of it fits whole, the agent map's pill in it
+ *     after the context ring; else the information, Focus view and sound buttons on a line of their own under it, at
+ *     its left end, the ring and the pill at that line's right end, so that the model's name, the approval mode's words
+ *     (in a row wider than 440px) and IDE context's stay whole, as the official footer has them on pages 440 to 566
+ *     pixels wide;
+ *   - IDE context its icon alone only in a row no wider than 325px, as the official footer writes its words on a page
+ *     393 pixels wide and not on one 346 pixels wide;
+ *   - in the narrow box IDE context on the model's line, so that a side bar 262 pixels wide keeps the information,
+ *     Focus view and sound buttons on the buttons' line, as the other pages do there; the three give way only where
+ *     that line has no room for them even so;
+ *   - the pill on a line of its own under the buttons only in the narrow box.
+ *
+ * The window steps cx-tl-plan and cx-goalpill read the same row in a window.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const CH = require('../../media/codex-chrome.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+const CSS = read('media', 'chat.css');
+const CHROME = read('media', 'codex-chrome.css');
+const OWN = read('media', 'codex-chrome.js');
+
+const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/* The bodies of every at-rule that starts with `head`, one after the other, or null. */
+function atRules(css, head) {
+  const out = [];
+  for (let i = css.indexOf(`\n${head} {\n`); i >= 0; i = css.indexOf(`\n${head} {\n`, i + 1)) {
+    const end = css.indexOf('\n}\n', i);
+    out.push(css.slice(i + head.length + 4, end < 0 ? css.length : end + 1));
+  }
+  return out.length ? out.join('') : null;
+}
+/* `css` without the at-rules that start with `head`. */
+function without(css, head) {
+  let out = css;
+  for (let i = out.indexOf(`\n${head} {\n`); i >= 0; i = out.indexOf(`\n${head} {\n`)) {
+    const end = out.indexOf('\n}\n', i);
+    out = out.slice(0, i) + out.slice(end < 0 ? out.length : end + 2);
+  }
+  return out;
+}
+/* The declarations of every rule whose selector list is `sel`, at the top level of `css` or indented inside an
+   at-rule's body, one after the other in source order, or null when there is none. */
+function rule(css, sel) {
+  const all = [...String(css || '').matchAll(new RegExp(`(?:^|\\n)[ \\t]*${quoted(sel)} \\{\\n([^}]*)\\}`, 'g'))].map((m) => m[1]);
+  return all.length ? all.join('') : null;
+}
+/* The value of `prop` among the declarations `body`, the last one where it is declared again, or null. */
+function value(body, prop) {
+  const all = body ? [...body.matchAll(new RegExp(`(?:^|[\\s;])${quoted(prop)}:\\s*([^;\\n]+);`, 'g'))] : [];
+  return all.length ? all[all.length - 1][1].trim() : null;
+}
+/* A length in px; a shorthand's `nth` part (from 0). */
+const px = (v, nth = 0) => { const parts = String(v || '').split(/\s+/); const m = /^(-?\d+(?:\.\d+)?)px$/.exec(parts[nth] || ''); return m ? Number(m[1]) : NaN; };
+
+const LINE = 'body.cx-chrome #tools[data-cx-line]';
+const NARROW_BOX = '@container composer (max-width: 400px)';
+
+/*
+ * The row of a Codex conversation in an editor tab as the window reads it, with the model "GPT Test Medium": +, /, the
+ * context ring, the information, Focus view and sound buttons 26px each, the model's name 106px, IDE context 96px with
+ * its words and 28px with its icon alone, the approval mode 122px and 26px, Plan 60px and 28px, the send button 30px,
+ * the agent map's pill ("goal blocked") 90px, 2px between parts, the row 45px narrower than the page. `fits(line, off)`
+ * as rowLayout asks it: whether the parts left in the row fit on its one line with the words `off` given up, the
+ * approval mode its icon alone in a row no wider than 440px (codex-chrome.css).
+ */
+const GAP = 2;
+function rowAt(page, { plan = false, pill = false } = {}) {
+  const row = page - 45;
+  const fits = (line, off) => {
+    const mode = row <= 440 || off.includes('mode') ? 26 : 122;
+    const kept = [26, 26, 106, off.includes('ide') ? 28 : 96, 0, mode, 30];
+    if (plan) kept.push(off.includes('plan') ? 28 : 60);
+    const under = [26, 26, 26, 26, ...(pill ? [90] : [])];
+    const sum = (p) => p.reduce((a, b) => a + b, 0) + GAP * (p.length - 1);
+    return line ? sum(kept) <= row && sum(under) <= row : sum([...kept, ...under]) <= row;
+  };
+  return CH.rowLayout(fits, (w) => w !== 'plan' || plan);
+}
+
+test('the row keeps every part on its line where they fit whole, and else puts the information, Focus view and sound buttons, the ring and the pill on a line under it', () => {
+  assert.equal(typeof CH.rowLayout, 'function', 'rowLayout is exported');
+  /* As the official footer has its row on these pages (Dark 2026, an editor tab): the approval mode its icon alone at
+     440 and its words from 500, IDE context and the model's name whole at each. */
+  for (const page of [440, 500, 541, 566]) {
+    assert.deepEqual(rowAt(page), { line: true, off: [] }, `${page}: the line under the row, nothing in the row given up`);
+    assert.deepEqual(rowAt(page, { pill: true }), { line: true, off: [] }, `${page} with a goal's pill: the same`);
+  }
+  assert.deepEqual(rowAt(786), { line: false, off: [] }, '786: one line, as the official footer has it');
+  assert.deepEqual(rowAt(786, { pill: true }), { line: false, off: [] }, '786 with a goal\'s pill: the pill in the row');
+  /* With Plan on, the row keeps the approval mode's and Plan's words before IDE context's, as wordsOff gives them up. */
+  assert.deepEqual(rowAt(500, { plan: true }), { line: true, off: ['ide'] }, '500 with Plan: IDE context its icon');
+  const asked = [];
+  CH.rowLayout((line, off) => { asked.push(`${line ? 'line' : 'row'}:${off.join(' ')}`); return false; });
+  assert.deepEqual(asked.slice(0, 2), ['row:', 'line:'], 'the row as it is first, then with the line under it before any word is given up');
+});
+
+test('codex-chrome.css: with the line under the row, the information, Focus view and sound buttons at its left, the ring then the pill at its right', () => {
+  assert.equal(value(rule(CHROME, LINE), 'flex-wrap'), 'wrap', 'the row goes on to a second line');
+  const brk = rule(CHROME, `${LINE}::after`);
+  assert.ok(brk, 'a break before that line');
+  assert.deepEqual(['content', 'order', 'flex', 'height'].map((p) => value(brk, p)), ['""', '1', '0 0 100%', '0']);
+  const order = (sel) => Number(value(rule(CHROME, `${LINE} ${sel}`), 'order'));
+  const three = order(':is(#infoBtn, #focusBtn, #sound)'), ring = order('#ring'), pill = order('> #background');
+  assert.ok(three > 1 && ring > three && pill > ring, `after the break the three, then the ring, then the pill (${three}, ${ring}, ${pill})`);
+  assert.equal(value(rule(CHROME, `${LINE} #ring`), 'margin-left'), 'auto', 'the ring and the pill at the line\'s right end');
+  const model = value(rule(CHROME, `${LINE} .model-pill`), 'flex');
+  const [grow, , basis] = String(model).split(/\s+/);
+  const ide = value(rule(CHROME, 'body.cx-chrome #tools #planToggle, body.cx-chrome #tools #ideCtx'), 'flex');
+  assert.ok(Number(grow) > Number(String(ide).split(/\s+/)[0]), `the model's name takes the room left before Plan and IDE context (${model} over ${ide})`);
+  assert.equal(basis, value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'min-width'), 'from its least width, so that it never makes the row wrap');
+  assert.equal(value(rule(CHROME, `${LINE} .model-pill`), 'max-width'), 'max-content', 'never wider than its name');
+});
+
+test('codex-chrome.css: IDE context its icon alone where the row is no wider than 325px, the approval mode and Plan theirs at 440px', () => {
+  const ide = 'body.cx-chrome #tools #ideCtx > span:not(.codicon)';
+  assert.equal(value(rule(atRules(CHROME, '@container tools (max-width: 325px)'), ide), 'display'), 'none', 'IDE context at 325px');
+  const at440 = atRules(CHROME, '@container tools (max-width: 440px)');
+  assert.equal(value(rule(at440, 'body.cx-chrome #tools #planToggle > span:not(.codicon)'), 'display'), 'none', 'Plan at 440px');
+  assert.equal(value(rule(at440, 'body.cx-chrome #tools .cx-mode .cx-mode-words'), 'display'), 'none', 'the approval mode at 440px');
+  assert.doesNotMatch(at440, /#ideCtx/, 'not IDE context there: the official footer writes its words on a page 393 pixels wide');
+});
+
+test('codex-chrome.css: in the narrow box IDE context goes on the model\'s line, and a side bar 262 pixels wide keeps the information, Focus view and sound buttons', (t) => {
+  const narrow = atRules(CHROME, NARROW_BOX);
+  assert.ok(narrow, 'rules for the narrow box');
+  assert.equal(value(rule(narrow, 'body.cx-chrome #tools #ideCtx'), 'order'), value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'order'),
+    'on the model\'s line, as the selection\'s chip is on the other pages');
+  assert.equal(value(rule(narrow, 'body.cx-chrome #tools[data-lowered] #ideCtx'), 'order'), value(rule(CSS, 'body[data-agent] #tools[data-lowered] .ctx-pill'), 'order'),
+    'after the ring where that has gone up too, where the chip goes');
+  /* The buttons' line of a new conversation then: +, /, the spacer, the information, Focus view and sound buttons, and
+     the send button's group with the approval mode as its icon; the row is the side bar less its frame, the page's
+     sides, the box's border and the row's padding. */
+  const side = px(value(rule(CSS, ':root'), '--page-side'));
+  const border = 2 * px(value(rule(CSS, '#composer'), 'border'));
+  const pad = 2 * px(value(rule(CSS, '#tools'), 'padding'), 1);
+  const rowOf = (bar) => bar - 3 - 2 * side - border - pad;
+  const gap = px(value(rule(CSS, '#tools'), 'gap'));
+  const button = px(value(rule(CSS, '.tool-btn'), 'width'));
+  const mode = 2 * (px(value(rule(CHROME, '.cx-mode'), 'padding'), 1) + px(value(rule(CHROME, '.cx-mode'), 'border'))) + px(value(rule(CHROME, '.cx-mode .cx-mode-mark'), 'width'));
+  const send = px(value(rule(CSS, '.send-btn'), 'width')) + px(value(rule(CSS, '.send-btn'), 'margin-left'));
+  const parts = [button, button, 0, button, button, button, mode + gap + send];
+  const need = parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
+  const m = /\n@container tools \(width < (\d+(?:\.\d+)?)px\) \{\n/.exec(CHROME);
+  const giveWay = m && value(rule(atRules(CHROME, `@container tools (width < ${m[1]}px)`), 'body.cx-chrome #tools :is(#infoBtn, #focusBtn, #sound)'), 'display') === 'none' ? Number(m[1]) : NaN;
+  t.diagnostic(`the buttons' line ${need}px; rows ${rowOf(262)}px at 262 and ${rowOf(240)}px at 240; the three give way under ${giveWay}px`);
+  assert.equal(giveWay, need, 'the three give way exactly where the line has no room for them');
+  assert.ok(rowOf(262) >= giveWay, `262 pixels wide they stay (${rowOf(262)}px row)`);
+  assert.ok(rowOf(240) < giveWay, `240 pixels wide they give way (${rowOf(240)}px row)`);
+});
+
+test('codex-chrome.css: the agent map\'s pill on a line of its own under the buttons only in the narrow box', () => {
+  const pill = 'body.cx-chrome #tools > #background:not([hidden]):not(.solo)';
+  const narrow = atRules(CHROME, NARROW_BOX);
+  assert.equal(value(rule(narrow, pill), 'position'), 'absolute', 'in the narrow box out of the buttons\' line');
+  assert.deepEqual(['right', 'bottom'].map((p) => value(rule(narrow, pill), p)), ['5px', '5px'], 'at the right end of a line under it');
+  assert.equal(value(rule(narrow, 'body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo))'), 'padding-bottom'), '27px', 'that line under the buttons');
+  assert.equal(rule(without(CHROME, NARROW_BOX), pill), null, 'wider, it is in the row or on the line under it');
+  assert.equal(rule(without(CHROME, NARROW_BOX), 'body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo))'), null);
+});
+
+test('codex-chrome.js: the row laid out again from neither mark whenever its width or its parts change, in a box wider than the narrow one', () => {
+  assert.match(OWN, /mark\(\[\]\);\n\s*markLine\(false\);\n\s*if \(getComputedStyle\(row, '::before'\)\.content !== 'none'\) return;/, 'from none; nothing in the narrow box');
+  assert.match(OWN, /const got = rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : ROW_KEEP\); \}, has\);\n\s*markLine\(got\.line\);\n\s*mark\(got\.off\);/,
+    'the line and the words from rowLayout');
+  assert.match(OWN, /if \(oneLine && Number\(c\.order\) === 0\) \{/, 'what is left in the row on its one line');
+  assert.match(OWN, /row\.dataset\.cxLine = '';/);
+});

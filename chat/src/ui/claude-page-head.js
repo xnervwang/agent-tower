@@ -13,7 +13,9 @@
  * html(): the header's markup. With { sideBar: true } it is the header of a page in the sidebar, as the panel's new
  * look draws its own there: marked data-side-bar, with Bookmarks alone after the title, the view's title bar having the
  * folder's other conversations and a new one (media/claude-side-head.css draws it, and only once the conversation has
- * a title).
+ * a title). heading(): the header of a Codex conversation in a tab, with the same buttons and the conversation's title
+ * as a heading, which the page paints (media/chat.js), in place of the title button; codex-chrome.js puts Codex's own
+ * More and Settings before the buttons.
  */
 
 /* Each svg carries its own size and each path its fill, as every svg the page draws before its style sheets apply. */
@@ -41,4 +43,8 @@ function html({ sideBar = false } = {}) {
   return `${open(sideBar)}${title}<div class="page-acts">${acts(sideBar)}</div></header>\n`;
 }
 
-module.exports = { html, MARKS };
+function heading() {
+  return `${open(false)}<h1 class="page-title"></h1><div class="page-acts">${acts(false)}</div></header>\n`;
+}
+
+module.exports = { html, heading, MARKS };

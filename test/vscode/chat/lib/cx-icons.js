@@ -1,0 +1,93 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The icons Codex's own page draws where a Codex page draws them too, for the window steps that read them
+ * (cx-apprmenu, cx-tl-cards, codex-own, cx-messages-chat, cx-composer-page, cx-safety) and for
+ * chat/test/ui/codex-panel-cx101icon.test.js, codex-panel-cx101icon2.test.js, codex-panel-cx101goalbar.test.js,
+ * codex-panel-cx101messages.test.js and codex-panel-cx101timeline.test.js: each one's frame (viewBox),
+ * how many paths it has, and a digest of its paths, the path data and the fill rule of each, in order. A drawing read
+ * off the page, as markup or as a mask's url(), is the same icon when its frame, its paths' count and their digest are
+ * these.
+ */
+const crypto = require('crypto');
+
+const OFFICIAL = Object.freeze({
+  /* The approval mode's menu, Codex's permissions dropdown: Ask for approval's hand, Approve for me's shield with a
+     prompt in it, Full access's shield with an exclamation mark, Custom's gear, and a named profile's, the same gear. */
+  ask: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'ee6d881655126e0c' }),
+  autoReview: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: '9c5c33564423e3be' }),
+  fullAccess: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: '1483b94f51395534' }),
+  custom: Object.freeze({ viewBox: '0 0 20 20', paths: 2, digest: '8eb4709594e6b32a' }),
+  profile: Object.freeze({ viewBox: '0 0 20 20', paths: 2, digest: '8eb4709594e6b32a' }),
+  /* Its check of the mode in use, at the right of the row. */
+  tick: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '9fe6cf893f73ed2b' }),
+  /* The permissions button where it shows no words: Ask for approval's hand, Codex's 16px one (each other mode's is
+     the icon of its menu row). */
+  hand: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: '48c5d3549762b382' }),
+  /* The change card: its square with a plus over a minus, Undo's arrow turning back to the left, Reapply's two arrows
+     going round. */
+  changes: Object.freeze({ viewBox: '0 0 24 24', paths: 3, digest: 'c177e978b8d54f01' }),
+  undo: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '5e199d7724d4748a' }),
+  reapply: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '215d729463fa56e4' }),
+  /* The arrow up and out to the right after View changes, in the counts' place while the pointer is on the card's
+     head. */
+  viewChanges: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'dea4c85376d70799' }),
+  /* The hook before Hook feedback under a hook's feedback. */
+  hook: Object.freeze({ viewBox: '0 0 16 16', paths: 1, digest: 'e85ff9cb657a169f' }),
+  /* The goal's row over the message box: the target before its words (also before Sent as goal under a message), and
+     its buttons' trash, pause in a ring, play in a ring and pencil. */
+  goalTarget: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: 'c011cfcd5f238454' }),
+  goalClear: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '4d14be0c86b09964' }),
+  goalPause: Object.freeze({ viewBox: '0 0 20 20', paths: 3, digest: 'f8b7f8b1f8882b55' }),
+  goalResume: Object.freeze({ viewBox: '0 0 20 20', paths: 2, digest: '32e31024033d1341' }),
+  goalEdit: Object.freeze({ viewBox: '0 0 20 21', paths: 1, digest: 'cada7488f96e7726' }),
+  /* The card of a long paste over the message box: four corners round two lines. */
+  pastedText: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: 'e88f5973579a4907' }),
+  /* The spinner Codex draws while something it waits on runs (Undo's while a press is under way): a ring under an arc
+     (the ring drawn at 30%). */
+  spinner: Object.freeze({ viewBox: '0 0 24 24', paths: 2, digest: '7b9a04494a19592f' }),
+  /* A blocked turn's suggestions: the arrow curving round to the right before each one (the status line before them
+     has `hand`). */
+  recourseArrow: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '74ea7fbc5f663e71' }),
+  /* The shield with a prompt in it before how many actions automatic review denied, beside Worked for. */
+  denied: Object.freeze({ viewBox: '0 0 16 16', paths: 3, digest: '8187c7c93743ce25' }),
+  /* The × of the message box's cards, a paste's, a selection's and a whole file's: a 12px cross. */
+  remove: Object.freeze({ viewBox: '0 0 12 12', paths: 1, digest: '03c639dea8acdca1' }),
+  /* The check in a ring before Goal achieved in … under the turn that achieved a goal. */
+  achieved: Object.freeze({ viewBox: '0 0 16 16', paths: 2, digest: '041ffcc3bf2f84c3' }),
+});
+/* The goal bar's buttons' icons in OFFICIAL, by the button's name (goal-bar.js data-goal). */
+const GOAL_KEYS = Object.freeze({ clear: 'goalClear', pause: 'goalPause', resume: 'goalResume', edit: 'goalEdit' });
+/* The approval modes' keys in OFFICIAL, by the mode's value. */
+const MODE_KEYS = Object.freeze({ ask: 'ask', 'auto-review': 'autoReview', 'full-access': 'fullAccess', custom: 'custom' });
+/* The permissions button's icon in OFFICIAL, by the mode's value. */
+const BUTTON_KEYS = Object.freeze({ ask: 'hand', 'auto-review': 'autoReview', 'full-access': 'fullAccess', custom: 'custom' });
+
+/* An SVG's frame, size and paths ([d, fill rule]), from its markup, quoted with " or '. */
+function drawing(svg) {
+  const s = String(svg || '');
+  const attr = (tag, k) => { const m = new RegExp(`\\s${k}=(["'])([^"']*)\\1`).exec(tag); return m ? m[2] : null; };
+  const head = (/<svg\b[^>]*>/.exec(s) || [''])[0];
+  const paths = [...s.matchAll(/<path\b[^>]*>/g)].map((m) => [attr(m[0], 'd'), attr(m[0], 'fill-rule') || 'nonzero']);
+  return { viewBox: attr(head, 'viewBox'), width: attr(head, 'width'), height: attr(head, 'height'), paths };
+}
+const digest = (paths) => crypto.createHash('sha256').update(JSON.stringify(paths)).digest('hex').slice(0, 16);
+/* The SVG a mask's url() holds (a computed mask-image or a declaration, the url in double quotes), decoded; '' with
+   none. */
+function maskSvg(decl) {
+  const m = /url\("data:image\/svg\+xml,([^"]*)"\)/.exec(String(decl || ''));
+  if (!m) return '';
+  try { return decodeURIComponent(m[1]); } catch { return ''; }
+}
+/* How `svg` compares with Codex's icon `key`: { same, viewBox, paths, digest }. */
+function against(svg, key) {
+  const d = drawing(svg);
+  const want = OFFICIAL[key];
+  const got = { viewBox: d.viewBox, paths: d.paths.length, digest: digest(d.paths) };
+  return { same: !!want && got.viewBox === want.viewBox && got.paths === want.paths && got.digest === want.digest, ...got, width: d.width, height: d.height };
+}
+
+module.exports = { OFFICIAL, MODE_KEYS, BUTTON_KEYS, GOAL_KEYS, drawing, digest, maskSvg, against };

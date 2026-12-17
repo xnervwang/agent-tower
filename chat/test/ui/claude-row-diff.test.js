@@ -205,7 +205,7 @@ test("the page draws an edit's row with the painter on a Claude Code or OpenCode
   assert.match(PAGE, /if \(CD\) blockKinds = \(str, lang\) => \{ themeColors\(\); return CD\.blockHtml\(HL, str, lang\); \};/,
     "a Claude Code or OpenCode page's code blocks take the kinds");
   assert.match(PAGE, /html = blockKinds \? blockKinds\(str, lang\) : P\.highlightCode\(HL, str, lang\);/);
-  assert.match(PAGE, /if \(split\) rows\.push\(\.\.\.splitRows\(change, numbered, paint, signOf\)\);/, 'side by side drawn with the painter and the signs too');
+  assert.match(PAGE, /if \(split\) rows\.push\(\.\.\.splitRows\(change, numbered, paint, signOf, counts\)\);/, 'side by side drawn with the painter and the signs too');
   /* The other two changes the page draws are Codex's (a turn's diff and its change card), left as Codex draws them. */
   assert.match(PAGE, /if \(entry\.change !== change\) \{ entry\.change = change; drawChange\(entry\.diffBox, change\); \}\n\s*entry\.diffBox\.hidden = !change;/);
   assert.match(PAGE, /if \(entry\.change !== change\) \{ entry\.change = change; drawChange\(entry\.diffBox, change\); \}\n\s*if \(CX\) CX\.undoFill\(entry, item\);/);

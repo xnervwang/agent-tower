@@ -594,11 +594,13 @@
   const SIGNAL_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round">'
     + '<path d="M6.16 11.66A2.6 2.6 0 0 1 9.84 11.66M4.32 9.82A5.2 5.2 0 0 1 11.68 9.82M2.48 7.98A7.8 7.8 0 0 1 13.52 7.98"/>'
     + '<circle cx="8" cy="13.5" r="0.9" fill="currentColor" stroke="none"/></g></svg>';
-  /* The anchor before Hook feedback under a hook's feedback, drawn in lines in a 16px frame: a ring, the shank with its
-     stock across it, and the arms curving up on either side. */
-  const ANCHOR_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">'
-    + '<circle cx="8" cy="3.2" r="1.45"/><path d="M8 4.65V14.2M5.4 7.1H10.6M3 9.4A5 5 0 0 0 13 9.4M3 9.4L2.2 10.6M3 9.4L4.3 9.9M13 9.4L13.8 10.6M13 9.4L11.7 9.9"/>'
-    + '</g></svg>';
+  /* The icon before Hook feedback under a hook's feedback, Codex's own: a hook, its eye at the top and its two barbs
+     curving up from the bend, filled, in Codex's 16px frame. */
+  const ANCHOR_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M8 1.6c1.4 0 2.525 1.125 2.525 2.525 0 1.2125-0.8625 2.225-2 2.4625v4.45c0 1.175 0.95 2.1375 2.1375 2.1375 1.1875 0 2.15-0.95 2.15-2.1375v-1.0875l-1 0.725c-0.2375 0.175-0.5625 0.125-0.7375-0.1125-0.175-0.2375-0.1125-0.5625 0.1125-0.7375l1.55-1.1125c0.4625-0.35 1.125-0.0125 1.125 0.575v1.75c0 1.7625-1.4375 3.2-3.2125 3.1875-1.1125 0-2.0875-0.575-2.65-1.45-0.575 0.8625-1.55 1.4375-2.6625 1.4375-1.7625 0-3.2-1.425-3.2-3.1875v-1.7375c0-0.5875 0.6625-0.925 1.125-0.575l1.55 1.1125c0.225 0.175 0.2875 0.5 0.1125 0.7375-0.175 0.2375-0.5 0.2875-0.7375 0.1125l-1-0.725v1.075c0 1.175 0.9625 2.1375 2.15 2.1375 1.175 0 2.1375-0.9625 2.1375-2.1375v-4.4375c-1.1375-0.2375-2-1.25-2-2.4625 0-1.4 1.125-2.525 2.525-2.525zM8 2.65c-0.8125 0-1.475 0.6625-1.475 1.475 0 0.8125 0.6625 1.475 1.475 1.475 0.8125 0 1.475-0.6625 1.475-1.475 0-0.8125-0.6625-1.475-1.475-1.475z" fill="currentColor"/></svg>';
+  /* A blocked turn's suggestions as Codex's page marks them (paintRecourse): its own hand, 16px, before the status line
+     while they are made, and its own arrow curving down and round to the right, in a 20px frame, before each one. */
+  const RECOURSE_HAND_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M7.8 0.875c0.525 0 1 0.2625 1.2875 0.65 0.2625-0.175 0.575-0.275 0.9125-0.275 0.9 0 1.625 0.725 1.625 1.625v0.3125c0.175-0.075 0.375-0.1125 0.575-0.1125 0.9 0 1.625 0.7375 1.625 1.625v4.7625c0 1.525-0.475 2.9375-1.4375 3.9875-0.975 1.05-2.4 1.675-4.225 1.675-1.2 0-2.125-0.3-2.9375-0.875-0.8-0.5625-1.4625-1.375-2.175-2.35 0-0.0125-0.0125-0.025-0.025-0.0375-0.275-0.4375-0.7375-1.175-1.1375-1.8-0.2-0.3-0.3875-0.5875-0.5125-0.7875-0.075-0.1125-0.125-0.1875-0.1625-0.25l-0.05-0.075c0-0.0125-0.0125-0.0125-0.0125-0.0125l0 0c0 0 0-0.0125-0.0125-0.025-0.275-0.475-0.3625-0.975-0.2375-1.4125 0.1125-0.4375 0.4-0.775 0.7625-0.9625 0.7-0.3875 1.7-0.25 2.2375 0.6375l0.075 0.1125v-3.6875c0-0.8875 0.7375-1.625 1.625-1.625 0.225 0 0.4375 0.05 0.625 0.125 0.1875-0.7 0.8125-1.225 1.575-1.225zM7.8 1.9375c-0.3125 0-0.575 0.25-0.575 0.5625v4.3375c0 0.2875-0.2375 0.525-0.525 0.525-0.2875 0-0.525-0.2375-0.525-0.525v-3.2375c0-0.3125-0.2625-0.575-0.575-0.575-0.3125 0-0.575 0.2625-0.575 0.575v5.3875c0 0.225-0.15 0.4375-0.3625 0.5-0.225 0.075-0.4625-0.0125-0.5875-0.2l-1.05-1.525c0-0.0125-0.0125-0.025-0.0125-0.0375-0.225-0.375-0.5875-0.4125-0.85-0.275-0.125 0.075-0.2125 0.1875-0.25 0.3125-0.0375 0.125-0.025 0.3375 0.1375 0.625 0 0 0 0 0 0 0.0125 0.0125 0.025 0.0375 0.0375 0.075 0.0375 0.05 0.1 0.1375 0.1625 0.2375 0.1375 0.2 0.3125 0.4875 0.5125 0.8 0.4 0.6125 0.8625 1.3375 1.15 1.7875 0.7 0.9625 1.275 1.65 1.9125 2.1125 0.625 0.4375 1.325 0.675 2.3375 0.675 1.5625 0 2.7-0.5375 3.45-1.3375 0.75-0.8125 1.1625-1.9625 1.1625-3.275v-4.7625c0-0.3125-0.2625-0.575-0.575-0.575-0.3125 0-0.575 0.25-0.575 0.5625v2.575c0 0.3-0.2375 0.525-0.525 0.525-0.2875 0-0.525-0.225-0.525-0.525v-4.3875c0-0.325-0.2625-0.575-0.575-0.575-0.3125 0-0.575 0.25-0.575 0.575v3.3c0 0 0 0 0 0v0.6625c0 0.2875-0.2375 0.525-0.525 0.525-0.2875 0-0.525-0.2375-0.525-0.525v-4.3375c0-0.3125-0.2625-0.5625-0.575-0.5625z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/></svg>';
+  const RECOURSE_ARROW_SVG = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3 4c0.42188 0 0.75 0.32813 0.75 0.75v3.5c0 1.25 1 2.25 2.25 2.25h9.1875l-2.71875-2.71875c-0.29687-0.29687-0.29687-0.76562 0-1.0625 0.29688-0.29687 0.76563-0.29687 1.0625 0l3.92188 3.92188c0.34375 0.34375 0.34375 0.875 0 1.20312l-3.92188 3.9375c-0.29687 0.29688-0.76562 0.29688-1.0625 0-0.29687-0.29687-0.29687-0.76562 0-1.0625l2.71875-2.71875h-9.1875c-2.07812 0-3.75-1.67187-3.75-3.75v-3.5c0-0.42187 0.32813-0.75 0.75-0.75z" fill="currentColor"/></svg>';
   /* Whether a notice is the line Codex's page draws across the log when the account's usage limit stops a turn (the view
      model gives it errorKind usageLimit): centred words after an ⓘ, a rule on either side. */
   const usageLimitNotice = (item) => !!item && item.kind === 'notice' && item.errorKind === 'usageLimit';
@@ -1547,7 +1549,7 @@
       if (held) b.setAttribute('aria-disabled', 'true');
       const arrow = el('span', 'cx-recourse-arrow');
       arrow.setAttribute('aria-hidden', 'true');
-      arrow.append(icon('arrow-right'));
+      arrow.innerHTML = RECOURSE_ARROW_SVG;
       const label = el('span', 'cx-recourse-label');
       for (const part of recourseLabel(s.label)) label.append(part.strong ? el('strong', null, part.text) : part.em ? el('em', null, part.text) : el('span', null, part.text));
       shine(label, !!pending && pending.prompt === s.promptText);
@@ -1574,7 +1576,10 @@
         const line = el('span', 'cx-recourse-loading');
         line.setAttribute('role', 'status');
         line.setAttribute('aria-live', 'polite');
-        line.append(icon('circle-slash'), el('span', 'cx-recourse-loading-words', RECOURSE_WORDS.loading));
+        const hand = el('span', 'cx-recourse-mark');
+        hand.setAttribute('aria-hidden', 'true');
+        hand.innerHTML = RECOURSE_HAND_SVG;
+        line.append(hand, el('span', 'cx-recourse-loading-words', RECOURSE_WORDS.loading));
         box.replaceChildren(line);
         return;
       }
@@ -2577,11 +2582,34 @@
       for (const [id, r] of reviewLines) if (!kept.has(id)) { r.el.remove(); reviewLines.delete(id); }
       for (const e of entries) if (out.has(e) || (e.el.cxMarks && e.el.cxMarks['cx-review-work-out'])) mark(e.el, 'cx-review-work-out', out.has(e));
     }
+    /* Where the hooks that gave a hook's feedback (`entry`) come from, as Codex's page finds them for its Hook feedback
+       link: the source of each Stop hook run whose feedback is the feedback's words, among the runs its turn ended with
+       (the turn's figures' hookRuns), or, for feedback that came between turns, those the turn before it ended with.
+       [] when none is known, such as while its turn still runs. */
+    function hookSources(entry) {
+      const item = (entry && entry.item) || {};
+      const words = String(item.text || '').trim();
+      const list = typeof deps.entries === 'function' ? deps.entries() || [] : [];
+      const figuresOf = (e) => (e && e.item && e.item.kind === 'figures' ? e.item : null);
+      let fig = item.turn != null ? list.map(figuresOf).find((f) => f && f.turn === item.turn) : null;
+      if (!fig) {
+        const at = list.indexOf(entry);
+        for (let i = (at < 0 ? list.length : at) - 1; i >= 0 && !fig; i--) fig = figuresOf(list[i]);
+      }
+      const out = [];
+      for (const r of fig && Array.isArray(fig.hookRuns) ? fig.hookRuns : []) {
+        if (!r || r.eventName !== 'stop' || !words) continue;
+        const said = (Array.isArray(r.entries) ? r.entries : []).some((x) => x && x.kind === 'feedback' && String(x.text || '').trim() === words);
+        if (said && r.source && !out.includes(r.source)) out.push(String(r.source));
+      }
+      return out;
+    }
     /* A hook's feedback, which made the turn go on, and a notice Agent Tower sent the agent: their words on the right, as
        Codex's page draws a message from the user's side, folded to one dim line (asideFold) that a click opens on all of
        them and folds again, a click that selects words aside. A hook's feedback has its time on a line over its words,
-       as Codex Plus stamps a message from the user's side, and under them Hook feedback with its anchor in a small
-       block, a Copy message button beside it while the pointer is on the feedback, as Codex's page draws it. */
+       as the official panel stamps a message from the user's side, and under them Hook feedback with its hook icon, a small
+       link to the hooks' settings, a Copy message button beside it while the pointer is on the feedback, as Codex's
+       page draws it. */
     function paintAside(entry) {
       const item = entry.item || {};
       const line = asideFold(item);
@@ -2627,8 +2655,17 @@
         const anchor = el('span', 'cx-hook-anchor');
         anchor.setAttribute('aria-hidden', 'true');
         anchor.innerHTML = ANCHOR_SVG;
-        const link = el('span', 'cx-hook-link');
+        /* A link to the hooks' settings, as on Codex's page: the Codex settings open at Hooks, at the layer of the
+           hooks that gave this feedback (hookSources) when they are of one. */
+        const link = el('a', 'cx-hook-link');
+        link.setAttribute('href', '#');
         link.append(anchor, el('span', null, 'Hook feedback'));
+        link.addEventListener('click', (e) => {
+          if (e && typeof e.preventDefault === 'function') e.preventDefault();
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          const sources = hookSources(entry);
+          if (deps.api) deps.api.postMessage({ type: 'codexHooksSettings', ...(sources.length ? { sources } : {}) });
+        });
         entry.cxHookLabel.append(copy, link);
         entry.el.append(entry.cxHookLabel);
       }

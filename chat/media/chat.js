@@ -3417,6 +3417,8 @@
       && !(b.contains('one-subagent') && n.classList.contains('sub-out'))
       && !(b.contains('focus-view') && n.classList.contains('focus-out'))
       && !(b.contains('cx-tl') && n.classList.contains('cx-unshown')) && !n.classList.contains('cx-in-banner')
+      /* On a Codex page the rows of a review's work that its Worked line folds away (codex-timeline.js). */
+      && !(b.contains('cx-tl') && n.classList.contains('cx-review-work-out'))
       /* A row that could not be drawn is hidden behind its card (turnBroke), which takes its place on its turn's line. */
       && !n.classList.contains('turn-hidden');
     const next = (n, v) => {
@@ -3464,23 +3466,25 @@
     if (before) next(before, '');
     close();
     closeSteps();
-    /* The replies a Claude Code or OpenCode page shows Copy and Bookmark under at rest (P.lastReplies, chat.css
-       .last-reply), marked here, where each change to the log's rows ends up. A style rule that asked each reply about the
-       rows after it would have the browser ask every reply of the log again each time a row goes in. */
+    /* The replies a page shows Copy and Bookmark under at rest (P.lastReplies, chat.css .last-reply), marked here, where
+       each change to the log's rows ends up. A style rule that asked each reply about the rows after it would have the
+       browser ask every reply of the log again each time a row goes in. A Codex page shows them so too, as Codex's page
+       shows a turn's actions at rest under the latest turn alone; there a row of a turn that the page keeps out of sight
+       (the rows of a review's folded work, among others) ends no reply. On the other pages a step ends the replies before
+       it, the Interrupted row of a turn you stopped excepted: the panel's new look shows Copy and Bookmark under the
+       reply it follows as under the resting turn's last one. */
+    const kids = [...log.children];
+    const ends = (c, n) => (c.contains('tl') && (AGENT === 'Codex' ? shown(n) : !c.contains('interrupted-row'))) || (c.contains('msg') && c.contains('user') && !c.contains('queued-msg'));
+    const last = new Set(P.lastReplies(kids.map((n) => {
+      const c = n.classList;
+      return { reply: c.contains('msg') && c.contains('reply'), ends: ends(c, n) };
+    })).map((i) => kids[i]));
+    for (const n of kids) if (n.classList.contains('msg') && n.classList.contains('reply')) n.classList.toggle('last-reply', last.has(n));
     if (AGENT !== 'Codex') {
-      const kids = [...log.children];
-      /* A step ends the replies before it, the Interrupted row of a turn you stopped excepted: the panel's new look shows
-         Copy and Bookmark under the reply it follows as under the resting turn's last one. */
-      const ends = (c) => (c.contains('tl') && !c.contains('interrupted-row')) || (c.contains('msg') && c.contains('user') && !c.contains('queued-msg'));
-      const last = new Set(P.lastReplies(kids.map((n) => {
-        const c = n.classList;
-        return { reply: c.contains('msg') && c.contains('reply'), ends: ends(c) };
-      })).map((i) => kids[i]));
-      for (const n of kids) if (n.classList.contains('msg') && n.classList.contains('reply')) n.classList.toggle('last-reply', last.has(n));
       /* And the room Copy and Bookmark keep under the other replies (P.replyRooms, claude-reply-room.css). */
       const rooms = P.replyRooms(kids.map((n) => {
         const c = n.classList, reply = c.contains('msg') && c.contains('reply');
-        return { reply, ends: ends(c),
+        return { reply, ends: ends(c, n),
           acts: reply && !!n.querySelector(':scope > .reply-acts'), user: c.contains('msg') && c.contains('user') && !c.contains('queued-msg'),
           row: n !== earlierEl && n !== statusEl && n !== queuedEl && !c.contains('queued-msg') && shown(n) };
       }));
@@ -4761,15 +4765,41 @@
   }
   /* The row naming a file of a change of several files ("Update <path>"), its path written as the Claude Code panel
      writes a file it edits: relative to the conversation's folder when it is in it, else in full; the hover shows the
-     whole path. */
-  function fileHead(r) {
+     whole path. With `counts` (fileCounts, a Codex page's) the lines the file adds and removes follow, "+N" and "-M",
+     as Codex's page ends the row of each file a patch changes. */
+  function fileHead(r, counts = null) {
     const text = String(r.t || '');
     const row = el('div', 'diff-row d-file', inFolder(text));
     if (row.textContent !== text) row.title = text;
+    const n = counts && counts.get(text);
+    if (n) {
+      const box = el('span', 'd-file-count');
+      box.append(el('span', 'n-add', `+${n.added.toLocaleString('en-US')}`), document.createTextNode(' '), el('span', 'n-del', `-${n.removed.toLocaleString('en-US')}`));
+      row.append(box);
+    }
     return row;
   }
-  /* `paint` and `signOf` as diffCell's, by the index of each row in the change. */
-  function splitRows(change, numbered, paint = null, signOf = null) {
+  /* The lines each file of a change of several files adds and removes ({ added, removed }), by the words of the row
+     naming it ({ k: 'f' }): its '+' and '-' rows up to the next file's row, a "Move to" row naming the same file's new
+     place. As Codex's page, none for a file the change deletes nor for one it adds and removes no line of. */
+  function fileCounts(rows) {
+    const out = new Map();
+    let at = null;
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (!r) continue;
+      if (r.k === 'f') {
+        const t = String(r.t || '');
+        if (/^Move to /.test(t)) continue;
+        at = /^Delete /.test(t) ? null : { added: 0, removed: 0 };
+        if (at) out.set(t, at);
+      } else if (at && r.k === '+') at.added += 1;
+      else if (at && r.k === '-') at.removed += 1;
+    }
+    for (const [t, n] of out) if (!n.added && !n.removed) out.delete(t);
+    return out;
+  }
+  /* `paint` and `signOf` as diffCell's, by the index of each row in the change; `counts` as fileHead's. */
+  function splitRows(change, numbered, paint = null, signOf = null, counts = null) {
     const out = [];
     const cell = (r, side, i) => diffCell(r, side, numbered, r ? paint : null, i, signOf);
     const pair = (left, li, right, ri) => { const row = el('div', 'diff-split'); row.append(cell(left, 'left', li), cell(right, 'right', ri)); out.push(row); };
@@ -4786,7 +4816,7 @@
       }
       i++;
       if (r.k === '~') out.push(el('div', 'diff-row d-gap', `${r.count} unchanged line${r.count === 1 ? '' : 's'}`));
-      else if (r.k === 'f') out.push(fileHead(r));
+      else if (r.k === 'f') out.push(fileHead(r, counts));
       else if (r.k === '@') out.push(el('div', 'diff-row d-hunk', r.t || ''));
       else pair(r, i - 1, r, i - 1);
     }
@@ -4797,6 +4827,9 @@
   function drawChange(box, change, split = false, signOf = null, painter = null) {
     if (!change) { box.replaceChildren(); return; }
     const args = [box, change, split, signOf, painter];
+    /* On a Codex page each file's row ends with its lines added and removed, counted in the whole change before any of
+       its lines are left out below. AGENT is undeclared where a check runs drawChange on its own. */
+    const counts = typeof AGENT !== 'undefined' && AGENT === 'Codex' ? fileCounts(change.rows) : null;
     /* A whole file's text (WF), never side by side. WF is undeclared where a check runs drawChange on its own. */
     const whole = typeof WF !== 'undefined' && WF ? WF.wholeFile(change) : null;
     if (whole) { change = whole.change; split = false; }
@@ -4816,10 +4849,10 @@
     const rows = [];
     const numbered = change.rows.some((r) => r.o || r.n);
     const paint = painter ? painter(change.rows) : null;
-    if (split) rows.push(...splitRows(change, numbered, paint, signOf));
+    if (split) rows.push(...splitRows(change, numbered, paint, signOf, counts));
     else for (const [i, r] of change.rows.entries()) {
       if (r.k === '~') { rows.push(el('div', 'diff-row d-gap', `${r.count} unchanged line${r.count === 1 ? '' : 's'}`)); continue; }
-      if (r.k === 'f') { rows.push(fileHead(r)); continue; }
+      if (r.k === 'f') { rows.push(fileHead(r, counts)); continue; }
       if (r.k === '@') { rows.push(el('div', 'diff-row d-hunk', r.t || '')); continue; }
       if (r.k === 'r') { rows.push(DF.foldRow(box, r)); continue; }
       const row = el('div', `diff-row ${r.k === '+' ? 'd-add' : r.k === '-' ? 'd-del' : 'd-ctx'}`);
@@ -13810,8 +13843,9 @@
         row.append(icon(it.icon || 'symbol-event'), matchName('', it.label || it.name, menu.token.query), track);
       } else if (menu.kind === 'slash') {
         if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
-        /* A Codex page names the rows Codex's own panel names by their title (IDE context, Branch chat) so. */
-        const title = CH ? CH.slashTitle(it) : '';
+        /* A Codex page names the rows Codex's own panel names by their title (IDE context, Branch chat) so, the Goal row
+           by the title it takes from the words typed (C.goalTitle). */
+        const title = CH ? (typeof it.displayTitle === 'string' && it.displayTitle) || CH.slashTitle(it) : '';
         row.append(matchName(title ? '' : '/', title || it.name, menu.token.query), matchDesc(title || it.name, it.description, menu.token.query));
         if (CH) CH.slashRow(it, row);
       } else {
@@ -15099,6 +15133,7 @@
   function releaseReadOnly() {
     if (heldBar) { heldBar.remove(); heldBar = null; }
     document.body.classList.remove('read-only');
+    document.body.classList.remove('cx-held-box');
     form.inert = false;
     form.removeAttribute('aria-disabled');
     form.title = '';
@@ -15128,6 +15163,14 @@
     retry.classList.toggle('secondary', !failed);
     /* One that did not open: a close button after Retry, and the header and placeholder of Codex's page (resume-failed.js). */
     if (window.ResumeFailed) window.ResumeFailed.decorate(heldBar, failed, icon);
+    /* On a Codex page a conversation open in another app, which this page sends nothing to, has the banner in the
+       message box's place, as Codex's page puts its notice there in place of its composer (chat.css .held-box); one
+       that did not open, a sub-agent's and one whose turn takes what the page sends keep it over the log. */
+    const boxed = AGENT === 'Codex' && !failed && m.live !== true && m.child !== true;
+    heldBar.classList.toggle('held-box', boxed);
+    document.body.classList.toggle('cx-held-box', boxed);
+    if (boxed) { if (heldBar.nextElementSibling !== form) form.before(heldBar); }
+    else if (heldBar.nextElementSibling !== $('middle')) document.body.insertBefore(heldBar, $('middle'));
     if (m.live === true && !failed && m.child !== true) {
       document.body.classList.remove('read-only');
       form.inert = false;

@@ -67,11 +67,14 @@ test('codex-chrome.css: each mode\'s name is 12px over its description at 11px i
 
 test('codex-chrome.css: Full access and its description are Codex\'s warm warning yellow by the kind of theme', () => {
   assert.equal(value(rule(CHROME, `${MENU} .cx-pop-item.warn .cx-pop-desc`), 'color'), 'inherit');
+  /* The theme's chart orange halfway to white in a dark theme, 52% of it over black in a light one; the fallback is
+     VS Code's own chart orange for that kind (codex-panel-cx101row.test.js works the readings of Codex's page out of
+     it). */
   const want = {
-    'body.vscode-dark': 'rgb(230, 195, 141)',
-    'body.vscode-light': 'rgb(109, 70, 11)',
-    'body.vscode-high-contrast': 'rgb(213, 173, 128)',
-    'body.vscode-high-contrast-light': 'rgb(8, 38, 69)',
+    'body.vscode-dark': 'color-mix(in srgb, var(--vscode-charts-orange, #d18616) 50%, white)',
+    'body.vscode-light': 'color-mix(in srgb, var(--vscode-charts-orange, #d18616) 52%, black)',
+    'body.vscode-high-contrast': 'color-mix(in srgb, var(--vscode-charts-orange, #ab5a00) 50%, white)',
+    'body.vscode-high-contrast-light': 'color-mix(in srgb, var(--vscode-charts-orange, #0f4a85) 52%, black)',
   };
   for (const [kind, colour] of Object.entries(want)) {
     assert.equal(value(rule(CHROME, `${kind} ${MENU} .cx-pop-item.warn`), 'color'), colour, kind);

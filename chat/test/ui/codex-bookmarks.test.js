@@ -120,7 +120,7 @@ test('a Codex page drawn again from its saved state has the Bookmark of the repl
 
   const { panel, chat } = codexPanel();
   try {
-    assert.match(panel.webview.html, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks" aria-label="Bookmarks"><i class="codicon codicon-bookmark"/,
+    assert.match(panel.webview.html, /<button id="headMarks" class="head-btn" type="button" title="Bookmarks" aria-label="Bookmarks"><svg class="head-mark"/,
       'the header of a Codex tab has Bookmarks, as the others\' have');
   } finally { chat.dispose(); }
 });

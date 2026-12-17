@@ -241,15 +241,16 @@ test('lastReplies picks the replies that no step of a turn or message of the use
   assert.deepEqual(P.lastReplies([]), []);
 });
 
-test('a Claude Code or OpenCode page marks those replies as it marks the lines, and shows their Copy and Bookmark by that mark', () => {
+test('a page marks those replies as it marks the lines, and shows their Copy and Bookmark by that mark', () => {
   const from = PAGE.indexOf('  function markLines() {');
   const body = PAGE.slice(from, PAGE.indexOf('\n  function showStaged(', from));
-  assert.match(body, /if \(AGENT !== 'Codex'\) \{[\s\S]*P\.lastReplies\(kids\.map\(/);
-  /* A step ends the replies before it, the Interrupted row of a turn you stopped excepted, and so does your next message
-     (claude-reply-room.test.js has what the Interrupted row does). */
-  assert.match(body, /const ends = \(c\) => \(c\.contains\('tl'\) && !c\.contains\('interrupted-row'\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/);
-  assert.match(body, /P\.lastReplies\(kids\.map\(\(n\) => \{\n\s*const c = n\.classList;\n\s*return \{ reply: c\.contains\('msg'\) && c\.contains\('reply'\), ends: ends\(c\) \};/);
+  assert.match(body, /const last = new Set\(P\.lastReplies\(kids\.map\([\s\S]*if \(AGENT !== 'Codex'\) \{/, 'on every page, before the room only a Claude Code or OpenCode page keeps');
+  /* A step ends the replies before it, the Interrupted row of a turn you stopped excepted on a Claude Code or OpenCode
+     page and a row kept out of sight on a Codex page, and so does your next message (claude-reply-room.test.js has
+     what the Interrupted row does). */
+  assert.match(body, /const ends = \(c, n\) => \(c\.contains\('tl'\) && \(AGENT === 'Codex' \? shown\(n\) : !c\.contains\('interrupted-row'\)\)\) \|\| \(c\.contains\('msg'\) && c\.contains\('user'\) && !c\.contains\('queued-msg'\)\);/);
+  assert.match(body, /P\.lastReplies\(kids\.map\(\(n\) => \{\n\s*const c = n\.classList;\n\s*return \{ reply: c\.contains\('msg'\) && c\.contains\('reply'\), ends: ends\(c, n\) \};/);
   assert.match(body, /n\.classList\.toggle\('last-reply', last\.has\(n\)\)/);
-  assert.ok(CSS.includes('body:not([data-agent="Codex"]) .msg.reply.last-reply > .reply-acts > .reply-act,'));
-  assert.ok(!/last-reply/.test(CSS.replace(/body:not\(\[data-agent="Codex"\]\) \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,|\(\.last-reply, chat\.js markLines\)/g, '')), 'nothing else reads the mark');
+  assert.ok(CSS.includes('body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,'));
+  assert.ok(!/last-reply/.test(CSS.replace(/body\[data-agent\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,|\(\.last-reply, chat\.js markLines\)/g, '')), 'nothing else reads the mark');
 });

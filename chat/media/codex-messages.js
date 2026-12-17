@@ -10,8 +10,8 @@
  * with an image's icon, images turned off as "[Image]", the review comments a reply leaves (::code-comment) as a card
  * whose rows show Codex's card on hover, a message that set a goal (/goal <objective>) as its objective and one that
  * carries out the plan as "Yes, implement this plan", a plugin a message names as the plugin's icon and name, what went
- * with a message above it (its pictures, then Parent chat, a pill for each file and selection and a card for a paste
- * a message sent as a file), and the message box's cards for a file or selection added from the editor and for a long
+ * with a message above it (its pictures, then Parent chat, and a pill for each file, selection and long paste it went
+ * with), and the message box's cards for a file or selection added from the editor and for a long
  * paste that goes with the message as a file of its own. The functions with no DOM are for the tests; create() gives
  * the page (media/chat.js) what it calls. The page loads this as window.CodexMessages before chat.js, and uses it only
  * in a Codex conversation.
@@ -45,7 +45,7 @@
   /* Codex's panel's words in its larger view of an image. */
   const CLOSE_IMAGE = 'Close image preview';
   /* A paste this long goes with the message as a file, as in Codex's panel, under this name; a message that went with
-     one shows its card (sentPasteCard). */
+     one shows it as a file it went with, named by its first words (sentPaste). */
   const PASTE_ATTACH_CHARS = 5000;
   const PASTE_NAME = 'Pasted text.txt';
   const PASTE_TITLE = 'Pasted text';
@@ -55,6 +55,8 @@
   const PASTE_PREVIEW_CHARS = 80;
   /* A paste longer than this can no longer be put back in the message box. */
   const PASTE_RESTORE_MAX = 25000;
+  /* The × of the message box's cards (a paste's, a selection's and a whole file's), Codex's own: its 12px cross. */
+  const REMOVE_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.2125 3.215625c0.159375-0.159375 0.4125-0.159375 0.571875 0 0.159375 0.159375 0.159375 0.4125 0 0.571875l-2.221875 2.2125 2.221875 2.2125c0.159375 0.159375 0.159375 0.4125 0 0.571875-0.159375 0.159375-0.4125 0.159375-0.571875 0l-2.2125-2.221875-2.2125 2.221875c-0.159375 0.159375-0.4125 0.159375-0.571875 0-0.159375-0.159375-0.159375-0.4125 0-0.571875l2.221875-2.2125-2.221875-2.2125c-0.159375-0.159375-0.159375-0.4125 0-0.571875 0.159375-0.159375 0.4125-0.159375 0.571875 0l2.2125 2.221875 2.2125-2.221875z" fill="currentColor"/></svg>';
   /* What Codex's panel shows in place of a message that carries out a changed plan (implementsChangedPlan). */
   const IMPLEMENT_PLAN = 'Yes, implement this plan';
   /* The words of an image written into the reply as data, turned off and with no alt text. */
@@ -461,29 +463,25 @@
       card.addEventListener('keydown', (e) => { if (e && (e.key === 'Enter' || e.key === ' ')) open(e); });
       return card;
     }
-    /* A long paste that went with a message, as Codex's panel draws it on the message: the card of the message box, its
-       first words over "Pasted text", which opens the pasted file (media/chat.js opens any .att-card with a data-path). */
-    function sentPasteCard(a) {
-      const card = el('span', 'att-card att-paste cx-sent-paste');
-      const path = typeof a.path === 'string' ? a.path : '';
-      card.title = path || PASTE_NAME;
-      if (path) { card.dataset.path = path; card.classList.add('opens'); }
-      card.append(icon('note'));
-      const words = el('span', 'cx-paste-words');
-      words.append(el('span', 'att-name', String(a.name || '').trim() || PASTE_TITLE), el('span', 'cx-paste-sub', PASTE_TITLE));
-      card.append(words);
-      return card;
+    /* A long paste that went with a message, as Codex's panel draws one on a message of a conversation on this computer:
+       a file the message went with, named by the paste's first words ("Pasted text" for one with none), with no card of
+       its own. It is the chip `card` draws for a file, as for the other files the message went with, and opens the
+       pasted file (media/chat.js opens any .att-card with a data-path). */
+    function sentPaste(a, card) {
+      const chip = card({ kind: 'file', name: String(a.name || '').trim() || PASTE_TITLE, path: typeof a.path === 'string' ? a.path : '' });
+      chip.classList.add('cx-sent-paste');
+      return chip;
     }
     /* What went with message `entry` (media/chat.js), above its words in its box as the Claude Code panel draws it: a
-       chip each, drawn by `card` (the page's attachmentEl), Parent chat first. Only Codex's own kinds keep Codex's
-       look: Parent chat, which opens the conversation a sub-agent carries on, and a long paste sent as a file. A plugin
-       or an app the message named has no card: its words show it (userEntry). */
+       chip each, drawn by `card` (the page's attachmentEl), Parent chat first. Only Parent chat, which opens the
+       conversation a sub-agent carries on, keeps Codex's look; a long paste sent as a file is a file's chip (sentPaste).
+       A plugin or an app the message named has no card: its words show it (userEntry). */
     function userAttachments(entry, list, card) {
       const att = entry && entry.att;
       if (!att) return;
       const all = (Array.isArray(list) ? list : []).filter((a) => a && !isMention(a));
       all.sort((a, b) => (b.kind === PARENT_KIND) - (a.kind === PARENT_KIND));
-      att.replaceChildren(...all.map((a) => (a.kind === PARENT_KIND ? parentPill() : a.kind === 'paste' ? sentPasteCard(a) : card(a))));
+      att.replaceChildren(...all.map((a) => (a.kind === PARENT_KIND ? parentPill() : a.kind === 'paste' ? sentPaste(a, card) : card(a))));
     }
     /* A plugin a message names, as Codex's page draws it in the message's words: the plugin's mark and its name in the
        link colour, with no @; it opens the Plugins section of Codex Settings. */
@@ -555,9 +553,31 @@
         if (wake.nextSibling !== meta) wake.after(meta);
       } else if (!meta.parentNode || meta.parentNode === body) clip.prepend(meta);
     }
+    /* A card's ×, Codex's cross, for the file named `name`; `remove` as for resourceCard. */
+    function removeButton(name, remove) {
+      const x = el('button', 'cx-res-remove');
+      x.type = 'button';
+      x.title = `Remove ${name}`;
+      x.setAttribute('aria-label', `Remove ${name}`);
+      x.innerHTML = REMOVE_SVG;
+      if (typeof remove === 'string') x.dataset.remove = remove;
+      else if (typeof remove === 'function') x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); remove(); });
+      return x;
+    }
+    /* A click on a selection's or a whole file's card opens its file, at the selection's first line (`line`), as a click
+       on Codex's card opens it; a click on its × does not (the × stops it). */
+    function opensFile(card, file, line) {
+      if (!file) return;
+      card.addEventListener('click', (e) => {
+        if (!api || (e.target && typeof e.target.closest === 'function' && e.target.closest('.cx-res-remove'))) return;
+        e.preventDefault();
+        api.postMessage({ type: 'openFile', path: file, line: line || 0, col: 0 });
+      });
+    }
     /* A card in the message box for a selection that goes with the message, as Codex's panel draws one: the file's icon
-       in a square, its name, and its type and lines; × removes it. `remove` is the page's own removal: a button with
-       data-remove (`removeKey`, which the page's own listener reads), or a function. */
+       in a square, its name, and its type and lines; × removes it, and a click elsewhere on it opens its lines. `remove`
+       is the page's own removal: a button with data-remove (`removeKey`, which the page's own listener reads), or a
+       function. */
     function resourceCard(a, remove) {
       const r = resourceParts(a);
       const card = el('span', 'att-card cx-res');
@@ -566,19 +586,13 @@
       box.append(icon(fileIcon(r.name)));
       const words = el('span', 'cx-res-words');
       words.append(el('span', 'cx-res-name', r.name), el('span', 'cx-res-sub', [r.type, r.lines].filter(Boolean).join(' \u00b7 ')));
-      const x = el('button', 'cx-res-remove');
-      x.type = 'button';
-      x.title = `Remove ${r.name}`;
-      x.setAttribute('aria-label', `Remove ${r.name}`);
-      x.append(icon('close'));
-      if (typeof remove === 'string') x.dataset.remove = remove;
-      else if (typeof remove === 'function') x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); remove(); });
-      card.append(box, words, x);
+      card.append(box, words, removeButton(r.name, remove));
+      opensFile(card, r.path, r.line);
       return card;
     }
     /* A card in the message box for a whole file that goes with the message, as Codex's panel draws a context file: a
        122px square with the file's glyph in its upper part and, in a bar along its foot, the file's icon and its
-       name; × removes it (`remove` as for resourceCard). */
+       name; × removes it (`remove` as for resourceCard), and a click elsewhere on it opens the file. */
     function fileTile(a, remove) {
       const r = resourceParts(a);
       const card = el('span', 'att-card cx-file-tile');
@@ -587,14 +601,8 @@
       top.append(icon('file'));
       const bar = el('span', 'cx-tile-bar');
       bar.append(icon(fileIcon(r.name)), el('span', 'cx-tile-name', r.name));
-      const x = el('button', 'cx-res-remove');
-      x.type = 'button';
-      x.title = `Remove ${r.name}`;
-      x.setAttribute('aria-label', `Remove ${r.name}`);
-      x.append(icon('close'));
-      if (typeof remove === 'string') x.dataset.remove = remove;
-      else if (typeof remove === 'function') x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); remove(); });
-      card.append(top, bar, x);
+      card.append(top, bar, removeButton(r.name, remove));
+      opensFile(card, r.path, 0);
       return card;
     }
     /*
@@ -850,8 +858,9 @@
         words.append(show);
       }
       card.append(words);
-      const x = el('button', 'att-remove', '×');
+      const x = el('button', 'att-remove');
       x.type = 'button';
+      x.innerHTML = REMOVE_SVG;
       x.title = PASTE_REMOVE;
       x.setAttribute('aria-label', PASTE_REMOVE);
       x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); takeBack(p, false); });
@@ -903,5 +912,5 @@
 
   return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, replyParts, implementsChangedPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
     viewerArrows, viewerZoomKey, resourceParts, mentionParts, pasteAttaches, pastePreview, codeCommentOf, takeCodeComments, commentPath, create,
-    CLOSE_IMAGE, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_ATTACH_CHARS, PASTE_RESTORE_MAX, PASTE_NAME, PASTE_SHOW };
+    CLOSE_IMAGE, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_ATTACH_CHARS, PASTE_RESTORE_MAX, PASTE_NAME, PASTE_SHOW, REMOVE_SVG };
 }));

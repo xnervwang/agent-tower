@@ -7,8 +7,8 @@
  * The look of a long paste's card over a Codex page's message box (media/codex-messages.css), as Codex's own panel
  * draws its attachment card: 6px around and 24px kept on the right for the ×, the icon in a 40px rounded square,
  * the first words in the page's own size and colour cut at 144px, Show in text field in small grey type, and a
- * 16px round × in the top right corner that shows only while the pointer or the focus is on the card. The card a
- * sent message carries (sentPasteCard) keeps its own rules.
+ * 16px round × in the top right corner that shows only while the pointer or the focus is on the card. The chip a
+ * sent message carries for a paste is the page's own chip of a file (sentPaste), which none of these rules reaches.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -82,13 +82,12 @@ test('its × is a 16px round button in the top right corner, hidden until the po
   assert.match(CSS, /@media \(hover: none\) \{\s*body\[data-agent="Codex"\] #attachments \.att-paste \.att-remove \{\s*opacity: 1;/);
 });
 
-test('the card a sent message carries keeps its own rules: none of the message box\'s card reaches it', () => {
+test('the chip a sent message carries is the page\'s own: none of the message box\'s card rules reaches it', () => {
   const body = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
   for (const m of body.matchAll(/([^{}]+)\{/g)) {
     for (const s of m[1].split(',').map((v) => v.trim())) {
       if (/#attachments\b/.test(s) && /att-paste/.test(s)) assert.ok(!/\.msg\b|cx-sent-paste/.test(s), s);
     }
   }
-  const sent = decls('body[data-agent="Codex"] .msg.user .att-card.cx-sent-paste');
-  assert.equal(sent.gap, '6px');
+  assert.ok(!/cx-sent-paste/.test(body), 'no rule of its own on the message');
 });

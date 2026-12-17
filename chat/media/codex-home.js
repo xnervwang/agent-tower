@@ -78,9 +78,10 @@
   const MAX_PICKED = 50;
   const SETTINGS_ROWS = Object.freeze([{ id: 'settings', label: 'Codex settings' }, { id: 'shortcuts', label: 'Keyboard shortcuts' }]);
   const PLACEHOLDER = 'Do anything';
-  /* The icon each approval mode shows when the toolbar has room for no words, as its menu draws it (codex-chrome.js
-     MODE_ICONS, drawn in the page's own icons). */
-  const MODE_ICONS = Object.freeze({ ask: 'person', 'auto-review': 'shield', 'full-access': 'warning', custom: 'gear' });
+  /* The icon the approval mode shows in place of its words where the toolbar has room for no words: Codex's own, as a
+     conversation's page draws it (codex-chrome.js modeButtonMark), a hand for Ask for approval and the icon of its
+     menu row for each other mode. */
+  const modeMark = (mode) => chromeOf().modeButtonMark(mode);
   /* The hovers of the toolbar's buttons, in Codex's words: the approval mode's, and the model's with its key, which the
      hover draws as Codex's tooltip draws a shortcut, a badge after the words in their line. */
   const MODE_HOVER = Object.freeze(['Change permissions']);
@@ -292,7 +293,7 @@
     const infoBtn = $('homeInfo'), soundBtn = $('homeSound'), infoBox = $('homeInfoBox'), line = $('homeToolsLine'), gapEl = tools ? tools.querySelector('.home-tools-gap') : null;
     const node = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const ICONS = deps.icons || {};
-    const svg = (name) => { const s = node('span', 'home-glyph'); s.innerHTML = ICONS[name] || ''; return s; };
+    const svg = (name, markup) => { const s = node('span', 'home-glyph'); s.innerHTML = markup || ICONS[name] || ''; return s; };
     let seq = 0;
     const keysOn = (el) => { try { return el.matches(':focus-visible'); } catch (_) { return false; } };
     /* The round × of a pill or IDE context, shown in its icon's place by the page's style while the pointer or the keys'
@@ -342,9 +343,10 @@
     /* The asks made before the host's 'failed' is drawn as one, each telling the page again (homeRetryModels). */
     const homeRetries = CH.modelRetries({ ask: () => api.postMessage({ type: 'homeRetryModels' }), win: window });
     const modelInfo = () => (H.codex && H.codex.model) || null;
-    /* A toolbar button's icon, shown when the row has no room for its words, then its words. */
-    const iconWords = (btn, iconName, words) => {
-      const ico = svg(iconName);
+    /* A toolbar button's icon (the page's `iconName`, or `markup` of its own), shown when the row has no room for its
+       words, then its words. */
+    const iconWords = (btn, iconName, words, markup) => {
+      const ico = svg(iconName, markup);
       ico.classList.add('home-ico');
       btn.replaceChildren(ico, node('span', 'home-words', words));
     };
@@ -360,7 +362,7 @@
       gear.hidden = !on; tools.hidden = !on; form.classList.toggle('codex', on);
       if (!on) { box.placeholder = PLACEHOLDER; closeInfo(); return; }
       const mode = modeName(H.mode);
-      iconWords(modeBtn, MODE_ICONS[H.mode] || 'gear', mode);
+      iconWords(modeBtn, '', mode, modeMark(H.mode));
       modeBtn.hidden = !mode;
       modeBtn.classList.toggle('warn', H.mode === 'full-access');
       modeBtn.setAttribute('aria-label', 'Approval mode: ' + mode);
@@ -1340,7 +1342,7 @@
     };
   }
 
-  return { SETTINGS_ROWS, PLACEHOLDER, MODE_ICONS, MODE_HOVER, MODEL_KEY, modelHover, ADD_HOVER, IDE_WORDS, ideTip, GOAL_WORDS, PLAN_WORDS, TIP_GAP, TIP_GAP_MENU, TIP_EDGE, CLEAR_MARK, FULL_ACCESS_WORDS, cyberModel,
+  return { SETTINGS_ROWS, PLACEHOLDER, modeMark, MODE_HOVER, MODEL_KEY, modelHover, ADD_HOVER, IDE_WORDS, ideTip, GOAL_WORDS, PLAN_WORDS, TIP_GAP, TIP_GAP_MENU, TIP_EDGE, CLEAR_MARK, FULL_ACCESS_WORDS, cyberModel,
     plusRows, atToken, namedIn, pickModel, slashMatcher, slashScore, goalQuery, beyondCommand, slashRows, slashToken, mcpRows, MCP_NONE, homeStatusRows, TOAST_MS, FEEDBACK_WORDS, TOOLS_GAP,
     INFO_ROWS, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ROW_KEEP, ROW_AGAIN, modelLabel, homeChoice, picksOf, create };
 }));

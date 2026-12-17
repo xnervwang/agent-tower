@@ -206,6 +206,6 @@ test("a Codex page's slash menu names the rows Codex's own panel names by their 
     ['IDE context', 'Branch chat', 'Compact', 'Feedback', 'Goal', 'Init', 'MCP', 'Plan mode', 'Status', 'New chat', 'Code review', 'Reasoning', '']);
   assert.equal(X.slashTitle({ name: 'toString' }), '', 'only its own names');
   const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  assert.match(PAGE, /const title = CH \? CH\.slashTitle\(it\) : '';\n\s*row\.append\(matchName\(title \? '' : '\/', title \|\| it\.name, menu\.token\.query\), matchDesc\(title \|\| it\.name, it\.description, menu\.token\.query\)\);/,
+  assert.match(PAGE, /const title = CH \? \(typeof it\.displayTitle === 'string' && it\.displayTitle\) \|\| CH\.slashTitle\(it\) : '';\n\s*row\.append\(matchName\(title \? '' : '\/', title \|\| it\.name, menu\.token\.query\), matchDesc\(title \|\| it\.name, it\.description, menu\.token\.query\)\);/,
     'only on a Codex page, whose chrome is CH');
 });

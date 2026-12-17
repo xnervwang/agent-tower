@@ -245,9 +245,9 @@ test('every agent\'s empty page has its wordmark, its words and the latest conve
   assert.doesNotMatch(PANEL, /codexWelcome/);
 });
 
-test('on Codex\'s and Claude Code\'s pages a reply\'s Copy says Copy response, as the Claude Code panel\'s, and keeps its words while it shows a check for two seconds; on Codex\'s its row shows whether or not the pointer is on the reply', () => {
+test('on Codex\'s and Claude Code\'s pages a reply\'s Copy says Copy response, as the Claude Code panel\'s, and keeps its words while it shows a check for two seconds; on every page its row shows at rest under the last reply alone', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   assert.match(PAGE, /if \(AGENT === 'OpenCode'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}\n\s+\/\*[^\n]*\n[^\n]*\*\/\n\s+if \(AGENT !== 'OpenCode'\) sayToReader\('Copied to clipboard'\);\n\s+setTimeout\(\(\) => \{[^}]*act\.title = REPLY_COPY; act\.setAttribute\('aria-label', REPLY_COPY_NAME\); \}, AGENT === 'OpenCode' \? 1500 : 2000\);/);
-  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.reply > .reply-acts'), 'no rule that hides it until the pointer comes');
+  assert.ok(CSS.includes('\nbody[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,\n'), 'shown at rest under the last reply on every page, a Codex one\'s too');
   assert.match(CSS, /\.reply-acts \{\n\s+display: flex;\n\s+gap: 4px;\n\s+margin-top: 8px;\n\}/);
 });
