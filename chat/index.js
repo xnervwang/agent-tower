@@ -325,8 +325,8 @@ function start(context, log, gate, channel, core) {
   /* Many who use these pages never use OpenCode. So OpenCode is offered for download only once a conversation started
      or opened here is OpenCode's, never because a list read in the background found no OpenCode. The session list
      says it is missing then too, and also where OpenCode is wanted (src/host/opencode-wanted.js): it is the agent of
-     new conversations or of the model setting, it kept conversations on this machine, or a window of this machine
-     started or opened one of its conversations before, as OpenCode Agent Plus's list said at once. */
+     new conversations or of the model setting, or a window of this machine started or opened one of its conversations
+     before. */
   let openCodeUsed = false;
   const wantedOpenCode = () => openCodeWanted({ config: vscode.workspace.getConfiguration(brand.prefix), memo: context.globalState });
   /* The same for Codex: the session list says its program is missing (engine-source.js) once a conversation started or

@@ -6,13 +6,12 @@
 /*
  * Whether the session list says OpenCode is missing in a window where no OpenCode conversation was started or opened
  * yet (src/host/opencode-wanted.js): once OpenCode is the agent of new conversations, the model setting names one of
- * its models, OpenCode has kept conversations on this machine, or an OpenCode conversation was started or opened in a
- * window of this machine before, which a reload or a new window still knows.
+ * its models, or an OpenCode conversation was started or opened in a window of this machine before, which a reload or a
+ * new window still knows.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { openCodeWanted, noteOpenCodeWanted, WANTED_KEY } = require('../../src/host/opencode-wanted');
 
@@ -22,35 +21,21 @@ function memo(init = {}) {
 }
 const config = (values) => ({ get: (k) => values[k] });
 
-test('nothing says OpenCode is wanted: the note stays out', (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-wanted-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  assert.equal(openCodeWanted({ config: config({ engine: 'auto', model: '' }), memo: memo(), home, env: {} }), false);
-  assert.equal(openCodeWanted({ config: config({ engine: 'claude', model: 'claude/sonnet' }), memo: memo(), home, env: {} }), false, "another agent's model is not OpenCode's");
+test('nothing says OpenCode is wanted: the note stays out', () => {
+  assert.equal(openCodeWanted({ config: config({ engine: 'auto', model: '' }), memo: memo() }), false);
+  assert.equal(openCodeWanted({ config: config({ engine: 'claude', model: 'claude/sonnet' }), memo: memo() }), false, "another agent's model is not OpenCode's");
 });
 
-test('an OpenCode conversation started or opened before, in any window, is kept across a reload', async (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-wanted-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+test('an OpenCode conversation started or opened before, in any window, is kept across a reload', async () => {
   const m = memo();
   await noteOpenCodeWanted(m);
   assert.equal(m.map.get(WANTED_KEY), true);
-  assert.equal(openCodeWanted({ config: config({}), memo: m, home, env: {} }), true, 'the next window, or this one reloaded, says it is missing');
+  assert.equal(openCodeWanted({ config: config({}), memo: m }), true, 'the next window, or this one reloaded, says it is missing');
 });
 
-test('the settings or the conversations OpenCode kept on this machine say it is wanted', (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-wanted-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  assert.equal(openCodeWanted({ config: config({ engine: 'opencode' }), memo: memo(), home, env: {} }), true, 'OpenCode is the agent of new conversations');
-  assert.equal(openCodeWanted({ config: config({ model: 'amazon-bedrock/us.xai.grok-4.7' }), memo: memo(), home, env: {} }), true, 'the model setting names an OpenCode model');
-  fs.mkdirSync(path.join(home, '.local', 'share', 'opencode'), { recursive: true });
-  fs.writeFileSync(path.join(home, '.local', 'share', 'opencode', 'opencode.db'), '');
-  assert.equal(openCodeWanted({ config: config({}), memo: memo(), home, env: {} }), true, "OpenCode's session database in its data folder");
-  const xdg = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-wanted-xdg-'));
-  t.after(() => fs.rmSync(xdg, { recursive: true, force: true }));
-  assert.equal(openCodeWanted({ config: config({}), memo: memo(), home: xdg, env: { XDG_DATA_HOME: path.join(xdg, 'data') } }), false);
-  fs.mkdirSync(path.join(xdg, 'data', 'opencode', 'storage'), { recursive: true });
-  assert.equal(openCodeWanted({ config: config({}), memo: memo(), home: xdg, env: { XDG_DATA_HOME: path.join(xdg, 'data') } }), true, 'under XDG_DATA_HOME, its storage folder');
+test('the settings say it is wanted', () => {
+  assert.equal(openCodeWanted({ config: config({ engine: 'opencode' }), memo: memo() }), true, 'OpenCode is the agent of new conversations');
+  assert.equal(openCodeWanted({ config: config({ model: 'amazon-bedrock/us.xai.grok-4.7' }), memo: memo() }), true, 'the model setting names an OpenCode model');
 });
 
 test('the chat host notes the missing OpenCode by it', () => {
