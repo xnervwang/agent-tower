@@ -53,8 +53,8 @@ test("a failed command's output leaves out the exit code its row ends with, on e
 test('a command row starts open, closed while its permission request waits, as the Claude Code panel\'s new look draws a Bash row, on every page', () => {
   assert.equal(P.outputFold, undefined, 'no fold of its own that keeps the last lines');
   assert.match(PAGE, /if \(!shut && P\.isShell\(item\.name\) && !named && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/, 'a command row starts open');
-  assert.match(PAGE, /const shut = P\.isShell\(item\.name\) && !named && prompt == null && !asking;\n\s*if \(shut && entry\.held !== waiting\) \{ entry\.held = waiting; setOpen\(entry, !waiting\); \}/,
-    'in the new look it is open but while its permission request waits, and opens again once that is answered');
+  assert.match(PAGE, /const shut = P\.isShell\(item\.name\) && !named && prompt == null && !asking;\n[^\n]*\n\s*const heldShut = waiting && !\(HR && HR\.waitsFolded\(card\)\);\n\s*if \(shut && entry\.held !== heldShut\) \{ entry\.held = heldShut; setOpen\(entry, !heldShut\); \}/,
+    'in the new look it is open but while its permission request waits with its card open, and opens again once that is answered or folded');
   assert.match(PAGE, /else if \(shut && !entry\.open && \(waiting \|\| item\.state === 'running'\)\) entry\.state\.textContent = 'Command';/, '"Command ›" on a closed one while it waits or runs');
   assert.match(PAGE, /if \(\(item\.name === 'Write' \|\| item\.name === 'Edit'\) && PLAN_FILE\.test\(path\)\) return \{ name: item\.name, summary: 'plan', planFile: true \};/, "a plan's file is \"Write plan\" in the new look");
   assert.match(PAGE, /entry\.shownOnce = true; if \(!\(own && own\.planFile\)\) setOpen\(entry, true\);/, 'and its row stays closed');

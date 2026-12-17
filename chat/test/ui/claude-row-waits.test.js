@@ -149,3 +149,13 @@ test("its style: the pointer over a held head is the page's own, not the hand, a
   assert.ok(at('claude-row-waits.css') > at('chat.css'), "after chat.css, whose pointer for a call's head it replaces");
   assert.ok(at('claude-row-waits.js') >= 0 && at('claude-row-waits.js') < at('chat.js'), 'the page loads the script before chat.js');
 });
+
+test('a command\'s row shows its command while its request waits folded to its title, as the panel\'s Bash row does, though it has no change', () => {
+  const RW = require('../../media/claude-row-waits.js');
+  assert.equal(RW.waitsFolded({ decided: false, folded: true }), true);
+  assert.equal(RW.waitsFolded({ decided: false, folded: false }), false);
+  assert.equal(RW.waitsFolded({ decided: true, folded: true }), false);
+  assert.equal(RW.waitsFolded(null), false);
+  const page = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  assert.match(page, /const heldShut = waiting && !\(HR && HR\.waitsFolded\(card\)\);/);
+});
