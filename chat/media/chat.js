@@ -13448,7 +13448,7 @@
     if (!menu.filter && 'filter' in menuEl.dataset && CF) CF.closed();
     const pane = menu.filter ? menu.filter.list : menuEl;
     if (pane === menuEl) menuEl.replaceChildren(...rows);
-    else menu.filter.fill(rows, menu.index);
+    else menu.filter.fill(rows);
     if (anew) pane.scrollTop = 0;
     /* The lit row comes into view the least way, a section's first row with the section's name over it, as the panel
        keeps room for the name and Codex's composer keeps its names in view, and the list's first row with the list at

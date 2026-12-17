@@ -134,16 +134,16 @@ test('the field and the list in the menu: open, drawn, closed', () => {
 
   /* The lit row is the field's active descendant; with nothing matching, the line that says so, which is no option. */
   const a = row(doc, 'menu-item'), b = row(doc, 'menu-item active'), head = row(doc, 'model-group-label');
-  f.fill([head, a, b], 1);
+  f.fill([head, a, b]);
   assert.deepEqual(f.list.children, [head, a, b]);
   assert.equal(f.field.getAttribute('aria-activedescendant'), b.id);
   assert.match(b.id, /-option-1$/);
   assert.equal(head.id, '');
   const none = row(doc, 'menu-empty');
-  f.fill([none], -1);
-  assert.equal(f.field.getAttribute('aria-activedescendant'), none.id);
+  f.fill([none]);
+  assert.equal(f.field.getAttribute('aria-activedescendant'), none.id, 'words that match nothing: the line that says so');
   assert.doesNotMatch(none.id, /-option-/);
-  f.fill([row(doc, 'menu-item')], -1);
+  f.fill([row(doc, 'menu-item')]);
   assert.equal(f.field.getAttribute('aria-activedescendant'), null);
   assert.equal(f.field.parentNode, menu, 'the field is not moved when the rows are drawn again, so it keeps the focus');
 
@@ -200,7 +200,7 @@ test('the filtered menu takes its rows from the field, not the box, and draws th
   assert.match(fm, /ClaudeCommandFilter\.listed\(slashCommands\(t\.query, input\.value\), t\)/);
   assert.match(fm, /token: \{ start: 0, end: 0, query: t\.query \}, filter: CF \}/, 'a row taken goes in front of the box\'s words');
   assert.match(PAGE, /function updateMenu\(\) \{\n {4}\/\*[^*]*\*\/\n {4}if \(menu && menu\.filter\) \{ filterMenu\(\); return; \}/);
-  assert.match(PAGE, /const pane = menu\.filter \? menu\.filter\.list : menuEl;\n {4}if \(pane === menuEl\) menuEl\.replaceChildren\(\.\.\.rows\);\n {4}else menu\.filter\.fill\(rows, menu\.index\);/);
+  assert.match(PAGE, /const pane = menu\.filter \? menu\.filter\.list : menuEl;\n {4}if \(pane === menuEl\) menuEl\.replaceChildren\(\.\.\.rows\);\n {4}else menu\.filter\.fill\(rows\);/);
   assert.match(PAGE, /if \(!menu\.filter && 'filter' in menuEl\.dataset && CF\) CF\.closed\(\);/, 'another list drawn in its place puts the field away');
   assert.match(PAGE, /if \(top < pane\.scrollTop\) pane\.scrollTop = Math\.max\(0, top\);/, 'the list scrolls the lit row into view, not the menu round it');
   assert.match(PAGE, /const was = menu;\n {4}menu = null;\n {4}clearTimeout\(fileTimer\);\n {4}\/\*[^*]*\*\/\n {4}if \(was && was\.filter\) was\.filter\.closed\(\);\n {4}menuEl\.hidden = true;\n {4}menuEl\.replaceChildren\(\);/,

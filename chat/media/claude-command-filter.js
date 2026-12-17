@@ -20,7 +20,7 @@
  *                              lit, which does nothing), 'close' (Escape), 'effort' (Left or Right with the field empty,
  *                              for the Effort row's slider) or '' for a key the field keeps as an input does
  *   create(opts)               the field and the list in `opts.menu` (the page's #menu): open(), list, field, value(),
- *                              focus(), fill(rows, lit), closed(), isOpen(); `opts.button`, the / button, says with
+ *                              focus(), fill(rows), closed(), isOpen(); `opts.button`, the / button, says with
  *                              aria-expanded whether the menu is open; closed() gives the keyboard to `opts.box`, the
  *                              message box, while the field has it; `opts.words` runs as the words change,
  *                              `opts.keys(e)` for each key pressed in the field, `opts.leave()` once the focus has left
@@ -126,7 +126,7 @@
       focus() { field.focus({ preventScroll: true }); },
       /* The rows drawn into the list, each option named for the field to point at the lit one, or at the line that
          says nothing matches, whose name says it is no option. */
-      fill(rows, lit) {
+      fill(rows) {
         list.replaceChildren(...rows);
         let n = 0;
         for (const r of list.children) {
@@ -135,7 +135,7 @@
             n += 1;
           } else if (r.classList.contains('menu-empty') && !r.id) r.id = `${LIST_ID}-empty`;
         }
-        const at = list.querySelector('.menu-item.active') || (lit < 0 ? list.querySelector('.menu-empty') : null);
+        const at = list.querySelector('.menu-item.active') || (list.querySelector('.menu-item') ? null : list.querySelector('.menu-empty'));
         if (at) field.setAttribute('aria-activedescendant', at.id);
         else field.removeAttribute('aria-activedescendant');
         if (field.parentNode !== menu) menu.replaceChildren(field, list);

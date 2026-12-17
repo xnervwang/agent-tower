@@ -22,8 +22,9 @@
  *   list       right under the field (4px under it in a high contrast theme), scrolling on its own; with nothing typed
  *              no Slash commands section and no row lit; Down lights the first row; "co" lights the first row; a "/"
  *              typed first brings the Slash commands section; "zzzq" says No matching commands
- *   keys       Esc closes the menu, the keyboard back in the box; Tab takes the lit command into the box in front of
- *              the words there; the button pressed again closes the menu; words in the box stay as they are
+ *   keys       Esc closes the menu, the keyboard back in the box; Enter and Tab take the lit row (Mention file from
+ *              this project puts an @ in front of the box's words); the button pressed again closes the menu; words in
+ *              the box stay as they are
  *
  * The theme and the channel setting are put back as they were.
  */
@@ -194,21 +195,25 @@ async function run(t) {
     check(!!none && none.empty === 'No matching commands' && !!none.field.active && !/-option-/.test(none.field.active),
       'nothing matching says No matching commands, which the field points at', none && { empty: none.empty, active: none.field.active });
 
-    // FC5. Tab takes the lit command into the box; the words there stay after it.
-    await f.fill(FIELD, 'co');
-    const lit = await wait((y) => y.open && y.field && y.field.value === 'co' && !!y.lit);
-    await f.press(FIELD, 'Tab');
-    const tabbed = await wait((y) => !y.open && y.boxFocused);
-    check(!!tabbed && !!lit && /^\/\S+ $/.test(tabbed.input), 'Tab takes the lit command into the box, the menu closed and the keyboard in the box', { lit: lit && lit.lit, box: tabbed && tabbed.input });
+    // FC5. Enter and Tab take the lit row as the menu "/" typed opens takes it: Mention file from this project puts an @
+    // in front of the box's words and opens the list of files, the keyboard in the box.
+    await f.fill(FIELD, 'mention');
+    const mention = await wait((y) => y.open && y.field && y.field.value === 'mention' && !!y.lit);
+    check(!!mention && /^Mention file/.test(mention.lit.name), '"mention" in the field lights Mention file from this project', mention && mention.lit);
+    await f.press(FIELD, 'Enter');
+    const at = await wait((y) => y.boxFocused && !y.filtered && y.input === '@');
+    check(!!at && at.expanded === 'false', 'Enter takes the lit row: an @ in the box, the keyboard in the box and the / button no longer pressed', at || await read());
+    await f.press('#input', 'Escape');
     await f.fill('#input', 'hello there');
     await press();
     const words = await wait((y) => y.open && y.filtered && y.field && y.field.focused);
     check(!!words && words.input === 'hello there', 'with words in the box the / button opens the field too, the words left as they are', words && words.input);
-    await f.fill(FIELD, 'co');
-    await wait((y) => y.open && y.field && y.field.value === 'co' && !!y.lit);
+    await f.fill(FIELD, 'mention');
+    await wait((y) => y.open && y.field && y.field.value === 'mention' && !!y.lit);
     await f.press(FIELD, 'Tab');
-    const front = await wait((y) => !y.open && y.boxFocused);
-    check(!!front && /^\/\S+ hello there$/.test(front.input), 'the command taken goes in front of the box\'s words', front && front.input);
+    const front = await wait((y) => y.boxFocused && !y.filtered && y.input === '@hello there');
+    check(!!front, 'Tab takes the lit row too, the @ going in front of the box\'s words', front || await read());
+    await f.press('#input', 'Escape');
 
     // FC6. The button pressed again closes the menu.
     await f.fill('#input', '');
