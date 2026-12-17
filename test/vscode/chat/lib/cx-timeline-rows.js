@@ -527,9 +527,13 @@ async function tabWords(t) {
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   /* The side bar on the right, which an earlier step may have left open with the chat view in it, takes room the
      editor area needs for the widest page beside an empty group, a group being no narrower than VS Code lets it be:
-     no side bar is open there while the page is measured. */
+     it is closed while the page is measured and opened again after. */
   const auxShown = () => page.locator(AUX).first().isVisible().catch(() => false);
   const auxWas = await auxShown();
+  if (auxWas) {
+    await call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => {});
+    await until(async () => (!(await auxShown()) ? true : null), 5000);
+  }
   const all = await page.evaluate(() => { const e = document.querySelector('#workbench\\.parts\\.editor'); return e ? e.getBoundingClientRect().width : 0; });
   const widest = Math.max(...TAB_WIDTHS, 786);
   check(!(await auxShown()) && all > widest, `the editor area has no side bar open at its right while the page is measured, for a page ${widest} pixels wide beside an empty group`,
@@ -586,6 +590,7 @@ async function tabWords(t) {
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await closeTab(call, opened.uri);
+    if (auxWas && !(await auxShown())) await call('await vscode.commands.executeCommand("workbench.action.toggleAuxiliaryBar"); return true;').catch(() => {});
   }
 }
 
