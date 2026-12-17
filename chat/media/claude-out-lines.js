@@ -414,6 +414,8 @@
     const total = page ? page.total : undefined;
     const list = whole && entry.outPresses > 0 ? pressedOf(entry, command, text, !!(page && page.ps)) : null;
     entry.outListLeft = list ? list.left.length : undefined;
+    /* Not pressed open, the box is measured afresh at its next press. */
+    if (!list) entry.outListAt = 0;
     const key = `${folded ? 1 : 0}${whole ? 1 : 0}${page ? total : ''}${page && page.ps ? 'p' : ''}${list ? `L${entry.outPresses}:${list.columns}:${list.sharers}` : ''}\u0000${command}\u0000${text}\u0000${middle ? page.tail : ''}`;
     if (!entry.outLined || entry.outLined.key !== key) {
       const doc = pre.ownerDocument;

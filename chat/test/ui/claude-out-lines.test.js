@@ -281,6 +281,12 @@ test('a press counts each line in the rows it wraps onto at the box\'s width, me
   two.entry.outPresses = 2;
   two.draw();
   assert.deepEqual([shownText(two.pre).length, two.entry.outMore.hidden], [36, true], 'pressed again at its new width, 120 rows show all 36');
+  /* Folded by Show less and pressed again: measured afresh, a line of 60 one row at the new width. */
+  two.entry.outPresses = 0;
+  L.paint(two.entry, two.lines.slice(0, 5).join('\n'), 'ls -la', true, false, { total: 36, rest: two.lines.slice(5).join('\n') });
+  two.entry.outPresses = 1;
+  two.draw();
+  assert.deepEqual([shownText(two.pre).length, two.entry.outMore.hidden], [36, true], 'pressed again once folded, its rows counted at the width it has then');
   const near = pressedListing(48, 1);
   assert.deepEqual([shownText(near.pre).length, near.entry.outMore.hidden], [48, true], 'three left past the 40: all of them, no count');
   const unlaid = pressedListing(60, 1, { width: 0 });
