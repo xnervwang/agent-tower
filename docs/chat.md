@@ -255,7 +255,7 @@ A Claude Code request's diff has the same title as one from Claude Code's own pa
 
 Select **View diff** to open a request's diff or bring it to the front. In a Claude Code diff, the title bar has **Accept Proposed Changes** and **Reject Proposed Changes**. To review changes individually, use **Accept this change** or **Reject this change** on a change's bar, or **Accept Change at Cursor** or **Reject Change at Cursor** in the editor's context menu. If you reject some changes and then allow the request, only the remaining changes apply.
 
-In OpenCode and Codex, a file edit request's diff has **Allow Once**, **Allow in This Project** and **Deny** in its title bar.
+In OpenCode, a file edit request's diff has **Yes**, **Yes, and Don't Ask Again** and **No** in its title bar, the same answers as its card. In Codex, it has **Allow Once**, **Allow in This Project** and **Deny**.
 
 When a tab shows a conversation's history, its requests don't open diffs. Select **View diff** on an answered request to see its change without the response buttons.
 
@@ -373,7 +373,8 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Fix with Agent Tower** | Puts "Fix this problem in" and the file's lines in the message box of the chat tab you used last, with the problem in a card above the box. On a failed test, puts "Fix this test failure in" and the test's lines, with the failure in the card |
 | **Agent Tower: Add Cell to Chat** | In a notebook cell's title bar: puts a reference to the notebook in the message box, and the cell's source and output in a card above it; for a cell that failed, asks to fix it |
 | **Resolve Merge Conflicts** | In the title bar of a file with merge conflicts, and on the Merge Changes group of the Source Control view. Close an open merge editor first; the command then puts "Resolve the merge conflicts in" and the files in the message box of the chat tab you used last, without sending |
-| **Allow Once**, **Allow in This Project**, **Deny** | Answer an OpenCode or Codex request to edit a file, from the title bar of its diff |
+| **Yes**, **Yes, and Don't Ask Again**, **No** | Answer an OpenCode request to edit a file, from the title bar of its diff |
+| **Allow Once**, **Allow in This Project**, **Deny** | Answer a Codex request to edit a file, from the title bar of its diff |
 
 ## Limits
 
