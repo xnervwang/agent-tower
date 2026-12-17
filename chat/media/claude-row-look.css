@@ -293,8 +293,9 @@ body:not([data-agent="Codex"]) .tool-head:not(:hover):not(:focus-within) > .tool
 }
 /* Where anchor-scope is not supported (older VS Code releases) the rows name no anchors, so the button is placed among
    the row's parts instead, without them: just before the state's words, or before the arrow where they are empty,
-   pushed there as they would be, taking no room in the row (its width and the row's gap after it given back), and
-   moved its own width and 2px back, so that it ends 2px before them as it does by the anchor, over the end of the
+   pushed there as they would be, with the room after it the other rules give it as before (2px, or 6px before a
+   change's counts). What follows it is drawn back over it by its width and the row's gap after it, and the button is
+   moved back by its own width, so that it ends that room before them as it does by the anchor, over the end of the
    folder or the words, which come before it and are drawn under it. Its middle is on the row's first line. */
 @supports not (anchor-scope: all) {
   body:not([data-agent="Codex"]) .tool-head > .tool-act:is(.tool-open-diff, .tool-copy):not([hidden]) {
@@ -303,11 +304,14 @@ body:not([data-agent="Codex"]) .tool-head:not(:hover):not(:focus-within) > .tool
     z-index: 1;
     order: 4;
     align-self: flex-start;
-    margin: -2.25px -30px -6px auto;
-    translate: -26px 0;
+    margin-top: -2.25px;
+    margin-bottom: -6px;
+    margin-left: auto;
+    translate: -100% 0;
   }
-  body:not([data-agent="Codex"]) .tool-head:has(> .tool-act:is(.tool-open-diff, .tool-copy):not([hidden])) > .tool-state {
-    margin-left: 0;
+  body:not([data-agent="Codex"]) .tool-head:has(> .tool-act:is(.tool-open-diff, .tool-copy):not([hidden])) > .tool-state,
+  body:not([data-agent="Codex"]) .tool-head:has(> .tool-act:is(.tool-open-diff, .tool-copy):not([hidden])) > .tool-state:empty + .chev {
+    margin-left: -30px;
   }
   body:not([data-agent="Codex"]) .tool-head:has(> .tool-act:is(.tool-open-diff, .tool-copy):not([hidden])) > .tool-state:empty {
     display: none;
