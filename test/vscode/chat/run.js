@@ -5222,6 +5222,9 @@ async function main() {
     };
     if (!real && step('cx-hostreopen')) await hostReopen('cx-hostreopen', true, require('./lib/cx-hostreopen'));
     if (!real && step('cx-hostreopen-off')) await hostReopen('cx-hostreopen-off', false, require('./lib/cx-hostreopen'));
+    /* A Codex conversation Codex took in from a transcript and has not opened since: its time under a new Codex page's
+       Recent sessions, on its session list row and in that row's hover is when its last turn ended (lib/cx-rowtime.js). */
+    if (!real && step('cx-rowtime')) await require('./lib/cx-rowtime').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
