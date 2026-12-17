@@ -27,6 +27,7 @@
 const fs = require('fs');
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
+const { sideBarAway } = require('./editor-room');
 const { OUTSIDE, NOTE_LINES, SKILL, DONE } = require('../helper/stand-in-turns/claude-own-cards');
 
 const TAG = '[turn:claude-own-cards]';
@@ -103,8 +104,11 @@ async function run(t) {
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   fs.mkdirSync(require('path').join(require('path').dirname(folder), OUTSIDE), { recursive: true });
   await theme(THEMES.dark[0]);
+  /* The cards as wide as the editor area makes them: the secondary side bar a step before this one may leave shown
+     (cx-chrome-signin opens the chat view there) is closed while they are read, and shown again after. */
+  const putSide = await sideBarAway(t);
   const c = await common.open(t, 'own-cards');
-  if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
+  if (!c) { await putSide().catch(() => {}); await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   try {
     const inTheme = (key) => theme(THEMES[key][0]).then(() => until(() => c.f.evaluate((x) => document.body.classList.contains(x) || null, THEMES[key][1]), 15000, 100));
     const read = () => c.f.evaluate(readCards).catch(() => null);
@@ -224,6 +228,7 @@ async function run(t) {
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();
+    await putSide().catch(() => {});
   }
 }
 
