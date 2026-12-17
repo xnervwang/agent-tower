@@ -89,14 +89,17 @@ function readRailCard() {
   const parts = controls.map((e) => {
     const b = box(e);
     const at = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+    /* The middle of the part of it under the rail: whose a click there is. */
+    const ov = meets(b, rb) ? document.elementFromPoint((Math.max(b.left, rb.left) + Math.min(b.right, rb.right)) / 2, (Math.max(b.top, rb.top) + Math.min(b.bottom, rb.bottom)) / 2) : null;
     return { what: named(e), text: (e.getAttribute('aria-label') || e.title || e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40), box: b,
-      underRail: meets(b, rb), own: !!at && (at === e || e.contains(at)), railTakes: !!at && !!rail && rail.contains(at), at: at ? named(at) : null };
+      underRail: meets(b, rb), own: !!at && (at === e || e.contains(at)), railTakes: !!at && !!rail && rail.contains(at), at: at ? named(at) : null,
+      coveredTo: ov ? (rail.contains(ov) ? `rail ${named(ov.closest('.rail-btn') || ov)}` : (ov === e || e.contains(ov) ? 'own' : named(ov))) : null };
   });
   const fold = card.querySelector('.perm-fold, .q-card-fold');
   const log = document.getElementById('log');
   return {
     page: { width: innerWidth, height: innerHeight }, where: card.parentElement ? card.parentElement.id || named(card.parentElement) : '',
-    cls: card.className, card: box(card), rail: rb, railOn, sb: log ? log.offsetWidth - log.clientWidth : null,
+    cls: card.className, by: card.classList.contains('cx-rail-by'), card: box(card), rail: rb, railOn, sb: log ? log.offsetWidth - log.clientWidth : null,
     railButtons: railOn ? [...rail.querySelectorAll('.rail-btn')].filter(shownEl).map((b) => ({ id: b.id, ...box(b) })) : [],
     overlap: meets(box(card), rb), fold: fold && shownEl(fold) ? parts.find((p) => p.box.left === box(fold).left && p.box.top === box(fold).top) || null : null,
     under: parts.filter((p) => p.underRail || !p.own), parts: parts.length,
@@ -227,7 +230,7 @@ async function run(t) {
       }
     }
     console.log(`  note  cx-railcard readings ${JSON.stringify(readings.map((x) => ({ where: x.where, width: x.width, card: x.card, page: x.r && x.r.page, inside: x.r && x.r.where,
-      card_: x.r && x.r.card, rail: x.r && x.r.rail, under: x.r && x.r.under.map((u) => ({ what: u.what, text: u.text, own: u.own, railTakes: u.railTakes, box: u.box })) })))}`);
+      card_: x.r && x.r.card, rail: x.r && x.r.rail, by: x.r && x.r.by, under: x.r && x.r.under.map((u) => ({ what: u.what, text: u.text, own: u.own, railTakes: u.railTakes, coveredTo: u.coveredTo, box: u.box })) })))}`);
   } finally {
     await single();
     await cx.dropStandIn(call);
