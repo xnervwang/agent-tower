@@ -101,8 +101,8 @@ async function run(t) {
     check(!!w && w.carets === 1 && !!w.caret && near(w.caret.width, icon) && w.stroke === writing.quiet && !!w.chev && w.chev.hidden,
       `the Write's caret is the panel's small icon, ${icon}px, in the quiet ink, the row's own arrow not drawn`, w && { caret: w.caret, stroke: w.stroke, quiet: writing.quiet, chev: w.chev });
     /* With no result 3.2 seconds after it started, the row opens on its own on the lines it writes, the caret down. */
-    const opened = await readWhen((v) => { const r = rowOf(v, WRITING); return !!r && r.running && r.open; }, 15000);
-    const wo = rowOf(opened, WRITING);
+    const unfolded = await readWhen((v) => { const r = rowOf(v, WRITING); return !!r && r.running && r.open; }, 15000);
+    const wo = rowOf(unfolded, WRITING);
     check(!!wo && wo.running && wo.open && wo.expanded === 'true' && wo.turn === '90deg', 'still writing, with no result after a while, the Write\'s row opens on its own on its lines, the caret pointing down', wo);
     await shot('claude-row-carets-01-writing-dark', { features: ['claude-row-carets'], part: common.EDITOR,
       expect: `A Claude Code conversation in a dark theme. The row "Write ${name(WRITING)}", still running, ends in the small grey words "3 lines" with a thin grey caret just after them pointing down, and its three lines "alpha", "beta", "gamma" under it. Not: "3 lines" with nothing after it, or a heavier chevron of the icon font.` });
