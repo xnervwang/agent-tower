@@ -11,3 +11,9 @@ body:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:hover {
 body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head .tool-summary.file-link {
   text-decoration: underline;
 }
+/* Held by the keyboard, the link reaches 2px past its words at either side, as the panel's link does, so that its focus
+   ring (chat.css, the ring of a link) does too; the row is laid out as with its words alone. */
+body:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:focus-visible {
+  padding-inline: 2px;
+  margin-inline: -2px;
+}

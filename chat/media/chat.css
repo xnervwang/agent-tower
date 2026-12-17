@@ -9350,7 +9350,7 @@ body.vscode-high-contrast .out-open {
 }
 .tool-head .tool-state.fetched-open:hover,
 .tool-head .tool-state[data-opens]:hover,
-.tool-head .tool-state[data-opens]:focus-visible {
+body[data-agent="Codex"] .tool-head .tool-state[data-opens]:focus-visible {
   color: var(--at-ink-strong);
 }
 /* A web fetch's address is a link, in the colour of links (chat.js P.webAddress). */

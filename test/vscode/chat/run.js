@@ -5172,6 +5172,9 @@ async function main() {
        word of a heading or a paragraph 0.7 of the time line's type after it, the time line in a heading's ink, and a
        heading's second line from the column's edge on a narrow reply (lib/claude-time-line-prefix.js). */
     if (!real && step('claude-time-line-prefix')) await require('./lib/claude-time-line-prefix').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The keyboard's focus on a Claude Code page's call rows: a head's and No problems reported's ring, a file name's
+       reach, Request's ink and underline, and no Open diff while the focus is on an edit's count (lib/claude-call-focus.js). */
+    if (!real && step('claude-call-focus')) await require('./lib/claude-call-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
