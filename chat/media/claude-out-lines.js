@@ -286,9 +286,16 @@
     doc.addEventListener('copy', () => {
       const sel = win.getSelection && win.getSelection();
       if (!sel || !sel.rangeCount) return;
-      /* A listing's block ends its box, where a selection of the box ends at the last line shown: it is held when that
-         line is, and the selection is taken on to the box's end once it shows. */
-      const ends = (e) => !e.nextSibling && !!e.previousElementSibling && sel.containsNode(e.previousElementSibling);
+      /* A listing's block ends its box, where a selection of the box ends at the last line shown, the end of the
+         selection then put in that line or in the box after it: the block is held then, and the selection is taken on to
+         the box's end once it shows. */
+      const ends = (e) => {
+        const prev = e.previousElementSibling;
+        if (e.nextSibling || !prev || typeof sel.getRangeAt !== 'function') return false;
+        const r = sel.getRangeAt(0);
+        const box = e.parentNode;
+        return prev.contains(r.endContainer) || (r.endContainer === box && r.endOffset > [...box.childNodes].indexOf(prev));
+      };
       const shown = [...doc.querySelectorAll('.out-rest[hidden]')].filter((e) => sel.containsNode(e) || ends(e));
       if (!shown.length) return;
       for (const e of shown) e.hidden = false;

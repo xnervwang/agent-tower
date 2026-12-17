@@ -198,12 +198,13 @@ test('a copy of a selection that ends at a listing\'s last shown line takes the 
   let heard = null;
   const frames = [];
   const box = { childNodes: [] };
-  const line = { name: 'line 5' };
+  const text = { name: 'line 5 words' };
+  const line = { name: 'line 5', contains: (n) => n === line || n === text };
   const rest = { hidden: true, nextSibling: null, previousElementSibling: line, parentNode: box };
   box.childNodes.push(line, rest);
   const set = [];
-  const range = { cloneRange: () => range, setEnd: (n, at) => set.push(['end', n, at]) };
-  const sel = { rangeCount: 1, containsNode: (e) => e === line, getRangeAt: () => range,
+  const range = { endContainer: text, endOffset: 12, cloneRange: () => range, setEnd: (n, at) => set.push(['end', n, at]) };
+  const sel = { rangeCount: 1, containsNode: () => false, getRangeAt: () => range,
     removeAllRanges: () => set.push(['clear']), addRange: (r) => set.push(['add', r]) };
   const win = { getSelection: () => sel, requestAnimationFrame: (fn) => frames.push(fn) };
   const doc = { defaultView: win, querySelectorAll: (q) => (q === '.out-rest[hidden]' && rest.hidden ? [rest] : []),
@@ -214,4 +215,16 @@ test('a copy of a selection that ends at a listing\'s last shown line takes the 
   assert.deepEqual(set, [['end', box, 2], ['clear'], ['add', range]], 'the selection taken on to the box\'s end');
   frames[0]();
   assert.equal(rest.hidden, true, 'and hidden again before the page is next drawn');
+  /* The selection's end in the box itself, past the last shown line, as when the box's contents are selected. */
+  set.length = 0;
+  Object.assign(range, { endContainer: box, endOffset: 2 });
+  heard();
+  assert.deepEqual(set, [['end', box, 2], ['clear'], ['add', range]], 'its end in the box past that line holds the block too');
+  frames[1]();
+  /* A selection that ends in an earlier line does not hold it. */
+  set.length = 0;
+  Object.assign(range, { endContainer: { name: 'line 2' }, endOffset: 3 });
+  heard();
+  assert.equal(rest.hidden, true, 'a selection ending before the last shown line leaves the block hidden');
+  assert.deepEqual(set, []);
 });

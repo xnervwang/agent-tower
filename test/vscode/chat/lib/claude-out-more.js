@@ -15,6 +15,7 @@
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-more');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'vscode-dark'], ['Default Light Modern', 'vscode-light'], ['Default High Contrast', 'vscode-high-contrast']]);
 /* How far a measured size may be from the expected one. */
@@ -110,7 +111,7 @@ async function run(t) {
         await shot('claude-out-more-02-high-contrast-hover', { features: ['claude-out-more'], part: common.EDITOR,
           expect: 'The same conversation in Default High Contrast: "7 more lines" under the pointer underlined, with a dashed line in the focus colour about it. Not: a filled pill behind it.' });
       }
-      await page.mouse.move(2, 2);
+      await pointerAway(page, c.f, until);
 
       // OM4. PowerShell: a listing folds under its count, a script over its middle.
       const pl = v.out[fPsList];
