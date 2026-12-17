@@ -393,6 +393,11 @@ const NEEDS = {
   'claude-footer-marks': [],
   'cx-goalpill': [],
   'cx-bgstop': [],
+  'opencode-read-row': [],
+  'opencode-whole-folder': [],
+  'opencode-edit-search': [],
+  'opencode-row-figures': [],
+  'opencode-folded-open-diff': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
