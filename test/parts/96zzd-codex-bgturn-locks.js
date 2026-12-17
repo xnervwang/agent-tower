@@ -63,7 +63,7 @@ module.exports = async ({ eq, tmp, root }) => {
   /* ── the labels ── */
   const alone = elsewhere.create(apiOf([]));
   try {
-    eq([await placeOf(alone, A), await placeOf(alone, B)], [['another VS Code window in ~/proj'], [`myd process ${FP(210)}`]],
+    eq([await placeOf(alone, A), await placeOf(alone, B)], [[`another VS Code window in ${path.join('~', 'proj')}`], [`myd process ${FP(210)}`]],
       'an app-server in another editor window is "another VS Code window in <folder>", and a holder of no kind known here "<name> process <pid>"');
   } finally {
     alone.dispose();
@@ -88,7 +88,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const third = elsewhere.create(thirdApi);
   thirdApi.features.push(thirdLeft, third);
   try {
-    eq(await placeOf(second, A), ['another VS Code window in ~/proj'],
+    eq(await placeOf(second, A), [`another VS Code window in ${path.join('~', 'proj')}`],
       'a listing in the background takes the lock list from the reading another window shared four seconds ago, rather than read /proc/locks itself');
     eq(await placeOf(third, A), [], 'a window\'s own listing reads /proc/locks itself, which no longer has the lock');
   } finally {
