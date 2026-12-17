@@ -4527,6 +4527,10 @@ async function main() {
        contrast themes, an OpenCode page's folded card's dot in it and its waiting row's dot grey, on the stand-in
        claude program and a made-up OpenCode turn (lib/claude-waiting-mark.js). */
     if (!real && step('claude-waiting-mark')) await require('./lib/claude-waiting-mark').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The dot of a Claude Code row that ended well, a command run without asking, one allowed from its card, the answered
+       question and Focus view's lines, in Claude's green as the panel's new look draws it, in a dark, a light and both
+       high contrast themes, on the stand-in claude program (lib/claude-done-dot.js). */
+    if (!real && step('claude-done-dot')) await require('./lib/claude-done-dot').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

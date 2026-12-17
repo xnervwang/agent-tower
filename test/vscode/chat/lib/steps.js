@@ -308,6 +308,7 @@ const NEEDS = {
   'claude-stop-kinds': [],
   'claude-count-fold': [],
   'claude-waiting-mark': [],
+  'claude-done-dot': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
