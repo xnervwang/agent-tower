@@ -379,7 +379,9 @@ function createHost(deps) {
       waitingKind: kindOf(c),
       lastUserAt: Number(c.lastUserAt) || 0,
       lastReplyAt: Number(c.lastReplyAt) || 0,
-      lastActiveAt: Number(c.lastActiveAt) || 0,
+      /* Where the engine's conversation gives none (Codex's for one started here), its last message or reply: a window
+         that opens it again with no message sent takes this, not the moment it opened it. */
+      lastActiveAt: Number(c.lastActiveAt) || Math.max(Number(c.lastUserAt) || 0, Number(c.lastReplyAt) || 0),
       /* What a waiting call is about, where the engine's conversation says (Claude Code's waitingInput). */
       waitingInput: String(c.waitingInput || ''),
       /* Where the engine's conversation has it: false while it waits only for the answer to a question its reply

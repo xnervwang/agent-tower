@@ -5195,6 +5195,33 @@ async function main() {
     /* A Codex conversation signed in with ChatGPT on the free plan has Upgrade for higher limits in its Settings menu,
        which asks VS Code to open ChatGPT's pricing page; on the Plus plan it has none (lib/cx-upgrade.js). */
     if (!real && step('cx-upgrade')) await require('./lib/cx-upgrade').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex conversation started in a window of its own whose conversations run in the conversation host, answered,
+       its tab closed while the host keeps it and opened again with no message sent, from its id and with Reopen Closed
+       Conversation: its last activity stays that of its last reply, on the stand-in app-server (lib/cx-hostreopen.js). A
+       home, a chat home and a Codex home of its own, as for cx-standbysign, so that its host is its own. The same in a
+       window that runs its conversations itself (cx-hostreopen-off). */
+    const hostReopen = async (hrStep, inHost, hr) => {
+      const q = { exts: path.join(root, `exts-${hrStep}`), user: path.join(root, `user-${hrStep}`), folder: p.folder, control: path.join(root, `ctl-${hrStep}`) };
+      const homeH = path.join(root, `home-${hrStep}`);
+      const homes = cleanEnv(homeH, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, `agent-home-${hrStep}`), CODEX_HOME: path.join(root, `codex-home-${hrStep}`),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const log = path.join(root, `${hrStep}-codex.jsonl`);
+      const ownWindow = async () => {
+        for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+        const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+        if (r.status !== 0) throw new Error(`installing ${vsix} for the ${hrStep} window failed: ${r.out}`);
+        writeSettings(q.user, hr.settings(log, inHost));
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-${hrStep}-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await hr.run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeH, inHost });
+    };
+    if (!real && step('cx-hostreopen')) await hostReopen('cx-hostreopen', true, require('./lib/cx-hostreopen'));
+    if (!real && step('cx-hostreopen-off')) await hostReopen('cx-hostreopen-off', false, require('./lib/cx-hostreopen'));
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
