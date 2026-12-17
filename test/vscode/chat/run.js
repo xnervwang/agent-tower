@@ -4741,6 +4741,9 @@ async function main() {
        box copying the text it wrote, the lines read laid out for a screen reader, and a Python parameter's self coloured
        as every self, in a dark and a light theme, on the stand-in claude program (lib/claude-diff-copy.js). */
     if (!real && step('claude-diff-copy')) await require('./lib/claude-diff-copy').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A sent slash command's name in the Claude Code panel's command font, and /fork picked from the menu forking at
+       once, in a dark and a light theme, on the stand-in claude program (lib/claude-sent-fork.js). */
+    if (!real && step('claude-sent-fork')) await require('./lib/claude-sent-fork').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
