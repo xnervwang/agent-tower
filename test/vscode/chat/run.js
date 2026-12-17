@@ -5305,6 +5305,11 @@ async function main() {
     /* A step that opens a conversation in the secondary side bar leaves the side bar closed when it found it closed, so
        that the steps after it have the editor area's room (lib/claude-side-left-as-found.js). */
     if (!real && step('claude-side-left-as-found')) await require('./lib/claude-side-left-as-found').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* Where Tab stops and where the focus stays on a Claude Code page, as on the Claude Code panel: on the empty page no
+       stop on the log or on the send button with nothing to send, the log a stop once there is a reply, Learn more on
+       the auto mode line keeping the focus once pressed, and Add server in the MCP servers dialog opening its form with
+       the focus in the Name box, on the stand-in claude program (lib/claude-keyboard-stops.js). */
+    if (!real && step('claude-keyboard-stops')) await require('./lib/claude-keyboard-stops').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
