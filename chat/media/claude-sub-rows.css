@@ -1,0 +1,85 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A Claude Code Agent call's row opened, as the Claude Code panel's new look draws one (claude-agent-prompt.js): one
+   box with the prompt in the chat's words, its IN label kept for a screen reader only, the quiet word Prompt before it
+   and the lines after the first under the prompt's start while the page is wide enough, under the word on a narrow
+   page. The caret after the row's description stands in for the arrow at its end, in sight while the pointer or the
+   focus is on the row or the row is open. */
+body[data-agent="Claude Code"] .tool.agent-prompt > .tool-body > .tool-in > .tool-row-label {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  user-select: none;
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  padding: 0;
+}
+body[data-agent="Claude Code"] .tool.agent-prompt > .tool-body > .tool-in pre {
+  --column: clamp(0px, (100vw - 120px - 12em) * 999, 4.2em);
+  padding-left: var(--column);
+  text-indent: calc(-1 * var(--column));
+  font-family: inherit;
+  font-size: var(--vscode-chat-font-size, 13px);
+}
+body[data-agent="Claude Code"] .tool.agent-prompt > .tool-body > .tool-in pre::before {
+  content: "Prompt" / "";
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: var(--column);
+  padding-right: 8px;
+  text-indent: 0;
+  color: var(--cc-quiet, var(--vscode-descriptionForeground));
+  font-weight: 500;
+}
+body[data-agent="Claude Code"] .tool.agent-prompt > .tool-head > .chev {
+  display: none;
+}
+body[data-agent="Claude Code"] .tool.agent-prompt > .tool-head .agent-caret {
+  flex: none;
+  width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  align-self: center;
+  margin: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.67;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  body[data-agent="Claude Code"] .tool.agent-prompt:not(.open):not(:hover):not(:focus-within) > .tool-head .agent-caret {
+    stroke: transparent;
+  }
+}
+
+/* The subagent filter's button on a Claude Code or OpenCode page, as the Claude Code panel's: once no subagent runs a
+   button of words as tall as its row with no fill at rest, its fill 20px high while one runs; its focus ring 1px
+   outside it, as the task pill's beside it. */
+body:not([data-agent="Codex"]) #tools #subBtn:not(.runs) {
+  height: 26px;
+  line-height: 26px;
+}
+body:not([data-agent="Codex"]) #tools #subBtn:not(.runs):not(.filtered):not(:hover) {
+  background: transparent;
+}
+body:not([data-agent="Codex"]) #tools #subBtn.runs {
+  height: 20px;
+  line-height: 20px;
+}
+body:not([data-agent="Codex"]) #tools #subBtn:focus-visible {
+  outline-offset: 1px;
+}
+
+/* The second line of a subagent's or a task's row in the agent map on a Claude Code or OpenCode page, one line cut
+   short with an ellipsis, as the Claude Code panel's rows have it, not broken inside a word. */
+body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta:not(.map-nums) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}

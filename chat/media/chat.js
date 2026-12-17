@@ -3046,6 +3046,8 @@
   const RL = AGENT === 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
   /* A Claude Code Read's row or an OpenCode read's, a line that opens nothing, as the panel's new look draws it (claude-read-row.js). */
   const RR = AGENT !== 'Codex' && window.ClaudeReadRow ? window.ClaudeReadRow : null;
+  /* A Claude Code Agent call's row opens to its prompt alone (claude-agent-prompt.js). */
+  const AP = AGENT === 'Claude Code' && window.ClaudeAgentPrompt ? window.ClaudeAgentPrompt : null;
   /* The room a Claude Code or OpenCode row's words keep at the end of a whole folder's first line (claude-status-room.js). */
   const SRM = AGENT !== 'Codex' && window.ClaudeStatusRoom ? window.ClaudeStatusRoom : null;
   /* The "plan" of a row of Claude's plan file, a link of its own with its tip on the keys (claude-plan-link.js). */
@@ -8197,6 +8199,8 @@
         /* A command the user changed on its card ran in place of the call's own, which the row shows: a line says so over
            the row's box, as on the Claude Code panel (the engine's `inputChanged`). */
         if (CE) changedLine(entry, /^(Bash|PowerShell)$/.test(String(item.name || '')) && item.inputChanged === true);
+        if (AP) AP.paint(entry, NEW_LOOK ? AP.promptOf(item, AGENT, P.inputField) : '', { failed: item.state === 'error', doc: document,
+          write: (pre, text) => { if (pre.textContent !== text) pre.textContent = text; } });
         if (CT) CT.paintTool(entry, item);
         break;
       }
@@ -10229,6 +10233,7 @@
     const label = C.subagentViewLabel(subView, subViews);
     if (subBtn.textContent !== label) subBtn.textContent = label;
     subBtn.classList.toggle('filtered', subView !== 'all');
+    subBtn.classList.toggle('runs', C.subagentsRun(subViews));
     subBtn.title = SUB_FILTER_NAME;
     subBtn.setAttribute('aria-label', SUB_FILTER_NAME);
     document.body.classList.toggle('hide-subagents', subView === 'main');

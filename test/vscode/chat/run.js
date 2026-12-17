@@ -5452,6 +5452,15 @@ async function main() {
        the auto mode line keeping the focus once pressed, and Add server in the MCP servers dialog opening its form with
        the focus in the Name box, on the stand-in claude program (lib/claude-keyboard-stops.js). */
     if (!real && step('claude-keyboard-stops')) await require('./lib/claude-keyboard-stops').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A subagent's parts on a Claude Code page once it has ended: the filter's button "All · 1" with no fill, 26px tall,
+       its focus ring 1px outside it; the Agent call's row opened to its prompt alone after the word Prompt, with a caret
+       after its description and no box of the call's result; in the agent map this conversation's ring 3px wide and
+       the subagent's second line on one line, in a dark and a light theme, on the stand-in claude program
+       (lib/claude-sub-rows.js). */
+    if (!real && step('claude-sub-rows')) await require('./lib/claude-sub-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The Supervisor panel with a new Claude Code conversation in front that has no message yet: "Managed by this new
+       conversation", on the stand-in claude program (lib/claude-supervisor-untitled.js). */
+    if (!real && step('claude-supervisor-untitled')) await require('./lib/claude-supervisor-untitled').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

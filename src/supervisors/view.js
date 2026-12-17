@@ -55,6 +55,12 @@ function agoOf(ms, at) {
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
+/* The title the Claude Code and OpenCode sources give a conversation that has none yet (chat/src/host/engine-source.js
+   untitledOf, chat/src/host/agenttower-source.js toConversation). The panel names such a one as one with no title:
+   "this new conversation" in its heading, its key in the Supervisor box and its session id on its row, as Claude Code
+   Plus's panel does. */
+const PLACEHOLDER = 'New conversation';
+const titled = (t) => { const s = plain(t); return s === PLACEHOLDER ? '' : s; };
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
 const DOT_TEXT = { working: 'working', background: 'turn ended; background work still running', waiting: 'waiting for you' };
 /* What a managed conversation is doing, as Claude Code Plus's Supervisor panel words it. */
@@ -109,9 +115,9 @@ function subjectsOf(svc, list, t, isOpen) {
   for (const c of list) {
     if (seen.has(c.key) || !(t[c.key] || (c.supervises === true && isOpen(c)))) continue;
     seen.add(c.key);
-    out.push({ key: c.key, name: plain(c.title) || plain(svc.titleOf(c.key)) || c.key, agent: agentOf(c.key, c), at: Number(c.lastActiveAt) || 0 });
+    out.push({ key: c.key, name: titled(c.title) || titled(svc.titleOf(c.key)) || c.key, agent: agentOf(c.key, c), at: Number(c.lastActiveAt) || 0 });
   }
-  for (const k of Object.keys(t)) if (!seen.has(k) && keys.parse(k)) out.push({ key: k, name: plain(svc.titleOf(k)) || k, agent: agentOf(k, null), at: 0 });
+  for (const k of Object.keys(t)) if (!seen.has(k) && keys.parse(k)) out.push({ key: k, name: titled(svc.titleOf(k)) || k, agent: agentOf(k, null), at: 0 });
   return out.filter((o) => t[o.key] || !table.stewardsOf(t, o.key).length)
     .sort((a, b) => (!!t[b.key] - !!t[a.key]) || (b.at - a.at) || (a.key < b.key ? -1 : 1)).slice(0, MAX_SUBJECTS);
 }
@@ -152,7 +158,7 @@ function model(svc, front, opts = {}) {
   const key = chosen || given;
   if (!key) return out;
   const me = list.find((c) => c.key === key);
-  out.front = { key, title: plain((me && me.title) || svc.titleOf(key)), agent: agentOf(key, me), manageable: keys.isClaude(key) || keys.allowed(key) };
+  out.front = { key, title: titled((me && me.title) || svc.titleOf(key)), agent: agentOf(key, me), manageable: keys.isClaude(key) || keys.allowed(key) };
   const mine = t[key];
   const nameOf = (k) => plain(svc.titleOf(k)) || k;
   const managers = table.stewardsOf(t, key);
@@ -189,7 +195,7 @@ function model(svc, front, opts = {}) {
     const procs = processLines.processLines(label, c.procs, stampOf);
     const plan = ticked ? planOf(c.plan) : null;
     const old = procs.length ? processStop.oldOne(c.procs, opts.windows, c.key) : null;
-    rows.push({ key: c.key, title: plain(c.title) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
+    rows.push({ key: c.key, title: titled(c.title) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
       at: activeAt(c), ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
@@ -577,4 +583,4 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
   };
 }
 
-module.exports = { create, model, body, shell, VIEW, MAX_SUBJECTS };
+module.exports = { create, model, body, shell, VIEW, MAX_SUBJECTS, PLACEHOLDER };

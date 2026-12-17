@@ -489,6 +489,8 @@ const NEEDS = {
   'claude-menu-words': [],
   'claude-side-left-as-found': [],
   'claude-keyboard-stops': [],
+  'claude-sub-rows': [],
+  'claude-supervisor-untitled': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
