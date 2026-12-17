@@ -6,7 +6,7 @@ In Agent Tower, `claude` uses the same settings and files as it does when you wo
 
 [Chat pages](chat.md) covers the features you can use with all agents: starting and opening conversations, the message box, the `/` list, `@`, attachments, **Find in session** and images in replies. For the other two agents, see the chapters on [Codex conversations](codex.md) and [OpenCode conversations](opencode.md).
 
-![A Claude Code conversation on Agent Tower's chat page, with tool rows, a reply and the message box](../images/shots/claude-chat-page.png)
+![A Claude Code conversation on Agent Tower's chat page, with a reply holding a table, the plan bar and the message box](../images/shots/claude-chat-page.png)
 
 ## The `claude` program
 
@@ -162,7 +162,7 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | `/feedback`, `/bug` | Claude Code's Report a problem box, when Claude Code offers it. With a sign-in whose reports stay on this computer, such as Amazon Bedrock, it saves the report there and **Show folder** shows it |
 | `/help` | Claude Code's Slash commands dialog |
 | `/clear`, **Clear session** in the `/` menu | Starts a new session in this page's place, in the same folder and channel; the conversation you leave stays in the conversation list. While Claude is working or waiting for your answer, it asks first (`Start a new session?`) |
-| `/terminal`, **Open Claude in Terminal** in the `/` menu | Starts a new `claude` in a terminal at the bottom of the window, in the conversation's folder and with its channel. It is a session of its own, not this conversation |
+| `/terminal`, **Open Claude in Terminal** in the `/` menu | Starts a new `claude` in a terminal at the bottom of the window, in the conversation's folder and with its channel. It is a session of its own, not this conversation. It runs in your shell: the terminal closes when `claude` exits with code 0, and otherwise stays open at the shell |
 | `/model`, `/effort` | The model list: [Model and effort](#model-and-effort) |
 | `/context` | The Context usage dialog: [Context usage](#context-usage) |
 | `/mcp`, **MCP servers** in the `/` menu | Claude Code's MCP servers dialog: [MCP servers](#mcp-servers) |
@@ -475,13 +475,14 @@ You can open your workspace's Claude Code conversations from the Conversations s
 
 #### Settings and keys
 
-Agent Tower reads three settings from the Claude Code extension, but you can override each one with the matching Agent Tower setting:
+Agent Tower reads four settings from the Claude Code extension, but you can override each one with the matching Agent Tower setting:
 
 | Claude Code extension setting | In Agent Tower |
 | --- | --- |
 | `claudeCode.environmentVariables` | Added to every Claude Code channel's environment; a variable in the channel's `env` wins |
 | `claudeCode.claudeProcessWrapper` | Used while `agentTower.chat.claude.processWrapper` is empty |
 | `claudeCode.disableLoginPrompt` | Used while `agentTower.chat.claude.disableLoginPrompt` is not set |
+| `claudeCode.archiveInactiveSessions` | Used while `agentTower.sessions.archiveAfterDays` is not set; Never is 0 |
 
 These keyboard shortcuts from Claude Code's panel also work in Agent Tower.
 

@@ -31,7 +31,9 @@ const brand = require('../brand');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 const MAX_TEXT = 200;
-const MAX_REASON = 300;
+/* A reason has room for a refusal's whole listing (`listing`): LIST_ROOM characters of models after its first words. */
+const MAX_REASON = 4000;
+const LIST_ROOM = 3500;
 const MAX_LISTED = 40;
 
 const text = (v) => (typeof v === 'string' ? v.slice(0, MAX_TEXT) : '');
@@ -78,11 +80,27 @@ function rememberRefusal(remember, { model = '', effort = '' } = {}, section = '
   return '';
 }
 
+/* The models a refusal names, as OpenCode Agent Plus names them: the first MAX_LISTED, and how many more there are. A
+   listing longer than LIST_ROOM ends at the last whole model that fits, and the rest are counted. */
 const listing = (models, agent = 'OpenCode', engine = 'opencode') => {
-  const shown = models.slice(0, MAX_LISTED).map((m) => `${nameOf(m)} (${asNamed(engine, fullId(m))})`);
+  const shown = [];
+  let used = 0;
+  for (const m of models.slice(0, MAX_LISTED)) {
+    const one = `${nameOf(m)} (${asNamed(engine, fullId(m))})`;
+    if (shown.length && used + one.length + 2 > LIST_ROOM) break;
+    shown.push(one);
+    used += one.length + 2;
+  }
   return shown.length ? `it can switch to: ${shown.join(', ')}${models.length > shown.length ? `, and ${models.length - shown.length} more` : ''}` : `${agent} lists no models yet`;
 };
 const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* Why a conversation of `engine` cannot take `model`, `list` being the models it can switch to; Codex Plus's words for a
+   Codex conversation. */
+const notOffered = (engine, model, list) => {
+  if (engine === 'codex') return `Codex has no model ${model} for this conversation; it can switch to ${list.slice(0, MAX_LISTED).map((m) => asNamed(engine, fullId(m))).join(', ')}`;
+  const agent = AGENT_NAMES[engine] || 'OpenCode';
+  return `${agent} does not offer ${model}; ${listing(list, agent, engine)}`;
+};
 
 /*
  * deps:
@@ -156,11 +174,7 @@ function createSetModel(deps) {
     try { list = await deps.models(); } catch (e) { return answer('failed', `listing the models failed: ${(e && e.message) || e}`, none, none); }
     list = Array.isArray(list) ? list.filter((m) => m && m.id && (engineOfModel(m) || 'opencode') === engine) : [];
     const picked = model ? list.find((m) => fullId(m) === model || m.id === model || m.invokeId === model) : null;
-    if (model && !picked) {
-      /* Codex Plus's words for a Codex conversation. */
-      if (engine === 'codex') return answer('refused', `Codex has no model ${model} for this conversation; it can switch to ${list.slice(0, MAX_LISTED).map((m) => asNamed(engine, fullId(m))).join(', ')}`, none, none);
-      return answer('refused', `${agent} does not offer ${model}; ${listing(list, agent, engine)}`, none, none);
-    }
+    if (model && !picked) return answer('refused', notOffered(engine, model, list), none, none);
     const change = (from) => ({ by: by.key, byTitle: by.title, at: now(), from: { model: text(from.model), effort: text(from.effort) } });
     let entry = deps.manager.get(sessionId);
     let opened = false;
@@ -256,4 +270,14 @@ function createSetModel(deps) {
   return { setModel, told };
 }
 
-module.exports = { createSetModel, noticeText, languageOf, rememberRefusal };
+/* The answer a chat source gives Agent Tower for setModel() (chat/src/host/agenttower-source.js, engine-source.js): every
+   field it reads, the reason whole up to MAX_REASON. */
+function sourceAnswer(r) {
+  const o = r && typeof r === 'object' ? r : {};
+  const t = (v, max = MAX_TEXT) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const from = o.from && typeof o.from === 'object' ? o.from : {};
+  return { outcome: ['set', 'unchanged', 'refused', 'failed'].includes(o.outcome) ? o.outcome : 'failed', reason: t(o.reason, MAX_REASON) || (o.outcome ? '' : 'no answer'),
+    model: t(o.model), effort: t(o.effort), label: t(o.label), from: { model: t(from.model), effort: t(from.effort) } };
+}
+
+module.exports = { createSetModel, noticeText, languageOf, rememberRefusal, notOffered, sourceAnswer, MAX_REASON };

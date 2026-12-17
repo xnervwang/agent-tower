@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The approval mode's menu on a Codex page (media/codex-chrome.js opens it with the class cx-modes, drawn by
- * media/codex-chrome.css), as Codex's permissions dropdown draws it: the theme's input surface at 90% with no border
- * in any theme and a 16px radius, its question at 12px, the rows one under the other, each mode's name at 12px over its
+ * media/codex-chrome.css), as Codex's permissions dropdown draws it: the theme's input surface at 90% over an 8px
+ * blur, so that the plan bar's capsules under it do not show through sharp, with no border in any theme and a 16px
+ * radius, its question at 12px, the rows one under the other, each mode's name at 12px over its
  * description at 11px in the description colour, both wrapping rather than cut short where the menu is narrow (--vscode-descriptionForeground, Codex's text-codex-description), and Full access, its
  * description too, in Codex's warm warning yellow by the kind of theme. The window step cx-apprmenu reads the menu of
  * a Codex conversation in an editor tab 541 pixels wide.
@@ -46,6 +47,12 @@ test('codex-chrome.css: the approval mode menu is the input surface at 90% with 
   assert.equal(value(box, 'border'), '0', 'no border, in a high contrast theme too');
   assert.equal(value(box, 'border-radius'), '16px');
   assert.equal(value(box, 'background'), 'color-mix(in oklab, var(--vscode-input-background, var(--vscode-dropdown-background)) 90%, transparent)', 'the input surface at 90%');
+});
+
+test('codex-chrome.css: the approval mode menu blurs what it stands over by 8px, as Codex\'s dropdowns, so the plan bar does not show through it sharp', () => {
+  const box = rule(CHROME, MENU);
+  assert.equal(value(box, 'backdrop-filter'), 'blur(8px)');
+  assert.equal(value(box, '-webkit-backdrop-filter'), 'blur(8px)');
 });
 
 test('codex-chrome.css: each mode\'s name is 12px over its description at 11px in the description colour, the rows with no gap', () => {

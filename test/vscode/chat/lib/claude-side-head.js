@@ -107,6 +107,25 @@ async function run(t) {
       'New Conversation in Side Bar shows a new Claude Code conversation in the secondary side bar', await ext('return api.test.sidebar();'))) return;
     const read = () => f.evaluate(readSide);
     const away = () => pointerAway(page, f, until);
+    /* A hover label of the workbench's left standing over the page's header (that of the view's title bar, where the
+       pointer rested as the side bar opened, say: the workbench hears nothing of a move into a chat page, and a label
+       under the pointer stays) taken away before the pointer goes onto a button there: the pointer onto a spot of the
+       activity bar with no icon, then until no label is shown. */
+    const benchQuiet = async () => {
+      const spot = await page.evaluate(() => {
+        const bar = document.querySelector('.activitybar');
+        if (!bar) return null;
+        const b = bar.getBoundingClientRect(), x = Math.round(b.left + b.width / 2);
+        for (let y = Math.round(b.bottom - 140); y > b.top; y -= 8) {
+          const e = document.elementFromPoint(x, y);
+          if (e && bar.contains(e) && !e.closest('.action-item')) return { x, y };
+        }
+        return null;
+      }).catch(() => null);
+      if (spot) await page.mouse.move(spot.x, spot.y);
+      return until(() => page.evaluate(() => ![...document.querySelectorAll('.monaco-hover, .context-view .hover-contents')]
+        .some((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.hidden'))).then((x) => x || null), 5000, 100);
+    };
     const inTheme = (kind) => until(async () => { const r = await read(); return r && r.theme === kind ? r : null; }, 20000, 300);
 
     // SH1. Before a title: the header is there, marked as the sidebar's, and not drawn.
@@ -134,6 +153,7 @@ async function run(t) {
       expect: `A new Claude Code conversation in the secondary side bar, Dark 2026: at the top of the page "${FIRST}" in bold at the left and one line-drawn bookmark at the right, in a low strip with no line under it. Not: a clock or a plus beside the bookmark, a line under the strip, or an empty strip.` });
 
     // SH3. Bookmarks under the pointer, then opening and closing the Bookmarks panel.
+    await benchQuiet();
     await f.locator('#headMarks').hover();
     const bh = await until(async () => { const x = await read(); return x && sameInk(x.buttons[0].bg, x.tokens.ghost) ? x : null; }, 5000, 100) || await read();
     check(sameInk(bh.buttons[0].bg, bh.tokens.ghost) && sameInk(bh.buttons[0].color, bh.tokens.strong), 'under the pointer Bookmarks takes the ghost button\'s fill and the strong ink', { button: bh.buttons[0], tokens: bh.tokens });
@@ -177,6 +197,7 @@ async function run(t) {
     const lt = await inTheme('light') || await read();
     check(lt.theme === 'light' && near(lt.rect.h, 28) && lt.border === '0px' && sameInk(lt.text.color, lt.tokens.strong) && lt.inner.weight === '600',
       'Light 2026: the header 28px high with no hairline, the title bold in the light theme\'s strong ink', lt && { rect: lt.rect, border: lt.border, color: lt.text.color, strong: lt.tokens.strong });
+    await benchQuiet();
     await f.locator('#headMarks').hover();
     const lh = await until(async () => { const x = await read(); return x && sameInk(x.buttons[0].bg, x.tokens.ghost) ? x : null; }, 5000, 100) || await read();
     check(sameInk(lh.buttons[0].bg, lh.tokens.ghost) && sameInk(lh.buttons[0].color, lh.tokens.strong) && near(lh.buttons[0].rect.w, 24),

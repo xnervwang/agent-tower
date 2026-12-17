@@ -1,0 +1,101 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The box over the log of a Claude Code page once the claude program quits with exit code 1 having written words of its
+ * own to its error output, for test/vscode/chat/run.js on the stand-in claude program
+ * (helper/stand-in-turns/claude-exit-stderr.js): as the Claude Code panel's new look tells of it, an ordinary error in
+ * that box, "Error: Claude Code process exited with code 1." and 6px under it the output open in its well, a line to a
+ * row, its log line left out, the well reaching 17px short of the box's right edge, under the column of ×; then Show
+ * logs and Troubleshooting 10px apart, and no "stopped unexpectedly", no "Send a message to continue this session." and
+ * no Details; in a dark and a light theme, the well's background the theme's as its variables give it. The theme is put
+ * back.
+ */
+const common = require('./t3-replies-common');
+const { pointerAway } = require('./pointer-away');
+const { EXIT } = require('../helper/stand-in-turns/claude-exit-stderr');
+
+const DARK = 'Default Dark Modern';
+const LIGHT = 'Default Light Modern';
+const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+
+/* The box as the page draws it, or null while it is hidden: its words, which parts show, the gaps between them, and
+   the well's background beside the one its theme's variables give (`wellWant`: rgb(0 0 0 / 0.24) in a dark theme as
+   the panel has it for an error's output, else the page's well). */
+function readBox() {
+  const b = document.getElementById('exitBox');
+  if (!b || b.hidden) return null;
+  const shown = (n) => !!n && !n.hidden && n.getClientRects().length > 0;
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const title = b.querySelector('.exit-title'), detail = b.querySelector('.exit-detail'), logs = b.querySelector('.exit-logs'), help = b.querySelector('.exit-help');
+  const r = (n) => n.getBoundingClientRect();
+  const probe = document.createElement('div');
+  probe.style.background = document.body.classList.contains('vscode-dark') ? 'rgb(0 0 0 / 0.24)' : 'var(--at-well)';
+  document.body.appendChild(probe);
+  const wellWant = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return {
+    title: text(title), next: shown(b.querySelector('.exit-next')), fold: shown(b.querySelector('.exit-fold')), open: shown(detail),
+    lines: detail ? [...detail.querySelectorAll(':scope > .exit-line')].map((l) => l.textContent) : [],
+    acts: text(b.querySelector('.exit-acts')), logs: text(logs), help: help ? text(help) : null,
+    underTitle: shown(detail) ? +(r(detail).top - r(title).bottom).toFixed(2) : null,
+    shortOfEdge: shown(detail) ? +(r(b).right - r(detail).right).toFixed(2) : null,
+    linkGap: help ? +(r(help).left - r(logs).right).toFixed(2) : null,
+    oneRow: help ? Math.abs(r(help).top - r(logs).top) < 2 : false,
+    sizes: { title: parseFloat(getComputedStyle(title).fontSize), detail: detail ? parseFloat(getComputedStyle(detail).fontSize) : 0 },
+    mono: detail ? /mono/i.test(getComputedStyle(detail).fontFamily) : false,
+    well: detail ? getComputedStyle(detail).backgroundColor : '', wellWant,
+    light: document.body.classList.contains('vscode-light'), dark: document.body.classList.contains('vscode-dark'),
+    status: document.body.dataset.status || '',
+  };
+}
+
+/* t: { page, call, check, shot, until, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  await theme(DARK);
+  const c = await common.open(t, 'exit-stderr');
+  if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
+  try {
+    await until(async () => ((await c.f.evaluate(() => document.body.classList.contains('vscode-dark')).catch(() => false)) ? true : null), 15000, 200);
+    await c.send('[turn:claude-exit-stderr] Write a little, then fail.');
+    for (const [name, dark] of [[DARK, true], [LIGHT, false]]) {
+      if (!dark) {
+        await theme(name);
+        await until(async () => ((await c.f.evaluate(() => document.body.classList.contains('vscode-light')).catch(() => false)) ? true : null), 15000, 200);
+      }
+      const box = await until(async () => { const b = await c.f.evaluate(readBox).catch(() => null); return b && b.status === 'idle' && b.dark === dark ? b : null; }, 30000, 200);
+      const where = `in ${name}`;
+      check(!!box && box.title === 'Error: Claude Code process exited with code 1.' && !box.next && !box.fold,
+        `${where}: the program that ended with exit code 1 having written words to its error output is an ordinary error in the box, in the panel's words for the exit, with no "stopped unexpectedly", no next line and no Details`, box);
+      check(!!box && box.open && JSON.stringify(box.lines) === JSON.stringify(EXIT.shown),
+        `${where}: under them its output open, a line to a row, the log line left out`, box && box.lines);
+      check(!!box && near(box.underTitle, 6) && near(box.shortOfEdge, 17),
+        `${where}: the output 6px under the words, reaching 17px short of the box's right edge, under the column of the close button, as the panel's does`, box && { underTitle: box.underTitle, shortOfEdge: box.shortOfEdge });
+      check(!!box && box.mono && near(box.sizes.detail, box.sizes.title * 0.85),
+        `${where}: the output in the editor's monospaced font at 0.85 of the words' size`, box && { sizes: box.sizes, mono: box.mono });
+      check(!!box && !!box.well && box.well === box.wellWant,
+        `${where}: the output's well is ${dark ? "the panel's for an error's output in a dark theme, black at 0.24" : "the page's well"}, as the theme's variables give it`, box && { well: box.well, want: box.wellWant });
+      check(!!box && box.logs === 'Show logs' && box.help === 'Troubleshooting' && box.acts === 'Show logsTroubleshooting' && box.oneRow && near(box.linkGap, 10, 1),
+        `${where}: under it Show logs and, 10px after it on its line, Troubleshooting`, box);
+      if (box) {
+        await pointerAway(page, c.f, until);
+        const look = { features: ['claude-exit-stderr'], part: common.EDITOR, settle: 0,
+          expect: `A Claude Code chat tab in ${name} with a box over the log, a thin red border on a ${dark ? 'dark red' : 'pale red'} ground: a red error mark and "Error: Claude Code process exited with code 1."; under it a ${dark ? 'darker' : 'faint grey'} rounded well in a monospaced font with two lines, "Error: The settings file could not be read." and "    at readSettings (settings.js:12:3)", reaching further right than the words, under the close button's column; then on one line an underlined "Show logs" and, a short gap after it, an underlined "Troubleshooting"; × at its top right. No "stopped unexpectedly", no "Send a message to continue this session.", no "Details", no line starting with a date and [DEBUG].` };
+        if (dark) await shot('claude-exit-stderr-01-dark', look);
+        else await shot('claude-exit-stderr-02-light', look);
+      }
+    }
+    const s = await c.state().catch(() => null);
+    common.drewCleanly(check, s, 'the box of a program that failed');
+  } finally {
+    await c.close();
+    await theme(themeWas === undefined ? null : themeWas).catch(() => {});
+  }
+}
+
+module.exports = { run };

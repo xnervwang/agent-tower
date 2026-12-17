@@ -8,6 +8,8 @@
  * each in a conversation of its own:
  *   - a new conversation's header has no heading before it has a title, its "Untitled" title button not drawn, and its
  *     buttons keep to the right; the send button is named and hovered Send message;
+ *   - an empty page left open lists under Recent sessions a conversation sent its first message after the page opened,
+ *     as the Claude Code panel lists it at once;
  *   - "/" alone and Enter sends nothing and leaves the list open; the list floats over the conversation, the bottom
  *     bar as high as before, its foot 7px over the box and its left end on the box's (lib/menu-float.js);
  *   - a long paste: past the message's limit (a model with a small context window) it adds nothing and the banner says
@@ -173,6 +175,27 @@ async function run(t) {
       'with "/" alone in the box and no row lit, Enter sends nothing and the list stays open, as in Claude Code\'s panel', { listed, after });
     await f.press('#input', 'Escape');
     await f.fill('#input', '');
+  });
+
+  // PT2b. An empty page left open lists a conversation that was sent its first message after the page opened.
+  await part('the empty page\'s Recent sessions after a new conversation', async () => {
+    const { id, f } = await openNew();
+    if (!f) return;
+    const rows = () => f.evaluate(() => [...document.querySelectorAll('#recent .recent-title')].map((e) => e.textContent));
+    await sleep(1500);
+    const before = await rows();
+    /* The other conversation beside it, so that the empty page stays in view and is not drawn again. */
+    await call('await vscode.commands.executeCommand("agentTower.chat.newConversation"); return vscode.commands.executeCommand("workbench.action.moveEditorToNextGroup");').catch(() => {});
+    const other = await until(() => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; const i = t && t.input; return i instanceof vscode.TabInputCustom && i.viewType === "agentTower.chat.chat" && i.uri.path.split("/")[1] !== arg ? i.uri.path.split("/")[1] : null;', id), 30000);
+    const of = other ? await frameWith(page, '#input', 30000, other) : null;
+    if (!check(!!of, 'a second conversation opens beside the empty page', { id, other })) return;
+    await until(() => of.evaluate(() => !!document.body.dataset.status).catch(() => false), 20000);
+    /* "Say: <words>" is answered with the words and nothing else (fake-backend.js), so no request is left waiting. */
+    const went = await send(of, 'Say: Recent rows check');
+    const after = await until(async () => { const r = await rows(); return r.length && JSON.stringify(r) !== JSON.stringify(before) ? r : null; }, 15000) || await rows();
+    check(went && after.length > 0 && JSON.stringify(after) !== JSON.stringify(before),
+      'the empty page left open lists under Recent sessions the conversation sent its first message since it opened, as the Claude Code panel does', { went, before, after });
+    await call('return vscode.commands.executeCommand("workbench.action.editorLayoutSingle");').catch(() => {});
   });
 
   // PT3. A long paste becomes a Pasted text card; one past the message's limit adds nothing.

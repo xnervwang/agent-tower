@@ -7,9 +7,9 @@
  * What a Claude Code conversation's page adds as Claude Code's own panel has it, from the data the Claude Code engine
  * gives (src/engines/claude/extras.js): the session's changes as +N −M beside the message box's buttons, which opens
  * them in a multi-file diff; the prompt cache's state, a clock that turns up once the cache has gone cold and a line in
- * the model pill's tooltip while it is warm; the Status, Sandbox, Skills and Plugins dialogs, where the last three
- * change what they show as Claude Code's panel does (a plugin installed, turned on or off and uninstalled, a sandbox
- * setting, a skill's state), with the panel's words for what is doing, done and failed, and the Plugins dialog shows,
+ * the model pill's tooltip while it is warm; the Status, Sandbox and Plugins dialogs, where the last two change what
+ * they show as Claude Code's panel does (a plugin installed, turned on or off and uninstalled, a sandbox setting), and
+ * the words for a skill's state that the Slash commands dialog uses (skillRows), with the panel's words for what is doing, done and failed, and the Plugins dialog shows,
  * as the panel does, how often an available plugin was installed and where it comes from, why an installed one could
  * not be loaded and what of it is not running, and the state of its MCP servers, read again while one connects; the
  * card that offers auto mode as the default permission mode; the Continue / Stop card of auto mode's built-in
@@ -1160,18 +1160,18 @@
     });
   }
 
-  const TITLES = Object.freeze({ status: 'Status', sandbox: 'Sandbox', skills: 'Skills', plugins: 'Plugins', rewind: 'Rewind to before\u2026',
+  const TITLES = Object.freeze({ status: 'Status', sandbox: 'Sandbox', plugins: 'Plugins', rewind: 'Rewind to before\u2026',
     hooks: 'Hooks', permissions: 'Permission rules', memory: 'Memory', usage: 'Account and usage', feedback: 'Feedback',
     tags: 'Choose a tag for this session',
     outputStyle: 'Output styles' });
   /* The MCP servers dialog's, which is the Status dialog's page of its MCP servers. */
   const MCP_LOADING = 'Loading MCP servers…';
   const MCP_FAILED = 'Couldn’t load servers:';
-  const LOADING = Object.freeze({ status: 'Loading status…', sandbox: 'Loading…', skills: 'Loading skills…', plugins: 'Loading plugins…',
+  const LOADING = Object.freeze({ status: 'Loading status…', sandbox: 'Loading…', plugins: 'Loading plugins…',
     hooks: 'Waiting for settings from Claude Code…', permissions: 'Loading permission rules…', memory: 'Loading…', usage: 'Loading usage data\u2026',
     tags: 'Loading tags…',
     outputStyle: 'Loading output styles…' });
-  const FAILED = Object.freeze({ status: 'Couldn’t load status:', sandbox: 'Couldn’t load the sandbox settings:', skills: 'Couldn’t load the skills:', plugins: 'Your plugins and marketplaces couldn’t be loaded:',
+  const FAILED = Object.freeze({ status: 'Couldn’t load status:', sandbox: 'Couldn’t load the sandbox settings:', plugins: 'Your plugins and marketplaces couldn’t be loaded:',
     hooks: 'Couldn’t load hooks from this session.', permissions: 'Couldn’t load permission rules from this session:', memory: '', usage: 'Couldn’t load usage data:',
     tags: TAG_WORDS.loadFailed,
     outputStyle: 'Couldn’t load the output styles:' });
@@ -3107,81 +3107,6 @@
       return out;
     }
 
-    /* ---------- Skills ---------- */
-
-    function skillEdit(row, state) {
-      if (!dialog || dialog.saving) return;
-      dialog.saving = row.key;
-      dialog.menu = '';
-      dialog.result = null;
-      paintDialog();
-      change('skill', { name: row.key, state }).then((data) => {
-        if (!dialog || dialog.kind !== 'skills') return;
-        dialog.saving = '';
-        if (data && Array.isArray(data.skills)) dialog.data = data;
-        dialog.result = data && data.pending ? { text: String(data.notice || ''), warn: true } : { text: `${row.name}: ${SKILL_STATES[state]}`, quiet: true };
-        paintDialog();
-      }, (err) => {
-        if (!dialog || dialog.kind !== 'skills') return;
-        dialog.saving = '';
-        dialog.result = { text: `The change may not be saved: ${String(err.message || 'failed').split('\n')[0]}`, warn: true };
-        paintDialog();
-        post({ type: 'claudeDialog', kind: 'skills', seq: dialog.seq, again: true });
-      });
-    }
-    function drawSkills(d) {
-      const rows = skillRows(d);
-      if (!rows.length) return [el('p', 'cl-dialog-message', 'No skills in this session.')];
-      const out = [];
-      if (dialog && dialog.result) out.push(statusLine(dialog.result.text, `cl-done${dialog.result.warn ? ' warn' : ''}${dialog.result.quiet ? ' quiet' : ''}`));
-      const list = el('div', 'cl-skill-list');
-      for (const r of rows) {
-        const line = el('div', 'cl-skill');
-        const words = el('div', 'cl-skill-words');
-        words.append(el('span', 'cl-skill-name', r.name), el('span', 'cl-skill-desc', r.description), el('span', 'cl-skill-source', r.source));
-        line.append(words);
-        if (r.locked) {
-          const state = el('span', 'cl-skill-state locked');
-          state.append(icon('lock'), document.createTextNode(r.state));
-          state.title = r.title;
-          state.setAttribute('aria-label', `${r.name}: ${r.title}`);
-          line.append(state);
-        } else {
-          const holder = el('span', 'cl-skill-pick');
-          const busy = dialog && dialog.saving === r.key;
-          const b = button('cl-skill-state', null, () => { if (dialog && !dialog.saving) { dialog.menu = dialog.menu === r.key ? '' : r.key; paintDialog(); } });
-          b.append(document.createTextNode(busy ? 'Saving…' : r.label));
-          if (!busy) b.append(icon('chevron-down'));
-          b.title = r.title;
-          b.setAttribute('aria-label', `${r.name}: ${r.label}`);
-          b.setAttribute('aria-haspopup', 'menu');
-          b.setAttribute('aria-expanded', dialog && dialog.menu === r.key ? 'true' : 'false');
-          b.disabled = !!(dialog && dialog.saving);
-          holder.append(b);
-          if (dialog && dialog.menu === r.key) {
-            const menu = el('div', 'cl-menu');
-            menu.setAttribute('role', 'menu');
-            for (const s of SKILL_ORDER) {
-              const item = button(`cl-menu-item${s === r.stateId ? ' selected' : ''}`, null, () => { if (s !== r.stateId) skillEdit(r, s); else { dialog.menu = ''; paintDialog(); } });
-              item.setAttribute('role', 'menuitemradio');
-              item.setAttribute('aria-checked', s === r.stateId ? 'true' : 'false');
-              const words2 = el('span', 'cl-menu-words');
-              words2.append(el('span', 'cl-menu-label', SKILL_STATES[s]), el('span', 'cl-menu-note', SKILL_NOTES[s]));
-              const mark = el('span', 'cl-option-mark');
-              if (s === r.stateId) mark.append(icon('check'));
-              item.append(words2, mark);
-              menu.append(item);
-            }
-            holder.append(menu);
-          }
-          line.append(holder);
-        }
-        list.append(line);
-      }
-      out.push(list);
-      return out;
-    }
-
     /* ---------- Permission rules ---------- */
 
     /* The Save for the panel chose last, kept for the next rule added as the panel keeps it. */
@@ -4852,7 +4777,6 @@
       else if (!data) parts = [el('p', 'cl-dialog-message', dialog.mcp ? MCP_LOADING : LOADING[kind])];
       else if (kind === 'status') parts = drawStatus(data);
       else if (kind === 'sandbox') parts = drawSandbox(data);
-      else if (kind === 'skills') parts = drawSkills(data);
       else if (kind === 'permissions') parts = drawPermissions(data);
       else if (kind === 'memory') parts = drawMemory(data);
       else if (kind === 'hooks') parts = drawHooks(data);
@@ -4902,8 +4826,9 @@
       paintDialog();
     }
 
-    /* The kinds the host opens that are the page's own boxes, not a dialog of this part's, by the hook that opens each. */
-    const OPENERS = Object.freeze({ tasks: 'openTasks', model: 'openModels', context: 'openContext' });
+    /* The kinds the host opens that are the page's own boxes, not a dialog of this part's, by the hook that opens each:
+       /skills opens the Slash commands dialog with the skills first (claude-slash-dialog.js), as the panel opens it. */
+    const OPENERS = Object.freeze({ tasks: 'openTasks', model: 'openModels', context: 'openContext', skills: 'openSkills' });
     const TYPES = new Set(['claudeChanges', 'claudeCache', 'claudeAuto', 'claudeDialog', 'claudeOpenDialog', 'claudeOpDone', 'claudeHeld', 'claudeHeldMessages',
       'claudeAlwaysDeliver', 'claudeAnswerHeldDone', 'claudeStopAlwaysDeliverDone', 'claudeBypassSwitchDone', 'claudeSignIn', 'claudeSignInState']);
     post({ type: 'claudeReady' });

@@ -2284,6 +2284,32 @@
     try { const u = new URL(s); return u.protocol === 'http:' || u.protocol === 'https:' ? s : ''; } catch (_) { return ''; }
   }
 
+  /* The words a code block's copy button puts on the clipboard, as the Claude Code panel copies a block: its text without
+     the line breaks and spaces at its end, so that a line pasted into a terminal is not run there and then; a diff or a
+     patch, known by its language or by its first lines, whole. `className` is the class of the block's <code>. */
+  function codeCopyText(text, className) {
+    const t = text == null ? '' : String(text);
+    if (/\blanguage-(?:diff|patch)\b/i.test(String(className || ''))) return t;
+    if (/^(?:diff --git |(?:(?:Index:|diff) [^<\n]*\n|=+\n)*--- .*\n\+\+\+ )/.test(t)) return t;
+    return t.trimEnd();
+  }
+
+  /* How a reply shows an image it names by an address the page does not read, a web address or a relative path, on the
+     page of `agent`: { text, title, file }. One at a web address is a link that opens it in the browser, its hover saying
+     why, in OpenCode Agent Plus's words. One at a path is a link that opens the file in the editor (`file`), as the
+     Claude Code panel opens it: on a Claude Code page named "[Image: <its words or its file's name>]" with no hover, as
+     the panel's new look draws it; on another page by its words, its path the hover, as OpenCode Agent Plus has it. One
+     at another scheme is its words, its address the hover. */
+  function imageLink(raw, alt, agent) {
+    const src = String(raw || '');
+    const words = String(alt || '');
+    if (webAddress(src)) return { text: words || src, title: WEB_IMAGE_TIP, file: false };
+    const to = linkFile(src);
+    if (!to) return { text: words || src, title: src, file: false };
+    if (agent === 'Claude Code') return { text: `[Image: ${words || to.path.split(/[\\/]/).pop()}]`, title: '', file: true };
+    return { text: words || src, title: src, file: true };
+  }
+
   /* A turn's error as the Claude Code panel's new look draws a failed reply: { head, rest }, `head` the words it colours
      as the error ("API Error", "API Error: 529", or the words before the first ": " or ". "), `rest` the words after
      them; no head for words that start otherwise. */
@@ -2306,14 +2332,17 @@
     return [];
   }
   /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
-     Claude Code panel's new look writes them: { title, next, fold, help }, `fold` naming the signal or exit code when
+     Claude Code panel's new look writes them: { title, next, fold, help, output? }, `fold` naming the signal or exit code when
      known. `help` is the link after Show logs on a Claude Code page, to Claude Code's troubleshooting page as that panel
      links it there; null on an OpenCode page, which has no such page. */
   const CLAUDE_TROUBLESHOOTING = 'https://code.claude.com/docs/en/vs-code#troubleshooting';
   function exitWords(agent, exited) {
     const by = exited && typeof exited.by === 'string' ? exited.by : '';
-    return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details',
-      help: agent === 'Claude Code' ? { words: 'Troubleshooting', href: CLAUDE_TROUBLESHOOTING } : null };
+    const help = agent === 'Claude Code' ? { words: 'Troubleshooting', href: CLAUDE_TROUBLESHOOTING } : null;
+    /* A program that ended with exit code 1 having written words to its error output (the head's `failed`) is an
+       ordinary error there: the panel's words for the exit, and under them, always open, `output`, that output. */
+    if (exited && exited.failed === true) return { title: `Error: ${agent || 'The agent'} process exited with code 1.`, next: '', fold: '', output: String(exited.output || ''), help };
+    return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details', help };
   }
 
   /* The hover text of Stop on a claude -p worker's card, by `os`, the system of the extension host that stops it
@@ -2325,7 +2354,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms };
 }));
 
 (function () {
@@ -2626,6 +2655,8 @@
   let attSeq = 0;
   /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
   let menu = null;
+  /* Whether the / menu open now has asked the host for the commands again (renderMenu), once each time one opens. */
+  let slashAsked = false;
   /* The Filter commands… field of the command menu the / button opens on a Claude Code or OpenCode page
      (media/claude-command-filter.js); such a menu has `filter`. Set where the button is wired. */
   let CF = null;
@@ -2666,14 +2697,14 @@
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
     markdown: () => convMarkdown(), addImageFile: (f) => addImageFile(f),
     repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderModelMenu(); } }) : null;
-  /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox, Skills and Plugins dialogs and auto
+  /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox and Plugins dialogs and auto
      mode cards (claude-extras.js). */
   const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create({ api, el, icon, tools: $('tools'), spacer: $('tools').querySelector('.spacer'),
     dock, form, input, modelBtn: modelSel, now: () => hostNow(), mode: () => (optionSels.mode ? optionSels.mode.value : ''),
     openLink: (href) => api.postMessage({ type: 'openLink', href }), notice: (text) => showNote(text),
     userMessages: () => userEntries.filter((u) => u.item && u.item.id).map((u) => ({ id: u.item.id, text: String(u.item.text || ''), at: u.item.at })),
     rewindTo: (itemId) => api.postMessage({ type: 'rewind', itemId }),
-    /* /tasks, /model and /effort, and /context, as the Claude Code panel opens them. */
+    /* /tasks, /model and /effort, /context and /skills, as the Claude Code panel opens them. */
     openTasks: () => openAfterPick(openMap),
     openModels: (page) => {
       if (modelSel.hidden || modelSel.disabled) return;
@@ -2681,7 +2712,9 @@
       const step = page === 'effort' && !effortBox.hidden ? effortBox.querySelector('[role="slider"]') || effortBox.querySelector('.effort-step.current') || effortBox.querySelector('button') : null;
       if (step) step.focus();
     },
-    openContext: () => { if (head) openUsage(null); } }) : null;
+    openContext: () => { if (head) openUsage(null); },
+    /* /skills, as the Claude Code panel opens it: its Slash commands dialog with the skills first (SD below). */
+    openSkills: () => { if (SD) openAfterPick(() => SD.open({ skillsFirst: true })); } }) : null;
   /* A Claude Code page's Claude in Chrome: "+"'s Browse the web, the banner over the message box and the /chrome dialog
      (claude-chrome.js). */
   const CR = AGENT === 'Claude Code' && window.ClaudeChrome ? window.ClaudeChrome.create({ api, el, icon, dock, form, input }) : null;
@@ -2772,7 +2805,7 @@
     const fileEl = t && t.closest('.file-link');
     const a = !fileEl && t ? t.closest('a[href]') : null;
     const href = a ? a.getAttribute('href') || '' : '';
-    const to = a && !a.classList.contains('image-link') ? P.linkFile(href) : null;
+    const to = a && (!a.classList.contains('image-link') || a.classList.contains('image-file')) ? P.linkFile(href) : null;
     const selected = replyWords() || pressedWords;
     pressedWords = '';
     const file = fileEl && fileEl.dataset.path ? fileEl.dataset.path : to ? to.path : '';
@@ -2883,7 +2916,8 @@
   /* The same line, with its Show output, for a Bash or PowerShell call that runs on in the background
      (claude-bg-started.js). */
   const BGS = MST && window.ClaudeBgStarted ? window.ClaudeBgStarted : null;
-  /* What a Grep or a Glob found, at its row's right, a button that opens its whole result (claude-search-count.js). */
+  /* What a Grep or a Glob found, at its row's right, a button that opens its whole result or folds the list of files it
+     found under the row (claude-search-count.js). */
   const SCT = AGENT === 'Claude Code' && window.ClaudeSearchCount ? window.ClaudeSearchCount : null;
   /* A NotebookEdit's row named as the panel names it, its notebook and cell a link (claude-notebook-row.js). */
   const NBR = AGENT === 'Claude Code' && window.ClaudeNotebookRow ? window.ClaudeNotebookRow : null;
@@ -3380,8 +3414,8 @@
     convLinksHere = AGENT !== 'Codex' || (!!e.item && e.item.kind === 'text' && !writing);
     if (AGENT === 'Codex' && e.item && e.item.kind === 'text' && writing) unlinked.add(e); else unlinked.delete(e);
     try {
-      /* A quiet reply (only a dash or [[quiet]]) shows as written: as Markdown a lone dash would be an empty list. A Codex
-         page draws it as Markdown, as Codex's panel does (codex-messages.css draws that empty list as a dim dash). */
+      /* A quiet reply (only a dash or [[quiet]]) is hidden on every page (.msg.reply.quiet); it is drawn as written, as
+         Markdown a lone dash would be an empty list, but for a Codex page, whose replies are all drawn as Markdown. */
       if (e.item && e.item.quiet === true && !CM) { e.body.textContent = e.text; e.body.classList.add('plain'); }
       else { e.body.classList.remove('plain'); renderMarkdown(e.body, e.text, open); }
     } catch (err) {
@@ -7696,6 +7730,10 @@
         entry.state.classList.toggle('read-lines', !!entry.readLines);
         /* What a Grep or a Glob found, at its row's right (SCT). */
         entry.countEnd = SCT && !declined ? SCT.endOf(item) : null;
+        /* Its count of the files it found folds their list under the row, in place of its input and output (SCT.folds,
+           which is undeclared where a check runs this on its own). */
+        const listed = typeof SCT !== 'undefined' && !!SCT && SCT.folds(entry.countEnd);
+        entry.el.classList.toggle('search-listed', listed);
         if (declined) entry.state.textContent = declined.label;
         /* On a Claude Code or OpenCode page Command stays while its request waits with the row open on the command, as
            the panel's button that shows the command does; not on the row the card folded to its title opened (heldShut),
@@ -7817,6 +7855,8 @@
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed;
         /* An MCP call's input shows only under Request, as on the Claude Code panel's new look (paintRequest). */
         if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;
+        /* Nor under a search's count that folds its list of files (SCT). */
+        if (listed) entry.inBox.hidden = true;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         /* A change whose request waits with its card folded to its title opens too, in a dialog over the page, as the
            Claude Code panel's row does then: it has not been made, so no editor could show it (claude-diff-preview.js).
@@ -7887,6 +7927,13 @@
           if (problems && problems.rows.length) showProblems(entry, problems);
           else if (feedback) showPlanFeedback(entry, feedback);
           else showOutput(entry, result);
+          /* A search's count that folds its list of files has the list in the OUT box in place of that output
+             (SCT.paintList), and the output back once it has none (SCT.clearList); SCT is undeclared where a check runs
+             this on its own. */
+          if (listed) {
+            SCT.paintList(entry, entry.countEnd, { openFile: (path) => api.postMessage({ type: 'openFile', path, line: 0, col: 0 }),
+              openResult: () => { if (entry.item) api.postMessage({ type: 'openToolPart', itemId: entry.item.id, part: 'output' }); } });
+          } else if (typeof SCT !== 'undefined' && SCT) SCT.clearList(entry);
           /* A Claude Code page writes a shell call's command as the panel does (SW), a PowerShell's without its programs,
              and a Monitor's box has its fields under its command (MR). */
           if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');
@@ -7920,7 +7967,8 @@
            arrow back, as this hides the row's arrow for the caret's. */
         if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })
           || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, waiting, change })
-          || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting }), entry.open);
+          || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting })
+          || (listed && SCT.foldOf(entry.countEnd)), entry.open);
         /* The head is then no button of its own, as the panel's: Tab reaches that button, not the head before it. */
         if (EFOLD) EFOLD.headOf(entry.head, entry.state);
         /* A Read's row is a line whose head opens nothing, without the call's input; after HR, which gives a row its
@@ -8745,10 +8793,12 @@
       if (!caps.replyImages && C.imageKind(src, true) !== 'link') { img.replaceWith(imageOff(src, img.alt)); continue; }
       const kind = C.imageKind(src, caps.replyImages);
       if (kind === 'data') continue;
+      /* One the page does not read, at a web address or a relative path, is a link (P.imageLink). */
       if (kind === 'link') {
-        const a = el('a', 'image-link', img.alt || raw);
+        const shown = P.imageLink(raw, img.alt, AGENT);
+        const a = el('a', shown.file ? 'image-link image-file' : 'image-link', shown.text);
         a.setAttribute('href', raw);
-        a.title = P.WEB_IMAGE_TIP;
+        if (shown.title) a.title = shown.title;
         img.replaceWith(a);
         continue;
       }
@@ -10639,6 +10689,17 @@
   function tickMap() {
     for (const meta of bgList.querySelectorAll('.map-meta[data-lead]')) fillMeta(meta);
     for (const meta of bgList.querySelectorAll('.map-meta[data-ticked]')) if (typeof meta.parts === 'function') metaParts(meta, meta.parts());
+    /* Then the hover text of each card whose line ticks says the same time (tipAgain). */
+    for (const meta of bgList.querySelectorAll('.map-meta[data-ticked]')) if (meta.parentNode && meta.parentNode.classList.contains('map-card')) tipAgain(meta.parentNode);
+  }
+  /* Card `c`'s hover text written again from what its lines say now, as mapCard and asRow first write it: its title,
+     note and second line, then the numbers at its right where it has them (.map-nums). Its second line ticks, and the
+     hover text says the same time. */
+  function tipAgain(c) {
+    const lines = [...c.children].filter((x) => x.classList.contains('map-meta'));
+    const meta = lines.find((x) => !x.classList.contains('map-nums'));
+    const nums = lines.find((x) => x.classList.contains('map-nums'));
+    if (meta) hoverOn(c, [cardTitle(c, meta), nums ? nums.textContent : ''].filter(Boolean).join(' · '));
   }
 
   /* `dot` is working, background, waiting or stopped, as on the chat tab, or timer or idle for a wake-up and a goal;
@@ -11133,9 +11194,10 @@
   /* The context this conversation uses, as the Claude Code panel's card and details write it: "0 tokens in context"
      before the first reply. */
   const meTokens = () => `${KIT.kfmt(head && head.contextUsed > 0 ? head.contextUsed : 0)} tokens in context`;
-  /* The dot of a Claude Code or OpenCode conversation's row and of its details, as the Claude Code panel draws it there:
-     working while its turn runs, waiting on you included, else idle, also while only work it started runs. */
-  const meDot = (me, m) => (MS ? MS.meDot(me, entriesOf(m), m ? listOf(m.subagents) : []) : me.dot === 'working' || me.dot === 'waiting' ? 'working' : 'stopped');
+  /* The dot of a Claude Code or OpenCode conversation's row and of its details. A Claude Code conversation's is the one the
+     Claude Code panel draws there (claude-map-states.js meDot). An OpenCode conversation's is its tab's dot, as
+     OpenCode Agent Plus drew it: red while a request waits on you, a ring while only work it started runs. */
+  const meDot = (me, m) => (MS ? MS.meDot(me, entriesOf(m), m ? listOf(m.subagents) : []) : ['working', 'waiting', 'background'].includes(me.dot) ? me.dot : 'stopped');
   /* A subagent's state as the Claude Code panel counts it in this conversation's details (ME_COUNTS). */
   const subState = (e) => (e.ended ? (e.status === 'failed' ? 'failed' : e.status === 'stopped' ? 'stopped' : 'finished')
     : subWaiting(e) ? 'waiting' : e.parked === true ? 'parked' : 'working');
@@ -11801,7 +11863,7 @@
   }
   const usage = AGENT !== 'Codex' && CU ? CU.create({
     el, icon, head: () => head, ask: () => ctxAsk, breakdown: () => caps.contextUsage === true,
-    request: () => api.postMessage({ type: 'contextUsage' }), state: usageState, near: (p) => inFolder(p),
+    request: () => api.postMessage({ type: 'contextUsage' }), state: usageState, near: (p) => inFolder(p), models: () => models.list,
     memoryHint: () => (agentHas('memory') ? '/memory' : ''), compact: compactFromUsage, focusInput: () => input.focus(),
   }) : null;
   /* Opens the dialog, or where it is not there the box over the ring, kept open. */
@@ -12319,6 +12381,7 @@
   /* A Claude Code page's pill names its Default, picked or run with no model picked, and a model named by its family
      alone by the model the program resolves it to, as the Claude Code panel's pill does (media/claude-model-name.js). */
   const MN = AGENT === 'Claude Code' && window.ClaudeModelName ? window.ClaudeModelName : null;
+  const SP = AGENT === 'Claude Code' && window.ClaudeStartPills ? window.ClaudeStartPills : null;
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current) || models.list.find((x) => x.id === C.listedCurrent(models.list, current));
@@ -12328,11 +12391,15 @@
     if (MN) modelSel.dataset.served = MN.servedKey(head && head.served);
     const served = MN && head && head.served && modelSel.dataset.served !== (modelSel.dataset.servedOff || '') ? head.served : null;
     const named = MN ? MN.servedName(row, models.list, served, current) || MN.pillName(row) : '';
-    const name = loading ? 'Loading models…' : current ? named || (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
-    const effort = loading ? null : effortNow();
+    /* Before a Claude Code conversation runs a model, the one its pick names (media/claude-start-pills.js). */
+    const unset = !loading && !current && !models.error && MN && SP
+      ? SP.unsetName(models.list, models.selection || 'claude/default', { pill: MN.pillName, listed: listedName, unlisted: P.modelLabel }) : null;
+    const name = loading ? 'Loading models…' : current ? named || (known && listedName(known)) || (AGENT === 'OpenCode' ? current : P.modelLabel(current)) : models.error ? "Couldn't list models" : unset ? unset.name : AGENT === 'OpenCode' ? 'Choose a model' : 'Default model';
+    const effort = loading || (unset && unset.unknown) ? null : effortNow();
     const ultra = !loading && (lastOptions || []).some((o) => o && o.id === 'ultracode' && o.value === 'on');
     modelSel.replaceChildren(el('span', 'model-name', name), ...(effort ? [el('span', 'model-effort', ` ${effort.name}`)] : []),
       ...(ultra ? [el('span', 'model-ultracode', ' · Ultracode')] : []));
+    if (unset && unset.unknown) modelSel.firstChild.dataset.modelUnknown = '';
     modelSel.title = `${current ? `Model: ${current}` : 'Model'}${effort ? `\nEffort: ${effort.name}` : ''}${effort && effort.fixed ? `\n${effort.fixed}` : ''}${models.free ? "\nOnly OpenCode's free models are listed. Connect a provider for more." : ''}`;
     if (CH) CH.paintModel(modelSel, { current, known, effort, loading });
     /* A Claude Code page's pill says what it does, and how long the prompt cache stays warm, as the Claude Code panel's
@@ -12826,6 +12893,8 @@
       const value = values.some((v) => v.value === o.value) ? o.value : values[0].value;
       sel.value = value;
       sel.dataset.current = value;
+      /* A Claude Code conversation's mode no one has named yet shows none (media/claude-start-pills.js). */
+      if (id === 'mode' && SP && o.pending === true) { SP.placeholder(sel, document); sel.dataset.current = ''; sel.title = SP.PENDING_TIP; continue; }
       const shown = values.find((v) => v.value === value);
       sel.title = `${o.name || id}: ${shown ? shown.name || shown.value : value}${shown && shown.description && AGENT === 'Claude Code' ? `. ${shown.description}` : ''}`;
       if (id === 'mode' && modePolicy) sel.title = X.modeTitle(sel.title, modePolicy);
@@ -12898,19 +12967,25 @@
     const value = modeSelect.value || '';
     /* The mode in use, for the sheets that colour the stop button by it (claude-plan-states.css). */
     document.body.dataset.clMode = value;
-    if (at && at !== modeSelect && at.dataset.mode !== value) {
-      const next = modeIcon(value);
-      next.dataset.mode = value;
+    /* A pending mode keeps Manual's icon, hidden, for its room (claude-start-pills.css). */
+    const pending = !!SP && !value;
+    modePick.toggleAttribute('data-pending', pending);
+    const drawn = pending ? 'default' : value;
+    if (at && at !== modeSelect && at.dataset.mode !== drawn) {
+      const next = modeIcon(drawn);
+      next.dataset.mode = drawn;
       at.replaceWith(next);
     }
     const now = modeList().find((m) => m.value === value);
-    if (now && now.description) modeSelect.title = `${now.description} (Shift+Tab)`;
+    if (pending) modeSelect.title = SP.PENDING_TIP;
+    else if (now && now.description) modeSelect.title = `${now.description} (Shift+Tab)`;
   }
   function renderModeMenu() {
     const head = el('div', 'mode-menu-head');
     const keys = el('span', 'mode-menu-keys');
     keys.append(el('kbd', null, 'Shift'), el('kbd', null, 'Tab'), document.createTextNode(' to switch'));
-    head.append(el('span', 'mode-menu-title', 'Mode'), keys);
+    /* No keys to move on with while the mode is pending: there is no mode to move on from. */
+    head.append(el('span', 'mode-menu-title', 'Mode'), ...(SP && !modeSelect.value ? [] : [keys]));
     const rows = modeList().map((m) => {
       const row = el('button', `menu-item mode-row${m.value === modeSelect.value ? ' current' : ''}`);
       row.type = 'button';
@@ -13609,6 +13684,7 @@
   function closeMenu() {
     const was = menu;
     menu = null;
+    slashAsked = false;
     clearTimeout(fileTimer);
     /* The / button's menu gives the keyboard back to the box while its field has it (media/claude-command-filter.js). */
     if (was && was.filter) was.filter.closed();
@@ -13670,7 +13746,7 @@
     button('model', 'Choose the model', 'sparkle', modelSel, cc);
     if (cc && asksAside()) own({ name: 'btw', description: 'Ask a side question without interrupting Claude', icon: 'comment-discussion', over: true, run: () => SQ.open() });
     if (cc && !modelSel.hidden && !modelSel.disabled && effortNow()) own({ name: 'effort', description: 'Set how hard the model tries', icon: 'dashboard', section: 'Model', over: true, run: () => { if (modelMenu.hidden) openModels(); } });
-    if (cc) own({ name: 'context', description: 'Show what fills the context window', icon: 'pie-chart', over: true, run: () => openUsage(null) });
+    if (cc) own({ name: 'context', description: 'Show current context usage', icon: 'pie-chart', over: true, run: () => openUsage(null) });
     /* Claude Code's command menu has the model's switches in its Model section, as its panel's has them: Thinking and
        Switch models when a message is flagged, each with its switch, when the conversation offers them. */
     if (AGENT === 'Claude Code') {
@@ -13686,7 +13762,10 @@
        /workflows, which opens the agent map as /tasks does, in place of the program's; both show once words are typed,
        as in Claude Code's command menu. Its Customize > Slash commands opens the dialog too. */
     if (AGENT === 'Claude Code') {
-      list.push({ name: 'help', description: 'Browse slash commands', icon: 'question', filterOnly: true, over: true,
+      /* As the panel registers it: by an id of its own and with words for its row alone (menuDescription), neither of
+         which holds "co" as a slash command's id does, and a sort priority, which puts it after the commands that match
+         as well. */
+      list.push({ name: 'help', description: '', menuDescription: 'Browse slash commands', menuId: 'help-alias', sortPriority: 0, icon: 'question', filterOnly: true, over: true,
         run: () => { if (SD) { SD.open(); return; } input.value = '/'; input.setSelectionRange(1, 1); input.focus(); updateMenu(); } });
       list.push({ name: 'workflows', description: 'View running workflows', icon: 'run-all', filterOnly: true, over: true,
         run: () => openAfterPick(openMap) });
@@ -13734,7 +13813,8 @@
     }
     return [...list.filter((c) => !c.section), ...list.filter((c) => c.section)];
   }
-  const slashCommands = (query, box = '') => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null, idOf: CH ? CH.slashId : null, box });
+  /* `afterSlash`: the words were typed after a slash, in the box or in the menu's field. */
+  const slashCommands = (query, box = '', afterSlash = false) => C.slashItems(commands, pageCommands(), query, { agentName: AGENT, titleOf: CH ? CH.slashTitle : null, idOf: CH ? CH.slashId : null, box, afterSlash });
   /* Every command of the command menu's Slash Commands section, by name, as the Slash commands dialog lists them: with
      words typed in the dialog (`typed`) those the menu shows only for words too, but /help, which opens the dialog. */
   const slashSection = (typed) => C.slashItems(commands, pageCommands().map((c) => (typed && c.filterOnly ? { ...c, filterOnly: false } : c)), '', { agentName: AGENT })
@@ -13812,13 +13892,18 @@
       /* An action's words beside its name show whole or not at all, as the panel's hints do (claude-menu-look.css). */
       if (!it.trail && it.note) row.dataset.noted = 'hint';
       row.append(matchName('', it.label, q), it.trail ? el('span', 'menu-trail', it.trail) : matchDesc(it.label, it.note || '', q));
-    } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.description, q));
-    row.title = it.description || '';
+    } else row.append(matchName('/', it.name, q), matchDesc(it.name, it.menuDescription || it.description, q));
+    row.title = it.description || it.menuDescription || '';
     out.push(row);
     return out;
   }
   function renderMenu() {
     if (!menu) { closeMenu(); return; }
+    /* A Codex page asks the host for the commands again as a / menu opens (src/ui/chat-panel.js refreshCommands), not
+       on each key: a folder that git init made a repository since gets /review, as on Codex's page. */
+    const slashNow = menu.kind === 'slash';
+    if (slashNow && !slashAsked && AGENT === 'Codex') api.postMessage({ type: 'refreshCommands' });
+    slashAsked = slashNow;
     const rows = [];
     /* With both kinds in the menu, page commands go under 'This page', then the agent's under its name; Codex's own list
        has no such headings. */
@@ -13943,7 +14028,7 @@
     if (slash) {
       /* With nothing matching, the menu stays to say so (renderMenu): in the Claude Code panel's words in Claude Code's and
          OpenCode's conversations, in Codex's composer's in Codex's. */
-      const items = slashCommands(slash.query, text);
+      const items = slashCommands(slash.query, text, true);
       /* A highlight holds while the words typed stay the same; new words light the first row again, and in Claude
          Code's and OpenCode's conversations only when it is a good match for them and the box holds no other words
          (C.slashLit), as Claude Code's panel lights it. Enter takes the row lit (C.slashEnter). */
@@ -14215,7 +14300,7 @@
     words: () => filterMenu(), keys: (e) => filterKeys(e), leave: () => { if (menu && menu.filter) closeMenu(); } }) : null;
   function filterMenu() {
     const t = window.ClaudeCommandFilter.typed(CF.value());
-    const items = window.ClaudeCommandFilter.listed(slashCommands(t.query, input.value), t);
+    const items = window.ClaudeCommandFilter.listed(slashCommands(t.query, input.value, t.slash === true), t);
     /* The row lit stays lit while the words stay the same (a switch flipped, the commands said again). */
     const keep = menu && menu.filter && menu.token.query === t.query ? menu.items[menu.index] : null;
     const kept = keep ? items.findIndex((x) => x.name === keep.name && x.page === keep.page) : -1;
@@ -14540,6 +14625,13 @@
     if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)) {
       const sel = optionSels.mode;
       const next = sel && !sel.hidden && !sel.disabled ? C.nextMode([...sel.options].filter((o) => !o.disabled).map((o) => o.value), sel.value) : null;
+      /* Bypass permissions the running program refused is passed over for the default mode, as Claude Code's panel does. */
+      if (next === 'bypassPermissions' && (modeOption() || {}).bypassRefused === true) {
+        e.preventDefault();
+        sel.value = 'default';
+        sel.dispatchEvent(new Event('change'));
+        return;
+      }
       if (next === 'bypassPermissions' && CL && CL.askBypassSwitch(true)) { e.preventDefault(); return; }
       if (next) {
         e.preventDefault();
@@ -14750,8 +14842,9 @@
     const link = target.closest('a[href]');
     if (link) {
       e.preventDefault();
-      /* A link to a file opens it in the editor, at its line; any other goes to the extension, which opens a web one. */
-      const to = link.classList.contains('image-link') ? null : P.linkFile(link.getAttribute('href'));
+      /* A link to a file opens it in the editor, at its line, an image's at a path too; any other goes to the extension,
+         which opens a web one. */
+      const to = link.classList.contains('image-link') && !link.classList.contains('image-file') ? null : P.linkFile(link.getAttribute('href'));
       if (to) api.postMessage({ type: 'openFile', path: to.path, line: to.line, col: to.col });
       else api.postMessage({ type: 'openLink', href: link.getAttribute('href') });
       return;
@@ -14764,7 +14857,8 @@
     const copy = target.closest('button.copy');
     if (copy) {
       const pre = copy.parentElement.querySelector('pre');
-      api.postMessage({ type: 'copy', text: pre ? pre.textContent : '' });
+      const code = pre && pre.querySelector('code');
+      api.postMessage({ type: 'copy', text: pre ? P.codeCopyText(pre.textContent, code ? code.className : '') : '' });
       copy.classList.add('copied');
       copy.replaceChildren(icon('check'));
       copy.title = 'Copied';
@@ -15216,7 +15310,8 @@
      unexpectedly.", "Send a message to continue this session.", Details with the signal or exit code, which opens to
      what the engine said, Show logs (and on a Claude Code page Troubleshooting 10px after it, to its troubleshooting page), and ×
      at the right, which closes it for that exit while the page lives. The next message takes it away (view-model
-     reduce). */
+     reduce). A program that ended with exit code 1 having written words to its error output (`failed`) is an ordinary
+     error in the same box, as the panel tells of it: its words for the exit, then that output open, then the links. */
   let exitBox = null;
   let exitClosed = null;
   function applyExit(exited) {
@@ -15276,8 +15371,17 @@
       exitBox.fold.setAttribute('aria-expanded', 'false');
     }
     exitBox.at = x.at;
-    put(exitBox.detail, String(x.details || ''));
-    exitBox.fold.hidden = !x.details;
+    /* An ordinary error's output is open under its words, a line to a row so that a line too long for the box goes on
+       under its own start, as the panel's does. */
+    const failed = typeof said.output === 'string';
+    exitBox.box.classList.toggle('exit-failed', failed);
+    exitBox.next.hidden = failed;
+    if (failed) {
+      if (exitBox.output !== said.output) exitBox.detail.replaceChildren(...said.output.split('\n').map((line) => el('span', 'exit-line', line)));
+      exitBox.detail.hidden = false;
+    } else put(exitBox.detail, String(x.details || ''));
+    exitBox.output = failed ? said.output : null;
+    exitBox.fold.hidden = failed || !x.details;
     exitBox.box.hidden = false;
   }
 
@@ -15576,7 +15680,14 @@
       historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       showReplyForks();
       placeholder();
-      if (document.activeElement === input || (menu && menu.filter)) updateMenu();
+      /* The menu the / button opened over the box's words (its own token at the start) takes the new rows, which
+         updateMenu would close, since no slash is typed. */
+      if (menu && menu.kind === 'slash' && !menu.filter && !input.value.startsWith('/') && !menu.token.end) {
+        const keep = menu.items[menu.index];
+        menu = { ...menu, items: slashCommands(''), index: 0 };
+        if (keep) menu.index = Math.max(0, menu.items.findIndex((x) => x.name === keep.name && x.page === keep.page));
+        if (!menu.items.length) closeMenu(); else renderMenu();
+      } else if (document.activeElement === input || (menu && menu.filter)) updateMenu();
     } else if (m.type === 'caps') {
       const imagesWere = caps.replyImages;
       const osWas = caps.hostOs;
