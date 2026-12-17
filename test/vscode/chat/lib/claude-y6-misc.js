@@ -20,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const { kit, litRow, readMenu, sentIn, EDITOR } = require('./t1-menu');
+const { helpers } = require('./window');
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const VIEW = 'agentTower.chat.sidebarSecondary';
@@ -71,6 +72,7 @@ function needsStyle() {
 async function run(t) {
   const { page, call, ext, check, shot, until, folder, root } = t;
   const k = kit(t);
+  const { viaUi } = helpers(call);
   const was = await k.channels();
   const engineWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("engine").globalValue;');
   const engine = (v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update("engine", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', v);
@@ -154,11 +156,25 @@ async function run(t) {
       const key = process.platform === 'darwin' ? 'Meta+Escape' : process.platform === 'win32' ? 'Alt+y' : 'Control+Escape';
       const inBox = await until(() => sf.evaluate(() => document.activeElement === document.getElementById('input') || null), 5000);
       check(!!inBox, 'the side bar\'s message box has the focus', inBox);
-      await page.keyboard.press(key);
-      const went = await until(async () => (await call('const e = vscode.window.activeTextEditor; return !!e && e.document.uri.toString() === vscode.Uri.file(arg).toString();', file))
-        && (await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('.part.editor .monaco-editor'))) || null, 10000);
-      check(!!went, `${key} in the side bar's message box puts the focus in the file editor, as the Claude Code panel's does`,
-        await page.evaluate(() => (document.activeElement ? `${document.activeElement.tagName}.${document.activeElement.className}` : '')));
+      const back = async () => (await call('const e = vscode.window.activeTextEditor; return !!e && e.document.uri.toString() === vscode.Uri.file(arg).toString();', file))
+        && (await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('.part.editor .monaco-editor'))) || null;
+      /* VS Code takes a moment to note that the page has the focus (the page tells the host, which sets
+         agentTower.chat.sidebarFocus); a press before that is pressed once more, as gap-host.js does. */
+      await viaUi('agentTower.chat.blurInput', () => page.keyboard.press(key));
+      let went = await until(back, 3000);
+      if (!went) {
+        console.log('  note  the first press came before VS Code noted the side bar\'s page had the focus; pressed again');
+        await viaUi('agentTower.chat.blurInput', () => page.keyboard.press(key));
+        went = await until(back, 10000);
+      }
+      const where = await page.evaluate(() => (document.activeElement ? `${document.activeElement.tagName}.${document.activeElement.className}` : ''));
+      check(!!went, `${key} in the side bar's message box puts the focus in the file editor, as the Claude Code panel's does`, where);
+      if (!went) {
+        /* Which half failed: the command itself, or the key not reaching it. */
+        await sf.click('#input');
+        await call('return vscode.commands.executeCommand("agentTower.chat.blurInput");');
+        console.log(`  note  run as a command from the side bar's message box, Back to the Editor ${(await until(back, 5000)) ? 'does' : 'does not'} put the focus in the editor`);
+      }
       await shot('claude-y6-misc-02-side-esc', { features: ['claude-y6-misc'],
         expect: 'The VS Code window with claude-y6-misc.txt open in the editor, its cursor blinking in the editor, and the secondary side bar showing a Claude Code chat page whose title bar has a history button, a + and a close button.',
         avoid: 'No focus ring on the side bar\'s message box; the editor is not dimmed as unfocused.' });
