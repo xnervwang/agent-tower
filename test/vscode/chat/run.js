@@ -4701,6 +4701,10 @@ async function main() {
        once it is answered, the next request opened after one answered there, with their views, groups, focus and keys, in
        a dark and a light theme, on the stand-in claude program (lib/claude-card-states.js). */
     if (!real && step('claude-card-states')) await require('./lib/claude-card-states').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The marks on a Claude Code call's row: a failed command's exit code pill, its last output line in the error ink and
+       its box's edge in high contrast, a wrapped command's arrows and a shell call's name before what it does, in a dark,
+       a light and a high contrast theme, on the stand-in claude program (lib/claude-call-marks.js). */
+    if (!real && step('claude-call-marks')) await require('./lib/claude-call-marks').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
