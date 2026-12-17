@@ -16,10 +16,10 @@
  * all twelve lines and none of the row's words; a press of the count shows 40 more lines without opening an editor,
  * and Find in session finds a word of the lines left out and shows them. The listing's count has no fill under the
  * pointer; pressed, its box is drawn whole and not scrolling, Show less where the count was and Open in editor under
- * it, none in the box, Show less in the quiet ink folding it again. A listing of sixty lines pressed open is 44 rows
- * high, "16 more lines", Show less 2px after it and Open in editor under it; the box is a stop of the Tab key between
- * the row's last stop and the count, ringed 2px inside its edge, Enter on it opens the output in an editor, Open in
- * editor is not a stop; pressed again it shows all sixty and is no stop. The theme and the tab are put back.
+ * it, none in the box, Show less in the quiet ink folding it again. A listing of sixty lines pressed open shows 45 of
+ * them, "15 more lines", Show less 2px after it and Open in editor under them, the rest held hidden; the box is a stop
+ * of the Tab key before the count, its row ringed 2px inside its edge in the focus outline, Enter on it opens the output
+ * in an editor, and Open in editor is no stop; pressed again it shows all sixty. The theme and the tab are put back.
  */
 const common = require('./t3-replies-common');
 const { OUT } = require('../helper/stand-in-turns/claude-out-fold');
@@ -242,13 +242,18 @@ async function run(t) {
       const ls = less && getComputedStyle(less);
       const active = document.activeElement;
       const ps = getComputedStyle(pre);
+      const out = r.querySelector('.tool-out');
+      const os = getComputedStyle(out);
+      const rest = pre.querySelector(':scope > .out-rest');
       return { fg, quiet, ring, lines: pre.querySelectorAll('.out-line').length, maxH: cs.maxHeight, scrolls: pre.scrollHeight - pre.clientHeight > 1,
+        rest: rest ? { hidden: !!rest.hidden, lines: rest.textContent.split('\n').length } : null,
+        rowRing: { style: os.outlineStyle, width: os.outlineWidth, color: os.outlineColor, offset: os.outlineOffset }, boxRing: ps.outlineStyle,
         inner: pre.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), lh: parseFloat(cs.lineHeight),
-        whole: r.querySelector('.tool-out').classList.contains('out-whole'), capped: pre.classList.contains('out-capped'), inBox: !!pre.querySelector('.out-less'),
+        whole: r.querySelector('.tool-out').classList.contains('out-whole'), inBox: !!pre.querySelector('.out-less'),
         words: [...foot.children].filter(shown).map((b) => b.textContent),
         stop: pre.getAttribute('tabindex'), said: pre.getAttribute('aria-description'), openStop: open.getAttribute('tabindex'),
         focus: active === pre ? 'box' : active === more ? 'count' : active === less ? 'less' : active === open ? 'open' : (active && active.className) || '',
-        keyRing: active === pre ? { visible: pre.matches(':focus-visible'), style: ps.outlineStyle, width: ps.outlineWidth, color: ps.outlineColor, offset: ps.outlineOffset } : null,
+        keyed: active === pre && pre.matches(':focus-visible'),
         more: shown(more) ? { text: more.textContent, color: getComputedStyle(more).color, bg: getComputedStyle(more).backgroundColor, ...rect(more) } : null,
         less: lb ? { ...lb, color: ls.color, text: less.textContent, cls: less.className } : null, open: shown(open) ? rect(open) : null };
     }, cmd);
@@ -260,11 +265,11 @@ async function run(t) {
       'under the pointer the listing\'s "7 more lines" is in the text\'s colour with nothing drawn behind it', hovered.more && { more: hovered.more, fg: hovered.fg });
     await c.f.click(`${LISTING} .out-foot > .out-more`);
     const open = await until(async () => { const x = await controls(listingCmd); return x.lines === 12 && x.less ? x : null; }, 10000, 100) || await controls(listingCmd);
-    check(open.lines === 12 && open.whole && !open.capped && open.maxH === 'none' && !open.scrolls, 'pressed, the listing\'s twelve lines are drawn whole, the box as tall as they are, not scrolling', open);
+    check(open.lines === 12 && open.whole && open.maxH === 'none' && !open.scrolls, 'pressed, the listing\'s twelve lines are drawn whole, the box as tall as they are, not scrolling', open);
     check(open.words.join('|') === 'Show less|Open in editor' && !open.inBox && !!open.less && open.less.cls === 'out-less out-less-list' && open.less.color === open.quiet,
       'under the box Show less in the quiet ink and Open in editor, no count and no Show less in the box', { words: open.words, inBox: open.inBox, less: open.less, quiet: open.quiet });
-    check(!!open.less && near(open.less.left, hovered.more.left) && near(open.less.top, hovered.more.top), 'Show less where the count was', { less: open.less, count: hovered.more });
-    check(open.stop === null && open.openStop === null, 'all of it showing, the box is no stop of the Tab key and Open in editor is', { stop: open.stop, open: open.openStop });
+    check(!!open.less && near(open.less.left, hovered.more.left), 'Show less where the count was', { less: open.less, count: hovered.more });
+    check(open.stop === '0' && open.openStop === '-1', 'an output of twelve lines: its box a stop of the Tab key, Open in editor not', { stop: open.stop, open: open.openStop });
     await pointerAway(page, c.f, until);
     await shot('claude-output-controls-01-whole', { features: ['claude-output-controls'], part: common.EDITOR,
       expect: 'A Dark Modern conversation: the row "Bash Print twelve.txt" and its box, "$ cat twelve.txt" then all twelve lines "row 1 of 12 prints a few words" to "row 12 of 12 prints a few words", the box as tall as they are with no scroll bar; under the box "Show less" with a small up arrow, in grey, at the left and "Open in editor" underlined at the right. Not: "7 more lines", a Show less at the right of the first line, a scroll bar in the box, the box cut short.' });
@@ -276,10 +281,11 @@ async function run(t) {
     check(folded.lines === 5 && !folded.less && !folded.whole && !!folded.more && folded.more.text === '7 more lines',
       'Show less folds the listing again: five lines, "7 more lines" back under the box, no Show less', folded);
 
-    // OF10. The listing of sixty lines, a row each: pressed, its box is 44 rows high, under it "16 more lines", Show less
-    // 2px after the count's edge on its row and Open in editor at the right. The box is a stop of the Tab key, ringed 2px
-    // inside its edge in the focus outline, between the row's last stop and the count, Show less after the count, Open
-    // in editor no stop; Enter on the box opens the output in an editor. Pressed again it shows all sixty, no stop.
+    // OF10. The listing of sixty lines, a row each: pressed, its first five and 40 more show, under them "15 more lines",
+    // Show less 2px after the count's edge on its row and Open in editor after them, the other fifteen held hidden. The
+    // box is a stop of the Tab key before the count, Show less after the count, Open in editor no stop; focused from the
+    // keyboard its row is ringed 2px inside its edge in the focus outline, the box itself not; Enter on the box opens the
+    // output in an editor. Pressed again it shows all sixty.
     const tallCmd = call('tall').command;
     const tallFirst = linesOf('tall')[0];
     await c.f.evaluate((x) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => (e.querySelector('.tool-in pre') || {}).textContent === x); r.dataset.ofTall = ''; r.scrollIntoView({ block: 'start' }); }, tallCmd);
@@ -287,27 +293,28 @@ async function run(t) {
     const shut = await controls(tallCmd);
     check(shut.lines === 5 && !!shut.more && shut.more.text === '55 more lines', 'the listing of sixty shows five over "55 more lines"', shut);
     await c.f.click(`${TALL} .out-foot > .out-more`);
-    const capped = await until(async () => { const x = await controls(tallCmd); return x.lines === 60 && x.capped && x.more ? x : null; }, 10000, 100) || await controls(tallCmd);
-    check(capped.capped && near(capped.inner, 44 * capped.lh) && !capped.whole, 'pressed, the box is 44 of its rows high', { inner: capped.inner, lh: capped.lh, capped: capped.capped });
-    check(capped.words.join('|') === '16 more lines|Show less|Open in editor' && !capped.inBox, 'under it "16 more lines", Show less and Open in editor', capped.words);
-    check(!!capped.less && !!capped.more && near(capped.less.left - capped.more.right, 2) && near(capped.less.top, capped.more.top),
-      'Show less 2px after the count\'s edge, on its row', { less: capped.less, more: capped.more });
-    check(!!capped.open && !!capped.less && capped.open.left > capped.less.right, 'Open in editor after them', { open: capped.open, less: capped.less });
-    check(capped.stop === '0' && capped.said === 'Press Enter to open the full text in an editor tab' && capped.openStop === '-1',
-      'the box a stop of the Tab key, saying what Enter does; Open in editor out of the Tab order', { stop: capped.stop, said: capped.said, open: capped.openStop });
+    const pressed1 = await until(async () => { const x = await controls(tallCmd); return x.lines === 45 && x.more ? x : null; }, 10000, 100) || await controls(tallCmd);
+    check(pressed1.lines === 45 && !!pressed1.rest && pressed1.rest.hidden && pressed1.rest.lines === 15 && pressed1.whole,
+      'pressed, its first five and 40 more lines show, the fifteen after them held hidden', { lines: pressed1.lines, rest: pressed1.rest });
+    check(pressed1.words.join('|') === '15 more lines|Show less|Open in editor' && !pressed1.inBox, 'under them "15 more lines", Show less and Open in editor', pressed1.words);
+    check(!!pressed1.less && !!pressed1.more && near(pressed1.less.left - pressed1.more.right, 2) && near(pressed1.less.top, pressed1.more.top),
+      'Show less 2px after the count\'s edge, on its row', { less: pressed1.less, more: pressed1.more });
+    check(!!pressed1.open && !!pressed1.less && pressed1.open.left > pressed1.less.right, 'Open in editor after them', { open: pressed1.open, less: pressed1.less });
+    check(pressed1.stop === '0' && pressed1.said === 'Press Enter to open the full text in an editor tab' && pressed1.openStop === '-1',
+      'the box a stop of the Tab key, saying what Enter does; Open in editor out of the Tab order', { stop: pressed1.stop, said: pressed1.said, open: pressed1.openStop });
     await c.f.locator('#input').click().catch(() => {});
     await c.f.focus(`${TALL} .out-foot > .out-more`);
     await page.keyboard.press('Shift+Tab');
     const back = await until(async () => { const x = await controls(tallCmd); return x.focus === 'box' ? x : null; }, 5000, 50) || await controls(tallCmd);
-    check(back.focus === 'box', 'Shift+Tab from the count goes to the box', back.focus);
-    check(!!back.keyRing && back.keyRing.visible && back.keyRing.style === back.ring.style && back.keyRing.width === back.ring.width && back.keyRing.color === back.ring.color
-      && back.keyRing.offset === '-2px', 'from the keyboard the box is ringed 2px inside its edge in the focus outline', { got: back.keyRing, want: back.ring });
+    check(back.focus === 'box' && back.keyed, 'Shift+Tab from the count goes to the box, focused from the keyboard', { focus: back.focus, keyed: back.keyed });
+    check(back.rowRing.style === back.ring.style && back.rowRing.width === back.ring.width && back.rowRing.color === back.ring.color && back.rowRing.offset === '-2px' && back.boxRing === 'none',
+      'its row ringed 2px inside its edge in the focus outline, the box itself not', { row: back.rowRing, want: back.ring, box: back.boxRing });
     await pointerAway(page, c.f, until);
-    await shot('claude-out-fold-05-capped', { features: ['claude-out-capped'], part: common.EDITOR,
-      expect: 'A Dark Modern conversation: the row "Bash Print sixty.txt" and its box, "$ cat sixty.txt" then "entry 1 of 60 prints a few words" and on, one a row, the box ending after "entry 44 of 60 …" with a thin ring in the focus colour round it, then under it "16 more lines" with a small down arrow, "Show less" with a small up arrow just after it, and "Open in editor" underlined at the right. Not: all sixty lines, a scroll bar in the box, a Show less at the right of the first line, "Open in editor" ringed.' });
+    await shot('claude-out-fold-05-pressed', { features: ['claude-out-more-steps'], part: common.EDITOR,
+      expect: 'A Dark Modern conversation: the row "Bash Print sixty.txt" and its box, "$ cat sixty.txt" then "entry 1 of 60 prints a few words" and on, one a row, to "entry 45 of 60 prints a few words", then "15 more lines" with a small down arrow, "Show less" with a small up arrow just after it and "Open in editor" underlined at the right; a thin ring in the focus colour round the box of lines and those words. Not: "entry 46 of 60", a scroll bar in the box, a Show less at the right of the first line, a ring round "Open in editor" alone.' });
     await page.keyboard.press('Tab');
     const toCount = await until(async () => { const x = await controls(tallCmd); return x.focus === 'count' ? x : null; }, 5000, 50) || await controls(tallCmd);
-    check(toCount.focus === 'count', 'Tab from the box goes to the count', toCount.focus);
+    check(toCount.focus === 'count' && toCount.rowRing.style === 'none', 'Tab from the box goes to the count, the row no longer ringed', { focus: toCount.focus, row: toCount.rowRing });
     await page.keyboard.press('Tab');
     const toLess = await until(async () => { const x = await controls(tallCmd); return x.focus === 'less' ? x : null; }, 5000, 50) || await controls(tallCmd);
     check(toLess.focus === 'less', 'then to Show less', toLess.focus);
@@ -322,12 +329,11 @@ async function run(t) {
     check(keyed.includes(tallFirst), 'Enter on the box opens its output in an editor', keyed);
     await api('for (const g of vscode.window.tabGroups.all) for (const x of g.tabs) if (x.input && x.input.uri && x.input.uri.scheme === "agent-tower-content") await vscode.window.tabGroups.close(x); return true;').catch(() => {});
     await c.f.click(`${TALL} .out-foot > .out-more`);
-    const all = await until(async () => { const x = await controls(tallCmd); return x.lines === 60 && !x.capped && !x.more ? x : null; }, 10000, 100) || await controls(tallCmd);
-    check(!all.capped && all.whole && all.words.join('|') === 'Show less|Open in editor' && all.stop === null && all.openStop === null,
-      'pressed again, all sixty show, Show less and Open in editor under them, the box no stop', all);
+    const all = await until(async () => { const x = await controls(tallCmd); return x.lines === 60 && !x.more ? x : null; }, 10000, 100) || await controls(tallCmd);
+    check(all.lines === 60 && !all.rest && all.whole && all.words.join('|') === 'Show less|Open in editor', 'pressed again, all sixty show, Show less and Open in editor under them', all);
     await c.f.click(`${TALL} .out-foot > .out-less[data-out-whole]`);
     const tallBack = await until(async () => { const x = await controls(tallCmd); return x.lines === 5 && !x.less ? x : null; }, 10000, 100) || await controls(tallCmd);
-    check(tallBack.lines === 5 && !!tallBack.more && tallBack.more.text === '55 more lines' && tallBack.stop === null, 'Show less folds it to five lines over "55 more lines" again', tallBack);
+    check(tallBack.lines === 5 && !!tallBack.more && tallBack.more.text === '55 more lines', 'Show less folds it to five lines over "55 more lines" again', tallBack);
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     await c.close();

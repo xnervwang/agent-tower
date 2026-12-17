@@ -32,6 +32,7 @@ function fakeBox() {
     const set = () => new Set(o.className.split(' ').filter(Boolean));
     o.classList = {
       toggle: (c, on) => { const s = set(); if (on) s.add(c); else s.delete(c); o.className = [...s].join(' '); },
+      add: (c) => o.classList.toggle(c, true),
       remove: (c) => o.classList.toggle(c, false),
       contains: (c) => set().has(c),
     };
@@ -74,14 +75,13 @@ test('a pressed listing has Show less after its count under the box, before Open
   assert.equal(L.SHOW_LESS, 'Show less');
   assert.deepEqual(foot.children, [entry.outMore, b, entry.outOpen], 'between the count and Open in editor');
   assert.equal(pre.children.includes(b), false, 'not in the box');
-  assert.equal(entry.outCapRows, 44, 'the box capped at the rows one press shows');
+  assert.equal(entry.outBox.classList.contains('out-whole'), true, 'the box as tall as the lines it shows');
   L.less(entry, true);
   assert.equal(foot.children.filter((k) => k === b).length, 1, 'asked again, still one');
   assert.equal(entry.outLess, b, 'the same button');
   L.less(entry, false);
   assert.equal(foot.children.includes(b), false);
   assert.equal(entry.outBox.classList.contains('out-whole'), false);
-  assert.equal(entry.outCapRows, undefined);
 });
 
 test('the page shows Show less on a Claude Code or OpenCode page, for an output folded before, and folds it again on a press', () => {

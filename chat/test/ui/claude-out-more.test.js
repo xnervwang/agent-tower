@@ -167,13 +167,20 @@ test('a Claude Code page draws a PowerShell call\'s output as a command\'s, with
 
 /* ---------- a press of the count ---------- */
 
-test('a press of a listing\'s count has the whole output drawn, capped at 4 rows and 40, then 120, 280 more', () => {
+test('each press of a listing\'s count shows 40, then 120, 280 rows in all of the lines left out, a line counted in the rows it wraps onto', () => {
   assert.deepEqual([1, 2, 3].map(L.stepShown), [40, 120, 280]);
-  assert.deepEqual([0, 1, 2, 3].map(L.capRows), [0, 44, 124, 284], 'the rows over the panel\'s first four, none unpressed');
+  const rows = (n, len) => Array.from({ length: n }, () => 'x'.repeat(len));
+  assert.equal(L.shownOf(rows(55, 30), 1, 40, 1), 40, 'lines of a row each: 40 of them the first time');
+  assert.equal(L.shownOf(rows(55, 30), 2, 40, 1), 55, 'the second time 120 rows: all of them');
+  assert.equal(L.shownOf(rows(31, 60), 1, 40, 1), 20, 'lines of two rows each: 20, as the panel shows a long ls -la in a narrow box');
+  assert.equal(L.shownOf(rows(43, 30), 1, 40, 1), 43, 'three or fewer left: all of them');
+  assert.equal(L.shownOf(rows(10, 4000), 1, 40, 2), 2, 'a line far longer than the box counts as the share of the rows, two lines sharing');
+  assert.equal(L.columnsOf(280, 11.05), 40, 'the columns of a box 280 pixels wide at the panel\'s 0.6 of the font a character');
+  assert.equal(L.columnsOf(0, 11.05), 40, 'a box not laid out: 40');
+  assert.equal(L.sharersOf([...rows(3, 500), ...rows(2, 10)], 40), 3, 'the lines over ten rows long share');
   const list = L.foldOf('cat a.txt', out(60));
   assert.equal(L.unfold(list, 0), list, 'not pressed, the fold stays');
-  assert.equal(L.unfold(list, 1), null, 'pressed: the whole output, which the page caps (less)');
-  assert.equal(L.unfold(list, 2), null);
+  assert.equal(L.unfold(list, 1), null, 'pressed: the whole output, which the box draws as far as the presses show');
   assert.equal(L.unfold(null, 1), null);
 });
 

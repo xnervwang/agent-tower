@@ -29,15 +29,19 @@ body:not([data-agent="Codex"]) .tool-out.out-lined .out-clamp {
 body:not([data-agent="Codex"]) .tool-out.out-lined pre.out-row-spare .out-clamp {
   -webkit-line-clamp: 3;
 }
-/* A listing's box once its count is pressed, as many rows high as the presses show (--rows), the rest under its last
-   row hidden and not scrolling in its own right, as the panel caps its output's box; a stop of the Tab key then, its
-   focus ring 2px inside its edge with the box's small corners, as the panel rings its output's box. */
-body:not([data-agent="Codex"]) .tool-out.out-lined .out-wrap > pre.out-capped {
-  max-height: calc(var(--rows) * 1lh);
+/* A line of a listing pressed open longer than the rows the presses show, cut to them, as the panel cuts it. */
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-rows {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--rows);
   overflow: hidden;
 }
-body:not([data-agent="Codex"]) .tool-out.out-lined .out-wrap > pre.out-capped:focus-visible {
+/* A box that is a stop of the Tab key (claude-out-lines.js stops) draws no ring of its own: focused from the keyboard,
+   its row is ringed 2px inside the row's edge in the focus outline, as the panel rings the row of an output's box. */
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-wrap > pre[data-out-stop]:focus-visible {
+  outline: none;
+}
+body:not([data-agent="Codex"]) .tool-out.out-lined.out-ringed {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -2px;
-  border-radius: 4px;
 }

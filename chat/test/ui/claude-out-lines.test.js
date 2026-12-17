@@ -237,81 +237,106 @@ test('a long line cut to two rows shows Show more and Open in editor, the one ro
   assert.equal(pre.classList.contains('out-row-spare'), false, 'drawn afresh, the box gives no row until measured again');
 });
 
-/* A listing of `n` lines, each a row high (those numbered in `blank` blank), drawn whole after `presses` presses of its
-   count in the stand-in box, which is as many rows high as its cap lets it be once it is laid out (`laid`). */
-function pressedListing(n, presses, { blank = [], laid = true } = {}) {
+/* A listing of `n` lines of `len` characters each (those numbered in `blank` blank) drawn whole after `presses` presses
+   of its count in the stand-in box, whose text is `width` pixels wide at a font of 11.05px, 40 columns at 280 (or 0, not
+   laid out yet); Show less made as the page has it after the box is drawn. */
+function pressedListing(n, presses, { len = 30, width = 280, blank = [] } = {}) {
   const f = fakeBox();
   const { entry, pre } = f;
-  const text = Array.from({ length: n }, (_, i) => (blank.includes(i + 1) ? '' : `-rw-r--r-- 1 a b 10 Dec 17 file${i + 1}`)).join('\n');
-  f.rows = n;
-  Object.defineProperty(pre, 'scrollHeight', { get: () => f.rows * LH });
-  Object.defineProperty(pre, 'clientHeight', { get: () => (!laid ? 0 : pre.classList.contains('out-capped') ? Math.min(f.rows, Number(pre.props['--rows'])) : f.rows) * LH });
+  f.doc.defaultView.getComputedStyle = () => ({ lineHeight: `${LH}px`, paddingTop: '0px', paddingBottom: '0px', paddingLeft: '4px', paddingRight: '4px', fontSize: '11.05px' });
+  pre.clientWidth = width ? width + 8 : 0;
+  const line = (i) => (blank.includes(i + 1) ? '' : `${String(i + 1).padStart(3, '0')} ${'x'.repeat(Math.max(0, len - 4))}`);
+  f.lines = Array.from({ length: n }, (_, i) => line(i));
+  f.draw = () => {
+    entry.outAll = true;
+    L.paint(entry, f.lines.join('\n'), 'ls -la', false, true, { total: n });
+    L.less(entry, true);
+    return f;
+  };
   entry.outPresses = presses;
-  entry.outAll = true;
-  L.paint(entry, text, 'ls -la', false, true, { total: n });
-  pre.children.forEach((s, i) => { s.top = i * LH; });
-  L.less(entry, true);
-  return f;
+  return f.draw();
 }
+const shownText = (pre) => pre.children.filter((x) => x.classList.contains('out-line')).map((x) => x.textContent.replace(/\n$/, ''));
 
-test('a listing pressed open is capped at 44 rows, the count of the lines under them, Show less and Open in editor under it', () => {
-  const { entry, pre, foot } = pressedListing(60, 1, { blank: [50] });
-  assert.equal(pre.props['--rows'], '44', 'four rows and 40 for the first press, as the panel\'s');
-  assert.equal(pre.classList.contains('out-capped'), true);
-  assert.equal(entry.outBox.classList.contains('out-whole'), false, 'not drawn as tall as its lines');
-  assert.deepEqual(pre.children.map((x) => x.className).filter((c) => c !== 'out-line out-wraps'), [], 'every line wraps');
-  assert.deepEqual([entry.outMore.hidden, entry.outMore.textContent, entry.outMore.title], [false, '15 more lines', ''],
-    'the lines that start under its last row counted, not the blank one');
+test('a listing pressed open shows its first five lines and as many more as take 40 rows, the rest counted under it', () => {
+  const { entry, pre, foot, lines } = pressedListing(60, 1);
+  assert.deepEqual(shownText(pre), lines.slice(0, 45), 'lines of a row each: five and 40 more, as the panel shows sixty');
+  assert.deepEqual(pre.children.map((x) => x.className).filter((c) => c !== 'out-line out-wraps'), ['out-rest'], 'every line wraps, the rest after them');
+  const rest = pre.children[pre.children.length - 1];
+  assert.deepEqual([rest.hidden, rest.textContent], [true, lines.slice(45).join('\n')], 'the rest hidden for a copy of the box');
+  assert.deepEqual([entry.outMore.hidden, entry.outMore.textContent, entry.outMore.title], [false, '15 more lines', '']);
   assert.deepEqual(foot.children, [entry.outMore, entry.outLess, entry.outOpen], 'then Show less, then Open in editor, under the box');
   assert.equal(entry.outOpen.hidden, false);
-  assert.equal(pre.children.some((x) => x === entry.outLess), false, 'no Show less in the box at the right of its first line');
+  assert.equal(entry.outBox.classList.contains('out-whole'), true, 'the box as tall as the lines it shows');
+  assert.equal(pre.children.includes(entry.outLess), false, 'no Show less in the box at the right of its first line');
 });
 
-test('a listing\'s box that would take three rows or fewer past its cap shows them all, the focus going from the count to Show less', () => {
-  const near = pressedListing(47, 1);
-  assert.deepEqual([near.pre.classList.contains('out-capped'), near.entry.outBox.classList.contains('out-whole'), near.entry.outMore.hidden], [false, true, true],
-    '47 rows of a cap of 44: all of them, no count');
-  assert.deepEqual(near.foot.children, [near.entry.outMore, near.entry.outLess, near.entry.outOpen], 'Show less and Open in editor under it');
-  const past = pressedListing(48, 1);
-  assert.deepEqual([past.pre.classList.contains('out-capped'), past.entry.outMore.textContent], [true, '4 more lines'], 'four past the cap: capped');
-  /* The count pressed again from the keyboard: 124 rows hold all 60, the count goes and Show less has the focus. */
+test('a press counts each line in the rows it wraps onto at the box\'s width, measured when it is pressed', () => {
+  const two = pressedListing(36, 1, { len: 60 });
+  assert.deepEqual([shownText(two.pre).length, two.entry.outMore.textContent], [25, '11 more lines'], 'lines of two rows each at 40 columns: five and 20 more');
+  /* Measured at the press: the box made wider after it shows as many as before, until the next press. */
+  two.pre.clientWidth = 1000;
+  two.draw();
+  assert.equal(shownText(two.pre).length, 25, 'the columns of the press are kept');
+  two.entry.outPresses = 2;
+  two.draw();
+  assert.deepEqual([shownText(two.pre).length, two.entry.outMore.hidden], [36, true], 'pressed again at its new width, 120 rows show all 36');
+  const near = pressedListing(48, 1);
+  assert.deepEqual([shownText(near.pre).length, near.entry.outMore.hidden], [48, true], 'three left past the 40: all of them, no count');
+  const unlaid = pressedListing(60, 1, { width: 0 });
+  assert.equal(shownText(unlaid.pre).length, 45, 'a box not laid out is taken to be 40 columns wide');
+  const wide = pressedListing(14, 1, { len: 4000 });
+  const cut = wide.pre.children.filter((x) => x.classList.contains('out-rows'));
+  assert.deepEqual([shownText(wide.pre).length, cut.length, cut[0] && cut[0].props['--rows'], wide.entry.outMore.textContent], [9, 9, '10', '5 more lines'],
+    'lines far longer than the box share the 40 rows four ways, each cut to ten rows');
+});
+
+test('the count pressed from the keyboard until all show gives the focus to Show less; Find in session\'s whole output has no count', () => {
   const f = pressedListing(60, 1);
   f.entry.outMore.focus();
   f.entry.outPresses = 2;
-  L.less(f.entry, true);
-  assert.equal(f.pre.props['--rows'], '124', 'twice: 120 more rows in all');
-  assert.deepEqual([f.pre.classList.contains('out-capped'), f.entry.outMore.hidden, f.doc.activeElement === f.entry.outLess], [false, true, true]);
-  /* Find in session had it shown whole: no presses, no cap. */
+  f.draw();
+  assert.deepEqual([shownText(f.pre).length, f.entry.outMore.hidden, f.doc.activeElement === f.entry.outLess], [60, true, true]);
   const found = pressedListing(300, 0);
-  assert.deepEqual([found.pre.classList.contains('out-capped'), found.pre.props['--rows'], found.entry.outBox.classList.contains('out-whole')], [false, undefined, true]);
+  assert.deepEqual([shownText(found.pre).length, found.entry.outMore.hidden, found.entry.outBox.classList.contains('out-whole')], [300, true, true]);
+  L.less(found.entry, false);
+  assert.deepEqual([found.entry.outLess.isConnected, found.entry.outBox.classList.contains('out-whole')], [false, false], 'folded: no Show less');
 });
 
-test('a capped listing\'s box is a stop of the Tab key, Enter or Space opening it in an editor; its Open in editor is not a stop', () => {
-  const f = pressedListing(60, 1);
-  const { entry, pre, fire } = f;
-  assert.deepEqual([pre.getAttribute('tabindex'), pre.getAttribute('aria-description'), entry.outOpen.getAttribute('tabindex')],
-    ['0', 'Press Enter to open the full text in an editor tab', '-1'], 'the box a stop in the panel\'s words, Open in editor out of the order');
+test('the box of an output of more than three lines or 250 characters is a stop of the Tab key, Enter or Space opening it in an editor', () => {
+  const { entry, pre } = fakeBox();
+  L.paint(entry, 'a\nb\nc', 'sh short.sh', false);
+  assert.deepEqual([pre.hasAttribute('tabindex'), entry.outOpen.hasAttribute('tabindex')], [false, false], 'three short lines: no stop, Open in editor one');
+  L.paint(entry, 'a\nb\nc\nd', 'sh four.sh', false);
+  assert.deepEqual([pre.getAttribute('tabindex'), pre.getAttribute('aria-description'), entry.outOpen.getAttribute('tabindex'), 'outStop' in pre.dataset],
+    ['0', 'Press Enter to open the full text in an editor tab', '-1', true], 'four lines: the box a stop in the panel\'s words, Open in editor out of the order');
+  L.paint(entry, 'x'.repeat(251), 'sh x.sh', false);
+  assert.equal(pre.getAttribute('tabindex'), '0', 'one line of 251 characters: a stop');
+  L.paint(entry, 'a\nb\nc\nd\ne', 'grep x', true, false, { total: 12 });
+  assert.equal(pre.getAttribute('tabindex'), '0', 'folded behind its count: a stop, the whole output counted');
   const key = (k, o = {}) => { let stopped = false; pre.heard.keydown({ target: pre, key: k, repeat: false, preventDefault: () => { stopped = true; }, ...o }); return stopped; };
   assert.equal(key('Enter'), true);
   assert.equal(entry.outOpen.clicks, 1, 'Enter opens the output as Open in editor does');
   key(' ');
-  assert.equal(entry.outOpen.clicks, 2, 'so does Space');
   key('Enter', { repeat: true });
   key('Enter', { target: entry.outMore });
   key('a');
-  assert.equal(entry.outOpen.clicks, 2, 'a held key, a key on something in it and any other key do not');
-  /* Wider, its lines take fewer rows: all of them show and it is no stop. */
-  f.rows = 40;
-  fire();
-  assert.deepEqual([pre.classList.contains('out-capped'), pre.hasAttribute('tabindex'), pre.hasAttribute('aria-description'), entry.outOpen.hasAttribute('tabindex')],
-    [false, false, false, false], 'measured again as its size changes');
-  L.less(entry, false);
-  assert.deepEqual([pre.classList.contains('out-capped'), pre.props['--rows'], entry.outLess.isConnected, entry.outCapRows], [false, undefined, false, undefined], 'folded: no cap, no Show less');
-});
-
-test('a capped listing\'s box not yet laid out keeps its cap and shows no count until it is', () => {
-  const { entry, pre } = pressedListing(60, 1, { laid: false });
-  assert.deepEqual([pre.classList.contains('out-capped'), entry.outMore.hidden, entry.outLess.isConnected, entry.outOpen.hidden], [true, true, true, false]);
+  assert.equal(entry.outOpen.clicks, 2, 'Space too; not a held key, a key on something in it or any other key');
+  /* Focused from the keyboard the row is ringed; from the pointer, not. */
+  pre.matches = () => true;
+  pre.heard.focus();
+  assert.equal(entry.outBox.classList.contains('out-ringed'), true);
+  pre.heard.blur();
+  assert.equal(entry.outBox.classList.contains('out-ringed'), false);
+  pre.matches = () => false;
+  pre.heard.focus();
+  assert.equal(entry.outBox.classList.contains('out-ringed'), false);
+  L.paint(entry, 'a\nb', 'sh x.sh', false);
+  assert.deepEqual([pre.hasAttribute('tabindex'), pre.hasAttribute('aria-description'), entry.outOpen.hasAttribute('tabindex'), 'outStop' in pre.dataset],
+    [false, false, false, false], 'a short output again: no stop');
+  L.paint(entry, 'a\nb\nc\nd', 'sh four.sh', false);
+  L.clear(entry);
+  assert.equal(pre.hasAttribute('tabindex'), false, 'cleared: no stop');
 });
 
 /* ---------- the style sheet ---------- */
@@ -324,9 +349,11 @@ test('a kept line is cut short with an ellipsis and clipped, a wrapping one wrap
   assert.ok(rules.every((r) => r.selector.startsWith('body:not([data-agent="Codex"])')), 'a Codex page keeps its own box');
   assert.ok(!/(?:^|[^\w-])(?:scroll|auto)(?:;|\s)/.test(CSS.replace(/\/\*[\s\S]*?\*\//g, '')), 'nothing in the lines scrolls');
   assert.equal(of(rules, `${P} pre.out-row-spare .out-clamp`)['-webkit-line-clamp'], '3', 'a row spared shows');
-  assert.deepEqual(of(rules, `${P} .out-wrap > pre.out-capped`), { 'max-height': 'calc(var(--rows) * 1lh)', overflow: 'hidden' }, 'a pressed listing as many rows high as its cap');
-  assert.deepEqual(of(rules, `${P} .out-wrap > pre.out-capped:focus-visible`),
-    { outline: 'var(--at-focus-outline, 1px solid var(--vscode-focusBorder))', 'outline-offset': '-2px', 'border-radius': '4px' }, 'its focus ring 2px inside it');
+  assert.deepEqual(of(rules, `${P} .out-rows`), { display: '-webkit-box', '-webkit-box-orient': 'vertical', '-webkit-line-clamp': 'var(--rows)', overflow: 'hidden' },
+    'a pressed listing\'s line longer than its share cut to it');
+  assert.deepEqual(of(rules, `${P} .out-wrap > pre[data-out-stop]:focus-visible`), { outline: 'none' }, 'the box draws no ring of its own');
+  assert.deepEqual(of(rules, 'body:not([data-agent="Codex"]) .tool-out.out-lined.out-ringed'),
+    { outline: 'var(--at-focus-outline, 1px solid var(--vscode-focusBorder))', 'outline-offset': '-2px' }, 'its row ringed 2px inside its edge');
 });
 
 /* ---------- the page ---------- */

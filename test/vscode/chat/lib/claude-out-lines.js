@@ -64,7 +64,8 @@ function readOut() {
     return { cmd, lined: out.classList.contains('out-lined'), text: pre.textContent, lh, ch: chOf(pre), color: pc.color, spare: pre.classList.contains('out-row-spare'),
       innerW: pre.clientWidth - parseFloat(pc.paddingLeft) - parseFloat(pc.paddingRight),
       inner: r2(pre.clientHeight - parseFloat(pc.paddingTop) - parseFloat(pc.paddingBottom)), sideways: pre.scrollWidth - pre.clientWidth, lines,
-      more: shown(row.querySelector('.out-more')) ? row.querySelector('.out-more').textContent : '', open: shown(row.querySelector('.out-open')) };
+      more: shown(row.querySelector('.out-more')) ? row.querySelector('.out-more').textContent : '', open: shown(row.querySelector('.out-open')),
+      foot: [...(out.querySelector('.out-foot') || { children: [] }).children].filter(shown).map((b) => b.textContent) };
   });
   return { status: document.body.dataset.status || '', theme: document.body.dataset.vscodeThemeId || '', classes: [...document.body.classList], width: innerWidth, boxes };
 }
@@ -229,33 +230,41 @@ async function run(t) {
     // it takes three rows, all three show, with no Show more, as the panel shows a single row more.
     const wideCmd = call('wide').command;
     const rowOf = (cmd) => c.f.evaluate((x) => { const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => (e.querySelector('.tool-in pre') || {}).textContent === x); r.scrollIntoView({ block: 'center' }); }, cmd);
-    const pressOut = (cmd) => c.f.evaluate((x) => {
-      const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => (e.querySelector('.tool-in pre') || {}).textContent === x);
-      const b = r && r.querySelector('.out-foot > .out-more');
-      if (!b || b.hidden) return false;
-      b.click();
-      return true;
-    }, cmd);
+    /* Presses the button under the box whose words are `words`, as the pointer does. */
+    const pressOut = async (cmd, words) => {
+      const found = await c.f.evaluate(([x, w]) => {
+        const r = [...document.querySelectorAll('#log .tool.cc-shell')].find((e) => (e.querySelector('.tool-in pre') || {}).textContent === x);
+        const b = r && [...r.querySelectorAll('.out-foot > button')].find((e) => !e.hidden && e.getClientRects().length && e.textContent === w);
+        if (!b) return false;
+        document.querySelectorAll('[data-ol-press]').forEach((e) => e.removeAttribute('data-ol-press'));
+        b.dataset.olPress = '';
+        return true;
+      }, [cmd, words]);
+      if (found) await c.f.click('[data-ol-press]');
+      return found;
+    };
     await rowOf(wideCmd);
     await pointerAway(page, c.f, until);
-    await shot('claude-out-lines-04-wide', { features: ['claude-out-capped'], part: common.EDITOR,
+    await shot('claude-out-lines-04-wide', { features: ['claude-out-more-steps'], part: common.EDITOR,
       expect: 'A Light Modern conversation, its page about 393 pixels wide: the row "Bash Print 300 x" and its box, the command and then a line of x on two rows, the second set in by two characters and ending in "…", then "Show more" with a small down arrow and "Open in editor" underlined at the right. Not: the x on five rows or more, no "Show more" under them.' });
-    check(await pressOut(wideCmd), 'Show more is there to press under the line of 300 characters', null);
-    const wideAll = await until(async () => { const b = box(await c.f.evaluate(readOut).catch(() => null), 'wide'); return b && b.lines[0] && !b.lines[0].cut && b.more === 'Show less' ? b : null; }, 10000, 100) || box(await c.f.evaluate(readOut), 'wide');
-    check(!!wideAll && wideAll.lines[0].cls === 'out-line out-wraps' && wideAll.lines[0].rows >= 3 - SLACK / wideAll.lh && wideAll.more === 'Show less' && wideAll.open,
+    check(await pressOut(wideCmd, 'Show more'), 'Show more is there to press under the line of 300 characters', null);
+    const wideAll = await until(async () => { const b = box(await c.f.evaluate(readOut).catch(() => null), 'wide'); return b && b.lines[0] && !b.lines[0].cut && b.foot.join('|') === 'Show less|Open in editor' ? b : null; }, 10000, 100) || box(await c.f.evaluate(readOut), 'wide');
+    check(!!wideAll && wideAll.lines[0].cls === 'out-line out-wraps' && wideAll.lines[0].rows >= 3 - SLACK / wideAll.lh && wideAll.foot.join('|') === 'Show less|Open in editor',
       'Show more: the line of 300 characters whole, Show less and Open in editor under it', wideAll);
-    check(await pressOut(wideCmd), 'Show less is there to press under it', null);
-    const wideBack = await until(async () => { const b = box(await c.f.evaluate(readOut).catch(() => null), 'wide'); return b && b.lines[0] && b.lines[0].cut && b.more === 'Show more' ? b : null; }, 10000, 100) || box(await c.f.evaluate(readOut), 'wide');
-    check(!!wideBack && near(wideBack.lines[0].h, 2 * wideBack.lh), 'Show less: two rows again, Show more under them', wideBack);
-    /* 120 characters a row: the first row holds 120, those after it 118, set in by two, so 300 take three rows. */
-    const widthFor = wideBack ? Math.round(120 * wideBack.ch + (await widthNow()) - wideBack.innerW) : 0;
+    check(await pressOut(wideCmd, 'Show less'), 'Show less is there to press under it', null);
+    const wideBack = await until(async () => { const b = box(await c.f.evaluate(readOut).catch(() => null), 'wide'); return b && b.lines[0] && b.lines[0].cut && b.foot.join('|') === 'Show more|Open in editor' ? b : null; }, 10000, 100) || box(await c.f.evaluate(readOut), 'wide');
+    check(!!wideBack && near(wideBack.lines[0].h, 2 * wideBack.lh) && wideBack.foot.join('|') === 'Show more|Open in editor', 'Show less: two rows again, Show more and Open in editor under them', wideBack);
+    /* 110 characters a row: the first row holds 110, those after it 108, set in by two, so 300 take three rows. The
+       focus off the button, as the panel spares a row only then. */
+    await c.f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+    const widthFor = wideBack ? Math.round(110 * wideBack.ch + (await widthNow()) - wideBack.innerW) : 0;
     const got = await sizeTo(widthFor);
     const roomy = await until(async () => {
       const b = box(await c.f.evaluate(readOut).catch(() => null), 'wide');
-      return b && Math.abs(b.innerW / b.ch - 120) < 2 && b.lines[0] && !b.more && near(b.lines[0].h, 3 * b.lh) ? b : null;
+      return b && Math.abs(b.innerW / b.ch - 110) < 3 && b.lines[0] && !b.more && near(b.lines[0].h, 3 * b.lh) ? b : null;
     }, 10000, 100) || box(await c.f.evaluate(readOut), 'wide');
-    check(!!roomy && Math.abs(roomy.innerW / roomy.ch - 120) < 2, `the page could be made ${widthFor} pixels wide, 120 characters to a row of the box`, { width: got, inner: roomy && roomy.innerW, ch: roomy && roomy.ch });
-    check(!!roomy && roomy.spare && !roomy.lines[0].cut && near(roomy.lines[0].h, 3 * roomy.lh) && !roomy.more && !roomy.open,
+    check(!!roomy && Math.abs(roomy.innerW / roomy.ch - 110) < 3, `the page could be made ${widthFor} pixels wide, about 110 characters to a row of the box`, { width: got, inner: roomy && roomy.innerW, ch: roomy && roomy.ch });
+    check(!!roomy && roomy.spare && !roomy.lines[0].cut && near(roomy.lines[0].h, 3 * roomy.lh) && !roomy.foot.length,
       'the line of 300 characters taking three rows shows all three, with no Show more and no Open in editor', roomy);
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
