@@ -7,6 +7,10 @@
  * A long line of an edit's or a write's change on its call row, on a Claude Code or an OpenCode page, as the Claude Code
  * panel's new look draws it there (claude-line-cut.css):
  *
+ * - Each line of a change (capped), added, removed or not, it or the line across from it of the whole change holding
+ *   more than LIMIT characters, or the page given only its first characters (its `gone` counting the rest), is first
+ *   cut to LIMIT characters the same way, as the panel cuts each line when it builds a change; the row keeps that cut
+ *   once its button is pressed, and so does a box the page does not fold, such as a request card's.
  * - Until the row's button under its lines is pressed, a line added or removed (any line of a whole file) that it or
  *   the line across from it holds more than LONG lines of characters is cut to KEEP lines of them: from AROUND
  *   characters before the first one it does not share with the line across from it, moved on to after a space, to
@@ -29,9 +33,9 @@
  *   after four word characters or a closing bracket. None of it for an unchanged line of an edit, nor while the page
  *   is laid out for a screen reader; no arrow kept whole in a line of right-to-left text or of a prose file (PROSE).
  *
- * claude-diff-fold.js cuts a row's change with cut before it counts the lines it takes; media/chat.js drawChange draws
- * each line of what is shown and dress then cuts the text it was painted with, takes off the indent and adds the
- * words. The tests require
+ * claude-diff-fold.js cuts a row's change with capped and then cut before it counts the lines it takes, and a box it
+ * does not fold with capped alone; media/chat.js drawChange draws each line of what is shown and dress then cuts the
+ * text it was painted with, takes off the indent (not on a box it does not fold) and adds the words. The tests require
  * this file; the page loads it as window.ClaudeLineCut after claude-card-diff.js, whose partners it uses, and before
  * claude-diff-fold.js.
  */
@@ -39,6 +43,8 @@
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./claude-card-diff.js'));
   else root.ClaudeLineCut = factory(root.ClaudeCardDiff);
 }(typeof self !== 'undefined' ? self : this, (CD) => {
+  /* The most characters a line of a change keeps before its box cuts it. */
+  const LIMIT = 500;
   /* A line longer than LONG lines of characters is cut to KEEP of them. */
   const LONG = 5;
   const KEEP = LONG - 2;
@@ -142,6 +148,28 @@
     if (!long.size) return { rows: list, shortened: false };
     const of = new Map([...long].map(([i, r]) => [r, long.get(pair.get(i))]));
     cutTo([...long.values()], (r) => of.get(r), Math.floor(KEEP * per));
+    return { rows: list.map((r, i) => long.get(i) || r), shortened: true };
+  }
+
+  /*
+   * `rows` ({ k, t, gone?, ... }) with each line cut to LIMIT characters that it or the line across from it among all of
+   * them holds more of, any line of them, or that the page was given only the start of (`gone`, which its cut then
+   * counts): { rows, shortened }, as cut gives them.
+   */
+  function capped(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    const pair = CD && typeof CD.partners === 'function' ? CD.partners(list) : new Map();
+    const gone = (r) => (Number.isSafeInteger(r && r.gone) && r.gone > 0 ? r.gone : 0);
+    const long = new Map();
+    list.forEach((r, i) => {
+      if (!isLine(r)) return;
+      const j = pair.get(i);
+      if (!gone(r) && !(j != null && gone(list[j])) && Math.max(textOf(r).length, j == null ? 0 : textOf(list[j]).length) <= LIMIT) return;
+      long.set(i, gone(r) ? { ...r, cut: [0, gone(r), undefined] } : { ...r });
+    });
+    if (!long.size) return { rows: list, shortened: false };
+    const of = new Map([...long].map(([i, r]) => [r, long.get(pair.get(i))]));
+    cutTo([...long.values()], (r) => of.get(r), LIMIT);
     return { rows: list.map((r, i) => long.get(i) || r), shortened: true };
   }
 
@@ -352,8 +380,9 @@
    * it), a <wbr>, and its arrows and flags kept on one row unless it is a line of `prose` or of right-to-left text
    * (breaksOf, joinsOf; neither while laid out for a screen reader, nor without `longest`); for a line cut, "… "
    * before it for what was cut off its start (span.diff-cut) and the end words after it (span.diff-cut.diff-cut-end).
+   * `bare`: only the cut and its words, for a box that draws its lines' indent as it is.
    */
-  function dress(doc, span, row, shared = '', whole = false, { longest = null, prose = false } = {}) {
+  function dress(doc, span, row, shared = '', whole = false, { longest = null, prose = false, bare = false } = {}) {
     if (!span || !row) return;
     const text = textOf(row);
     const c = row.cut;
@@ -364,6 +393,11 @@
       e.textContent = words;
       return e;
     };
+    if (bare) {
+      if (c && c[0] > 0) span.insertBefore(mark('diff-cut', '… '), span.firstChild);
+      if (c && c[1] > 0) span.appendChild(mark('diff-cut diff-cut-end', endWords(c)));
+      return;
+    }
     const spoken = !!(doc.body && doc.body.classList && doc.body.classList.contains('vscode-using-screen-reader'));
     const { skip, hang, padded } = indentOf(row, shared, { whole, changedAt: changedAtOf(span), spoken });
     span.style.setProperty('--hang', String(hang));
@@ -393,15 +427,15 @@
 
   /* What paints the lines `rows` a row shows (media/chat.js drawChange's painter): `painter`'s colours, if any, then each
      line dressed, the indent they share taken once from them; `whole` whether they are a whole file's; `longest` the
-     characters a row holds, `path` the file of the change (dress). */
-  function painterOf(doc, rows, painter, whole = false, { longest = null, path = '' } = {}) {
+     characters a row holds, `path` the file of the change (dress); `bare` dresses only the cut lines, with their words. */
+  function painterOf(doc, rows, painter, whole = false, { longest = null, path = '', bare = false } = {}) {
     return (given) => {
       const paint = painter ? painter(given) : null;
-      const shared = sharedIndent(rows);
+      const shared = bare ? '' : sharedIndent(rows);
       const files = filesOf(Array.isArray(rows) ? rows : [], path);
       return (i, span) => {
         if (paint) paint(i, span);
-        dress(doc, span, rows[i], shared, whole, { longest, prose: PROSE.test(files[i] || '') });
+        dress(doc, span, rows[i], shared, whole, { longest, prose: PROSE.test(files[i] || ''), bare });
       };
     };
   }
@@ -415,6 +449,6 @@
       : `${breaksOf(r.t, longest).join('.')}/${joinsOf(textOf(r), longest, sharedOf(r, shared)).map((j) => j.at).join('.')}`)).join(',');
   }
 
-  return { LONG, KEEP, AROUND, WORD, HANG, LONG_WORD, WORD_REACH, JOIN_REACH, JOINS, cut, cutTo, endWords, hangOf, sharedIndent, indentOf, changedAtOf, clip,
-    breaksOf, joinsOf, breaksKey, dress, painterOf };
+  return { LIMIT, LONG, KEEP, AROUND, WORD, HANG, LONG_WORD, WORD_REACH, JOIN_REACH, JOINS, capped, cut, cutTo, endWords, hangOf, sharedIndent, indentOf,
+    changedAtOf, clip, breaksOf, joinsOf, breaksKey, dress, painterOf };
 }));

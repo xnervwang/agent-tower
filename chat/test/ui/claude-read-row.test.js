@@ -9,7 +9,8 @@
  * button, takes no focus, says nothing of being open or shut, has no hover title and no arrow, and a click on it does
  * nothing; the call's input is never under it. Its file's name is a link in the tab order, which Enter opens. A failed
  * read shows only why: the panel's sentence with the program's words folded under it (claude-tool-notes.js), or those
- * words in their box. Any other call, and a Read on an OpenCode or a Codex page, is as it was. The rows come from the
+ * words in their box. An OpenCode read on an OpenCode page is drawn the same. Any other call, and a read on a Codex
+ * page, is as it was. The rows come from the
  * view model as the engine's events make them (src/ui/view-model.js). Ids and paths are made up.
  */
 const test = require('node:test');
@@ -133,7 +134,16 @@ test('a Read on a Claude Code page is drawn so, from its call to its end; any ot
   const failed = callOf('claude', 'Read', { file_path: FILE }, { content: '<tool_use_error>File does not exist.</tool_use_error>', isError: true, fileRefusal: { reason: 'file_not_found' } });
   assert.equal(failed.item.state, 'error');
   assert.equal(RR.fixed(failed.item, 'Claude Code'), true, 'a read that failed');
-  assert.equal(RR.fixed(read.item, 'OpenCode'), false, 'an OpenCode page keeps its rows');
+  assert.equal(RR.fixed(read.item, 'OpenCode'), false, "an OpenCode page draws its own read so, not Claude Code's");
+  const ocRead = callOf('opencode', 'read', { filePath: FILE, limit: 5 }, { content: numbered(1, 5), isError: false });
+  assert.equal(RR.fixed(ocRead.running, 'OpenCode'), true, 'an OpenCode read while it runs');
+  assert.equal(RR.fixed(ocRead.item, 'OpenCode'), true, 'an OpenCode read once it has read');
+  const ocFailed = callOf('opencode', 'read', { filePath: FILE }, { content: 'File not found', isError: true });
+  assert.equal(ocFailed.item.state, 'error');
+  assert.equal(RR.fixed(ocFailed.item, 'OpenCode'), true, 'an OpenCode read that failed');
+  for (const name of ['Read', 'edit', 'grep', 'bash']) assert.equal(RR.fixed({ ...ocRead.item, name }, 'OpenCode'), false, `OpenCode ${name} keeps its row`);
+  assert.equal(RR.fixed(ocRead.item, 'Codex'), false, 'nor on a Codex page');
+  for (const agent of ['Claude Code', 'constructor', '', undefined]) assert.equal(RR.fixed(ocRead.item, agent), false, String(agent));
   assert.equal(RR.fixed(read.item, 'Codex'), false, "Codex's page keeps its own");
   for (const name of ['Edit', 'Write', 'Grep', 'Bash', 'read']) assert.equal(RR.fixed({ ...read.item, name }, 'Claude Code'), false, `${name} keeps its row`);
   assert.equal(RR.fixed({ kind: 'text', name: 'Read' }, 'Claude Code'), false, 'only a call');
@@ -181,7 +191,7 @@ test("a Read whose file's name is not a link has no link of its own; a row that 
 });
 
 test('any other row, and a Read on another page, is left as it was', () => {
-  for (const [name, agent] of [['Grep', 'Claude Code'], ['Read', 'OpenCode'], ['Read', 'Codex']]) {
+  for (const [name, agent] of [['Grep', 'Claude Code'], ['Read', 'OpenCode'], ['grep', 'OpenCode'], ['Read', 'Codex'], ['read', 'Codex']]) {
     const entry = row();
     filled(entry, { kind: 'tool', id: 'i1', name, state: 'done', input: '{"file_path":"/w/a.txt"}', result: 'x', file: { path: '/w/a.txt' } }, agent);
     assert.ok(!entry.el.classList.contains(RR.LINE), `${name} on ${agent}`);
@@ -256,8 +266,8 @@ test('a Read that failed shows only why: the sentence with the words folded unde
   assert.equal(plain.inBox.hidden, true, 'without the input');
 });
 
-test('the page paints a call row with it after claude-row-waits.js and before the failure line, on a Claude Code page only', () => {
-  assert.match(PAGE, /const RR = AGENT === 'Claude Code' && window\.ClaudeReadRow \? window\.ClaudeReadRow : null;/, 'on a Claude Code page, not on OpenCode\'s or Codex\'s');
+test('the page paints a call row with it after claude-row-waits.js and before the failure line, on a Claude Code or OpenCode page', () => {
+  assert.match(PAGE, /const RR = AGENT !== 'Codex' && window\.ClaudeReadRow \? window\.ClaudeReadRow : null;/, 'on a Claude Code or OpenCode page, not on Codex\'s');
   const paintAt = PAGE.indexOf('if (RR) RR.paint(entry, item, AGENT);');
   assert.ok(paintAt > 0, "a call's row is painted");
   const hrAt = PAGE.indexOf('if (HR) HR.paint(entry, HR.holds(item, card), freed);');
@@ -287,8 +297,8 @@ test('a click on the head of a Read reaches nothing, after its links have had th
 
 test("its style: the pointer over the head is the page's own, not the hand, and the name's focus ring is the panel's link's, on a Claude Code page", () => {
   const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(rules, /body\[data-agent="Claude Code"\] \.tool\.read-row > \.tool-head \{\s*cursor: auto;\s*\}/, 'as over the text around it');
-  assert.match(rules, /body\[data-agent="Claude Code"\] \.tool\.read-row > \.tool-head \.tool-summary\.file-link\[data-read-link\]:focus-visible \{\s*outline: var\(--at-focus-outline\);\s*outline-offset: -1px;\s*border-radius: 4px;\s*text-decoration: underline;\s*\}/,
+  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.read-row > \.tool-head \{\s*cursor: auto;\s*\}/, 'as over the text around it');
+  assert.match(rules, /body:not\(\[data-agent="Codex"\]\) \.tool\.read-row > \.tool-head \.tool-summary\.file-link\[data-read-link\]:focus-visible \{\s*outline: var\(--at-focus-outline\);\s*outline-offset: -1px;\s*border-radius: 4px;\s*text-decoration: underline;\s*\}/,
     "the page's ring on the name's own edge, with a link's corners, the name underlined");
   assert.equal(RR.LINE, 'read-row', 'the class the style sheet names');
   assert.equal(RR.LINKED, 'data-read-link', 'the attribute the style sheet names');

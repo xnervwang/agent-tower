@@ -39,6 +39,7 @@
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
+const { pointerAway } = require('./pointer-away');
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -309,7 +310,7 @@ async function run(t) {
       check(!!done, `(${where}) the turn ends with the command's box open, the Write's and the Edit's changes and a code block in the reply`, await p.evaluate(readBoxes));
       return card;
     };
-    const boxes = async (p, id, kind) => { await inTheme(p, id, kind); await page.mouse.move(5, 5); return until(async () => { const r = await p.evaluate(readBoxes); return r.bash && r.code && r.edit ? r : null; }, 15000, 300); };
+    const boxes = async (p, id, kind) => { await inTheme(p, id, kind); await pointerAway(page, p, until); return until(async () => { const r = await p.evaluate(readBoxes); return r.bash && r.code && r.edit ? r : null; }, 15000, 300); };
     /* In a dark theme's side bar: every box on the page's well, the Edit's rows laid on it, no line under the command. */
     const darkWells = (x, id) => {
       for (const [key, what] of [['bash', "the command's box"], ['write', "the Write's box"], ['edit', "the Edit's box"], ['code', 'the code block']]) {
@@ -409,7 +410,7 @@ async function run(t) {
     for (const [id, colors, drawn] of BOTH) {
       await custom(colors);
       await theme(id);
-      await page.mouse.move(5, 5);
+      await pointerAway(page, f, until);
       const r = await until(async () => { const y = await f.evaluate(readBoth); return y.ground === 'both' && y.dark === (drawn === 'dark') && y.write && y.bash && y.code ? y : null; }, 20000, 300);
       const at = `(${id} with both ${drawn === 'dark' ? 'dark' : 'light'}, side bar)`;
       if (!check(!!r && r.place === 'sidebar', `${at} the page is in the side bar with the ground 'both', drawn ${drawn}`, r || await f.evaluate(readBoth))) continue;

@@ -24,7 +24,7 @@ const isCodex = (l) => /^Open Codex Sidebar\b/.test(l) || /^Codex Plus: /.test(l
 const isOrdered = (l) => /^Stand-in: A Button With an Order\b/.test(l);
 /* This extension's buttons while agentTower.chat.tabBarButton is sidebar. */
 const SIDEBAR = 'Open the Chat Sidebar';
-const OURS_CODEX = 'Agent Tower: Open Codex in Side Bar';
+const OURS_CODEX = 'Agent Tower: Open Codex Sidebar';
 
 /* t: { page, call, check, shot, until, sleep, folder } */
 async function run(t) {

@@ -4,7 +4,8 @@
 
 'use strict';
 /*
- * A Claude Code Read's row on a Claude Code page, as the Claude Code panel's new look draws it: a line that opens
+ * A Claude Code Read's row on a Claude Code page, and an OpenCode read's on an OpenCode page, as the Claude Code
+ * panel's new look draws a Read's: a line that opens
  * nothing. What the call read is not shown under it; the file's name is a link that opens the file in an editor. So
  * the row's head is no button: it takes no focus, says nothing of being open or shut, has no hover title and no arrow,
  * and a click on it does nothing (inHead). Its file's name is the one part of it that takes the focus, a link, which
@@ -26,9 +27,11 @@
   /* The attribute on the file's name while this file made it a link of its own. */
   const LINKED = 'data-read-link';
 
-  /* Whether call `item` on the page of agent `agent` is drawn so: a Claude Code Read. */
+  /* The read call of each page that is drawn so: Claude Code's Read, OpenCode's read. */
+  const READS = { 'Claude Code': 'Read', OpenCode: 'read' };
+  /* Whether call `item` on the page of agent `agent` is drawn so: that page's read. */
   function fixed(item, agent) {
-    return agent === 'Claude Code' && !!item && item.kind === 'tool' && item.name === 'Read';
+    return Object.prototype.hasOwnProperty.call(READS, agent) && !!item && item.kind === 'tool' && item.name === READS[agent];
   }
 
   const arrowOf = (head) => [...(head.children || [])].find((c) => c.classList && c.classList.contains('chev')) || null;

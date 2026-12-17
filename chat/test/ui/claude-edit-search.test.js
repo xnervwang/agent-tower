@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests for the file an Edit's row names on a Claude Code page, which opens with the call's new text selected and in
+ * Tests for the file an Edit's row names on a Claude Code or OpenCode page, which opens with the call's new text selected and in
  * the middle of the editor, as the Claude Code panel opens it: the text the page sends (media/claude-edit-search.js,
  * its wiring in media/chat.js) and what the extension does with it (src/host/claude-edit-search.js,
  * src/ui/chat-panel.js openFile).
@@ -26,7 +26,7 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
 const edit = (input, extra = {}) => ({ kind: 'tool', name: 'Edit', input: JSON.stringify(input, null, 2), ...extra });
 
-test('an Edit on a Claude Code page looks for its new text; any other call, page or a cut input looks for nothing', () => {
+test('an Edit on a Claude Code page and an edit on an OpenCode page look for their new text; any other call, page or a cut input looks for nothing', () => {
   const input = { file_path: '/work/notes.txt', old_string: 'line 080', new_string: 'line 080 changed\nline 080 added', replace_all: false };
   assert.equal(ES.searchOf('Claude Code', edit(input)), 'line 080 changed\nline 080 added');
   assert.equal(ES.searchOf('Claude Code', edit({ ...input, new_string: '' })), '', 'an Edit that deletes puts nothing to find');
@@ -35,7 +35,14 @@ test('an Edit on a Claude Code page looks for its new text; any other call, page
   for (const name of ['Write', 'Read', 'MultiEdit', 'NotebookEdit', 'edit']) {
     assert.equal(ES.searchOf('Claude Code', { ...edit(input), name }), '', name);
   }
-  for (const agent of ['OpenCode', 'Codex', '', undefined]) assert.equal(ES.searchOf(agent, edit(input)), '', String(agent));
+  for (const agent of ['OpenCode', 'Codex', '', undefined, 'constructor']) assert.equal(ES.searchOf(agent, edit(input)), '', String(agent));
+  const ocEdit = (inp, extra = {}) => ({ kind: 'tool', name: 'edit', input: JSON.stringify(inp, null, 2), ...extra });
+  const oc = { filePath: '/work/notes.txt', oldString: 'line 080', newString: 'line 080 changed\nline 080 added' };
+  assert.equal(ES.searchOf('OpenCode', ocEdit(oc)), 'line 080 changed\nline 080 added', "OpenCode's edit");
+  assert.equal(ES.searchOf('OpenCode', ocEdit({ ...oc, newString: '' })), '', 'an OpenCode edit that deletes puts nothing to find');
+  assert.equal(ES.searchOf('OpenCode', ocEdit({ filePath: '/work/notes.txt', oldString: 'a', new_string: 'b' })), '', 'OpenCode reads newString only');
+  for (const name of ['Edit', 'write', 'read', 'patch']) assert.equal(ES.searchOf('OpenCode', { ...ocEdit(oc), name }), '', `OpenCode ${name}`);
+  for (const agent of ['Claude Code', 'Codex']) assert.equal(ES.searchOf(agent, ocEdit(oc)), '', `${agent}: not its call`);
   const cut = JSON.stringify(input, null, 2).slice(0, 40) + '\n… (900 more characters)';
   assert.equal(ES.searchOf('Claude Code', { kind: 'tool', name: 'Edit', input: cut }), '', 'an input the page keeps cut');
   assert.equal(ES.searchOf('Claude Code', { kind: 'message', name: 'Edit', input: JSON.stringify(input) }), '', 'not a call');
@@ -54,7 +61,10 @@ test('a click adds the text only on the file the Edit\'s own row names', () => {
   const entries = new Map([['it1', { summary, item: edit(input) }]]);
   const entryOf = (id) => entries.get(id);
   assert.deepEqual(ES.searchFor('Claude Code', summary, entryOf), { searchText: 'two' });
-  assert.deepEqual(ES.searchFor('OpenCode', summary, entryOf), {}, 'not on another page');
+  assert.deepEqual(ES.searchFor('Codex', summary, entryOf), {}, 'not on a Codex page');
+  const ocSummary = link(['tool-summary', 'file-link'], 'oc1');
+  entries.set('oc1', { summary: ocSummary, item: { kind: 'tool', name: 'edit', input: JSON.stringify({ filePath: '/work/notes.txt', oldString: 'one', newString: 'two' }) } });
+  assert.deepEqual(ES.searchFor('OpenCode', ocSummary, entryOf), { searchText: 'two' }, 'an OpenCode edit\'s row');
   const inReply = link(['file-link'], 'it1');
   assert.deepEqual(ES.searchFor('Claude Code', inReply, entryOf), {}, 'a file a reply names opens as before');
   const other = link(['tool-summary', 'file-link'], 'it1');
@@ -67,13 +77,14 @@ test('a click adds the text only on the file the Edit\'s own row names', () => {
 test('the page loads the rule before chat.js, and a click on a row\'s file adds what it gives to openFile', () => {
   assert.ok(order.at('claude-edit-search.js') >= 0, 'the page loads it');
   assert.ok(order.at('claude-edit-search.js') < order.at('chat.js'), 'before chat.js');
-  assert.match(PAGE, /const EQ = AGENT === 'Claude Code' && window\.ClaudeEditSearch \? window\.ClaudeEditSearch : null;/, 'on a Claude Code page only');
+  assert.match(PAGE, /const EQ = AGENT !== 'Codex' && window\.ClaudeEditSearch \? window\.ClaudeEditSearch : null;/, 'on a Claude Code or OpenCode page');
   assert.match(PAGE, /const file = target\.closest\('\.file-link'\);\n\s*if \(file && file\.dataset\.path\) \{\n\s*e\.preventDefault\(\);\n\s*api\.postMessage\(\{ type: 'openFile', path: file\.dataset\.path, line: Number\(file\.dataset\.line\) \|\| 0, col: Number\(file\.dataset\.col\) \|\| 0,\n\s*\.\.\.\(EQ \? EQ\.searchFor\(AGENT, file, \(id\) => nodes\.get\(id\)\) : \{\}\) \}\);/);
 });
 
-test('the extension takes the text from a Claude Code conversation only, up to the length the page keeps', () => {
+test('the extension takes the text from a Claude Code or OpenCode conversation only, up to the length the page keeps', () => {
   assert.equal(search.searchTextOf({ searchText: 'two' }, 'claude'), 'two');
-  for (const engine of ['opencode', 'codex', '', undefined]) assert.equal(search.searchTextOf({ searchText: 'two' }, engine), '', String(engine));
+  assert.equal(search.searchTextOf({ searchText: 'two' }, 'opencode'), 'two');
+  for (const engine of ['codex', '', undefined]) assert.equal(search.searchTextOf({ searchText: 'two' }, engine), '', String(engine));
   for (const v of ['', 7, null, undefined, ['two']]) assert.equal(search.searchTextOf({ searchText: v }, 'claude'), '', String(v));
   assert.equal(search.searchTextOf({ searchText: 'x'.repeat(search.MAX_TEXT) }, 'claude').length, search.MAX_TEXT);
   assert.equal(search.searchTextOf({ searchText: 'x'.repeat(search.MAX_TEXT + 1) }, 'claude'), '', 'longer than the page sends');
@@ -251,11 +262,11 @@ test('an open file VS Code reads again after the edit gets the text selected the
   } finally { s.chat.dispose(); fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test('the openFile message selects on a Claude Code conversation only; a file the text editor cannot show, or one not there, opens as before', async () => {
+test('the openFile message selects on a Claude Code or OpenCode conversation only; a file the text editor cannot show, or one not there, opens as before', async () => {
   const root = tmp();
   const file = path.join(root, 'notes.txt');
   fs.writeFileSync(file, 'one\ntwo\n');
-  for (const engine of ['claude', 'opencode']) {
+  for (const engine of ['claude', 'opencode', 'codex']) {
     const s = setup(root, engine);
     const calls = [];
     const open = s.chat.openFile.bind(s.chat);
@@ -265,10 +276,10 @@ test('the openFile message selects on a Claude Code conversation only; a file th
       s.panel.fromPage({ type: 'ready' });
       s.panel.fromPage({ type: 'openFile', path: file, line: 0, col: 0, searchText: 'two' });
       await done;
-      assert.deepEqual(calls.pop(), [file, 0, 0, engine === 'claude' ? 'two' : '']);
+      assert.deepEqual(calls.pop(), [file, 0, 0, engine !== 'codex' ? 'two' : '']);
       const opened = s.vscode.rec.commands.filter((c) => c[0] === 'vscode.open');
-      if (engine === 'claude') {
-        assert.deepEqual(sel(s.docs.get(file).editor), [1, 0, 1, 3], 'Claude Code: selected');
+      if (engine !== 'codex') {
+        assert.deepEqual(sel(s.docs.get(file).editor), [1, 0, 1, 3], `${engine}: selected`);
         assert.equal(opened.length, 0);
       } else {
         assert.equal(s.shown.length, 0, `${engine}: opened as before`);

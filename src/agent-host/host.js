@@ -74,6 +74,7 @@
  *                                         made for a page that waits for its first message (standsBy) is not listed
  *   info { key }                          the conversation's info() rows for its information box, or null
  *   runInBackground { key, toolId }       moves a call running in the foreground to the background ('moved', 'notFound', ...)
+ *   commandOutput { key, toolId }         what a call running in the foreground has printed so far, or null
  *   contextUsage { key, estimate }        the context window's use by category, or null
  *   sideQuestion { key, question, history }  what the conversation's sideQuestion() resolves to; one asked at a time for
  *                                         each conversation, which cancelSideQuestion { key } withdraws
@@ -348,6 +349,22 @@ function createHost(deps) {
     return w;
   };
 
+  /* When the user last wrote in the conversation. An engine's lastUserAt may count the messages that were not the
+     user's as well (Codex's does): once the host has seen one (another conversation's, a notice, a wake-up:
+     turn-owner.js), in its history or since, it is the latest of the user's own messages the host has seen, or the
+     engine's lastUserAt as the host took the conversation up where that is later than every message that was not. */
+  function userAtOf(rec) {
+    return rec.otherAt > 0 ? rec.userAt : Math.max(Number(rec.conv.lastUserAt) || 0, rec.userAt);
+  }
+  /* Takes a userMessage of the conversation into userAtOf's times, by whose it is (turn-owner.js); `at` for one that
+     gives no time. */
+  function noteMessage(rec, ev, owner, at) {
+    if (!ev || ev.type !== 'userMessage') return;
+    const t = Number(ev.at) || at;
+    if (owner === 'other') rec.otherAt = Math.max(rec.otherAt, t);
+    else if (owner === 'user') rec.userAt = Math.max(rec.userAt, t);
+  }
+
   function snapOf(rec) {
     const c = rec.conv;
     const read = (f, dflt) => { try { const v = f(); return v === undefined ? dflt : v; } catch (_) { return dflt; } };
@@ -593,7 +610,7 @@ function createHost(deps) {
     rec.journal.append(seq, ev, json);
     if (ev.type === 'turnEnd') for (const fn of rec.endWaiters.splice(0)) fn(ev);
     if (handedAt.size && HANDED_OVER.has(ev.type) && ev.synthetic !== true) handedOver(rec);
-    rec.owner.event(ev);
+    noteMessage(rec, ev, rec.owner.event(ev), now());
     if (ev.type === 'turnEnd') rec.lastTurnByUser = rec.owner.byUser();
     rec.quiet.event(ev);
     /* A turn after one that said something: the engine's lastReplyAt is now that reply as the engine gives it, which
@@ -649,10 +666,14 @@ function createHost(deps) {
       held: new Set(), queuedItems: 0,
       /* The quiet check of its turns, when the latest that ended was quiet (0 when it said something), and its last reply
          that said something, for noteState. */
-      quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0 };
+      quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0,
+      /* When the user last wrote in it (userAtOf), and the latest message in it that was not the user's. */
+      userAt: 0, otherAt: 0 };
     /* Whose its latest turn is, from its history and the events an earlier host took, as a chat page tells it. */
-    for (const ev of base) rec.owner.event(ev);
-    if (saved) for (const x of saved.events) rec.owner.event(x.ev);
+    for (const ev of base) noteMessage(rec, ev, rec.owner.event(ev), 0);
+    if (saved) for (const x of saved.events) noteMessage(rec, x.ev, rec.owner.event(x.ev), 0);
+    const userAt = Number(conv.lastUserAt) || 0;
+    if (userAt > rec.otherAt) rec.userAt = Math.max(rec.userAt, userAt);
     rec.lastTurnByUser = rec.owner.byUser();
     /* What the history says still runs counts as background work until an event says otherwise. */
     for (const ev of base) if (ev && (ev.type === 'background' || ev.type === 'subagent' || ev.type === 'pending')) track(rec, ev);
@@ -1054,6 +1075,10 @@ function createHost(deps) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.runInBackground === 'function' ? rec.conv.runInBackground(String(p.toolId || '')) : 'notFound';
     },
+    async commandOutput(p) {
+      const rec = recordOrThrow(p && p.key);
+      return typeof rec.conv.commandOutput === 'function' ? rec.conv.commandOutput(String(p.toolId || '')) : null;
+    },
     async contextUsage(p) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.contextUsage === 'function' ? rec.conv.contextUsage({ estimate: p.estimate === true }) : null;
@@ -1231,7 +1256,7 @@ function createHost(deps) {
     windowResult(p, c) { return actions.answer(c, p || {}); },
     module(p, c) { return parts().call(p || {}, c); },
   };
-  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'stopBackground',
+  const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'commandOutput', 'stopBackground',
     'takeBack', 'sendNow']);
 
   function answer(c, id, method, params) {
@@ -1338,7 +1363,7 @@ function createHost(deps) {
 
   function parts() {
     if (!moduleParts) {
-      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, standsBy, recordOut,
+      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, standsBy, userAtOf, recordOut,
         send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log,
         listSessions: (opts) => listings.run(listingKey(null, opts), () => backendOrThrow().listSessions(opts)),
         hand: (key, text, extra) => { const rec = records.get(String(key || '')); return rec ? hand(rec, String(text || ''), extra && Object.keys(extra).length ? extra : undefined) : null; } });
