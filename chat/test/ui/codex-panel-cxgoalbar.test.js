@@ -97,5 +97,5 @@ test('on a page no wider than 440px Work locally shows its icon alone', () => {
 test("the goal bar's buttons have the page's own hover box and an 8% fill under the pointer, as on Codex's panel", () => {
   assert.match(ruleOf(styleOf(), '.goal-bar button:hover'), /background: color-mix\(in srgb, var\(--vscode-foreground\) 8%, transparent\);/);
   const js = fs.readFileSync(path.join(__dirname, '../../media/codex-chrome.js'), 'utf8');
-  assert.match(js, /closest\('\.goal-bar button\[data-goal\]'\)[\s\S]{0,200}tip\(b, \(\) => \[b\.getAttribute\('aria-label'\) \|\| words\], \{ around: true \}\);/);
+  assert.match(js, /closest\('\.goal-bar button\[data-goal\]'\)[\s\S]{0,200}tip\(b, \(\) => \[b\.getAttribute\('aria-label'\) \|\| words\], \{ around: true, side: 'top' \}\);/);
 });

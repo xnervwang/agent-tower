@@ -2130,9 +2130,9 @@
       if (!b || b.dataset.cxGoalTip === '1') return;
       b.dataset.cxGoalTip = '1';
       const words = b.getAttribute('aria-label') || b.title || '';
-      tip(b, () => [b.getAttribute('aria-label') || words], { around: true });
+      tip(b, () => [b.getAttribute('aria-label') || words], { around: true, side: 'top' });
       clearTimeout(tipTimer);
-      tipTimer = setTimeout(() => showTip(b, [b.getAttribute('aria-label') || words], { around: true }), 300);
+      tipTimer = setTimeout(() => showTip(b, [b.getAttribute('aria-label') || words], { around: true, side: 'top' }), 300);
     });
     where.append(whereBtn);
     if (deps.form && deps.form.parentNode) deps.form.parentNode.insertBefore(where, deps.form);
