@@ -318,15 +318,16 @@ async function run(t) {
         'the model menu stands 8px over the inside of the box, over the line, which it hides', m);
       await page.keyboard.press('Escape');
       await until(async () => !(await f.evaluate(readLine)).model || null, 5000, 100);
-      /* The box over the ring stands 7px over the box's top too, over the line. */
+      /* The box over the ring stands over the line too, 8px over the box's top (6px in a view under 340px wide), as
+         claude-ring-empty measures the panel's new look placing it. */
       if (await f.evaluate(() => { const r = document.getElementById('ring'); return !!r && r.getClientRects().length > 0; })) {
         await f.hover('#ring');
         const b = await until(async () => {
           const x = await f.evaluate(readLine);
-          const box = await f.evaluate(() => { const e = document.getElementById('ctxBox'); return e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect().bottom : null; });
-          return box === null || !x.line ? null : { ...x, ctx: box };
+          const box = await f.evaluate(() => { const e = document.getElementById('ctxBox'); return e && !e.hidden && e.getClientRects().length ? { bottom: e.getBoundingClientRect().bottom, view: innerWidth } : null; });
+          return box === null || !x.line ? null : { ...x, ctx: box.bottom, view: box.view };
         }, 5000, 100);
-        check(!!b && near(b.ctx, b.box.top - 7), "the box over the ring ends 7px over the box's top, over the line", b);
+        check(!!b && near(b.ctx, b.box.top - (b.view < 340 ? 6 : 8)), "the box over the ring ends 8px over the box's top (6px in a view under 340px), over the line", b);
         await pointerAway(page, f, until);
       }
     }

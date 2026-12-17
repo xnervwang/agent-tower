@@ -86,9 +86,12 @@ function readRun() {
   const q = (sel) => (dlg ? dlg.querySelector(sel) : null);
   const main = q('.map-tree > .map-card.map-main');
   const sub = q('.map-children .map-card.map-row');
+  /* A dot's ring: an inset shadow as claude-map-states.css draws this conversation's, or else its border. */
+  const ringOf = (c) => { const m = c && /^(.+?)\s+0px\s+0px\s+0px\s+([\d.]+)px\s+inset$/.exec(c.boxShadow);
+    return m ? { border: `${m[2]}px`, ring: m[1] } : { border: c ? c.borderTopWidth : '', ring: c ? c.borderTopColor : '' }; };
   const dot = (row) => { const d = row ? row.querySelector('.map-line > .map-dot') : null; const c = cs(d);
     return d ? { cls: [...d.classList].find((x) => x.startsWith('dot-')) || '', box: box(d), fill: c.backgroundColor, opacity: c.opacity, mask: c.maskImage || c.webkitMaskImage || '',
-      border: c.borderTopWidth, ring: c.borderTopColor } : null; };
+      ...ringOf(c) } : null; };
   const headDot = q('.map-top > .map-dot');
   const hc = cs(headDot);
   const dc = cs(dlg);
@@ -101,8 +104,8 @@ function readRun() {
     sub: sub ? { name: text(sub.querySelector('.map-name')), ink: cs(sub.querySelector('.map-name')).color, dot: dot(sub), card: box(sub), nums: box(sub.querySelector('.map-nums')),
       numsText: text(sub.querySelector('.map-nums')), step: text(sub.querySelector('.map-meta:not(.map-nums)')), go: box(sub.querySelector(':scope > .map-go')),
       goInk: (cs(sub.querySelector(':scope > .map-go')) || {}).color } : null,
-    headDot: headDot ? { cls: [...headDot.classList].find((x) => x.startsWith('dot-')) || '', fill: hc.backgroundColor, opacity: hc.opacity, border: hc.borderTopWidth,
-      ring: hc.borderTopColor } : null,
+    headDot: headDot ? { cls: [...headDot.classList].find((x) => x.startsWith('dot-')) || '', fill: hc.backgroundColor, opacity: hc.opacity,
+      ...ringOf(hc) } : null,
     want: { raised: fill('var(--at-raised)'), edge: ink('var(--at-float-border)'), strong: ink('var(--cc-ink-strong)'), read: ink('var(--cc-ink-read)'), quiet: ink('var(--cc-dialog-quiet)'),
       icon: parseFloat(getComputedStyle(document.body).getPropertyValue('--cc-icon')) || 16 },
   };
