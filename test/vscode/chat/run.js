@@ -4582,6 +4582,11 @@ async function main() {
        nothing; in a dark and a light theme and opened again from the transcript, on the stand-in claude program
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
+    /* Where a Claude Code Edit's or Write's long words break on its row, as the Claude Code panel's new look breaks them: a
+       <wbr> after a long word's punctuation, its arrows and flags kept on one row, the rows the panel's are on at as many
+       columns, on a page 393 and 346 pixels wide in a dark theme and 346 in a light one, on the stand-in claude program
+       (lib/claude-long-words.js). */
+    if (!real && step('claude-long-words')) await require('./lib/claude-long-words').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
