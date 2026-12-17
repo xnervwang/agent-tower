@@ -339,7 +339,7 @@ async function run(t) {
   check(!!close && pushed.shown && pushed.item === close.prev && Math.abs(pushed.bottom - (close.next - 24)) <= 0.5 && pushed.top < 10 && Math.abs(pushed.cut) <= 0.5,
     'the message before one 50 px from the top stays pinned, pushed up 24px clear of it and cut off at the top of the log', { close, pushed });
   await picture('g06d-pinned-pushed-dark', { features: ['pinned prompt pushed up'], part: EDITOR,
-    expect: 'At the top of the conversation the pinned copy of your earlier message is partly pushed up out of view: only its lower part shows, cut off cleanly at the top edge of the conversation, with nothing of it over the tab\'s header above. A short gap below it, your next message\'s box comes up, whole and unpinned. No row shows between the top of the conversation and the pinned copy.' });
+    expect: 'At the top of the conversation the pinned copy of your earlier message is partly pushed up out of view: only its lower part shows, cut off cleanly at the top edge of the conversation, with nothing of it over the tab\'s header above. In the short gap below it the end of that earlier turn may show (a reply\'s small buttons), then your next message\'s box comes up, whole and unpinned, perhaps with the focus ring of the click on the pin before. No row shows between the top of the conversation and the pinned copy.' });
   /* The last line of a turn 10 px under the pin, the next message below it: the message stays pinned, no higher than
      where it stands and no lower than 24px over the next message's box. */
   const placeTurnEnd = (below) => chat.evaluate(async (below) => {

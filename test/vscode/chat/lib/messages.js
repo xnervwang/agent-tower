@@ -326,8 +326,8 @@ async function run(t) {
     expect: 'Fix CI scrolled so that Release work\'s last message has just gone above the top of the log. Pinned over the top of the log is a copy of it: its time and "The release notes have a plan." with "Demo: page-long" after it, on one or two lines. The copy has a faint grey background and a red bar on its left, in Release work\'s colour, not the blue of the user\'s own messages; nothing of the rows under it shows through it. Below it the reply\'s paragraphs go on ("Step 2 of the plan: …" and on); the first of them may be under the copy.' });
 
   // M11. A message answered in one line is pinned too once it has scrolled up past where the pin stands, as in the
-  //      Claude Code panel's new look: the next message, coming up 60 px from the top, pushes the pin up rather than
-  //      taking it away, its bottom 24px over that message's row, whose sender's name is over its box.
+  //      Claude Code panel's new look: the next message, its row coming up 60 px from the top, pushes the pin up rather
+  //      than taking it away, its bottom 24px over that row, whose sender's name is over its box.
   const short = await yf.evaluate(() => new Promise((done) => {
     const log = document.getElementById('log');
     const lt = log.getBoundingClientRect().top;
@@ -336,7 +336,7 @@ async function run(t) {
       if (!ms[i].classList.contains('peer')) continue;
       const box = ms[i].querySelector('.user-box').getBoundingClientRect();
       const next = ms[i + 1].querySelector('.user-box').getBoundingClientRect().top;
-      const want = log.scrollTop + next - lt - 60;
+      const want = log.scrollTop + ms[i + 1].getBoundingClientRect().top - lt - 60;
       if (next - box.bottom >= 120 || want < 0 || want > log.scrollHeight - log.clientHeight) continue;
       const text = ms[i].querySelector('.bubble').textContent;
       /* The page places the pin in the frame its scroll event asks for, before a frame asked for from this listener. */
