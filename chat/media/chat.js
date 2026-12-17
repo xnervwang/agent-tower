@@ -7066,6 +7066,9 @@
         entry.state.title = declined ? String(item.result || '').trim() : opensPage ? 'Open the page it got in an editor' : '';
         if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !declined.reason && !feedback)) setOpen(entry, true);
         else entry.head.setAttribute('aria-expanded', entry.open ? 'true' : 'false');
+        /* On a Claude Code or OpenCode page a shell command of one row has its output follow it with no line between
+           them, but not a call auto mode refused, whose row says why (claude-shell-box.js, claude-row-look.css). */
+        if (AGENT !== 'Codex' && window.ClaudeShellBox) entry.inBox.classList.toggle('one-row', ccShell && !blocked && window.ClaudeShellBox.oneRow(shownInput(entry, item.input)));
         /* Any other closed row gets its input and output once it is opened. */
         if (entry.open || prompt != null) {
           setText(entry, 'inShown', entry.inPre, prompt != null ? prompt : shownInput(entry, item.input));
