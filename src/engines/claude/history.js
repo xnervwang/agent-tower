@@ -119,6 +119,7 @@ const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, synthet
   promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta, failureOf } = require('./mapper');
 const { patchOf } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
+const { searchCountOf } = require('./search-count');
 const { problemsFound, problemsOfContext } = require('./ide-tools');
 const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subagent-data');
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
@@ -1139,6 +1140,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         /* The lines a Read gave, as while it ran (read-lines.js). */
         const lines = readLinesOf(tools.get(id), ev.content, single ? r.toolUseResult : null, ev.isError);
         if (lines) ev.display = { ...ev.display, lines };
+        /* What a Grep or a Glob found, as while it ran (search-count.js). */
+        const search = searchCountOf(tools.get(id), ev.content, single ? r.toolUseResult : null, ev.isError);
+        if (search) ev.display = { ...ev.display, search };
         /* An AskUserQuestion call answered or declined: its question, in its place from when it was asked, as while
            it ran; an answered one filled in as the transcript's account of the call says. */
         const ask = asks.get(id);
@@ -1311,6 +1315,8 @@ async function subagentEvents(file, priced, seen = () => {}) {
         if (patch) ev.display = { patch };
         const lines = readLinesOf(tools.get(ev.id), ev.content, results.length === 1 ? r.toolUseResult : null, ev.isError);
         if (lines) ev.display = { ...ev.display, lines };
+        const search = searchCountOf(tools.get(ev.id), ev.content, results.length === 1 ? r.toolUseResult : null, ev.isError);
+        if (search) ev.display = { ...ev.display, search };
         out.push(ev);
       }
     }
