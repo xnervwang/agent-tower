@@ -194,6 +194,9 @@ const STYLES = Object.freeze([
   /* The title of a request card whose folder line names the file too, held to four lines, after claude-look.css, whose
      display of the title it replaces. */
   ['media', 'claude-file-named.css'],
+  /* The figure on the top edge of an open request card, after chat.css, whose rule for the card's place in the log it
+     adds to. */
+  ['media', 'claude-perch.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([
@@ -269,6 +272,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-card-groups.js'],
   /* After claude-command-cap.js, whose measures it uses. */
   ['media', 'claude-box-cap.js'],
+  /* After claude-command-cap.js, whose view it uses. */
+  ['media', 'claude-perch.js'],
   ['media', 'claude-pointer-leads.js'],
   /* The program's version at the foot of the command menu, which chat.js reads as window.ClaudeVersionRow. */
   ['media', 'claude-version-row.js'],

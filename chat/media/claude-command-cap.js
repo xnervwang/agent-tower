@@ -86,12 +86,14 @@
   /* Whether log `log` holds a request waiting for its answer (a permission, question or dialog card that is not settled)
      and nothing of the conversation besides: no row but the working line, the queue while it is empty, and requests
      answered that leave no row of their own (hidden). The panel keeps its requests out of the conversation's messages,
-     so a conversation whose program asks before its first message has, for the panel, nothing in it yet. */
+     so a conversation whose program asks before its first message has, for the panel, nothing in it yet. The figure on a
+     card's top (claude-perch.js, data-perch) is part of its card. */
   function asksOnly(log) {
     if (!log || !log.children) return false;
     let waits = false;
     for (const e of Array.from(log.children)) {
       if (e.id === 'status' || (e.id === 'queued' && !e.firstElementChild && !e.textContent)) continue;
+      if (e.dataset && e.dataset.perch !== undefined) continue;
       if (!isAsk(e)) return false;
       if (!e.classList.contains('settled')) waits = true;
       else if (!e.hidden) return false;
