@@ -2264,7 +2264,13 @@
             const row = el('div', 'cl-usage-model');
             row.append(el('span', 'cl-value', m.label));
             if (m.cost) row.append(el('span', 'cl-value', m.cost));
-            row.append(el('span', 'cl-help', m.tokens));
+            /* The counts in pieces that each stay on one line, as the panel's, so a narrow box breaks between them. */
+            const counts = el('span', 'cl-help cl-usage-counts');
+            String(m.tokens).split(/(?<=,) /).forEach((piece, i) => {
+              if (i) counts.append(document.createTextNode(' '));
+              counts.append(el('span', '', piece));
+            });
+            row.append(counts);
             list.append(row);
           }
           use.append(list);
@@ -2622,7 +2628,7 @@
       else {
         out.push(...mcpLines(v, null));
         if (!servers.length) {
-          if (!v.loadError && !(dialog.mcpResult && !dialog.mcpResult.warn)) out.push(el('p', 'cl-dialog-message', 'No MCP servers configured'));
+          if (!v.loadError && !(dialog.mcpResult && !dialog.mcpResult.warn)) out.push(el('p', 'cl-dialog-message cl-mcp-none', 'No MCP servers configured'));
         } else {
           const filter = el('input', 'cl-input cl-search cl-mcp-filter');
           filter.type = 'text';

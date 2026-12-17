@@ -79,3 +79,22 @@ test('before the first reply an agent that gives no account is not shown as fail
   const used = U.usageView({ contextUsed: 1000, contextWindow: 100000 }, { breakdown: true, ask });
   assert.equal(used.failed, 'Couldn’t load context usage: the agent gave no breakdown', 'after a reply it still is');
 });
+
+test('Account and usage keeps its section words for a screen reader and sets each value at the right edge', () => {
+  const title = rule(EX, `${SCOPE}.cl-usage-box .cl-section > .cl-section-title`);
+  assert.equal(title.position, 'absolute');
+  assert.equal(title['clip-path'], 'inset(50%)');
+  assert.equal(rule(EX, `${SCOPE}.cl-usage-box .cl-rows`)['grid-template-columns'], 'max-content minmax(0, 1fr)');
+  assert.equal(rule(EX, `${SCOPE}.cl-usage-box .cl-rows > .cl-value`)['text-align'], 'right');
+  assert.equal(rule(EX, `${SCOPE}.cl-usage-models > .cl-label`)['font-weight'], '600');
+  assert.equal(rule(EX, `${SCOPE}.cl-usage-models > .cl-label`).color, 'var(--at-ink-read)');
+  assert.equal(rule(EX, `${SCOPE}.cl-usage-counts > span`)['white-space'], 'nowrap');
+  assert.equal(rule(EX, `${SCOPE}.cl-mcp-box .cl-mcp-none`)['text-align'], 'center');
+});
+
+test('each model\'s counts are drawn in pieces that break between them, and an empty MCP list is marked', () => {
+  const src = fs.readFileSync(path.join(MEDIA, 'claude-extras.js'), 'utf8');
+  assert.match(src, /el\('span', 'cl-help cl-usage-counts'\)/);
+  assert.match(src, /split\(\/\(\?<=,\) \/\)/);
+  assert.match(src, /'cl-dialog-message cl-mcp-none', 'No MCP servers configured'/);
+});
