@@ -17,9 +17,10 @@
  *             error ink, on a second line too where it wraps; the record's other lines in the text colour
  *   git       one line all in the error ink, not held
  *
- * The error ink is compared with the colour the panel's own formula gives from the theme's error colour, worked out in
- * the page apart from the page's CSS (lib/claude-error-ink.js INK), a channel off by one at most; heights within half
- * a pixel of rows of the box's line height. Show more then shows the five lines whole, none held, the last still in
+ * In Default High Contrast each failed command's box has the error ink for its edge, the line under its command
+ * keeping its own colour. The error ink is compared with the colour the panel's own formula gives from the theme's
+ * error colour, worked out in the page apart from the page's CSS (lib/claude-error-ink.js INK), a channel off by one
+ * at most; heights within half a pixel of rows of the box's line height. Show more then shows the five lines whole, none held, the last still in
  * the error ink. The theme, the layout and the tab are put back as they were.
  */
 const common = require('./t3-replies-common');
@@ -61,8 +62,12 @@ function readFailed(ink) {
         own: s.style.getPropertyValue('--out-rows'), cut: s.scrollHeight - s.clientHeight > 1, ws: c.whiteSpace, indent: c.textIndent, color: rgba(c.color),
         red: [...s.querySelectorAll('.out-error')].map((e) => ({ text: e.textContent, color: rgba(getComputedStyle(e).color) })) };
     });
+    const body = row.querySelector(':scope > .tool-body');
+    const edge = body ? getComputedStyle(body) : null;
     return { cmd, failed: out.classList.contains('out-failed'), held: out.classList.contains('out-held'), lh, width: r2(width), font: parseFloat(pc.fontSize),
-      maxHeight: pc.maxHeight, text: pre.textContent, color: rgba(pc.color),
+      maxHeight: pc.maxHeight, text: pre.textContent, color: rgba(pc.color), shell: row.classList.contains('cc-shell'),
+      edge: edge && parseFloat(edge.borderTopWidth) > 0 ? rgba(edge.borderTopColor) : null,
+      parting: rgba(getComputedStyle(out).borderTopColor),
       exit: exit ? { text: exit.textContent.replace(/\n$/, ''), color: rgba(getComputedStyle(exit).color) } : null, lines,
       more: shown(row.querySelector('.out-more')) ? row.querySelector('.out-more').textContent : '', open: shown(row.querySelector('.out-open')) };
   });
@@ -130,6 +135,13 @@ async function run(t) {
         check(same(l.color, missing.color) && !same(l.color, v.want), `${name}: the rest of the line is in the box's text colour`, { line: l.color, box: missing.color });
         check(!missing.more && !missing.open, `${name}: no Show more under it`, { more: missing.more, open: missing.open });
       }
+      /* In a high contrast theme each failed command's box has the error ink for its edge, the line under its command
+         keeping its own colour; in the other themes no edge is in that ink. */
+      const shells = FAILED.calls.filter((k) => k.tool === 'Bash').map((k) => box(v, k.key));
+      if (kind === 'hc') {
+        check(shells.every((b) => !!b && same(b.edge, v.want) && !same(b.parting, v.want)), `${name}: each failed command's box has the error ink for its edge, the line under the command its own`,
+          shells.map((b) => b && { edge: b.edge, parting: b.parting, want: v.want }));
+      } else check(shells.every((b) => !!b && !same(b.edge, v.want)), `${name}: no failed command's box has an edge in the error ink`, shells.map((b) => b && b.edge));
 
       // FO3. Five long lines held to six, four, four, two and four rows, the last in the error ink, Show more under them.
       const rows = box(v, 'rows');
@@ -181,7 +193,7 @@ async function run(t) {
       const look = kind === 'dark' ? 'a dark page' : kind === 'light' ? 'a white page' : 'a black page with its bright edges';
       const take = { dark: (o) => shot('claude-failed-out-01-dark', o), light: (o) => shot('claude-failed-out-03-light', o), hc: (o) => shot('claude-failed-out-04-high-contrast', o) }[kind];
       await take({ ...opts,
-        expect: `A Claude Code conversation in ${name}, ${look}, its page about ${WIDTH} pixels wide. The row "Bash Run the fail-rows script" with "Exit code 1" at its right and its box: "step one: the quick brown fox…" on six rows, "step two…" and "step three…" on four each, "step four…" on two, then "error: the build stopped…" on four rows in red, each block's last row ending in "…" and its rows after the first set in by two characters; "Show more" and "Open in editor" under them. Under it "Bash Run the fail-far script": "running the checks", then a line on eight rows ending in "…" with only "error:" in red on its second row. Not: a line running on without "…", all lines on two rows, red outside the words named.` });
+        expect: `A Claude Code conversation in ${name}, ${look}, its page about ${WIDTH} pixels wide. The row "Bash Run the fail-rows script" with "Exit code 1" at its right and its box: "step one: the quick brown fox…" on six rows, "step two…" and "step three…" on four each, "step four…" on two, then "error: the build stopped…" on four rows in red, each block's last row ending in "…" and its rows after the first set in by two characters; "Show more" and "Open in editor" under them. Under it "Bash Run the fail-far script": "running the checks", then a line on eight rows ending in "…" with only "error:" in red on its second row.${kind === 'hc' ? ' Each of the two boxes has a red edge, the line under its command in the bright blue of the theme\'s edges.' : ''} Not: a line running on without "…", all lines on two rows, red outside the words named${kind === 'hc' ? ', a box edged in blue' : ''}.` });
       if (kind === 'dark') {
         await c.f.evaluate((cmd) => {
           const row = [...document.querySelectorAll('#log .tool')].find((r) => (r.querySelector('.tool-in pre') || {}).textContent === cmd);

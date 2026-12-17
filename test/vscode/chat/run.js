@@ -4585,7 +4585,8 @@ async function main() {
     /* What a failed command printed, line by line on a Claude Code page about 742 pixels wide, as the new look draws
        it: its errors in the panel's error ink, a PowerShell record's message among them, the lines of a long output
        held to six, four, two or eight rows, Show more under them and every line whole after it, in a dark, a light
-       and a high contrast theme, on the stand-in claude program (lib/claude-failed-out.js). */
+       and a high contrast theme, where the box is edged in the error ink, on the stand-in claude program
+       (lib/claude-failed-out.js). */
     if (!real && step('claude-failed-out')) await require('./lib/claude-failed-out').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));

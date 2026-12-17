@@ -10,7 +10,7 @@
  * PowerShell record's message among them; in a box whose output opens in an editor, each line held to rows (the first
  * six, the next two four, a line with an error four, the rest two, a line whose error starts past the first row eight),
  * one row more when only one would be left unseen, Show more under a box with a line held short; nothing held once the
- * whole output shows. A Codex page keeps its own box.
+ * whole output shows; in a high contrast theme the box edged in the error ink. A Codex page keeps its own box.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -343,7 +343,12 @@ test('every line wraps set in, its errors in the error ink, a held one to its ro
   assert.deepEqual(of(rules, `${P}.out-held .out-fail.out-near`), clamp(4));
   assert.deepEqual(of(rules, `${P}.out-held .out-fail.out-first`), clamp(6));
   assert.deepEqual(of(rules, `${P}.out-held pre.out-spare`), { '--out-spare': '1' });
-  assert.ok(rules.every((r) => r.selector.startsWith('body:not([data-agent="Codex"])')), 'a Codex page keeps its own box');
+  assert.deepEqual(of(rules, 'body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell:has(> .tool-head > .exit-code:not([hidden])) > .tool-body'),
+    { 'border-color': 'var(--cc-error-text)' }, 'in a high contrast theme a failed command\'s box has the error ink for its edge');
+  assert.ok(rules.every((r) => /^body(?:\.vscode-high-contrast)?:not\(\[data-agent="Codex"\]\)/.test(r.selector)), 'a Codex page keeps its own box');
+  /* The row's exit code is that span in its head (chat.js), hidden while it has none. */
+  assert.match(PAGE, /entry\.exit = el\('span', 'exit-code'\);/);
+  assert.match(PAGE, /entry\.exit\.hidden = code == null;/);
   /* The error ink is the panel's, worked out in claude-error-ink.css for these pages. */
   const ink = fs.readFileSync(path.join(ROOT, 'media', 'claude-error-ink.css'), 'utf8');
   assert.match(ink, /body:not\(\[data-agent="Codex"\]\) \{\s*--cc-error:[^}]*--cc-error-text:/);
