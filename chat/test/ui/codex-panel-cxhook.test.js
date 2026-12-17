@@ -40,7 +40,8 @@ test("a hook's feedback has no dot and no line of the turn's rows", () => {
 test('its words keep to the right part of the log, cut on their one line where that is too narrow', () => {
   const body = rule('body.cx-tl #log details.aside.cx-hook:not(.cx-notice) .cx-fold-line');
   assert.ok(body, 'a rule for the folded line');
-  assert.match(body, /max-width:\s*62%/);
+  assert.match(body, /max-width:\s*calc\(70% - 25px\)/);
+  assert.match(body, /margin-right:\s*6px/);
   assert.match(body, /margin-left:\s*auto/);
   const fold = rule('.cx-fold-line');
   assert.match(fold, /white-space:\s*nowrap/);

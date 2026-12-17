@@ -52,11 +52,11 @@ function decls(css, sel) {
 const CARD = 'body.cx-tl #log .changes-card';
 const EDGE = 'color-mix(in srgb, var(--vscode-foreground) 8%, transparent)';
 
-test('the card is on the page\'s own ground in a 1px edge of the words\' colour at 8%, rounded 10px', () => {
+test('the card is on the input boxes\' colour at half strength in a 1px edge of the words\' colour at 8%, rounded 10px', () => {
   const box = decls(TL, `${CARD} .changes-box`);
   assert.equal(box.border, `1px solid ${EDGE}`);
   assert.equal(box['border-radius'], '10px');
-  assert.match(box.background || '', /var\(--vscode-editor-background\) 50%, transparent/);
+  assert.match(box.background || '', /var\(--vscode-input-background, var\(--vscode-editor-background\)\) 50%, transparent/);
   /* The hit area over the head is rounded as the card is. */
   assert.equal(decls(TL, '.cx-changes-hit')['border-radius'], '10px');
 });
@@ -68,22 +68,25 @@ test('its head is 64px high, 12px in at either side', () => {
   assert.equal(head.gap, '10px');
 });
 
-test('its icon is 24px with no block under it', () => {
+test('its icon is 24px on a 40px block rounded 10px', () => {
   const icon = decls(TL, `${CARD} .changes-icon`);
-  assert.equal(icon.background, 'none');
+  assert.match(icon.background || '', /var\(--vscode-sideBar-background, var\(--vscode-editor-background\)\) 92%, transparent/);
+  assert.equal(icon.height, '40px');
+  assert.equal(icon['border-radius'], '10px');
   assert.equal(icon.width, '40px');
   assert.equal(decls(TL, `${CARD} .changes-icon .codicon`)['font-size'], '24px');
 });
 
-test('the title is 13px and medium, the counts 12px on one line', () => {
+test('the title is 13px and medium, the counts 12px on one line, cut with an ellipsis', () => {
   const title = decls(TL, `${CARD} .changes-title`);
   assert.equal(title['font-size'], '13px');
   assert.equal(title['font-weight'], '500');
   const counts = decls(TL, `${CARD} .changes-counts`);
   assert.equal(counts['font-size'], '12px');
   assert.equal(counts['white-space'], 'nowrap');
-  assert.equal(counts.display, 'flex');
-  assert.equal(counts.gap, '4px');
+  assert.equal(counts.display, 'block');
+  assert.equal(counts['text-overflow'], 'ellipsis');
+  assert.equal(decls(TL, `${CARD} .changes-counts > :not(:first-child)`)['margin-left'], '4px');
   /* The words' column cuts them at its edge where the card is narrow, rather than folding them. */
   assert.equal(decls(TL, `${CARD} .changes-words`).overflow, 'hidden');
 });

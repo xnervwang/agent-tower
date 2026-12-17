@@ -183,6 +183,8 @@ const agentMap = require('../host/agent-map');
 const { logoFiles } = require('../host/logo');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
+/* The round × of a Codex page's row's buttons (media/codex-chrome.js swapMark). */
+const { CLEAR_MARK: CODEX_CLEAR_MARK } = require('../../media/codex-home.js');
 const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview');
 /* The most comments one plan request keeps, and the longest words of one, as a denial takes them. */
 const MAX_PLAN_NOTES = 50;
@@ -349,6 +351,9 @@ const FULL_ACCESS_ASK = Object.freeze({ title: 'Turn on Full Access?', cyberTitl
     + 'Internet and connected apps: Access websites, send data, and use enabled plugins',
   cyber: 'Cyber models carry a higher risk of dangerous actions. Ensure proper safeguards are in place before granting full access.' });
 const cyberModel = (id) => /cyber|daybreak/.test(String(id || '').toLowerCase());
+/* The same confirmation as Codex's page draws it, word for word, for a Codex page that draws it in the page
+   (media/codex-chrome.js askFullAccess): the home page's words, media/codex-home.js. */
+const { FULL_ACCESS_WORDS } = require('../../media/codex-home.js');
 /* What a Codex conversation says when its approval mode could not be changed, as Codex's own does. */
 const PERMISSIONS_FAILED = 'Could not update permissions';
 /* What the page is told when the agent did not do what a held message's button asked, by the agent's name. */
@@ -1132,6 +1137,7 @@ ${place === 'sidebar' ? '' : pageHead}<div id="worktreeBar" role="status" hidden
   </div>
 </footer>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
+${engine === 'codex' ? `<template id="cxClearMark">${CODEX_CLEAR_MARK}</template>` : ''}
 ${files.scripts}
 </body>
 </html>`;
@@ -2659,6 +2665,11 @@ ${files.scripts}
         if (done) done(msg.text);
         break;
       }
+      case 'fullAccessAnswer': {
+        const done = typeof msg.id === 'string' && msg.id.startsWith('f') ? this.prefills.get(msg.id) : null;
+        if (done) done(msg.ok === true);
+        break;
+      }
       case 'askAnswer': {
         const done = typeof msg.id === 'string' && msg.id.startsWith('a') ? this.prefills.get(msg.id) : null;
         if (done) done(typeof msg.pick === 'string' ? msg.pick : '');
@@ -3200,7 +3211,7 @@ ${files.scripts}
         /* A Codex conversation changing channel waits, up to about a minute, for Codex on the old one to let go of it:
            meanwhile the options the page is given say where it is going (`moving`). */
         const moves = id === 'channel' && this.conversation.engine === 'codex';
-        Promise.resolve().then(() => this.confirmOption(opt, value)).then((go) => {
+        Promise.resolve().then(() => this.confirmOption(opt, value, { inPage: msg.inPage === true })).then((go) => {
           if (!go) return undefined;
           if (moves) { this.movingTo = value; this.postOptions(); }
           return this.conversation.setOption(id, value);
@@ -3472,17 +3483,31 @@ ${files.scripts}
   }
 
   /* Whether to set option `opt` to `value`: Codex's Full access asks first, in the words of Codex's own panel; every
-     other choice goes as it is. A cancelled one leaves the option as it was, which the page is sent again. */
-  confirmOption(opt, value) {
+     other choice goes as it is. A cancelled one leaves the option as it was, which the page is sent again. Asked from
+     a Codex page that draws the dialog itself (`inPage`), the page asks, as Codex's page does: it is given the words
+     ('cxChromeFullAccess') and answers ('fullAccessAnswer'); anywhere else VS Code's own warning asks. */
+  confirmOption(opt, value, { inPage = false } = {}) {
     if (!this.conversation || this.conversation.engine !== 'codex' || opt.id !== 'mode' || value !== FULL_ACCESS || opt.value === FULL_ACCESS) return true;
-    const w = this.vscode && this.vscode.window;
-    if (!w || typeof w.showWarningMessage !== 'function') return true;
     let model = '';
     try { model = (this.state.model && this.state.model.id) || (typeof this.conversation.getModel === 'function' && (this.conversation.getModel() || {}).id) || ''; } catch (_) { model = ''; }
     const cyber = cyberModel(model);
+    if (inPage && this.ready && !this.disposed) return this.askFullAccessInPage(cyber);
+    const w = this.vscode && this.vscode.window;
+    if (!w || typeof w.showWarningMessage !== 'function') return true;
     return Promise.resolve(w.showWarningMessage(cyber ? FULL_ACCESS_ASK.cyberTitle : FULL_ACCESS_ASK.title,
       { modal: true, detail: cyber ? `${FULL_ACCESS_ASK.cyber}\n\n${FULL_ACCESS_ASK.detail}` : FULL_ACCESS_ASK.detail }, FULL_ACCESS_ASK.confirm))
       .then((pick) => pick === FULL_ACCESS_ASK.confirm, () => false);
+  }
+
+  /* Resolves to whether the page's dialog before Full access was confirmed; a page closed meanwhile, or asked again,
+     answers no. */
+  askFullAccessInPage(cyber) {
+    const id = `f${++this.prefillSeq}`;
+    for (const [k, done] of [...this.prefills]) if (k.startsWith('f')) done(false);
+    return new Promise((resolve) => {
+      this.prefills.set(id, (ok) => { this.prefills.delete(id); resolve(ok === true); });
+      this.post({ type: 'cxChromeFullAccess', id, words: FULL_ACCESS_WORDS, cyber });
+    });
   }
 
   /* 'build' is OpenCode's build mode, in which each edit asks first, 'build:auto' the same mode with edits allowed
@@ -3798,6 +3823,8 @@ ${files.scripts}
     if (this.disposed) return;
     this.disposed = true;
     for (const wake of this.readyWaiters.slice()) wake(false);
+    /* A dialog before Full access the page was asked for answers no (askFullAccessInPage). */
+    for (const [k, done] of [...this.prefills]) if (k.startsWith('f')) done(false);
     if (this.trustSub) { try { this.trustSub.dispose(); } catch (_) { /* gone */ } this.trustSub = null; }
     this.rebuild.dispose();
     if (this.timer) clearTimeout(this.timer);

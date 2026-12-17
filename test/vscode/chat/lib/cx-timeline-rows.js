@@ -904,8 +904,8 @@ async function cards(t) {
   });
   check(look.edgeWidth === '1px' && Math.abs(alpha(look.edge) - 0.08) < 0.01 && look.radius === '10px' && look.head === 64,
     'the change card has a 1px edge of the words\' colour at 8%, rounded 10px, and a 64px head', look);
-  check(look.iconFill === 'rgba(0, 0, 0, 0)' && look.glyph === '24px' && look.iconBox[0] === 40 && look.iconBox[1] === 24,
-    'its icon is 24px in a 40px cell with no block under it', look);
+  check(Math.abs(alpha(look.iconFill) - 0.92) < 0.01 && look.glyph === '24px' && look.iconBox[0] === 40 && look.iconBox[1] === 40,
+    'its icon is 24px on a 40px block of the side bar\'s colour at 92%', look);
   check(look.title.font === '13px' && look.title.weight === '500' && look.counts.font === '12px' && look.counts.oneLine,
     'its title is 13px and medium, its counts 12px on one line', look);
   check(!!look.undo && look.undo.font === '12px' && look.undo.height === 28 && look.undo.radius === '10px' && look.undo.glyph === '14px' && alpha(look.undo.fill) === 0,
@@ -1100,14 +1100,14 @@ async function oneFileCard(t, chat, now) {
     document.body.append(probe);
     const dropDown = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    return { entered: window.cxEnter, hovered: c.matches(':hover'), before: window.cxOpenBefore, after, box: !!box, hidden: box ? box.hidden : null, card: r(c), at: box && !box.hidden ? r(box) : null,
+    return { entered: window.cxEnter, hovered: c.matches(':hover'), before: window.cxOpenBefore, after, box: !!box, hidden: box ? box.hidden : null, card: r(c), cardBox: r(c.querySelector('.changes-box') || c), at: box && !box.hidden ? r(box) : null,
       radius: box ? getComputedStyle(box).borderTopLeftRadius : null, fill: box ? getComputedStyle(box).backgroundColor : null, dropDown,
       name: box ? [...box.querySelectorAll('.cx-diff-name')].map((n) => n.textContent.trim()) : null, label: box ? box.getAttribute('aria-label') : null,
       text: box ? (box.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 120) : null };
   });
-  check(!!shown.at && shown.name && shown.name.join() === 'budget.py' && Math.abs(shown.at.bottom - shown.card.top) <= 2 && Math.abs(shown.at.width - (shown.card.width - 64)) <= 2
+  check(!!shown.at && shown.name && shown.name.join() === 'budget.py' && Math.abs(shown.at.bottom - shown.card.top) <= 2 && Math.abs(shown.at.width - (shown.cardBox.width - 64)) <= 2
     && shown.before === false && shown.after !== null && shown.after >= 790,
-    "once the pointer has stayed 800 ms on the card's head, and not before, its file's diff is over the page, right above the card and 64px narrower than it", shown);
+    "once the pointer has stayed 800 ms on the card's head, and not before, its file's diff is over the page, right above the card and 64px narrower than the card's box", shown);
   console.log(`  note  the one-file card's preview opened ${shown.after} ms after the pointer came on the card`);
   check(!!shown.at && shown.radius === '12px' && shown.fill === shown.dropDown && /\+2/.test(shown.text || '') && /-0/.test(shown.text || '') && !/new file mode/.test(shown.text || ''),
     'the box is rounded 12px on the drop-downs\' colour, its file +2 -0, git\'s new file mode line not among its lines', shown);

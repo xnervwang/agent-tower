@@ -508,11 +508,73 @@ body.cx-tl .question.cx-settings > :not(.cx-settings-card) {
   gap: 8px;
 }
 .cx-settings-title {
-  font-weight: 600;
+  font-weight: 500;
 }
 .cx-settings-sub {
   margin-top: 2px;
+  font-size: 12px;
   color: var(--muted);
+}
+/* Its × is Codex's: a round 22px button with a 16px cross, on the list's hover colour under the pointer. */
+.cx-settings-head > .cx-q-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  background: transparent;
+}
+.cx-settings-head > .cx-q-close:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.cx-settings-head > .cx-q-close .codicon {
+  font-size: 16px;
+}
+/* The number box and the tick box are Codex's: the box 112px wide and 28px high on the input boxes' colour, rounded
+   8px in a 1px edge; the tick box 16px, rounded 6px, on the same colour, filled with the page's primary colour and a
+   tick once it is ticked. */
+.cx-settings-limit {
+  box-sizing: border-box;
+  width: 112px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--vscode-input-border, color-mix(in srgb, var(--vscode-foreground) 12%, transparent));
+  border-radius: 8px;
+  font: inherit;
+  color: var(--vscode-input-foreground, var(--vscode-foreground));
+  background: var(--vscode-input-background);
+}
+.cx-settings-limit:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.cx-settings-save {
+  appearance: none;
+  box-sizing: border-box;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--vscode-input-border, color-mix(in srgb, var(--vscode-foreground) 20%, transparent));
+  border-radius: 6px;
+  background: var(--vscode-input-background) center / 12px 12px no-repeat;
+  cursor: pointer;
+}
+.cx-settings-save:checked {
+  border-color: var(--vscode-button-background);
+  background-color: var(--vscode-button-background);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.6 3.6' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.cx-settings-save:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
 }
 .cx-settings-body {
   display: flex;
@@ -569,9 +631,12 @@ body.cx-tl .question.cx-settings > :not(.cx-settings-card) {
 .cx-settings-buttons > button {
   padding: 3px 12px;
   border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
 }
 .cx-settings-cancel {
-  border: 1px solid var(--rule);
+  border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
 }
 .cx-settings-update {
   color: var(--vscode-button-foreground);
@@ -590,6 +655,7 @@ body .question.cx-form:not(.settled) .perm-title .perm-label {
 }
 .question.cx-form .cx-form-message {
   margin: 4px 0 8px;
+  color: var(--vscode-foreground);
 }
 .question.cx-form .cx-form-message[hidden] {
   display: none;
@@ -1022,15 +1088,20 @@ body.cx-tl #log details.aside.cx-hook:not(.cx-folded) .cx-fold-line {
 /* A hook's feedback is no row of the turn's: no dot and no line down the left, as on Codex's page. Its words keep to
    the right part of the log, cut on their one line with an ellipsis where that is too narrow for them, its time on a
    line over them, and Hook feedback a small block 34px under them with a Copy message button beside it while the
-   pointer is on the feedback. */
+   pointer is on the feedback.
+   Codex's page draws the feedback as a message of the user's, in a bubble at most 70% of a column 10px wider than the
+   reply's, 16px in on either side: the words end 6px before the reply's right edge and are at most 70% of the column
+   less 25px, and Hook feedback ends 6px past that edge. The time over them is in the words' own colour at the stamps'
+   strength, as the other times of the page, not in the grey of the feedback. */
 body.cx-tl #log details.aside.cx-hook:not(.cx-notice)::before,
 body.cx-tl #log details.aside.cx-hook:not(.cx-notice)::after {
   display: none;
 }
 body.cx-tl #log details.aside.cx-hook:not(.cx-notice) .cx-fold-line,
 body.cx-tl #log details.aside.cx-hook:not(.cx-notice) .aside-text {
-  max-width: 62%;
+  max-width: calc(70% - 25px);
   margin-left: auto;
+  margin-right: 6px;
 }
 .cx-hook-time[hidden],
 body.cx-tl[data-off~="timestamps"] #log .cx-hook-time {
@@ -1038,9 +1109,10 @@ body.cx-tl[data-off~="timestamps"] #log .cx-hook-time {
 }
 .cx-hook-time {
   display: block;
-  margin-bottom: 11px;
+  margin-bottom: 8.6px;
   line-height: 14.6px;
   text-align: right;
+  color: var(--vscode-foreground);
 }
 .cx-hook-label {
   display: flex;
@@ -1048,6 +1120,7 @@ body.cx-tl[data-off~="timestamps"] #log .cx-hook-time {
   align-items: center;
   gap: 12px;
   margin-top: 14px;
+  margin-right: -6px;
   font-size: 12px;
   color: var(--muted);
 }
@@ -1102,6 +1175,12 @@ body.cx-tl[data-off~="timestamps"] #log .cx-hook-time {
 }
 .cx-hook-copy .codicon {
   font-size: 16px;
+}
+/* Its icon is Codex's Copy message icon, two squares one over the other, 16px. */
+.cx-hook-copy svg {
+  display: block;
+  width: 16px;
+  height: 16px;
 }
 .cx-hook-copy:hover {
   background: var(--vscode-toolbar-hoverBackground);
@@ -1294,6 +1373,59 @@ body.cx-tl #log .tool.cx-call:has(> .tool-body > .cx-diff) .tool-out {
   white-space: pre;
   padding-right: 12px;
 }
+/* An added line's number is green and a removed one's red, as on Codex's page; its code is coloured as code, the
+   keywords purple, as Codex's page colours a file's lines (highlight.js's classes, codex-timeline.js drawDiff). */
+.cx-diff-add .cx-diff-n {
+  color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
+}
+.cx-diff-del .cx-diff-n {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39);
+}
+.cx-diff-t .hljs-keyword, .cx-diff-t .hljs-selector-tag, .cx-diff-t .hljs-meta, .cx-diff-t .hljs-doctag {
+  color: var(--vscode-debugTokenExpression-name, #c586c0);
+}
+.cx-diff-t .hljs-literal, .cx-diff-t .hljs-name, .cx-diff-t .hljs-section {
+  color: var(--vscode-debugTokenExpression-boolean, #569cd6);
+}
+.cx-diff-t .hljs-string, .cx-diff-t .hljs-regexp, .cx-diff-t .hljs-template-tag, .cx-diff-t .hljs-selector-attr {
+  color: var(--vscode-debugTokenExpression-string, #ce9178);
+}
+.cx-diff-t .hljs-number, .cx-diff-t .hljs-symbol {
+  color: var(--vscode-debugTokenExpression-number, #b5cea8);
+}
+.cx-diff-t .hljs-title, .cx-diff-t .hljs-selector-id {
+  color: var(--vscode-symbolIcon-functionForeground, #b180d7);
+}
+.cx-diff-t .hljs-type, .cx-diff-t .hljs-built_in, .cx-diff-t .hljs-selector-class {
+  color: color-mix(in srgb, var(--vscode-symbolIcon-classForeground, #ee9d28) 60%, var(--vscode-foreground));
+}
+.cx-diff-t .hljs-variable, .cx-diff-t .hljs-attr, .cx-diff-t .hljs-attribute, .cx-diff-t .hljs-property, .cx-diff-t .hljs-params {
+  color: var(--vscode-symbolIcon-variableForeground, #75beff);
+}
+.cx-diff-t .hljs-comment, .cx-diff-t .hljs-quote {
+  color: color-mix(in srgb, var(--vscode-charts-green, #89d185) 70%, var(--muted));
+  font-style: italic;
+}
+/* The box a change card opens over the page heads its file with the file's name in the page's words at 13px and its
+   counts at the right, and has no copy button, as Codex's page heads it. */
+.cx-diff-preview .cx-diff-head {
+  font-size: 13px;
+}
+.cx-diff-preview .cx-diff-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-foreground);
+}
+.cx-diff-preview .cx-diff-counts {
+  flex: none;
+  margin-left: auto;
+  font-size: 12px;
+}
+.cx-diff-preview .cx-diff-copy {
+  display: none;
+}
 .cx-diff-gap {
   padding: 2px 10px;
   color: var(--muted);
@@ -1407,6 +1539,37 @@ body.cx-tl #log .notice.cx-limit {
   text-decoration: underline;
 }
 
+/* A call the user declined (chat.js marks its state's words declined, from the call's outcome) as the Claude Code
+   panel draws one, as the other pages draw it (claude-row-look.css): Declined in a pill at the row's end, the reading
+   ink on 17% of itself (the strong ink on 15% in a light theme, the contrast border in a high contrast one), and the
+   row's dot a ring 1.5px wide in the quiet ink with nothing inside it. */
+body.cx-tl #log .tool:not(.state-done) > .tool-head > .tool-state.declined:not(:empty) {
+  --cx-outcome-ink: var(--at-ink-read, var(--vscode-foreground));
+  --cx-outcome-share: 17%;
+  padding-inline: .5em;
+  border-radius: 1em;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--cx-outcome-ink) var(--cx-outcome-share), transparent);
+  color: var(--cx-outcome-ink);
+  font-weight: 500;
+  line-height: normal;
+}
+body.cx-tl.vscode-light #log .tool:not(.state-done) > .tool-head > .tool-state.declined:not(:empty) {
+  --cx-outcome-ink: var(--at-ink-strong, var(--vscode-foreground));
+  --cx-outcome-share: 15%;
+}
+body.cx-tl.vscode-high-contrast #log .tool:not(.state-done) > .tool-head > .tool-state.declined:not(:empty) {
+  padding-block: 1px;
+  outline-color: var(--vscode-contrastBorder);
+  background: none;
+}
+body.cx-tl #log .tool.tl:not(.state-done):has(> .tool-head > .tool-state.declined:not(:empty))::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--at-ink-quiet, var(--muted));
+  background: transparent;
+}
+
 /* A turn's change card: its whole head a button that opens the changes, under the head's own buttons; while the
    pointer is on the head or the focus in it, View changes with an arrow out in the place of its counts. */
 body.cx-tl #log .changes-card .changes-head.cx-changes-head {
@@ -1450,17 +1613,19 @@ body.cx-tl #log .changes-card .cx-changes-head:hover .cx-changes-hover,
 body.cx-tl #log .changes-card .cx-changes-head:focus-within .cx-changes-hover {
   display: inline-flex;
 }
-/* The card as Codex's page draws it, in every theme, high contrast too: on the page's own ground (the editor's
-   background at half strength over it) in a 1px edge of the words' colour at 8%, rounded 10px; its head 64px high, 12px
-   in at either side; the icon 24px, in the words' colour at 65%, in the middle of a 40px cell with no block under it;
-   the title 13px and medium; the counts 12px, on one line under it, 4px apart; Undo and View changes 28px high, rounded
-   10px, in 12px words, Undo's arrow 14px, View changes on a 2.5% fill in a 1px edge at 8% of the words' colour. Where the
-   card is narrow the title and the counts give up their room first, cut at the edge, and are gone before Undo and View
-   changes give up any. */
+/* The card as Codex's page draws it, in every theme, high contrast too: on the input boxes' colour at half strength
+   over the page, a step lighter than the page in a dark theme, in a 1px edge of the words' colour at 8%, rounded 10px,
+   as wide as the column Codex's page lays its replies in, 10px past the reply's right edge; its head 64px high, 12px
+   in at either side; the icon 24px, in the words' colour at 65%, in the middle of a 40px square rounded 10px on the side
+   bar's colour at 92%; the title 13px and medium; the counts 12px, on one line under it, 4px apart; Undo and View
+   changes 28px high, rounded 10px, in 12px words, Undo's arrow 14px, at 40% while it cannot be pressed, View changes on a
+   2.5% fill in a 1px edge at 8% of the words' colour. Where the card is narrow the title and the counts give up their
+   room first, cut with an ellipsis, and are gone before Undo and View changes give up any. */
 body.cx-tl #log .changes-card .changes-box {
   border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--vscode-editor-background) 50%, transparent);
+  background: color-mix(in srgb, var(--vscode-input-background, var(--vscode-editor-background)) 50%, transparent);
+  margin-right: -10px;
 }
 body.cx-tl #log .changes-card .changes-head {
   gap: 10px;
@@ -1468,10 +1633,11 @@ body.cx-tl #log .changes-card .changes-head {
   padding: 0 12px;
 }
 body.cx-tl #log .changes-card .changes-icon {
+  flex: none;
   width: 40px;
-  height: 24px;
-  border-radius: 0;
-  background: none;
+  height: 40px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--vscode-sideBar-background, var(--vscode-editor-background)) 92%, transparent);
   color: color-mix(in srgb, var(--vscode-foreground) 65%, transparent);
 }
 body.cx-tl #log .changes-card .changes-icon .codicon {
@@ -1503,9 +1669,15 @@ body.cx-tl #log .changes-card .cx-changes-hover {
   white-space: nowrap;
 }
 body.cx-tl #log .changes-card .changes-counts {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.cx-tl #log .changes-card .changes-counts > :not(:first-child) {
+  margin-left: 4px;
+}
+body.cx-tl #log .changes-card .changes-undo:disabled {
+  opacity: 0.4;
 }
 body.cx-tl #log .changes-card .changes-undo,
 body.cx-tl #log .changes-card .changes-view {
@@ -2034,6 +2206,11 @@ body.cx-tl #log .tool.tl.other.cx-recourse::after {
 }
 .cx-worked-mark svg {
   display: block;
+}
+/* A review's Worked line stands 44px under the review's prompt, as on Codex's page, where the prompt's bubble keeps
+   that room under it. */
+body.cx-tl #log .cx-worked.cx-review-worked {
+  margin-top: 30px;
 }
 
 /* The photo over a tilted card before the words of a row of images looked at (codex-timeline.js PHOTOS_SVG): 16px,

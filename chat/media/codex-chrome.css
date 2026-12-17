@@ -327,8 +327,11 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
 .cx-pop-learn:hover {
   color: var(--vscode-foreground);
 }
-/* The approval mode's menu as Codex's permissions dropdown draws it: the theme's input surface at 90% with no border,
-   whatever the theme, and a 16px radius; its question at 12px; the rows one under the other, each mode's name at 12px
+/* The approval mode's menu as Codex's permissions dropdown draws it: the theme's input surface at 90% over an 8px blur,
+   so that what it stands over, such as the plan bar's capsules, does not show through sharp, and a 16px radius; no
+   border, its edge two 0.5px rings of the foreground at 8% (Codex's ring-[0.5px] ring-border and its shadow-xl-spread)
+   over the extra large shadow, 8px down and 16px soft at 12% black, so that it stands off the page in a light or a
+   high contrast theme too; its question at 12px on 16px lines; the rows one under the other, each mode's name at 12px
    over its description at 11px in the description colour, both wrapping onto more lines where the menu is narrow
    rather than cut short; Full access, its description too, in the warm yellow Codex gives warnings, by the kind of
    theme. */
@@ -336,12 +339,17 @@ body[data-agent="Codex"].cx-child-ro #implementAsk {
   border: 0;
   border-radius: 16px;
   background: color-mix(in oklab, var(--vscode-input-background, var(--vscode-dropdown-background)) 90%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--vscode-foreground) 8%, transparent),
+    0 0 0 0.5px color-mix(in oklab, var(--vscode-foreground) 8%, transparent), 0 8px 16px -4px rgb(0 0 0 / 0.12);
 }
 .cx-pop.cx-modes:focus {
   outline: none;
 }
 .cx-pop.cx-modes .cx-pop-title {
   font-size: 12px;
+  line-height: 16px;
 }
 .cx-pop.cx-modes .cx-pop-item {
   gap: 5px;
@@ -416,6 +424,15 @@ body.vscode-high-contrast .cx-pop.cx-modes .cx-pop-item.warn {
 body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
   color: color-mix(in srgb, var(--vscode-charts-orange, #0f4a85) 52%, black);
 }
+/* The dialog before Full access that the menu's Full access opens on a conversation's page (codex-chrome.js
+   askFullAccess), in the Share feedback dialog's box (codex-composer.css) but modal, as Codex's: the dimmed layer takes
+   the clicks beside it, which answer no, and its box keeps its size, with no corner to drag. */
+.cx-fb-cover.cx-fa-cover {
+  pointer-events: auto;
+}
+.cx-fb.cx-fa {
+  resize: none;
+}
 
 /* A hover box in place of a native tooltip: its first line, then the hint under it. */
 .cx-tip {
@@ -447,6 +464,17 @@ body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
   box-shadow: 0 8px 18px rgb(15 23 42 / 20%);
   line-height: 18px;
   text-align: center;
+}
+/* In a light theme and a high contrast light one Codex's tooltip is the other way round (its tooltip colours there the
+   neutral solid ones): the theme's foreground for its ground, the dropdowns' colour for its words, their 90% for a
+   second line, and its 5% edge of those words. */
+body.vscode-light .cx-tip.cx-tip-codex, body.vscode-high-contrast-light .cx-tip.cx-tip-codex {
+  border-color: color-mix(in oklab, var(--vscode-dropdown-background, var(--vscode-editor-background)) 5%, transparent);
+  background: var(--vscode-foreground);
+  color: var(--vscode-dropdown-background, var(--vscode-editor-background));
+}
+body.vscode-light .cx-tip.cx-tip-codex .cx-tip-sub, body.vscode-high-contrast-light .cx-tip.cx-tip-codex .cx-tip-sub {
+  color: color-mix(in oklab, currentColor 90%, transparent);
 }
 /* A line with a key: its words, then the key as Codex's keyboard badge, in a row. */
 .cx-tip-codex .cx-tip-row {
@@ -503,15 +531,23 @@ body.vscode-high-contrast-light .cx-pop.cx-modes .cx-pop-item.warn {
   font-size: 12px;
   line-height: 18px;
 }
+/* The key's badge is 25% of the tooltip's words, which a light theme turns round. */
+body.vscode-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip, body.vscode-high-contrast-light .cx-tip-codex .cx-tip-key.cx-tip-key-tooltip {
+  background: color-mix(in srgb, currentColor 25%, transparent);
+}
 
-/* Work locally, a tab over the message box. */
+/* Work locally over the message box as Codex's rail draws it, whether it is the rail's only row or the one under the
+   goal bar (goal-bar.js): 5px in from the box's sides, its edges clear in every theme so that only its fill shows it,
+   its top corners round at 16px, and running on under the box by the box's 12px corners and the 1px it joins the box's
+   edge by, so that no notch of the page shows between the two. The room under its words grows by those 12px, so that
+   alone it shows 40px over the box with its words in the middle, 10px over them, as Codex's rail shows its one row. */
 .cx-where {
   display: flex;
-  margin: 0 12px -1px;
-  padding: 4px 10px 6px;
-  border: 1px solid var(--rule);
+  margin: 0 5px -13px;
+  padding: 10px 10px 24px;
+  border: 1px solid transparent;
   border-bottom: 0;
-  border-radius: 10px 10px 0 0;
+  border-radius: 16px 16px 0 0;
   background: var(--vscode-input-background);
 }
 .cx-where-btn {
@@ -601,8 +637,109 @@ body.cx-chrome #tools #planToggle, body.cx-chrome #tools #ideCtx {
   min-width: 28px;
   max-width: max-content;
 }
+/* Plan, IDE context and Goal as Codex's composer footer draws them, plain buttons rather than pills: 28px high and
+   round, a 1px clear edge and 8px in from it, Codex's 16px icon 4px before 12px words in the description colour, no
+   fill but under the pointer or the keys' focus, as the approval mode's beside them (.cx-mode). Showing its icon alone,
+   IDE context is 28px wide and Plan and Goal 34px, as Codex's. */
+body.cx-chrome #tools :is(#planToggle, #ideCtx), body.cx-chrome #tools > .goal-chip {
+  height: 28px;
+  margin: 0;
+  padding: 0 8px;
+  gap: 4px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  line-height: 18px;
+}
+body.cx-chrome #tools :is(#planToggle, #ideCtx).turn-toggle:is(:hover, :focus-visible),
+body.cx-chrome #tools > .goal-chip:is(:hover, :has(> .goal-off:focus-visible)) {
+  background: var(--pill);
+}
 body.cx-chrome #tools #planToggle > .codicon, body.cx-chrome #tools #ideCtx > .codicon {
   flex: none;
+}
+/* The button's icon and the round × in one 16px cell (codex-chrome.js swapMark): the × in the icon's place while the
+   pointer or the keys' focus is on the button, as Codex's footer says that a click on it turns it off. */
+body.cx-chrome #tools .cx-swap {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  font-style: normal;
+}
+body.cx-chrome #tools .cx-swap > span {
+  grid-area: 1 / 1;
+  display: flex;
+}
+body.cx-chrome #tools .cx-swap svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+body.cx-chrome #tools .cx-swap > .cx-swap-x,
+body.cx-chrome #tools :is(#planToggle, #ideCtx):is(:hover, :focus-visible) .cx-swap > .cx-swap-own,
+body.cx-chrome #tools > .goal-chip:is(:hover, :has(> .goal-off:focus-visible)) .cx-swap > .cx-swap-own {
+  visibility: hidden;
+}
+body.cx-chrome #tools :is(#planToggle, #ideCtx):is(:hover, :focus-visible) .cx-swap > .cx-swap-x,
+body.cx-chrome #tools > .goal-chip:is(:hover, :has(> .goal-off:focus-visible)) .cx-swap > .cx-swap-x {
+  visibility: visible;
+}
+body.cx-chrome #tools[data-cx-icons~="ide"] #ideCtx {
+  justify-content: center;
+  padding: 0;
+  width: 28px;
+}
+/* Goal is one button, Clear goal, as Codex's: its × (chat.js setGoalMode) is stretched over the whole of it, its own
+   mark not drawn, so that a click anywhere on it leaves goal mode; the 1px rule before it stays. */
+body.cx-chrome #tools > .goal-chip {
+  flex: none;
+  box-sizing: border-box;
+  margin-left: 4px;
+}
+body.cx-chrome #tools > .goal-chip > .goal-off {
+  position: absolute;
+  inset: -1px;
+  width: auto;
+  height: auto;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+body.cx-chrome #tools > .goal-chip > .goal-off > .codicon {
+  display: none;
+}
+body.cx-chrome #tools[data-cx-icons~="plan"] > .goal-chip > .goal-chip-text {
+  display: none;
+}
+/* The message box's placeholder on one line cut with an ellipsis, as Codex's: the page's layer over the empty box
+   (codex-chrome.js paintHint), where the box's text starts, in the quiet ink; the box's own placeholder, which a
+   textarea cannot cut so, stays for the screen reader unseen. */
+body.cx-chrome .cx-input-hint {
+  display: none;
+}
+body.cx-chrome #input:placeholder-shown + .cx-input-hint {
+  display: block;
+  position: absolute;
+  top: 12px;
+  left: 11px;
+  right: 11px;
+  overflow: hidden;
+  font: inherit;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  unicode-bidi: plaintext;
+  color: var(--at-ink-quiet);
+  pointer-events: none;
+}
+body.cx-chrome[data-agent="Codex"] #input::placeholder {
+  color: transparent;
 }
 body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #ideCtx > span:not(.codicon) {
   min-width: 0;
@@ -611,8 +748,9 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
   white-space: nowrap;
 }
 /* Where the row is no wider than 440px, the width at which Codex's composer footer shows only the icons of its
-   permissions and of its Plan, the approval mode and Plan show their icons alone, the approval mode Codex's icon for it
-   in place of its name; its hover and the name a screen reader gives it are the same at every width. */
+   permissions and of its Plan, the approval mode and Plan (or Goal, in its place) show their icons alone, the approval
+   mode Codex's icon for it in place of its name; its hover and the name a screen reader gives it are the same at every
+   width. */
 @container tools (max-width: 440px) {
   body.cx-chrome #tools .cx-mode .cx-mode-words {
     display: none;
@@ -623,12 +761,23 @@ body.cx-chrome #tools #planToggle > span:not(.codicon), body.cx-chrome #tools #i
   body.cx-chrome #tools #planToggle > span:not(.codicon) {
     display: none;
   }
+  body.cx-chrome #tools > .goal-chip > .goal-chip-text {
+    display: none;
+  }
 }
 /* IDE context shows its icon alone where the row is no wider than 325px, as Codex's composer footer writes its words
    on a page 393px wide and not on one 346px wide; wider, its words are whole where they fit (below). */
 @container tools (max-width: 325px) {
   body.cx-chrome #tools #ideCtx > span:not(.codicon) {
     display: none;
+  }
+}
+/* There, as where its words give way (data-cx-icons, below), IDE context is its icon alone in 28px, as Codex's. */
+@container tools (max-width: 325px) {
+  body.cx-chrome #tools #ideCtx {
+    justify-content: center;
+    padding: 0;
+    width: 28px;
   }
 }
 /* In a wider row with no room for all of its parts whole, Codex's own buttons show their words whole where they fit,
@@ -712,9 +861,9 @@ body.cx-chrome .cx-review-btn .codicon {
   color: var(--vscode-editorWarning-foreground);
 }
 /* IDE context shows only while it is on, as on Codex's composer, so it is drawn as a plain control there rather than as a
-   lit switch. */
-body.cx-chrome #tools #ideCtx.on {
-  background: var(--pill);
+   lit switch, with no fill but under the pointer (above). */
+body.cx-chrome #tools #ideCtx.on:not(:hover, :focus-visible) {
+  background: transparent;
   color: var(--vscode-descriptionForeground);
   box-shadow: none;
 }
