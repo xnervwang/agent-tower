@@ -118,6 +118,10 @@
      the top right, and Show less beside the count. `redraw` draws the output again. */
   function partsOf(entry, redraw) {
     if (entry.outTailParts) { entry.outTailParts.redraw = redraw; return entry.outTailParts; }
+    /* The count and Open in editor back in the box's foot from the row of the fold over the middle, where they are when
+       that count is pressed (claude-out-lines.js dock), so that the tail's box goes after the foot and not among the
+       head's lines, which the head is drawn over. */
+    OL.dock(entry, null);
     const doc = entry.outPre.ownerDocument;
     const parts = { redraw, foot: entry.outMore.parentElement };
     parts.tail = make(doc, 'pre', 'out-tail');
