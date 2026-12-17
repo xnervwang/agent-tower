@@ -2,47 +2,47 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A long output folded between its first and last lines on a Claude Code page once its count is pressed
+/* A long output folded between its first and last lines on a Claude Code or OpenCode page once its count is pressed
    (claude-out-tail.js), as the Claude Code panel's new look draws it. After chat.css and claude-out-lines.css, whose
    rules for the box and its lines these add to. */
 /* The row between the head and the tail: the count, a line across in the hairline ink, and Open in editor at the right. */
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow {
+body:not([data-agent="Codex"]) .tool-out.out-tailed .out-foot.out-midrow {
   align-items: center;
   margin: 1px 0 2px;
 }
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow::after {
+body:not([data-agent="Codex"]) .tool-out.out-tailed .out-foot.out-midrow::after {
   content: '';
   flex: 1;
   margin-left: -6px;
   border-top: 1px solid var(--at-hairline);
 }
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow > .out-open {
+body:not([data-agent="Codex"]) .tool-out.out-tailed .out-foot.out-midrow > .out-open {
   order: 1;
 }
 /* Its words a line and a half of their own size high, as the panel's row is; the count's box reaching 8px before its
    words, its arrow 3px after them, as the panel's does. */
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow > :is(.out-more, .out-open, .out-less) {
+body:not([data-agent="Codex"]) .tool-out.out-tailed .out-foot.out-midrow > :is(.out-more, .out-open, .out-less) {
   line-height: 1.5em;
 }
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow > .out-more {
+body:not([data-agent="Codex"]) .tool-out.out-tailed .out-foot.out-midrow > .out-more {
   margin: -1px 0 -1px -4px;
   padding: 0 5px 0 7px;
   border: 1px solid transparent;
   gap: 3px;
 }
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow > .out-more::after {
+body:not([data-agent="Codex"]) .tool-out.out-tailed .out-foot.out-midrow > .out-more::after {
   margin-right: 1px;
 }
 /* The head and the tail meet the row with no room of their own between. */
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-wrap > pre.out-head {
+body:not([data-agent="Codex"]) .tool-out.out-tailed .out-wrap > pre.out-head {
   padding-bottom: 0;
 }
-body[data-agent="Claude Code"] .tool-out.out-tailed .out-foot.out-midrow + pre.out-tail {
+body:not([data-agent="Codex"]) .tool-out.out-tailed .out-foot.out-midrow + pre.out-tail {
   padding-top: 0;
 }
 /* Show less at the top right of an unfolded output, the lines going round it, and beside the count (right after its
    box) or under the lines, with an arrow up. */
-body[data-agent="Claude Code"] .tool-out .out-less {
+body:not([data-agent="Codex"]) .tool-out .out-less {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -59,28 +59,28 @@ body[data-agent="Claude Code"] .tool-out .out-less {
   cursor: pointer;
   user-select: none;
 }
-body[data-agent="Claude Code"] .tool-out .out-less::after {
+body:not([data-agent="Codex"]) .tool-out .out-less::after {
   content: '\eab7';
   margin-right: 1px;
   font-family: codicon;
   font-size: 12px;
 }
-body[data-agent="Claude Code"] .tool-out .out-less:hover {
+body:not([data-agent="Codex"]) .tool-out .out-less:hover {
   color: var(--vscode-foreground);
   background: var(--pill);
 }
-body[data-agent="Claude Code"] .tool-out .out-less-top {
+body:not([data-agent="Codex"]) .tool-out .out-less-top {
   float: right;
   margin: -3px -6px -8px 6px;
   padding: 3px 5px 3px 7px;
 }
 /* The box grows with what it shows, as the panel's does, with no scrolling of its own. */
-body[data-agent="Claude Code"] .tool-out:is(.out-tailed, .out-unfolded) .out-wrap > pre {
+body:not([data-agent="Codex"]) .tool-out:is(.out-tailed, .out-unfolded) .out-wrap > pre {
   max-height: none;
   overflow: visible;
 }
 /* An unfolded line longer than the rows the presses show, cut to them. */
-body[data-agent="Claude Code"] .tool-out.out-lined .out-rows {
+body:not([data-agent="Codex"]) .tool-out.out-lined .out-rows {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--rows);

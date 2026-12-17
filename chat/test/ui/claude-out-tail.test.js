@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * A long output of a command that does not only list what it found, on a Claude Code page, as the Claude Code panel's
- * new look folds it (media/claude-out-tail.js and .css, the wiring in media/chat.js): its first 3 lines, a row with
- * "N more lines", a line across and Open in editor, then its last 5 lines, the last of them wrapping; no fold for an
- * output of 11 lines or fewer; the button showing 40, 120, 280... rows of the middle in all, with Show less at the top
- * right and beside the count; a listing command's output folds as before.
+ * A long output of a command that does not only list what it found, on a Claude Code or OpenCode page, as the Claude
+ * Code panel's new look folds it (media/claude-out-tail.js and .css, the wiring in media/chat.js): its first 3 lines, a
+ * row with "N more lines", a line across and Open in editor, then its last 5 lines, the last of them wrapping; no fold
+ * for an output of 11 lines or fewer; the button showing 40, 120, 280... rows of the middle in all, with Show less at
+ * the top right and beside the count; a listing command's output folds as before. A Codex page has none of it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +20,7 @@ const pageFiles = require('../../src/ui/page-files');
 const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const C = 'body[data-agent="Claude Code"]';
+const C = 'body:not([data-agent="Codex"])';
 /* `n` lines "row01 xxx…" of `w` x's each, as a script prints them. */
 const rows = (n, w) => `${Array.from({ length: n }, (_, i) => `row${String(i + 1).padStart(2, '0')} ${'x'.repeat(w)}`).join('\n')}\n`;
 const shape = (f) => (f ? [f.head, f.tail - f.head, f.lines.length - f.tail] : null);
@@ -122,9 +122,9 @@ test('an output that does not fold is left to the page, with Show less once its 
   assert.equal(entry.outBox.classList.has('out-unfolded'), true, 'and it grows with the whole output');
 });
 
-test('the page has a pressed fold of a command that does not only list drawn this way on a Claude Code page', () => {
+test('the page has a pressed fold of a command that does not only list drawn this way on a Claude Code or OpenCode page', () => {
   const page = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
-  assert.ok(page.includes('const TF = CF && window.ClaudeOutTail ? window.ClaudeOutTail : null;'), 'a Claude Code page, as its fold');
+  assert.ok(page.includes('const TF = CF && window.ClaudeOutTail ? window.ClaudeOutTail : null;'), 'a Claude Code or OpenCode page, as its fold');
   assert.ok(page.includes('const tailed = !!TF && !OL.listsOnly(command, true, ps ? CF.linesOf(result) : undefined);'));
   assert.ok(page.includes('if (tailed && TF.show(entry, result, command, again)) return;'));
   assert.ok(page.indexOf('if (tailed && TF.show(entry, result, command, again)) return;') < page.indexOf('let fold = shell && !entry.outAll && !live ? foldOf(result) : null;'), 'before the page folds it');
@@ -143,6 +143,9 @@ test('the row of a pressed fold looks as the panel\'s: 1px above, 2px below, a h
   assert.match(rule(`${C} .tool-out .out-less-top`), /float: right;\n  margin: -3px -6px -8px 6px;/);
   assert.match(rule(`${C} .tool-out:is(.out-tailed, .out-unfolded) .out-wrap > pre`), /max-height: none;\n  overflow: visible;/, 'it grows, not scrolling in itself');
   assert.ok(!/:has\(/.test(css), 'no :has in the log');
+  const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim());
+  assert.ok(selectors.length > 0 && selectors.every((x) => x.startsWith(`${C} `)), 'every rule a Claude Code or OpenCode page\'s, as the fold it draws once pressed');
+  assert.ok(!css.includes('data-agent="Claude Code"'), 'an OpenCode page draws a pressed fold as a Claude Code page does');
   assert.ok(pageFiles.SCRIPTS.some((e) => e[1] === 'claude-out-tail.js') && at('claude-out-tail.js') > at('claude-out-lines.js'));
   assert.ok(at('claude-out-tail.css') > at('claude-out-lines.css') && at('claude-out-tail.css') > at('chat.css'));
 });

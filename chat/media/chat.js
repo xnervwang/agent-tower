@@ -12868,7 +12868,7 @@
   function renderModeMenu() {
     const head = el('div', 'mode-menu-head');
     const keys = el('span', 'mode-menu-keys');
-    keys.append(el('kbd', null, 'Shift'), el('kbd', null, 'Tab'), document.createTextNode(' to switch'));
+    keys.append(el('kbd', null, 'Shift'), document.createTextNode(' '), el('kbd', null, 'Tab'), document.createTextNode(' to switch'));
     head.append(el('span', 'mode-menu-title', 'Mode'), keys);
     const rows = modeList().map((m) => {
       const row = el('button', `menu-item mode-row${m.value === modeSelect.value ? ' current' : ''}`);

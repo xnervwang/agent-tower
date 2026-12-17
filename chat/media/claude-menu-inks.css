@@ -72,6 +72,44 @@ body:not([data-agent="Codex"]) .mode-menu .mode-row > :first-child {
 body:not([data-agent="Codex"]) .mode-menu .mode-row.current > :is(:first-child, .codicon-check) {
   color: var(--cc-menu-strong);
 }
+/* "Mode" and the keys on one line as high as the menu's lines (the chat's size and 5px), 4px over and under it, their
+   words on one baseline; the keys at 0.85 of the chat's size and weight 400, a space between them (chat.js
+   renderModeMenu), each in its edge with 4px corners, 1.35 of its words high and at least 1.55em wide, as the panel's
+   new look writes "Shift Tab to switch". */
+body:not([data-agent="Codex"]) .mode-menu-head {
+  align-items: baseline;
+  padding: 4px 12px;
+  line-height: calc(var(--vscode-chat-font-size, 13px) + 5px);
+}
+body:not([data-agent="Codex"]) .mode-menu-keys {
+  display: inline;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 0.85);
+  font-weight: 400;
+}
+body:not([data-agent="Codex"]) .mode-menu-keys kbd {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 1.55em;
+  padding: 0 4px;
+  border-radius: 4px;
+  line-height: 1.35;
+  text-align: center;
+  vertical-align: baseline;
+}
+/* A mode's line breaks where it reads best; the check of the mode in use is 16px wide, as the panel's, and its line
+   runs on under it and the row's 10px gap before it (chat.css), as wide as another mode's line, as the panel's runs on
+   under its check's column. */
+body:not([data-agent="Codex"]) .mode-menu .mode-row .menu-desc {
+  text-wrap: pretty;
+}
+body:not([data-agent="Codex"]) .mode-menu .mode-row > .codicon-check {
+  flex: none;
+  width: 16px;
+  text-align: center;
+}
+body:not([data-agent="Codex"]) .mode-menu .mode-row.current .menu-desc {
+  margin-right: calc(-10px - 16px);
+}
 
 /* The message box keeps its focus edge while the mode menu, which takes the focus, is open over it. */
 body:not([data-agent="Codex"]) #dock:has(> .mode-menu:not([hidden])) #composer {

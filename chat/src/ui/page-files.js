@@ -75,8 +75,8 @@ const STYLES = Object.freeze([
   /* The row of a fold over the middle of a long output on a Claude Code page, after chat.css, whose rules for the count
      and Open in editor under the box it sets again in the row. */
   ['media', 'claude-out-fold.css'],
-  /* A long output folded between its first and last lines on a Claude Code page, after claude-out-lines.css, whose
-     rules for its lines it adds to. */
+  /* A long output folded between its first and last lines on a Claude Code or OpenCode page, after
+     claude-out-lines.css, whose rules for its lines it adds to. */
   ['media', 'claude-out-tail.css'],
   /* What a failed command printed line by line on a Claude Code or OpenCode page, its errors in claude-error-ink.css's
      ink, after chat.css, whose rules for the box's text and height it replaces. */

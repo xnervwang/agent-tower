@@ -4150,6 +4150,10 @@ async function main() {
     /* An OpenCode page's call rows counting their lines and marking a removed one as the Claude Code panel's new look
        does, "+1 −1" with a minus sign and a new file's "+3", in a dark and a light theme (lib/claude-opencode-change-marks.js). */
     if (!real && step('claude-opencode-change-marks')) await require('./lib/claude-opencode-change-marks').run({ page, call, check, shot, until, sleep, frameWith });
+    /* An OpenCode page's box over the context ring naming a long model whole, a pressed fold of a long output with Show
+       less, and a compaction drawing no line while it runs and a line between waves once done, as a Claude Code page
+       draws them (lib/opencode-page-looks.js). */
+    if (!real && step('opencode-page-looks')) await require('./lib/opencode-page-looks').run({ page, call, check, shot, until, frameWith });
     /* The rows of a Claude Code page's command menu across the list and its scroll bar, as the panel's new look lays
        them out with only the slash typed and with words after it, in a dark, a light and a high contrast theme, on the
        stand-in claude program (lib/claude-command-rows.js). */
@@ -4991,6 +4995,10 @@ async function main() {
        menu's shadow, lines, inks and Plan's icon, and the message box keeping its focus edge while it is open, in a dark
        and a high contrast theme, on the stand-in claude program (lib/claude-menu-inks.js). */
     if (!real && step('claude-menu-inks')) await require('./lib/claude-menu-inks').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The mode menu of a Claude Code page and of an OpenCode page laid out as the Claude Code panel's new look lays out its
+       own: its rows' heights and lines, every mode's line on one line, the head and its keys, and the mode pill's width,
+       on the stand-in claude program and the run's OpenCode (lib/mode-menu-rows.js). */
+    if (!real && step('mode-menu-rows')) await require('./lib/mode-menu-rows').run({ page, call, check, shot, until, folder: p.folder, root, frameWith });
     /* Find in session over the lines a Claude Code call's row leaves out of its change, as the panel's find has them:
        counted, shown as the row's text of its own when gone to, the button for them left as it is, hidden again when
        the row folds; the removed lines folded into "N more removed lines" among them; a box of 40 lines scrolled to
