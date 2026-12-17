@@ -5050,6 +5050,10 @@ async function main() {
        page cuts them short, "Switched model" on a page 330px wide or less, on the stand-in claude program
        (lib/claude-switch-cut.js). */
     if (!real && step('claude-switch-cut')) await require('./lib/claude-switch-cut').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A new Claude Code conversation's empty-page line in the quiet ink, the ring's box wrapped as the panel's with its
+       second line's ink, and the sign-in page's heading drawn as Claude Code's wordmark, in Dark Modern, Light Modern
+       and Default High Contrast, on the stand-in claude program (lib/claude-start-look.js). */
+    if (!real && step('claude-start-look')) await require('./lib/claude-start-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

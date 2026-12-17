@@ -5,8 +5,8 @@
 'use strict';
 /*
  * A Claude Code conversation's page while Claude Code has no sign-in: the sign-in page the kinds of conversation share
- * (signin-page.js), over the whole page, as the Claude Code panel shows its own, with Claude Code's name and the ways in
- * the panel lists under "How do you want to sign in?".
+ * (signin-page.js), over the whole page, as the Claude Code panel shows its own, with Claude Code's drawn wordmark for a
+ * heading and the ways in the panel lists under "How do you want to sign in?".
  *
  *   Claude.ai subscription        the host signs in in a terminal, as Sign In to Claude Code does ('claudeSignIn')
  *   Anthropic Console             the same, for Console's sign-in ('claudeSignIn' { method: 'console' })
@@ -62,6 +62,24 @@
   function methodsFor(forced) {
     if (!forcedOf(forced)) return METHODS;
     return METHODS.filter((m) => m.id === forced || m.url).map((m) => (m.id === forced ? { ...m, primary: true } : m));
+  }
+
+  /* The heading `logo` as the Claude Code panel's sign-in page draws its own: Claude Code's drawn wordmark, the one the
+     conversation's empty page has (chat-panel.js wordmarkOf), in place of the name in words, hidden from a screen reader,
+     which reads the heading's label. Left as it is while the page has no wordmark to copy or already holds it. */
+  function wordmarkInto(logo, doc) {
+    if (!logo || (logo.classList && logo.classList.contains('has-wordmark'))) return false;
+    const art = doc && typeof doc.querySelector === 'function' ? doc.querySelector('#welcome .wordmark-graphic') : null;
+    if (!art || typeof art.cloneNode !== 'function') return false;
+    const copy = art.cloneNode(true);
+    copy.removeAttribute('role');
+    copy.removeAttribute('aria-label');
+    copy.setAttribute('aria-hidden', 'true');
+    copy.setAttribute('class', 'signin-wordmark');
+    logo.textContent = '';
+    logo.append(copy);
+    logo.classList.add('has-wordmark');
+    return true;
   }
 
   /* What the page shows for `s`: 'none', 'start' (the ways in) or 'pending' ("Signing in…"). */
@@ -137,6 +155,7 @@
     head.append(logo);
     let drawn = null;
     function paint() {
+      wordmarkInto(logo, doc);
       const view = viewOf(s);
       const was = shownView;
       shownView = view;
@@ -184,5 +203,5 @@
     return { onMessage, state: () => ({ ...s, view: viewOf(s) }), element: box };
   }
 
-  return { create, viewOf, methodsFor, WORDS, LINKS, METHODS };
+  return { create, viewOf, methodsFor, wordmarkInto, WORDS, LINKS, METHODS };
 }));

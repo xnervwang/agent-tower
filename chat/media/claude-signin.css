@@ -50,3 +50,16 @@ body.vscode-high-contrast .cl-signin .signin-method.main:hover, body.vscode-high
 .cl-signin .signin-way:focus-visible::after { outline: var(--signin-focus-outline); }
 .cl-signin .signin-button:focus-visible, .cl-signin .signin-link:focus-visible { outline: var(--signin-focus-outline); }
 .cl-signin .signin-signing .signin-busy::before { border-color: var(--signin-working-mark); border-top-color: transparent; }
+/* The heading as the panel's: its drawn wordmark (claude-signin.js wordmarkInto) at the page's text size, 1.5 times it
+   high, at most 11% of the page's width, as wide as its drawing, its letters in the strong ink, 14px over the step. */
+.cl-signin .signin-logo.has-wordmark {
+  margin: 0;
+  font-size: inherit;
+  line-height: normal;
+}
+.cl-signin .signin-logo > .signin-wordmark {
+  display: block;
+  width: auto;
+  height: min(1.5em, 11vw);
+  margin-bottom: 14px;
+}
