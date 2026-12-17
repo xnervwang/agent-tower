@@ -3109,6 +3109,19 @@ ${files.scripts}
         Promise.resolve().then(() => this.conversation.runInBackground(toolId)).then(answer, () => answer('failed'));
         break;
       }
+      /* What a Claude Code command running in the foreground has printed so far, which the page shows under its card
+         while it runs (media/claude-live-box.js), as Claude Code's own panel does: { type: 'commandOutput', toolId,
+         output, totalBytes, truncated }, or with `failed` when the conversation has nothing to say. */
+      case 'commandOutput': {
+        const toolId = String(msg.toolId || '').slice(0, 200);
+        if (!toolId) break;
+        const answer = (r) => this.post(r && typeof r.output === 'string'
+          ? { type: 'commandOutput', toolId, output: r.output, totalBytes: Number(r.totalBytes) || 0, truncated: r.truncated === true }
+          : { type: 'commandOutput', toolId, failed: true });
+        if (typeof this.conversation.commandOutput !== 'function') { answer(null); break; }
+        Promise.resolve().then(() => this.conversation.commandOutput(toolId)).then(answer, () => answer(null));
+        break;
+      }
       case 'openToolDiff':
         this.openToolDiff(String(msg.itemId || '')).catch((err) => this.showError(err));
         break;
@@ -3488,7 +3501,8 @@ ${files.scripts}
   }
 
   /* Open in editor on a write's row that shows its whole text (media/claude-write-open.js): that text in an editor tab
-     of its own, titled as the Claude Code panel titles it, "Write <file name>" (src/host/write-text.js). */
+     of its own, titled as the Claude Code panel titles it, "Write <file name>" (src/host/write-text.js); on a Claude
+     Code page the tab is labelled so alone, as the panel's new look labels it (open-content.js `named`). */
   async openToolText(itemId) {
     const item = itemId ? this.state.items.find((it) => it.id === itemId && it.kind === 'tool') : null;
     if (!item) return;
@@ -3496,7 +3510,7 @@ ${files.scripts}
     let now = null;
     if (readsFile(item) && file && path.isAbsolute(file)) { try { now = await fs.promises.readFile(file, 'utf8'); } catch (_) { now = null; } }
     const open = writeText(item, now);
-    if (open && !this.disposed) await openContent(this.vscode, open);
+    if (open && !this.disposed) await openContent(this.vscode, { ...open, named: this.state.engine === 'claude' });
   }
 
   /* Whether this page's diffs open in the groups Claude Code's panel picks (diff-group.js): a Claude Code page's and,

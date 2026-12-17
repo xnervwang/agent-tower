@@ -928,10 +928,11 @@
     const v = typeof n === 'number' || (typeof n === 'string' && n.trim()) ? Math.round(Number(n)) : NaN;
     return Number.isFinite(v) ? Math.min(FOLD_MAX, Math.max(FOLD_MIN, v)) : FOLD_LINES;
   }
-  /* A message folds only when it is more than a pixel taller than `lines` lines, so that rounding never folds one of
-     exactly that many lines. */
-  function folds(height, lineHeight, lines) {
-    return height > lines * lineHeight + 1;
+  /* A message folds only when it is taller than `lines` lines by more than `slack` pixels (a pixel by default), so that
+     rounding never folds one of exactly that many lines; with its first line taller than the others, as its time makes
+     it on a Claude Code or OpenCode page, half a line, so that one of that many lines is still shown whole. */
+  function folds(height, lineHeight, lines, slack = 1) {
+    return height > lines * lineHeight + slack;
   }
 
   /* Whether the focused element `el` takes typed text. Answering a request does not take the focus away from one. */
@@ -2750,6 +2751,10 @@
      panel's new look and its request card do: a minus sign (U+2212) before a line removed and before the count of
      those removed (claude-request-card.js signOf, countParts). */
   const MARKS = AGENT !== 'Codex' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
+  /* Esc on a waiting request's card on a Claude Code or OpenCode page, as the Claude Code panel's new look takes it: on
+     its answers it declines the request, and in the box for other words a Claude Code card has, the box's words go to
+     the message box (claude-request-card.js escapeWords, cardEscape). */
+  const CESC = AGENT !== 'Codex' && window.ClaudeRequestCard ? window.ClaudeRequestCard : null;
   /* The words a count has before its numbers there ("3 lines · ", "Up to "; claude-count-lead.js). */
   const CLEAD = AGENT !== 'Codex' && window.ClaudeCountLead ? window.ClaudeCountLead : null;
   /* A file's call row as the Claude Code panel's new look draws it on a Claude Code or OpenCode page: its name whole,
@@ -2819,6 +2824,12 @@
   const SIDES = AGENT !== 'Codex' && window.ClaudeRowSides ? window.ClaudeRowSides.sides(window) : null;
   /* How much of its change such a row shows, as the new look folds it (claude-diff-fold.js). */
   const DF = AGENT !== 'Codex' && CD && window.ClaudeDiffFold ? window.ClaudeDiffFold.folds(window, SIDES ? SIDES.widthOf : null) : null;
+  /* What a selection of a change's lines takes, and the text a Write's row copies as when all of it is selected, as the
+     new look has them (claude-diff-copy.js). */
+  const DCP = AGENT !== 'Codex' && window.ClaudeDiffCopy ? window.ClaudeDiffCopy.follow(window) : null;
+  /* A change's lines laid out for a screen reader on a Claude Code page, as the new look lays them out
+     (claude-diff-spoken.js). */
+  const DSP = AGENT === 'Claude Code' && window.ClaudeDiffSpoken ? window.ClaudeDiffSpoken.follow(window) : null;
   let codeColors = null;
   function themeColors() {
     if (!codeColors) {
@@ -3082,7 +3093,7 @@
       btn.type = 'button';
       btn.title = 'Copy code';
       btn.setAttribute('aria-label', 'Copy code');
-      btn.appendChild(icon('copy'));
+      btn.appendChild(codeCopyIcon());
       wrap.appendChild(btn);
       const code = pre.querySelector('code');
       const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
@@ -3184,15 +3195,16 @@
     if (AGENT === 'Claude Code') P.figuresInto(entry.rowModel, { text, durationMs: 0 }, partsOff());
     else put(entry.rowModel, text);
   }
-  /* The arrow after a thinking row's words on a Claude Code or OpenCode page, the Claude Code panel's new look's caret:
-     a chevron pointing right, which chat.css turns down while the row is open. */
+  /* The arrow after a thinking row's words on a Claude Code or OpenCode page, shaped as the Claude Code panel's new look's
+     caret: a chevron pointing right through (6,4), (10,8) and (6,12) of its 16-unit box, written in the relative form of
+     the page's other chevrons (claude-ended-fold.js), which chat.css turns down while the row is open. */
   function thoughtCaret() {
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('class', 'thought-caret');
     svg.setAttribute('viewBox', '0 0 16 16');
     svg.setAttribute('aria-hidden', 'true');
     const line = document.createElementNS(SVG_NS, 'path');
-    line.setAttribute('d', 'M6 4L10 8L6 12');
+    line.setAttribute('d', 'M6 4l4 4-4 4');
     svg.append(line);
     return svg;
   }
@@ -4544,6 +4556,9 @@
     const digits = whole ? whole.digits : typeof DC !== 'undefined' && DC ? DC.digitsOf(change) : 0;
     if (digits) list.style.setProperty('--digits', String(digits));
     list.replaceChildren(...rows);
+    /* On a Claude Code page laid out for a screen reader, each line a paragraph (claude-diff-spoken.js); DSP is as
+       undeclared. */
+    if (typeof DSP !== 'undefined' && DSP) DSP.lay(list);
     box.replaceChildren(list);
     if (change.more) box.appendChild(el('div', 'diff-more', `${change.more} more line${change.more === 1 ? '' : 's'} not shown`));
     if (kept) DF.foot(box, kept, () => drawChange(...args));
@@ -4646,7 +4661,7 @@
     entries.forEach((e, i) => { if (sizes[i]) applyFold(e, sizes[i]); });
   }
   function applyFold(entry, { line, height }) {
-    const long = P.folds(height, line, foldAt);
+    const long = P.folds(height, line, foldAt, AGENT === 'Codex' ? 1 : line / 2);
     const folded = long && !entry.unfolded;
     entry.clip.classList.toggle('folded', folded);
     const max = folded ? `${foldAt * line}px` : '';
@@ -7185,10 +7200,11 @@
            with a minus sign, as the request card draws them, the colours and marks once the lines are in view; none of
            it for a call that ended in an error (claude-card-diff.js). Side by side where the change adds lines and
            removes some and its box is wide enough, drawn again as the box's width crosses that, on a Claude Code or
-           OpenCode page (SIDES); whenever it removes lines on a Codex page. The colours worked out once are kept for
-           drawing it again. Its first lines only, with a button under them for the rest, on a Claude Code or OpenCode
-           page (DF, which drawChange asks), the fewer of them while the change is not applied, drawn again once that
-           changes; DF is undeclared where a check runs this on its own. */
+           OpenCode page (SIDES); whenever it removes lines on a Codex page. What fills the lines, with the characters
+           a changed line changed, is made once and kept for drawing it again; the colours are worked out again each
+           time from the lines drawn (DF.painterOf). Its first lines only, with a button under them for the rest, on a
+           Claude Code or OpenCode page (DF, which drawChange asks), the fewer of them while the change is not applied,
+           drawn again once that changes; DF is undeclared where a check runs this on its own. */
         if (entry.change !== change) {
           entry.change = change;
           const split = SIDES ? () => SIDES.of(entry.diffBox, change) : () => !!change && change.rows.some((r) => r.k === '-');
@@ -7208,6 +7224,7 @@
         entry.diffBox.hidden = !change;
         /* A group named for its file, as the Claude Code panel's new look names a call's change (claude-diff-name.js). */
         if (DN) DN.nameRow(entry.diffBox, change, item, { wf: WF, claude: AGENT === 'Claude Code' });
+        if (DCP) DCP.keep(entry.diffBox, window.ClaudeDiffCopy.copyOf(item, change, WF));
         if (entry.todos !== todos || entry.todoNote !== (item.explanation || '')) { entry.todos = todos; entry.todoNote = item.explanation || ''; drawTodos(entry.todoBox, todos, entry.todoNote); }
         entry.todoBox.hidden = !todos;
         /* A list is read at once, so its row starts open. */
@@ -7295,6 +7312,7 @@
         /* On a Claude Code or OpenCode page a shell command of one row has its output follow it with no line between
            them, but not a call auto mode refused, whose row says why (claude-shell-box.js, claude-row-look.css). */
         if (AGENT !== 'Codex' && window.ClaudeShellBox) entry.inBox.classList.toggle('one-row', ccShell && !blocked && window.ClaudeShellBox.oneRow(shownInput(entry, item.input)));
+        if (AGENT === 'Claude Code' && window.ClaudeLiveBox) window.ClaudeLiveBox.paint(entry, item, ccShell, (m) => api.postMessage(m), scheduleEnd);
         /* A subagent's call shows the prompt it gave, on one line until opened, and the result it got back. */
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
         else entry.head.title = asking ? 'Answer it in the box above the message box' : entry.open ? 'Hide the input and result' : 'Show the input and result';
@@ -7736,6 +7754,33 @@
     if (modes.length > 1) return 'Restore code and conversation to an earlier point';
     if (modes.length === 1 && modes[0] === 'conversation') return 'Rewind the conversation to before this message; the files stay as they are';
     return 'Experimental: in Git repositories, clicking immediately restores files changed after this message; Cancel undoes the restore.';
+  }
+
+  /* A code block's copy icon on a Claude Code or OpenCode page, as the Claude Code panel's new look draws it: two
+     squares with round corners in lines 1.25 wide, the front one over the top left of the one behind, 16px; a Codex
+     page keeps the copy icon of Codex's. */
+  function copySquares() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'copy-squares');
+    svg.setAttribute('width', '16');
+    svg.setAttribute('height', '16');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.25');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const front = document.createElementNS(ns, 'rect');
+    for (const [k, v] of [['x', '2.625'], ['y', '2.625'], ['width', '7.75'], ['height', '7.75'], ['rx', '1.6']]) front.setAttribute(k, v);
+    const back = document.createElementNS(ns, 'path');
+    back.setAttribute('d', 'M10.375 5.625h1.4a1.6 1.6 0 0 1 1.6 1.6v4.55a1.6 1.6 0 0 1-1.6 1.6h-4.55a1.6 1.6 0 0 1-1.6-1.6v-1.4');
+    svg.append(front, back);
+    return svg;
+  }
+  function codeCopyIcon() {
+    return AGENT === 'Codex' ? icon('copy') : copySquares();
   }
 
   /* The arrow of the Fork or rewind button: an arrow that bends up and back to the left. */
@@ -9318,9 +9363,14 @@
      them, every row starts with its agent's mark (chat-panel.js #agentMarks), as the Conversations view starts its
      rows, and a screen reader is told the agent of another agent's row. */
   const RECENT_SHOWN = 3;
+  /* Stops the clock that keeps the rows' times current (recent-ages.js). */
+  let recentClock = null;
   function paintRecent(items) {
     const box = $('recent');
     if (!box) return;
+    if (recentClock) recentClock();
+    recentClock = null;
+    const ages = [];
     const rows = items.slice(0, RECENT_SHOWN);
     box.replaceChildren();
     box.hidden = !rows.length;
@@ -9344,9 +9394,15 @@
       const mark = mixed && marks && marks.content ? [...marks.content.children].find((s) => s.getAttribute('data-agent') === it.agent) : null;
       if (mark) b.append(mark.cloneNode(true));
       b.append(el('span', 'recent-title', title), meta);
-      b.setAttribute('aria-label', [title, it.agent === AGENT ? '' : it.agent, it.waiting === true ? 'needs input' : when].filter(Boolean).join(', '));
+      const label = (w) => [title, it.agent === AGENT ? '' : it.agent, w].filter(Boolean).join(', ');
+      b.setAttribute('aria-label', label(it.waiting === true ? 'needs input' : when));
+      if (ago && it.waiting !== true) ages.push({ row: b, meta, at: it.at, label });
       b.addEventListener('click', () => api.postMessage({ type: 'openRecent', id: String(it.id || '') }));
       box.append(b);
+    }
+    const RA = typeof window === 'object' && window ? window.RecentAges : null;
+    if (RA && ages.length) {
+      recentClock = RA.keep(ages, { age: (at) => KIT.age(at, hostNow()), focused: (row) => document.hasFocus() && document.activeElement === row });
     }
   }
 
@@ -11076,25 +11132,26 @@
     entry.denyBox.hidden = !open || !caps.denyMessage;
     entry.denyBox.disabled = !open || !!entry.sent;
     if (entry.denyRow) entry.denyRow.hidden = entry.denyBox.hidden;
-    /* The new look writes the key that leaves the request at the right of No where Esc declines it: on a Claude Code
-       page, where stopping the turn declines it too; on a Codex page, whose Esc declines its request as Codex's own
-       does (codex-timeline.js), at the right of Codex's Deny; and on the others while Esc does not stop the turn
-       (C.escapeAction); there Esc stops the turn, as the request's hint says. */
+    /* The new look writes the key that leaves the request at the right of No, where Esc declines it: on a Claude Code
+       or OpenCode page, whose card takes Esc on its answers, and a Claude Code card in its box for other words too
+       (escapeFromDeny()); on a Codex page, whose Esc declines its request as Codex's own does (codex-timeline.js), at
+       the right of Codex's Deny. */
     const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny')
       || (AGENT === 'Codex' ? (entry.decide || []).find((b) => b.dataset.decision === 'decline') : null);
-    if (no && (NEW_LOOK || AGENT === 'Codex')) no.dataset.esc = AGENT === 'Claude Code' || AGENT === 'Codex' || composerSet.escapeStops === false ? 'Esc' : '';
+    if (no && (NEW_LOOK || AGENT === 'Codex')) no.dataset.esc = 'Esc';
   }
-  /* Esc in the deny box of Claude Code's card, whose No then says "Esc to cancel" (claude-look.css), or on the card
-     itself (RC.cardEscape): as on the Claude Code panel, the request is declined as its No declines it with the box
-     empty, which ends the turn, so that its row says Declined and not Interrupted; the box's words go to the message
-     box instead, on a line of their own after what it holds, with the focus at their end (RC.escapeWords). False on
-     other pages, where Esc only leaves the box. */
+  /* Esc in the deny box of Claude Code's card, whose No then says "Esc to cancel" (claude-look.css), or on a Claude Code
+     or OpenCode card itself (CESC.cardEscape): as on the Claude Code panel, the request is declined as its No declines
+     it with the box empty, which ends the turn, so that its row says Declined and not Interrupted; the box's words go
+     to the message box instead, on a line of their own after what it holds, with the focus at their end
+     (CESC.escapeWords). An OpenCode card has no box, its agent taking no words with a denial. False on a Codex page,
+     where Esc only leaves the box. */
   function escapeFromDeny(entry) {
     const no = (entry.decide || []).find((b) => b.dataset.decision === 'deny');
-    if (!RC || !NEW_LOOK || !no || no.dataset.esc !== 'Esc' || !entry.item || entry.item.decision || entry.sent) return false;
+    if (!CESC || !NEW_LOOK || !no || no.dataset.esc !== 'Esc' || !entry.item || entry.item.decision || entry.sent) return false;
     const act = C.escapeAction({ status: head && head.runs !== false ? head.status : 'idle', stops: composerSet.escapeStops !== false, request: true });
     if (act !== 'abort' && act !== 'deny') return false;
-    input.value = RC.escapeWords(input.value, entry.denyBox.value);
+    input.value = CESC.escapeWords(input.value, entry.denyBox.value);
     input.dispatchEvent(new Event('input'));
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
@@ -11144,11 +11201,11 @@
       const asked = waiting ? null : dockedAsk();
       const act = C.escapeAction({ box: !infoBox.hidden || bgEl.open || !subMenu.hidden || !ctxBox.hidden, menu: !!menu, outline: outlineOpen && !outlineEl.hidden, status: head && head.runs !== false ? head.status : 'idle', stops: composerSet.escapeStops !== false,
         request: !!waiting, ask: !!asked });
-      /* With the focus on Claude Code's waiting card, Esc is the card's own, as on the Claude Code panel (RC.cardEscape):
-         it declines the request as Esc in the card's box does (escapeFromDeny()), not stopping the turn, and does
-         nothing on a folded card or while the key is held down. */
-      const onCard = RC && NEW_LOOK && (act === 'abort' || act === 'deny') ? openPermission(document.activeElement) : null;
-      const cardKey = onCard && !onCard.approvalCard ? RC.cardEscape({ onCard: true, inText: P.inTextField(document.activeElement),
+      /* With the focus on a Claude Code or OpenCode page's waiting card, Esc is the card's own, as on the Claude Code
+         panel (CESC.cardEscape): it declines the request as Esc in the card's box does (escapeFromDeny()), not
+         stopping the turn, and does nothing on a folded card or while the key is held down. */
+      const onCard = CESC && NEW_LOOK && (act === 'abort' || act === 'deny') ? openPermission(document.activeElement) : null;
+      const cardKey = onCard && !onCard.approvalCard ? CESC.cardEscape({ onCard: true, inText: P.inTextField(document.activeElement),
         folded: foldedAsks.includes(onCard.item.requestId), repeat: e.repeat, alt: e.altKey }) : '';
       if (cardKey === 'claim' || (cardKey === 'decline' && escapeFromDeny(onCard))) { e.preventDefault(); return; }
       /* In a subagent's details Esc goes back to the map's list first, as on the Claude Code panel. */
@@ -13769,7 +13826,7 @@
       copy.classList.add('copied');
       copy.replaceChildren(icon('check'));
       copy.title = 'Copied';
-      setTimeout(() => { copy.classList.remove('copied'); copy.replaceChildren(icon('copy')); copy.title = 'Copy code'; }, 1500);
+      setTimeout(() => { copy.classList.remove('copied'); copy.replaceChildren(codeCopyIcon()); copy.title = 'Copy code'; }, 1500);
       return;
     }
     const fold = target.closest('button.perm-fold');

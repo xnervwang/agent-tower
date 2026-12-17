@@ -4521,11 +4521,12 @@ async function main() {
     if (!real && step('claude-ask-picked-fill')) await require('./lib/claude-ask-picked-fill').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A message a claude-* step sends with send() of lib/t1-menu.js goes once while the extension host takes longer than
        three seconds to have the page draw it, the stand-in claude program slow to start, and words the box lost just
-       before Enter are typed again and go once (lib/claude-send-once.js). */
+       before Enter are typed again and go once; the same words sent twice show twice (lib/claude-send-once.js). */
     if (!real && step('claude-send-once')) await require('./lib/claude-send-once').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The ring round the request card's box for other words and the question card's box for an answer of one's own
        while the focus is in them: the edge in the focus colour inside a 2px ring of it in both high contrast themes,
-       the page's accent 1px in a dark and a light one, on the stand-in claude program (lib/claude-hc-box-ring.js). */
+       the page's accent 1px in a dark and a light one, on the stand-in claude program, and an OpenCode page's request
+       card without the box on the fake backend (lib/claude-hc-box-ring.js). */
     if (!real && step('claude-hc-box-ring')) await require('./lib/claude-hc-box-ring').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The folder a Claude Code Write's request card names when the path has two separators or a "." name between two
        of its names, written with one separator as the Claude Code panel writes it, its hover the path as asked, in a
@@ -4636,6 +4637,31 @@ async function main() {
        at rest and with the focus in the box, in a dark, a light and both high contrast themes, on the stand-in claude
        program (lib/claude-trust-line-mode.js). */
     if (!real && step('claude-trust-line-mode')) await require('./lib/claude-trust-line-mode').run({ page, call, ext, check, shot, until, reload: w.reload, folder: p.folder, root });
+    /* The chat sidebar of a window of its own whose conversations run in the conversation host, new conversations
+       Codex's and Codex signed out, opened while the window is not connected to a host: Codex's sign-in page and no
+       conversation waiting for its first message, on the stand-in app-server (lib/cx-standbysign.js). A home, a chat
+       home and a Codex home of its own, as for host-autostop, so that its host is its own. */
+    if (!real && step('cx-standbysign')) {
+      const q = { exts: path.join(root, 'exts-standbysign'), user: path.join(root, 'user-standbysign'), folder: p.folder, control: path.join(root, 'ctl-standbysign') };
+      const homeS = path.join(root, 'home-standbysign');
+      const homes = cleanEnv(homeS, {});
+      const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-standbysign'), CODEX_HOME: path.join(root, 'codex-home-standbysign'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (qEnv[k]) fs.mkdirSync(qEnv[k], { recursive: true });
+      const log = path.join(root, 'standbysign-codex.jsonl');
+      const sb = require('./lib/cx-standbysign');
+      const ownWindow = async () => {
+        for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+        const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
+        if (r.status !== 0) throw new Error(`installing ${vsix} for the cx-standbysign window failed: ${r.out}`);
+        writeSettings(q.user, sb.settings(log));
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-standbysign-${Date.now()}.log`) });
+        const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
+        await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+        return { ...two, ext: ext2 };
+      };
+      await sb.run({ check, shot, until, sleep, open: ownWindow, home: homeS, log });
+    }
     /* The second answer of a Claude Code request card ends in its arrow only when the grant may be kept in more than
        one place, the arrow opening the menu of places; a grant with no place to choose is its words alone, 4px in from
        its right end with no room kept for an arrow, in a dark and a light theme, on the stand-in claude program
@@ -4737,6 +4763,19 @@ async function main() {
        --sb following the log's lane and the list of files' bar reaching no further in, in a dark theme, on the stand-in
        claude program (lib/claude-floating-bars.js). */
     if (!real && step('claude-floating-bars')) await require('./lib/claude-floating-bars').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* What a selection of a Claude Code change's lines takes and copies on its request card and its rows, a Write's whole
+       box copying the text it wrote, the lines read laid out for a screen reader, and a Python parameter's self coloured
+       as every self, in a dark and a light theme, on the stand-in claude program (lib/claude-diff-copy.js). */
+    if (!real && step('claude-diff-copy')) await require('./lib/claude-diff-copy').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code shell call's box framed as the Claude Code panel's new look frames a Bash row's box, its rows, the
+       foot of a folded output and its fill in a tab and in the side bar, and the box of what a command running in the
+       foreground has printed, joined under its card, in a dark, a light and the high contrast themes, on the stand-in
+       claude program, which holds each such command until the step lets it end (lib/claude-shell-frame.js). */
+    if (!real && step('claude-shell-frame')) await require('./lib/claude-shell-frame').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* An OpenCode request card left by Esc on its answers, by Esc in the message box and by Stop, as on a Claude Code
+       page: Esc on the card denies the request, the other two stop the turn, on the fake backend
+       (lib/opencode-request-escape.js). */
+    if (!real && step('opencode-request-escape')) await require('./lib/opencode-request-escape').run({ page, call, check, shot, until });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

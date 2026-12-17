@@ -1923,22 +1923,29 @@ function takenAlready(s, messageId) {
 }
 
 /* A message the agent holds for a turn to take up (userMessage `held`): a row of head().held, in the place of the
-   page's own copy of it, or of the held row it gave before under the same id. `full` keeps the words as sent, which
-   Edit gives back; head() leaves it out. */
+   page's own copy of it, or of the held row it gave before under the same id. The copy is the one in the queue
+   (ui.queued) or, for one sent while the page still had the conversation idle (ui.sending), the last of the rows
+   drawn as sending with its words, which goes from the log. `full` keeps the words as sent, which Edit gives back;
+   head() leaves it out. */
 function holdMessage(s, ev, messageId, at) {
   const text = String(ev.text || '');
   const held = s.held || [];
   const known = held.findIndex((x) => x.messageId === messageId);
   const qi = queuedIndex(s.queued, text);
   const queued = qi >= 0 ? [...s.queued.slice(0, qi), ...s.queued.slice(qi + 1)] : s.queued;
+  const sending = s.sending || [];
+  const back = known >= 0 || qi >= 0 ? -1 : queuedIndex([...sending].reverse(), text);
+  const si = back < 0 ? -1 : sending.length - 1 - back;
+  const shown = si >= 0 ? s.items[indexOf(sending[si].id)] : null;
+  if (si >= 0) s = replace({ ...s, sending: [...sending.slice(0, si), ...sending.slice(si + 1)] }, sending[si].id, { sending: false, hidden: true });
   const from = supervisorOf(text);
   const peer = from ? null : senderOf(text);
   const row = { messageId, text: clip(from ? from.body : peer ? peer.body : text, 4000), typed: !from && !peer,
-    at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || at, full: text.slice(0, MAX_SHOWN * 10) };
+    at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || (shown && shown.at) || at, full: text.slice(0, MAX_SHOWN * 10) };
   if (from) row.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
   if (peer) row.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
-  const shown = attachmentsOf(ev.attachments);
-  if (shown.length) row.attachments = shown;
+  const attached = attachmentsOf(ev.attachments);
+  if (attached.length) row.attachments = attached;
   const next = known >= 0 ? held.map((x, i) => (i === known ? row : x)) : [...held, row].slice(-MAX_HELD);
   return { ...s, queued, held: next };
 }

@@ -27,9 +27,15 @@ const { EDIT } = require('../helper/stand-in-turns/claude-command-edit');
 const SP = require('./screen-px');
 /* One screen pixel in the page's pixels: a zoomed-out window draws lengths on whole screen pixels (screen-px.js). */
 let PX = 1;
-/* The keys that put the caret at the end of the text being edited: Ctrl+End, or Cmd+Down on macOS, where Ctrl+End only
-   scrolls. */
-const TO_END = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End';
+/* The keys the step presses on `platform` (a process.platform value): to put the caret at the end of the text being
+   edited, Ctrl+End, or Cmd+Down on macOS, where Ctrl+End only scrolls; to select all of the box's text, Ctrl+A, or Cmd+A
+   on macOS, where Ctrl+A moves the caret to the start of the line. */
+function keysOf(platform) {
+  const mac = platform === 'darwin';
+  return Object.freeze({ toEnd: mac ? 'Meta+ArrowDown' : 'Control+End', selectAll: mac ? 'Meta+a' : 'Control+a' });
+}
+const KEYS = keysOf(process.platform);
+const TO_END = KEYS.toEnd;
 const { pointerAway } = require('./pointer-away');
 
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -236,9 +242,9 @@ async function run(t) {
         && sameColour(hidden.note.colour, hidden.tokens.read) && hidden.described[0] === hidden.note.text,
         'a line under the box says why it cannot be changed, in the read ink, and describes the box first', { note: hidden.note, described: hidden.described });
       await box.focus();
-      await page.keyboard.press('Control+a');
+      await page.keyboard.press(KEYS.selectAll);
       const all = await f.evaluate(() => getSelection().toString());
-      check(all === "echo 'ab«U+202E»cd' > bidi.txt", 'Ctrl+A in the box selects its text', all);
+      check(all === "echo 'ab«U+202E»cd' > bidi.txt", `${KEYS.selectAll} in the box selects its text`, all);
       await shot('claude-command-edit-04-hidden', { features: ['claude-command-edit'], part: EDITOR,
         expect: 'The card "Allow this bash command?" with the command "echo \'ab«U+202E»cd\' > bidi.txt" in its box, its text selected, the box ringed in blue. Right under the box the sentence "This command has hidden characters, so it can’t be edited here. To change it, tell Claude what to do instead." in the card\'s text colour, then "Write a line to a file and print it" in grey, then the answers. In the box the command reads left to right as written, no letters reversed, and there is no caret in it.' });
       await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="deny"]').click();
@@ -253,4 +259,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readEdit, readRow };
+module.exports = { run, readEdit, readRow, keysOf };
