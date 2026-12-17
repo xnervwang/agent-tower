@@ -6735,19 +6735,19 @@ button.map-card {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* A Codex conversation's map as Codex Plus draws it: green and red of their own on the pill and the cards' dots, corners
+/* A Codex conversation's map as Codex Plus draws it: the page's green (--cx-green) and a red of its own on the pill and the cards' dots, corners
    of 4px on the cards and their buttons, and a card's whole text a step in under it. The pill's green is only for work
    that runs; a wake-up alone keeps the shared orange and nothing left the shared grey. */
 body[data-agent="Codex"] #background[data-dot="working"] > summary::before,
 body[data-agent="Codex"] .map-dot.dot-working {
-  background: #22c55e;
+  background: var(--cx-green);
 }
 body[data-agent="Codex"] #background[data-dot="waiting"] > summary::before,
 body[data-agent="Codex"] .map-dot.dot-waiting {
   background: #ef4444;
 }
 body[data-agent="Codex"] .map-dot.dot-background {
-  border-color: #22c55e;
+  border-color: var(--cx-green);
 }
 body[data-agent="Codex"] :is(.map-card, .map-act, .map-close) {
   border-radius: 4px;
@@ -10494,4 +10494,9 @@ body.vscode-high-contrast-light[data-agent="Codex"] #stop {
   background: var(--cx-green-deep);
   border-color: var(--cx-green-deep);
   color: #ffffff;
+}
+/* The context ring's arc in the page's accent, as a Claude Code page draws its ring in its orange; high contrast keeps
+   the text colour above. */
+body[data-agent="Codex"]:not(.vscode-high-contrast) .ring .fill {
+  stroke: var(--cx-accent);
 }

@@ -83,6 +83,12 @@ test('in a high contrast theme a Codex page’s stop button stays green, as a Cl
   assert.equal(valueIn(CHAT, 'body.vscode-high-contrast-light[data-agent="Codex"] #stop', 'background'), 'var(--cx-green-deep)');
 });
 
+test('the context ring\'s arc and the map\'s running dots are the page\'s green too', () => {
+  assert.equal(valueIn(CHAT, 'body[data-agent="Codex"]:not(.vscode-high-contrast) .ring .fill', 'stroke'), 'var(--cx-accent)');
+  assert.equal(valueIn(CHAT, 'body[data-agent="Codex"] #background[data-dot="working"] > summary::before, body[data-agent="Codex"] .map-dot.dot-working', 'background'), 'var(--cx-green)');
+  assert.equal(valueIn(CHAT, 'body[data-agent="Codex"] .map-dot.dot-background', 'border-color'), 'var(--cx-green)');
+});
+
 test('a Claude Code or OpenCode page gets none of it: every rule that sets or repoints these colours is on a Codex page only', () => {
   for (const name of fs.readdirSync(MEDIA).filter((n) => n.endsWith('.css'))) {
     for (const [sel, body] of rulesOf(read(name))) {
