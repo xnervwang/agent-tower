@@ -660,9 +660,13 @@
      its last two names in bold (k 'b'), where it is kept underlined (k 'u') with its settings file for a tooltip. */
   function grantParts(words, rules, folders, where, file) {
     const RN = ruleNamer();
+    const GW = grantWorder();
     const marks = [
       ...rules.map((r) => {
         const m = /^([^(]+)\(([\s\S]*)\)$/.exec(r);
+        /* A Read rule on a whole folder is named by its folder after "reading from " (claude-grant-words.js folderName). */
+        const folder = GW ? GW.folderName(r) : '';
+        if (folder) return { find: oneRow(r), show: folder, k: 'b', folder: true, ...(folder !== (m ? m[2] : r) ? { title: m ? m[2] : r } : {}) };
         if (RN) {
           const n = RN.ruleName(oneRow(m ? m[1] : r), m ? oneRow(m[2]) : '');
           return { find: oneRow(r), show: n.label, k: 'b', ...(n.title ? { title: n.title } : {}) };
@@ -674,6 +678,7 @@
     ].filter((m) => m.find);
     const out = [];
     let rest = oneRow(words);
+    let lastFolder = false;
     while (rest) {
       let at = -1;
       let hit = null;
@@ -683,6 +688,9 @@
       }
       if (!hit) { out.push({ t: rest }); break; }
       if (at) out.push({ t: rest.slice(0, at) });
+      /* "reading from " before a folder's rule, once for folders' rules named one after the other. */
+      if (hit.folder && !lastFolder) out.push({ t: 'reading from ' });
+      if (hit.k === 'b') lastFolder = !!hit.folder;
       out.push({ t: hit.show, k: hit.k, ...(hit.title ? { title: hit.title } : {}) });
       rest = rest.slice(at + hit.find.length);
     }

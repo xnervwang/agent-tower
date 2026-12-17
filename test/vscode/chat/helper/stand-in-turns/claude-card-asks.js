@@ -7,7 +7,7 @@
    test of what a request card says (lib/claude-card-asks.js). The model calls one tool and waits for its request's
    answer; the case says which (ASKS): a chain of three or five commands, each kept as a rule, a command with a rule and
    a folder, a switch to plan mode alone, a write of a file with a long name or with a backslash in its name, a read
-   outside the folder and one inside it, a Monitor of a command, one of a WebSocket, and an MCP tool's call. An allowed
+   outside the folder, one in a folder whose name has a mark that turns the direction of text, and one inside it, a Monitor of a command, one of a WebSocket, and an MCP tool's call. An allowed
    call answers with no output, a denied one with the refusal; then the turn ends. */
 const path = require('path');
 
@@ -28,6 +28,7 @@ const ASKS = Object.freeze({
   backslash: { tool: 'Write', input: (cwd) => ({ file_path: path.join(cwd, 'created', 'we\\ird.txt'), content: 'weird\n' }), suggest: () => null },
   outside: { tool: 'Read', input: (cwd) => ({ file_path: path.join(path.dirname(cwd), OUTSIDE, 'note.txt') }),
     suggest: (cwd) => [{ type: 'addRules', rules: [{ toolName: 'Read', ruleContent: `/${path.join(path.dirname(cwd), OUTSIDE)}/**` }], behavior: 'allow', destination: 'session' }] },
+  odd: { tool: 'Read', input: (cwd) => ({ file_path: path.join(path.dirname(cwd), `${OUTSIDE}-x\u2066y`, 'note.txt') }), suggest: () => 'none' },
   inside: { tool: 'Read', input: (cwd) => ({ file_path: path.join(cwd, 'README.md') }), suggest: () => 'none' },
   monitor: { tool: 'Monitor', input: () => ({ description: 'Ping localhost twice', timeout_ms: 300000, command: 'ping -c 2 127.0.0.1' }),
     suggest: () => [{ type: 'addRules', rules: [rule('ping -c 2 127.0.0.1')], behavior: 'allow', destination: 'localSettings' }] },

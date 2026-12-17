@@ -140,6 +140,15 @@
     return JSON.stringify(middleCut(one, READ_HEAD, READ_TAIL, (n) => ` (${n} characters left out) `));
   }
 
+  /* The folder rule `rule` ("Tool(content)") grants reading from, as the answer names it after "reading from ": the
+     folder with its "/**" (a whole folder for Read, plainOf), cut to its first 28 and last 22 units round " … " when it
+     is longer than 64; '' for any other rule. */
+  function folderName(rule) {
+    const { tool, content } = parse(rule);
+    const plain = content ? plainOf(tool, content, false) : null;
+    if (!plain || plain.kind !== 'folder') return '';
+    return plain.name.length <= 64 ? plain.name : middleCut(plain.name, 28, 22, () => ' \u2026 ');
+  }
   /* What a screen reader hears after the second answer that allows `rules` and `folders` for a request of `tool`. */
   function readOut(rules, folders, tool = '') {
     const descs = described(rules);
@@ -188,5 +197,5 @@
       ...list.slice(at + 2)];
   }
 
-  return { KEYS, NAMES_MAX, NAME_MAX, readOut, namesOf, withNames, folderLabel, marked, quoted, described, toolInWords };
+  return { KEYS, NAMES_MAX, NAME_MAX, readOut, namesOf, withNames, folderLabel, folderName, marked, quoted, described, toolInWords };
 }));

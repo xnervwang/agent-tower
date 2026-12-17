@@ -123,6 +123,21 @@ test('the answer of more than two rules has the names before the count, the coun
   assert.equal((P.allowLabel(asking(FIVE), 'OpenCode', '') || {}).readOut, undefined);
 });
 
+test('a Read rule on a whole folder is named by its folder after "reading from", the rule in full for a tooltip', () => {
+  const read = (rules, dest = 'session') => M.permissionOf({ subtype: 'can_use_tool', tool_name: 'Read', input: { file_path: '/w/out/note.txt' }, tool_use_id: 'toolu_fake_0006',
+    permission_suggestions: [{ type: 'addRules', rules, behavior: 'allow', destination: dest }] });
+  const one = P.allowLabel(read([{ toolName: 'Read', ruleContent: '//w/out/**' }]), 'Claude Code', 'session');
+  assert.deepEqual(one.parts.slice(0, 3), [{ t: 'Yes, allow ' }, { t: 'reading from ' }, { t: '/w/out/**', k: 'b', title: '//w/out/**' }]);
+  const two = P.allowLabel(read([bash('ls /w/out'), { toolName: 'Read', ruleContent: '//w/out/**' }], 'localSettings'), 'Claude Code', 'localSettings');
+  assert.equal(two.parts.map((p) => p.t).join(''), 'Yes, allow ls /w/out and reading from /w/out/** for this project (just you)');
+  const both = P.allowLabel(read([{ toolName: 'Read', ruleContent: '//w/a/**' }, { toolName: 'Read', ruleContent: '//w/b/**' }]), 'Claude Code', 'session');
+  assert.equal(both.parts.map((p) => p.t).join(''), 'Yes, allow reading from /w/a/** and /w/b/** for this session', 'once for folders named one after the other');
+  /* A folder with a character that does not show is no folder rule to the panel: the rule as it is. */
+  assert.equal(GW.folderName('Read(//w/x<U+2066>y/**)'), '');
+  assert.equal(GW.folderName('Read(//w/x/*.txt)'), '');
+  assert.equal(GW.folderName(`Read(//${'a'.repeat(80)}/**)`), `/${'a'.repeat(27)} … ${'a'.repeat(19)}/**`);
+});
+
 test('a switch to one mode alone is named only for Edit automatically and normal mode', () => {
   assert.deepEqual(P.allowLabel(asking([], [], 'plan'), 'Claude Code', ''), { text: "Yes, and don't ask again", title: '' });
   assert.deepEqual(P.allowLabel(asking([], [], 'bypassPermissions'), 'Claude Code', ''), { text: "Yes, and don't ask again", title: '' });

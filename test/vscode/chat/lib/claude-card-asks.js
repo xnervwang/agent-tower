@@ -15,7 +15,8 @@
  *   long          a write of quarterly-summary-for-the-north-east-region.txt on a page about 353 pixels wide: the title
  *                 is two lines, the file's name starting on the first, right after "Allow write to"; no View diff line
  *   backslash     on Linux and macOS a write of we\ird.txt is titled "Allow write to we\ird.txt?"
- *   outside, inside   a Read: "Allow reading from note.txt?", the folder in full under it, no input box and no JSON
+ *   outside, inside   a Read: "Allow reading from note.txt?", the folder in full under it, no input box and no JSON;
+ *                 a mark that turns the direction of text in its folder written <U+2066>, boxed
  *   monitor, ws, mcp  a Monitor of a command and of a WebSocket, and an MCP tool's call: the box of the input's fields,
  *                 its well, corners, padding, the names in the quiet ink and the chat's font, the values in the
  *                 editor's font at .9 of the chat's size, one row each 1.5 lines high, 3px apart
@@ -31,6 +32,8 @@ const { STEPS3, STEPS5, LONG_NAME, OUTSIDE, DONE } = require('../helper/stand-in
 const TAG = '[turn:claude-card-asks]';
 const THEMES = Object.freeze({ dark: ['Default Dark Modern', 'vscode-dark'], light: ['Default Light Modern', 'vscode-light'], hc: ['Default High Contrast', 'vscode-high-contrast'] });
 const KEYS = 'Left or Right arrow changes where this is saved';
+/* Words without their spaces: the space after a title's question is drawn by the style sheet, not in its text. */
+const squash = (s) => String(s || '').replace(/\s+/g, '');
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 
 /* In the page: the open request card, its title's lines as drawn, its folder line, its input box and the second answer;
@@ -72,6 +75,15 @@ function readAsk() {
   const second = card.querySelector('.perm-actions > button[data-decision="allowSession"]');
   const words = second && second.querySelector('.perm-words');
   const s2 = second && getComputedStyle(second);
+  /* How high the answer is with the rules one by one, whichever way it shows them now. */
+  const namesHeight = (() => {
+    if (!second || !second.querySelector('[data-grants="names"]')) return null;
+    const had = second.hasAttribute('data-names-rules');
+    second.setAttribute('data-names-rules', '');
+    const h = second.clientHeight;
+    if (!had) second.removeAttribute('data-names-rules');
+    return h;
+  })();
   return {
     body: document.body.className, width: innerWidth, card: rel(cr),
     title: title ? title.innerText.replace(/\s+/g, ' ').trim() : '',
@@ -93,7 +105,7 @@ function readAsk() {
     })() : null,
     viewDiff: [...card.querySelectorAll('button.diff')].some(vis),
     second: vis(second) ? { text: words ? words.innerText.replace(/\s+/g, ' ').trim() : second.innerText.trim(), names: second.hasAttribute('data-names-rules'),
-      desc: second.getAttribute('aria-description'), height: second.clientHeight, line: parseFloat(s2.lineHeight), arrow: !!second.querySelector('.perm-more'),
+      desc: second.getAttribute('aria-description'), height: second.clientHeight, namesHeight, line: parseFloat(s2.lineHeight), arrow: !!second.querySelector('.perm-more'),
       bold: words ? [...words.querySelectorAll('b')].filter(vis).map((b) => [b.textContent, getComputedStyle(b).fontWeight]) : [] } : null,
     vars,
   };
@@ -146,13 +158,17 @@ async function run(t) {
     check(!!x && x.second.desc === `${KEYS}. Rules and folders, 5 in all: ${STEPS5.map((s, i) => `(${i + 1}) "${s}"`).join(' ')}`, 'a screen reader hears the keys and each rule in full', x && x.second.desc);
     await shot('claude-card-asks-01-five-dark', { features: ['claude-card-asks'], part: common.EDITOR,
       expect: `A Claude Code chat tab about 600 pixels wide in Dark Modern with the card "Allow this bash command?" for the chain "mkdir -p notes/q/a00 && touch notes/q/a01 && ...". Its second answer reads "2 Yes, allow ${STEPS5.slice(0, -1).join(', ')}, and ${STEPS5[4]} for this project (just you)", each command in bold, "this project (just you)" underlined, an arrow at its right. Not wanted: "and 4 more".` });
-    /* Too narrow for the names in five lines: the first and the count. */
-    for (const width of [392, 300]) {
-      const narrow = await widthTo(width);
-      x = await cardWhen((y) => !!y.second && !y.second.names);
-      check(!!x && x.second.text === 'Yes, allow mkdir -p notes/q/a00 and 4 more for this project (just you)' && x.second.bold.length === 1,
-        `at ${narrow} pixels the names would take more than five lines, and the answer names the first rule and "4 more"`, x && x.second);
-    }
+    /* At 392 pixels the names show while they take five lines at most, as the page's fonts lay them out; at 300 they
+       would take more, and the answer names the first rule and "4 more". */
+    const w392 = await widthTo(392);
+    x = await cardWhen((y) => !!y.second && y.width === w392);
+    const fits = !!x && x.second.namesHeight <= 5 * x.second.line + 0.5;
+    check(!!x && x.second.names === fits && (fits ? x.second.text === fiveWords : x.second.text === 'Yes, allow mkdir -p notes/q/a00 and 4 more for this project (just you)'),
+      `at ${w392} pixels the answer names the rules one by one exactly when that takes five of its lines at most`, x && x.second);
+    const narrow = await widthTo(300);
+    x = await cardWhen((y) => !!y.second && !y.second.names);
+    check(!!x && x.second.text === 'Yes, allow mkdir -p notes/q/a00 and 4 more for this project (just you)' && x.second.bold.length === 1 && x.second.namesHeight > 5 * x.second.line,
+      `at ${narrow} pixels the names would take more than five lines, and the answer names the first rule and "4 more"`, x && x.second);
     check(!!(await no()), 'No ends the turn');
 
     await widthTo(392);
@@ -174,7 +190,7 @@ async function run(t) {
     /* ---------- the title's file and what is under the answers ---------- */
     const w353 = await widthTo(353);
     x = await ask('long', (y) => y.title.includes(LONG_NAME));
-    check(!!x && x.titleLines.length === 2 && x.titleLines[0].startsWith('Allow write to quarterly-') && x.titleLines.join('') === `Allow write to ${LONG_NAME}?`,
+    check(!!x && x.titleLines.length === 2 && squash(x.titleLines[0]).startsWith('Allowwritetoquarterly-') && squash(x.titleLines.join('')) === squash(`Allow write to ${LONG_NAME}?`),
       `at ${w353} pixels the title is two lines, the file's name starting on the first right after "Allow write to"`, x && x.titleLines);
     check(!!x && near(x.titleRect.h, 2 * 21, 1) && !!x.folderRect && x.folderRect.y > x.titleRect.y + x.titleRect.h - 0.5, 'the title two lines high, the folder line under it', x && { title: x.titleRect, folder: x.folderRect });
     check(!!x && !x.viewDiff, 'no View diff line under the answers', x && x.viewDiff);
@@ -183,7 +199,7 @@ async function run(t) {
     check(!!(await no()), 'No ends the turn');
     if (process.platform !== 'win32') {
       x = await ask('backslash', (y) => y.title.includes('ird.txt'));
-      check(!!x && x.title.startsWith('Allow write to we\\ird.txt?'), 'a backslash in the name of a file on Linux or macOS is part of the name in the title', x && x.title);
+      check(!!x && squash(x.title).startsWith('Allowwritetowe\\ird.txt?'), 'a backslash in the name of a file on Linux or macOS is part of the name in the title', x && x.title);
       check(!!(await no()), 'No ends the turn');
     }
 
@@ -192,9 +208,11 @@ async function run(t) {
     for (const key of ['dark', 'light']) {
       await inTheme(key);
       x = await ask('outside', (y) => y.title.includes('note.txt'));
-      check(!!x && x.title.startsWith('Allow reading from note.txt?') && x.folder === outside && !x.box && !x.json && !x.what,
+      check(!!x && squash(x.title).startsWith('Allowreadingfromnote.txt?') && x.folder === outside && !x.box && !x.json && !x.what,
         `${key}: a Read outside the folder: "Allow reading from note.txt?", the folder in full under it, and no box of its input`, x && { title: x.title, folder: x.folder, box: !!x.box, json: x.json });
       check(!!x && !!x.folderRect && x.folderRect.y >= x.titleRect.y + x.titleRect.h - 0.5, `${key}: the folder line under the title`, x && { title: x.titleRect, folder: x.folderRect });
+      check(!!x && !!x.second && x.second.text === `Yes, allow reading from ${outside}/** for this session` && x.second.desc === `${KEYS}. Rules and folders, 1 in all: (1) "/${outside}/**"`,
+        `${key}: its second answer allows reading from the folder, the rule read out in full`, x && x.second);
       if (key === 'dark') {
         await shot('claude-card-asks-03-read-outside-dark', { features: ['claude-card-asks'], part: common.EDITOR,
           expect: `A Claude Code chat tab in Dark Modern with the card "Allow reading from note.txt?", the file name in the editor's font, and under it the grey folder "${outside}". Then the answers. Not wanted: "Allow Read?", a line "Read", or a box with {"file_path": …}.` });
@@ -202,8 +220,11 @@ async function run(t) {
       check(!!(await no()), 'No ends the turn');
     }
     await inTheme('dark');
+    x = await ask('odd', (y) => y.title.includes('note.txt') && !!y.folder);
+    check(!!x && x.folder === `${outside}-x<U+2066>y` && x.odd.join('|') === '<U+2066>', 'a mark that turns the direction of text in the folder is written by its code, boxed', x && { folder: x.folder, odd: x.odd });
+    check(!!(await no()), 'No ends the turn');
     x = await ask('inside', (y) => y.title.includes('README.md'));
-    check(!!x && x.title.startsWith('Allow reading from README.md?') && x.folder === folder && !x.box && !x.json, 'a Read inside the folder: its title and the folder in full', x && { title: x.title, folder: x.folder });
+    check(!!x && squash(x.title).startsWith('AllowreadingfromREADME.md?') && x.folder === folder && !x.box && !x.json, 'a Read inside the folder: its title and the folder in full', x && { title: x.title, folder: x.folder });
     check(!!(await no()), 'No ends the turn');
 
     /* ---------- the box of the input's fields ---------- */
@@ -215,8 +236,11 @@ async function run(t) {
       check(!!b && b.rows.map((r) => `${r.name}=${r.value}`).join('|') === rows.join('|'), `${theme}: its fields in the panel's order`, b && b.rows.map((r) => [r.name, r.value]));
       check(!!b && b.rows.every((r) => r.one && r.nameColor === v.quiet && r.nameFont === v.chat && r.valueFont === v.mono && near(r.valueSize, fs13, 0.05) && r.valueColor === v.read),
         `${theme}: the names in the quiet ink and the chat's font, the values in the read ink and the editor's font at .9 of the chat's size`, b && { rows: b.rows, vars: v });
-      check(!!b && b.gap === '3px' && b.rows.every((r) => near(r.height, 1.5 * fs13, 0.5)) && near(b.rect.h, b.rows.length * 1.5 * fs13 + (b.rows.length - 1) * 3 + 12, 0.5),
-        `${theme}: each row a line 1.5 high, 3px apart`, b && { gap: b.gap, rows: b.rows.map((r) => r.height), box: b.rect });
+      /* A row is its name and value set on one baseline: a line 1.5 high, and a pixel or so more where the two fonts
+         sit differently on it. */
+      check(!!b && b.gap === '3px' && b.rows.every((r) => near(r.lineHeight, 1.5 * fs13, 0.05) && r.height >= 1.5 * fs13 - 0.5 && r.height <= 1.5 * fs13 + 1.5)
+        && near(b.rect.h, b.rows.reduce((n, r) => n + r.height, 0) + (b.rows.length - 1) * 3 + 12, 0.5),
+        `${theme}: each row a line 1.5 high, 3px apart, 5px over and under them`, b && { gap: b.gap, rows: b.rows.map((r) => [r.height, r.lineHeight]), box: b.rect });
     };
     for (const key of ['dark', 'light', 'hc']) {
       await inTheme(key);
@@ -239,9 +263,9 @@ async function run(t) {
     check(!!(await no()), 'No ends the turn');
     x = await ask('mcp', (y) => !!y.box);
     check(!!x && x.title.startsWith('Allow MCP tool add_item from notes?') && !x.what, "an MCP tool's call: its question and no line under it", x && x.title);
-    boxOk(x && x.box, x && x.vars, 'mcp', ['title=Buy milk', 'count=2', 'tags=["home","today"]']);
+    boxOk(x && x.box, x && x.vars, 'mcp', ['title=Buy milk', 'count=2', 'tags=["home", "today"]']);
     await shot('claude-card-asks-07-mcp-dark', { features: ['claude-card-asks'], part: common.EDITOR,
-      expect: 'A Claude Code chat tab in Dark Modern with the card "Allow MCP tool add_item from notes?" and a dark box of rows "title  Buy milk", "count  2", "tags  [\\"home\\",\\"today\\"]" with the names grey. Not wanted: JSON of the whole input.' });
+      expect: 'A Claude Code chat tab in Dark Modern with the card "Allow MCP tool add_item from notes?" and a dark box of rows "title  Buy milk", "count  2", "tags  [\"home\", \"today\"]" with the names grey. Not wanted: JSON of the whole input.' });
     check(!!(await no()), 'No ends the turn');
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
