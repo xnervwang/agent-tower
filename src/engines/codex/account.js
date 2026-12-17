@@ -21,7 +21,8 @@
  * account/login/completed and a finished account/gatewayOAuth/changed have it read again, at most once every DIRTY_MS.
  * These notifications do not say which app-server sent them: with one running they are its channel's, and with more
  * they are merged into none and have every channel read again. A channel that starts Codex otherwise after the
- * window's channels changed, or is gone, has its reading dropped and read again (channelsChanged).
+ * window's channels changed, or is gone, has its reading dropped and read again (channelsChanged). A sign-in the
+ * app-server does not tell of, as Codex's login in a terminal, has every channel read again (accountChanged()).
  *
  * A conversation's tokens are the totals of the last thread/tokenUsage/updated Codex sent for it, which it also sends
  * when a conversation is opened again.
@@ -742,6 +743,19 @@ function create(api) {
         const reached = st.allowed === false || !!l.rateLimitReachedType || windows.some((w) => Number(w.usedPercent) >= 100);
         return { planType: (a && a.planType) || l.planType || null, reachedType: l.rateLimitReachedType || null,
           windows: reached ? windows.map((w) => ({ usedPercent: Number(w.usedPercent), resetsAt: Number(w.resetsAt) || 0 })) : [] };
+      },
+      /* Codex was signed in or out outside its app-server, as by Codex's login in a terminal: the app-server gives the
+         new account to the next account/read but sends no account/updated for it. Every channel read before is read
+         again: at once when its app-server runs (after the reading under way, if one is), else by the next that asks.
+         A change is told to onDidChangeAccountInfo's listeners. */
+      accountChanged() {
+        for (const name of [...states.keys()]) {
+          if (!isLive(name)) { states.delete(name); continue; }
+          const under = stateOf(name).loading;
+          (under ? under.catch(() => {}).then(() => load(name)) : load(name)).catch(() => {});
+        }
+        fire();
+        return true;
       },
       onDidChangeAccountInfo(fn) {
         if (typeof fn !== 'function') return { dispose() {} };

@@ -467,8 +467,12 @@ async function runSignIn(t) {
     /* Signed in with an API key, the sidebar shows a new conversation's page; Log Out of Codex, said yes to, has it show
        Codex's sign-in page, as Codex's page goes to its sign-in page after Log out. */
     const keyLog = path.join(dir, 'codex-api-key.jsonl');
+    /* The file the stand-in Sign In runs in its terminal writes as it signs in (test/fake-codex/authrow.js). */
+    const signedInFile = path.join(dir, 'codex-signed-in');
+    fs.rmSync(signedInFile, { force: true });
     await call('await vscode.workspace.getConfiguration().update("agentTower.chat.codex.channels", arg, vscode.ConfigurationTarget.Global); return true;',
-      channelOf('Codex API key', { FAKE_CODEX_EXTRA: parts('authrow', 'chatgpt'), FAKE_CODEX_CHATGPT_STATE: JSON.stringify({ models: modelsOf(), account: { account: { type: 'apiKey' }, requiresOpenaiAuth: true } }) }, keyLog));
+      channelOf('Codex API key', { FAKE_CODEX_EXTRA: parts('authrow', 'chatgpt'), FAKE_CODEX_CHATGPT_STATE: JSON.stringify({ models: modelsOf(), account: { account: { type: 'apiKey' }, requiresOpenaiAuth: true } }),
+        FAKE_CODEX_AUTHROW_SIGNIN: signedInFile }, keyLog));
     await call('const c = vscode.workspace.getConfiguration(); await c.update("agentTower.chat.engine", "claude", vscode.ConfigurationTarget.Global); await c.update("agentTower.chat.engine", "codex", vscode.ConfigurationTarget.Global); return vscode.commands.executeCommand(arg + ".focus");', where.viewId).catch(() => {});
     const codexPageIn = () => until(async () => { const f = await frameWith(page, 'body[data-agent="Codex"] #input', 1000); return f || null; }, 30000);
     const signedIn = await codexPageIn();
@@ -540,7 +544,17 @@ async function runSignIn(t) {
         await tab.evaluate(() => { const b = document.querySelector('.cx-auth-note:not([hidden]) button.cx-auth-signin'); if (b) b.click(); });
         const opened = await until(() => call('return vscode.window.terminals.map((x) => x.name);').then((names) => names.find((x) => /^Codex: Sign In\b/.test(x) && !(before || []).includes(x)) || null).catch(() => null), 15000);
         check(!!opened, 'Sign in opens Codex\'s sign-in, as Codex\'s Account & usage does: a terminal "Codex: Sign In (...)"', { opened, before, now: await call('return vscode.window.terminals.map((x) => x.name);').catch(() => []) });
+        /* Signed in in that terminal, which Codex's app-server takes in without saying so: once the terminal closes, the
+           window reads Codex's account again, and the error's line and Sign in go, with no message sent after it. */
+        const signed = opened ? await until(() => (fs.existsSync(signedInFile) ? true : null), 15000) : null;
         await call('for (const x of vscode.window.terminals) if (/^Codex: Sign In\\b/.test(x.name)) x.dispose(); return true;').catch(() => {});
+        const gone = signed ? await until(() => tab.evaluate(() => {
+          const n = document.querySelector('.cx-auth-note');
+          const err = [...document.querySelectorAll('#log .notice')].some((x) => /401/.test(x.textContent));
+          return (!n || n.hidden) && err ? true : null;
+        }).catch(() => null), 15000) : null;
+        check(!!signed && !!gone, 'signed in in that terminal, once it closes the error row keeps its 401 and loses "Codex is not signed in." and Sign in, before any next message',
+          { signed, gone, asked: asked(keyLog).slice(-12) });
       }
       await closeTabs(call, { id: tabId });
     }
