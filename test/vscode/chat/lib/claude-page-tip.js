@@ -34,6 +34,7 @@
 const path = require('path');
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
+const { widthTo } = require('./editor-room');
 const { TIP } = require('../helper/stand-in-turns/claude-page-tip');
 
 const WIDTH = 373;
@@ -148,23 +149,12 @@ async function run(t) {
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
   const r1 = (n) => Math.round(n * 10) / 10;
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, common.EDITOR);
-  const frameWidth = async () => { const fe = c.f ? await c.f.frameElement().catch(() => null) : null; const b = fe ? await fe.boundingBox() : null; return b ? Math.round(b.width) : 0; };
   const pageWidth = () => (c.f ? c.f.evaluate(() => innerWidth).catch(() => 0) : 0);
-  const sizeTo = async (px) => {
-    let share = area > 0 ? Math.min(0.8, Math.max(0.1, px / area)) : 0.3;
-    let w = 0;
-    for (let i = 0; i < 6; i++) {
-      const was = await frameWidth();
-      await layout(share);
-      await c.again(5000);
-      w = await until(async () => { const v = await pageWidth(); const fw = await frameWidth(); return v && fw === v && (fw !== was || fw === px) ? v : null; }, 15000, 100) || await pageWidth();
-      if (!w || Math.abs(w - px) <= 1) break;
-      share = Math.min(0.8, Math.max(0.1, share + (px - w) / area));
-    }
-    return w;
-  };
+  /* The chat's group the share of the editor area that leaves its page `px` wide, read once the layout under the page
+     is done (lib/editor-room.js), the page found again where VS Code built it again meanwhile. */
+  const live = async () => (c.f && !c.f.isDetached() ? c.f : c.again(5000));
+  const sizeTo = async (px) => (await widthTo({ page, call, until }, live, px, { most: 0.8, least: 0.1, tries: 6 })).width || await pageWidth();
   /* The pointer onto `sel` of page `f` (its last one, at `pos` in it), waiting for the page's tip: the reading once it
      shows and half a second has gone since the pointer's last move, or the last reading after 5 seconds. */
   const tipOf = async (f, sel, pos, wantShown = true) => {

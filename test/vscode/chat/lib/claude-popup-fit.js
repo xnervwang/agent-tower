@@ -34,6 +34,7 @@ const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
 const { clearKept, clearPage } = require('./claude-mode-line-cleared');
+const { sideLeftAsFound } = require('./editor-room');
 
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const VIEW = 'agentTower.chat.sidebarSecondary';
@@ -481,4 +482,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readMenus, readAt, readHues, readStatus, readMcp };
+module.exports = { run: sideLeftAsFound(run), readMenus, readAt, readHues, readStatus, readMcp };

@@ -25,6 +25,7 @@
  */
 const kit = require('./t7-bg-kit');
 const { pointerAway } = require('./pointer-away');
+const { widthTo } = require('./editor-room');
 const { RUN } = require('../helper/stand-in-turns/claude-map-look');
 
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern'], ['hc', 'Default High Contrast']];
@@ -114,21 +115,10 @@ async function run(t) {
   const back = async () => { await c.f.click('#background .map-back'); return when((r) => r.view === 'list'); };
   const closeMap = async () => { await c.f.click('#background .map-close').catch(() => {}); await when((r) => !r.open, 10000); };
   const row = (r, name) => r.rows.find((x) => x.name === name) || null;
-  /* The chat's group the share of the editor area that leaves its page about `px` wide, an empty group beside it. */
-  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
-  const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, kit.EDITOR);
-  const sizeTo = async (px) => {
-    let share = area > 0 ? Math.min(0.8, Math.max(0.1, px / area)) : 0.2;
-    let w = 0;
-    for (let i = 0; i < 6; i++) {
-      const was = w;
-      await layout(share);
-      w = (await until(async () => { const v = await c.f.evaluate(() => innerWidth).catch(() => 0); return v && v !== was ? v : null; }, 10000, 100)) || w;
-      if (!w || Math.abs(w - px) <= 2) break;
-      share = Math.min(0.8, Math.max(0.1, share + (px - w) / area));
-    }
-    return w;
-  };
+  /* The chat's group the share of the editor area that leaves its page about `px` wide, an empty group beside it, read
+     once the layout under the page is done (lib/editor-room.js). */
+  const sizeTo = async (px) => (await widthTo({ page, call, until }, () => c.f, px, { most: 0.8, least: 0.1, tries: 6,
+    hit: (w) => Math.abs(w - px) <= 2 })).width;
   try {
     check(await c.send('[turn:claude-map-look] List the expense files, then watch the log and wait in the background.'), 'the message goes to the stand-in program', await now());
     const left = await when((r) => r.status === 'idle' && r.log.includes(RUN.closing) && r.shown && r.label === '2 tasks', 60000);
@@ -206,7 +196,7 @@ async function run(t) {
     await theme(THEMES[0][1]);
     await pointerAway(page, c.f, until);
     const w = await sizeTo(NARROW);
-    check(w > 0 && Math.abs(w - NARROW) <= 2, `the chat's group narrowed, its page is ${w}px wide (${NARROW}px wanted)`, { w, area });
+    check(w > 0 && Math.abs(w - NARROW) <= 2, `the chat's group narrowed, its page is ${w}px wide (${NARROW}px wanted)`, { w });
     const n = await when((r) => r.width === w && /\bagents(-up)?\b/.test(r.lowered), 15000) || await now();
     const up = /\bagents-up\b/.test(n.lowered), squeezed = /\bagents\b/.test(n.lowered.replace(/agents-up/g, ''));
     check(up || squeezed, `on a page ${w}px wide the narrow box lifts the pill or squeezes it (data-lowered "${n.lowered}")`, n);
