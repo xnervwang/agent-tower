@@ -7783,10 +7783,10 @@
         entry.reviewBox.hidden = !findings;
         if (reviewed && (findings || review.view.output) && !entry.shownOnce) { entry.shownOnce = true; setOpen(entry, true); }
         entry.inBox.hidden = prompt != null ? !prompt : !item.input || item.input === '{}' || !!change || !!todos || !!problems || !!(own && own.entered) || reviewed;
-        /* Nor under a search's count that folds its list of files (SCT). */
-        if (listed) entry.inBox.hidden = true;
         /* An MCP call's input shows only under Request, as on the Claude Code panel's new look (paintRequest). */
         if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;
+        /* Nor under a search's count that folds its list of files (SCT). */
+        if (listed) entry.inBox.hidden = true;
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         /* A change whose request waits with its card folded to its title opens too, in a dialog over the page, as the
            Claude Code panel's row does then: it has not been made, so no editor could show it (claude-diff-preview.js).

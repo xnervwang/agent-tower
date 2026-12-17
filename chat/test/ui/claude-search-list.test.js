@@ -216,7 +216,7 @@ test('the count that folds a list is the button with the caret, named by its wor
 test('the page wires the list: the count folds it, the box shows it in place of the input and output', () => {
   assert.match(PAGE, /const listed = typeof SCT !== 'undefined' && !!SCT && SCT\.folds\(entry\.countEnd\);/);
   assert.match(PAGE, /entry\.el\.classList\.toggle\('search-listed', listed\);/);
-  assert.match(PAGE, /\|\| reviewed;\n\s+\/\* Nor under a search's count that folds its list of files \(SCT\)\. \*\/\n\s+if \(listed\) entry\.inBox\.hidden = true;/, 'no input box under a row that lists files');
+  assert.match(PAGE, /if \(!paintRequest\(entry, item, mcp\)\) entry\.inBox\.hidden = true;\n\s+\/\* Nor under a search's count that folds its list of files \(SCT\)\. \*\/\n\s+if \(listed\) entry\.inBox\.hidden = true;/, 'no input box under a row that lists files');
   assert.match(PAGE, /else showOutput\(entry, result\);\n(\s+\/\*[^]*?\*\/\n)?\s+if \(listed\) \{\n\s+SCT\.paintList\(entry, entry\.countEnd, \{ openFile: \(path\) => api\.postMessage\(\{ type: 'openFile', path, line: 0, col: 0 \}\),/,
     'the list over the output chat.js has just written');
   assert.match(PAGE, /\} else if \(typeof SCT !== 'undefined' && SCT\) SCT\.clearList\(entry\);/);
