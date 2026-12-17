@@ -613,10 +613,12 @@ function createCodexSettings(deps) {
 
   return {
     VIEW_TYPE,
-    /* Opens the tab, or brings it to the front, for the Codex of conversation `sessionId` or of `channel`. */
+    /* Opens the tab, or brings it to the front, for the Codex of conversation `sessionId` or of `channel`, on section
+       `section`, else on General: each Settings entry of Codex's page goes to its General section whatever the page
+       showed before, Hook feedback and the like naming the section they go to. */
     open({ sessionId = '', channel = '', section: want = '' } = {}) {
       target = { sessionId: typeof sessionId === 'string' ? sessionId : '', channel: typeof channel === 'string' ? channel : '' };
-      if (SECTIONS.includes(want)) section = want;
+      section = SECTIONS.includes(want) ? want : 'general';
       try { deps.engine(); } catch (_) { /* read when the page asks */ }
       if (panel) {
         panel.reveal();
