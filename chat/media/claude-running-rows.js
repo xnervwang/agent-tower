@@ -107,8 +107,9 @@
     return null;
   }
 
-  /* The pill a background command's row says Running in, made once after the row's state; it shows while the row is
-     marked bg-runs (claude-running-rows.css). */
+  /* The pill a background command's row says Running in, made once at the head of the row's name and words, so that
+     only their first line makes room for it, as the panel's does; after the row's state in a row with no such part. It
+     shows while the row is marked bg-runs (claude-running-rows.css). */
   function paintBg(entry, item) {
     if (!entry || !entry.head || !entry.state || !item || !SHELLS.has(String(item.name || ''))) return;
     if (entry.bgWord) return;
@@ -116,7 +117,9 @@
     entry.bgWord = doc.createElement('span');
     entry.bgWord.className = BG_WORD;
     entry.bgWord.textContent = 'Running';
-    entry.state.after(entry.bgWord);
+    const lead = entry.name && entry.name.parentNode;
+    if (lead && lead !== entry.head && lead.classList && lead.classList.contains('tool-lead')) lead.prepend(entry.bgWord);
+    else entry.state.after(entry.bgWord);
   }
 
   /* The scroll the row's icon is drawn as: a sheet with two lines, rolled at its foot. */

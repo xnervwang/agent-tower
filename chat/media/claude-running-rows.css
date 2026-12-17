@@ -29,16 +29,28 @@ body.vscode-high-contrast[data-agent="Claude Code"] #log .tool.tl.bg-runs::befor
 }
 /* Running at the row's right while the command runs: the pill the panel marks an ended call's outcome with, the
    reading ink on 17% of itself (the strong ink on 15% in a light theme), its ends round, half its size wide, its
-   weight 500; in a high contrast theme the theme's contrast border instead of the fill. It comes after the row's
-   state, which claude-row-look.css puts at the row's right, and keeps 10px from the title, which wraps before it. */
-body[data-agent="Claude Code"] .tool-head > .bg-word {
+   weight 500; in a high contrast theme the theme's contrast border instead of the fill. The row's name and words are
+   then one block of lines, as the panel's, and the pill, at the head of that block (claude-running-rows.js), floats
+   at its right on its first line, 10px from the words and centred on the line: only the first line makes room for it,
+   the lines under it run under the name. */
+body[data-agent="Claude Code"] .tool-head .bg-word {
   display: none;
 }
-body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .bg-word {
+body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .tool-lead {
+  display: flow-root;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .tool-lead > .tool-name {
+  margin-right: 6px;
+}
+body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .tool-lead > .tool-summary {
+  display: inline;
+}
+body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word {
   display: block;
-  flex: none;
-  order: 5;
-  margin-left: 4px;
+  float: right;
+  margin: 3px 0 0 10px;
   padding-inline: .5em;
   border-radius: 1em;
   outline: 1px solid transparent;
@@ -53,7 +65,7 @@ body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .bg-word {
 /* Copy command, which shows at the row's end while the row is pointed at, comes before the pill
    (claude-row-look.css places it before the anchor --row-end). */
 @supports (anchor-scope: all) {
-  body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .bg-word {
+  body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word {
     anchor-name: --row-end;
   }
   body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .chev {
@@ -64,11 +76,12 @@ body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .bg-word {
 body[data-agent="Claude Code"] .tool.cc-shell .tool-out.started-line pre {
   padding-block: 0;
 }
-body.vscode-light[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .bg-word {
+body.vscode-light[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word {
   background: color-mix(in srgb, var(--cc-ink-strong) 15%, transparent);
   color: var(--cc-ink-strong);
 }
-body.vscode-high-contrast[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .bg-word {
+body.vscode-high-contrast[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word {
+  margin-top: 2px;
   padding-block: 1px;
   outline-color: var(--vscode-contrastBorder);
   background: none;

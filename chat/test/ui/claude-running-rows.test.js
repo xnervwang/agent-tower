@@ -55,6 +55,7 @@ function fakeDoc() {
       addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); },
       fire(type) { let stopped = false; const e = { preventDefault() {}, stopPropagation() { stopped = true; } }; for (const fn of this.listeners[type] || []) fn(e); return stopped; },
       append(...kids) { for (const k of kids) { if (k.parentNode) k.parentNode.childNodes.splice(k.parentNode.childNodes.indexOf(k), 1); k.parentNode = this; this.childNodes.push(k); } },
+      prepend(k) { if (k.parentNode) k.parentNode.childNodes.splice(k.parentNode.childNodes.indexOf(k), 1); k.parentNode = this; this.childNodes.unshift(k); },
       after(k) { const p = this.parentNode; if (k.parentNode) k.parentNode.childNodes.splice(k.parentNode.childNodes.indexOf(k), 1); k.parentNode = p; p.childNodes.splice(p.childNodes.indexOf(this) + 1, 0, k); },
       querySelector(sel) { const cls = sel.replace(/^\./, ''); const walk = (n) => { for (const c of n.childNodes) { if (c.classes && c.classes.has(cls)) return c; const f = walk(c); if (f) return f; } return null; }; return walk(this); },
     };
@@ -91,7 +92,7 @@ function row() {
   const box = doc.createElement('div');
   box.className = 'tool-body';
   el.append(head, box);
-  return { el, head, summary, state, name };
+  return { el, head, summary, state, name, lead };
 }
 const child = (over = {}) => ({ childId: 'toolu_fake_7', title: 'Count expense files', status: 'running', since: 1000, ended: 0,
   entries: [{ kind: 'text', text: 'Looking' }, { kind: 'tool', id: 't1', name: 'Bash', summary: 'Sleep for 300 seconds', state: 'running' }], dropped: 0, last: 'Bash Sleep for 300 seconds', ...over });
@@ -147,17 +148,25 @@ test('the words at the row\'s right follow what the subagent is at', () => {
   assert.equal(CR.agentEnd(null, false, false), null);
 });
 
-test('a background command\'s row has its Running pill after its state, once', () => {
+test('a background command\'s row has its Running pill at the head of its name and words, once', () => {
   const r = row();
   CR.paintBg(r, { name: 'Bash' });
   CR.paintBg(r, { name: 'Bash' });
-  const pills = r.head.childNodes.filter((c) => c.classes.has(CR.BG_WORD));
+  const pills = r.lead.childNodes.filter((c) => c.classes.has(CR.BG_WORD));
   assert.equal(pills.length, 1);
   assert.equal(pills[0].textContent, 'Running');
-  assert.equal(pills[0].previousSibling, r.state);
+  assert.equal(r.lead.childNodes[0], pills[0]);
+  assert.equal(r.lead.childNodes[1], r.name);
+  /* A head with no part holding its name and words has the pill after its state. */
+  const bare = row();
+  bare.head.childNodes.splice(0, 1);
+  bare.name.parentNode = bare.head;
+  bare.head.childNodes.unshift(bare.name);
+  CR.paintBg(bare, { name: 'PowerShell' });
+  assert.equal(bare.head.querySelector('.bg-word').previousSibling, bare.state);
   const other = row();
   CR.paintBg(other, { name: 'Read' });
-  assert.equal(other.head.childNodes.some((c) => c.classes.has(CR.BG_WORD)), false);
+  assert.equal(other.head.querySelector('.bg-word'), null);
 });
 
 test('a subagent\'s call is one line: what it is at, its icon, its times under it, its title the button', () => {
@@ -228,16 +237,17 @@ test('the call that starts a subagent is named by its task\'s description, whate
 });
 
 test('the pill, the rings and the times are drawn as the panel draws them', () => {
-  const pill = rule('body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .bg-word');
-  assert.match(pill, /display:\s*block;/);
-  assert.match(pill, /order:\s*5;/);
+  const pill = rule('body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word');
+  assert.match(pill, /display:\s*block;\s*float:\s*right;\s*margin:\s*3px 0 0 10px;/);
+  assert.match(rule('body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .tool-lead'), /display:\s*flow-root;\s*flex:\s*1 1 auto;/);
+  assert.match(rule('body[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .tool-lead > .tool-summary'), /display:\s*inline;/);
   assert.match(pill, /border-radius:\s*1em;/);
   assert.match(pill, /background:\s*color-mix\(in srgb, var\(--cc-ink-read\) 17%, transparent\);/);
   assert.match(pill, /font-weight:\s*500;/);
   assert.match(pill, /font-size:\s*var\(--cc-row-small\);/);
-  assert.match(rule('body[data-agent="Claude Code"] .tool-head > .bg-word'), /display:\s*none;/);
-  assert.match(rule('body.vscode-light[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .bg-word'), /15%/);
-  assert.match(rule('body.vscode-high-contrast[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head > .bg-word'), /outline-color:\s*var\(--vscode-contrastBorder\);\s*background:\s*none;/);
+  assert.match(rule('body[data-agent="Claude Code"] .tool-head .bg-word'), /display:\s*none;/);
+  assert.match(rule('body.vscode-light[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word'), /15%/);
+  assert.match(rule('body.vscode-high-contrast[data-agent="Claude Code"] #log .tool.bg-runs > .tool-head .bg-word'), /padding-block:\s*1px;\s*outline-color:\s*var\(--vscode-contrastBorder\);\s*background:\s*none;/);
   assert.match(CSS, /--cc-row-small: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/);
   assert.match(rule('body.vscode-high-contrast[data-agent="Claude Code"]'), /--cc-working-mark:\s*#d97757;/);
   assert.match(rule('body.vscode-high-contrast-light[data-agent="Claude Code"]'), /--cc-working-mark:\s*#c6613f;/);
