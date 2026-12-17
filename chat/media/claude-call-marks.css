@@ -1,0 +1,72 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* Marks on a call's row on a Claude Code or OpenCode page drawn as the Claude Code panel's new look draws them, after
+   chat.css, claude-row-look.css and claude-edit-failure.css, whose rules for these parts it replaces and whose error
+   inks it takes. A Codex page keeps chat.css's. */
+
+/* A failed command's exit code at the right of its row is the pill the panel draws for a failed command: the error
+   mark (claude-edit-failure.css --ef-error-mark) at 24% over the page, 15% in a light theme, its word in the error
+   label's colour at 12/13 of the chat's text and weight 500, its ends round. A high contrast theme draws no fill, a
+   ring of the error text's colour around the word in that colour. */
+body:not([data-agent="Codex"]) .tool-head > .exit-code {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: normal;
+  font-weight: 500;
+  padding: 0 .5em;
+  border-radius: 1em;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  box-shadow: none;
+  box-decoration-break: clone;
+  background: color-mix(in srgb, var(--ef-error-mark) 24%, transparent);
+  color: var(--ef-error-label);
+}
+body.vscode-light:not([data-agent="Codex"]) .tool-head > .exit-code {
+  background: color-mix(in srgb, var(--ef-error-mark) 15%, transparent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code {
+  background: none;
+  padding-block: 1px;
+  outline-color: var(--cc-error-text);
+  color: var(--cc-error-text);
+}
+
+/* In a high contrast theme a failed command's box has an edge of the error text's colour, as the panel's has. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell.state-error > .tool-body {
+  border-color: var(--cc-error-text);
+}
+
+/* What a failed command printed, a line at a time (claude-shell-failure.js): each line wraps anywhere, its rows after
+   the first set in by --hang, and its last line is in the error text's colour, as the panel draws a failed command's
+   output. */
+body:not([data-agent="Codex"]) .tool-out .fail-line {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-indent: var(--hang, 2ch) hanging;
+}
+body:not([data-agent="Codex"]) .tool-out .fail-line.fail-last {
+  color: var(--cc-error-text);
+}
+
+/* The words at the end of a row that open something are underlined in their own colour at 75%, as the panel underlines
+   them; in a high contrast theme in their own colour. */
+body:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
+  text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-state:is(.fetched-open, [data-opens]) {
+  text-decoration-color: currentColor;
+}
+
+/* In a dark theme the file a row names is in the theme's link colour mixed half with the faint light that lifts a
+   middling dark page (claude-look.css --cc-lift), as the panel draws its links; a page darker than that has no lift and
+   keeps the theme's colour. */
+body.vscode-dark:not([data-agent="Codex"]) {
+  --cm-link: rgb(from color-mix(in srgb, var(--vscode-textLink-foreground), var(--cc-lift)) r g b / calc(alpha * 2));
+}
+body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link,
+body.vscode-dark:not([data-agent="Codex"]) .tool-head .tool-summary.file-link:hover {
+  color: var(--cm-link);
+}
