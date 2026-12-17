@@ -30,9 +30,10 @@
  * row has one at a time (data-squeeze): the warm cache's watch without its mark, then without its minutes; else the
  * narrow box's lines (#composer data-fit="lines", to which chat.css's rules for the narrow box answer too), with the
  * steps above. Each is read from stage 0, with no mark, each time. The parts fit where none of them is cut short and
- * the last ends inside the row, to the fraction of a pixel; squeezed, the pill may be a pixel short of its words and
- * its ×, and cut short down to its least width only once no squeeze is left to take, as the panel gives up the
- * watch's mark and minutes before its chip. A Codex page keeps Codex's footer and is never marked (codex-chrome.css).
+ * the last ends inside the row, to the fraction of a pixel; squeezed, the pill may be a pixel short of its words, but
+ * its × stays on their line, and it is cut short down to its least width only once no squeeze is left to take, as the
+ * panel gives up the watch's mark and minutes before its chip. A Codex page keeps Codex's footer and is never marked
+ * (codex-chrome.css).
  *
  * The logic that needs no DOM is exported for the tests (require) and is window.ComposerFit in the page.
  */
@@ -174,12 +175,20 @@
     }
     return need - pill.getBoundingClientRect().width;
   }
+  /* Whether the squeezed pill's × has gone off the line of its words, as it does (claude-composer-footer.css) once the
+     pill is any part of a pixel short of the two, which pillShort's whole pixel of slack lets by. */
+  function dropOff(pill) {
+    const x = pill.querySelector('.ctx-drop'), words = document.getElementById('addSelection');
+    if (!shown(x) || !shown(words) || !pill.contains(words)) return false;
+    const xb = x.getBoundingClientRect(), wb = words.getBoundingClientRect();
+    return xb.top >= wb.bottom - 1 || xb.bottom <= wb.top + 1;
+  }
   /* Whether the row's shown parts fit on its line as they are laid out: none of them cut short, but the pill at stage 1,
-     which may be a pixel short of its words and its ×, and, where `last`, cut short down to its least width; and the
-     last of them, with its margin, ending inside the row's padding, by its real edge rather than a whole pixel of
-     slack. The page is laid out in 64ths of a device pixel and the row's padding is read as it is set, so the edge is
-     allowed two of them: in a window zoomed out, as on a macOS runner, 5px of padding is laid out as 4.995px, and a
-     send button flush with it would read 0.005px past it. */
+     which may be a pixel short of its words with its × still on their line, and, where `last`, cut short down to its
+     least width; and the last of them, with its margin, ending inside the row's padding, by its real edge rather than a
+     whole pixel of slack. The page is laid out in 64ths of a device pixel and the row's padding is read as it is set,
+     so the edge is allowed two of them: in a window zoomed out, as on a macOS runner, 5px of padding is laid out as
+     4.995px, and a send button flush with it would read 0.005px past it. */
   const GRAIN = 2 / 64;
   function lineFits(stage, last) {
     const s = getComputedStyle(tools);
@@ -191,7 +200,7 @@
       const c = getComputedStyle(e);
       if (c.position === 'absolute' || c.position === 'fixed' || e.classList.contains('spacer')) continue;
       if (!(stage === 1 && e === pill) && cutBy(e) > 0) return false;
-      if (stage === 1 && e === pill && !last && pillShort(pill) > 1) return false;
+      if (stage === 1 && e === pill && !last && (pillShort(pill) > 1 || dropOff(pill))) return false;
       end = Math.max(end, e.getBoundingClientRect().right + px(c.marginRight));
     }
     return end <= edge + GRAIN / (window.devicePixelRatio || 1);

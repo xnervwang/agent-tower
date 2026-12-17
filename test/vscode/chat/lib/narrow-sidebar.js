@@ -16,9 +16,10 @@
  * sound buttons (and the pill) over the model's name with the / button and the ring, and under them + and the mode
  * with the send button. The cache's minutes are left out, as the panel leaves them out of such a footer; the model's
  * tooltip still has them. On the lines the pill starts 8px after the part before it, the row's gap and 6px, as the
- * panel's chip at its footer's second fit stage. Dragged wider, from 560 down to 440 pixels, a row squeezed onto one
- * line with the cache warm keeps the pill whole with its × until the watch has given up its mark and its minutes, and
- * somewhere on the way the watch is without its mark beside the whole pill. An OpenCode page 346 pixels wide with nothing
+ * panel's chip at its footer's second fit stage. Dragged wider, from 560 down to 440 pixels (every 6 pixels, and every
+ * pixel where the row's fit changes between two of those), a row squeezed onto one line with the cache warm keeps the
+ * pill whole with its × until the watch has given up its mark and its minutes, and somewhere on the way the watch is
+ * without its mark beside the whole pill. An OpenCode page 346 pixels wide with nothing
  * selected, in its mode Ask before edits: the ring after the model's name where the mode's words would be cut with it on
  * the buttons' line, as the panel's footer takes its readings step for a mode that long, and on the buttons' line where
  * they fit; nothing else goes up, the mode cut by no more than it shows beside the side bar's history button. 262
@@ -254,13 +255,23 @@ async function run(t) {
   // NS10. Wider, the cache warm and the lines selected: squeezed onto one line, the watch gives up its mark and then its
   // minutes before the pill loses its ×, as the panel gives up its watch before its chip.
   await select();
-  const sweep = [];
-  for (let w = 560; w >= 440; w -= 6) {
+  const readAt = async (w) => {
     const got = await widthTo(w);
     await sleep(300);
     const v = await until(async () => { const x = await f.evaluate(squeezeNow).catch(() => null); return x && x.pill ? x : null; }, 5000);
-    if (v) sweep.push({ side: got, ...v });
+    return v ? { side: got, ...v } : null;
+  };
+  /* Every 6 pixels, then every pixel between two of those where the fit changes: between them lies the one width at
+     which the pill is a part of a pixel short of its words and its ×, wherever the platform's letters put it. */
+  const sweep = [];
+  for (let w = 560; w >= 440; w -= 6) { const v = await readAt(w); if (v) sweep.push(v); }
+  const fitOf = (v) => `${v.fit}|${v.squeeze}|${v.lines}`;
+  const coarse = sweep.slice();
+  for (let i = 1; i < coarse.length; i++) {
+    if (fitOf(coarse[i - 1]) === fitOf(coarse[i])) continue;
+    for (let w = coarse[i - 1].side - 1; w > coarse[i].side; w--) { const v = await readAt(w); if (v) sweep.push(v); }
   }
+  sweep.sort((a, b) => b.side - a.side);
   const early = sweep.filter((v) => v.fit === '1' && v.warm && !v.whole && !/\bcountdown\b/.test(v.squeeze));
   check(sweep.length >= 15 && !early.length, 'squeezed onto one line with the cache warm, the pill keeps its × until the watch has given up its mark and its minutes, from 560 down to 440 pixels', { early, sweep });
   check(sweep.some((v) => v.fit === '1' && v.warm && v.whole && /\bclock\b/.test(v.squeeze) && !/\bcountdown\b/.test(v.squeeze)),

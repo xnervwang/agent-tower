@@ -32,15 +32,17 @@ const FIT = `${P} #tools[data-fit="1"]`;
  * A Claude Code page's row `room` pixels wide inside: +, /, the ring, the model's name, the pill (`pill` wide as it is,
  * `squeezed` once it says "3 lines" with no mark, 52px at least), the spacer, the warm cache's watch (`clock` wide,
  * `bare` without its mark), the information, Focus view and sound buttons, the mode and the send button. Its parts fit
- * as composer-fit.js counts them: their widths and 2px gaps, no gaps once squeezed, the pill a pixel short of its
- * `squeezed` width at most, and at its 52px once no squeeze is left (`last`).
+ * as composer-fit.js counts them: their widths and 2px gaps, a pixel of slack, no gaps once squeezed; squeezed, the
+ * pill not short of its `squeezed` width while a squeeze is left, for any part of a pixel short its × goes off its
+ * words' line, and at its 52px once no squeeze is left (`last`).
  */
 function rowOf({ room, pill = 132, squeezed = 61, clock = 44, bare = 26, model = 110, mode = 86 }) {
   const fits = (stage, squeeze, last) => {
     const watch = !clock ? 0 : squeeze.includes('countdown') ? null : squeeze.includes('clock') ? bare : clock;
     const parts = [26, 26, 26, model, pill ? (stage === 1 ? (last ? 52 : squeezed) : pill) : null, 0, watch, 26, 26, 26, mode].filter((w) => w != null);
     const gaps = stage === 1 ? 0 : 2 * (parts.length - 1);
-    return parts.reduce((a, b) => a + b, 0) + gaps <= room + 1 && (stage !== 1 || !pill || squeezed >= 52);
+    const slack = stage === 1 && pill && !last ? 0 : 1;
+    return parts.reduce((a, b) => a + b, 0) + gaps <= room + slack && (stage !== 1 || !pill || squeezed >= 52);
   };
   return { fits, has: () => !!clock };
 }
@@ -56,7 +58,8 @@ test("a row with no room for its parts as they are is squeezed, the warm cache's
      watch and with the pill at its 52px. */
   assert.deepEqual(at(506), { stage: 1, squeeze: [] }, 'a 541px chat beside an editor');
   assert.deepEqual(at(460), { stage: 1, squeeze: [] });
-  assert.deepEqual(at(456), { stage: 1, squeeze: [] }, 'the pill a pixel short of its words and its ×');
+  assert.deepEqual(at(457), { stage: 1, squeeze: [] }, 'the pill as wide as its words and its ×');
+  assert.deepEqual(at(456), { stage: 1, squeeze: ['clock'] }, 'not the pill a pixel short of its words and its ×, its × off their line');
   assert.deepEqual(at(440), { stage: 1, squeeze: ['clock'] });
   assert.deepEqual(at(420), { stage: 1, squeeze: ['clock', 'countdown'] });
   assert.deepEqual(at(410, { clock: 0 }), { stage: 1, squeeze: [] }, 'with no watch there is nothing to give up');
@@ -124,11 +127,13 @@ test('the script fits a wider box\'s row from stage 0 each time, but on a Codex 
   assert.match(SCRIPT, /const squeezes = document\.body\.dataset\.agent !== 'Codex';/);
   assert.match(SCRIPT, /stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;\n\s*if \(narrow\(\)\) \{ set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);\n\s*if \(!squeezes\) return;/);
   assert.match(SCRIPT, /const got = F\.wide\(\(stage, squeeze, last\) => \{ stageAt\(stage, squeeze\); return lineFits\(stage, last\); \}, warmClock\);\n\s*stageAt\(got\.stage, got\.squeeze\);\n\s*if \(got\.stage === 2\) \{\n\s*composer\.dataset\.fit = 'lines';\n\s*set\(F\.lower\(look\)\);/);
-  /* The parts as they are laid out: the pill at stage 1 a pixel short of its words and its × at most, and cut short down
-     to its 52px once no squeeze is left, the others not cut; the last ends inside the row's padding, to the fraction of a
-     pixel. */
+  /* The parts as they are laid out: the pill at stage 1 a pixel short of its words at most with its × on their line,
+     and cut short down to its 52px once no squeeze is left, the others not cut; the last ends inside the row's padding,
+     to the fraction of a pixel. */
   assert.match(SCRIPT, /if \(!\(stage === 1 && e === pill\) && cutBy\(e\) > 0\) return false;/, 'a part cut short does not fit');
-  assert.match(SCRIPT, /if \(stage === 1 && e === pill && !last && pillShort\(pill\) > 1\) return false;/, 'the pill short of its words and its × while a squeeze is left');
+  assert.match(SCRIPT, /if \(stage === 1 && e === pill && !last && \(pillShort\(pill\) > 1 \|\| dropOff\(pill\)\)\) return false;/, 'the pill short of its words, or its × off their line, while a squeeze is left');
+  /* The × off the words' line: its box under theirs or over it, as claude-composer-footer.css wraps it in the pill. */
+  assert.match(SCRIPT, /function dropOff\(pill\) \{\n\s*const x = pill\.querySelector\('\.ctx-drop'\), words = document\.getElementById\('addSelection'\);\n\s*if \(!shown\(x\) \|\| !shown\(words\) \|\| !pill\.contains\(words\)\) return false;\n\s*const xb = x\.getBoundingClientRect\(\), wb = words\.getBoundingClientRect\(\);\n\s*return xb\.top >= wb\.bottom - 1 \|\| xb\.bottom <= wb\.top \+ 1;/);
   assert.match(SCRIPT, /return end <= edge \+ GRAIN \/ \(window\.devicePixelRatio \|\| 1\);/);
   assert.match(SCRIPT, /attributeFilter: \['hidden', 'class', 'data-cache-window', 'style'\]/, 'data-fit and data-squeeze are not watched: setting them starts no new fitting');
 });
