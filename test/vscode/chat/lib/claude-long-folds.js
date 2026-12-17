@@ -39,7 +39,9 @@ function readOutput(command) {
   const foot = wrap.querySelector(':scope > .out-foot');
   const fs = getComputedStyle(foot);
   const after = getComputedStyle(foot, '::after');
-  const more = foot.querySelector('.out-more');
+  /* The count: under the box, or, while the output is folded about its middle, in the row between its first and last
+     lines, where the page docks it with Open in editor (claude-out-lines.js dock). */
+  const more = foot.querySelector('.out-more') || wrap.querySelector(':scope > pre > .out-fold > .out-more');
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
   const pres = [...wrap.querySelectorAll(':scope > pre')].filter(shown);
   return {
