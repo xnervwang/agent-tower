@@ -239,26 +239,31 @@ async function run(t) {
          line one fewer, as the panel's (claude-long-words-columns.js nextWidth). */
       let page = got;
       const tried = [];
-      for (let i = 0; i < 12 && seen; i++) {
-        const first = seen.rows[0].lines[0];
-        const added = seen.rows[3].lines.find((l) => l.kind === '+') || first;
-        const held = COL.columnsOf(first.width, first.ch);
-        const edit = COL.columnsOf(added.width, added.ch);
-        tried.push({ page, cols: held, edit, ch: first.ch });
-        const next = COL.nextWidth(page, held, edit, want);
-        if (next === page) break;
-        page = await sizeTo(next);
-        await c.f.evaluate(bringIn, "fetch('https://example.com/api");
-        seen = await settled(tag);
-      }
+      const toColumns = async () => {
+        for (let i = 0; i < 12 && seen; i++) {
+          const first = seen.rows[0].lines[0];
+          const added = seen.rows[3].lines.find((l) => l.kind === '+') || first;
+          const held = COL.columnsOf(first.width, first.ch);
+          const edit = COL.columnsOf(added.width, added.ch);
+          tried.push({ page, cols: held, edit, ch: first.ch });
+          const next = COL.nextWidth(page, held, edit, want);
+          if (next === page) break;
+          page = await sizeTo(next);
+          await c.f.evaluate(bringIn, "fetch('https://example.com/api");
+          seen = await settled(tag);
+        }
+      };
+      await toColumns();
       /* A box follows a change of its width only past DF.FOLLOW_STEP, as the panel's does, so once the page has been
          moved those few pixels its lines are still cut for the width they were first drawn at: the page is moved past
-         that and back, so that they are drawn for the width they are compared at, and read again. */
+         that and back, so that they are drawn for about the width they are compared at, read again, and moved on to
+         those columns once more where coming back left it a pixel off (a move too small to cut them again). */
       if (seen && page !== got) {
         await sizeTo(page + DF.FOLLOW_STEP + 8);
         page = await sizeTo(page);
         await c.f.evaluate(bringIn, "fetch('https://example.com/api");
         seen = await settled(tag);
+        await toColumns();
       }
       if (!check(!!seen, `${tag} at ${px}px: the rows are drawn again for the width of their box`, tried)) continue;
       const { rows, longest, words } = seen;

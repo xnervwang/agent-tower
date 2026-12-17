@@ -8,9 +8,11 @@
  * new look draws them, for test/vscode/chat/run.js on the stand-in claude program
  * (helper/stand-in-turns/claude-box-foot.js; chat/media/claude-box-foot.css, claude-call-marks.css), in an editor tab
  * with the rows' times and figures off, as the panel has none over its rows:
- *   BF1 in Dark 2026, under the edit's box the next row's name starts 16.5px down and its dot's middle is 24px down;
- *       under the declined command's box the next row's name starts 16.5px down; under the failed command's box the
- *       reply's words start 26.5px down.
+ *   BF1 in Dark 2026, under the edit's box the next row starts 9.5px down, its name's line 14.5px down (its words 16.5px
+ *       down where the name's font is the panel's) and its dot's middle 24px down; under the declined command's box the
+ *       next row starts 9.5px down too; under the failed command's box the reply's row starts 14.5px down and its first
+ *       paragraph 24.5px down (its words 26.5px). Lengths are read from the layout, not from the words' boxes, whose
+ *       height is the machine's font's.
  *   BF2 in Default High Contrast, the declined command's box has the theme's contrast border as its edge and the failed
  *       command's (exit code 1) the error text's colour; in Dark 2026 both have the shell box's edge (--cc-well-border).
  * Colours are compared as the page resolves its variables, lengths within half a pixel. The theme, the times and
@@ -53,7 +55,14 @@ function readFoot(words) {
       name: textTop(row.querySelector(':scope > .tool-head .tool-name')), dot: row.getBoundingClientRect().top + parseFloat(d.top) + parseFloat(d.height) / 2,
       next: row.dataset.next || '', meta: meta ? meta.getBoundingClientRect().height : 0, state: (row.querySelector(':scope > .tool-head > .tool-state') || {}).className || '' };
   };
-  const nameOf = (row) => (row ? { name: textTop(row.querySelector(':scope > .tool-head .tool-name')), dot: (() => { const d = getComputedStyle(row, '::before'); return row.getBoundingClientRect().top + parseFloat(d.top) + parseFloat(d.height) / 2; })() } : null);
+  const nameOf = (row) => {
+    if (!row) return null;
+    const head = row.querySelector(':scope > .tool-head');
+    const name = head && head.querySelector('.tool-name');
+    const d = getComputedStyle(row, '::before');
+    return { top: row.getBoundingClientRect().top, line: head ? head.getBoundingClientRect().top : null, lineHeight: name ? getComputedStyle(name).lineHeight : '',
+      dot: row.getBoundingClientRect().top + parseFloat(d.top) + parseFloat(d.height) / 2 };
+  };
   const edit = byName('Edit');
   const readRow = byName('Read');
   const declined = byName('Bash', words.declined);
@@ -63,7 +72,7 @@ function readFoot(words) {
   if (!edit || !readRow || !declined || !failed || !reply || status !== 'idle') return null;
   const theme = document.body.classList.contains('vscode-high-contrast') ? 'high-contrast' : document.body.classList.contains('vscode-light') ? 'light' : 'dark';
   return { theme, edit: read(edit), read: nameOf(readRow), declined: read(declined), failed: read(failed), afterDeclined: nameOf(failed),
-    reply: textTop(reply.querySelector('.md')), well: rgba(probe('color', 'var(--cc-well-border)')), contrast: rgba(probe('color', 'var(--vscode-contrastBorder)')),
+    reply: { top: reply.getBoundingClientRect().top, first: (() => { const p = reply.querySelector('.md > :first-child'); return p ? p.getBoundingClientRect().top : null; })() }, well: rgba(probe('color', 'var(--cc-well-border)')), contrast: rgba(probe('color', 'var(--vscode-contrastBorder)')),
     error: rgba(probe('color', 'var(--cc-error-text)')) };
 }
 
@@ -99,12 +108,15 @@ async function run(t) {
       check([v.edit, v.declined, v.failed].every((r) => r.meta === 0), `${kind}: the rows show no time line, as the panel's rows have none`, [v.edit.meta, v.declined.meta, v.failed.meta]);
       if (kind === 'dark') {
         // BF1. The room under an open call's box.
-        check(v.edit.next === 'row' && near(v.read.name - v.edit.boxBottom, 16.5), "dark: the row after the edit's box has its name 16.5px under the box, as the panel's",
-          { boxBottom: v.edit.boxBottom, name: v.read.name, next: v.edit.next });
+        check(v.edit.next === 'row' && near(v.read.top - v.edit.boxBottom, 9.5) && near(v.read.line - v.edit.boxBottom, 14.5) && v.read.lineHeight === '19.5px',
+          "dark: the row after the edit's box starts 9.5px under the box and its head, whose first line is its name's 19.5px line, 14.5px under it, so its words 16.5px under it as on the panel",
+          { boxBottom: v.edit.boxBottom, row: v.read.top, line: v.read.line, lineHeight: v.read.lineHeight, next: v.edit.next });
         check(near(v.read.dot - v.edit.boxBottom, 24), "dark: and its dot's middle about 24px under the box (the panel's 24.25px)", { boxBottom: v.edit.boxBottom, dot: v.read.dot });
-        check(v.declined.next === 'row' && near(v.afterDeclined.name - v.declined.boxBottom, 16.5), "dark: the row after the declined command's box has its name 16.5px under the box",
-          { boxBottom: v.declined.boxBottom, name: v.afterDeclined.name, next: v.declined.next });
-        check(v.failed.next === 'reply' && near(v.reply - v.failed.boxBottom, 26.5), "dark: the reply after the failed command's box starts 26.5px under the box, as the panel's",
+        check(v.declined.next === 'row' && near(v.afterDeclined.top - v.declined.boxBottom, 9.5) && near(v.afterDeclined.line - v.declined.boxBottom, 14.5),
+          "dark: the row after the declined command's box starts 9.5px under the box, its head 14.5px under it",
+          { boxBottom: v.declined.boxBottom, row: v.afterDeclined.top, line: v.afterDeclined.line, next: v.declined.next });
+        check(v.failed.next === 'reply' && near(v.reply.top - v.failed.boxBottom, 14.5) && near(v.reply.first - v.failed.boxBottom, 24.5),
+          "dark: the reply after the failed command's box starts 14.5px under the box, its first paragraph 24.5px under it, so its words 26.5px under it as on the panel",
           { boxBottom: v.failed.boxBottom, reply: v.reply, next: v.failed.next });
         // BF2, outside high contrast: both boxes have the shell box's edge.
         check(same(v.declined.edge.color, v.well) && same(v.failed.edge.color, v.well) && near(v.declined.edge.width, 1),
