@@ -1,0 +1,113 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A Claude Code reply's markdown on its chat page as the Claude Code panel's new look draws it
+ * (media/claude-reply-prose.css), for test/vscode/chat/run.js on the stand-in claude program (the turn of
+ * helper/stand-in-turns/claude-reply-prose.js), in Dark Modern, Light Modern and Default High Contrast:
+ *   the words in the panel's reading ink, the headings at 1.38, 1.21 and 1.08 times the chat's text and bold words at
+ *       600 in its strong ink, the headings' lines 1.35 times their size;
+ *   .45em under a heading, .35em between a paragraph and its list, .65em between two lists, .85em over a table and
+ *       over a code block, and .85em after it;
+ *   a list's words 1.8em in, its items .25em apart;
+ *   code in a line with room of 1px and 3px, its corners round by 4px, on 8% of the text colour;
+ *   a link with no line under it outside a high contrast theme, one in it;
+ *   a code block in a 1px edge, its code 10px in, its copy button 3px under the edge and 6px in from its right,
+ *       named Copy code to clipboard for a screen reader.
+ * Colours are compared as the page resolves the panel's inks; every length within half a pixel. The theme and the tab
+ * are put back as they were.
+ */
+const common = require('./t3-replies-common');
+const { LAST_LINE } = require('../helper/stand-in-turns/claude-reply-prose');
+
+/* In the page: the parts of the last reply, with their computed styles and places, and the panel's inks resolved. */
+function readProse() {
+  const reply = [...document.querySelectorAll('#log .msg.reply')].pop();
+  const md = reply ? reply.querySelector('.md') : null;
+  if (!md) return null;
+  const ink = (v) => { const p = document.createElement('span'); p.style.color = `var(${v})`; md.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; };
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position: absolute; visibility: hidden; border-top: 1px solid';
+  md.appendChild(probe);
+  const hair = parseFloat(getComputedStyle(probe).borderTopWidth);
+  probe.remove();
+  const box = (e) => (e ? e.getBoundingClientRect() : null);
+  const kids = [...md.children];
+  const of = (sel) => md.querySelector(sel);
+  const gap = (a, b) => (a && b ? box(b).top - box(a).bottom : null);
+  const cs = (e) => (e ? getComputedStyle(e) : null);
+  const h = ['h1', 'h2', 'h3'].map((t) => { const e = of(`:scope > ${t}`); const c = cs(e); return e ? { size: parseFloat(c.fontSize), weight: c.fontWeight, line: parseFloat(c.lineHeight), color: c.color } : null; });
+  const p = kids.find((e) => e.tagName === 'P');
+  const ul = of(':scope > ul');
+  const ol = of(':scope > ol');
+  const table = of(':scope > .md-table');
+  const code = of(':scope > .code');
+  const last = kids[kids.length - 1];
+  const lis = ul ? [...ul.children] : [];
+  const strong = of('strong');
+  const inline = p ? p.querySelector('code') : null;
+  const link = p ? p.querySelector('a') : null;
+  const pre = code ? code.querySelector('pre') : null;
+  const copy = code ? code.querySelector(':scope > .copy') : null;
+  const chat = parseFloat(cs(md).fontSize);
+  return {
+    chat, hair, read: ink('--cc-ink-read'), strongInk: ink('--cc-ink-strong'), dark: document.body.classList.contains('vscode-dark'),
+    hc: document.body.classList.contains('vscode-high-contrast'),
+    pColor: cs(p) && cs(p).color, liColor: lis[0] ? cs(lis[0]).color : null, h,
+    strong: strong ? { weight: cs(strong).fontWeight, color: cs(strong).color } : null,
+    gaps: { h1h2: gap(of(':scope > h1'), of(':scope > h2')), h2h3: gap(of(':scope > h2'), of(':scope > h3')), h3p: gap(of(':scope > h3'), p), pul: gap(p, ul), ulol: gap(ul, ol),
+      oltable: gap(ol, table), tablecode: gap(table, code), codelast: gap(code, last) },
+    list: ul && lis[0] ? { inset: box(lis[0]).left - box(ul).left, between: lis[1] ? box(lis[1]).top - box(lis[0]).bottom : null } : null,
+    inline: inline ? { padding: cs(inline).padding, radius: cs(inline).borderTopLeftRadius, fill: cs(inline).backgroundColor } : null,
+    link: link ? { line: cs(link).textDecorationLine } : null,
+    pre: pre ? { edge: parseFloat(cs(pre).borderTopWidth), style: cs(pre).borderTopStyle, padLeft: parseFloat(cs(pre).paddingLeft) } : null,
+    copy: copy && code ? { top: box(copy).top - box(code).top, right: box(code).right - box(copy).right, name: copy.getAttribute('aria-label') } : null,
+  };
+}
+
+/* t: { page, call, check, shot, until, folder, root } */
+async function run(t) {
+  const { call, check, shot } = t;
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (tid) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', tid);
+  const c = await common.open(t, 'prose');
+  if (!c) return;
+  const near = (a, b) => typeof a === 'number' && Math.abs(a - b) <= 0.5;
+  try {
+    await theme('Default Dark Modern');
+    await c.send('[turn:claude-reply-prose]');
+    const ended = await c.ended(LAST_LINE.slice(0, 15));
+    if (!check(!!ended, "the message plays the stand-in's turn, and its reply is drawn once the turn ends", await c.state().catch(() => null))) return;
+    const looks = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'hc']];
+    for (const [name, key] of looks) {
+      await theme(name);
+      const want = key === 'hc' ? 'vscode-high-contrast' : key === 'light' ? 'vscode-light' : 'vscode-dark';
+      await t.until(async () => (await c.f.evaluate((k) => document.body.classList.contains(k), want)) || null, 15000, 200);
+      const r = await c.f.evaluate(readProse);
+      if (!check(!!r, `${name}: the reply's markdown is on the page`, r)) continue;
+      const E = r.chat;
+      check(r.pColor === r.read && r.liColor === r.read, `${name}: a paragraph and a list item are in the panel's reading ink`, r);
+      check(r.h.every((x) => x && x.weight === '600' && x.color === r.strongInk) && near(r.h[0].size, 1.38 * E) && near(r.h[1].size, 1.21 * E) && near(r.h[2].size, 1.08 * E)
+        && r.h.every((x) => near(x.line, 1.35 * x.size)), `${name}: headings at 1.38, 1.21 and 1.08em, 600 in the strong ink, lines 1.35 times their size`, r.h);
+      check(!!r.strong && r.strong.weight === '600' && r.strong.color === r.strongInk, `${name}: bold words at 600 in the strong ink`, r.strong);
+      const g = r.gaps;
+      check(near(g.h1h2, .45 * r.h[1].size) && near(g.h2h3, .45 * r.h[2].size) && near(g.h3p, .45 * E) && near(g.pul, .35 * E) && near(g.ulol, .65 * E)
+        && near(g.oltable, .85 * E) && near(g.tablecode, .85 * E) && near(g.codelast, .85 * E), `${name}: the room between blocks is the panel's`, g);
+      check(!!r.list && near(r.list.inset, 1.8 * E) && near(r.list.between, .25 * E), `${name}: a list's words 1.8em in, its items .25em apart`, r.list);
+      check(!!r.inline && r.inline.padding === '1px 3px' && r.inline.radius === '4px' && r.inline.fill !== 'rgba(0, 0, 0, 0)', `${name}: code in a line with room of 1px and 3px, round by 4px, on a fill`, r.inline);
+      check(!!r.link && r.link.line === (key === 'hc' ? 'underline' : 'none'), `${name}: a link ${key === 'hc' ? 'has' : 'has no'} line under it at rest`, r.link);
+      check(!!r.pre && near(r.pre.edge, r.hair) && r.pre.style === 'solid' && near(r.pre.padLeft, 10), `${name}: a code block has a 1px edge and its code 10px in`, r.pre);
+      check(!!r.copy && near(r.copy.top, 3) && near(r.copy.right, 6) && r.copy.name === 'Copy code to clipboard', `${name}: the copy button 3px down and 6px in, named Copy code to clipboard`, r.copy);
+      await c.f.evaluate(() => { const x = [...document.querySelectorAll('#log .msg.reply')].pop(); if (x) x.scrollIntoView({ block: 'start' }); });
+      await shot(`claude-reply-prose-${key}`, { features: ['claude-reply-prose'], part: common.EDITOR,
+        expect: `A Claude Code chat tab in ${name} with one reply: three headings, "Prose heading one" largest, "Prose heading two" smaller, "Prose heading three" a little larger than the text, all semi-bold and a touch brighter (darker in a light theme) than the text, close together; a paragraph with "strong words" in semi-bold, "inline code" in a small rounded fill and "a link" in the link colour${key === 'hc' ? ' underlined' : ' with no underline'}, followed by an arrow-out-of-a-box mark; a bulleted list a little under it with a nested item, a numbered list, a small table in a rounded box, a code block in a rounded box with a thin edge${key === 'light' ? '' : key === 'hc' ? ' in the contrast colour' : ' that may be hard to see'}, "Python" at its top left and "print("PROSE-CODE")" under it, then the line "${LAST_LINE}". No heading as large as twice the text, no gap between blocks taller than a line, no red error card.` });
+    }
+  } finally {
+    await theme(themeWas || 'Default Dark Modern').catch(() => {});
+    await c.close();
+  }
+}
+
+module.exports = { run, readProse };
