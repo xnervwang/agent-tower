@@ -262,7 +262,8 @@ function shown(agent, text, state = 'done') {
   };
   const put = (node, words) => { node.words = words; };
   const setText = (entry, key, node, value) => { node.text = value; };
-  const run = new Function('AGENT', 'P', 'window', 'CT', 'put', 'setText', `${body}\nreturn showOutput;`)(agent, P, { ClaudeOutLines: OL }, null, put, setText);
+  /* MR: a Monitor's row (claude-monitor-row.js), which these calls are not. */
+  const run = new Function('AGENT', 'P', 'window', 'CT', 'MR', 'put', 'setText', `${body}\nreturn showOutput;`)(agent, P, { ClaudeOutLines: OL }, null, null, put, setText);
   const entry = { item: { name: 'bash', state, input: JSON.stringify({ command: 'sh long.sh' }) }, outPre: {}, outMore: {}, outOpen: {} };
   run(entry, text);
   return { calls, entry };
