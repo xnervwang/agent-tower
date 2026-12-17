@@ -24,9 +24,9 @@ const START_MS = 5000;
 const HOLD_MS = 5000;
 const ask = (word) => `Reply with the single word ${word}.`;
 
-/* In the page: the words of its user rows. */
+/* In the page: the words of the user rows it shows, a row it took back (hidden) left out. */
 function userRows() {
-  return [...document.querySelectorAll('#log .msg.user')].map((n) => n.textContent.replace(/\s+/g, ' ').trim());
+  return [...document.querySelectorAll('#log .msg.user')].filter((n) => n.getClientRects().length > 0).map((n) => n.textContent.replace(/\s+/g, ' ').trim());
 }
 
 /* t: { page, call, check, shot, until, folder, root } */
