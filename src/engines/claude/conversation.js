@@ -214,6 +214,10 @@ const { createProtocol } = require('./protocol');
    wrapper. */
 const launchKey = (c) => JSON.stringify([String((c && c.program) || '').trim(), Array.isArray(c && c.args) ? c.args : [], (c && c.env) || {}, !!(c && c.wrapper)]);
 const RELAUNCH = 'the program its channel starts changed';
+/* How long a process that is to go (launchChanged) is kept once the work it left running in the background has ended:
+   its program may begin a turn of its own for that end, as Claude Code tells the model that a background command or a
+   subagent ended, and that turn ends first. */
+const RELAUNCH_SETTLE_MS = 5000;
 const { versionOf, startFailure } = require('./program');
 const { userSetting } = require('./choices');
 const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, syntheticOrigin, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
@@ -669,12 +673,15 @@ function homeShown(folder, { home = os.homedir(), platform = process.platform, r
  *   exitWaitMs       for checks: how long a process stop() stops has to exit before it is killed, else EXIT_WAIT_MS
  *   idleStopMs       for checks: how long the program of a conversation no window shows, with nothing to do, goes on
  *                    before it is stopped (setShown), else IDLE_STOP_MS
+ *   relaunchSettleMs for checks: how long a process that is to go (launchChanged) is kept once its background work has
+ *                    ended, else RELAUNCH_SETTLE_MS
  */
 function createConversation(opts) {
   const { ctx = {}, cwd, now = Date.now, program = async () => '', onChange = () => {} } = opts;
   const spawn = opts.spawn || (typeof ctx.spawn === 'function' ? ctx.spawn : childProcess.spawn);
   const exitWait = opts.exitWaitMs > 0 ? opts.exitWaitMs : EXIT_WAIT_MS;
   const idleStopMs = opts.idleStopMs > 0 ? opts.idleStopMs : IDLE_STOP_MS;
+  const relaunchSettleMs = opts.relaunchSettleMs > 0 ? opts.relaunchSettleMs : RELAUNCH_SETTLE_MS;
   const toldProcess = () => { try { if (typeof opts.onProcess === 'function') opts.onProcess(); } catch (_) { /* the engine's own */ } };
   const env = ctx.env || process.env;
   const channelsOf = () => (typeof ctx.channels === 'function' ? ctx.channels() : [{ name: 'Claude Code', program: '', args: [], env: {} }]);
@@ -867,8 +874,8 @@ function createConversation(opts) {
      its turnEnd; a turn begun here for a message has that message as its `opener`, and is `begun` once the program has
      started on a message of it (ownResult()); `again` is its message while that goes to the next process (resume()). */
   let current = null;
-  /* What started the running process (launchKey), and whether it is to go once its turn ends (launchChanged); and the
-     channel it was started on. */
+  /* What started the running process (launchKey), and whether it is to go once its turn and its background work have
+     ended (launchChanged); and the channel it was started on. */
   let ranLaunch = '';
   let relaunch = false;
   let ranChannel = null;
@@ -1082,7 +1089,8 @@ function createConversation(opts) {
     if (!muted) for (const l of [...listeners]) { try { l(ev); } catch (_) { /* one listener's error does not stop the others */ } }
     if (ev.type === 'userMessage' && linesAfter.length) lineUp();
     if (ev.type === 'turnEnd' && !muted) { try { titleOfTranscript(); } catch (_) { /* the title stays */ } }
-    if (ev.type === 'turnEnd' && !muted && relaunch && !current) { relaunch = false; conv.stop(RELAUNCH); }
+    if (ev.type === 'turnEnd' && !muted && relaunch && !current && !pendingList.length) { relaunch = false; conv.stop(RELAUNCH); }
+    reviewRelaunch();
     reviewIdle();
   };
 
@@ -1635,6 +1643,7 @@ function createConversation(opts) {
     const args = argsFor({ session, model, effort, permissionMode: mode, allowBypass: bypassOk, settingSources: trust ? trust.sources : '', thinking: thinkingOff ? 'off' : 'on' });
     const l = launchOf(ch, { program: own, args, baseEnv: { ...cleanEnv(env), [PANEL_SESSION_VAR]: id, ...((trust && trust.env) || {}) } });
     ranLaunch = launchKey(ch);
+    relaunch = false;
     if (!l) throw Object.assign(new Error(NOT_FOUND), { code: 'notFound' });
     /* A program that is not there is said before a start (a spawn given in opts, for checks, starts what it is given). */
     const missing = opts.spawn ? '' : unusable(l.command);
@@ -1761,6 +1770,22 @@ function createConversation(opts) {
   };
   /* Whether a window shows the conversation now, as the conversation host tells it. */
   conv.setShown = (on) => { shown = !!on; reviewIdle(); };
+  /* A process that is to go (launchChanged) while it has work running in the background (its latest `pending` list:
+     a command, a monitor, a subagent, a timer, which would end with it) goes once that list is empty and no turn runs,
+     after relaunchSettleMs for a turn its program may begin for the work that ended; such a turn ends first (the
+     turnEnd in emit()). */
+  let relaunchTimer = null;
+  const relaunchNow = () => relaunch && !disposed && !muted && !!proc && proc !== ending && !current && !pendingList.length;
+  const reviewRelaunch = () => {
+    if (relaunchNow()) {
+      if (relaunchTimer) return;
+      relaunchTimer = setTimeout(() => { relaunchTimer = null; if (relaunchNow()) { relaunch = false; conv.stop(RELAUNCH); } }, relaunchSettleMs);
+      if (relaunchTimer.unref) relaunchTimer.unref();
+    } else if (relaunchTimer) {
+      clearTimeout(relaunchTimer);
+      relaunchTimer = null;
+    }
+  };
 
   conv.start = () => {
     if (proc && !starting && proc !== ending) return Promise.resolve();
@@ -2669,12 +2694,13 @@ function createConversation(opts) {
    * The window's channels or Claude Code's process wrapper changed (index.js): a process its channel would now start
    * otherwise (another program, arguments or variables, or through the wrapper or not) is let go once no turn runs, so
    * that the next message starts the program as the settings now say rather than going on in one that, say, cannot sign
-   * in; a turn running now ends first. A conversation that keeps its channel is not moved by channels added, removed or
+   * in; a turn running now ends first, and so does the work it left running in the background, which would end with
+   * the process (reviewRelaunch()). A conversation that keeps its channel is not moved by channels added, removed or
    * reordered around it (channel-pin.js). True when the process is to go.
    */
   conv.launchChanged = () => {
     if (!proc || !ranLaunch || ranLaunch === launchKey(mine())) return false;
-    if (current) { relaunch = true; return true; }
+    if (current || pendingList.length) { relaunch = true; reviewRelaunch(); return true; }
     conv.stop(RELAUNCH);
     return true;
   };
@@ -2753,6 +2779,7 @@ function createConversation(opts) {
     /* A message not written to the program yet is not written: withdrawn while the conversation still has listeners. */
     for (const e of [...unwritten]) withdraw(e, 'unsent');
     relaunch = false;
+    if (relaunchTimer) { clearTimeout(relaunchTimer); relaunchTimer = null; }
     if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
     if (proc && proc !== finishing && proc !== ending) {
       if (turnGoesOn()) { const child = proc; endInput(closedWhy, false); noteLetGo(child, true); } else conv.stop(closedWhy);
