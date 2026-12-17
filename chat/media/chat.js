@@ -2277,6 +2277,8 @@
   const A = window.ChatAsks;
   const R = window.ChatRing;
   const X = window.ChatExtras;
+  /* The lists and fenced code of a message you typed (claude-user-marks.js, userWords). */
+  const UM = window.ClaudeUserMarks || null;
   const T = window.ChatTurn;
   const PN = window.ChatPlanNotes;
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
@@ -7255,7 +7257,7 @@
           if (cmd) {
             const name = el('span', null, cmd.name);
             name.dataset.commandName = '';
-            entry.body.replaceChildren(name, ...userWords(cmd.rest));
+            entry.body.replaceChildren(name, ...userWords(cmd.rest, false));
           }
         }
         if (item.sender) paintSender(entry);
@@ -8450,19 +8452,29 @@
     }
   }
   /* Your words as your message draws them: `code` in backquotes as code, and on a page other than Codex's each file
-     they name with an @ as the Claude Code panel's chip (P.userMentions), which opens the file. */
-  function userWords(text) {
+     they name with an @ as the Claude Code panel's chip (P.userMentions), which opens the file. There a message you
+     typed (`shaped`, not a command's words) has its list items' marks drawn as dots and its fenced code as a block,
+     every character kept, as the panel's new look draws it (ClaudeUserMarks, claude-user-marks.css); not while a
+     screen reader is in use, as the panel reads it out as typed then. */
+  function userWords(text, shaped = true) {
     const s = String(text || '');
-    const marks = [...s.matchAll(/`[^`\n]+`/g)].map((m) => ({ start: m.index, end: m.index + m[0].length, code: true }));
+    /* A slash command you sent starts with its name in the command font, as Claude Code's panel draws it
+       (page-extras.js sentCommandName, claude-sent-command.css). */
+    const cmd = AGENT !== 'Codex' ? X.sentCommandName(s, [commands, hostCommands]) : '';
+    const shapes = UM && shaped && !cmd && AGENT !== 'Codex' && !document.body.classList.contains('vscode-using-screen-reader')
+      ? UM.shapes(s, X.panelKnows) : [];
+    const inBlock = (m) => shapes.some((b) => b.shape === 'block' && m.start < b.end && b.start < m.end);
+    const marks = [...s.matchAll(/`[^`\n]+`/g)].map((m) => ({ start: m.index, end: m.index + m[0].length, code: true })).filter((m) => !inBlock(m));
     if (AGENT !== 'Codex') {
       for (const m of P.userMentions(s)) if (!marks.some((c) => c.code && m.start < c.end && c.start < m.end)) marks.push(m);
       marks.sort((a, b) => a.start - b.start);
     }
+    /* A block holds the chips in it, which the loop then passes over; it and a list item's mark come first at a place. */
+    const chips = marks.filter(inBlock);
+    if (shapes.length) marks.push(...shapes);
+    marks.sort((a, b) => a.start - b.start || (b.shape ? 1 : 0) - (a.shape ? 1 : 0));
     const out = [];
     let at = 0;
-    /* A slash command you sent starts with its name in the command font, as Claude Code's panel draws it
-       (page-extras.js sentCommandName, claude-sent-command.css). */
-    const cmd = AGENT !== 'Codex' ? X.sentCommandName(s, [commands, hostCommands]) : '';
     if (cmd) {
       const name = el('span', 'sent-cmd', cmd);
       name.dataset.commandName = cmd.slice(1);
@@ -8472,11 +8484,37 @@
     for (const m of marks) {
       if (m.start < at) continue;
       if (m.start > at) out.push(document.createTextNode(s.slice(at, m.start)));
-      out.push(m.code ? el('code', '', s.slice(m.start + 1, m.end - 1)) : mentionChip(s.slice(m.start, m.end), m));
+      if (m.shape) out.push(m.shape === 'block' ? codeBlock(s, m, chips) : el('span', 'user-bullet', s.slice(m.start, m.end)));
+      else out.push(m.code ? el('code', '', s.slice(m.start + 1, m.end - 1)) : mentionChip(s.slice(m.start, m.end), m));
       at = m.end;
     }
     if (at < s.length) out.push(document.createTextNode(s.slice(at)));
     return out;
+  }
+  /* Fenced code `m` of your words `s` (userWords): a block of the code from its first line that is not blank to its
+     last, the chips `chips` in it, with its fences in marks that take no room and the language its fence names after
+     the first backquotes at its top right; the whole of it as typed for a selection to copy. */
+  function codeBlock(s, m, chips) {
+    const box = el('span', 'user-code-block');
+    if (m.first) box.dataset.first = '';
+    const [from, to] = m.body;
+    const after = m.lang ? m.langAt + m.lang.length : m.start;
+    if (m.lang) {
+      const lang = el('span', 'user-code-lang');
+      lang.append(el('span', 'user-code-mark', s.slice(m.start, m.langAt)), document.createTextNode(s.slice(m.langAt, after)));
+      box.append(lang);
+    }
+    box.append(el('span', 'user-code-mark', s.slice(after, from)));
+    let at = from;
+    for (const c of chips) {
+      if (c.start < at || c.end > to) continue;
+      if (c.start > at) box.append(document.createTextNode(s.slice(at, c.start)));
+      box.append(mentionChip(s.slice(c.start, c.end), c));
+      at = c.end;
+    }
+    if (at < to) box.append(document.createTextNode(s.slice(at, to)));
+    box.append(el('span', 'user-code-mark', s.slice(to, m.end)));
+    return box;
   }
   function mentionChip(words, m) {
     const chip = el('span', 'mention-chip', words);
