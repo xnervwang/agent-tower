@@ -521,8 +521,14 @@ body.cx-tl #log .question.cx-form-done > :not(.cx-form-row):not(.cx-form-qa) {
 body.cx-tl .question.cx-settings > :not(.cx-settings-card) {
   display: none !important;
 }
+/* A form that waits its turn for the message box's place (codex-timeline.js settleForms) is out of the page, its
+   line in the log, as Codex's page shows one request at a time. */
+body.cx-tl #log .question.cx-form-queued {
+  display: none !important;
+}
 /* In the dock the card is as wide as the message box and in the flow, not the log's request card that chat.css
    centres on the log and keeps at its foot. */
+body.cx-tl #dock > .question.cx-form.docked,
 body.cx-tl #dock > .question.cx-settings.docked {
   position: relative;
   bottom: auto;
@@ -530,21 +536,27 @@ body.cx-tl #dock > .question.cx-settings.docked {
   max-width: none;
   margin: 0;
 }
-/* While it waits it is in the message box's place (codex-timeline.js paintSettings), as Codex's page has it: the box
-   out of the page meanwhile, its words, files and caret kept for when the card is answered. Under the card stays the
+/* While an MCP server's form waits, Codex's suggestion of settings or another, it is in the message box's place
+   (codex-timeline.js settleForms), as Codex's page has it: the box out of the page meanwhile, its words, files and
+   caret kept for when the card is answered. Under the card stays the
    line Codex's page keeps there, the information and sound buttons and the context ring with its share, at the card's
    left edge, 20px high and 24px a button: the box's edge (at rest, focused, in high contrast), its ground and every
    other part of it give way. */
+body.cx-tl #dock:has(> .question.cx-form.cx-asking:not([hidden])) > #composer,
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer {
   --box-raised: transparent;
   --box-at-rest: transparent;
   --box-mode: transparent;
 }
+body.cx-tl #dock:has(> .question.cx-form.cx-asking:not([hidden])) > #composer > :not(#tools),
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > :not(#tools),
+body.cx-tl #dock:has(> .question.cx-form.cx-asking:not([hidden])) > #composer > #tools > :not(#infoBtn, #sound, #ring),
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools > :not(#infoBtn, #sound, #ring),
+body.cx-tl #dock:has(> .question.cx-form.cx-asking:not([hidden])) > #composer > #tools::after,
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools::after {
   display: none !important;
 }
+body.cx-tl #dock:has(> .question.cx-form.cx-asking:not([hidden])) > #composer > #tools,
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools {
   flex-wrap: nowrap;
   justify-content: flex-start;
@@ -553,20 +565,25 @@ body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #compose
   margin-left: -1px;
   padding: 0;
 }
+body.cx-tl #dock:has(> .question.cx-form.cx-asking:not([hidden])) > #composer > #tools > #infoBtn,
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools > #infoBtn {
   order: 1;
 }
+body.cx-tl #dock:has(> .question.cx-form.cx-asking:not([hidden])) > #composer > #tools > #sound,
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools > #sound {
   order: 2;
 }
+body.cx-tl #dock:has(> .question.cx-form.cx-asking:not([hidden])) > #composer > #tools > #ring,
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools > #ring {
   order: 3;
   margin-left: 0;
   padding: 0 4px;
 }
+body.cx-tl #dock:has(> .question.cx-form.cx-asking:not([hidden])) > #composer > #tools > :is(#infoBtn, #sound, #ring),
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools > :is(#infoBtn, #sound, #ring) {
   height: 20px;
 }
+body.cx-tl #dock:has(> .question.cx-form.cx-asking:not([hidden])) > #composer > #tools > :is(#infoBtn, #sound),
 body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #composer > #tools > :is(#infoBtn, #sound) {
   width: 24px;
 }
