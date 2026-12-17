@@ -214,10 +214,10 @@ test("the empty page shows the conversation's own agent's mark, Claude Code's pa
   const page = (engine) => ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
     conversation: { engine, cwd: '' }, parentOf: () => null }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
   const mark = (html) => /<div id="welcome"><div class="welcome-words"><div class="wordmark"><svg[^>]*>([\s\S]*?)<\/svg><span class="wordmark-name">/.exec(html)[1];
-  /* The agents' official logos packed with Agent Tower, and Claude Code's official wordmark (chat/test/host/packed-logos.test.js
-     has the whole drawings). */
+  /* The agents' official logos packed with Agent Tower, and Claude Code's official wordmark
+     (chat/test/host/packed-logos.test.js checks the full drawings). */
   assert.match(page('claude'), /<div class="wordmark"><svg class="wordmark-graphic" role="img" aria-label="Claude Code" width="172" height="24" viewBox="0 0 172 24" fill="none"><path d="M4\.65938 16\.2682[^"]*" fill="#D97757"\/><path d="M49\.7578 4\.98526/, "Claude Code's wordmark, its starburst then its name");
-  assert.doesNotMatch(page('claude'), /class="wordmark-name"/, 'with no name in letters of a font beside it');
+  assert.doesNotMatch(page('claude'), /class="wordmark-name"/, 'with no name set in a font beside it');
   assert.match(mark(page('codex')), /^<svg class="mark-light" [^>]*><path\s+d="M13\.795 23\.856[^"]*"\s+fill="black"/, "a Codex page Codex's knot, black in a light theme");
   assert.match(mark(page('codex')), /<svg class="mark-dark" [^>]*><path\s+d="M13\.795 23\.856[^"]*"\s+fill="white"/, 'and white in a dark one');
   /* OpenCode's official logo packed with Agent Tower, the light theme's file and the dark one's, each shown in its own
@@ -246,9 +246,9 @@ test('every agent\'s empty page has its wordmark, its words and the latest conve
   assert.doesNotMatch(PANEL, /codexWelcome/);
 });
 
-test('on Codex\'s and Claude Code\'s pages a reply\'s Copy says Copy response, as the Claude Code panel\'s, and keeps its words while it shows a check for two seconds; on every page its row shows at rest under the last reply alone', () => {
+test('on Codex\'s and Claude Code\'s pages a reply\'s Copy says Copy response, as in the Claude Code panel, and keeps its label while it shows a check for two seconds; on every page its row shows when idle only under the last reply', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   assert.match(PAGE, /if \(AGENT === 'OpenCode'\) \{ act\.title = 'Copied'; act\.setAttribute\('aria-label', 'Copied'\); \}\n\s+\/\*[^\n]*\n[^\n]*\*\/\n\s+if \(AGENT !== 'OpenCode'\) sayToReader\('Copied to clipboard'\);\n\s+setTimeout\(\(\) => \{[^}]*act\.title = act\.dataset\.words \|\| REPLY_COPY; act\.setAttribute\('aria-label', act\.dataset\.name \|\| REPLY_COPY_NAME\); \}, AGENT === 'OpenCode' \? 1500 : 2000\);/);
-  assert.ok(CSS.includes('\nbody[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,\n'), 'shown at rest under the last reply on every page, a Codex one\'s too');
+  assert.ok(CSS.includes('\nbody[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,\n'), 'shown when idle under the last reply on every page, a Codex page included');
   assert.match(CSS, /\.reply-acts \{\n\s+display: flex;\n\s+gap: 4px;\n\s+margin-top: 8px;\n\}/);
 });

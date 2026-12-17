@@ -92,8 +92,8 @@ test('another error is a row with a red dot, its time, the error and the ways on
   assert.match(fill, /const said = P\.errorHead\(item\.text\);\n\s*put\(entry\.fail\.lead, said\.head\);\n\s*put\(entry\.fail\.rest, said\.rest\);/);
   assert.match(fill, /const copy = actButton\('error-copy', 'copy', 'Copy error'\);/);
   assert.match(fill, /const model = way\('error-model', 'Switch model', \(e\) => \{ if \(!modelMenu\.hidden\) return; openModels\(\); if \(MF\) MF\.openedBy\(modelMenu, e\); \}\);/,
-    'Switch model opens the model list, marked as opened by its click, as the model button marks it');
-  assert.match(fill, /b\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); fn\(e\); \}\);/, 'each way is given its click');
+    'Switch model opens the model list marked as opened by a click, as the model button does');
+  assert.match(fill, /b\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); fn\(e\); \}\);/, 'each such button passes its click event on');
   assert.match(fill, /if \(asked && \(!head \|\| head\.status === 'idle'\)\) api\.postMessage\(\{ type: 'send', text: asked \}\);/, 'Try again sends the message again while idle');
   assert.match(fill, /entry\.fail\.model\.hidden = !ways\.includes\('model'\) \|\| modelSel\.hidden;\n\s*entry\.fail\.again\.hidden = !ways\.includes\('again'\) \|\|/);
   assert.match(CSS, /\nbody \.notice\.level-error\.turn-error\.tl \{[\s\S]*?background: none;\n\s*border: none;/);

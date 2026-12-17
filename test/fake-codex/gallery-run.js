@@ -17,7 +17,8 @@
  * handle() answers for test/fake-codex-app-server.js (FAKE_CODEX_EXTRA) a turn/start whose message is LOOK_ASK with
  * such a turn, on the image GALLERY_IMAGE names, LOOKS times (2 without it). So that a check sees the page at each
  * moment, it sends the usage once the file `<GALLERY_GO>.ran` exists and the reply once `<GALLERY_GO>.answer` does,
- * waiting for each at most HOLD_MS; with GALLERY_GATED=1, each look after the first once `<GALLERY_GO>.look<N>` does.
+ * waiting for each at most HOLD_MS. With GALLERY_GATED=1 it also holds each look after the first until
+ * `<GALLERY_GO>.look<N>` exists.
  */
 const fs = require('fs');
 
@@ -83,8 +84,8 @@ function handle(method, params, fake) {
   const go = process.env.GALLERY_GO || '';
   const turn = lookTurn({ threadId, turnId, image: process.env.GALLERY_IMAGE || '', looks: Number(process.env.LOOKS) > 0 ? Number(process.env.LOOKS) : 2 });
   const send = (list) => { for (const [m, p] of list) fake.send({ method: m, params: p }); };
-  /* With GALLERY_GATED=1 each look after the first waits for the file `<GALLERY_GO>.look<N>` (N from 2), so that a
-     check sees the gallery grow one look at a time while the turn runs. */
+  /* With GALLERY_GATED=1 the Nth look, from the second on, waits for the file `<GALLERY_GO>.look<N>`, so that a check
+     sees the gallery grow one look at a time while the turn runs. */
   const gated = !!go && process.env.GALLERY_GATED === '1';
   setImmediate(async () => {
     send(turn.started);

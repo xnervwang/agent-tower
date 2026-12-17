@@ -10,8 +10,9 @@
  * note under it with the wait and the attempt, as the Claude Code panel's new look writes its spinner row (the error,
  * which names none of the reasons the panel names, is not written). Then the turns that fail, as the Claude Code panel's new
  * look tells of them: one the provider fails is a row with a red dot, its time, its first words in red, Copy and
- * Switch model, and no figures, Switch model opening the model list with no ring round its lit row until a key moves
- * it, though the message was just sent with Enter; one whose program quits is a red box over the log with Details, Show logs and ×, gone
+ * Switch model, and no figures (Switch model opens the model list with no ring round its lit row until a key moves
+ * it, even though the message was just sent with Enter); one whose program quits is a red box over the log with
+ * Details, Show logs and ×, gone
  * with the next message. Last, a click on the log's empty room gives the log the focus, as the Claude Code panel's list
  * of messages takes it, a letter typed then going to the message box; one on a reply's words does not put the focus in
  * the box.
@@ -71,8 +72,8 @@ async function run(t) {
 
   /* A turn the provider fails: one row with a red dot, the time and delay, the error's first words in red and the rest
      in the text's colour, Copy and Switch model under it, and no figures, as the Claude Code panel's new look draws a
-     failed reply. Switch model opens the model list, a click no key made: its lit row has no ring until a key moves
-     it, whatever keys came before (the message was sent with Enter). */
+     failed reply. Switch model opens the model list on a click rather than a key, so its lit row has no ring until a
+     key moves it, whatever keys came before (the message was sent with Enter). */
   await send('Fail with a model the provider does not serve.');
   const failed = await until(() => chat.evaluate(() => {
     const r = [...document.querySelectorAll('#log .notice.turn-error')].pop();
@@ -101,11 +102,11 @@ async function run(t) {
     /* The lit row's ring, as model-menu-focus.css draws it. */
     const litRing = () => chat.evaluate(() => { const r = document.querySelector('#modelMenu .menu-item.active'); return r ? getComputedStyle(r).outlineStyle : ''; });
     const unringed = await until(async () => ((await litRing()) === 'none' ? true : null), 3000, 100);
-    check(!!unringed, 'its lit row has no ring round it, though the message was sent with Enter just before, as the model button opens the list', await litRing());
-    /* Up: the row in use is the last of the models, Down would light the Effort row. */
+    check(!!unringed, 'its lit row has no ring round it even though the message was just sent with Enter, as when the model button opens the list', await litRing());
+    /* Up: the row in use is the last model's row; Down would light the Effort row. */
     await page.keyboard.press('ArrowUp');
     const ringed = await until(async () => ((await litRing()) === 'solid' ? true : null), 3000, 100);
-    check(!!ringed, 'Up, moving the lit row to the model before it, rings it', await litRing());
+    check(!!ringed, 'Up moves the lit row to the model before it and rings it', await litRing());
     await page.keyboard.press('Escape');
     await until(() => chat.evaluate(() => (document.getElementById('modelMenu').hidden ? true : null)), 3000, 100);
   }

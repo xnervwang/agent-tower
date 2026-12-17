@@ -99,7 +99,7 @@ test('the bundle holds the scripts and the style sheets in the order the page lo
   assert.doesNotThrow(() => new vm.Script(made.script), 'it compiles as one script');
 });
 
-test('in the package the page loads only the bundle\'s two files, its webview reaching only their folder, the icons, mermaid and the pictures it shows', () => {
+test('in the package the page loads only the bundle\'s two files, and its webview loads only from their folder and the folders of the icons, mermaid and the pictures the page shows', () => {
   const pkg = packaged();
   for (const engine of ['opencode', 'claude', 'codex']) {
     const page = pageOf(pkg.chat, pkg.ext, engine);

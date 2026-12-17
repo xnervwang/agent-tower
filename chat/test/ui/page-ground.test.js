@@ -182,7 +182,8 @@ test("chat.css draws a page with a ground as the panel draws its page: its backg
 
   const grounds = RULES.filter((r) => r.selector.includes('data-ground'));
   assert.ok(grounds.length >= 10);
-  /* A shell call's box takes its well on a Codex page too, as on the other pages; no other of them reaches a Codex page. */
+  /* A shell call's box has its well on a Codex page as on the other pages; none of the other rules reaches a Codex
+     page. */
   const shellBox = (sel) => / \.tool\.cc-shell > \.tool-body$/.test(sel);
   assert.deepEqual(grounds.filter((r) => !r.selector.includes(':not([data-agent="Codex"])') && !shellBox(r.selector)).map((r) => r.selector), [],
     "none of them on a Codex page but a shell call's box");

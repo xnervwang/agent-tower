@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The words of an OpenCode request's answers, in Claude Code's panel's words as on a Claude Code page: on the card,
- * Yes for OpenCode's once, "Yes, and don't ask again" for its always and No for its reject, No with Esc at its right;
- * in the title bar of the request's diff, Yes, "Yes, and Don't Ask Again" and No. A Codex request keeps its own:
- * Allow Once, Allow in This Project and Deny in its diff's title bar.
+ * The words of an OpenCode request's answers, which are the Claude Code panel's, as on a Claude Code page. On the card:
+ * Yes for OpenCode's once, "Yes, and don't ask again" for its always, and No, with Esc at its right, for its reject. In
+ * the title bar of the request's diff: Yes, "Yes, and Don't Ask Again" and No. A Codex request keeps its own words,
+ * Allow Once, Allow in This Project and Deny, in its diff's title bar.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -21,7 +21,7 @@ const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
 const CLAUDE_ALWAYS = "Yes, and don't ask again";
 
-/* The card's three answers on a page for `agent`, from the page's own expressions. */
+/* The card's three answers on `agent`'s page, read from the page's own expressions. */
 function cardWords(agent) {
   const words = /const ccWords = ([^;\n]+);/.exec(PAGE);
   assert.ok(words, 'the page picks its answers\' words by agent');
@@ -32,18 +32,18 @@ function cardWords(agent) {
   const value = (expr) => new Function('CLAUDE_ALWAYS', `return ${expr};`)(CLAUDE_ALWAYS);
   const first = buttons.map((b) => value(cc ? (b[2] || b[5]) : (b[3] || b[6])));
   const later = /const words = grant \? grant\.text : ([^;\n]+);/.exec(PAGE);
-  assert.ok(later, 'the second answer is worded again as the request is painted');
+  assert.ok(later, 'the second answer gets its words again each time the request is drawn');
   const second = new Function('AGENT', 'CLAUDE_ALWAYS', `return ${later[1]};`)(agent, CLAUDE_ALWAYS);
   return [first[0], second, first[2], first[1]];
 }
 
 test('an OpenCode card answers Yes, "Yes, and don\'t ask again" and No, as a Claude Code card does', () => {
   const [yes, always, no, alwaysFirst] = cardWords('OpenCode');
-  assert.deepEqual([yes, always, no], ['Yes', CLAUDE_ALWAYS, 'No'], 'once, always and reject in Claude Code\'s panel\'s words');
+  assert.deepEqual([yes, always, no], ['Yes', CLAUDE_ALWAYS, 'No'], 'once, always and reject in the Claude Code panel\'s words');
   assert.equal(alwaysFirst, CLAUDE_ALWAYS, 'and the second answer has those words from its first paint');
   assert.deepEqual(cardWords('Claude Code').slice(0, 3), ['Yes', CLAUDE_ALWAYS, 'No'], 'a Claude Code card as before');
   assert.match(PAGE, /const CLAUDE_ALWAYS = "Yes, and don't ask again";/);
-  /* OpenCode's three answers are what the card's three stand for (src/opencode/index.js respondPermission). */
+  /* The card's three answers stand for OpenCode's three (src/opencode/index.js respondPermission). */
   const oc = fs.readFileSync(path.join(ROOT, 'src', 'opencode', 'index.js'), 'utf8');
   assert.match(oc, /const kinds = decision === 'allowSession' \? \['allow_always', 'allow_once'\]\n\s+: decision === 'allowOnce' \? \['allow_once'\] : \['reject_once', 'reject_always'\];/);
 });
@@ -70,7 +70,7 @@ test("an OpenCode request's diff has Yes, Yes, and Don't Ask Again and No in its
   assert.deepEqual(ids.map((id) => title.filter((m) => m.command === id).map((m) => m.group)), [['navigation@1'], ['navigation@2'], ['navigation@3']]);
   const palette = pkg.contributes.menus.commandPalette;
   assert.deepEqual(ids.map((id) => whenOf(palette, id)), [[`${scheme} && resourcePath in ${OC} && isWorkspaceTrusted`], ['false'], [`${scheme} && resourcePath in ${OC} && isWorkspaceTrusted`]]);
-  /* Codex's: the same three as before, now on the diffs that are not OpenCode's. */
+  /* Codex's three, on the diffs that are not OpenCode's. */
   assert.deepEqual(['agentTower.chat.diffAllowOnce', 'agentTower.chat.diffAllowInProject', 'agentTower.chat.diffDeny'].map((id) => titleOf[id].title),
     ['Allow Once', 'Allow in This Project', 'Deny']);
   for (const id of ['agentTower.chat.diffAllowOnce', 'agentTower.chat.diffDeny']) {
@@ -78,7 +78,7 @@ test("an OpenCode request's diff has Yes, Yes, and Don't Ask Again and No in its
     assert.deepEqual(whenOf(palette, id), [`${scheme} && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs && resourcePath not in ${OC} && isWorkspaceTrusted`]);
   }
   assert.deepEqual(whenOf(title, 'agentTower.chat.diffAllowInProject'), [`${scheme} && resourcePath in agentTower.chat.grantDiffs && resourcePath not in ${OC}`]);
-  /* They answer as the card's three do. */
+  /* The diff's Yes, Yes always and No give the same decisions as the card's three answers. */
   for (const [id, decision] of [['diffYes', 'allowOnce'], ['diffYesAlways', 'allowSession'], ['diffNo', 'deny']]) {
     assert.match(INDEX, new RegExp(`registerCommand\\(\`\\$\\{brand\\.prefix\\}\\.${id}\`, \\(arg\\) => answerDiff\\(arg, '${decision}'\\)\\)`));
   }
@@ -119,8 +119,8 @@ test('the panel lists the open diffs of OpenCode requests under agentTower.chat.
   assert.deepEqual(keys.codex.listed, [], "a Codex request's is not");
 });
 
-/* The window steps that describe an OpenCode card or diff say its answers in those words. */
-test('the window steps word an OpenCode card and diff as the page does', () => {
+/* The window-test steps that describe an OpenCode card or diff name its answers in the words above. */
+test('the window-test steps use the page\'s words for an OpenCode card and diff', () => {
   const lib = path.join(ROOT, '..', 'test', 'vscode', 'chat');
   const read = (f) => fs.readFileSync(path.join(lib, f), 'utf8');
   for (const f of ['lib/opencode-request-escape.js', 'lib/diff-answers.js']) {

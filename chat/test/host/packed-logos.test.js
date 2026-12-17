@@ -8,10 +8,10 @@
  * tabs' are, whether or not Claude Code's and Codex's official extensions are installed: beside each conversation in
  * the session list, its New bar and menus, the Conversations view and the chat pages' history list (src/host/logo.js
  * logoFiles, the sources' logo), and in an empty page's wordmark and the rows of its latest conversations
- * (src/ui/chat-panel.js AGENT_MARKS); a Claude Code page's wordmark is Claude Code's official one, beside the
- * packed logos (images/claude-code-wordmark.svg, chat-panel.js wordmarkOf). The editor title bar's Codex buttons draw Codex's logo in one colour of each
- * theme, as the title bar's icons are drawn, and its Agent Tower buttons Agent Tower's own icon. No drawing of Agent
- * Tower's own for an agent is left in the package.
+ * (src/ui/chat-panel.js AGENT_MARKS). A Claude Code page's wordmark is Claude Code's official one, packed beside
+ * the logos (images/claude-code-wordmark.svg, chat-panel.js wordmarkOf). The editor title bar's Codex buttons draw
+ * Codex's logo in one colour of each theme, as the title bar's icons are drawn, and its Agent Tower buttons Agent
+ * Tower's own icon. No drawing of Agent Tower's own for an agent is left in the package.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -130,7 +130,7 @@ function pageHtml(engine) {
     conversation: { engine, cwd: '' }, parentOf: () => null }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
 }
 const wordmarkOf = (html) => /<div id="welcome"><div class="welcome-words"><div class="wordmark">([\s\S]*?)<\/div><p>/.exec(html)[1];
-/* The mark of a wordmark that is a mark and a name. */
+/* The <svg> mark before the name, in a wordmark made of a mark and a name. */
 const markOf = (wordmark) => (/^<svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">([\s\S]*?)<\/svg><span class="wordmark-name">/.exec(wordmark) || [])[1];
 const rowMarkOf = (html, agent) => new RegExp(`<svg data-agent="${agent}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">([\\s\\S]*?)</svg>(?=<svg data-agent=|</template>)`).exec(html)[1];
 /* A packed file's drawing as the page holds it: inside an <svg> of the 24-unit box, on one line (the page's empty view

@@ -45,8 +45,8 @@ const NARROWER = 240;
 /* As wide as the side bar where an OpenCode page's mode, longer than the Claude Code panel's Manual, first sends the
    ring up while the panel's own Manual keeps it on the buttons' line. */
 const OPENCODE_WIDE = 346;
-/* As wide as the side bar where the buttons' line cuts OpenCode's mode by more than it shows, and the panel's own
-   Manual too. */
+/* A side bar width at which the buttons' line cuts OpenCode's mode, and the panel's own Manual as well, by more than
+   the mode still shows. */
 const OPENCODE_NARROW = 262;
 
 /* Where the parts of the row under the message box are: its shown parts by line, top to bottom, each line's parts
@@ -151,8 +151,8 @@ function squeezeNeedNow() {
   return { squeeze: was, least: px(getComputedStyle(pill).minWidth), now, fewer };
 }
 
-/* The model menu's box, the model button's (its pill) and the box's (#dock) where the menu is placed, and whether it is
-   open. */
+/* The bounding boxes of the model menu, of the model button (its pill) and of the box the menu is placed in (#dock),
+   and whether the menu is open. */
 function menuNow() {
   const box = (e) => {
     if (!e || e.hidden || !e.getClientRects().length) return null;
@@ -411,11 +411,11 @@ async function run(t) {
     await picture('ns11-opencode-side-346-dark', { features: ['narrow side bar message box'],
       expect: `The secondary side bar, ${OPENCODE_WIDE} pixels wide, with an OpenCode page and nothing selected. Under the message box's field two lines: on the upper one the model's name and its variant, whole, with the round context ring right after it (or, where the mode's words fit beside it, the ring on the lower line after the / button); on the lower one +, the / button, the information, Focus view and sound buttons, and at the right end the mode Ask before edits, its words whole or cut short with an ellipsis, and the send button. No third line.` });
 
-    // NS12. 262 pixels wide: the ring, then / and the buttons beside it, go up, as the panel's footer takes them there.
+    // NS12. 262 pixels wide: the ring goes up, then / and the buttons beside it, as in the panel's footer at that width.
     const narrow262 = await widthTo(OPENCODE_NARROW);
     check(Math.abs(narrow262 - OPENCODE_NARROW) <= 1, `the secondary side bar is dragged to ${OPENCODE_NARROW} pixels`, narrow262);
-    /* At the bottom only + and the send group, the mode whole; /, the ring and the buttons beside / on the model's line
-       or on a line over it. */
+    /* Only + and the send group stay at the bottom, with the mode whole; /, the ring and the buttons beside / are on the
+       model's line or a line above it. */
     const upLine = (r, n) => { const i = r.lines.findIndex((l) => l.includes(n)); return i < 0 || i <= r.model; };
     const oc262 = (r) => !!r && r.lowered === 'readings menu' && r.buttons === r.count - 1 && r.lines[r.buttons].join(' ') === 'attach send-group'
       && r.lines[r.model][0] === 'model' && !r.modelCut && r.modeCut === 0 && r.pillLine < 0
@@ -423,11 +423,11 @@ async function run(t) {
     const r12 = (await row(oc262)) || await f.evaluate(rowNow);
     console.log(`  note  narrow side bar: an OpenCode page ${r12.composer}px wide in "${r12.mode}": data-lowered "${r12.lowered}", lines ${JSON.stringify(r12.lines)}`);
     check(oc262(r12),
-      `an OpenCode page ${OPENCODE_NARROW} pixels wide with nothing selected: the ring and then /, with the buttons beside it, gone up after the model's name or onto a line over it, as the panel's footer takes those two steps for a mode cut by more than it shows (its own Manual there too); + and the mode "${r12.mode}", whole, with the send button alone on the bottom line`, r12);
+      `an OpenCode page ${OPENCODE_NARROW} pixels wide with nothing selected: the ring and then / with the buttons beside it have gone up after the model's name or onto a line over it, as the panel's footer takes those two steps for a mode that loses more than it still shows, its own Manual included; only +, the whole mode "${r12.mode}" and the send button stay on the bottom line`, r12);
     await picture('ns12-opencode-side-262-dark', { features: ['narrow side bar message box'],
       expect: `The secondary side bar, ${OPENCODE_NARROW} pixels wide, with an OpenCode page and nothing selected. At the bottom of the message box only + at the left and, at the right end, the mode Ask before edits with its words whole and the send button. Over them the model's name and its variant, whole; the / button, the round context ring and the information, Focus view and sound buttons after the name where it leaves room for them, the rest on a line over it.` });
 
-    // NS13. The model menu opened there as wide as the box, the side bar then dragged wider and back.
+    // NS13. Open the model menu there, as wide as the box, then drag the side bar wider and back.
     await f.click('#model');
     const menuAt = (m) => !!m && m.open && !!m.menu && !!m.pill && !!m.dock
       && Math.abs(m.menu.left - (m.dock.left + Math.max(0, Math.min(m.pill.left - m.dock.left, m.dock.width - m.menu.width)))) <= 1;
@@ -438,7 +438,7 @@ async function run(t) {
     await widthTo(786);
     const m786 = (await placed((m) => m.menu.width < m.dock.width - 20 && m.pill.left > m.dock.left + 40)) || await f.evaluate(menuNow);
     check(menuAt(m786) && Math.abs(m786.menu.left - m786.pill.left) <= 1 && m786.pill.left > m786.dock.left + 40,
-      'dragged to 786 pixels with the menu open, the menu narrower than the box keeps its left edge on the model button\'s, now on the buttons\' line, as the panel\'s menu keeps to its button', m786);
+      'dragged to 786 pixels with the menu open, the menu, now narrower than the box, keeps its left edge on the model button\'s, which is now on the buttons\' line, as the panel\'s menu stays with its button', m786);
     await picture('ns13-opencode-model-menu-786-dark', { features: ['model menu place'],
       expect: 'The secondary side bar, 786 pixels wide, with an OpenCode page and its model menu open over the message box: "Model" at the top, a filter box, then the providers\' models. The menu\'s left edge is straight above the left edge of the model button under the box, not at the left end of the box.' });
     await widthTo(541);

@@ -52,7 +52,8 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const HISTORY = fs.readFileSync(path.join(ROOT, 'media', 'history-list.js'), 'utf8');
 
 test('a page in a tab has a header over the conversation with its title, Bookmarks, Session history and New session', () => {
-  /* A Claude Code page's is the panel's new look's, and an OpenCode or Codex page's has its buttons (claude-page-head.test.js). */
+  /* A Claude Code page's header is the one from the panel's new look, and an OpenCode or Codex page's header has these
+     buttons (see claude-page-head.test.js). */
   for (const engine of ['codex']) {
     const { panel, chat } = setup({ engine });
     const html = panel.webview.html;

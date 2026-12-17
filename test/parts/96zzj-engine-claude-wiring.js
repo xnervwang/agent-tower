@@ -228,7 +228,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       eq(h.x.pageCommands().filter((c) => c.name === 'feedback' || c.name === 'bug'), [
         { name: 'feedback', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, args: true },
         { name: 'bug', description: 'Send feedback to Anthropic or report a bug', icon: 'feedback', over: true, args: true, filterOnly: true }],
-      '/feedback, and /bug a row of its own, are offered while the program takes reports, and take the words typed after them');
+      '/feedback, and /bug on a row of its own, are offered while the program accepts reports, and they take the words typed after them');
       eq([host({ conv: { ...conv, feedback: () => ({ ...field, offered: false }) } }).x.runs('feedback'), host({ conv: { ...conv, feedback: () => null } }).x.runs('bug'),
         host({ conv: { ...conv, feedback: () => ({ ...field, offered: false, turnedOff: true, productDisabled: true }) } }).x.runs('feedback'),
         host({ conv: { feedback: () => field } }).x.runs('feedback')], [true, true, false, false],

@@ -51,7 +51,7 @@ function setup(contextUsage) {
   return { panel, chat, tick: (ms) => { t += ms; } };
 }
 
-test('the answer becomes a context event: categories by name with their ids, the space left marked free, those not loaded left out, and the agents', () => {
+test('the answer becomes a context event: categories by name with their ids, the remaining space marked free, the ones not loaded left out, and the agents', () => {
   assert.deepEqual(contextEventOf(USAGE), {
     type: 'context', used: 41200, window: 400000, autoCompactAt: 367000, model: 'claude-opus-5-5',
     categories: [{ label: 'System prompt', tokens: 2382, id: 'system_prompt' }, { label: 'Messages', tokens: 3989, id: 'messages' }, { label: 'Autocompact buffer', tokens: 33000, id: 'buffer' },

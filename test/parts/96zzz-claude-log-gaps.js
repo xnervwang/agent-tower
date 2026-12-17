@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Rows of a Claude Code page's log placed as the Claude Code panel's new look places them (chat/media/claude-log-gaps.css),
- * the line /copy leaves in its log (chat/src/host/transcript.js copiedLine), and what executeCode says when the Jupyter
- * extension cannot be asked (chat/src/host/claude-ide.js).
+ * Where a Claude Code page puts the rows of its log, matching the Claude Code panel's new look
+ * (chat/media/claude-log-gaps.css); the line /copy leaves in the log (chat/src/host/transcript.js copiedLine); and what
+ * executeCode says when it cannot reach the Jupyter extension (chat/src/host/claude-ide.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,8 +24,8 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
 
   const css = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-log-gaps.css'), 'utf8')
     + fs.readFileSync(path.join(root, 'chat', 'media', 'switch-line.css'), 'utf8');
-  /* The declarations of the rules outside @media whose selector is `sel` exactly, a later one's over an earlier one's,
-     as { property: value }. */
+  /* The declarations of the rules outside @media whose selector is exactly `sel`, as { property: value }; where two
+     rules set a property, the later one wins. */
   const rule = (sel) => {
     const re = /([^{}]+)\{([^{}]*)\}/g;
     const flat = css.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '');
@@ -46,14 +46,15 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
     eq(off.map((k) => `${k}: ${got[k]}`), [], what);
   };
   has('body:not([data-agent="Codex"]) .switch-line', { 'margin-top': '2px' },
-    'the switched-model line stands 2px further under the row above, as in the panel\'s message box');
+    'the switched-model line sits 2px lower under the row above, as in the panel\'s message box');
   has('body:not([data-agent="Codex"]) .switch-line:has(+ .switch-line)', { 'margin-bottom': '2px' },
     'and two such lines in a row stay 4px apart');
   has('body:not([data-agent="Codex"]) .switch-label.openable', { 'padding-block': '4px', 'margin-block': '-4px' },
     'its words cut short are a button 26px high that does not make the line taller');
   has('body:not([data-agent="Codex"]) .switch-label.openable:hover', { color: 'var(--at-fg)' },
-    'and they light to the chat\'s ink under the pointer');
-  /* Before a reply that is no remark on it, so that the rule outweighs claude-box-foot.css's room under a call's box. */
+    'and they turn the chat\'s ink under the pointer');
+  /* Only before a reply that is not a remark on the call, and specific enough to override the room claude-box-foot.css
+     leaves under a call's box. */
   has('body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[data-next="reply"]:not(:has(+ .msg.reply.remark))', { 'padding-bottom': '5px' },
     'a command in the background keeps 5px under its box before a reply');
   has('body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note]', { 'margin-top': '10.5px' },
@@ -69,8 +70,8 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   has('body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way', { background: 'var(--vscode-button-secondaryBackground, transparent)' },
     'and on the secondary button\'s ground in a light theme');
   has('body:not([data-agent="Codex"]) .notice.prompt-blocked', { 'padding-top': '5px' }, 'a hook\'s block has its title 7px under its top');
-  /* The sign is as high as the title's line with its glyph in the middle (chat.css), so this sheet moves
-     it no further. */
+  /* chat.css already makes the sign as tall as the title's line, with the glyph centred in it, so this sheet does not
+     move it. */
   if (!/\.notice\.level-warning \.blocked-head \.codicon\s*\{/.test(css)) ok('its warning sign stands on the title\'s line, as the hook block\'s sheet sets it');
   else bad('its warning sign stands on the title\'s line, as the hook block\'s sheet sets it');
   has('body:not([data-agent="Codex"]) #worktreeBar', { margin: '8px 16px 4px', 'border-radius': '12px', 'min-height': '36px',
@@ -82,8 +83,8 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   if (/bar\.append\(icon\(AGENT === 'Codex' \? 'repo-forked' : 'git-branch'\), el\('span', 'worktree-words', 'In worktree'\)/.test(fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8')))
     ok('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
   else bad('the worktree bar carries the branch icon on a Claude Code or OpenCode page');
-  /* The sign is the panel's GitBranch drawing (webview/index.js, its 16px shapes), stroked as the new look strokes its
-     icons, in the quiet ink, at the panel's icon size, 8px before the words (6px gap and 2px margin). */
+  /* The sign is the panel's GitBranch drawing (webview/index.js, its 16px shapes), stroked like the new look's other
+     icons. It is in the quiet ink at the panel's icon size, 8px before the words (a 6px gap and a 2px margin). */
   const SIGN = 'body:not([data-agent="Codex"]) #worktreeBar > .codicon-git-branch';
   has(SIGN, { width: 'var(--wt-sign)', height: 'var(--wt-sign)', 'margin-right': '2px', color: 'var(--at-ink-quiet)', 'background-color': 'currentColor',
     '--wt-sign': 'clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px)' },
@@ -107,14 +108,14 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
     .flatMap((x) => x.split(',').map((y) => y.trim()));
   eq(selectors.filter((x) => !x.includes(':not([data-agent="Codex"])')), [], 'every rule of claude-log-gaps.css leaves a Codex page out');
 
-  /* The page marks the working line while it says Compacting…, and clears the mark when the line says anything else. */
+  /* The page marks the working line only while it says Compacting…. */
   const page = fs.readFileSync(path.join(root, 'chat', 'media', 'chat.js'), 'utf8');
   eq((page.match(/statusEl\.removeAttribute\('data-compacting'\)/g) || []).length, 2, 'the waiting lines clear the Compacting mark');
   if (/toggleAttribute\('data-compacting', !!compacting\)/.test(page)) ok('the working line is marked while it compacts');
   else bad('the working line is marked while it compacts');
 
-  /* A call declined with words shows them in a box of their own under it on a Claude Code or OpenCode page, not in its
-     OUT box. */
+  /* On a Claude Code or OpenCode page, the words a call was declined with go in a box of their own under the call, not
+     in its OUT box. */
   if (/const yours = AGENT !== 'Codex' && declined && declined\.label === 'Declined' && !feedback \? declined\.reason : '';\s+if \(yours\) entry\.outBox\.hidden = true;\s+paintDeclinedWords\(entry, yours\);/.test(page))
     ok('a call declined with words hides its OUT box and shows the words in a box of their own');
   else bad('a call declined with words hides its OUT box and shows the words in a box of their own');
@@ -124,8 +125,8 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   has('body:not([data-agent="Codex"]) .declined-lead', { position: 'absolute', 'clip-path': 'inset(50%)' }, '"You:" before them is for a screen reader');
   has('body.vscode-high-contrast:not([data-agent="Codex"]) .declined-lead', { position: 'static', 'clip-path': 'none' }, 'and shown in a high contrast theme');
 
-  /* An Artifact call's link: in its body after what the call did on a Claude Code or OpenCode page, in its head on a
-     Codex page. */
+  /* Where an Artifact call's link goes: on a Claude Code or OpenCode page, in the call's body after what it did; on a
+     Codex page, in its head. */
   const P = require(path.join(root, 'chat', 'media', 'chat.js'));
   const art = (result) => ({ kind: 'tool', name: 'Artifact', state: 'done', result });
   eq([P.artifactWord(art('Created a new Artifact at https://claude.ai/artifact/x1')), P.artifactWord(art('An earlier attempt of this call already created the Artifact at https://claude.ai/a/x')),
@@ -161,7 +162,8 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   } else bad('the view model has an initial state');
   if (a.panelNote === true) ok('the /copy line is marked as a note the host writes itself');
   else bad('the /copy line is marked as a note the host writes itself');
-  /* On the page, such a note has no time and is marked for its dash; a line of the program's keeps its time. */
+  /* On the page such a note shows no time and carries the mark that draws its dash; a line the program wrote keeps its
+     time. */
   if (/const ownNote = NEW_LOOK && item\.panelNote === true;\s+if \(ownNote\) entry\.lineTime\.hidden = true;\s+entry\.el\.classList\.toggle\('panel-note', ownNote\);\s+return;/.test(page))
     ok('the /copy note has no time and is marked panel-note');
   else bad('the /copy note has no time and is marked panel-note');
@@ -171,8 +173,8 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   has('body:not([data-agent="Codex"]) #log > .notice.level-local.panel-note::before', { content: "''", position: 'absolute', top: '9px', left: '3px', width: '7px', 'border-top': '1px solid currentColor' },
     'and has a 7px dash in the column of the dots');
 
-  /* A /compact the program refuses ("Not enough messages to compact."): its words are a reply, as the Claude Code panel
-     draws them, not the grey line of a command's output; another command's output stays a line. */
+  /* When the program refuses a /compact ("Not enough messages to compact."), the refusal is drawn as a reply, as the
+     Claude Code panel draws it, and not as the grey line of a command's output; other commands' output stays a line. */
   const M = require(path.join(root, 'src', 'engines', 'claude', 'mapper'));
   let seq = 0;
   const m = M.createMapper({ now: () => 1000, durable: () => [], newTurnId: () => `own-${++seq}`, claudeDir: () => '' });
@@ -194,10 +196,11 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   const vscode = { window: { activeNotebookEditor: { notebook: { uri: 'nb' } } } };
   const r = await ide.executeCode(vscode, 'print(1)', { removals: { current: Promise.resolve() }, jupyter: () => Promise.reject(new Error('not installed')) });
   eq(r.content[0].text, 'Unable to request Jupyter extension API. It is either not installed or not activated.',
-    'executeCode says what the Claude Code panel says when the Jupyter extension cannot be asked');
-  /* A conversation opened again from its transcript: the words a refused /compact got are a reply in the turn of the
-     command, as they were while it ran and as the panel draws them again, whether the program kept them as a command's
-     record (with or without the command it ran) or, as an older one did, as a user record; /cost's output stays a line. */
+    'executeCode gives the Claude Code panel\'s message when it cannot reach the Jupyter extension');
+  /* A conversation opened again from its transcript: a refused /compact's words are a reply in the command's turn, as
+     they were while it ran and as the panel draws them again. That holds whether the program kept them as a command's
+     record (with or without the command it ran) or as a user record, as an older version did. /cost's output stays a
+     line. */
   const { historyOf } = require(path.join(root, 'src', 'engines', 'claude', 'history.js'));
   const HID = (n) => `00000000-5555-4555-8555-${String(n).padStart(12, '0')}`;
   let hat = Date.parse('2026-12-15T09:00:00.000Z');

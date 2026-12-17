@@ -7,7 +7,7 @@
  * The ways of leaving an OpenCode request card that waits, as on a Claude Code page and as the Claude Code panel ends
  * each, for test/vscode/chat/run.js on the fake backend, whose "Run the command ..." turn asks to run a shell command
  * and says "The command was not run." when it is denied. The card has the box for other words as its fourth answer,
- * as a Claude Code card has, and its No names Esc. OpenCode's answer carries no words, so a denial with them denies
+ * as a Claude Code card has, and its No shows the Esc key. OpenCode's answer carries no words, so No with words denies
  * the request and sends them as the next message, which waits for the turn the denial ends.
  *   OE1  Esc with the focus on the card's first answer: the request is denied, the turn going on to say the command was
  *        not run, rather than the turn stopped;
@@ -33,7 +33,8 @@ const INSTEAD = 'Reply with only the word oe4instead.';
 const ask = (n) => `Run the command \`echo oe${n}\` with the shell tool, then reply with only the word oe${n}done.`;
 
 /* In the page: the open cards, the decision of the last card answered, the page's status, whether the open card shows a
-   box for other words, its placeholder and the key its row writes, whether the focus is in it, the words of its answers, what its No names and
+   box for other words, the box's placeholder and the key its row shows, whether the focus is in the box, the words of
+   its answers, what its No names and
    what it says after its words, how many times the log says the command was not run, your messages in the log, the
    messages queued, what the message box holds, and the log's end. */
 function readPage(notRun) {
@@ -82,7 +83,7 @@ async function run(t) {
     const one = await asks(1);
     if (!one) return;
     check(one.box && one.key === '4' && one.placeholder === 'Tell OpenCode what to do instead' && one.esc === 'Esc',
-      'OE1: the card shows the box for other words as its fourth answer, "Tell OpenCode what to do instead", and its No names Esc', { ...one, log: undefined });
+      'OE1: the card shows the box for other words as its fourth answer, "Tell OpenCode what to do instead", and its No shows the Esc key', { ...one, log: undefined });
     check(JSON.stringify(one.answers) === JSON.stringify(['Yes', "Yes, and don't ask again", 'No']),
       'OE1: its answers are Yes, "Yes, and don\'t ask again" and No, as on a Claude Code card', one.answers);
     await f.focus(FIRST);
@@ -138,8 +139,8 @@ async function run(t) {
     check(left.decision === 'deny' && left.notRun === 3, 'OE5: Esc in the box denies the request without its words, and the turn says the command was not run', { ...left, log: undefined });
     check(left.input === 'oe5words' && !left.users.includes('oe5words'), 'OE5: the words go to the message box, not sent', { input: left.input, users: left.users });
 
-    /* OE6. Each Interrupted row as on a Claude Code page (claude-interrupted.css): its word at 12/13 of the chat's size,
-       its hollow dot in the quiet ink, as the Claude Code panel's new look draws the row. */
+    /* OE6. Each Interrupted row looks as on a Claude Code page (claude-interrupted.css), the way the Claude Code panel's
+       new look draws it: the word at 12/13 of the chat's size and a hollow dot in the quiet ink. */
     const ends = await f.evaluate(() => {
       const cv = document.createElement('canvas');
       cv.width = cv.height = 1;
@@ -156,7 +157,7 @@ async function run(t) {
       });
     });
     check(ends.length >= 2 && ends.every((e) => e.words === 'Interrupted' && Math.abs(e.size - e.want) <= 0.5 && e.dot === e.quiet),
-      'OE6: each Interrupted row says it at 12/13 of the chat\'s size, its dot in the quiet ink, as on a Claude Code page', ends);
+      'OE6: each Interrupted row has its word at 12/13 of the chat\'s size and its dot in the quiet ink, as on a Claude Code page', ends);
     await shot('opencode-request-escape-02-after', { features: ['opencode-request-escape'], part: C.EDITOR,
       expect: `The same OpenCode chat tab after five requests to run a command: the first denied, followed by "${NOT_RUN}"; the second and third ended by stopping the turn, each with an Interrupted row and no "${NOT_RUN}" after it; the fourth denied, followed by "${NOT_RUN}", then your message "${INSTEAD}" and the reply "oe4instead"; the fifth denied, followed by "${NOT_RUN}". The message box holds "oe5words". No request card still waits.` });
   } finally {

@@ -284,14 +284,15 @@ async function run(t) {
   check(!!pinned.message && pinned.paint.fill === pinned.message.fill && pinned.paint.bar === pinned.message.bar && pinned.paint.line === pinned.message.line,
     'the pinned box has the same fill, bar and line height as the message it shows', pinned);
   check(pinned.stands === 10 && Math.abs(pinned.top - 10) <= 0.5 && pinned.cut === null, 'with its turn going on below it, the pin stands 10px below the top of the log, as the panel\'s sticky message does', pinned);
-  /* On a Claude Code or OpenCode page 10px under the log's top, as the Claude Code panel's sticky message, the page's
-     background 4px under it and then a fade over 14px; a Codex page keeps 8px. */
+  /* On a Claude Code or OpenCode page the pinned box sits 10px under the log's top, as the Claude Code panel's sticky
+     message does, with the page's background for 4px under it and then a fade over 14px; on a Codex page it sits 8px
+     under the top. */
   if (pinned.shown) {
     const room = pinned.agent === 'Codex' ? 8 : 10;
     check(Math.abs(pinned.top - room) <= 0.5, `the pinned box is ${room}px under the top of the log`, pinned);
     if (pinned.agent !== 'Codex' && !pinned.hc) {
       check(Math.abs(pinned.fade.height - 18) <= 0.5 && /\b4px\b/.test(pinned.fade.image) && /transparent|rgba\(0, 0, 0, 0\)/.test(pinned.fade.image),
-        'under the pinned box the page\'s background 4px and then a fade over 14px, as the Claude Code panel\'s', pinned.fade);
+        'under the pinned box, 4px of the page\'s background and then a 14px fade, as under the Claude Code panel\'s', pinned.fade);
     }
   }
   await picture('g06-pinned-dark', { features: ['pinned prompt'], part: EDITOR,

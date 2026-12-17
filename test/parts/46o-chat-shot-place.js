@@ -6,9 +6,9 @@
 /*
  * shot() of the chat window test (test/vscode/chat/run.js) and its helpers in test/vscode/chat/lib/shot-place.js: a
  * webview frame left scrolled is put back at 0 and said before the picture, and a part whose own screenshot throws is
- * clipped out of the window instead, or left as the whole window with why, so the run goes on; a window's picture at
- * the screen's pixels with its content at CSS pixels in its top left has the part cut from it at one pixel per CSS
- * pixel. Made-up pages, elements and pictures stand in for Playwright's.
+ * clipped out of the window instead, or, failing that, left as the whole window with the reason, so the run goes on.
+ * A window picture taken at the screen's pixels, with the page laid out in CSS pixels in its top left, has the part
+ * cut from it at one pixel per CSS pixel. Made-up pages, elements and pictures stand in for Playwright's.
  */
 const fs = require('fs');
 const os = require('os');
@@ -63,8 +63,8 @@ module.exports = async ({ eq, ok, bad, root }) => {
   const away = await cutPart(page([]), el(true, { x: 2000, y: 10, width: 50, height: 50 }), 'p.png');
   eq(away.image, null, 'a part outside the window is not clipped');
 
-  /* A picture 30 by 20 of a window 20 by 12: drawn at the top left, the rest plain; and one drawn all over. The pixel at
-     (x, y) of what was drawn is (x, y, 7, 255). */
+  /* A picture 30 by 20 of a window 20 by 12: drawn at the top left, the rest plain; and one drawn all over. In the
+     drawn part, pixel (x, y) is (x, y, 7, 255). */
   const picture = (fill) => {
     const width = 30, height = 20, data = Buffer.alloc(width * height * 4);
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
@@ -75,7 +75,7 @@ module.exports = async ({ eq, ok, bad, root }) => {
   };
   const view = { width: 20, height: 12 };
   eq([drawnAtOne(picture(false), view), drawnAtOne(picture(true), view), drawnAtOne(picture(false), { width: 30, height: 20 })], [true, false, false],
-    'a picture larger than the window with its content only in the top left is told apart from one drawn all over, and from one the window\'s size');
+    'a picture larger than the window, drawn only in its top left, is told apart from a picture drawn all over and from one exactly the window\'s size');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shot-place-'));
   try {
     const full = path.join(dir, 'full.png'), out = path.join(dir, 'part.png');
@@ -84,11 +84,11 @@ module.exports = async ({ eq, ok, bad, root }) => {
     const atOne = await cutPart(page([], { innerWidth: 20, innerHeight: 12 }), owner, out, { full });
     const got = pixels.decode(fs.readFileSync(out));
     eq([atOne.image, got.width, got.height, [...got.data.subarray(0, 4)], owner.taken.length], [out, 7, 9, [4, 3, 7, 255], 0],
-      'there the part is cut from the picture at one pixel per CSS pixel, held inside the window, not taken as its own screenshot');
+      'from such a picture the part is cut at one pixel per CSS pixel, kept inside the window, instead of being taken as its own screenshot');
     is(/30 by 20/.test(atOne.note) && /20 by 12/.test(atOne.note), 'and the note says the sizes');
     fs.writeFileSync(full, pixels.encode(picture(true)));
     const whole = el(false);
-    eq((await cutPart(page([], { innerWidth: 20, innerHeight: 12 }), whole, out, { full })).note, null, 'a picture drawn all over leaves the part to its own screenshot');
+    eq((await cutPart(page([], { innerWidth: 20, innerHeight: 12 }), whole, out, { full })).note, null, 'with a picture drawn all over, the part is taken as its own screenshot');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 
   /* shot() itself: the frame is put back before the window's picture, and the part goes through cutPart(). */
@@ -99,7 +99,7 @@ module.exports = async ({ eq, ok, bad, root }) => {
     const reset = body.indexOf('shotPlace.overlayScroll(pg)');
     const picture = body.indexOf('await pg.screenshot({ path: full })');
     is(reset > 0 && picture > reset, 'shot() puts the webview frame back before it takes the window\'s picture');
-    is(/shotPlace\.cutPart\(pg, el, [^\n]*\{ full \}\)/.test(body) && !/el\.screenshot\(/.test(body), 'shot() cuts the part through cutPart(), with the window\'s picture, not the element\'s own screenshot alone');
+    is(/shotPlace\.cutPart\(pg, el, [^\n]*\{ full \}\)/.test(body) && !/el\.screenshot\(/.test(body), 'shot() cuts the part with cutPart(), passing it the window\'s picture');
     is(/notes\.join\('; '\)/.test(body), 'what shot() had to put right is in the step\'s note');
   }
 };

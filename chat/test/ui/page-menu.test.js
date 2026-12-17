@@ -45,7 +45,7 @@ test('the menu offers each item only where it applies, and none in the Command P
     [`${page} && agentTowerChatPage`, `${page} && agentTowerChatFile`, `${page} && agentTowerChatLink`, `${page} && agentTowerChatReplySelected && !agentTowerChatCodex`]);
   assert.deepEqual(menu.filter((e) => e.command === 'agentTower.chat.addToGroup').map((e) => e.when),
     [`${page} && !agentTowerChatLink && !agentTowerChatCodex && !agentTower.alone`, `${page} && !agentTowerChatLink && agentTowerChatCodex && !agentTower.alone`],
-    'Add to Group on the page itself, while the Conversations list is there: a Codex page\'s and the others\'');
+    'Add to Group on the page itself while the Conversations list is shown, on a Codex page and on the others');
   const titles = Object.fromEntries(PKG.contributes.commands.map((c) => [c.command, c.title]));
   assert.deepEqual(['copyLink', 'openLinkInBrowser', 'revealLink', 'quoteSelection'].map((c) => titles[`agentTower.chat.${c}`]),
     ['Copy Link', 'Open in Integrated Browser', 'Reveal in Explorer View', 'Quote Reply Text']);

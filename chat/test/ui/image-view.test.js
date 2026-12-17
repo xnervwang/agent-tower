@@ -151,7 +151,7 @@ test('an image a page cannot show says why on every agent\'s page, a Codex page\
     panel.fromPage({ type: 'ready' });
     panel.fromPage({ type: 'image', id: 'img1', src: '/w/a.png' });
     await until(() => asked.length > 0);
-    /* A reply's image is read up to MAX_BYTES, its reasons in the words of the conversation's page. */
+    /* A reply's image is read up to MAX_BYTES, and the reasons it is not shown are worded for the conversation's page. */
     assert.deepEqual(asked, [['/w/a.png', { engine: 'codex' }]]);
   } finally { chat.dispose(); }
 });

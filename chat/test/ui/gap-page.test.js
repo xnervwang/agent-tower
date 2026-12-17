@@ -644,7 +644,7 @@ test('in a light theme the fainter grey is lighter; the times are their row\'s i
   assert.match(CSS, /\.rail-btn \{[^}]*border-right: none;\s*border-radius: 3px 0 0 3px;/, 'each button is flat on the edge side');
   assert.match(CSS, /container-type: inline-size;/);
   assert.match(CSS, /@container \(max-width: 600px\) \{\s*\.tl > \.meta \{\s*float: none;\s*display: block;/,
-    "in a narrow log a reply's time takes a line of its own, and your message's stays at the start of its words on every page");
+    "in a narrow log a reply's time goes on a line of its own, while your message's time stays before its words on every page");
   assert.match(CSS, /\.perm-actions button\.diff \{\s*justify-content: flex-start;\s*border-color: transparent;/, 'View diff has no separate frame beside the highlighted answer');
 });
 

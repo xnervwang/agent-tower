@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * What a Claude Code conversation gives the page for a command the program ran by itself, as Claude Code's panel draws
- * it: the form the program gives the command's answer in (`form`, its commandRun in a transcript and local_command_run
- * live) on the line's detail, by which the page draws a note (src/engines/claude/mapper.js localCommandOf, history.js),
- * how the command came out and whether a plugin started it, by which the page draws the answer of one in no form as a
- * reply of its own, and a message the transcript records as a slash command it ran marked `command`, so that the page draws its name in
- * the command font before it knows the program's commands (history.js typedMessage). The view of them: `noteForm` on
- * the line, `command` on the message, and the /clear a new session shows after one (chat/src/ui/view-model.js
+ * What a Claude Code conversation gives the page for a command the program ran by itself, so that the page draws it as
+ * the Claude Code panel does. The line's detail carries the form the program gave the command's answer in (`form`:
+ * its commandRun in a transcript, local_command_run live), from which the page draws a note
+ * (src/engines/claude/mapper.js localCommandOf, history.js). It also carries how the command came out and whether a
+ * plugin started it, so that the page draws the answer of a command with no form as a reply of its own. A message the
+ * transcript records as a slash command it ran is marked `command`, so that the page draws its name in the command font
+ * before it knows the program's commands (history.js typedMessage). The view model holds them as `noteForm` on the
+ * line and `command` on the message, with the /clear a new session shows after one (chat/src/ui/view-model.js
  * ui.cleared). The transcript is shaped as Claude Code 2.1.347 writes a /rename; the ids are made up.
  */
 const fs = require('fs');
@@ -58,16 +59,16 @@ module.exports = async ({ eq, tmp, root }) => {
 
   const odd = lineOf(await events(write('odd', [...head, printedBy(5, 4, '<local-command-stdout>Session renamed to: Noted name</local-command-stdout>', 9,
     { command: 'rename', args: 'Noted name', form: 'banner' })])));
-  eq(odd && odd.detail, { command: 'rename', args: 'Noted name' }, 'a form the page has no drawing for is left out');
+  eq(odd && odd.detail, { command: 'rename', args: 'Noted name' }, 'a form the page cannot draw is left out');
 
   const older = lineOf(await events(write('older', [...head, printedBy(5, 4, '<local-command-stdout>Session renamed to: Noted name</local-command-stdout>', 9,
     { command: 'rename', args: 'Noted name' })])));
   eq(older && older.detail, { command: 'rename', args: 'Noted name' }, 'a program that names no form gives the line no form');
 
-  /* ---------- a command's answer in no form of a note ---------- */
+  /* ---------- a command's answer with no note form ---------- */
   const usage = lineOf(await events(write('usage', [...head, printedBy(5, 4, '<local-command-stdout>Estimated cost:        $0.0467\nTotal duration (API):  3s</local-command-stdout>', 9,
     { command: 'usage', args: '' })])));
-  eq(usage && [usage.title, usage.detail], ['Estimated cost:        $0.0467', { command: 'usage', args: '' }], 'a command\'s answer in no form names its command and no form');
+  eq(usage && [usage.title, usage.detail], ['Estimated cost:        $0.0467', { command: 'usage', args: '' }], 'the line for a command\'s answer with no form names the command but no form');
   const headless = { ...printedBy(5, 4, '<local-command-stdout>/release-notes isn\'t available in this environment.</local-command-stdout>', 9), commandOutcome: { kind: 'unavailable_headless' } };
   const unavailable = lineOf(await events(write('headless', [...head, headless])));
   eq(unavailable && unavailable.detail, { command: '', args: '', outcome: 'unavailable_headless' }, 'one the program says could not run here names how it came out, with no command');
@@ -105,7 +106,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const lineItem = (s) => s.items.find((it) => it.kind === 'other') || null;
   eq(lineItem(view([{ type: 'turnStart', turnId: 'v1', at: T0 }, other({ command: 'rename', args: 'x', form: 'note' })])).noteForm, 'note',
     'the line of a command answered as a note takes the note form');
-  eq(lineItem(view([other({ command: 'cost', args: '', form: 'columns' })])).noteForm, 'columns', 'and one answered in columns that form');
+  eq(lineItem(view([other({ command: 'cost', args: '', form: 'columns' })])).noteForm, 'columns', 'and one answered in columns takes that form');
   eq(lineItem(view([other({ command: 'rename', args: 'x' })])).noteForm, undefined, 'a line with no form has none');
   eq(lineItem(view([other({ command: 'rename', args: 'x', form: 'note' }, 'failed')])).noteForm, undefined, 'nor has what a command wrote as an error');
   const answerOf = (detail, status) => { const it = lineItem(view([other(detail, status)])); return [it.noteForm, it.commandAnswer]; };

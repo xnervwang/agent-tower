@@ -188,7 +188,7 @@ test('Claude Code\'s page covers the conversation with the panel\'s name, questi
   assert.equal(p.middle.inert, true, 'the conversation under it takes no focus');
 });
 
-test("Claude Code's heading is a copy of the official wordmark the page's empty view holds, in a part a screen reader passes over, named Sign in to Claude Code, as the panel's", () => {
+test("Claude Code's heading is a copy of the official wordmark the page's empty view holds, hidden from screen readers and named Sign in to Claude Code, as in the panel", () => {
   const doc = domOf();
   /* The empty view's wordmark (chat-panel.js wordmarkOf), which the heading copies. */
   const art = new Node(doc, 'svg');
@@ -213,7 +213,7 @@ test("Claude Code's heading is a copy of the official wordmark the page's empty 
   assert.equal(logo.ownText, '', 'no name in words beside it');
   assert.equal(logo.children.length, 1);
   const holder = logo.children[0];
-  assert.deepEqual([holder.tagName, holder.getAttribute('aria-hidden')], ['DIV', 'true'], 'the drawing in a part a screen reader passes over, the heading named for it');
+  assert.deepEqual([holder.tagName, holder.getAttribute('aria-hidden')], ['DIV', 'true'], 'the drawing hidden from screen readers, with the heading named for it');
   assert.equal(copies.length, 1, 'one copy, made once');
   assert.deepEqual(holder.children, [copies[0]]);
   assert.equal(copies[0].deep, true, 'the whole drawing');
@@ -224,20 +224,21 @@ test("Claude Code's heading is a copy of the official wordmark the page's empty 
   assert.equal(copies.length, 1);
 });
 
-test("a heading that is the official wordmark is 1.5 times the page's text size high, at most 11% of its width, as wide as its drawing at that height, with 14px under it, as the panel's", () => {
+test("a heading that is the official wordmark is 1.5 times the page's text size high, at most 11% of the page's width, with the width its drawing gives at that height and 14px under it, as in the panel", () => {
   const rule = (sel) => { const m = CSS.match(new RegExp(`(?:^|\\n|\\})\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`)); assert.ok(m, sel); return m[1]; };
   const decls = (body) => Object.fromEntries(body.split(';').map((x) => /^\s*([-\w]+)\s*:\s*([\s\S]+?)\s*$/.exec(x)).filter(Boolean).map((m) => [m[1], m[2]]));
   assert.deepEqual(decls(rule('.signin-wordmark svg')), { display: 'block', width: 'auto', height: 'min(1.5em, 11vw)', 'margin-bottom': '14px' },
     "the panel's [data-look=new] .logo svg");
-  assert.deepEqual(decls(rule('.signin-logo.signin-wordmark')), { margin: '0', 'font-size': 'inherit' }, 'at the page\'s text size, its room under it the drawing\'s');
+  assert.deepEqual(decls(rule('.signin-logo.signin-wordmark')), { margin: '0', 'font-size': 'inherit' }, 'at the page\'s text size with no margin of its own, so the space under it is the drawing\'s');
   assert.match(rule('.signin-root'), /font-size: var\(--vscode-chat-font-size, 13px\);/, 'the page at the chat\'s text size');
-  assert.match(rule('.signin-logo'), /color: var\(--signin-ink-strong\);/, 'the name in the strong ink, which the drawing\'s letters take as their colour');
+  assert.match(rule('.signin-logo'), /color: var\(--signin-ink-strong\);/, 'the name in the strong ink, which the drawing\'s letters use as their colour');
 });
 
-/* The two files of the Claude Code panel's welcome art as a Claude Code page names them (chat-panel.js WELCOME_ART). */
+/* The names a Claude Code page uses for the two files of the Claude Code panel's welcome art (chat-panel.js
+   WELCOME_ART). */
 const ART = { dark: 'x://chat/images/welcome-art-dark.svg', light: 'x://chat/images/welcome-art-light.svg' };
 
-test("Claude Code's sign-in page has the panel's welcome art over its heading, the dark theme's unless the page is in a light theme, changed as the theme changes", () => {
+test("Claude Code's sign-in page has the panel's welcome art over its heading: the dark theme's art unless the page is in a light theme, changing when the theme changes", () => {
   const doc = domOf();
   const kept = new Node(doc, 'template');
   kept.id = 'welcomeArt';

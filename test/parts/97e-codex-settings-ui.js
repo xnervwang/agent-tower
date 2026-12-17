@@ -228,7 +228,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([sent('account/logout').length, infos.length], [logouts + 1, told], 'with account/logout, and nothing more said, as Codex says nothing after it');
       const text = await cmds.mcpText(conv.id);
       eq([/In config\.toml:\n {2}echo {2}Disabled {2}\/bin\/echo-mcp --stdio/.test(text), /From plugins:\n {2}broken {2}Failed: [^\n]*\n {2}work_plan {2}Connected · 1 tool/.test(text)], [true, true],
-        `Show MCP Servers lists a Codex conversation's servers with their state, each group by name as Codex's page sorts them (${text.split('\n').slice(2, 8).join(' | ')})`);
+        `Show MCP Servers lists a Codex conversation's servers with their state, each group sorted by name as Codex's page sorts it (${text.split('\n').slice(2, 8).join(' | ')})`);
       for (const s of subs) s.dispose();
     });
 

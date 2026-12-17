@@ -82,7 +82,7 @@ test('the title bar buttons are in package.json for those diffs only, and Fork s
   for (const b of buttons) {
     /* Allow in This Project only where the diff is not a Claude Code conversation's, whose diff has Accept and Reject. */
     /* Allow Once and Deny not on a Claude Code request's diff either, which has Accept and Reject Proposed Changes. */
-    /* An OpenCode request's diff has Yes, Yes, and Don't Ask Again and No instead, the words of its card. */
+    /* An OpenCode request's diff has "Yes", "Yes, and Don't Ask Again" and "No" instead, the words its card uses. */
     const yes = /^agentTower\.chat\.diff(Yes|YesAlways|No)$/.test(b.command);
     assert.equal(b.when, yes ? 'resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openCodeDiffs'
       : `resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.${b.command === 'agentTower.chat.diffAllowInProject' ? 'grantDiffs' : 'openDiffs && resourcePath not in agentTower.chat.proposedDiffs'} && resourcePath not in agentTower.chat.openCodeDiffs`);
@@ -96,7 +96,7 @@ test('the title bar buttons are in package.json for those diffs only, and Fork s
   assert.deepEqual(buttons.map((b) => titles[b.command]), ['Allow Once', 'Allow in This Project', 'Deny', 'Yes', "Yes, and Don't Ask Again", 'No']);
   const fork = Object.entries(pkg.contributes.menus).flatMap(([where, list]) => list.filter((m) => m.command === 'agentTower.chat.forkConversation').map((m) => [where, m.when]));
   assert.deepEqual(fork.map((f) => f[0]).sort(), ['commandPalette', 'editor/title', 'editor/title/context', 'webview/context', 'webview/context'],
-    'and in Agent Tower\'s list, as the source\'s own action; the page\'s menu has one for a Codex page and one for the others');
+    'and in Agent Tower\'s list as the source\'s own action; the page\'s menu has one entry for a Codex page and another for the other pages');
   for (const [, when] of fork) assert.match(when, /agentTower.chat\.canFork/);
   assert.ok(pkg.contributes.commands.some((c) => c.command === 'agentTower.chat.showMcpServers' && c.title === 'Show MCP Servers'));
 });

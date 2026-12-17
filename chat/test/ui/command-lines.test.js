@@ -324,7 +324,7 @@ test('the rules reach every page but a Codex one, and leave the box\'s edges, pa
   assert.deepEqual(RULES.filter((r) => ['overflow', 'overflow-x', 'overflow-y', 'scrollbar-gutter', 'max-height', 'border', 'margin'].some((k) => k in r.decl)).map((r) => r.selector), []);
 });
 
-test('the page loads the style after the new look\'s and the script before chat.js, and fills a command on every page', () => {
+test('the page loads the sheet after the new look\'s sheets and the script before chat.js, and fills a command on every page', () => {
   assert.ok(at('claude-look.css') >= 0 && at('command-lines.css') > at('claude-look.css'), 'command-lines.css after claude-look.css');
   assert.deepEqual(ORDER.slice(at('claude-look.css') + 1, at('command-lines.css')), ['claude-command-cap.css'],
     'nothing between them but the sheet that caps the command box, which sets no property this one sets on the same element');

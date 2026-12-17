@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Tests for how a permission request's diff opens: View diff opens it with the focus, so that VS Code shows its title
- * bar's answers (it shows editor actions only in the editor group in front); a
+ * bar's answers, which it shows only for the editor group in front; a
  * Claude Code request to edit a file opens its diff by itself, in front and with the focus left in the conversation, as
  * Claude Code's panel does, while the conversation's tab is shown.
  */

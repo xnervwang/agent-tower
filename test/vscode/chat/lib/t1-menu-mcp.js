@@ -14,8 +14,9 @@
  * claude.ai), each by name with its state; the two connectors fold under Show unused (2); Filter servers… has the
  * keyboard, words typed keep the servers whose names hold them and say No matching servers when none does. claude-vscode is in no
  * list. The filter draws the panel's magnifier before its words, and Add server in the title bar opens the panel's
- * form, its boxes 26.2px high, its two boxes for lines three lines high, its choices with the panel's own corner, and
- * Learn more about MCP under it; the back button goes back to the list. A server clicked opens its page: the back button and its name in the title bar, its state, its scope with what
+ * form, whose boxes are 26.2px high, whose two multi-line boxes are three lines high and whose choices have the
+ * panel's own corner, with Learn more about MCP under it; the back button goes back to the list. A server clicked
+ * opens its page: the back button and its name in the title bar, its state, its scope with what
  * the scope means, its buttons, and its tools with their read-only and destructive marks; Esc goes back to the list, and
  * Esc there closes the dialog. The channel setting and the tab are put back as they were.
  */
@@ -47,8 +48,9 @@ function readMcp() {
     actions: [...box.querySelectorAll('.cl-mcp-detail-actions button')].map(text),
     tools: [...box.querySelectorAll('.cl-mcp-tool')].map(text),
     text: text(box),
-    /* How the panel's new look draws the list and a server's page: a scope's heading's size and weight, the first
-       name's offset from that heading, the connected dot, and how far Remove ends from the buttons' right end. */
+    /* What is compared with the panel's new look on the list and a server's page: the size and weight of a scope's
+       heading, the first name's offset from that heading, the connected dot, and the gap between Remove and the right
+       end of the buttons. */
     look: (() => {
       const head = box.querySelector('.cl-mcp-scope');
       const name = box.querySelector('.cl-mcp-row .cl-mcp-name');
@@ -67,8 +69,8 @@ function readMcp() {
   };
 }
 
-/* The magnifier the filter's box draws before its words (its ::before), the room the filter's words leave for it, and
-   the size of Add server in the title bar. */
+/* The magnifier drawn before the filter box's text (its ::before), the space the text leaves for it, and the size of
+   Add server in the title bar. */
 function readGlass() {
   const box = [...document.querySelectorAll('.cl-dialog-box.cl-mcp-box')].find((b) => b.getClientRects().length > 0);
   const input = box && box.querySelector('.cl-search-box > .cl-mcp-filter');
@@ -80,13 +82,13 @@ function readGlass() {
   const content = box.querySelector(':scope > .cl-dialog-content');
   return { icon: { width: parseFloat(g.width), left: parseFloat(g.marginLeft) + 1, mask: g.maskImage !== 'none' },
     padLeft: parseFloat(getComputedStyle(input).paddingLeft),
-    /* Its words' width differs with the system's font; the rest of it is the panel's 3 + 16 + 2 + 6px. */
+    /* The width of its label depends on the system's font; the rest of its width is the panel's 3 + 16 + 2 + 6px. */
     add: { width: r.width, height: r.height, rest: words ? r.width - words.getBoundingClientRect().width : null },
     scrolls: content ? content.scrollHeight > content.clientHeight : null };
 }
 
-/* The Add MCP server form: its title, its boxes' and choices' sizes, fonts and fills, Transport's choices and the
-   footer under its button. */
+/* The Add MCP server form: its title, the sizes, fonts and fills of its boxes and choices, the Transport options, and
+   the footer under its button. */
 function readForm() {
   const box = [...document.querySelectorAll('.cl-dialog-box.cl-mcp-box')].find((b) => b.getClientRects().length > 0);
   if (!box) return null;
@@ -100,7 +102,7 @@ function readForm() {
   const foot = box.querySelector('.cl-hook-actions + .cl-hook-foot');
   const transport = box.querySelector('#cl-mcp-transport');
   const fill = boxes.length ? boxes[0].fill : '';
-  /* macOS draws a one-line box taller than its line and padding (27.07px with the same rules). */
+  /* macOS draws a one-line box taller than its line height plus its padding (27.07px with the same rules). */
   return { title: (box.querySelector('.cl-step-title') || {}).textContent || '', boxes, mac: /Mac/.test(navigator.platform),
     transports: transport ? [...transport.options].map((o) => o.textContent) : [],
     footLink: foot && foot.querySelector('.cl-link') ? foot.querySelector('.cl-link').textContent : '',
@@ -143,7 +145,7 @@ async function run(t) {
     check(!list.groups.some((g) => g.rows.some((r) => r.name === 'claude-vscode')) && !/claude-vscode/.test(list.text),
       "the editor's server the engine gives the program itself (claude-vscode) is not listed", list.text.slice(0, 600));
     const near = (a, b) => typeof a === 'number' && Math.abs(a - b) <= 0.5;
-    check(near(list.look.headSize, list.look.chat) && list.look.headWeight >= 600, 'a scope\'s heading is in the chat\'s size at 600, as the panel\'s new look draws it', list.look);
+    check(near(list.look.headSize, list.look.chat) && list.look.headWeight >= 600, 'a scope\'s heading is at the chat\'s size and weight 600, as in the panel\'s new look', list.look);
     check(near(list.look.nameOff, 0), 'a server\'s name starts at the same edge as its scope\'s heading', list.look);
     check(!!list.look.dot && near(list.look.dot.width, 6) && near(list.look.dot.height, 6) && list.look.dot.radius === '50%', 'a connected server\'s mark is a round dot 6px wide', list.look.dot);
     await shot('t1-menu-mcp-01-list', { features: ['claude-mcp-dialog'], part: EDITOR,
@@ -164,11 +166,11 @@ async function run(t) {
     check(!!g2 && g2.rows.map((r) => r.name).join() === 'Calendar,Drive' && g2.rows.every((r) => r.state === '○ Not connected') && g2.unused === 'Hide unused (2)',
       'Show unused unfolds the connectors, by their names without "claude.ai ", each Not connected, and becomes Hide unused (2)', g2 || await f.evaluate(readMcp));
 
-    // TC2b. The panel's magnifier in the filter, Add server in the title bar, and its form as the panel's new look draws it.
+    // TC2b. The filter's magnifier, Add server in the title bar and the form it opens, drawn as in the panel's new look.
     const glass = await f.evaluate(readGlass);
     check(!!glass && near(glass.icon.width, 16) && near(glass.icon.left, 9) && near(glass.padLeft, 29) && glass.icon.mask,
-      'Filter servers… has the panel\'s magnifier 16px wide, 8px in from its edge, its words after it', glass);
-    check(!!glass && near(glass.add.rest, 27) && near(glass.add.height, 24.2), 'Add server in the title bar is its words and 27px (its plus, 2px, 3px and 6px round it), 24.2px high, as the panel\'s', glass && glass.add);
+      'Filter servers… has the panel\'s 16px magnifier 8px in from its edge, with its text after it', glass);
+    check(!!glass && near(glass.add.rest, 27) && near(glass.add.height, 24.2), 'Add server in the title bar is 27px wider than its words (its plus, 2px, 3px and 6px round it) and 24.2px high, as in the panel', glass && glass.add);
     check(!!glass && glass.scrolls === false, 'the list, which fits in the dialog, does not scroll', glass);
     await f.locator('.cl-dialog-head-slot .cl-hook-add').first().click({ timeout: 5000 });
     const form = await until(async () => { const x = await f.evaluate(readForm); return x && x.boxes.length >= 4 ? x : null; }, 5000);
@@ -177,7 +179,7 @@ async function run(t) {
       const one = form.boxes.filter((b) => b.tag !== 'TEXTAREA');
       check(one.every((b) => b.minHeight === '26px' && b.paddingTop === '3px' && b.lineHeight === '18.2px' && (form.mac ? b.height <= 27.5 : near(b.height, 26.2))),
         'its one-line boxes and choices are at least 26px high, 3px over and under their words on lines 1.4 high: 26.2px (on macOS at most 27.5px)', one);
-      check(form.boxes.filter((b) => b.tag === 'TEXTAREA').every((b) => near(b.height, 68.6)), 'its two boxes for more than one line are three lines high, 68.6px', form.boxes);
+      check(form.boxes.filter((b) => b.tag === 'TEXTAREA').every((b) => near(b.height, 68.6)), 'its two multi-line boxes are three lines high, 68.6px', form.boxes);
       check(form.boxes.filter((b) => b.tag !== 'SELECT').every((b) => b.mono), 'what is typed in its boxes is in the editor\'s font', form.boxes);
       const picks = form.boxes.filter((b) => b.tag === 'SELECT');
       check(picks.length === 2 && picks.every((b) => b.appearance === 'none' && b.paddingRight === '28px' && /linear-gradient/.test(b.image)),
@@ -199,7 +201,7 @@ async function run(t) {
     const scope = (page2.facts || []).find((x) => x.label === 'Scope');
     check(!!scope && /^Project\b/.test(scope.value) && /Shared via \.mcp\.json in this project/.test(scope.value), 'its scope is Project, "Shared via .mcp.json in this project"', page2.facts);
     check(['Reconnect', 'Disable'].every((a) => (page2.actions || []).includes(a)), 'its buttons have Reconnect and Disable', page2.actions);
-    check(!!page2.look && near(page2.look.removeGap, 0), 'Remove is at the right end of the buttons\' row, as the panel\'s new look puts it', page2.look);
+    check(!!page2.look && near(page2.look.removeGap, 0), 'Remove is at the right end of the buttons\' row, as in the panel\'s new look', page2.look);
     check((page2.tools || []).length === 2 && /search_pages.*read-only/.test(page2.tools[0]) && /delete_page.*destructive/.test(page2.tools[1]),
       'its two tools are listed open, search_pages read-only and delete_page destructive', page2.tools);
     await shot('t1-menu-mcp-02-server', { features: ['claude-mcp-dialog'], part: EDITOR,

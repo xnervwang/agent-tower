@@ -4,12 +4,11 @@
 
 'use strict';
 /*
- * The empty page of a new conversation, as the Claude Code panel's new look draws its own: a wordmark over Recent
- * sessions, each row its title and how long ago and nothing else at its right; with another agent's conversation among
- * them, every row starts with its agent's mark. On a Claude Code page the wordmark is the official one, the panel's own
- * drawing of its starburst and its name; another agent's is its mark and its name, placed where the official one has
- * its starburst and its name. Learn Claude Code, while it shows, takes the place of the line and the list under the
- * wordmark.
+ * The empty page of a new conversation, drawn as the Claude Code panel's new look draws its empty page: a wordmark
+ * over Recent sessions, each row showing its title and how long ago, with nothing else on its right; when another
+ * agent's conversation is among them, every row starts with its agent's mark. On a Claude Code page the wordmark is the
+ * official one, the panel's own drawing of its starburst and name; another agent's wordmark puts its mark and name in
+ * the same places. While Learn Claude Code shows, it takes the place of the line and the list under the wordmark.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -30,7 +29,7 @@ function pageHtml(engine) {
 }
 const welcomeOf = (html) => (/\n<div id="welcome">[^\n]*\n/.exec(html) || [''])[0].trim();
 
-/* The official wordmark as Agent Tower packs it, and its drawing as the page holds it, on one line. */
+/* The official wordmark file Agent Tower packs, and the drawing inside it joined onto one line, as the page holds it. */
 const WORDMARK = fs.readFileSync(path.join(ROOT, 'images', 'claude-code-wordmark.svg'), 'utf8');
 const WORDMARK_DRAWING = WORDMARK.slice(WORDMARK.indexOf('>') + 1, WORDMARK.lastIndexOf('</svg>')).replace(/\s*\n\s*/g, '').trim();
 const WORDMARK_PATHS = [...WORDMARK.matchAll(/<path( fill-rule="evenodd" clip-rule="evenodd")? d="([^"]+)" fill="([^"]+)"\/>/g)].map((m) => ({ d: m[2], fill: m[3] }));
@@ -56,7 +55,7 @@ test("every agent's empty page has its wordmark, Claude Code's the official one,
   }
 });
 
-/* The box of an SVG path of absolute moves, lines and curves, its control points counted. */
+/* The bounding box of an SVG path made of absolute moves, lines and curves, counting its control points. */
 function pathBox(d) {
   const t = d.match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)/g);
   const xs = [], ys = [];
@@ -72,7 +71,7 @@ function pathBox(d) {
 test("Claude Code's wordmark is the Claude Code panel's own drawing, its starburst in Claude's orange and its name in the page's ink", () => {
   assert.match(WORDMARK, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="172" height="24" viewBox="0 0 172 24" fill="none">\n(<path [^\n]*\/>\n)+<\/svg>\n$/, 'one 172 by 24 drawing, a path a line');
   assert.equal(WORDMARK_PATHS.length, 11, 'the starburst and the ten shapes of the name');
-  assert.deepEqual(WORDMARK_PATHS.map((x) => x.fill), ['#D97757', ...Array(10).fill('currentColor')], "the starburst in Claude's orange, the name in the ink of the page around it");
+  assert.deepEqual(WORDMARK_PATHS.map((x) => x.fill), ['#D97757', ...Array(10).fill('currentColor')], "the starburst filled with Claude's orange, the name with the current colour");
   assert.equal(require('crypto').createHash('sha256').update(WORDMARK_PATHS.map((x) => x.d).join('\n')).digest('hex'),
     '14d54489c16f213473596e377521488a841461b6c1ff3d54fe692a9bb3f2bd3b', 'the shapes as the official extension draws them');
   assert.doesNotMatch(WORDMARK, /<title|<text|font/, 'drawn letters, with no title to show on hover');
@@ -83,15 +82,16 @@ test("the wordmark is as high as --wordmark: Claude Code's as wide as its drawin
     ['flex', 'flex-start', 'var(--wordmark)'], 'a row as high as the wordmark, its parts from its top');
   assert.deepEqual(declsOf('body:not([data-agent="Codex"]) #welcome .wordmark-graphic', EMPTY_CSS), { display: 'block', flex: 'none', width: 'auto', height: 'var(--wordmark)' },
     'the official one at its height, as the panel sizes its own');
-  /* Where the official drawing, 24 units high, has its starburst and its name: the starburst's box, the name's left, the
-     line the "l" of Claude stands on and the top of its capitals, the "C"'s overshoot above it as far as below that line. */
+  /* Where the official drawing, 24 units high, places its starburst and name: the starburst's box; the name's left
+     edge; the line the "l" of Claude stands on and the top of its capitals; and the "C"'s overshoot, the same above the
+     capitals' top as below that line. */
   const star = pathBox(WORDMARK_PATHS[0].d);
   const name = WORDMARK_PATHS.slice(1).map((x) => pathBox(x.d));
   const line = name[0].y1;
   const capTop = name[1].y0 + (name[1].y1 - line);
   const near = (got, want, what) => assert.ok(Math.abs(got - want) < 0.01, `${what}: ${got} for ${want}`);
   const unit = (v) => +/^calc\(var\(--wordmark\) \* ([\d.]+) \/ 24\)$/.exec(v)[1];
-  /* A margin's four values, each calc() one of them. */
+  /* A margin's four values, each calc() counted as one value. */
   const sides = (v) => v.match(/calc\((?:[^()]|\([^()]*\))*\)|\S+/g);
   const mark = declsOf('#welcome .wordmark-mark');
   near(unit(mark.width), star.x1 - star.x0, 'the mark as wide as the starburst');
@@ -101,9 +101,9 @@ test("the wordmark is as high as --wordmark: Claude Code's as wide as its drawin
   near(unit(mLeft), star.x0, 'and as far in');
   const words = declsOf('#welcome .wordmark-name');
   const [nTop, , , nLeft] = sides(words.margin);
-  near(unit(nLeft), Math.min(...name.map((b) => b.x0)) - star.x1, 'the name as far after the mark as the official name after its starburst');
+  near(unit(nLeft), Math.min(...name.map((b) => b.x0)) - star.x1, 'the gap between the mark and the name the same as between the official starburst and name');
   near(unit(nTop), capTop, 'its capitals\' top as far down');
-  assert.equal(words['text-box'], 'trim-both cap alphabetic', 'the name\'s box from the top of its capitals to the line its letters stand on');
+  assert.equal(words['text-box'], 'trim-both cap alphabetic', 'the name\'s box from the top of its capitals to its baseline');
   assert.equal(words['font-size'], 'var(--wordmark)');
   near(+/^cap-height ([\d.]+)$/.exec(words['font-size-adjust'])[1] * 24, line - capTop, 'its capitals as high, in any serif face');
   assert.equal(words['line-height'], '1');
@@ -181,13 +181,13 @@ test('a click on a row opens that conversation', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(posted)), [{ type: 'openRecent', id: 'x1' }], 'the message, made in the page\'s own realm');
 });
 
-test("Learn Claude Code, while it shows, takes the place of the line and the list under the wordmark, as high as the empty page's, as on the Claude Code panel", () => {
+test("while Learn Claude Code shows, it takes the place of the line and the list under the wordmark, at the empty page's height, as on the Claude Code panel", () => {
   assert.match(CSS, /\n#welcome:has\(> #learn:not\(\[hidden\]\)\) \.welcome-words > :is\(p, #recent\) \{\n\s*display: none;\n\}/);
   assert.doesNotMatch(CSS, /#welcome:has\(> #learn:not\(\[hidden\]\)\)[^{]*\{[^}]*--wordmark\s*:/, 'no smaller wordmark over it');
 });
 
-/* The declarations of the rules of chat.css (or the sheet `css`) whose selector is `sel` exactly, a later rule's over an
-   earlier one's, each value with its runs of white space made one space. */
+/* The declarations of the rules of chat.css (or the sheet `css`) whose selector is exactly `sel`. Where two rules set a
+   property the later one wins, and each value has its runs of white space collapsed to one space. */
 function declsOf(sel, css = CSS) {
   const out = {};
   const open = `\n${sel} {\n`;

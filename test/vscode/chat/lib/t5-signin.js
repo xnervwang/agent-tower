@@ -64,10 +64,10 @@ const WAYS = Object.freeze([
 const REFUSED_LINES = Object.freeze(['The last request was refused.', 'Select Cancel to see why. If your sign-in expired, sign in again.', 'Troubleshooting']);
 const TERMINAL_LINE = 'Complete the sign-in in the terminal.';
 
-/* What the page shows of its sign-in page, and where its keyboard is. The heading's title is its official wordmark's
-   name for a screen reader where it is that drawing, else its words; `wordmark` is that drawing's box and inks, the
-   column's left and width and the page's text size, and how far under it the step starts; `art` the welcome art's box,
-   file, whether it is drawn and loaded and how it is cut. */
+/* What the page shows of its sign-in page, and where its keyboard focus is. The heading's title is the official
+   wordmark's name, for a screen reader, when the heading is that drawing, and otherwise its text. `wordmark` holds
+   that drawing's box and inks, the column's left edge and width, the page's text size, and how far under it the step
+   starts; `art` holds the welcome art's box and file, whether it is drawn and loaded, and how it is cut. */
 function readSignIn() {
   const t = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const box = document.getElementById('clSignIn');
@@ -236,17 +236,19 @@ async function signIn(t) {
     check(JSON.stringify(s.ways) === JSON.stringify(WAYS) && JSON.stringify(s.buttons) === JSON.stringify(['Cancel']) && !s.error.length,
       'its ways in are Claude.ai subscription (the main one), Anthropic Console and Bedrock, Foundry, or Vertex, each with its line, and Cancel under them; no refusal is said', s);
     check(s.inert > 0 && s.inert === s.others && s.onLogo, 'the rest of the page is out of reach under it, and the wordmark has the focus', s);
-    /* The panel's [data-look=new] .logo svg: min(1.5em, 11vw) high, as wide as its 172 by 24 drawing, 14px under it. */
+    /* The panel's [data-look=new] .logo svg is min(1.5em, 11vw) high, with the width its 172 by 24 drawing gives that
+       height, and 14px of space under it. */
     const wm = s.wordmark, high = wm ? Math.min(1.5 * wm.fs, 0.11 * wm.vw) : 0;
     check(!!wm && Math.abs(wm.h - high) <= 0.5 && Math.abs(wm.w - high * 172 / 24) <= 0.5 && Math.abs(wm.under - 14) <= 0.5 && Math.abs(wm.x - wm.column) <= 0.5
       && wm.ink === wm.strong && wm.fills.length === 11 && wm.fills[0] === '#D97757' && wm.fills.slice(1).every((x) => x === 'currentColor'),
-      `the heading is Claude Code's official wordmark, ${Math.round(high * 100) / 100} by ${Math.round(high * 172 / 24 * 100) / 100}px at the column's left with 14px under it, its starburst orange and its name in the strong ink, as the Claude Code panel's`, wm);
+      `the heading is Claude Code's official wordmark, ${Math.round(high * 100) / 100} by ${Math.round(high * 172 / 24 * 100) / 100}px at the column's left with 14px under it, with an orange starburst and the name in the strong ink, as in the Claude Code panel`, wm);
     await shot('claude-signin-01-page', { features: ['claude-signin-page'], part: EDITOR,
       expect: 'A Claude Code chat tab whose whole page is a sign-in page, its column centred near the top: the Claude Code panel\'s welcome art (a pixel-art night scene: an orange figure standing on a dotted ground line, grey clouds, a white crescent moon and small stars), under it the heading, Claude Code\'s official wordmark (its orange starburst and "Claude Code" in its own serif lettering), under it "How do you want to sign in?", then three cards: "Claude.ai subscription" with "Individual, Team, or Enterprise" on a filled terracotta-orange card (Claude\'s clay, a shade darker than the orange of Claude Code\'s own buttons) with white words; then, in one box with a thin border, "Anthropic Console" with "Pay for API usage. Creates an API key in your organization’s Claude Code workspace." in grey, and "Bedrock, Foundry, or Vertex" with "Setup guide" and an arrow-out-of-a-box icon at its right end. Under them a small outlined "Cancel" button. No message box, no conversation and no red text on the page.' });
 
-    /* The panel's welcome art over the heading ([data-look=new] .asciiArtContainer): as wide as the column, 440 by 189
-       in shape, 8px over the heading, the theme's file, loaded; on a page at most 600px high a strip 440 by 74 in shape
-       (at least 5.2 times the text size high) cut to the figure and the ground; on one at most 400px high none. */
+    /* The panel's welcome art over the heading ([data-look=new] .asciiArtContainer): as wide as the column with a 440 by
+       189 shape, 8px over the heading, from the theme's file, and loaded. On a page at most 600px high it is a strip with
+       a 440 by 74 shape (at least 5.2 times the text size high), cut to the figure and the ground; on a page at most
+       400px high it is not shown. */
     const artOk = (v, tall) => {
       const a = v && v.art, w = v && v.wordmark;
       if (!a || !w || !a.loaded || !a.src.endsWith(a.light ? '/welcome-art-light.svg' : '/welcome-art-dark.svg') || a.alt !== 'Welcome to Claude Code') return false;
@@ -255,10 +257,11 @@ async function signIn(t) {
       return a.shown && Math.abs(a.w - w.columnW) <= 0.5 && Math.abs(a.x - w.column) <= 0.5 && Math.abs(a.h - high) <= 0.5 && Math.abs(w.y - a.y - a.h - 8) <= 0.5
         && (tall ? a.cut === 'none' : /^polygon\(/.test(a.cut));
     };
-    check(artOk(s, true), `over the heading the Claude Code panel's welcome art, ${s.art ? `${s.art.w} by ${s.art.h}px` : 'none'}, the column's width and 440 by 189 in shape, 8px over the heading, the theme's file`, s.art);
+    check(artOk(s, true), `over the heading the Claude Code panel's welcome art, ${s.art ? `${s.art.w} by ${s.art.h}px` : 'none'}, as wide as the column with a 440 by 189 shape, 8px above the heading, from the theme's file`, s.art);
     {
       const stack = (share) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 1, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', share);
-      /* The tab's page about `want` px high, the top group's share of the editor area set again from what it took. */
+      /* Makes the tab's page about `want` px high, setting the top group's share of the editor area again from the
+         height each try gave. */
       const tallAs = async (want) => {
         let share = Math.min(0.95, want / 800), g = null;
         for (let tries = 0; tries < 8; tries++) {

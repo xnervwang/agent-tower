@@ -4,10 +4,11 @@
 
 'use strict';
 /*
- * The model named in the box over an OpenCode page's context ring (media/claude-composer-footer.css): OpenCode names a
- * model by its provider's long name ("Claude Haiku 4.5 (Global)"), so the name wraps under itself in its place left of
- * the count rather than being cut short, the count staying at the right of its first line. A Claude Code page names its
- * model by Claude Code's short name or id, cut short only where it would not fit, as Claude Code Plus's box cuts it.
+ * The model named in the box over an OpenCode page's context ring (media/claude-composer-footer.css). OpenCode names a
+ * model by its provider's long name ("Claude Haiku 4.5 (Global)"), so the name wraps onto more lines in its place left
+ * of the count instead of being cut short, and the count stays at the right of the first line. A Claude Code page names
+ * its model by Claude Code's short name or id, which is cut short only when it would not fit, as in Claude Code Plus's
+ * box.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,14 +23,14 @@ const FOOTER = rulesOf(read('claude-composer-footer.css'));
 const BASE = rulesOf(read('chat.css'));
 const OC = 'body[data-agent="OpenCode"] #ctxBox .ctx-model';
 
-test('on an OpenCode page the model in the box over the ring wraps rather than being cut', () => {
+test('on an OpenCode page the model name in the box over the ring wraps instead of being cut short', () => {
   assert.ok(FOOTER.some((r) => r.selector === OC), `${OC}: in claude-composer-footer.css`);
   assert.deepEqual(of(FOOTER, OC), { overflow: 'visible', 'text-overflow': 'clip', 'white-space': 'normal', 'overflow-wrap': 'anywhere' });
   assert.deepEqual(of(FOOTER, 'body[data-agent="OpenCode"] #ctxBox .ctx-head'), { 'align-items': 'flex-start' }, 'the count at the right of its first line');
-  assert.ok(at('claude-composer-footer.css') > at('chat.css'), 'after chat.css, whose rule cuts it');
+  assert.ok(at('claude-composer-footer.css') > at('chat.css'), 'loaded after chat.css, whose rule cuts the name short');
 });
 
-test('a Claude Code page keeps the cut of a name that does not fit', () => {
+test('a Claude Code page still cuts short a name that does not fit', () => {
   const cut = of(BASE, '.ctx-model');
   assert.deepEqual([cut.overflow, cut['text-overflow'], cut['white-space']], ['hidden', 'ellipsis', 'nowrap']);
   assert.ok(FOOTER.filter((r) => /ctx-model|ctx-head/.test(r.selector)).every((r) => r.selector.startsWith('body[data-agent="OpenCode"] ')),
