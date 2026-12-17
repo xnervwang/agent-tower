@@ -9033,7 +9033,9 @@ body .tl[data-steps="last"]::after {
    on the first line where the settings leave it nothing to show. The row's own name is the anchor the dot is
    placed by (anchor-scope keeps each row to its own), and the line down the rows by it, 7px clear of the dot's middle
    on either side; on a step between two others the part under the dot is drawn by the time line's box, the row's
-   other box, which a gradient cannot do, since a gradient's stops cannot be placed by an anchor. */
+   other box, which a gradient cannot do, since a gradient's stops cannot be placed by an anchor. Where anchor-scope is
+   not supported the rows name no anchors, and the dot falls back to the middle of the row's first line under the time
+   line, whose height the page gives the row as --cc-meta-h (claude-dot-meta.js). */
 @supports (anchor-scope: all) {
   body:not([data-agent="Codex"]) :is(.tool:not(.subagent), .question.settled).tl {
     anchor-scope: --cc-row-name;
@@ -9043,14 +9045,14 @@ body .tl[data-steps="last"]::after {
   }
 }
 body:not([data-agent="Codex"]) :is(.tool:not(.subagent), .question.settled).tl::before {
-  top: calc(anchor(--cc-row-name center, 14.5px) - 3.5px);
+  top: calc(anchor(--cc-row-name center, calc(var(--cc-meta-h, 0px) + 14.5px)) - 3.5px);
 }
 body:not([data-agent="Codex"]) :is(.tool:not(.subagent), .question.settled).tl[data-steps="first"]::after {
-  top: calc(anchor(--cc-row-name center, 14.5px) + 7px);
+  top: calc(anchor(--cc-row-name center, calc(var(--cc-meta-h, 0px) + 14.5px)) + 7px);
 }
 body:not([data-agent="Codex"]) :is(.tool:not(.subagent), .question.settled).tl:is([data-steps="mid"], [data-steps="last"])::after {
   top: 0;
-  bottom: calc(anchor(--cc-row-name center, calc(100% - 14.5px)) + 7px);
+  bottom: calc(anchor(--cc-row-name center, calc(100% - var(--cc-meta-h, 0px) - 14.5px)) + 7px);
   height: auto;
   background: var(--line);
 }
@@ -9058,7 +9060,7 @@ body:not([data-agent="Codex"]) :is(.tool:not(.subagent), .question.settled).tl[d
   content: '';
   position: absolute;
   left: 6px;
-  top: calc(anchor(--cc-row-name center, 14.5px) + 7px);
+  top: calc(anchor(--cc-row-name center, calc(var(--cc-meta-h, 0px) + 14.5px)) + 7px);
   bottom: 0;
   width: 1px;
   background: var(--line);

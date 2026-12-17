@@ -40,7 +40,10 @@ const ROW = `${CC} :is(.tool:not(.subagent), .question.settled).tl`;
 /* The call's name and the answered question's label, in one rule. */
 const NAMES = [`${CC} :is(.tool.tl:not(.subagent) > .tool-head .tool-name, .question.settled.tl > .perm-title > .perm-label)`];
 const ANCHOR = '--cc-row-name';
-const MID = `anchor(${ANCHOR} center, 14.5px)`;
+/* Where the rows name no anchors (anchor-scope not supported), the middle of the row's first line under its time line,
+   whose height the page gives the row (claude-dot-meta.js). */
+const META = 'var(--cc-meta-h, 0px)';
+const MID = `anchor(${ANCHOR} center, calc(${META} + 14.5px))`;
 
 /* The selectors of the rules that set `prop` to a value that has `word` in it. */
 const setting = (rules, prop, word) => rules.filter((r) => prop in r.decl && r.decl[prop].includes(word)).map((r) => r.selector);
@@ -64,7 +67,7 @@ test('the line down the rows stays 7px clear of the dot\'s middle, on a step bet
   const low = of(RULES, `${ROW}[data-steps="mid"] > .meta::after`);
   assert.equal(first.top, `calc(${MID} + 7px)`, 'from 7px under the first step\'s dot');
   assert.deepEqual({ top: rest.top, bottom: rest.bottom, height: rest.height, background: rest.background },
-    { top: '0', bottom: `calc(anchor(${ANCHOR} center, calc(100% - 14.5px)) + 7px)`, height: 'auto', background: 'var(--line)' },
+    { top: '0', bottom: `calc(anchor(${ANCHOR} center, calc(100% - ${META} - 14.5px)) + 7px)`, height: 'auto', background: 'var(--line)' },
     'down to 7px over the dot of the others, in one piece');
   assert.deepEqual({ content: low.content, position: low.position, top: low.top, bottom: low.bottom },
     { content: "''", position: 'absolute', top: `calc(${MID} + 7px)`, bottom: '0' }, 'and on from 7px under the dot of a step between two');

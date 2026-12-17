@@ -34,8 +34,9 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .exit-code {
 }
 
 /* In a high contrast theme a failed command's box has an edge of the error text's colour, as the panel's has: the
-   edge claude-row-look.css draws for a shell call's box, in that colour. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell.state-error {
+   edge claude-row-look.css draws for a shell call's box, in that colour. A command you declined or stopped is not one
+   that failed (its state's `declined`, chat.js), and its box keeps the contrast border, as the panel's does. */
+body.vscode-high-contrast:not([data-agent="Codex"]) .tool.cc-shell.state-error:not(:has(> .tool-head > .tool-state.declined)) {
   --cc-well-border: var(--cc-error-text);
 }
 

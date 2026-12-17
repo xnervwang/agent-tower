@@ -251,6 +251,15 @@ async function run(t) {
         await c.f.evaluate(bringIn, "fetch('https://example.com/api");
         seen = await settled(tag);
       }
+      /* A box follows a change of its width only past DF.FOLLOW_STEP, as the panel's does, so once the page has been
+         moved those few pixels its lines are still cut for the width they were first drawn at: the page is moved past
+         that and back, so that they are drawn for the width they are compared at, and read again. */
+      if (seen && page !== got) {
+        await sizeTo(page + DF.FOLLOW_STEP + 8);
+        page = await sizeTo(page);
+        await c.f.evaluate(bringIn, "fetch('https://example.com/api");
+        seen = await settled(tag);
+      }
       if (!check(!!seen, `${tag} at ${px}px: the rows are drawn again for the width of their box`, tried)) continue;
       const { rows, longest, words } = seen;
       if (px === 700) {
