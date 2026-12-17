@@ -55,6 +55,8 @@
   const PASTE_PREVIEW_CHARS = 80;
   /* A paste longer than this can no longer be put back in the message box. */
   const PASTE_RESTORE_MAX = 25000;
+  /* The × of the message box's cards (a paste's, a selection's and a whole file's), Codex's own: its 12px cross. */
+  const REMOVE_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.2125 3.215625c0.159375-0.159375 0.4125-0.159375 0.571875 0 0.159375 0.159375 0.159375 0.4125 0 0.571875l-2.221875 2.2125 2.221875 2.2125c0.159375 0.159375 0.159375 0.4125 0 0.571875-0.159375 0.159375-0.4125 0.159375-0.571875 0l-2.2125-2.221875-2.2125 2.221875c-0.159375 0.159375-0.4125 0.159375-0.571875 0-0.159375-0.159375-0.159375-0.4125 0-0.571875l2.221875-2.2125-2.221875-2.2125c-0.159375-0.159375-0.159375-0.4125 0-0.571875 0.159375-0.159375 0.4125-0.159375 0.571875 0l2.2125 2.221875 2.2125-2.221875z" fill="currentColor"/></svg>';
   /* What Codex's panel shows in place of a message that carries out a changed plan (implementsChangedPlan). */
   const IMPLEMENT_PLAN = 'Yes, implement this plan';
   /* The words of an image written into the reply as data, turned off and with no alt text. */
@@ -551,9 +553,31 @@
         if (wake.nextSibling !== meta) wake.after(meta);
       } else if (!meta.parentNode || meta.parentNode === body) clip.prepend(meta);
     }
+    /* A card's ×, Codex's cross, for the file named `name`; `remove` as for resourceCard. */
+    function removeButton(name, remove) {
+      const x = el('button', 'cx-res-remove');
+      x.type = 'button';
+      x.title = `Remove ${name}`;
+      x.setAttribute('aria-label', `Remove ${name}`);
+      x.innerHTML = REMOVE_SVG;
+      if (typeof remove === 'string') x.dataset.remove = remove;
+      else if (typeof remove === 'function') x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); remove(); });
+      return x;
+    }
+    /* A click on a selection's or a whole file's card opens its file, at the selection's first line (`line`), as a click
+       on Codex's card opens it; a click on its × does not (the × stops it). */
+    function opensFile(card, file, line) {
+      if (!file) return;
+      card.addEventListener('click', (e) => {
+        if (!api || (e.target && typeof e.target.closest === 'function' && e.target.closest('.cx-res-remove'))) return;
+        e.preventDefault();
+        api.postMessage({ type: 'openFile', path: file, line: line || 0, col: 0 });
+      });
+    }
     /* A card in the message box for a selection that goes with the message, as Codex's panel draws one: the file's icon
-       in a square, its name, and its type and lines; × removes it. `remove` is the page's own removal: a button with
-       data-remove (`removeKey`, which the page's own listener reads), or a function. */
+       in a square, its name, and its type and lines; × removes it, and a click elsewhere on it opens its lines. `remove`
+       is the page's own removal: a button with data-remove (`removeKey`, which the page's own listener reads), or a
+       function. */
     function resourceCard(a, remove) {
       const r = resourceParts(a);
       const card = el('span', 'att-card cx-res');
@@ -562,19 +586,13 @@
       box.append(icon(fileIcon(r.name)));
       const words = el('span', 'cx-res-words');
       words.append(el('span', 'cx-res-name', r.name), el('span', 'cx-res-sub', [r.type, r.lines].filter(Boolean).join(' \u00b7 ')));
-      const x = el('button', 'cx-res-remove');
-      x.type = 'button';
-      x.title = `Remove ${r.name}`;
-      x.setAttribute('aria-label', `Remove ${r.name}`);
-      x.append(icon('close'));
-      if (typeof remove === 'string') x.dataset.remove = remove;
-      else if (typeof remove === 'function') x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); remove(); });
-      card.append(box, words, x);
+      card.append(box, words, removeButton(r.name, remove));
+      opensFile(card, r.path, r.line);
       return card;
     }
     /* A card in the message box for a whole file that goes with the message, as Codex's panel draws a context file: a
        122px square with the file's glyph in its upper part and, in a bar along its foot, the file's icon and its
-       name; × removes it (`remove` as for resourceCard). */
+       name; × removes it (`remove` as for resourceCard), and a click elsewhere on it opens the file. */
     function fileTile(a, remove) {
       const r = resourceParts(a);
       const card = el('span', 'att-card cx-file-tile');
@@ -583,14 +601,8 @@
       top.append(icon('file'));
       const bar = el('span', 'cx-tile-bar');
       bar.append(icon(fileIcon(r.name)), el('span', 'cx-tile-name', r.name));
-      const x = el('button', 'cx-res-remove');
-      x.type = 'button';
-      x.title = `Remove ${r.name}`;
-      x.setAttribute('aria-label', `Remove ${r.name}`);
-      x.append(icon('close'));
-      if (typeof remove === 'string') x.dataset.remove = remove;
-      else if (typeof remove === 'function') x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); remove(); });
-      card.append(top, bar, x);
+      card.append(top, bar, removeButton(r.name, remove));
+      opensFile(card, r.path, 0);
       return card;
     }
     /*
@@ -846,8 +858,9 @@
         words.append(show);
       }
       card.append(words);
-      const x = el('button', 'att-remove', '×');
+      const x = el('button', 'att-remove');
       x.type = 'button';
+      x.innerHTML = REMOVE_SVG;
       x.title = PASTE_REMOVE;
       x.setAttribute('aria-label', PASTE_REMOVE);
       x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); takeBack(p, false); });
@@ -899,5 +912,5 @@
 
   return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, replyParts, implementsChangedPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
     viewerArrows, viewerZoomKey, resourceParts, mentionParts, pasteAttaches, pastePreview, codeCommentOf, takeCodeComments, commentPath, create,
-    CLOSE_IMAGE, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_ATTACH_CHARS, PASTE_RESTORE_MAX, PASTE_NAME, PASTE_SHOW };
+    CLOSE_IMAGE, IMPLEMENT_PLAN, PARENT_CHAT, PASTE_ATTACH_CHARS, PASTE_RESTORE_MAX, PASTE_NAME, PASTE_SHOW, REMOVE_SVG };
 }));

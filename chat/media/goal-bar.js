@@ -31,6 +31,11 @@
     resume: '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.96582 7.81836C7.96613 7.17202 8.68075 6.78163 9.22461 7.13086L12.6182 9.3125C13.1184 9.6343 13.1184 10.3657 12.6182 10.6875L9.22461 12.8691C8.68075 13.2184 7.96613 12.828 7.96582 12.1816V7.81836Z" fill="currentColor"/><path fill-rule="evenodd" clip-rule="evenodd" d="M10 2.08496C14.3713 2.08496 17.915 5.62867 17.915 10C17.915 14.3713 14.3713 17.915 10 17.915C5.62867 17.915 2.08496 14.3713 2.08496 10C2.08496 5.62867 5.62867 2.08496 10 2.08496ZM10 3.41504C6.3632 3.41504 3.41504 6.3632 3.41504 10C3.41504 13.6368 6.3632 16.585 10 16.585C13.6368 16.585 16.585 13.6368 16.585 10C16.585 6.3632 13.6368 3.41504 10 3.41504Z" fill="currentColor"/></svg>',
     edit: '<svg width="14" height="14" viewBox="0 0 20 21" aria-hidden="true"><path d="M11.3312 4.20472C12.7488 2.92391 14.9377 2.96644 16.3039 4.33265L16.4318 4.46742C17.6713 5.8393 17.6713 7.93343 16.4318 9.30531L16.3039 9.44007L10.0119 15.7311C9.68839 16.0546 9.45384 16.2917 9.22185 16.4821L8.98748 16.6588C8.78233 16.799 8.56429 16.9196 8.33709 17.0192L8.10759 17.1119C7.92582 17.1785 7.73843 17.2266 7.52166 17.2711L6.75701 17.4069L4.36345 17.8053C4.22059 17.8291 4.06914 17.8552 3.9406 17.8649C3.84183 17.8723 3.70833 17.875 3.56267 17.8395L3.41423 17.7907C3.19121 17.695 3.00747 17.5271 2.89177 17.316L2.84588 17.2223C2.75958 17.0209 2.76174 16.8276 2.77166 16.6959C2.78136 16.5674 2.80742 16.4159 2.83123 16.2731L3.22966 13.8795L3.36443 13.1149C3.40899 12.898 3.45795 12.7108 3.52459 12.5289L3.61736 12.2985C3.71691 12.0715 3.83772 11.854 3.97771 11.6491L4.15349 11.4147C4.34392 11.1825 4.58171 10.9484 4.90545 10.6246L11.1965 4.33265L11.3312 4.20472ZM5.84588 11.5651C5.49671 11.9142 5.31258 12.0998 5.1867 12.2526L5.07537 12.3991C4.98194 12.5358 4.90157 12.6812 4.83513 12.8327L4.77361 12.9869C4.73328 13.0971 4.70248 13.2125 4.66814 13.3815L4.54119 14.0983L4.14275 16.4918L4.14177 16.4938H4.1447L6.53826 16.0944L7.25505 15.9684C7.42406 15.9341 7.53946 15.9033 7.64959 15.8629L7.80291 15.8014C7.95461 15.7349 8.09953 15.6538 8.2365 15.5602L8.38396 15.4498C8.53674 15.3239 8.72231 15.1398 9.07146 14.7907L14.0588 9.80238L10.8332 6.57679L5.84588 11.5651ZM15.3635 5.27308C14.5281 4.43776 13.2058 4.38573 12.3097 5.11683L12.1369 5.27308L11.7736 5.63636L15.0002 8.86195L15.3635 8.49964L15.5197 8.32581C16.2015 7.48961 16.2015 6.28311 15.5197 5.44691L15.3635 5.27308Z" fill="currentColor"/></svg>',
   });
+  /* Codex's spinner, which turns in a button pressed while the extension answers: a ring at 30% under an arc three
+     quarters of the way round, at 12px in a button; and the check in a ring before Goal achieved, at 16px. Each is
+     drawn as a mask over the codicon the page puts there (SPIN_MARK, ACHIEVED_MARK). */
+  const SPINNER = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path opacity=".3" d="M18 12C18 8.68629 15.3137 6 12 6C8.68629 6 6 8.68629 6 12C6 15.3137 8.68629 18 12 18C15.3137 18 18 15.3137 18 12ZM20 12C20 16.4183 16.4183 20 12 20C7.58172 20 4 16.4183 4 12C4 7.58172 7.58172 4 12 4C16.4183 4 20 7.58172 20 12Z" fill="currentColor"/><path d="M12 4C16.4183 4 20 7.58172 20 12C20 16.4183 16.4183 20 12 20C7.58172 20 4 16.4183 4 12H6C6 15.3137 8.68629 18 12 18C15.3137 18 18 15.3137 18 12C18 8.68629 15.3137 6 12 6V4Z" fill="currentColor"/></svg>';
+  const ACHIEVED = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.825 5.8c0.1625-0.2375 0.4875-0.3 0.725-0.1375 0.25 0.1625 0.3125 0.4875 0.15 0.725l-2.7125 4.05c-0.275 0.4125-0.875 0.4625-1.2125 0.0875l-1.425-1.5125c-0.2-0.2125-0.1875-0.55 0.025-0.75 0.2125-0.2 0.55-0.1875 0.75 0.025l1.1875 1.275 2.5125-3.7625z" fill="currentColor"/><path fill-rule="evenodd" clip-rule="evenodd" d="M8 1.475c3.6 0 6.525 2.925 6.525 6.525 0 3.6-2.925 6.525-6.525 6.525-3.6 0-6.525-2.925-6.525-6.525 0-3.6 2.925-6.525 6.525-6.525zM8 2.525c-3.025 0-5.475 2.45-5.475 5.475 0 3.025 2.45 5.475 5.475 5.475 3.025 0 5.475-2.45 5.475-5.475 0-3.025-2.45-5.475-5.475-5.475z" fill="currentColor"/></svg>';
   const BUTTONS = Object.freeze({
     clear: { title: 'Clear goal' },
     pause: { title: 'Pause goal' },
@@ -99,8 +104,14 @@
     };
   }
 
+  /* An icon's markup as a mask's url(). */
+  const maskUrl = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}")`;
   /* Sent as goal's mark: the codicon the page puts under the message (chat.js paintSentGoal) drawn as Codex's target. */
-  const SENT_MARK = `url("data:image/svg+xml,${encodeURIComponent(MARKS.target.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}")`;
+  const SENT_MARK = maskUrl(MARKS.target);
+  /* The turning button's spinner, and Goal achieved's check over the codicon the page puts before its words (chat.js
+     paintAchieved). */
+  const SPIN_MARK = maskUrl(SPINNER);
+  const ACHIEVED_MARK = maskUrl(ACHIEVED);
 
   /* The bar is the top row of the panel over the message box, as Codex's own panel draws it: a tab joined to the box,
      with Work locally (codex-chrome.css .cx-where) as the row under it when that shows, the two one panel. Its room is
@@ -113,7 +124,7 @@
 .goal-bar[hidden] { display: none; }
 .goal-bar:not([hidden]) + .cx-where { border-top: 0; border-radius: 0; padding-top: 2px; }
 .goal-bar:not([hidden]) + .cx-where > .cx-where-btn { margin-top: 7px; }
-.goal-bar .goal-icon { color: var(--vscode-descriptionForeground); flex: none; display: inline-flex; width: 14px; height: 14px; }
+.goal-bar .goal-icon { color: color-mix(in oklab, var(--vscode-descriptionForeground) 70%, transparent); flex: none; display: inline-flex; width: 14px; height: 14px; }
 .goal-bar .goal-icon svg, .goal-bar button svg { display: block; width: 14px; height: 14px; }
 .goal-bar .goal-text { flex: 1 1 0; min-width: 0; display: flex; overflow: hidden; white-space: nowrap; cursor: pointer; padding: 4px 0; }
 .goal-bar .goal-label { color: var(--vscode-foreground); }
@@ -124,16 +135,24 @@
 .goal-bar .goal-figure { font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; margin-left: 6px; }
 .goal-bar .goal-buttons { display: flex; gap: 4px; margin-left: auto; flex: none; }
 .goal-bar button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0;
-  border: none; border-radius: 10px; background: transparent; color: var(--vscode-icon-foreground, var(--vscode-foreground)); cursor: pointer;
+  border: none; border-radius: 10px; background: transparent; color: var(--vscode-descriptionForeground); cursor: pointer;
   font-size: 14px; }
 .goal-bar button.codicon::before { font-size: 14px; }
 .goal-bar button:hover { background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent); }
 .goal-bar button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 .goal-bar button:disabled { opacity: 0.5; cursor: default; }
+.goal-bar button.codicon-loading { display: inline-flex; }
+.goal-bar button.codicon-loading.codicon-modifier-spin { animation: none !important; }
+.goal-bar button.codicon-loading::before { content: ''; display: block; width: 12px; height: 12px; background-color: currentColor;
+  -webkit-mask: ${SPIN_MARK} center / 12px 12px no-repeat; mask: ${SPIN_MARK} center / 12px 12px no-repeat; animation: codicon-spin 2s steps(60, end) infinite; }
+body.vscode-reduce-motion .goal-bar button.codicon-loading::before { animation: none; }
+@media (prefers-reduced-motion: reduce) { .goal-bar button.codicon-loading::before { animation: none; } }
 .goal-achieved { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; font-size: var(--small, 12px);
   color: var(--faint, var(--vscode-descriptionForeground)); white-space: nowrap; }
 .goal-achieved-rule { width: 0; height: 12px; border-left: 1px solid var(--rule, var(--vscode-widget-border, currentColor)); }
-.goal-achieved .codicon { font-size: 12px; }
+.goal-achieved .codicon-pass { width: 16px; height: 16px; }
+.goal-achieved .codicon-pass::before { content: ''; display: block; width: 16px; height: 16px; background-color: currentColor;
+  -webkit-mask: ${ACHIEVED_MARK} center / 16px 16px no-repeat; mask: ${ACHIEVED_MARK} center / 16px 16px no-repeat; }
 .sent-goal { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .sent-goal .codicon-target { width: 14px; height: 14px; }
 .sent-goal .codicon-target::before { content: ''; display: block; width: 14px; height: 14px; background-color: currentColor;
@@ -254,5 +273,5 @@
     };
   }
 
-  return { LABELS, RESUMABLE, MARKS, labelOf, elapsedMs, duration, achievedText, figureOf, barOf, ensureStyle, create };
+  return { LABELS, RESUMABLE, MARKS, SPINNER, ACHIEVED, labelOf, elapsedMs, duration, achievedText, figureOf, barOf, ensureStyle, create };
 }));

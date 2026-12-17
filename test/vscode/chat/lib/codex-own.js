@@ -7,14 +7,17 @@
  * What a Codex conversation shows that other agents' do not, for test/vscode/chat/run.js after its other steps: the
  * view model's items for a made-up Codex turn (chat/src/ui/view-model.js), posted to the page of a new Codex
  * conversation the way the extension posts them. The conversation is a Codex one whose program is the stand-in
- * app-server (lib/cx-timeline-rows.js codexPage), so that its page is a Codex page, as Codex's own page draws it.
+ * app-server (lib/cx-timeline-rows.js codexPage, with Codex's settings methods of test/fake-codex/settings.js), so that
+ * its page is a Codex page, as Codex's own page draws it.
  * Codex's own rows (a warning; a whole turn's change card; the image it looked at; a command automatic review let run,
  * with no row of the review's own), its proposed plan as the row "Codex's plan <title>" whose title opens the plan's
  * tab, a review as a line across the log, the warning the turn's hooks gave above the message box with the turn's Hook
- * stats, the folded hook feedback and Agent Tower notice, the wake-up badge, a plan update's explanation, and a
- * permission request with Codex's answers in its order, which a number key answers.
+ * stats, the folded hook feedback, whose Hook feedback opens the Codex settings at its hook's layer, and Agent Tower
+ * notice, the wake-up badge, a plan update's explanation, and a permission request with Codex's answers in its order,
+ * which a number key answers.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const vm = require(path.join(__dirname, '..', '..', '..', '..', 'chat', 'src', 'ui', 'view-model.js'));
 const { codexPage, dropStandIn, pointerAway, pngOf } = require('./cx-timeline-rows');
@@ -26,10 +29,14 @@ const DIFF = ['diff --git a/note.txt b/note.txt', '--- a/note.txt', '+++ b/note.
 /* The files of the turn's diff, as the engine names them with the diff (src/engines/codex/mapper.js). */
 const DIFF_FILES = [{ path: 'note.txt', kind: 'update', added: 1, removed: 0 }, { path: 'src/x.js', kind: 'update', added: 1, removed: 1 }];
 const PLAN = '# Fix x.js\n\n1. Fix `x.js`\n2. Run the tests';
-/* The hook runs the first turn ends with: one that blocked a command, one that warned as the turn ended. */
+/* The words of the hook's feedback the second turn carries on with. */
+const HOOK_FEEDBACK = 'Stop hook: the lint still fails.\nRun npm run lint and fix it.';
+/* The hook runs the first turn ends with: one that blocked a command, and the user's Stop hook, which warned as the turn
+   ended and gave the feedback the next turn carries on with. */
 const HOOK_RUNS = [
   { id: 'h1', eventName: 'preToolUse', source: 'project', status: 'blocked', statusMessage: 'Checking the command', entries: [{ kind: 'feedback', text: 'rm -rf is not allowed here' }], durationMs: 12 },
-  { id: 'h2', eventName: 'stop', source: 'user', status: 'completed', statusMessage: null, entries: [{ kind: 'warning', text: 'The tests were not run before the turn ended.' }], durationMs: 30 },
+  { id: 'h2', eventName: 'stop', source: 'user', status: 'completed', statusMessage: null,
+    entries: [{ kind: 'warning', text: 'The tests were not run before the turn ended.' }, { kind: 'feedback', text: HOOK_FEEDBACK }], durationMs: 30 },
 ];
 const CHOICES = [
   { id: 'accept', label: 'Yes' },
@@ -65,7 +72,7 @@ function viewOf(now, first = false, image = '/w/shot.png') {
     { type: 'turnEnd', turnId: 'cx1', reason: 'endTurn', at: at(11), hookRuns: HOOK_RUNS },
   ];
   const second = [
-    { type: 'userMessage', text: 'Stop hook: the lint still fails.\nRun npm run lint and fix it.', synthetic: true, hook: true, at: at(20) },
+    { type: 'userMessage', text: HOOK_FEEDBACK, synthetic: true, hook: true, at: at(20) },
     { type: 'userMessage', text: 'Agent Tower notice, not a message from the user:\nThe command `make serve` this conversation left running has ended.', synthetic: true, at: at(20) },
     { type: 'userMessage', text: `${WAKEUP}Check the build again.`, at: at(20) },
     { type: 'turnStart', turnId: 'cx2', at: at(20) },
@@ -153,7 +160,13 @@ const PLAN_TABS = `return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filt
 /* t: { page, call, check, shot, until, sleep, frameWith } */
 async function run(t) {
   const { call, check, shot, until } = t;
-  const opened = await codexPage(t);
+  /* The stand-in answers Codex's settings methods too (test/fake-codex/settings.js), its user's and plugin's hooks trusted
+     already, so that the Codex settings Hook feedback opens list them. */
+  const settingsFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-own-')), 'settings.json');
+  const SETTINGS = require(path.join(__dirname, '..', '..', '..', 'fake-codex', 'settings.js'));
+  fs.writeFileSync(settingsFile, JSON.stringify({ config: { hooks: { state: { [SETTINGS.HOOK_KEY]: { trusted_hash: 'sha256:abc' }, 'user:hooks.json:stop:0:0': { trusted_hash: 'sha256:def' } } } } }));
+  const opened = await codexPage(t, { FAKE_CODEX_EXTRA: [path.join(__dirname, 'cx-timeline-rows.js'), path.join(__dirname, '..', '..', '..', 'fake-codex', 'settings.js')].join(path.delimiter),
+    FAKE_CODEX_SETTINGS_FILE: settingsFile });
   if (!check(!!opened, 'a new Codex conversation opens for the rows of a Codex conversation')) return;
   const { chat, uri } = opened;
   const folder = await call('return vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0] ? vscode.workspace.workspaceFolders[0].uri.fsPath : "";');
@@ -250,6 +263,16 @@ async function run(t) {
   const settingsOpen = clicked && await until(async () => { const tabs = await call(SETTINGS_TABS).catch(() => []); return tabs.length > settingsBefore.length ? tabs : null; }, 10000);
   const foldedAfter = await chat.evaluate(() => { const r = [...document.querySelectorAll('#log details.aside.cx-hook')].find((d) => !d.classList.contains('cx-notice')); return r ? r.classList.contains('cx-folded') : null; }).catch(() => null);
   check(!!settingsOpen && foldedAfter === foldedBefore, 'a click on Hook feedback opens the Codex settings, and the feedback stays as it was', { clicked, settingsOpen, settingsBefore, foldedBefore, foldedAfter });
+  /* It opens them at the layer of the hook that gave the feedback, as Codex's link does: the user's Stop hook, among the
+     runs the turn before it ended with. */
+  const settingsTab = settingsOpen ? await t.frameWith(t.page, '.nav-fold', 20000) : null;
+  const hookFolds = () => settingsTab.evaluate(() => {
+    const text = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
+    return { title: text(document.querySelector('header.head h1')), folds: [...document.querySelectorAll('main button.fold')].map((b) => [text(b.querySelector('.row-title')), b.getAttribute('aria-expanded')]) };
+  }).catch(() => null);
+  const layer = settingsTab ? await until(() => hookFolds().then((f) => (f && f.title === 'Hooks' && f.folds.length ? f : null)), 15000) : null;
+  check(!!layer && layer.folds.some(([n, x]) => n === 'User config' && x === 'true') && layer.folds.filter(([n]) => n !== 'User config').every(([, x]) => x === 'false'),
+    "the Codex settings open at Hooks with the user's hooks open, the layer of the Stop hook that gave the feedback, and the others folded", layer || (settingsTab && await hookFolds()));
   if (settingsOpen) {
     await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /codexSettings/i.test(x.input.viewType));
       if (t.length) await vscode.window.tabGroups.close(t); return t.length;`).catch(() => {});

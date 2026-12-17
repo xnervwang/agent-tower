@@ -54,6 +54,10 @@ const OFFICIAL = Object.freeze({
   recourseArrow: Object.freeze({ viewBox: '0 0 20 20', paths: 1, digest: '74ea7fbc5f663e71' }),
   /* The shield with a prompt in it before how many actions automatic review denied, beside Worked for. */
   denied: Object.freeze({ viewBox: '0 0 16 16', paths: 3, digest: '8187c7c93743ce25' }),
+  /* The × of the message box's cards, a paste's, a selection's and a whole file's: a 12px cross. */
+  remove: Object.freeze({ viewBox: '0 0 12 12', paths: 1, digest: '03c639dea8acdca1' }),
+  /* The check in a ring before Goal achieved in … under the turn that achieved a goal. */
+  achieved: Object.freeze({ viewBox: '0 0 16 16', paths: 2, digest: '041ffcc3bf2f84c3' }),
 });
 /* The goal bar's buttons' icons in OFFICIAL, by the button's name (goal-bar.js data-goal). */
 const GOAL_KEYS = Object.freeze({ clear: 'goalClear', pause: 'goalPause', resume: 'goalResume', edit: 'goalEdit' });
