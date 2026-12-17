@@ -261,7 +261,7 @@ test('a title the page puts on the element meanwhile shows in the tip; one it ta
   assert.equal(b.getAttribute('title'), '', 'the title the page emptied stays empty');
 });
 
-test('no tip where the element\'s own words say it whole, as a Monitor\'s name', () => {
+test('no tip where the element\'s own words already say all of it, as a Monitor\'s name does', () => {
   const p = page();
   const name = p.node('span');
   name.setAttribute('title', 'Monitor');
@@ -288,7 +288,7 @@ test('a button far down the message box gets its title back for the browser', ()
   sized(p, 45, 28.8);
   p.run();
   assert.equal(p.tip().hidden, true);
-  assert.equal(b.getAttribute('title'), 'Add', 'its title back');
+  assert.equal(b.getAttribute('title'), 'Add', 'it gets its title back');
   p.fire('pointermove', { target: glyph, clientX: 31, buttons: 0 });
   assert.equal(b.getAttribute('title'), 'Add', 'and not taken again while the pointer stays on it');
   composer.rect = rect(16, 807.5, 357, 883);

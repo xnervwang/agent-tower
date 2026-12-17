@@ -49,7 +49,7 @@ test('the cards of a grep and a search are headed by the folder they search, and
 test("a glob is headed by its absolute pattern's folder, else its path; its box shows the path where the title cannot", () => {
   const glob = (input, win = false) => ask('Glob', input, { win });
   assert.deepEqual(glob({ pattern: '/etc/*.conf' }), { label: 'Allow glob search in', place: '/etc', inputs: { Pattern: '/etc/*.conf', Path: undefined }, note: '', about: '' });
-  assert.equal(glob({ pattern: '/etc/hosts' }).place, '/etc', 'a pattern with no wildcard names a file, whose folder it is');
+  assert.equal(glob({ pattern: '/etc/hosts' }).place, '/etc', 'a pattern with no wildcard names a file, and the title shows that file\'s folder');
   assert.equal(glob({ pattern: '/srv/a/../b/**/*.js' }).place, '/srv/b', '".." takes off the name before it');
   assert.equal(glob({ pattern: '/w/a/../b/**/*.js' }).place, '', 'one that climbs out of a one-letter root names no folder');
   assert.equal(glob({ pattern: '/*.txt' }).place, '/');

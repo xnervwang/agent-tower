@@ -48,7 +48,7 @@ test('without anchor-scope the button sits among the row\'s parts just before th
   const gap = px(of(CHAT, '.tool-head').gap);
   const state = of(CHAT, 'body .tool-head .tool-state');
   assert.equal(b.position, 'relative', 'placed among the parts rather than by an anchor');
-  assert.equal(b.inset, 'auto', 'none of the anchored places left over');
+  assert.equal(b.inset, 'auto', 'no position left over from the anchored rules');
   assert.ok(Number(b.order) < Number(state.order) && Number(b.order) < Number(of(CHAT, 'body .tool-head .chev').order), 'before the state\'s words and the arrow');
   assert.equal(b['margin-left'], 'auto', 'pushed to the end of the row with them');
   assert.ok(!('margin' in b) && !('margin-right' in b), 'the space after it comes from the other rules (2px, or 6px before counts), as with the anchor');

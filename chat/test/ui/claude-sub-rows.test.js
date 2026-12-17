@@ -149,7 +149,7 @@ test('the filter\'s button has its fill only while a subagent runs', () => {
   assert.ok(at('claude-sub-rows.css') > at('claude-footer-marks.css'), 'after the rule that puts the row\'s focus rings inside');
 });
 
-test('a row\'s second line in the agent map is one line cut with an ellipsis', () => {
+test('a row\'s second line in the agent map stays on one line, cut with an ellipsis', () => {
   assert.equal(rule(CSS, 'body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .map-meta:not(.map-nums)'),
     'display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal;');
   assert.ok(at('claude-sub-rows.css') > at('agent-map-detail.css'));

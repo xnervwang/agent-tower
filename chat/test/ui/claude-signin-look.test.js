@@ -64,7 +64,7 @@ test("the welcome art above the heading is laid out as the Claude Code panel's n
   assert.deepEqual(inside('@media (max-height: 600px)', box), { 'aspect-ratio': '440 / 74' }, 'only a strip of it shows on a page 600px high or less');
   assert.deepEqual(inside('@media (max-height: 400px)', box), { display: 'none' }, 'no art on a page 400px high or less');
   assert.deepEqual(inside('@container (aspect-ratio > 440 / 184)', img), { '--head': 'calc(100% - 16.8cqw)', '--ground': 'calc(100% - 3.33cqw)',
-    'clip-path': 'polygon(0 var(--head), 38% var(--head), 38% var(--ground), 100% var(--ground), 100% 100%, 0 100%)' }, 'the strip cut to the figure and the ground');
+    'clip-path': 'polygon(0 var(--head), 38% var(--head), 38% var(--ground), 100% var(--ground), 100% 100%, 0 100%)' }, 'the strip is clipped to the figure and the ground');
   assert.deepEqual(inside('', 'body.vscode-light .cl-signin .signin-art img, body.vscode-high-contrast-light .cl-signin .signin-art img'), { '--ground': 'calc(100% - 4.59cqw)' },
     "in a light theme the ground sits a little higher");
   assert.ok(bare.indexOf('@media (max-height: 400px)') > bare.indexOf('@media (max-height: 600px)'), 'the rule for the shorter page comes after the other, as in the panel');

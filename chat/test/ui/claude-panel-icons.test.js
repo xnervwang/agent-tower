@@ -174,6 +174,6 @@ test('the untrusted folder\'s line has the panel\'s warning sign at the size use
   assert.match(fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8'), /trustLine\.append\(icon\('warning'\), text, acts\);/);
 });
 
-test('the words on a command\'s unusual characters and on a box of fields take the panel\'s warning', () => {
+test('the words about a command\'s unusual characters and about a box of fields get the panel\'s warning sign', () => {
   for (const f of ['command-odd.css', 'claude-input-box.css']) assert.match(read(f), /mask: var\(--cc-sign-warning\) center \/ contain no-repeat/, f);
 });
