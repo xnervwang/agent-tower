@@ -1148,6 +1148,35 @@ async function main() {
         check(!!ringBox && /10% of context remaining\./.test(ringBox) && /28\.8k \/ 32\.0k tokens \(90%\)/.test(ringBox) && ringBoxClosed,
           'hovered, the ring opens a box with what is left of the window and the count; Esc closes it', { ringBox, ringBoxClosed });
         await chat.hover('#input');
+        /* With where OpenCode compacts the conversation on its own, as the OpenCode engine gives it (a `context` event,
+           src/opencode/compaction-point.js), the box's first line says how much is left until then, as the Claude Code
+           panel says it of Claude Code: 20,000 tokens in use of the 170,000 at which OpenCode 2.4.1 compacts a
+           200,000-token window with no compaction buffer set. Without that point, with compaction.auto off, it says how
+           much of the window is left. The head is the view model's for those events. */
+        const viewModel = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
+        const ringModel = { id: 'fake/fake-large', name: 'Fake Large', contextWindow: 200000 };
+        const pointHead = (point) => {
+          const at = Date.now();
+          const events = [{ type: 'ui.model', model: ringModel, at }, { type: 'userMessage', text: 'Count.', at }, { type: 'turnStart', turnId: 'ring1', at },
+            { type: 'usage', input: 20000, output: 200, contextUsed: 20000, contextWindow: 200000, at },
+            ...(point ? [{ type: 'context', window: 200000, autoCompactAt: point, modelId: ringModel.id, at }] : []),
+            { type: 'turnEnd', turnId: 'ring1', reason: 'endTurn', at }];
+          const head = viewModel.toView(viewModel.reduceAll(events, viewModel.reduce(viewModel.initialState(), { type: 'ui.agent', engine: 'opencode' }), at)).head;
+          return { ...head, status: 'idle', title: 'Renamed in the fake run', queued: [], background: [] };
+        };
+        const firstLineWith = async (point) => {
+          await chat.evaluate((h) => window.postMessage({ type: 'update', items: [], head: h }, '*'), pointHead(point));
+          await sleep(300);
+          await chat.hover('#ring');
+          const lines = await until(() => chat.evaluate(() => { const b = document.getElementById('ctxBox'); return b && !b.hidden ? [...b.querySelectorAll(':scope > .ctx-remaining')].map((x) => x.textContent) : null; }), 5000);
+          await chat.press('#ring', 'Escape');
+          await until(() => chat.evaluate(() => document.getElementById('ctxBox').hidden), 5000);
+          await chat.hover('#input');
+          return lines;
+        };
+        const untilCompact = await firstLineWith(170000), noPoint = await firstLineWith(0);
+        check(!!untilCompact && untilCompact[0] === '88% of context remaining until auto-compact.' && !!noPoint && noPoint[0] === '90% of context remaining.',
+          'with where OpenCode compacts the conversation, the box over the ring says how much is left until then; without it, how much of the window is left', { untilCompact, noPoint });
         /* An arc with round caps reaches past each end of its dash. When the ring is nearly full, the dash is short enough
            that the caps leave a gap; with nothing used the arc is its least share (chat.js RING_LEAST), as the Claude Code
            panel draws a new conversation's ring. Each head carries the count and the window

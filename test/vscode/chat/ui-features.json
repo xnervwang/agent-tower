@@ -27,7 +27,7 @@
     "steps": ["fake-chat", "rename"], "looks": ["04z-tab-menu", "13-tab-menu", "13b-renamed"], "settings": [], "commands": ["agentTower.chat.renameConversation"], "views": [] },
   { "id": "session-info", "what": "The info box opened under the message box: the session, the folder, OpenCode and its process, the session database and the token mode; the button that mutes the chimes",
     "steps": ["fake-chat", "replies"], "looks": ["04y-info", "21-info"], "settings": [], "commands": [], "views": [] },
-  { "id": "context-ring", "what": "The context ring under the message box: outlined when little context is left, a gap before its start when nearly full, no arc when nothing is used; hovered, a box with what is left and the count, closed by Esc",
+  { "id": "context-ring", "what": "The context ring under the message box: outlined when little context is left, a gap before its start when nearly full, no arc when nothing is used; hovered, a box with what is left and the count, its first line saying how much is left until OpenCode compacts the conversation on its own where the engine gives that point and how much of the window is left where it does not, closed by Esc",
     "steps": ["fake-chat"], "looks": ["04y2-ring-low", "04y3-ring-box"], "settings": [], "commands": [], "views": [] },
   { "id": "fork-from-tab", "what": "Fork Conversation in the chat tab's menu opens a copy in a new tab, which Agent Tower's session list shows beside the conversation and a reply links by its title",
     "steps": ["fake-chat", "fork"], "looks": ["23-fork-rows", "23b-conversation-link"], "settings": [], "commands": ["agentTower.chat.forkConversation"], "views": [] },
