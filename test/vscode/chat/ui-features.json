@@ -1124,5 +1124,5 @@
   "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
 ,{ "id": "claude-h3-composer", "what": "The message box of a Claude Code page as the Claude Code panel's new look has it: the command menu for '/h3' and the Slash commands dialog list the program's built-in /h3-kept and leave out its /__h3-internal; Up in the empty box brings back the message of three lines sent before with the caret at its end and the box scrolled to its bottom, and one Down empties the box; with agentTower.chat.enableNewConversationShortcut on, Ctrl+N (Cmd+N on macOS) in the secondary side bar's page starts a new conversation there and opens no Untitled editor, and in a chat tab opens a new chat tab",
   "steps": ["claude-h3-composer"], "looks": ["claude-h3-composer-01-menu", "claude-h3-composer-02-recalled", "claude-h3-composer-03-sidebar-new"], "settings": ["agentTower.chat.claude.channels", "agentTower.chat.enableNewConversationShortcut"],
-  "commands": ["agentTower.chat.newClaudeConversation", "agentTower.chat.newConversationInSidebar", "agentTower.chat.newConversationFromPage"], "views": ["agentTower.chat.sidebarSecondary"] }
+  "commands": ["agentTower.chat.newClaudeConversation", "agentTower.chat.newConversationInSidebar"], "views": ["agentTower.chat.sidebarSecondary"] }
 ]

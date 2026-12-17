@@ -38,7 +38,8 @@ async function run(t) {
   const k = kit(t);
   const was = await k.channels();
   const engineWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("engine").globalValue;');
-  const keyWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("enableNewConversationShortcut").globalValue;');
+  const SHORTCUT = 'agentTower.chat.enableNewConversationShortcut';
+  const keyWas = await call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', SHORTCUT);
   const setChat = (name, v) => call('await vscode.workspace.getConfiguration("agentTower.chat").update(arg[0], arg[1] === null ? undefined : arg[1], vscode.ConfigurationTarget.Global); return true;', [name, v === undefined ? null : v]);
   const editors = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => x.label);');
   const sidebar = async () => ((await ext('return api.test.sidebar();')) || {}).current || '';
@@ -90,7 +91,7 @@ async function run(t) {
     check(!!down, '(H2) one Down empties the box again', await f.evaluate(readBox));
 
     // H3. Ctrl+N in the side bar, and in a tab.
-    await setChat('enableNewConversationShortcut', true);
+    await k.setting('agentTower.chat.enableNewConversationShortcut', true);
     await call(`await vscode.commands.executeCommand("${VIEW}.focus"); return true;`).catch(() => {});
     const empty = await sidebar();
     await call('return vscode.commands.executeCommand("agentTower.chat.newConversationInSidebar");');
@@ -124,7 +125,7 @@ async function run(t) {
     await page.keyboard.press('Escape').catch(() => {});
     for (const id of made) await k.close(id);
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
-    await setChat('enableNewConversationShortcut', keyWas).catch(() => {});
+    await k.setting('agentTower.chat.enableNewConversationShortcut', keyWas).catch(() => {});
     await setChat('engine', engineWas).catch(() => {});
     await k.putBack(was).catch(() => {});
   }
