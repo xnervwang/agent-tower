@@ -96,7 +96,9 @@ async function run(t) {
   const now = () => c.f.evaluate(read);
   const when = async (ok, ms = 20000) => (await until(async () => { const r = await now().catch(() => null); return r && ok(r) ? r : null; }, ms, 200)) || null;
   const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
-  const openMap = async () => { await c.f.click('#background > summary'); return when((r) => r.open && r.view === 'list' && r.rows.length >= 3); };
+  /* The map's list, once each background task's row says how long it has run: under a second it says nothing, as the
+     panel's does. */
+  const openMap = async () => { await c.f.click('#background > summary'); return when((r) => r.open && r.view === 'list' && r.rows.length >= 3 && r.rows.filter((x) => x.name !== RUN.agent.description).every((x) => !!x.time)); };
   const back = async () => { await c.f.click('#background .map-back'); return when((r) => r.view === 'list'); };
   const closeMap = async () => { await c.f.click('#background .map-close').catch(() => {}); await when((r) => !r.open, 10000); };
   const row = (r, name) => r.rows.find((x) => x.name === name) || null;
