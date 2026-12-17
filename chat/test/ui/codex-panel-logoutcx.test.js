@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Log Out of Codex only where Codex's page offers its Log out (src/engines/codex/account.js logOutOf(), as Codex's page
- * enables it: an Amazon Bedrock sign-in, or an OpenAI sign-in while the model provider needs one): against the Codex
- * engine and the stand-in app-server, a channel whose model provider takes no OpenAI sign-in is never asked
- * account/logout, its config.toml stays as it was and the Command Palette leaves the command out; a ChatGPT or Amazon
- * Bedrock sign-in still logs out after "Log out?" (chat/src/host/codex-commands.js).
+ * Log Out of Codex only where it is offered (src/engines/codex/account.js logOutOf(), as Codex's page enables its Log
+ * out: an OpenAI sign-in while the model provider needs one; Codex's page also has it for Amazon Bedrock, which is left
+ * out here): against the Codex engine and the stand-in app-server, a channel whose model provider takes no OpenAI
+ * sign-in, or that uses Amazon Bedrock, is never asked account/logout, its config.toml stays as it was and the Command
+ * Palette leaves the command out; a ChatGPT sign-in still logs out after "Log out?" (chat/src/host/codex-commands.js).
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -25,11 +25,11 @@ const PARTS = ['account', 'settings'].map((n) => path.join(ROOT, 'test', 'fake-c
 
 const read = (st) => ({ read: true, requiresOpenaiAuth: false, account: null, provider: null, ...st });
 
-test('logOutOf offers Log out as Codex\'s page enables it', () => {
+test('logOutOf offers Log out as Codex\'s page enables it, except for Amazon Bedrock', () => {
   const of = (st) => account.logOutOf(read(st), 'Work');
   assert.equal(of({ account: { type: 'chatgpt' }, requiresOpenaiAuth: true }).offered, true, 'a ChatGPT sign-in');
   assert.equal(of({ account: { type: 'apiKey' }, requiresOpenaiAuth: true }).offered, true, 'an API key');
-  assert.equal(of({ account: { type: 'amazonBedrock' } }).offered, true, 'an Amazon Bedrock sign-in, as Codex\'s page has Log out for it');
+  assert.equal(of({ account: { type: 'amazonBedrock' } }).offered, false, 'not an Amazon Bedrock sign-in: Codex\'s Log out takes the Bedrock provider out of config.toml');
   const vertex = of({ account: { type: 'gcp' } });
   assert.deepEqual([vertex.offered, vertex.why], [false, 'Codex uses Google Cloud Vertex AI, which takes no OpenAI sign-in, so there is nothing to log out of.']);
   const own = of({ provider: { id: 'ollama', name: 'Ollama', region: '' } });
@@ -75,7 +75,7 @@ async function until(fn, ms = 8000) {
   }
 }
 
-test('Log Out of Codex: a provider that takes no OpenAI sign-in is not logged out; ChatGPT and Amazon Bedrock are', async () => {
+test('Log Out of Codex: a provider that takes no OpenAI sign-in and Amazon Bedrock are not logged out; ChatGPT is', async () => {
   const own = channel('Local', { account: null, requiresOpenaiAuth: false }, { model_provider: 'ollama', model_providers: { ollama: { name: 'Ollama' } } });
   const chatgpt = channel('Work', { account: { type: 'chatgpt', email: 'someone@example.com', planType: 'plus' }, requiresOpenaiAuth: true }, {});
   const bedrock = channel('Cloud', { account: { type: 'amazonBedrock' }, requiresOpenaiAuth: false }, { model_provider: 'amazon-bedrock' });
@@ -129,12 +129,14 @@ test('Log Out of Codex: a provider that takes no OpenAI sign-in is not logged ou
     /* Codex tells the window the sign-in ended (account/updated with no auth mode): no channel is signed in to log out of now. */
     assert.equal(await until(() => key() === true), true, 'once that channel has logged out the command is left out again');
 
-    /* An Amazon Bedrock sign-in, which Codex's page logs out of. */
+    /* An Amazon Bedrock sign-in, which Codex's page logs out of, taking the Bedrock provider out of config.toml. */
     specs = [bedrock.spec];
     engine.channelsChanged && engine.channelsChanged(['Local', 'Work', 'Cloud']);
     const before = asked.length;
-    assert.equal(await signOut(), true, 'an Amazon Bedrock sign-in logs out after "Log out?", as Codex\'s page does');
-    assert.deepEqual([asked.length, bedrock.asked().includes('account/logout')], [before + 1, true]);
+    const bedrockToml = bedrock.toml();
+    assert.equal(await signOut(), false, 'an Amazon Bedrock sign-in does not log out');
+    assert.deepEqual([asked.length, bedrock.asked().includes('account/logout'), bedrock.toml()], [before, false, bedrockToml], 'no "Log out?", no account/logout, config.toml as it was');
+    assert.equal(told[told.length - 1], 'Codex uses Amazon Bedrock. Logging out would take its Amazon Bedrock settings out of config.toml, so Log out is not offered.');
   } finally {
     for (const s of subs) { try { s.dispose(); } catch (_) { /* gone */ } }
     try { await engine.dispose(); } catch (_) { /* stopped */ }
