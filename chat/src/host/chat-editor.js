@@ -136,6 +136,57 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *   engineOf(sessionId)      optional: the conversation's engine id, for an error that does not name it
  *   log(line)                optional
  */
+/* Whether the open conversation `entry` is a Codex one that waits for its first message, with no thread (its
+   standsBy()). */
+function waitsHere(entry) {
+  const c = entry && entry.conversation;
+  try { return !!c && typeof c.standsBy === 'function' && c.standsBy() === true; } catch (_) { return false; }
+}
+
+/*
+ * A tab's webview panel in a shape of its own, for a page that may give its tab to another conversation (handOver()):
+ * its events follow the tab's, and release() lets the page and its conversation go as the tab's closing would, its own
+ * onDidDispose firing, while the tab stays. dispose() closes the tab. `adopt` { text }, for the conversation that takes
+ * a page over, is its adoptsPage (src/ui/chat-panel.js).
+ */
+function relayPanel(panel, adopt = null) {
+  const gone = new Set(), changed = new Set();
+  let done = false;
+  const on = (set) => (fn, thisArg) => {
+    const f = (e) => fn.call(thisArg, e);
+    set.add(f);
+    return { dispose: () => set.delete(f) };
+  };
+  const fire = (set, e) => { for (const f of [...set]) { try { f(e); } catch (_) { /* the listener's own */ } } };
+  let subs = [];
+  const relay = {
+    get webview() { return panel.webview; },
+    get visible() { return !done && panel.visible === true; },
+    get active() { return !done && panel.active === true; },
+    get viewColumn() { return panel.viewColumn; },
+    get title() { return panel.title; },
+    set title(t) { if (!done) panel.title = t; },
+    get iconPath() { return panel.iconPath; },
+    set iconPath(v) { if (!done) panel.iconPath = v; },
+    adoptsPage: adopt,
+    reveal(column, preserveFocus) { if (!done) panel.reveal(column, preserveFocus); },
+    onDidChangeViewState: on(changed),
+    onDidDispose: on(gone),
+    get disposed() { return done; },
+    dispose() { if (!done) panel.dispose(); },
+    release() {
+      if (done) return;
+      done = true;
+      for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
+      fire(gone);
+      gone.clear();
+      changed.clear();
+    },
+  };
+  subs = [panel.onDidChangeViewState(() => { if (!done) fire(changed, { webviewPanel: relay }); }), panel.onDidDispose(() => relay.release())];
+  return relay;
+}
+
 class ChatEditorProvider {
   constructor(deps) {
     this.deps = deps;
@@ -145,6 +196,8 @@ class ChatEditorProvider {
     this.live = new Map();
     /* Session id -> the tabs still opening it (open()). */
     this.opening = new Map();
+    /* The panel -> { id, tab, release } of the conversation its page shows (attach()). */
+    this.shown = new Map();
   }
 
   /* Whether a tab other than `tab` that is still open is opening `id`: a tab opened again in the place of one that
@@ -235,9 +288,15 @@ class ChatEditorProvider {
 
   attach(id, tab, entry) {
     const { manager } = this.deps;
-    const { panel } = tab;
+    /* A Codex page that waits for its first message, which may give its tab to the conversation that message starts
+       (handOver()), and the page of the one that takes it over, have a panel of their own (relayPanel), which lets go of
+       the page without closing the tab. */
+    const relayed = !tab.panel.inSidebar && (!!tab.adopt || waitsHere(entry));
+    const panel = relayed ? relayPanel(tab.panel, tab.adopt || null) : tab.panel;
+    tab.adopt = null;
     const subs = [];
     manager.attach(id, panel);
+    if (panel !== tab.panel) manager.detach(id, tab.panel);
     try { if (this.deps.reopened) this.deps.reopened(id); } catch (_) { /* best effort */ }
     let view = null;
     try { view = this.deps.show(panel, entry) || null; } catch (e) {
@@ -283,12 +342,37 @@ class ChatEditorProvider {
     subs.push(manager.onDidChange((e) => { if (e && e.sessionId === id) retitle(); }));
     if (this.deps.onDidChangeLook) subs.push(this.deps.onDidChangeLook(retitle, id));
     subs.push(panel.onDidChangeViewState(front));
+    /* The page lets go of the conversation: the tab closed, or it was handed over to another (handOver()). */
+    const record = { id, tab, panel };
+    this.shown.set(tab.panel, record);
     subs.push(panel.onDidDispose(() => {
+      if (this.shown.get(tab.panel) === record) this.shown.delete(tab.panel);
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
       try { if (view && typeof view.dispose === 'function') view.dispose(); } catch (_) { /* gone */ }
       manager.detach(id, panel);
     }));
     front();
+  }
+
+  /*
+   * Hands the tab of this window that shows conversation `from` over to conversation `to`, started for `from`'s first
+   * message `text`: `from` lets go of it, and `to` takes over its page as it is, the message shown on it as it sends
+   * (src/ui/chat-panel.js adoptsPage), as the chat sidebar's page is taken over (src/host/chat-sidebar.js inPlaceOf).
+   * The tab keeps its resource, which VS Code does not change: the caller names `to` for it first (agenttower-source
+   * heirs). Resolves true once `to` has the page, false when it did not open there (the tab says why, as a tab of its
+   * own would), and null, with nothing changed, when no tab here shows `from`.
+   */
+  async handOver(from, to, { text = '' } = {}) {
+    const record = [...this.shown.values()].find((r) => r.id === from && !r.tab.gone && typeof r.panel.release === 'function');
+    if (!record || !to || to === from) return null;
+    const real = record.tab.panel;
+    record.panel.release();
+    const tab = { panel: real, gone: false, view: null, released: null, trying: null, again: false, uriTitle: '', adopt: { text: String(text || '') } };
+    real.onDidDispose(() => { tab.gone = true; this.settle(to, tab); });
+    this.log(`the tab of ${from} goes to ${to}, started for its first message`);
+    await this.open(to, tab);
+    const now = this.shown.get(real);
+    return !!now && now.id === to;
   }
 
   /* The tab keeps a page that says why `id` did not open, and is listed for reopen() and reopenFailed(). */
@@ -531,4 +615,4 @@ class ChatEditorProvider {
   log(line) { try { if (this.deps.log) this.deps.log(line); } catch (_) { /* not logged */ } }
 }
 
-module.exports = { ChatEditorProvider, page, heldText, whereOf, tabTitle };
+module.exports = { ChatEditorProvider, page, heldText, whereOf, tabTitle, relayPanel };

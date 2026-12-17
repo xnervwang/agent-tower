@@ -1052,8 +1052,11 @@ function start(context, log, gate, channel, core) {
         const list = [{ name: 'new', description: codex ? 'Start a blank chat in the same workspace' : `Start a new ${AGENTS[engine] || AGENTS.opencode} conversation`, icon: 'add' },
           { name: 'history', description: 'Open another conversation of this folder', icon: 'history' }];
         if (!child && canRenameHere(entry.id)) list.push({ name: 'rename', description: codex ? 'Rename the current conversation' : 'Rename this conversation', icon: 'edit' });
-        /* As the Claude Code panel words its /fork; the words typed after it are sent in the copy. */
-        if (backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Continue this session in a copy of it', icon: 'repo-forked', args: true });
+        /* As the Claude Code panel words its /fork; the words typed after it are sent in the copy. Not on a Codex page that
+           waits for its first message, which has no thread to branch: Codex's new chat page has no Branch chat. */
+        let waiting = false;
+        try { waiting = codex && typeof conv.standsBy === 'function' && conv.standsBy() === true; } catch (_) { waiting = false; }
+        if (!waiting && backend.canFork(entry.id)) list.push({ name: 'fork', description: 'Continue this session in a copy of it', icon: 'repo-forked', args: true });
         if (!codex && archiving.canArchive(core)) list.push({ name: 'archive', description: 'Archive this conversation in the conversation list', icon: 'archive' });
         /* `args`: what is typed after /goal is the objective. */
         if (codex) list.push({ name: 'goal', description: 'Set a goal to keep pursuing', icon: 'target', args: true });
@@ -1987,6 +1990,12 @@ function start(context, log, gate, channel, core) {
     return ok;
   }
 
+  /* The Codex conversations that wait in a tab whose first message is starting a conversation now, by id, with the
+     message as their page shows it ({ text }): the one started takes over that tab (startFromStandby, handTabOver). */
+  const tabHeirs = new Map();
+  /* The conversations given a tab's page this way since the window opened, whose tab keeps the resource of the one
+     that waited until it is opened again under its own after a reload (retitleTab). */
+  const handedOver = new Set();
   /*
    * Until its page loads, VS Code names a chat tab restored after a reload by the last part of its resource, so the
    * resource carries the title (agenttower-source uriOf). A conversation's title comes after its tab opened (OpenCode
@@ -2011,6 +2020,8 @@ function start(context, log, gate, channel, core) {
     const tab = chatTabs(id).find((t) => t.isActive && t.group.isActive);
     const s = manager.snapshot(id);
     if (!retitling || renaming.has(id) || !title || !tab || !s || s.activity === 'working' || s.activity === 'waiting') return;
+    /* A tab handed over keeps the page it was handed over with until a reload gives it a new one anyway (handTabOver). */
+    if (handedOver.has(id) && ap.rawSessionOfUri(tab.input.uri) !== id) return;
     if (ap.nameOfUri(tab.input.uri) === ap.tabName(title)) return;
     const chat = [...chats].find((c) => c.conversation && c.conversation.id === id);
     if (chat && tabsShowPanelTitles() && Math.max(s.lastUserAt || 0, s.lastReplyAt || 0) >= (chat.builtAt || 0)) return;
@@ -2154,6 +2165,13 @@ function start(context, log, gate, channel, core) {
     if (typeof givenTitle === 'string' && plainTitle(givenTitle).trim()) titles.set(s.id, plainTitle(givenTitle));
     if (temp) temporaries.of(engine).starting(s.id);
     if (where === 'none') return s.id;
+    /* Started for the first message of a Codex conversation that waited in a tab (startFromStandby): it takes over that
+       tab's page, as in the sidebar, rather than a tab of its own. */
+    const heir = where === 'tab' && replaces ? tabHeirs.get(String(replaces)) : null;
+    if (heir) {
+      const took = await handTabOver(String(replaces), s.id, heir);
+      if (took !== null) return took || temp ? s.id : '';
+    }
     /* `viewColumn`, the group its caller picked, as that of the tab of the one it is started in place of. */
     return (await openSession(s.id, where, viewColumn ? { viewColumn } : {})) || temp ? s.id : '';
   }
@@ -2315,6 +2333,21 @@ function start(context, log, gate, channel, core) {
   };
   let link = null;
   const interruptedNotice = 'Closing or reloading the window stopped a turn that was running in this conversation. Send your message again to continue.';
+  /* The chat tabs handed over to the conversation started for their first message (handTabOver), kept over a reload:
+     VS Code brings such a tab back under the resource of the one that waited, which names the one started for it
+     (agenttower-source heirs). A pair goes once no tab of this window has that resource any more, as once the tab is
+     opened again under its own (retitleTab). */
+  const HEIRS_KEY = 'agentTower.chat.tabHeirs';
+  const heirsMemo = context.workspaceState && typeof context.workspaceState.get === 'function' ? context.workspaceState : null;
+  const keepHeirs = () => { if (heirsMemo) Promise.resolve(heirsMemo.update(HEIRS_KEY, ap.heirs.list().length ? ap.heirs.list() : undefined)).catch(() => {}); };
+  if (heirsMemo) ap.heirs.load(heirsMemo.get(HEIRS_KEY, []));
+  subs.push(vscode.window.tabGroups.onDidChangeTabs((e) => {
+    if (!e || !e.closed || !e.closed.length || !ap.heirs.list().length) return;
+    const open = new Set(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => ap.isChatTab(t)).map((t) => ap.rawSessionOfUri(t.input.uri)));
+    const gone = ap.heirs.list().filter(([from]) => !open.has(from));
+    for (const [from] of gone) ap.heirs.drop(from);
+    if (gone.length) keepHeirs();
+  }));
   const editor = new ChatEditorProvider({
     manager,
     show,
@@ -2511,14 +2544,21 @@ function start(context, log, gate, channel, core) {
     const tabs = sidebar.current() === id ? [] : chatTabs(id);
     const inTab = tabs.length ? { where: 'tab', viewColumn: tabs[0].group.viewColumn } : {};
     /* A goal's words are not shown as a message: the goal is. */
-    if (!tabs.length) sidebar.inPlaceOf(id, { text: goal === true ? '' : text });
+    const shownText = goal === true ? '' : text;
+    if (!tabs.length) sidebar.inPlaceOf(id, { text: shownText });
+    /* In a tab the one started takes over the tab's page (newConversationId's `replaces`, handTabOver), where VS Code
+       shows the title a page gives its tab: before 1.106 a tab shows only the name its resource carries, which the tab
+       of the one that waited would keep, so the one started gets a tab of its own there. */
+    else if (tabsShowPanelTitles()) tabHeirs.set(id, { text: shownText });
     let next = '';
     try {
       next = await codexCmds.startInSidebar({ engine: 'codex', text, folder: conv.cwd || '', model, effort: value('effort'), mode: value('mode'),
         plan: value('collaborationMode') === 'plan', channel: value('channel'), goal: goal === true, extra: extra && typeof extra === 'object' ? extra : {}, name, replaces: id, ...inTab });
     } finally {
       if (!tabs.length) sidebar.inPlaceOf(null);
+      tabHeirs.delete(id);
     }
+    /* Its tabs close once the one started has a tab of its own; a tab handed over names that one now (chatTabs). */
     if (next && tabs.length) {
       for (const t of chatTabs(id)) await Promise.resolve(vscode.window.tabGroups.close(t, true)).catch((err) => log(`closing the tab of ${id}: ${(err && err.message) || err}`));
     }
@@ -2529,6 +2569,18 @@ function start(context, log, gate, channel, core) {
       try { await titleRecords.rename(next, name, { by: 'user' }, renameConversation); } catch (err) { log(`naming ${next} as its page asked: ${(err && err.message) || err}`); }
     }
     return !!next;
+  }
+  /* Conversation `to`, started for the first message `text` of `from`, which waits in a tab, takes over that tab's page
+     (the chat editor's handOver), the tab naming `to` from then on (agenttower-source heirs, kept over a reload):
+     true once it has, false when it did not open there (the tab says why), null when no tab here shows `from`. */
+  async function handTabOver(from, to, { text = '' } = {}) {
+    ap.heirs.set(from, to);
+    handedOver.add(to);
+    let took = null;
+    try { took = await editor.handOver(from, to, { text }); } catch (e) { log(`handing the tab of ${from} over to ${to} failed: ${(e && e.stack) || e}`); took = null; }
+    if (took === null) { ap.heirs.drop(from); handedOver.delete(to); }
+    keepHeirs();
+    return took;
   }
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
@@ -3770,6 +3822,8 @@ function start(context, log, gate, channel, core) {
         },
       },
       chatPages: () => [...chats].map((c) => c.conversation && c.conversation.id).filter(Boolean),
+      /* The conversation each chat tab of the window names, as the window takes it (agenttower-source sessionOfUri). */
+      tabConversations: () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => ap.isChatTab(t)).map((t) => ap.sessionOfUri(t.input.uri)),
       /* Draws the tab of conversation `id` as `engine`'s ('claude' or 'codex'; '' for its own) from its next change of look. */
       drawTabAs: (id, engine) => { if (engine === 'claude' || engine === 'codex') tabsDrawnAs.set(String(id), engine); else tabsDrawnAs.delete(String(id)); return true; },
       /* Gives the chat page of conversation `id` an event as its engine would send it, such as a plan request, which

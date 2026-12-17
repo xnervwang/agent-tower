@@ -245,11 +245,22 @@
   const ROW_AGAIN = 16;
   /* The room between the information and chime buttons, as between Codex's controls (the page's CSS). */
   const TOOLS_GAP = 5;
-  /* The model button's words, as a conversation's pill has them: "5.5 High". */
+  /* The model button's words, as a conversation's pill has them: "5.5 High"; a model Codex does not list named by
+     Codex's catalog where it has it, as a hidden model config.toml names (info.hidden, codex-chrome.js pillKnown). */
   function modelLabel(info, model, effort) {
-    const known = ((info && info.models) || []).find((x) => x && x.id === model) || null;
+    const known = ((info && info.models) || []).find((x) => x && x.id === model) || chromeOf().pillKnown(model, null, info && info.hidden) || null;
     const w = chromeOf().modelWords(model, known, effort);
     return [w.model, w.effort].filter(Boolean).join(' ');
+  }
+  /* The model and effort the new conversation runs, from what the host says (codex-cmds.js home()): a hidden model's
+     effort as a conversation's page takes it (codex-chrome.js hiddenOption). */
+  function homeChoice(info) {
+    const model = String((info && info.model) || '');
+    let effort = String((info && info.effort) || '');
+    const hidden = chromeOf().pillKnown(model, null, info && info.hidden);
+    const given = hidden ? chromeOf().hiddenOption(effort, hidden) : null;
+    if (given) effort = given.value;
+    return { model, effort };
   }
   /* What goes with the message from what was picked. */
   function picksOf(H, text) {
@@ -888,7 +899,7 @@
       if (!info || !modelShell) return;
       if (homeDrag && homeDrag.dragging()) { homeHeld = true; return; }
       const models = info.models || [];
-      const known = models.find((x) => x.id === H.model) || null;
+      const known = models.find((x) => x.id === H.model) || CH.pillKnown(H.model, null, info.hidden) || null;
       const efforts = known && Array.isArray(known.efforts) && known.efforts.length ? known.efforts : H.effort ? [H.effort] : [];
       const set = CH.defaultSet(models.map((m) => ({ id: m.id, efforts: m.efforts })));
       const slug = String(H.model || '').replace(/^codex\//, '');
@@ -896,6 +907,7 @@
       if (H.explicit === null && set.length) H.explicit = !set.includes(`${slug}:${H.effort}`);
       const names = {};
       for (const m of models) names[String(m.id).replace(/^codex\//, '')] = m.name;
+      if (known && !names[slug]) names[slug] = known.name;
       const explicit = H.picked || H.explicit === true;
       const s = CH.sliderOf({ set, names, model: H.model, effort: H.effort, picked: explicit, efforts });
       /* The head is the "Select model" button (codex-chrome.js pickerHead): on Codex's default slider the pair in one
@@ -1271,7 +1283,7 @@
         else if (H.codex && H.codex.modelState === 'failed') H.codex.modelState = homeRetries.failed();
         if (H.codex && !H.codex.modes.some((x) => x.value === H.mode)) H.mode = typeof m.mode === 'string' ? m.mode : '';
         const info = modelInfo();
-        if (info && (!H.model || !H.picked)) { H.model = String(info.model || ''); H.effort = String(info.effort || ''); }
+        if (info && (!H.model || !H.picked)) ({ model: H.model, effort: H.effort } = homeChoice(info));
         H.ide = H.codex && typeof m.ide === 'boolean' ? m.ide : null;
         if (H.codex) toolsFrom(m.tools);
         if (!H.codex) { closePop(false); H.plan = false; H.goal = false; H.files = []; H.refs = []; H.model = ''; H.effort = ''; H.picked = false; H.explicit = null; }
@@ -1330,5 +1342,5 @@
 
   return { SETTINGS_ROWS, PLACEHOLDER, MODE_ICONS, MODE_HOVER, MODEL_KEY, modelHover, ADD_HOVER, IDE_WORDS, ideTip, GOAL_WORDS, PLAN_WORDS, TIP_GAP, TIP_GAP_MENU, TIP_EDGE, CLEAR_MARK, FULL_ACCESS_WORDS, cyberModel,
     plusRows, atToken, namedIn, pickModel, slashMatcher, slashScore, goalQuery, beyondCommand, slashRows, slashToken, mcpRows, MCP_NONE, homeStatusRows, TOAST_MS, FEEDBACK_WORDS, TOOLS_GAP,
-    INFO_ROWS, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ROW_KEEP, ROW_AGAIN, modelLabel, picksOf, create };
+    INFO_ROWS, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ROW_KEEP, ROW_AGAIN, modelLabel, homeChoice, picksOf, create };
 }));
