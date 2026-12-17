@@ -37,6 +37,9 @@ const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
+/* A 1px edge as the page computes it: 1px, or a little more where the screen's scale gives a hairline more than one
+   device pixel (1.44px on a display scaled by 1.44). */
+const hair = (v) => { const n = parseFloat(v); return n >= 1 && n < 1.5; };
 const COPIED = 'Copied to clipboard (5 characters, 1 line)';
 const DENY_WORDS = 'Change only the first line instead';
 const ARTIFACT_URL = require('../helper/stand-in-turns/claude-log-gaps-artifact').ART.url;
@@ -268,7 +271,7 @@ async function run(t) {
         const r = await until(async () => { const x = await d.f.evaluate(lgDeclined).catch(() => null); return x && x.words === DENY_WORDS ? x : null; }, 30000, 300);
         if (check(!!r, `the declined call shows "${DENY_WORDS}" in a box of its own`, r || await d.f.evaluate(lgDeclined).catch(() => null))) {
           check(!r.outShown || !r.outText.includes(DENY_WORDS), 'the words are not written in the call\'s OUT box', r);
-          check(r.bg === r.want.bg && r.radius === '12px' && r.edge === '1px' && r.padding === '7px 11px' && r.fontSize === r.want.fontSize && r.color === r.want.color && r.fontFamily !== r.mono,
+          check(r.bg === r.want.bg && r.radius === '12px' && hair(r.edge) && r.padding === '7px 11px' && r.fontSize === r.want.fontSize && r.color === r.want.color && r.fontFamily !== r.mono,
             `the box is your message's fill ${r.want.bg} (${r.bg}), 1px edge, 12px corners, 7px 11px in, the strong ink ${r.want.color} (${r.color}) at the chat's size, not the command's type`, r);
           check(r.text.startsWith('You:') && r.leadClip === 'inset(50%)', '"You:" goes before the words for a screen reader only', r);
           await shot('claude-log-gaps-00-declined', { features: ['claude-log-gaps'], part: common.EDITOR,
@@ -305,7 +308,7 @@ async function run(t) {
     const look = await c.f.evaluate(lgCopiedLook).catch((e) => ({ error: String(e) }));
     check(!!look && !look.error && !look.timeShown && look.color === look.quiet && Math.abs(look.fontSize - look.size * 12 / 13) <= 0.5 && Math.abs(look.wordsIn - 20) <= 0.5,
       'the /copy line has no time, its words in the quiet ink at 12/13 of the chat\'s size, 20px in, as the panel\'s own notes', look);
-    check(!!look && look.dash && look.dash.content === '""' && Math.abs(look.dash.left - 3) <= 0.5 && Math.abs(look.dash.width - 7) <= 0.5 && look.dash.border === '1px solid',
+    check(!!look && look.dash && look.dash.content === '""' && Math.abs(look.dash.left - 3) <= 0.5 && Math.abs(look.dash.width - 7) <= 0.5 && hair(look.dash.border) && / solid$/.test(look.dash.border),
       'and a 7px dash before them in the column of the dots', look && look.dash);
     const copied = await call('return vscode.env.clipboard.readText();');
     check(copied === 'READY', `the clipboard holds the reply (${JSON.stringify(copied)})`, copied);
@@ -372,9 +375,9 @@ async function run(t) {
       // LG8. The worktree bar.
       const b = r.bar;
       if (check(!!b, `${tag}: the worktree bar shows`, r)) {
-        check(near(b.box.left - b.parent.left, 16) && near(b.parent.right - b.box.right, 16) && near(b.box.height, 36) && b.radius === '12px' && b.edge === '1px',
+        check(near(b.box.left - b.parent.left, 16) && near(b.parent.right - b.box.right, 16) && near(b.box.height, 34 + 2 * parseFloat(b.edge)) && b.radius === '12px' && hair(b.edge),
           `${tag}: the worktree bar is a card 16px in from each side, 36px high, 1px edge, 12px corners (${b.box.left - b.parent.left}, ${b.parent.right - b.box.right}, ${b.box.height}, ${b.radius}, ${b.edge})`, b);
-        check(near(b.open.height, 24) && px(b.openWeight) === 500 && b.openEdge === '1px' && !!b.mono && b.nameFont.includes(b.mono.split(',')[0].replace(/["']/g, '').trim()),
+        check(near(b.open.height, 24) && px(b.openWeight) === 500 && hair(b.openEdge) && !!b.mono && b.nameFont.includes(b.mono.split(',')[0].replace(/["']/g, '').trim()),
           `${tag}: Open is a bordered button 24px high at weight 500 (${b.open.height}px, ${b.openWeight}); the tree's name in code type (${b.nameFont})`, b);
         check(b.bgColor === b.page && b.ink === b.wantInk,
           `${tag}: the card is on the page's own ground (${b.bgColor}), its words three parts quiet ink to one strong (${b.ink})`, b);
