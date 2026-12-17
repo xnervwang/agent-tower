@@ -7,14 +7,16 @@
  * A Claude Code question's card folded to its row of headers, as the Claude Code panel's new look folds it, for
  * test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js, helper/stand-in-turns/claude-folded-ask.js).
  *
- * The turn asks one question under the header "Rates". Its card, open, keeps 10px above and below and its row of
- * headers 1px over and 3px under the header, which is in the card's quiet ink. Folded with its fold button, in Dark
+ * The turn asks one question under the header "Rates". Its card, open, keeps 10px above and below; the question fits,
+ * so its header is cut to nothing and the row of the fold and cancel buttons stands 8px in from the card's top right
+ * corner, the header in the card's quiet ink. Folded with its fold button, in Dark
  * 2026, Light 2026, Default High Contrast and Default High Contrast Light, the card keeps 4px above and below and the
  * row is the header's own height, so the card is its two borders, 4px, the header's height (28.4px) and 4px high, the
  * header at the row's top and nothing of the card under it; the header is in the strong ink, which is the panel's
  * formula for it from the theme's text colour. Opened again the card's spacing and the header's quiet ink come back.
- * Answered, the turn asks two questions on one card, which folded is the same height with both headers in its row;
- * cancelled from its × the turn ends. Colours are compared as the page resolves them, lengths within half a pixel. The
+ * Answered, the turn asks two questions on one card, open with its row of headers 1px over and 3px under them, which
+ * folded is the same height with both headers in its row; opened and cancelled from its × the turn ends. Colours are
+ * compared as the page resolves them, lengths within half a pixel. The
  * theme is put back as it was.
  */
 const C = require('./t2-cards');
@@ -47,9 +49,9 @@ function readAsk() {
   const cs = getComputedStyle(q);
   const head = q.querySelector('.q-card-head');
   const hs = getComputedStyle(head);
-  out.question = { folded: q.classList.contains('q-folded'), card: box(q), border: parseFloat(cs.borderTopWidth), borderBottom: parseFloat(cs.borderBottomWidth),
+  out.question = { folded: q.classList.contains('q-folded'), cut: q.dataset.oneHead === 'cut', card: box(q), border: parseFloat(cs.borderTopWidth), borderBottom: parseFloat(cs.borderBottomWidth),
     padTop: parseFloat(cs.paddingTop), padBottom: parseFloat(cs.paddingBottom), padLeft: parseFloat(cs.paddingLeft),
-    head: { ...box(head), marginTop: parseFloat(hs.marginTop), marginBottom: parseFloat(hs.marginBottom), marginRight: parseFloat(hs.marginRight),
+    head: { ...box(head), position: hs.position, marginTop: parseFloat(hs.marginTop), marginBottom: parseFloat(hs.marginBottom), marginRight: parseFloat(hs.marginRight),
       padTop: parseFloat(hs.paddingTop), padBottom: parseFloat(hs.paddingBottom) },
     tabs: [...head.querySelectorAll('.q-tab')].filter(shown).map((t) => ({ ...box(t), words: t.textContent.trim(), one: t.classList.contains('q-tab-one'),
       color: getComputedStyle(t).color, weight: getComputedStyle(t).fontWeight })),
@@ -88,9 +90,11 @@ async function run(t) {
     && q.head.padTop === 0 && q.head.padBottom === 0 && q.tabs.length === headers && q.tabs.every((x) => near(x.height, 28.4) && near(x.top, q.head.top))
     && near(q.head.height, q.tabs[0].height) && near(q.head.top, q.card.top + q.border + 4)
     && near(q.card.height, q.border + 4 + q.tabs[0].height + 4 + q.borderBottom) && near(q.card.height, 38.4) && q.below === 0;
-  /* Open, as before: 10px above and below, the row 1px over and 3px under its headers, 4px of it over the card's top
-     padding. */
-  const openCard = (q) => !!q && !q.folded && q.padTop === 10 && q.padBottom === 10 && q.head.marginTop === -4 && q.head.padTop === 1 && q.head.padBottom === 3 && q.below > 0;
+  /* Open: 10px above and below; the row 1px over and 3px under its headers, 4px of it over the card's top padding, or,
+     for one question that fits (`cut`), the row laid over the card's top 8px in from its edge with nothing around it. */
+  const openCard = (q, cut = false) => !!q && !q.folded && q.padTop === 10 && q.padBottom === 10 && q.below > 0 && q.cut === cut
+    && (cut ? q.head.position === 'absolute' && q.head.marginTop === 0 && q.head.padTop === 0 && q.head.padBottom === 0 && near(q.head.top, q.card.top + q.border + 8)
+      : q.head.marginTop === -4 && q.head.padTop === 1 && q.head.padBottom === 3);
   let changedTheme = false;
   try {
     await C.send(f, MESSAGE);
@@ -99,7 +103,7 @@ async function run(t) {
     const asked = await once((x) => !!x.question && x.question.tabs.length === 1, 30000);
     const q1 = asked.question;
     if (!check(!!q1 && !q1.folded && q1.tabs[0].one && q1.tabs[0].words === ASK.one[0].header, 'the question comes as a card above the message box, open, headed by "Rates" alone', asked)) return;
-    check(openCard(q1), 'open, the card keeps 10px above and below and its row of headers 1px over and 3px under "Rates"', q1);
+    check(openCard(q1, true), 'open, the card keeps 10px above and below, "Rates" cut and the row of its buttons 8px in from the card\'s top right corner', q1);
     check(sameColour(q1.tabs[0].color, q1.quiet) && !sameColour(q1.tabs[0].color, q1.strong) && q1.tabs[0].weight === '600', 'open, "Rates" is in the card\'s quiet ink, in bold', q1 && { tab: q1.tabs[0], quiet: q1.quiet, strong: q1.strong });
 
     // FA2. Folded with its fold button: 4px above and below the header, which is in the strong ink, in each theme.
@@ -113,13 +117,13 @@ async function run(t) {
       check(!!q && sameColour(q.tabs[0].color, q.strong) && sameColour(q.strong, q.panelStrong) && (tag.startsWith('high-contrast') || !sameColour(q.tabs[0].color, q.quiet)),
         `${themeName}: folded, "Rates" is in the strong ink, the panel's from the theme's text colour`, q && { tab: q.tabs[0].color, strong: q.strong, panel: q.panelStrong, quiet: q.quiet });
       const look = { features: ['claude-folded-ask'], part: C.EDITOR };
-      const tail = 'Not: the question or its answers under the row, a gap above "Rates" larger than the one under it, "Rates" in the grey of the fold and × buttons.';
+      const tail = 'Not: the question or its answers under the row, a gap above "Rates" larger than the one under it, "Rates" in the grey of the fold button, a × at the row\'s right end.';
       if (tag === 'dark') {
         await shot('claude-folded-ask-01-dark', { ...look,
-          expect: `A Claude Code chat tab in Dark 2026. Right above the message box the question's card folded to one thin row: a small blue dot, then "Rates" in bold in a bright, near white ink, brighter than the grey fold arrow and × at the right end of the row, with as little room above the word as below it. ${tail}` });
+          expect: `A Claude Code chat tab in Dark 2026. Right above the message box the question's card folded to one thin row: a small blue dot, then "Rates" in bold in a bright, near white ink, brighter than the grey "Waiting for your answer…" and fold arrow at the right end of the row, with as little room above the word as below it. ${tail}` });
       } else if (tag === 'light') {
         await shot('claude-folded-ask-02-light', { ...look,
-          expect: `The same tab in Light 2026: the folded card one thin row, "Rates" in bold in a near black ink, darker than the grey fold arrow and ×, with as little room above it as below it. ${tail}` });
+          expect: `The same tab in Light 2026: the folded card one thin row, "Rates" in bold in a near black ink, darker than the grey "Waiting for your answer…" and fold arrow, with as little room above it as below it. ${tail}` });
       } else if (tag === 'high-contrast') {
         await shot('claude-folded-ask-03-high-contrast', { ...look,
           expect: `The same tab in the black high contrast theme: the folded card framed in the theme's border colour, one thin row, "Rates" in bold in white. ${tail}` });
@@ -137,7 +141,7 @@ async function run(t) {
     await C.tap(f, '.question.cc-ask.docked .q-card-fold');
     const opened = await once((x) => !!x.question && !x.question.folded && x.question.below > 0);
     const qo = opened.question;
-    check(openCard(qo) && sameColour(qo.tabs[0].color, qo.quiet), 'opened again, the card keeps 10px above and below and "Rates" is quiet again', qo);
+    check(openCard(qo, true) && sameColour(qo.tabs[0].color, qo.quiet), 'opened again, the card keeps 10px above and below and "Rates" is quiet and cut again', qo);
 
     // FA4. Answered: two questions on one card, which folded is as high as the one question's, both headers in its row.
     await f.locator('.question.cc-ask.docked .q-field:not([hidden]) label.q-option', { hasText: ASK.one[0].options[0].label }).first().click();
@@ -149,9 +153,12 @@ async function run(t) {
     const fold2 = await once((x) => !!x.question && x.question.folded && x.question.tabs.length === 2);
     check(foldedCard(fold2.question, 2), 'folded, the card of two questions keeps 4px above and below its two headers and is 38.4px high', fold2.question);
     await shot('claude-folded-ask-05-two', { features: ['claude-folded-ask'], part: C.EDITOR,
-      expect: 'A Claude Code chat tab. Right above the message box the card of two questions folded to one thin row: a small blue dot, then the headers "Region" (underlined) and "Currency", with the fold arrow and the × at the right end, as thin as the one question\'s folded card. Not: a question or its answers under the row, the row taller than its headers.' });
+      expect: 'A Claude Code chat tab. Right above the message box the card of two questions folded to one thin row: a small blue dot, then the headers "Region" (underlined) and "Currency", then "Waiting for your answer…" in grey and the fold arrow at the right end, as thin as the one question\'s folded card. Not: a × at the right end, a question or its answers under the row, the row taller than its headers.' });
 
-    // FA5. Cancelled from its ×: the card goes and the turn ends with its reply, the page logging no error.
+    // FA5. Opened and cancelled from its × (a folded card has none): the card goes and the turn ends with its reply, the
+    // page logging no error.
+    await C.tap(f, '.question.cc-ask.docked .q-card-fold');
+    await once((x) => !!x.question && !x.question.folded);
     await C.tap(f, '.question.cc-ask.docked .q-card-close');
     const ended = await until(async () => { const r = await f.evaluate(C.readCards); return r.status === 'idle' && r.log.includes(ASK.done) ? r : null; }, 30000, 300);
     const gone = await read();

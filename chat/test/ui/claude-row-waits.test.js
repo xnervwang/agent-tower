@@ -137,7 +137,7 @@ test('the page holds a change row while its card is open, draws it again as the 
     "the card draws its call's row again once it is drawn, folded, unfolded or answered");
   const foldAt = PAGE.indexOf("const folded = !decided && foldedAsks.includes(item.requestId);");
   assert.ok(foldAt > 0 && PAGE.indexOf('entry.holdsCall !== (!decided && !folded)') > foldAt, 'after the card knows whether it is folded');
-  assert.match(PAGE, /if \(entry && entry\.head === toolHead && !entry\.el\.classList\.contains\('asking'\) && \(!HR \|\| HR\.opens\(entry\)\)\) \{ setOpen\(entry, !entry\.open\); fill\(entry, entry\.item\); \}/,
+  assert.match(PAGE, /if \(entry && entry\.head === toolHead && !entry\.el\.classList\.contains\('asking'\) && \(!HR \|\| HR\.opens\(entry\)\)\) \{ entry\.touched = true; setOpen\(entry, !entry\.open\); fill\(entry, entry\.item\); \}/,
     'a click on a held head, or Enter or Space on it, which the page turns into a click, opens nothing');
 });
 

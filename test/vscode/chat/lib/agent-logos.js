@@ -693,6 +693,11 @@ async function run(t) {
         `empty look: a ${NAMES[agent]} page's wordmark stays where it is while the message box grows by three lines`,
         { box: before && tall && [before.formTop, tall.formTop], wordmark: before && tall && [before.wordmark, tall.wordmark] });
       await f.fill('#input', '').catch(() => {});
+      /* AL7c. A Claude Code page's wordmark as high as the panel's at two widths, a row of Recent sessions under the
+         pointer as the panel lights it, and the rows' times moving on (lib/claude-empty-page.js). */
+      if (agent === 'claude') {
+        await require('./claude-empty-page').run({ page, id, check, shot, until, lookTheme, themes: LOOK_THEMES, share, layout, pageOf, clear, markGroup, width: LOOK_WIDTH, slack: LOOK_SLACK });
+      }
 
       // AL7b. The same page in Dark 2026 on shorter pages, its group split under it: the words give way as the Claude
       // Code panel's do, Recent sessions cut away whole once it has no room (shortOff); with sixteen lines the box

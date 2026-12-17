@@ -1083,7 +1083,9 @@ function start(context, log, gate, channel, core) {
         /* The history list above the message box, which the history button also opens and closes; without the
            session list's rows, the Command Palette's Open Conversation. */
         if (name === 'history') return history.available() ? history.show(panel.webview, { at: 'bottom', toggle: true }) : pickConversation();
-        if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id);
+        /* With words, from the title button of a Claude Code conversation's header (media/claude-page-head.js): the new
+           title, with no box to ask for it. */
+        if (name === 'rename') return vscode.commands.executeCommand(`${brand.prefix}.renameConversation`, entry.id, typeof text === 'string' ? text : undefined);
         if (name === 'fork') return forkThenSend(entry.id, typeof text === 'string' ? text : '');
         if (name === 'archive') return vscode.commands.executeCommand(`${brand.prefix}.archiveConversation`, entry.id);
         if (name === 'goal') return vscode.commands.executeCommand(`${brand.prefix}.setGoal`, entry.id, typeof text === 'string' ? text : '');
@@ -2783,8 +2785,9 @@ function start(context, log, gate, channel, core) {
       if (arg !== undefined && !id) return false;
       return id ? openSession(id, 'tab', { fromList: !!(arg && arg.fromList === true) }) : pickConversation();
     }),
-    /* From a chat tab's editor title bar and its tab's context menu. */
-    vscode.commands.registerCommand(`${brand.prefix}.renameConversation`, async (arg) => {
+    /* From a chat tab's editor title bar and its tab's context menu, and from a page's /rename. `given`: a title to
+       rename it with, without asking; a menu's second argument, which is not a string, is ignored. */
+    vscode.commands.registerCommand(`${brand.prefix}.renameConversation`, async (arg, given) => {
       const id = conversationOf(arg);
       if (!id) return false;
       if (!backend.canRename(id)) { tell(`${engineLabel(id)} cannot rename this conversation from here.`); return false; }
@@ -2792,8 +2795,9 @@ function start(context, log, gate, channel, core) {
       const s = manager.snapshot(id);
       /* A Codex conversation's box asks as Codex Plus's does; the title it starts with is selected whole. */
       const prompt = backend.engineOf(id) === 'codex' ? 'A new title for this Codex conversation' : 'New title for the conversation';
-      const title = await vscode.window.showInputBox({ prompt, value: plainTitle((s && s.named && s.title) || titleOf(id)),
-        validateInput: (v) => (plainTitle(v).trim() ? null : 'Enter a title.') });
+      const title = typeof given === 'string' && plainTitle(given).trim() ? given
+        : await vscode.window.showInputBox({ prompt, value: plainTitle((s && s.named && s.title) || titleOf(id)),
+          validateInput: (v) => (plainTitle(v).trim() ? null : 'Enter a title.') });
       if (title === undefined || !plainTitle(title).trim()) return false;
       /* The sidebar's Codex conversation that waits has no thread to hold a name: the name is kept for the one its first
          message starts. */
@@ -3778,7 +3782,7 @@ function start(context, log, gate, channel, core) {
         if (c && typeof c.conversation.dispose === 'function') c.conversation.dispose();
         return !!c;
       },
-      sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId, standby: sidebar.standbyOne() }),
+      sidebar: () => ({ current: sidebar.current(), viewId: sidebar.viewId, standby: sidebar.standbyOne(), ahead: sidebar.aheadOne() !== null }),
       /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
       keptDraft: (id) => draftRecord.get(String(id || '')),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),

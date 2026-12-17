@@ -92,7 +92,7 @@ function readBox() {
     };
   });
   probe.remove();
-  return { kind, theme: document.body.dataset.vscodeThemeName || '', place: document.documentElement.dataset.place || '', bg, fg, want, boxes };
+  return { kind, theme: document.body.dataset.vscodeThemeName || '', place: document.documentElement.dataset.place || '', bg, fg, want, boxes, dpr: window.devicePixelRatio };
 }
 
 /* Whether colours `a` and `b` are the same within one of a channel and .01 of alpha. */
@@ -127,13 +127,16 @@ async function run(t) {
       }, 20000, 200) || await c.f.evaluate(readBox).catch(() => null);
       if (!check(!!v && v.kind === tag && v.theme === name && v.boxes.length === BOX.calls.length, `${name}: the four commands' boxes are open on what they printed`, v)) continue;
       const hc = tag.startsWith('high-contrast');
+      /* What a 1px edge reads as: Chromium draws it at least one device pixel wide, so in a window zoomed out (the
+         runner's small macOS screen, level -2) it reads wider than 1px. */
+      const hair = Math.max(1, Math.floor(v.dpr + 1e-6)) / v.dpr;
       const boxOf = (key) => v.boxes.find((b) => b.command === BOX.calls.find((x) => x.key === key).command) || null;
 
       // SB1. The box's edge: 1px all round, in the colour the panel's formula gives for the theme.
       for (const call1 of BOX.calls) {
         const b = boxOf(call1.key);
-        check(!!b && b.edge.every((e) => e.width === 1 && e.style === 'solid' && same(e.color, v.want.edge)),
-          `${name}: the box of "${call1.command.replace(/\n/g, '\\n')}" has a 1px edge in the panel's colour for it`, b && { edge: b.edge, want: v.want.edge, bg: v.bg });
+        check(!!b && b.edge.every((e) => near(e.width, hair) && e.style === 'solid' && same(e.color, v.want.edge)),
+          `${name}: the box of "${call1.command.replace(/\n/g, '\\n')}" has a 1px edge in the panel's colour for it`, b && { edge: b.edge, want: v.want.edge, bg: v.bg, hair });
       }
       if (themeName === 'Dark 2026') check(v.want.edge[3] > 0.99, 'Dark 2026: the edge shows, its editor being darker than .2', { want: v.want.edge, bg: v.bg });
       else if (themeName === 'Light 2026') check(v.want.edge[3] > 0.05 && v.want.edge[3] < 0.2, 'Light 2026: the edge is the faint hairline', v.want.edge);
@@ -148,8 +151,8 @@ async function run(t) {
         if (call1.oneRow && !hc) {
           check(b.line.width === 0 && near(b.margin, -6), `${name}: under "${words}" no line parts it from its output, which starts 6px higher`, { line: b.line, margin: b.margin });
         } else {
-          check(b.line.width === 1 && b.line.style === 'solid' && same(b.line.color, v.want.line) && near(b.margin, 0),
-            `${name}: under "${words}" a 1px line in the panel's colour for it parts it from its output`, { line: b.line, want: v.want.line, margin: b.margin });
+          check(near(b.line.width, hair) && b.line.style === 'solid' && same(b.line.color, v.want.line) && near(b.margin, 0),
+            `${name}: under "${words}" a 1px line in the panel's colour for it parts it from its output`, { line: b.line, want: v.want.line, margin: b.margin, hair });
         }
       }
       const longer = boxOf('longer');
