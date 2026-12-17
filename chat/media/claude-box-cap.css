@@ -216,3 +216,15 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .b
   outline: 1px dashed var(--vscode-focusBorder);
   outline-offset: -1px;
 }
+
+/* What else a request is about (an address, a query, a host), spaced as the panel spaces its box: nothing over the
+   boxes but the box's own 2px, 5px over and under its words, and 6px under the boxes, which a card under 400 takes off
+   its last block (claude-view-under.css) and which is 1px over and under under 360 there. */
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-boxes {
+  margin-top: 0;
+  margin-bottom: 6px;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) .perm-box-text {
+  margin-top: 2px;
+  padding-block: 5px;
+}
