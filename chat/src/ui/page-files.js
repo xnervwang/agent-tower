@@ -177,6 +177,10 @@ const STYLES = Object.freeze([
   /* A Claude Code question's card folded to its headers, after chat.css and claude-look.css, whose spacing of the card
      and its row of headers and whose ink for one question's header it replaces there. */
   ['media', 'claude-folded-ask.css'],
+  /* A Claude Code question's card over the message box: its room, its questions scrolling in their own box and the row
+     under them, after chat.css, claude-look.css and claude-folded-ask.css, whose height and spacing of the card and its
+     questions it replaces there. */
+  ['media', 'claude-ask-room.css'],
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
   ['media', 'claude-menu-hover.css'],
@@ -269,6 +273,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-card-groups.js'],
   /* After claude-command-cap.js, whose measures it uses. */
   ['media', 'claude-box-cap.js'],
+  /* After claude-command-cap.js, whose view of a card it uses; chat.js reads it as window.ClaudeAskRoom. */
+  ['media', 'claude-ask-room.js'],
   ['media', 'claude-pointer-leads.js'],
   /* The program's version at the foot of the command menu, which chat.js reads as window.ClaudeVersionRow. */
   ['media', 'claude-version-row.js'],

@@ -1,0 +1,170 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The room of Claude Code's question card over the message box, as on the Claude Code panel's new look
+ * (media/claude-ask-room.js and .css), for test/vscode/chat/run.js on the stand-in claude program (the turn of
+ * helper/stand-in-turns/claude-ask-long.js, two questions long enough to scroll):
+ *   R1  only the questions' box scrolls: the card does not, its headers and main button stay in view with the box at its
+ *       end; the card's view is the one claude-command-cap.js gives a request card, its room and the box's height the
+ *       panel's sums of it, within half a pixel
+ *   R2  with answers cut at the box's foot, the row under it says how many ("N more options" and a down arrow), hidden
+ *       from a screen reader; the box's foot hairline is in the quiet ink; a click on the row's button scrolls the box
+ *       on to the first answer cut, 16px under its top, the focus staying where it was
+ *   R3  in Light Modern the same, the box at its end: its top hairline in the quiet ink
+ *   R4  in a window 600px high the card is under the steps 600, 480 and 400 of its view and its sums follow them
+ *   R5  answered, the card goes back to the log with no row, no view and no marks
+ * Each scroll, click or resize is followed by waiting for what it changes; the theme, the window's size and the channel
+ * setting are put back as they were.
+ */
+const common = require('./t3-replies-common');
+const SP = require('./screen-px');
+const { ASK } = require('../helper/stand-in-turns/claude-ask-long');
+
+const [ALPHA] = ASK.questions;
+const CARD = '.question.cc-ask.docked:not(.settled)';
+
+/* In the page: the open card, its box and the row under it, what the panel's sums give for them, and their inks. */
+function readRoom() {
+  const card = document.querySelector('.question.cc-ask.docked:not(.settled)');
+  if (!card || !card.getClientRects().length) return null;
+  const form = card.querySelector('.q-form');
+  const field = [...form.querySelectorAll('.q-field')].find((b) => !b.hidden);
+  const cs = getComputedStyle(card);
+  const fs = parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13;
+  const view = parseFloat(card.style.getPropertyValue('--view'));
+  const under = (card.getAttribute('data-view-under') || '').split(' ').filter(Boolean).map(Number);
+  const around = under.includes(360) ? 74 : under.includes(400) ? 82 : under.includes(600) ? 90 : 118;
+  const room = Math.max(view * 0.7, Math.min(36 * fs, view - around));
+  const row = card.querySelector('.q-more-options');
+  const countRow = row && !under.includes(360) ? Math.round(1.7 * fs - 8) : 0;
+  const em = fs * 1.1;
+  const listCap = Math.max(view * 0.5, view - 25 * em, 17 * em);
+  const text = card.hasAttribute('data-question-text');
+  const boxCap = (text ? Math.max(4 * em, room - 8.5 * em) : Math.min(Math.max(4 * em, room - 8.5 * em), Math.max(4 * em, listCap))) - countRow;
+  const top = form.getBoundingClientRect().top + form.clientTop;
+  const labels = [...field.querySelectorAll('.q-option > span:not(.q-num):not(.q-hint)')].map((s) => s.getBoundingClientRect());
+  const answers = [...field.querySelectorAll('.q-option')].map((s) => s.getBoundingClientRect());
+  const below = labels.filter((r) => r.bottom > top + form.clientHeight + 1).length;
+  const above = labels.filter((r) => r.top < top - 1).length;
+  const cut = answers.find((r) => r.bottom > top + form.clientHeight + 1);
+  const by = (cut ? cut.top : top) - top - 16;
+  const step = row && row.querySelector('.q-more-step');
+  const rgb = (c) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = '#000'; x.fillStyle = c; return x.fillStyle; };
+  const ink = (v) => { const s = document.createElement('span'); s.style.color = `var(${v})`; card.append(s); const c = getComputedStyle(s).color; s.remove(); return rgb(c); };
+  const inView = (e) => { const b = e.getBoundingClientRect(); const v = card.getBoundingClientRect(); return b.top >= v.top - 0.5 && b.bottom <= v.bottom + 0.5 && b.bottom <= innerHeight + 0.5; };
+  const fcs = getComputedStyle(form);
+  const a = document.activeElement;
+  return {
+    question: field ? (field.querySelector('legend') || {}).textContent : '',
+    view, viewFor: window.ClaudeCommandCap ? window.ClaudeCommandCap.viewFor(document) : null, under, text,
+    cardMax: parseFloat(cs.maxHeight), roomWant: room + 22, cardScrolls: card.scrollHeight > card.clientHeight + 1,
+    boxMax: parseFloat(fcs.maxHeight), boxWant: boxCap, boxScrolls: form.scrollHeight > form.clientHeight + 1,
+    boxTop: form.scrollTop, boxEnd: form.scrollHeight - form.clientHeight, stepWant: Math.min(form.scrollHeight - form.clientHeight, form.scrollTop + (below > 0 ? (by > 16 ? by : form.clientHeight - 32) : -form.scrollTop)),
+    above, below, headSeen: inView(card.querySelector('.q-card-head')), buttonSeen: inView(card.querySelector('button.q-submit')),
+    marks: [form.classList.contains('q-more-above'), form.classList.contains('q-more-below')],
+    topLine: rgb(fcs.borderTopColor), footLine: rgb(fcs.borderBottomColor), quiet: ink('--at-ink-quiet'), mask: fcs.maskImage,
+    row: row && { hidden: row.getAttribute('aria-hidden'), height: row.getBoundingClientRect().height, countRow, words: step ? step.textContent : '',
+      arrow: step && step.querySelector('.codicon') ? step.querySelector('.codicon').className : '', after: row.previousElementSibling === form },
+    focus: a ? `${a.tagName}.${a.className}${a.value ? `:${a.value}` : ''}` : '',
+  };
+}
+
+const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
+const wordsFor = (n) => `${n} more option${n === 1 ? '' : 's'}`;
+
+/* t: { page, call, check, shot, until, sleep, folder, root } */
+async function run(t) {
+  const { page, call, check, shot, until } = t;
+  const PX = await SP.screenPx(page);
+  const dots = (v) => (PX > 1 ? Math.round(v / PX) : v);
+  const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
+  const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
+  const c = await common.open(t, 'ask-room');
+  if (!c) return;
+  const EDITOR = common.EDITOR;
+  let sized = null;
+  try {
+    const inTheme = async (id, kind) => {
+      await theme(id);
+      check(!!(await until(() => c.f.evaluate((k) => document.body.classList.contains(k), kind), 15000, 200)), `the page follows ${id}`);
+    };
+    const now = () => c.f.evaluate(readRoom);
+    const when = (test, ms = 15000) => until(async () => { const r = await now(); return r && test(r) ? r : null; }, ms, 50);
+    const boxTo = async (to) => {
+      await c.f.evaluate(([sel, v]) => { const f = document.querySelector(sel).querySelector('.q-form'); f.scrollTop = v === null ? f.scrollHeight : v; }, [CARD, to]);
+      return when((r) => (to === null ? near(r.boxTop, r.boxEnd) : near(r.boxTop, Math.min(to, r.boxEnd))) && r.marks[0] === r.boxTop > 0);
+    };
+    /* The sums of the card and its box as the panel works them out. */
+    const sums = (r, where) => {
+      check(near(r.view, r.viewFor), `${where}: the card's view is the one a request card is given (${r.view}px)`, { view: r.view, viewFor: r.viewFor });
+      check(near(r.cardMax, r.roomWant) && near(r.boxMax, r.boxWant), `${where}: the card is at most its room and the questions' box at most the room less 8.5 of its lines and the row under it, as the panel's are`,
+        { cardMax: r.cardMax, want: r.roomWant, boxMax: r.boxMax, boxWant: r.boxWant, under: r.under, text: r.text });
+    };
+
+    await inTheme('Default Dark Modern', 'vscode-dark');
+    await c.send('[turn:claude-ask-long] Ask two long questions.');
+    const first = await when((x) => x.question === ALPHA.question && x.boxScrolls);
+    if (!check(!!first, 'the turn asks two long questions, the card on the first with its questions\' box able to scroll', first || await now())) return;
+
+    // R1. Only the questions' box scrolls.
+    sums(first, 'Dark Modern');
+    check(!first.cardScrolls && first.text, 'the card itself does not scroll, and the long question is one with words besides its title', first);
+    const end = await boxTo(null);
+    check(!!end && end.headSeen && end.buttonSeen && end.marks[0], 'the questions scrolled to their end, the headers and the main button stay in view', end || await now());
+
+    // R2. The row under the box.
+    const top = await boxTo(0);
+    const r2 = top && await when((x) => !!x.row && x.row.words === wordsFor(x.below));
+    if (check(!!r2 && r2.below > 0 && r2.row.after && r2.row.hidden === 'true' && /arrow-down/.test(r2.row.arrow) && near(r2.row.height, r2.row.countRow),
+      'with answers cut at the box\'s foot, the row right under it says how many ("N more options" and a down arrow), hidden from a screen reader, 1.7 lines less 8px high', r2 || await now())) {
+      check(r2.marks[1] && !r2.marks[0] && r2.footLine === r2.quiet && /gradient/.test(r2.mask), 'the box is marked as having more below: its foot hairline in the quiet ink, its words fading there', r2);
+      await shot('claude-ask-room-01-dark', { features: ['claude-ask-room'], part: EDITOR,
+        expect: `A Claude Code tab in Dark Modern with the question card over the message box: the headers "Alpha" and "Beta" in its first row, the long question's first lines under them in a box with its own thin scroll bar at the right, a grey hairline at the box's foot, then a small row "${r2.row.words}" with a down arrow, and the main button under it. Not: a scroll bar for the whole card, the headers or the main button out of sight, the question's words running under the main button.` });
+      const focusWas = r2.focus;
+      const b = await c.f.locator(`${CARD} .q-more-step`).first().boundingBox();
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      const stepped = await when((x) => x.boxTop > 0 && near(x.boxTop, r2.stepWant, 1));
+      check(!!stepped && stepped.focus === focusWas, `a click on "${r2.row.words}" scrolls the box on to the first answer cut, 16px under its top (to ${r2.stepWant}px), the focus staying where it was`, stepped || await now());
+    }
+
+    // R3. Light Modern, the box at its end.
+    await inTheme('Default Light Modern', 'vscode-light');
+    const lightEnd = await boxTo(null);
+    check(!!lightEnd && lightEnd.marks[0] && lightEnd.topLine === lightEnd.quiet && (!lightEnd.row || lightEnd.row.words === (lightEnd.below ? wordsFor(lightEnd.below) : lightEnd.above ? wordsFor(lightEnd.above) : '')),
+      'Light Modern, the box at its end: its top hairline in the quiet ink, the row saying what is left above or nothing', lightEnd || await now());
+    await shot('claude-ask-room-02-light', { features: ['claude-ask-room'], part: EDITOR,
+      expect: 'The same card in Light Modern on a white page, its questions\' box scrolled to its end: the headers still in the card\'s first row, a grey hairline at the box\'s top with the words above fading under it, the answers "Alpha one" to "Alpha four" and Other at the box\'s foot, the main button under the box. Not: the headers scrolled away, a scroll bar for the whole card.' });
+
+    // R4. A window 600px high.
+    await inTheme('Default Dark Modern', 'vscode-dark');
+    const at = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
+    sized = at;
+    await page.setViewportSize({ width: dots(at[0]), height: dots(600) });
+    await until(async () => SP.near(await page.evaluate(() => window.innerHeight), 600, PX, 1) || null, 5000, 100);
+    const low = await when((x) => x.under.includes(600) && near(x.view, x.viewFor));
+    if (check(!!low, 'in a window 600px high the card is under the steps of its view below 600', low || await now())) sums(low, 'a window 600px high');
+    await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) });
+    await until(async () => SP.near(await page.evaluate(() => window.innerHeight), sized[1], PX, 1) || null, 5000, 100);
+    sized = null;
+
+    // R5. Answered.
+    for (const q of ASK.questions) {
+      await c.f.locator(`${CARD} .q-tab`, { hasText: q.header }).first().click();
+      await c.f.locator(`${CARD} .q-field:not([hidden]) label.q-option`, { hasText: q.options[0].label }).first().click();
+    }
+    await c.f.locator(`${CARD} button.q-submit`, { hasText: 'Submit answers' }).first().click();
+    const ended = await c.ended(ASK.done);
+    const left = await c.f.evaluate(() => { const card = document.querySelector('.question.cc-ask.settled'); return card && { row: !!card.querySelector('.q-more-options'), view: card.style.getPropertyValue('--view'), under: card.getAttribute('data-view-under'), marks: card.querySelector('.q-form').className }; });
+    check(!!ended && !!left && !left.row && !left.view && left.under === null && !/q-more-/.test(left.marks), 'answered, the card goes back to the log with no row, view or marks of the room', left);
+    common.drewCleanly(check, ended, 'the question card\'s room');
+  } finally {
+    if (sized) await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) }).catch(() => {});
+    await theme(themeWas || 'Default Dark Modern').catch(() => {});
+    await c.close();
+  }
+}
+
+module.exports = { run, readRoom };

@@ -1,0 +1,197 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The room of a Claude Code question's card while it waits over the message box, as the Claude Code panel's new look
+ * gives its card one, for the chat page (media/chat.js calls paint for the card each time it fills it; the look is
+ * media/claude-ask-room.css). The tests require this file; the page loads it as window.ClaudeAskRoom after
+ * claude-command-cap.js, whose view of a request card it uses, and before chat.js.
+ *
+ * - The card is given its view (`--view`, claude-command-cap.js viewFor) and the steps of it it is under
+ *   (`data-view-under`, tiersOf), from which the style sheet works out the card's room and the questions' room; the
+ *   questions scroll in their own box while the row of headers and the main button stay where they are.
+ * - A question with words besides its title (hasText) is marked `data-question-text`: its box is not held to the
+ *   list's cap.
+ * - The box is marked while there is more of it above (`q-more-above`) or below (`q-more-below`) what shows.
+ * - While answers of the question shown are cut by the box, a row under it says how many are below ("2 more options ↓"),
+ *   or once none is below, how many are above ("1 more option ↑"); its button scrolls the box on to the next answer cut
+ *   at its foot, or back to its top (stepOf). The row is hidden from a screen reader and a press on it keeps the focus.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./claude-command-cap.js'));
+  else root.ClaudeAskRoom = factory(root.ClaudeCommandCap);
+}(typeof self !== 'undefined' ? self : this, (C) => {
+  /* The heights of the view under which the panel's card takes less room, highest first. */
+  const TIERS = Object.freeze([600, 480, 400, 360, 330, 300]);
+  /* A paragraph longer than this many characters is no title. */
+  const TITLE_MOST = 240;
+  /* What the box keeps above an answer it scrolls to, as its scroll padding. */
+  const EDGE = 16;
+  /* The answers' words, and the answers. */
+  const LABELS = '.q-option > span:not(.q-num):not(.q-hint)';
+  const ANSWERS = '.q-option';
+
+  /* The steps of view `view` it is under, as the panel lists them in its card's data-view-under: each step it is under,
+     and below 600, each it would be under with its text `scale` times 13px. */
+  function tiersOf(view, scale = 1) {
+    return TIERS.filter((t) => view < t || (t > 300 && t < 600 && view < Math.min(t * scale, 600)));
+  }
+  /* Whether question `words` has words besides its title, as the panel parts it: paragraphs between blank lines, the
+     title the one paragraph there is, or the first that ends with a question mark, and none once that is over
+     TITLE_MOST characters long. */
+  function hasText(words) {
+    const parts = String(words || '').trim().split(/\n\s*\n/);
+    return parts.length > 1 || parts[0].length > TITLE_MOST;
+  }
+  /* What the row under the box says of a box whose inside starts at `top` and is `height` high, its answers' words at
+     `labels` (each { top, bottom }), with the row `row` high while it shows: null for no row, while the words fit the
+     box with the row's height to spare; else how many are above and below what shows. */
+  function moreOf(top, height, scrollTop, labels, row) {
+    const last = labels.length ? labels[labels.length - 1].bottom : top;
+    const tall = last - top + scrollTop;
+    if (!(tall > height + (row === undefined ? 1 : row - 1))) return null;
+    return { above: labels.filter((r) => r.top < top - 1).length, below: labels.filter((r) => r.bottom > top + height + 1).length };
+  }
+  /* The row's words for state `st`, with the way it points: '' with nothing above or below. */
+  function wordsOf(st) {
+    const n = st.below > 0 ? st.below : st.above;
+    return { n, words: n > 0 ? `${n} more option${n === 1 ? '' : 's'}` : '', down: st.below > 0 };
+  }
+  /* The scroll its button gives a box `height` high scrolled to `scrollTop`, its inside at `top`, its answers at
+     `answers` (each { top, bottom }), with `below` of them under what shows: on to the first answer cut at its foot,
+     EDGE under the box's top, or by the box's height less twice EDGE when that answer is that near; back to the top
+     with none below. */
+  function stepOf(top, height, scrollTop, answers, below) {
+    if (!(below > 0)) return 0;
+    const cut = answers.find((r) => r.bottom > top + height + 1);
+    const by = (cut ? cut.top : top) - top - EDGE;
+    return scrollTop + (by > EDGE ? by : height - 2 * EDGE);
+  }
+
+  const held = new WeakMap();
+  const rectOf = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
+  function shownField(s) {
+    for (const f of s.form.querySelectorAll('.q-field')) if (!f.hidden) return f;
+    return null;
+  }
+  /* The box's marks for more of it above and below what shows. */
+  function paintEdges(s) {
+    const { scrollTop, scrollHeight, clientHeight } = s.form;
+    s.form.classList.toggle('q-more-above', scrollTop > 0);
+    s.form.classList.toggle('q-more-below', scrollTop + clientHeight < scrollHeight - 1);
+  }
+  function makeRow(s) {
+    const doc = s.doc;
+    const row = doc.createElement('div');
+    row.className = 'q-more-options';
+    row.setAttribute('aria-hidden', 'true');
+    row.dataset.moreOptions = '';
+    row.addEventListener('mousedown', (e) => { if (e.button === 0) e.preventDefault(); });
+    row.addEventListener('click', (e) => {
+      if (!e.target.closest || !e.target.closest('.q-more-step')) return;
+      const box = s.form;
+      const top = box.getBoundingClientRect().top + box.clientTop;
+      const field = shownField(s);
+      const answers = field ? Array.from(field.querySelectorAll(ANSWERS), rectOf) : [];
+      box.scrollTop = stepOf(top, box.clientHeight, box.scrollTop, answers, s.state ? s.state.below : 0);
+    });
+    return row;
+  }
+  /* The row under the box for state `st` (moreOf), made the first time it is wanted and taken away while it is not. */
+  function paintRow(s, st) {
+    if (!st) {
+      if (s.row && s.row.parentNode) s.row.remove();
+      s.card.removeAttribute('data-more-row');
+      s.state = null;
+      return;
+    }
+    const first = !s.row || !s.row.parentNode;
+    if (!s.row) s.row = makeRow(s);
+    if (first) { s.form.after(s.row); s.card.setAttribute('data-more-row', ''); }
+    const said = wordsOf(st);
+    const key = `${said.n} ${said.down}`;
+    if (key !== s.said) {
+      s.said = key;
+      s.row.replaceChildren();
+      if (said.n > 0) {
+        const step = s.doc.createElement('span');
+        step.className = 'q-more-step';
+        step.append(said.words);
+        const mark = s.doc.createElement('span');
+        mark.className = `codicon codicon-${said.down ? 'arrow-down' : 'arrow-up'}`;
+        step.append(mark);
+        s.row.append(step);
+      }
+    }
+    s.state = st;
+    /* The row coming takes its height from the box: a box scrolled down keeps what showed at its foot, as the
+       panel's does. */
+    if (first && s.form.scrollTop > 0) s.form.scrollTop += s.row.offsetHeight;
+  }
+  function paintMore(s) {
+    const box = s.form;
+    if (!box.clientHeight) return;
+    const top = box.getBoundingClientRect().top + box.clientTop;
+    const field = shownField(s);
+    const labels = field ? Array.from(field.querySelectorAll(LABELS), rectOf) : [];
+    paintRow(s, moreOf(top, box.clientHeight, box.scrollTop, labels, s.row && s.row.parentNode ? s.row.offsetHeight : undefined));
+  }
+  function measure(s) {
+    s.frame = 0;
+    const card = s.card;
+    if (!card.isConnected) return;
+    const win = s.doc.defaultView;
+    const view = C.viewFor(s.doc);
+    if (view !== s.view) { s.view = view; card.style.setProperty('--view', `${view}px`); }
+    const scale = (parseFloat(win.getComputedStyle(card).fontSize) || 13) / 13;
+    const under = tiersOf(view, scale).join(' ');
+    if (card.getAttribute('data-view-under') !== under) card.setAttribute('data-view-under', under);
+    const field = shownField(s);
+    const legend = field && field.querySelector('legend');
+    card.toggleAttribute('data-question-text', !!legend && hasText(legend.textContent));
+    paintEdges(s);
+    paintMore(s);
+  }
+  function soon(s) {
+    if (s.frame) return;
+    const win = s.doc.defaultView;
+    s.frame = win.requestAnimationFrame ? win.requestAnimationFrame(() => measure(s)) : win.setTimeout(() => measure(s), 0);
+  }
+  function start(card, form, doc) {
+    const s = { card, form, doc, view: null, row: null, state: null, said: '', frame: 0, watch: null, rows: null };
+    const win = doc.defaultView;
+    if (typeof win.ResizeObserver === 'function') {
+      s.watch = new win.ResizeObserver(() => soon(s));
+      for (const e of [card, form, ...form.querySelectorAll('.q-field'), doc.getElementById('log'), doc.getElementById('bottom')]) if (e) s.watch.observe(e);
+    }
+    s.rows = C.watchRows(doc, () => soon(s));
+    s.onScroll = () => { paintEdges(s); paintMore(s); };
+    form.addEventListener('scroll', s.onScroll, { passive: true });
+    held.set(card, s);
+    return s;
+  }
+  function stop(s) {
+    if (s.watch) s.watch.disconnect();
+    if (s.rows) s.rows.disconnect();
+    s.form.removeEventListener('scroll', s.onScroll);
+    if (s.row) s.row.remove();
+    s.form.classList.remove('q-more-above', 'q-more-below');
+    s.card.style.removeProperty('--view');
+    for (const a of ['data-view-under', 'data-question-text', 'data-more-row']) s.card.removeAttribute(a);
+    held.delete(s.card);
+  }
+  /*
+   * Holds question card `card` (a page's document `doc`, the card's form `form`) while it waits over the message box;
+   * an answered card, or one back in the log, lets go.
+   */
+  function paint(card, form, doc) {
+    if (!card || !form || !doc) return;
+    let s = held.get(card);
+    if (card.classList.contains('settled') || !card.classList.contains('docked')) { if (s) stop(s); return; }
+    if (!s) s = start(card, form, doc);
+    soon(s);
+  }
+  return { TIERS, TITLE_MOST, EDGE, tiersOf, hasText, moreOf, wordsOf, stepOf, paint };
+}));
