@@ -2461,7 +2461,11 @@
        layout is worked out from scratch whenever the row's width or its parts change, and codex-chrome.css draws it. In
        the narrow box the row follows the layout every page shares (composer-fit.js) and these buttons hide their labels
        by width (codex-chrome.css), so nothing is marked there. While Retry loading models is shown in full, the row
-       wraps as Codex's footer does and only the labels are worked out. This needs a page that is laid out
+       wraps as Codex's footer does and only the labels are worked out. The agent map's pill when it is there only for
+       the commands the running turn runs (#background data-turn-only, chat.js) is left out while the row is laid out,
+       and shows where it then fits whole without the row taking another line, else stays out of it (#tools
+       data-map-off, which composer-fit.js keeps in the narrow box): it comes and goes with each of those commands, and
+       the buttons are not to move up a line as each starts and back as it ends. This needs a page that is laid out
        (getComputedStyle). */
     const row = $('tools');
     if (row && typeof getComputedStyle === 'function' && typeof row.getBoundingClientRect === 'function') {
@@ -2531,17 +2535,33 @@
         return end <= edge + GRAIN / (window.devicePixelRatio || 1);
       };
       const model = $('model');
+      const bg = $('background');
+      const mapOff = (on) => {
+        if (on) { if (row.dataset.mapOff === undefined) row.dataset.mapOff = ''; } else if (row.dataset.mapOff !== undefined) delete row.dataset.mapOff;
+      };
       let queued = false;
       const fitWords = () => {
         queued = false;
         mark([]);
         markLine(false);
         if (getComputedStyle(row, '::before').content !== 'none') return;
+        mapOff(false);
+        const passing = shownEl(bg) && !bg.classList.contains('solo') && bg.hasAttribute('data-turn-only') && !bg.open && !bg.contains(document.activeElement);
+        if (passing) mapOff(true);
         const has = (w) => shownEl(wordsOf[w]());
-        if (model && model.dataset.cxModelState === 'failed') { mark(wordsOff((off) => { mark(off); return rowFits(false); }, has)); return; }
-        const got = rowLayout((line, off) => { markLine(line); mark(off); return rowFits(true, line ? 0 : ROW_KEEP); }, has);
-        markLine(got.line);
-        mark(got.off);
+        const failed = !!model && model.dataset.cxModelState === 'failed';
+        let fits = () => rowFits(false);
+        if (failed) mark(wordsOff((off) => { mark(off); return rowFits(false); }, has));
+        else {
+          const got = rowLayout((line, off) => { markLine(line); mark(off); return rowFits(true, line ? 0 : ROW_KEEP); }, has);
+          markLine(got.line);
+          mark(got.off);
+          fits = () => rowFits(true, got.line ? 0 : ROW_KEEP);
+        }
+        if (!passing) return;
+        const high = row.getBoundingClientRect().height;
+        mapOff(false);
+        if (row.getBoundingClientRect().height > high + 0.5 || !fits()) mapOff(true);
       };
       const later = () => {
         if (queued) return;

@@ -168,9 +168,9 @@ test('codex-chrome.css: the agent map\'s pill on a line of its own under the but
   const narrow = atRules(CHROME, NARROW_BOX);
   assert.equal(value(rule(narrow, pill), 'position'), 'absolute', 'in the narrow box out of the buttons\' line');
   assert.deepEqual(['right', 'bottom'].map((p) => value(rule(narrow, pill), p)), ['5px', '5px'], 'at the right end of a line under it');
-  assert.equal(value(rule(narrow, 'body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo))'), 'padding-bottom'), '27px', 'that line under the buttons');
+  assert.equal(value(rule(narrow, 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), 'padding-bottom'), '27px', 'that line under the buttons');
   assert.equal(rule(without(CHROME, NARROW_BOX), pill), null, 'wider, it is in the row or on the line under it');
-  assert.equal(rule(without(CHROME, NARROW_BOX), 'body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo))'), null);
+  assert.equal(rule(without(CHROME, NARROW_BOX), 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), null);
 });
 
 test('codex-chrome.js: outside the narrow box, the row is laid out again from no marks (no words given up, no line under it) whenever its width or its parts change', () => {

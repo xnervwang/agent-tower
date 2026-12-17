@@ -42,7 +42,7 @@ test('in the narrow box a shown pill leaves the buttons\' line for a line under 
   assert.equal(decl(pill, 'position'), 'absolute', 'out of the row, which keeps the room it has without it');
   assert.equal(decl(pill, 'right'), '5px', 'at the right end, under the send button');
   assert.equal(decl(pill, 'bottom'), '5px', 'on the line under the buttons');
-  const row = ruleOf(narrow, 'body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo))');
+  const row = ruleOf(narrow, 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))');
   assert.ok(row, 'the row makes room for that line');
   assert.equal(decl(row, 'position'), 'relative');
   assert.ok(parseFloat(decl(row, 'padding-bottom')) >= 5 + 18 + 2, 'a line as high as the pill (18px) under the buttons');

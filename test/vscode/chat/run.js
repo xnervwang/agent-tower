@@ -5562,6 +5562,9 @@ async function main() {
     /* The model button keeps its words while Claude Code turns name the model with the [1m] mark of its window and the
        program applies it without, on the stand-in claude program (lib/model-name-steady.js). */
     if (!real && step('model-name-steady')) await require('./lib/model-name-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Codex page's message box holds still while a turn runs, streams its reply, runs a command and ends: its bottom
+       edge and its row of buttons stay where they are, on the stand-in app-server (lib/cx-composer-steady.js). */
+    if (!real && step('cx-composer-steady')) await require('./lib/cx-composer-steady').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -61,7 +61,7 @@ test('the pill goes up only where the model\'s line has room for all of it', () 
 
 test('composer-fit.js marks the pill up only on a Codex page, after the row is fitted without the mark', () => {
   assert.match(FIT, /const map = squeezes \? null : document\.getElementById\('background'\);/, 'the pill read on a Codex page only');
-  assert.match(FIT, /function fitRow\(\) \{\n\s*if \(map\) mapUp\(false\);\n\s*fit\(\);\n\s*if \(map && narrow\(\)\) raiseMap\(\);\n\s*\}/,
+  assert.match(FIT, /function fitRow\(\) \{\n\s*const box = !!map && narrow\(\);\n\s*if \(map\) mapUp\(false\);\n\s*if \(box\) mapOff\(false\);\n\s*fit\(\);\n\s*if \(box\) raiseMap\(\);\n\s*\}/,
     'the mark taken off before the row is fitted, and the pill up after the steps, in the narrow box only');
   assert.match(FIT, /\(window\.requestAnimationFrame \|\| \(\(f\) => setTimeout\(f, 16\)\)\)\(fitRow\);/, 'each fitting goes through it');
   assert.match(FIT, /const m = look\(\(tools\.dataset\.lowered \|\| ''\)\.split\(' '\)\.filter\(Boolean\)\);/, 'the model\'s line read with the steps fit() took');
@@ -69,7 +69,7 @@ test('composer-fit.js marks the pill up only on a Codex page, after the row is f
   assert.equal((FIT.match(/mapUp\(true\)/g) || []).length, 1, 'one place puts it up');
   assert.match(FIT, /F\.mapFits\(b\.width \+ px\(c\.marginLeft\) \+ px\(c\.marginRight\) \+ px\(getComputedStyle\(tools\)\.columnGap\), m\.free\)/, 'its width, margins and the gap against the line\'s room');
   assert.match(FIT, /free = edge - end;/, 'the line\'s room past its last part, without the selection pill\'s give');
-  assert.match(FIT, /cutBy\(model\) > before \|\| overflow\(map\.querySelector\('summary'\)\) > 0\) mapUp\(false\)/, 'back down where it cuts the model\'s name or its own words');
+  assert.match(FIT, /cutBy\(model\) > before \|\| overflow\(map\.querySelector\('summary'\)\) > 0\) \{\n\s*mapUp\(false\);/, 'back down where it cuts the model\'s name or its own words');
   const watched = /attributeFilter: \[([^\]]*)\]/.exec(FIT.slice(FIT.indexOf('new MutationObserver(later)')));
   assert.ok(watched && !/map-up|mapUp/.test(watched[1]), 'its own mark does not fit the row again');
   assert.ok(!/data-map-up/.test(CSS), 'chat.css, for every page, has no rule for the mark');

@@ -1668,9 +1668,11 @@ body.cx-chrome #tools #historyBtn {
    (composer-fit.js sets #tools data-map-up). It then comes after IDE context, and after the context ring if that has
    moved up too, and the composer keeps two lines, as Codex's footer keeps its pill on a line with its other parts.
    Where there is no room, the pill takes a line of its own under the buttons, at the right end, so the buttons keep the
-   width they would have without it. */
+   width they would have without it; but a pill there only for the commands the running turn runs, which comes and goes
+   with each of them, is left out of a row that has no room for it (data-map-off, below), so that the buttons do not
+   move up a line and back each time. */
 @container composer (max-width: 400px) {
-  body.cx-chrome #tools:has(> #background:not([hidden]):not(.solo)) {
+  body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo)) {
     position: relative;
     padding-bottom: 27px;
   }
@@ -1695,6 +1697,12 @@ body.cx-chrome #tools #historyBtn {
   body.cx-chrome #tools[data-map-up][data-lowered] > #background:not([hidden]):not(.solo) {
     order: 5;
   }
+}
+/* The agent map's pill there only for the commands the running turn runs, left out of a row with no room for it
+   (#tools data-map-off: composer-fit.js in the narrow box, codex-chrome.js fitWords in a wider one). The turn's
+   commands still show in the log. */
+body.cx-chrome #tools[data-map-off] > #background {
+  display: none;
 }
 /* The stop button a first Esc armed shows "Esc" in place of its mark until a second press stops the turn, as Codex's
    does (codex-chrome.js escapeStep). */
