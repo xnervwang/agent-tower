@@ -345,6 +345,7 @@ const NEEDS = {
   'claude-forced-box-ring': [],
   'claude-card-folder-climbs': [],
   'claude-card-gap': [],
+  'claude-ask-first-state': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

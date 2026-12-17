@@ -14,9 +14,9 @@
  *   and not the room around it, and less the button to the latest message inside its edge (jumpOf), which the panel
  *   lays out among those blocks even while it is hidden, but only in a conversation with something in it: while the log
  *   holds nothing but requests waiting for their answer (asksOnly), the panel has no such button. The view is worked out
- *   again as the log gains or loses a row (watchRows). The card is at most its room (`--room`); the
- *   command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a command taller than that is
- *   held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
+ *   again as the log gains or loses a row, or a request card in it is answered (watchRows). The card is at most its
+ *   room (`--room`); the command's box is at most 40% of the view and 1.85 lines of the chat's text more, and a
+ *   command taller than that is held to the 40% (`data-full`) and scrolls in its box, with a row under the box.
  * - The card lists the steps of its view the panel narrows a card under (`data-view-under`, paintUnder): 600, 480, 400,
  *   360, 330 and 300, those between 300 and 600 growing with the card's text up to 600, and 360 too for a card under
  *   400 that is still over; the last block before its answers is marked (`data-last-block`). They are listed anew as the
@@ -102,12 +102,32 @@
     }
     return waits;
   }
-  /* Calls `fn` as the log of page `doc`, or its queue, gains or loses a row; gives the watch, to disconnect, or null. */
+  /* The top on the page of the first request in log `log` that waits for its answer, while the log holds nothing else
+     (asksOnly); null otherwise. The empty page that stays over such requests ends there. */
+  function asksTop(log) {
+    if (!asksOnly(log)) return null;
+    for (const e of Array.from(log.children)) {
+      if (isAsk(e) && !e.classList.contains('settled') && !e.hidden && typeof e.getBoundingClientRect === 'function') return e.getBoundingClientRect().top;
+    }
+    return null;
+  }
+  /* What a request card's watch looks at: its class, which says it is answered (`settled`), and whether it is hidden. */
+  const CARD_CHANGES = Object.freeze({ attributes: true, attributeFilter: ['class', 'hidden'] });
+  /* Calls `fn` as the log of page `doc`, or its queue, gains or loses a row, and as a request card in the log is answered
+     or hidden or shown, which changes what asksOnly says without a row coming or going; gives the watch, to
+     disconnect, or null. Only the log's own request cards are watched: those it holds at the start, then each one the
+     log gains, so that a row coming does not go through the whole log. */
   function watchRows(doc, fn) {
     const M = doc && doc.defaultView && doc.defaultView.MutationObserver;
     if (typeof M !== 'function') return null;
-    const watch = new M(() => fn());
+    const log = doc.getElementById('log');
+    const card = (e) => { if (e && e.nodeType === 1 && e.parentNode === log && isAsk(e)) watch.observe(e, CARD_CHANGES); };
+    const watch = new M((records) => {
+      for (const r of records || []) if (r.type === 'childList' && r.target === log) for (const e of Array.from(r.addedNodes || [])) card(e);
+      fn();
+    });
     for (const id of ['log', 'queued']) { const e = doc.getElementById(id); if (e) watch.observe(e, { childList: true }); }
+    if (log && log.children) for (const e of Array.from(log.children)) card(e);
     return watch;
   }
   /* The view of request card `card` on page `doc`, with a command or not, as the panel works it out for a card over its
@@ -594,6 +614,6 @@
     } else soon(s);
   }
 
-  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, UNDER, BLOCKS, stepsOf, markLast, paintUnder, clearUnder, viewOf, underOf, innerOf, jumpOf, asksOnly, watchRows, viewFor, wantsRoom, endWidth, endPiece, endLines, endWords,
+  return { OVER_TOP, ROOM_SLACK, END_LEAST, END_CUT, TAKES, LINES, UNDER, BLOCKS, stepsOf, markLast, paintUnder, clearUnder, viewOf, underOf, innerOf, jumpOf, asksOnly, asksTop, watchRows, viewFor, wantsRoom, endWidth, endPiece, endLines, endWords,
     firstAt, offsetAt, rowState, rowWords, pageStep, lineStep, linesOf, textOf, fullOf, paint };
 }));

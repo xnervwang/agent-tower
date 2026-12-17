@@ -4722,6 +4722,11 @@ async function main() {
        strip clear while it waits, and the button to the latest message 8px over it, in Dark 2026, Light 2026 and both
        high contrast themes, on the stand-in claude program (lib/claude-card-gap.js). */
     if (!real && step('claude-card-gap')) await require('./lib/claude-card-gap').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A Claude Code request that comes before the conversation's first message: the command's description under its
+       box, the conversation not running and the status bar saying it needs the user, the empty page over the card;
+       once No answers it, the auto mode line and the empty page gone in that frame though no row comes, in a dark and a
+       light theme, on the stand-in claude program inside helper/claude-ask-first.js (lib/claude-ask-first-state.js). */
+    if (!real && step('claude-ask-first-state')) await require('./lib/claude-ask-first-state').run({ page, call, check, shot, until, frameWith, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
