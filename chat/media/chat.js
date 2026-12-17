@@ -5753,6 +5753,8 @@
         entry.diffAct.type = 'button';
         entry.diffAct.title = 'Open diff';
         entry.diffAct.setAttribute('aria-label', 'Open diff');
+        /* Out of the tab order, as the panel's: the change's box under the row, which does the same, takes the focus (DF). */
+        entry.diffAct.tabIndex = -1;
         entry.diffAct.append(icon('diff'));
         entry.diffAct.hidden = true;
         entry.diffAct.addEventListener('click', (e) => {
