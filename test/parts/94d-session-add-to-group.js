@@ -28,8 +28,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.vscode.window.showQuickPick = async (items) => { offered.push(items.map((x) => x.label)); return items[items.length - 1]; };
     b.vscode.window.showInputBox = async () => 'Reviews';
     const r = await b.api.addToGroup('codex', 'a');
-    eq([r, offered, typeof b.api.addToGroup], ['done', [['$(add) New Group...']], 'function'],
-      'addToGroup() offers the groups and New Group..., and the conversation goes into the one made');
+    eq([r, offered, typeof b.api.addToGroup], ['done', [['New group\u2026']], 'function'],
+      'addToGroup() offers the groups and New group…, and the conversation goes into the one made');
     eq([await b.api.addToGroup('nobody', 'a'), await b.api.addToGroup('codex', 'nowhere'), await b.api.addToGroup('', 'a'), await b.api.addToGroup(null, null)],
       ['gone', 'gone', 'gone', 'gone'], 'gone for a source or a conversation the list does not have');
     eq(b.api.features.includes('addToGroup'), false, 'it is for the chat pages, not a feature of the protocol');
