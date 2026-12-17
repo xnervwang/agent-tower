@@ -80,6 +80,9 @@ test('Request is 12px at the usual font size and underlined in a high contrast t
   assert.equal(decls('body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-request > .tool-request-words')['text-decoration'], 'underline');
 });
 
-test('a row too narrow for its words wraps them as one run of text, laid out by claude-call-heads.css, not here', () => {
-  assert.ok(!/\.tool-summary\b|\.tool-lead\b|\.exit-code\b/.test(SHEET), 'no rule here for a row\'s words or its exit code');
+test('a row too narrow for its words wraps them as one run of text, laid out by claude-call-heads.css, not here, but a Codex page\'s failed command', () => {
+  assert.ok(!/\.tool-summary\b|\.tool-lead\b|\.exit-code\b/.test(SHEET.replace(/\nbody\[data-agent="Codex"\] [^{]*\{[^}]*\}/g, '')), 'no rule here for a row\'s words or its exit code but a Codex page\'s');
+  /* A Codex page's failed command, its box being every page's shell call's box: its words wrap under themselves. */
+  assert.deepEqual(decls('body[data-agent="Codex"] .tool.cc-shell > .tool-head:has(> .exit-code) .tool-summary'), { 'white-space': 'normal', overflow: 'visible', 'overflow-wrap': 'break-word' });
+  assert.equal(decls('body[data-agent="Codex"] .tool.cc-shell > .tool-head:has(> .exit-code) > .exit-code')['align-self'], 'baseline');
 });

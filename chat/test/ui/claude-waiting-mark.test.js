@@ -93,6 +93,7 @@ function bodyCompound(sel) {
 
 /* Every declaration of the tokens on the body in the page's sheets, in cascade order: { file, sel, test, spec, order,
    prop, value }. A rule that declares one on anything but the body would be a second definition: it throws. */
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent="Codex"\]\S* \.tool\.cc-shell$/;
 const DECLS = [];
 for (const { file, text } of SHEETS) {
   for (const r of allRules(text)) {
@@ -100,6 +101,8 @@ for (const { file, text } of SHEETS) {
     if (!props.length) continue;
     assert.equal(r.at, '', `${file}: ${r.sel} declares the tokens inside ${r.at}`);
     for (const sel of selectors(r.sel)) {
+      /* A Codex page's shell call's row takes the page's tokens in itself (claude-shell-frame.test.js holds those). */
+      if (SHELL_ROW.test(sel)) continue;
       const c = bodyCompound(sel);
       if (!c || c.more) throw new Error(`${file}: a declaration of the tokens not on the body: ${sel}`);
       for (const prop of props) DECLS.push({ file, sel, test: c.test, spec: c.spec, order: DECLS.length, prop, value: r.decls.get(prop) });

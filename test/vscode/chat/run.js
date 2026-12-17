@@ -5337,6 +5337,28 @@ async function main() {
        error, its body's data-standing-bars and the log's lane following the change, on the stand-in claude program
        (lib/claude-bars-flip.js). */
     if (!real && step('claude-bars-flip')) await require('./lib/claude-bars-flip').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Codex page's approval mode menu with Codex's rings, shadow and blur, Full access asked in the page with Codex's
+       dialog, and Codex's hover the other way round in a light theme (lib/cx-cx101menu.js). */
+    if (!real && step('cx-cx101menu')) await require('./lib/cx-cx101menu').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex conversation's goal bar over Work locally as Codex's rail over its message box, and its Goal achieved line:
+       its colours, a line of its own where the reply's row has no room for it, and gone once a new goal is set
+       (lib/cx-cx101goal2.js). */
+    if (!real && step('cx-cx101goal2')) await require('./lib/cx-cx101goal2').run({ page, call, check, shot, until, sleep, frameWith });
+    /* More of the parts a Codex page shares with the other agents' pages: a stopped turn's Interrupted, a patch row's
+       change in one column in a narrow box, your long message's fold, ink and time (lib/cx-cx101shared2.js). */
+    if (!real && step('cx-cx101shared2')) await require('./lib/cx-cx101shared2').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex conversation's title in its tab's header as the Claude Code panel's title button, which renames it,
+       "Link copied!" with no close button, /approve's rows of two lines and the hover of a row of its rail's list
+       (lib/cx-cx101misc.js). */
+    if (!real && step('cx-cx101misc')) await require('./lib/cx-cx101misc').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* The row under a Codex page's box as Codex's composer footer draws it: IDE context, Plan and Goal as its plain
+       buttons with its icons, Goal one Clear goal button, the send button with nothing to send, the / button's hover and
+       the placeholder on one line cut with an ellipsis (lib/cx-cx101toolbar.js). */
+    if (!real && step('cx-cx101toolbar')) await require('./lib/cx-cx101toolbar').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* Your message and a shell call's box on a Codex page as a Claude Code page draws them: the box's edge, bar and room,
+       Show more on the message's fill, a message of as many lines as a fold shows whole; the well, edge and room of a
+       shell call's box and its programs' names (lib/cx-cx101shared3.js). */
+    if (!real && step('cx-cx101shared3')) await require('./lib/cx-cx101shared3').run({ page, call, check, shot, until, sleep, frameWith });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

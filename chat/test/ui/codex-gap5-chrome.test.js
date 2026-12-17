@@ -65,7 +65,7 @@ test('a conversation\'s page: IDE context only while it is on, /ide in Codex\'s 
   assert.match(own, /ideBtn\.classList\.toggle\('cx-off', !ideBtn\.classList\.contains\('on'\)\);\n\s+ideBtn\.setAttribute\('aria-label', IDE_OFF\);\n\s+ideBtn\.removeAttribute\('aria-pressed'\);/,
     'hidden by its class while off, so that /ide, which lists the button while it is not hidden, stays in the slash menu');
   assert.match(read('media', 'codex-chrome.css'), /body\.cx-chrome #planToggle\.cx-off, body\.cx-chrome #ideCtx\.cx-off, body\.cx-chrome \.reply-branch \{\n\s+display: none;/);
-  assert.match(read('media', 'codex-chrome.css'), /body\.cx-chrome #tools #ideCtx\.on \{\n\s+background: var\(--pill\);/, 'drawn as a plain control, not a lit switch');
+  assert.match(read('media', 'codex-chrome.css'), /body\.cx-chrome #tools #ideCtx\.on:not\(:hover, :focus-visible\) \{\n\s+background: transparent;/, 'drawn as a plain control, not a lit switch, with no fill at rest as Codex\'s (codex-panel-cx101toolbar.test.js)');
   assert.equal(CH.IDE_OFF, 'Turn off IDE context');
   assert.deepEqual([CH.ideSlashWords(true), CH.ideSlashWords(false)], ['Turn IDE context off', 'Include current selection, open files, and other context from your IDE']);
   assert.match(own, /const d = row\.querySelector\('\.menu-desc'\);\n[\s\S]*?if \(it\.name === 'ide' && d\) d\.textContent = ideSlashWords\(!!ideBtn && ideBtn\.classList\.contains\('on'\)\);/);

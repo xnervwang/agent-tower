@@ -967,7 +967,7 @@
   }
   /* A message folds only when it is taller than `lines` lines by more than `slack` pixels (a pixel by default), so that
      rounding never folds one of exactly that many lines; with its first line taller than the others, as its time makes
-     it on a Claude Code or OpenCode page, half a line, so that one of that many lines is still shown whole. */
+     it on every agent's page, half a line, so that one of that many lines is still shown whole. */
   function folds(height, lineHeight, lines, slack = 1) {
     return height > lines * lineHeight + slack;
   }
@@ -2915,9 +2915,9 @@
   const HD = AGENT !== 'Codex' && window.ClaudeCallHeads ? window.ClaudeCallHeads : null;
   /* The measure of the names of an MCP call's input (HD.nameWidth), made the first time one is listed. */
   let nameWidth = null;
-  /* A shell call's command as the Claude Code panel's new look writes it on a Claude Code page: its odd characters boxed,
-     the programs of a command of several parts marked (claude-shell-words.js). */
-  const SW = AGENT === 'Claude Code' && window.ClaudeShellWords ? window.ClaudeShellWords : null;
+  /* A shell call's command as the Claude Code panel's new look writes it on a Claude Code or Codex page: its odd
+     characters boxed, the programs of a command of several parts marked (claude-shell-words.js). */
+  const SW = (AGENT === 'Claude Code' || AGENT === 'Codex') && window.ClaudeShellWords ? window.ClaudeShellWords : null;
   /* A long shell command of one line folded to its first rows in its box, with Show more and Open in editor under it, as
      the Claude Code panel's new look folds it, on a Claude Code or OpenCode page (claude-command-fold.js). */
   const CFD = AGENT !== 'Codex' && window.ClaudeCommandFold ? window.ClaudeCommandFold : null;
@@ -3010,9 +3010,9 @@
      (claude-card-diff.js), and so the lines of an edit's or a write's row on a Claude Code or OpenCode page
      (rowPainter) and a reply's code blocks there; the theme's colours are asked for once the first of them is drawn. */
   const CD = AGENT !== 'Codex' && window.ClaudeCardDiff ? window.ClaudeCardDiff : null;
-  /* Whether such a row draws its change side by side, as the new look decides it by the width of the row's box, on a
-     Claude Code or OpenCode page (claude-row-sides.js). */
-  const SIDES = AGENT !== 'Codex' && window.ClaudeRowSides ? window.ClaudeRowSides.sides(window) : null;
+  /* Whether such a row draws its change side by side, as the new look decides it by the width of the row's box, on any
+     agent's page (claude-row-sides.js): a Codex page's patch rows are the shared rows. */
+  const SIDES = window.ClaudeRowSides ? window.ClaudeRowSides.sides(window) : null;
   /* How much of its change such a row shows, as the new look folds it (claude-diff-fold.js). */
   const DF = AGENT !== 'Codex' && CD && window.ClaudeDiffFold ? window.ClaudeDiffFold.folds(window, SIDES ? SIDES.widthOf : null) : null;
   /* What a selection of a change's lines takes, and the text a Write's row copies as when all of it is selected, as the
@@ -5089,11 +5089,11 @@
   /* A message is folded once it is laid out; a page drawn again from scratch folds all of its messages here, after
      one layout. */
   const foldWatch = new ResizeObserver((list) => paintFolds(list.map((r) => foldOf.get(r.target)).filter(Boolean)));
-  /* Show more or Show less, its words and a down arrow, which a Codex page shows for Codex Plus's fold (chat.css); on
-     another page the Claude Code panel's caret in lines (thoughtCaret, claude-own-message.css). */
+  /* Show more or Show less, its words and the Claude Code panel's caret in lines (thoughtCaret), turned up on Show less
+     (claude-own-message.css), on every page, a Codex page's as the others'. */
   function foldButton(entry, cls, text) {
     const b = el('button', cls);
-    b.append(document.createTextNode(text), AGENT === 'Codex' ? icon('chevron-down') : thoughtCaret('fold-caret'));
+    b.append(document.createTextNode(text), thoughtCaret('fold-caret'));
     b.type = 'button';
     b.hidden = true;
     b.addEventListener('click', (e) => {
@@ -5117,7 +5117,7 @@
     entries.forEach((e, i) => { if (sizes[i]) applyFold(e, sizes[i]); });
   }
   function applyFold(entry, { line, height }) {
-    const long = P.folds(height, line, foldAt, AGENT === 'Codex' ? 1 : line / 2);
+    const long = P.folds(height, line, foldAt, line / 2);
     const folded = long && !entry.unfolded;
     entry.clip.classList.toggle('folded', folded);
     const max = folded ? `${foldAt * line}px` : '';
@@ -5526,7 +5526,9 @@
   const PLAN_COPY = 'Copy the plan';
   const PLAN_SAVE = 'Download the plan as PLAN.md';
   /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it stays
-     where Codex first sent it. */
+     where Codex first sent it. On a Codex page a reply's card goes into the reply, after its words and before its Copy
+     and the buttons after it (replyActions appends those after the card when they come later), as Codex's page puts a
+     turn's card right under the reply's words and the turn's actions under the card. */
   const endedTurns = new Set();
   function placeChanges() {
     if (CX) CX.undoTurns(endedTurns);
@@ -5536,7 +5538,11 @@
     for (const c of cards) {
       const spot = P.changesSpot(rows, { id: c.item.id, turn: c.item.turn }, endedTurns);
       const host = spot ? nodes.get(spot) : null;
-      if (host && host.el && host.el.parentNode && host.el.nextElementSibling !== c.el) host.el.after(c.el);
+      if (!host || !host.el || !host.el.parentNode) continue;
+      if (AGENT === 'Codex' && host.el.classList.contains('reply')) {
+        const acts = host.acts && host.acts.parentNode === host.el ? host.acts : null;
+        if (c.el.parentNode !== host.el || c.el.nextElementSibling !== acts) host.el.insertBefore(c.el, acts);
+      } else if (host.el.nextElementSibling !== c.el) host.el.after(c.el);
     }
   }
 
@@ -7896,15 +7902,15 @@
         /* Its lines in the colours of their code, the characters a changed line changed marked, a line removed marked
            with a minus sign, as the request card draws them, the colours and marks once the lines are in view; none of
            it for a call that ended in an error (claude-card-diff.js). Side by side where the change adds lines and
-           removes some and its box is wide enough, drawn again as the box's width crosses that, on a Claude Code or
-           OpenCode page (SIDES); whenever it removes lines on a Codex page. What fills the lines, with the characters
+           removes some and its box is wide enough, drawn again as the box's width crosses that (SIDES); in one
+           column where the page has no SIDES. What fills the lines, with the characters
            a changed line changed, is made once and kept for drawing it again; the colours are worked out again each
            time from the lines drawn (DF.painterOf). Its first lines only, with a button under them for the rest, on a
            Claude Code or OpenCode page (DF, which drawChange asks), the fewer of them while the change is not applied,
            drawn again once that changes; DF is undeclared where a check runs this on its own. */
         if (entry.change !== change) {
           entry.change = change;
-          const split = SIDES ? () => SIDES.of(entry.diffBox, change) : () => !!change && change.rows.some((r) => r.k === '-');
+          const split = SIDES ? () => SIDES.of(entry.diffBox, change) : () => false;
           if (typeof DF !== 'undefined' && DF) DF.hold(entry.diffBox, () => !!change && CD.rowNotApplied(entry.item));
           const painter = rowPainter(change);
           let paint = null;
@@ -8016,10 +8022,10 @@
         }
         entry.madeBox.classList.toggle('viewed', !!viewed && made === viewed);
         entry.madeBox.hidden = !made && !failed;
-        /* On a Claude Code or OpenCode page a shell command of one row has its output follow it with no line between
-           them, but not a call auto mode refused, whose row says why, nor on a Claude Code page one a hook, a rule or
-           Don't ask mode refused (`refusedBy`), whose row says why too (claude-shell-box.js, claude-row-look.css). */
-        if (AGENT !== 'Codex' && window.ClaudeShellBox) entry.inBox.classList.toggle('one-row', ccShell && !blocked && !(AGENT === 'Claude Code' && window.ClaudeShellBox.refused(item)) && window.ClaudeShellBox.oneRow(shownInput(entry, item.input)));
+        /* On every agent's page a shell command of one row has its output follow it with no line between them, but
+           not a call auto mode refused, whose row says why, nor on a Claude Code page one a hook, a rule or Don't ask
+           mode refused (`refusedBy`), whose row says why too (claude-shell-box.js, claude-row-look.css). */
+        if (window.ClaudeShellBox) entry.inBox.classList.toggle('one-row', ccShell && !blocked && !(AGENT === 'Claude Code' && window.ClaudeShellBox.refused(item)) && window.ClaudeShellBox.oneRow(shownInput(entry, item.input)));
         if (monitorCmd) entry.inBox.classList.toggle('one-row', !blocked && MR.oneRow(monitorCmd));
         /* A shell command without a line break marks the rows it wraps onto with an arrow (claude-call-marks.css). */
         if (AGENT !== 'Codex') entry.inBox.classList.toggle('one-line', ccShell && !String(shownInput(entry, item.input) || '').trimEnd().includes('\n'));
@@ -8040,8 +8046,8 @@
           if (problems && problems.rows.length) showProblems(entry, problems);
           else if (feedback) showPlanFeedback(entry, feedback);
           else showOutput(entry, result);
-          /* A Claude Code page writes a shell call's command as the panel does (SW), a PowerShell's without its programs,
-             and a Monitor's box has its fields under its command (MR). */
+          /* A Claude Code or Codex page writes a shell call's command as the panel does (SW), a PowerShell's without
+             its programs, and a Monitor's box has its fields under its command (MR). */
           if (SW && shellBox) SW.paint(entry.inPre, monitorCmd || shownInput(entry, item.input), item.name !== 'PowerShell');
           /* After the command is written: a long one folds (CFD), by its rows or by its lines, its Open in editor opening
              the command; a PowerShell's here-documents are not read. */

@@ -186,10 +186,12 @@
   /* How a configured server is started: its command and arguments, or its URL. */
   const serverHow = (s) => (s.url ? s.url : [s.command, ...(Array.isArray(s.args) ? s.args : [])].filter(Boolean).join(' '));
 
-  /* config.toml's servers, and those plugins bring. */
+  /* config.toml's servers, and those plugins bring, each by name as Codex's page sorts them (by the names' characters,
+     not by state). */
+  const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   function serverGroups(servers) {
     const list = Array.isArray(servers) ? servers.filter((s) => s && s.name) : [];
-    return { mine: list.filter((s) => s.configured), plugins: list.filter((s) => !s.configured) };
+    return { mine: list.filter((s) => s.configured).sort(byName), plugins: list.filter((s) => !s.configured).sort(byName) };
   }
 
   /* The plugins Codex installed, and the marketplaces' others. */
@@ -918,7 +920,8 @@
             gear.setAttribute('aria-label', 'Settings');
             gear.append(icon('settings-gear'));
           }
-          out.push(row(s.name, [serverHow(s) ? el('div', 'row-desc mono', serverHow(s)) : null, stateLine(s)], login(s), gear,
+          /* A server's row is its name and its state, as Codex's page has it: how it starts is in its form (the gear). */
+          out.push(row(s.name, stateLine(s), login(s), gear,
             toggle(s.enabled, 'Enable', (on) => send({ type: 'setMcp', name: s.name, enabled: on }))));
         }
         if (plugins.length) {

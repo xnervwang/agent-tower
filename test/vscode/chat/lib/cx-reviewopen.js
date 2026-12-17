@@ -141,20 +141,11 @@ async function run(t) {
       return f && (await f.evaluate(readRow, STARTED).catch(() => null)) ? f : null;
     }, 15000);
     const row = back ? await back.evaluate(readRow, STARTED) : null;
-    check(!!row && row.chat && !row.chevShown && !row.detailShown && !row.named && row.label === 'Open the review chat',
-      `the conversation /review was typed in keeps the row ${STARTED}, which opens the review's conversation, with no details of the session to show`, row);
+    const drawn = back ? await back.evaluate(() => { const r = document.querySelector('#log .cx-review-chat'); return r ? { unshown: r.classList.contains('cx-unshown'), display: getComputedStyle(r).display } : null; }) : null;
+    check(!!row && row.chat && !!drawn && drawn.unshown && drawn.display === 'none',
+      `the conversation /review was typed in draws no row for it, as Codex's page adds nothing there: the row ${STARTED} is kept, not drawn, for the review's conversation to open`, { row, drawn, reviewUri });
     await shot('cxro2-review-row', { features: ['codex detached review'], part: EDITOR,
-      expect: `The conversation /review was typed in, in front again: its log ends with the row "${STARTED}" and an open-in-a-tab mark at its right, with no chevron; nothing under it shows a sessionId or cwd.` });
-    if (!back) return;
-    const wasActive = (await call(TABS).catch(() => [])).filter((x) => x.web).findIndex((x) => x.active);
-    await back.click('#log .cx-review-chat .tool-head');
-    const again = await until(async () => {
-      const tabs = (await call(TABS).catch(() => [])).filter((x) => x.web);
-      const i = tabs.findIndex((x) => x.active);
-      return i >= 0 && i !== wasActive && (!reviewUri || tabs[i].uri === reviewUri) ? tabs : null;
-    }, 10000);
-    const still = back ? await back.evaluate(readRow, STARTED).catch(() => null) : null;
-    check(!!again && !!still && !still.open && !still.detailShown && !still.named, "a click on the row brings the review's tab to the front, and opens no details", { again, still });
+      expect: `The conversation /review was typed in, in front again: its log ends as it did before /review, with no row saying a code review started.` });
 
     if (made) await gitInitWithPageOpen(t, undo).then((u) => { undo = u; });
   } finally {

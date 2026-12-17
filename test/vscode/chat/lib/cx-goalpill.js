@@ -11,7 +11,10 @@
  * +, /, the model's name, IDE context, the approval mode and the send button, and a line under it holds the
  * information, Focus view and sound buttons at its left and the context ring and the pill at its right end; 786 pixels
  * wide every part is on one line, the pill after the ring; in the narrow box (262 to 393) the model's name has a line of
- * its own over the buttons and the pill a line of its own under them, at its right end. Nothing runs past the row; no
+ * its own over the buttons, and the pill goes at that line's right end where it has room left for it, on pages 346 and
+ * 393 pixels wide, so that the row keeps two lines as the official footer does there; on one 262 pixels wide, where the
+ * context ring has gone up to that line too, the pill has a line of its own under the buttons, at its right end
+ * (media/composer-fit.js, data-map-up). Nothing runs past the row; no
  * word in it is cut short: the model's name whole, the approval mode its icon alone at 440 and below and its words
  * whole from 500, IDE context its icon alone at 346 and below and its words whole from 393, as the official footer;
  * the pill's dot is the map's idle grey; the context ring has after it the share in use its name for a screen reader
@@ -32,6 +35,9 @@ const QUIET = 'agentTower.notifications.waiting';
 const WIDTHS = [262, 346, 393, 440, 500, 541, 566, 786];
 /* How the official footer lays the row out at each width, with the pill (see the head of this file). */
 const LAYOUT_AT = (w) => (w <= 393 ? 'narrow' : w <= 566 ? 'line' : 'row');
+/* The narrow box's widths at which the model's line has room for the pill: the official footer has two lines at every
+   one of them, the pill on one with its other parts; at 262 the model's line holds the ring as well and has no room. */
+const UP_AT = (w) => w >= 346 && w <= 393;
 
 /* The page `w` pixels wide (0 for its own width), once the row has been fitted again: codex-chrome.js and composer-fit.js
    fit it on the frame after its width changes. */
@@ -115,7 +121,12 @@ function placed(m) {
     return m.lines.length === 2 && ['attach', 'slashBtn', 'model', 'send'].every((x) => row.includes(x))
       && under.slice(-2).join(' ') === 'ring background' && under.slice(0, -2).every((x) => ['infoBtn', 'focusBtn', 'sound'].includes(x)) && atEnd;
   }
-  /* The narrow box: the model's name on a line over the buttons, + and / with the send button, the pill alone under them. */
+  /* The narrow box: the model's name on a line over the buttons, + and / with the send button; the pill last on the
+     model's line where that has room for it, two lines in all, else alone under the buttons. */
+  if (UP_AT(m.w)) {
+    const top = m.lines[0] || [];
+    return m.lines.length === 2 && top.includes('model') && top[top.length - 1] === 'background' && at('send') === 1 && at('attach') === 1 && atEnd;
+  }
   return last.length === 1 && last[0] === 'background' && at('model') < at('send') && at('send') === at('attach') && atEnd;
 }
 /* The words of the row whole, as the official footer has them at that width. */
@@ -179,7 +190,8 @@ async function run(t) {
         await chat.evaluate(widen, w);
         const m = (await until(async () => { const x = await chat.evaluate(measure, w); return placed(x) && wordsAsOfficial(x) ? x : null; }, 3000))
           || await chat.evaluate(measure, w);
-        const where = { narrow: 'in the narrow box the model\'s name on a line over the buttons and the pill on a line of its own under them, at its right end',
+        const where = { narrow: UP_AT(w) ? 'in the narrow box two lines: the model\'s name over the buttons and the pill at the right end of its line'
+          : 'in the narrow box the model\'s name on a line over the buttons, the ring gone up with it, and the pill on a line of its own under them, at its right end',
           line: 'the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left and the context ring then the pill at its right end',
           row: 'every part on one line, the pill right after the context ring' }[LAYOUT_AT(w)];
         check(placed(m), `${w}px, ${word}: ${where}, as the official footer lays it out`, m);
@@ -225,4 +237,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, measure, placed, wordsAsOfficial, readWhere, whereAsOfficial, LAYOUT_AT, WIDTHS };
+module.exports = { run, measure, placed, wordsAsOfficial, readWhere, whereAsOfficial, LAYOUT_AT, UP_AT, WIDTHS };

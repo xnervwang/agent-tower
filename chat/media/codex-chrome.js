@@ -689,6 +689,28 @@
   }
   const APPROVAL_TITLE = 'How should Codex actions be approved?';
   const APPROVAL_LEARN = 'https://developers.openai.com/codex/concepts/sandboxing#how-you-control-it';
+  /* Where Learn more in the dialog before Full access goes: the sandboxing page the menu's goes to, and for a Cyber
+     model the auto-review configuration, as Codex's dialog links them. */
+  const FULL_ACCESS_LEARN = Object.freeze({ plain: APPROVAL_LEARN, cyber: 'https://learn.chatgpt.com/docs/sandboxing/auto-review#configuration' });
+  /* The dialog's marks, Codex's drawings: its capabilities' coloured icons and the warning before its title and on
+     Confirm (the home page's, media/codex-home.js, draws the same). */
+  const FULL_ACCESS_MARKS = Object.freeze({
+    files: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.3l2 2h7.7A2.5 2.5 0 0 1 21 9.5V10H3z" fill="#2E9EFF"/><path d="M3 10h18v6.5A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z" fill="#68C4FF"/></svg>',
+    terminal: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="#8A8A8A"/><path d="M8 9.5l2.5 2.5L8 14.5M12.5 15h3.5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    internet: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#34C759"/><path d="M3.5 12h17M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18" fill="none" stroke="#fff" stroke-width="1.3"/></svg>',
+    warning: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M7.1 2.6a1 1 0 0 1 1.8 0l5.6 9.8a1 1 0 0 1-.9 1.5H2.4a1 1 0 0 1-.9-1.5zM8 6v3.2M8 11.2v.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  });
+  /* The words the host gives for that dialog ('cxChromeFullAccess' words, media/codex-home.js FULL_ACCESS_WORDS), each
+     a string kept to 400 characters and its capabilities to three of a known icon; null where they are not that. */
+  function fullAccessWords(w) {
+    if (!w || typeof w !== 'object') return null;
+    const str = (v) => (typeof v === 'string' ? v.slice(0, 400) : '');
+    const out = {};
+    for (const k of ['title', 'cyberTitle', 'cyberRisk', 'text', 'risk', 'canTurnOff', 'cyberAdvice', 'learn', 'cancel', 'confirm']) out[k] = str(w[k]);
+    out.caps = (Array.isArray(w.caps) ? w.caps : []).filter((c) => c && typeof c === 'object' && FULL_ACCESS_MARKS[c.icon] && c.icon !== 'warning').slice(0, 3)
+      .map((c) => ({ icon: c.icon, title: str(c.title), description: str(c.description) }));
+    return out.title && out.confirm && out.cancel ? out : null;
+  }
   const IDE_HOVER = Object.freeze(['Include context from IDE such as selection state and open files', '/ide to toggle']);
   /* The same hover as Codex's conversation page lays it out: centred over the button, 4px from it, its first line
      broken after "such as", and /ide as a key under it. */
@@ -697,6 +719,19 @@
      button's name, and the slash menu's words for /ide while IDE context is on and while it is off. */
   const IDE_OFF = 'Turn off IDE context';
   const ideSlashWords = (on) => (on ? 'Turn IDE context off' : 'Include current selection, open files, and other context from your IDE');
+  /* The hover of the row's / button on a Codex page, as the Claude Code panel names its own (create). */
+  const SLASH_HOVER = 'Show command menu (/)';
+  /* The icons of IDE context, Plan and Goal in the row under the box, Codex's own at 16px: a pointer with the rays of a
+     click, a light bulb with rays and a target with an arrow in it. */
+  const svg16 = (body) => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
+  const IDE_MARK = svg16('<path d="M7.8625 9.3125c-0.2875-0.9 0.575-1.75 1.475-1.4375l5.025 1.75c0.975 0.3375 1.0375 1.7 0.0875 2.125l-1.825 0.825c-0.025 0.0125-0.0375 0.025-0.05 0.05l-0.95 1.9c-0.45 0.9125-1.8 0.8125-2.1125-0.1625l-1.65-5.05zM8.9875 8.8625c-0.075-0.025-0.15 0.05-0.125 0.125l1.65 5.05c0.0125 0.025 0.025 0.0375 0.025 0.05 0.0125 0.0125 0.0375 0.0125 0.0625 0.0125 0.0125 0.0125 0.0375 0 0.05 0 0.0125-0.0125 0.025-0.025 0.0375-0.05l0.95-1.9c0.125-0.2375 0.3125-0.425 0.55-0.5375l1.8375-0.8125c0.025-0.0125 0.0375-0.025 0.0375-0.0375 0.0125-0.0125 0.0125-0.0375 0.0125-0.0625 0-0.025 0-0.0375-0.0125-0.05-0.0125-0.0125-0.025-0.025-0.05-0.0375l-5.025-1.75z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/><path d="M4.3625 10.025c0.2125-0.2125 0.5375-0.2125 0.75 0 0.2 0.2 0.2 0.5375 0 0.7375l-1.425 1.4125c-0.2 0.2125-0.5375 0.2125-0.7375 0-0.2-0.2-0.2-0.5375 0-0.7375l1.4125-1.4125z" fill="currentColor"/><path d="M1.9 5.5l1.9375 0.525c0.275 0.075 0.45 0.3625 0.375 0.6375-0.075 0.2875-0.3625 0.45-0.65 0.375l-1.925-0.5125c-0.2875-0.075-0.45-0.375-0.375-0.65 0.075-0.275 0.3625-0.45 0.6375-0.375z" fill="currentColor"/><path d="M11.4375 2.95c0.2-0.2 0.5375-0.2 0.7375 0 0.2125 0.2 0.2125 0.5375 0 0.7375l-1.4125 1.425c-0.2 0.2-0.5375 0.2-0.7375 0-0.2125-0.2125-0.2125-0.5375 0-0.75l1.4125-1.4125z" fill="currentColor"/><path d="M5.875 1.2625c0.275-0.075 0.575 0.0875 0.65 0.375l0.5125 1.925c0.075 0.2875-0.0875 0.575-0.375 0.65-0.275 0.075-0.5625-0.1-0.6375-0.375l-0.525-1.9375c-0.075-0.275 0.1-0.5625 0.375-0.6375z" fill="currentColor"/>');
+  const PLAN_MARK = svg16('<path d="M8 3.8125c1.075 0 2.1 0.3375 2.8625 1.025 0.7625 0.6875 1.2375 1.6875 1.2375 2.925 0 1.25-0.475 2.1125-0.9125 2.7875-0.2125 0.35-0.4 0.625-0.5375 0.9-0.1375 0.25-0.2 0.475-0.2 0.7125v0.55c0 0.6875-0.2625 1.2875-0.725 1.7-0.45 0.4-1.0625 0.6125-1.725 0.6125-0.6625 0-1.275-0.2125-1.725-0.6125-0.4625-0.4125-0.725-1.0125-0.725-1.7v-0.55c0-0.2375-0.0625-0.4625-0.2-0.7125-0.1375-0.275-0.325-0.55-0.5375-0.9-0.4375-0.675-0.9125-1.5375-0.9125-2.7875 0-1.2375 0.475-2.2375 1.2375-2.925 0.7625-0.6875 1.7875-1.025 2.8625-1.025zM6.6 12.7125c0 0.4125 0.15 0.7125 0.375 0.9125 0.2375 0.2125 0.5875 0.35 1.025 0.35 0.4375 0 0.7875-0.1375 1.025-0.35 0.225-0.2 0.375-0.5 0.375-0.9125v-0.1625h-2.8v0.1625zM8 4.8625c-0.85 0-1.6125 0.275-2.1625 0.75-0.525 0.4875-0.8875 1.2-0.8875 2.15 0 0.95 0.35 1.6125 0.75 2.2375 0.1875 0.3 0.4125 0.6375 0.5875 0.975 0.0875 0.1625 0.1625 0.3375 0.2125 0.525h3c0.05-0.1875 0.125-0.3625 0.2125-0.525 0.175-0.3375 0.4-0.675 0.5875-0.975 0.4-0.625 0.75-1.2875 0.75-2.2375 0-0.95-0.3625-1.6625-0.8875-2.15-0.55-0.475-1.3125-0.75-2.1625-0.75z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/><path d="M2 7.1375c0.2875 0 0.525 0.2375 0.525 0.525 0 0.3-0.2375 0.525-0.525 0.525h-1.1625c-0.3 0-0.525-0.225-0.525-0.525 0-0.2875 0.225-0.525 0.525-0.525h1.1625z" fill="currentColor"/><path d="M15.1625 7.1375c0.3 0 0.525 0.2375 0.525 0.525 0 0.3-0.225 0.525-0.525 0.525h-1.1625c-0.2875 0-0.525-0.225-0.525-0.525 0-0.2875 0.2375-0.525 0.525-0.525h1.1625z" fill="currentColor"/><path d="M2.5625 2.225c0.2-0.2 0.5375-0.2 0.75 0l0.775 0.775c0.2 0.2125 0.2 0.5375 0 0.75-0.2125 0.2-0.5375 0.2-0.75 0l-0.775-0.775c-0.2-0.2125-0.2-0.5375 0-0.75z" fill="currentColor"/><path d="M12.6875 2.225c0.2125-0.2 0.55-0.2 0.75 0 0.2 0.2125 0.2 0.5375 0 0.75l-0.775 0.775c-0.2125 0.2-0.5375 0.2-0.75 0-0.2-0.2125-0.2-0.5375 0-0.75l0.775-0.775z" fill="currentColor"/><path d="M8 0.475c0.2875 0 0.525 0.2375 0.525 0.525v1.1625c0 0.3-0.2375 0.525-0.525 0.525-0.2875 0-0.525-0.225-0.525-0.525v-1.1625c0-0.2875 0.2375-0.525 0.525-0.525z" fill="currentColor"/>');
+  const GOAL_MARK = svg16('<path d="M8 0.8125c0.2875 0 0.525 0.2375 0.525 0.525 0 0.2875-0.2375 0.525-0.525 0.525-3.3875 0-6.1375 2.75-6.1375 6.1375 0 3.3875 2.75 6.1375 6.1375 6.1375 3.3875 0 6.1375-2.75 6.1375-6.1375 0-0.2875 0.2375-0.525 0.525-0.525 0.3 0 0.525 0.2375 0.525 0.525 0 3.975-3.2125 7.1875-7.1875 7.1875-3.975 0-7.1875-3.2125-7.1875-7.1875 0-3.975 3.2125-7.1875 7.1875-7.1875z" fill="currentColor"/><path d="M6.875 3.9375c0.2875-0.0875 0.575 0.075 0.65 0.35 0.0875 0.2875-0.075 0.575-0.35 0.65-1.3 0.375-2.25 1.575-2.25 2.9875 0 1.725 1.4 3.1125 3.1125 3.1125 1.4 0 2.575-0.9125 2.975-2.175 0.075-0.2875 0.375-0.4375 0.65-0.35 0.275 0.0875 0.4375 0.375 0.35 0.6625-0.525 1.6875-2.1125 2.9125-3.975 2.9125-2.3 0-4.1625-1.8625-4.1625-4.1625 0-1.8875 1.275-3.4875 3-3.9875z" fill="currentColor"/><path d="M11.375 0.95c0.5-0.3625 1.2375-0.0125 1.225 0.6375l-0.0125 1.8125 1.8-0.025 0.125 0.0125c0.6125 0.0875 0.9 0.85 0.4375 1.3125l-2.025 2.025c-0.1875 0.1875-0.45 0.3-0.725 0.3h-2.5l-1.325 1.325c-0.2125 0.2-0.5375 0.2-0.75 0-0.2-0.2125-0.2-0.5375 0-0.75l1.3375-1.325v-2.5c0-0.2625 0.1125-0.525 0.3-0.725l2.0125-2.0125 0.1-0.0875zM10.0125 3.7875v2.1875h2.175l1.5375-1.5375-2.2 0.025 0.025-2.2125-1.5375 1.5375z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/>');
+  /* A button's icon with the round × that takes its place while the pointer or the keys' focus is on the button
+     (codex-chrome.css .cx-swap), as Codex's IDE context, Plan and Goal show what a click on them does: both in one cell,
+     so that the button keeps its width. `clear` is that ×, the one the home page draws (codex-home.js CLEAR_MARK),
+     which the host puts in the page (#cxClearMark, src/ui/chat-panel.js). */
+  const swapMark = (own, clear) => `<span class="cx-swap-own">${own}</span><span class="cx-swap-x">${clear || ''}</span>`;
   /* The approval mode's hover and the model pill's, as Codex's composer has them. */
   const MODE_HOVER = Object.freeze(['Change permissions']);
   const MODEL_KEY = 'Ctrl+Shift+M';
@@ -704,6 +739,11 @@
   /* How far Codex's tooltip is from the control it describes: its default side offset, which the header's buttons and
      the composer's dropdowns (the approval mode, the model) have. */
   const TIP_GAP_MENU = 2;
+  /* How far over the goal bar the hover of one of its buttons ends, as on Codex's panel: 6px clear of the bar's top
+     edge. goalTipGap(buttonTop, barTop) -> the gap from the button's top that puts it there; 6px from the button's
+     top where the bar's is not known. */
+  const GOAL_TIP_GAP = 6;
+  const goalTipGap = (buttonTop, barTop) => (Number.isFinite(buttonTop) && Number.isFinite(barTop) ? Math.max(0, buttonTop - barTop) : 0) + GOAL_TIP_GAP;
   /* Esc on a running turn, as Codex's composer takes it: with nothing else for it to close, the first press arms the
      stop button for STOP_ARM_MS, which then shows "Esc" in place of its mark, and a second press within them stops the
      turn; a held key does not stop it. 'arm', 'stop' (the page stops it, as chat.js's escapeAction does), 'hold' for a
@@ -788,14 +828,15 @@
   const FLASH_MS = 3000;
   const compactSaid = (outcome, reason = '') => COMPACT_SAID[outcome] || `Could not compact: ${String(reason || '').slice(0, 200) || 'Codex refused'}`;
   /* The MCP submenu's rows from the host's 'cxChromeMcp' ({ servers: [{ name, state, how }], error? }), as Codex's: each
-     server by name with Enabled or Disabled beside it and how it signs in under it, none to pick; a row saying it is
-     loading, could not load or there are none. */
+     server by name with Enabled or Disabled beside it and how it signs in under it, none to pick and with no icon
+     before it, as Codex's list draws its servers' rows; a row saying it is loading, could not load or there are none,
+     its words alone too, as Codex's list says them in its empty state, the loading one with its spinner. */
   function mcpMenuRows(m) {
     if (!m) return [{ id: 'loading', label: 'Loading MCP status…', icon: 'loading', disabled: true }];
-    if (m.error) return [{ id: 'error', label: 'Unable to load MCP status', icon: 'error', disabled: true }];
+    if (m.error) return [{ id: 'error', label: 'Unable to load MCP status', icon: false, disabled: true }];
     const list = (Array.isArray(m.servers) ? m.servers : []).filter((s) => s && typeof s.name === 'string' && s.name);
-    if (!list.length) return [{ id: 'empty', label: 'No MCP servers configured', icon: 'server', disabled: true }];
-    return list.map((s) => ({ id: `mcp-server:${s.name}`, label: s.name, side: String(s.state || ''), secondary: String(s.how || ''), icon: 'server', disabled: true }));
+    if (!list.length) return [{ id: 'empty', label: 'No MCP servers configured', icon: false, disabled: true }];
+    return list.map((s) => ({ id: `mcp-server:${s.name}`, label: s.name, side: String(s.state || ''), secondary: String(s.how || ''), icon: false, disabled: true }));
   }
 
   /*
@@ -1487,10 +1528,13 @@
         if (next >= 0) { e.preventDefault(); e.stopPropagation(); list[next].focus({ preventScroll: true }); }
       });
       (doc.body || b.parentNode).append(menu);
-      /* Over the button, 1px in from its left and 5px above it, as Codex's. */
+      /* Over the button, 1px in from its left and 5px above it, as Codex's; moved left as far as it takes to stay
+         PICKER_EDGE inside the page where that would put its right end past the page's, as Codex's menu shifts along
+         its button to stay in view. */
       const a = b.getBoundingClientRect();
       const h = menu.offsetHeight;
-      menu.style.left = `${Math.max(PICKER_EDGE, Math.round(a.left + 1))}px`;
+      const vw = (win && win.innerWidth) || (doc.documentElement && doc.documentElement.clientWidth) || 0;
+      menu.style.left = `${speedMenuLeft(a.left, menu.offsetWidth, vw)}px`;
       menu.style.top = `${Math.max(PICKER_EDGE, Math.round(a.top - 5 - h))}px`;
       b.setAttribute('aria-expanded', 'true');
       SPEED_MENUS.add(entry);
@@ -1503,6 +1547,14 @@
     b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); if (!menu) open({ keyboard: true }); } });
     b.closeMenu = () => close(false);
     return b;
+  }
+  /* The left of a speed menu `width` wide over a button whose left is `left`, in a page `view` wide: 1px in from the
+     button's left, shifted left to end PICKER_EDGE inside the page where it would end past that, never nearer the
+     page's left than PICKER_EDGE. A page of no known width keeps it at the button. */
+  function speedMenuLeft(left, width, view) {
+    const at = Math.round(left + 1);
+    const most = view > 0 ? Math.round(view - PICKER_EDGE - width) : at;
+    return Math.max(PICKER_EDGE, Math.min(at, most));
   }
   /* The speed menus open: Escape while the focus is in one closes it alone, before the popup hears it; the page losing
      the focus closes them. Heard once a page. */
@@ -1731,9 +1783,10 @@
     }
     /* A row's icon or check drawn as Codex draws it (`mark`, `tick`, an SVG of this file's own) in place of a codicon. */
     const markOf = (svg, cls = 'cx-pop-mark') => { const m = el('span', cls); m.innerHTML = svg; return m; };
-    /* A row is its icon (a codicon, or Codex's drawing, `mark`), or the key that picks it (`lead`), its name with its
-       description under it, or beside it (`side`) with a second line under both (`secondary`), what it shows at its
-       right (`trail`), and a check (a codicon, or Codex's drawing, `tick`) or a submenu's arrow. */
+    /* A row is its icon (a codicon, or Codex's drawing, `mark`; none where `icon` is false), or the key that picks it
+       (`lead`), its name with its description under it, or beside it (`side`) with a second line under both
+       (`secondary`), what it shows at its right (`trail`), and a check (a codicon, or Codex's drawing, `tick`) or a
+       submenu's arrow. */
     function menuBox(rows, onPick, cls) {
       const box = el('div', `cx-pop${cls ? ` ${cls}` : ''}`);
       box.setAttribute('role', 'menu');
@@ -1756,7 +1809,10 @@
         } else words.append(el('span', 'cx-pop-name', r.label));
         if (r.description) words.append(el('span', 'cx-pop-desc', r.description));
         if (r.secondary) words.append(el('span', 'cx-pop-desc', r.secondary));
-        b.append(r.lead ? el('span', 'cx-pop-key', r.lead) : r.mark ? markOf(r.mark) : icon(r.icon || 'blank'), words);
+        if (r.lead) b.append(el('span', 'cx-pop-key', r.lead));
+        else if (r.mark) b.append(markOf(r.mark));
+        else if (r.icon !== false) b.append(icon(r.icon || 'blank'));
+        b.append(words);
         if (r.trail) b.append(el('span', 'cx-pop-trail', r.trail));
         /* A row that opens a page in the browser ends in Codex's link icon, faint until the row is pointed at. */
         if (r.external) { const ext = icon('link-external'); ext.classList.add('cx-pop-ext'); b.append(ext); }
@@ -1896,6 +1952,13 @@
       box.style.left = `${Math.max(8, Math.min(atRight ? right : left, window.innerWidth - w - 8))}px`;
       box.style.top = `${Math.max(8, Math.min(a.top + a.height / 2 - hgt / 2, window.innerHeight - hgt - 8))}px`;
     }
+    /* How far from `target` a hover put as Codex's tooltip is: a goal bar button's GOAL_TIP_GAP clear of the bar's top
+       edge rather than of the button's (goalTipGap), any other TIP_GAP_MENU from it. */
+    function aroundGap(target) {
+      const bar = target.closest ? target.closest('.goal-bar') : null;
+      if (!bar) return TIP_GAP_MENU;
+      return goalTipGap(target.getBoundingClientRect().top, bar.getBoundingClientRect().top);
+    }
     /* A line of a hover: its words, or, given as a list, its words with a key after them drawn as Codex's keyboard badge
        ({ kbd }), in a row. */
     function tipLine(w, i) {
@@ -1927,7 +1990,7 @@
         tipBox.append(main, sub);
       }
       if (opts.centre) placeCentred(tipBox, target, 4);
-      else if (opts.around) placeAround(tipBox, target, opts.gap == null ? TIP_GAP_MENU : opts.gap, opts.side || 'bottom');
+      else if (opts.around) placeAround(tipBox, target, opts.gap == null ? aroundGap(target) : opts.gap, opts.side || 'bottom');
       else if (opts.beside) placeBeside(tipBox, target, TIP_GAP_MENU);
       else place(tipBox, target, { right: false, above: true });
       if (!target.hasAttribute('aria-describedby')) { target.dataset.cxTipId = tipBox.id; target.setAttribute('aria-describedby', tipBox.id); }
@@ -2289,6 +2352,14 @@
       modeBtn.setAttribute('aria-label', `Approval mode: ${now ? now.name : ''}`);
       modeBtn.classList.toggle('warn', !!now && now.value === 'full-access');
     }
+    /* Full access asks first, in the page as Codex's does: the host is asked to set it from a page that draws the dialog
+       (`inPage`), gives the dialog's words ('cxChromeFullAccess', askFullAccess), and the button keeps the mode in use
+       until Confirm. True for Full access, which this has asked for. */
+    function asksFirst(value) {
+      if (value !== 'full-access') return false;
+      api.postMessage({ type: 'setOption', id: 'mode', value, inPage: true });
+      return true;
+    }
     /* Opened by the pointer, the menu holds the focus itself and lights no row, as Codex's dropdown opens on a click,
        its arrows then going to its first or last row; opened by the keyboard, its first row has the focus. */
     modeBtn.addEventListener('click', (ev) => {
@@ -2300,7 +2371,7 @@
       head.append(el('span', '', APPROVAL_TITLE), learn);
       const rows = approvalRows(modeOptions(), modeSel.value).map((r) => ({ ...r, id: r.value, label: r.name }));
       openPop(modeBtn, [{ kind: 'title', el: head }, ...rows], (r) => {
-        if (!modeSel || r.value === modeSel.value) return;
+        if (!modeSel || r.value === modeSel.value || asksFirst(r.value)) return;
         modeSel.value = r.value;
         modeSel.dispatchEvent(new Event('change'));
         paintMode();
@@ -2313,9 +2384,54 @@
     const planBtn = $('planToggle');
     const ideBtn = $('ideCtx');
     if (ideBtn) tip(ideBtn, IDE_TIP, { centre: true });
-    if (planBtn && planBtn.firstElementChild) planBtn.firstElementChild.className = 'codicon codicon-lightbulb';
+    /* Plan, IDE context and Goal as Codex's footer draws them: Codex's own icon, with the round × in its place while the
+       pointer or the keys' focus is on the button (swapMark), in place of the page's codicon. */
+    const clearMark = (() => { const t = $('cxClearMark'); return t && typeof t.innerHTML === 'string' ? t.innerHTML.trim() : ''; })();
+    const swapIn = (btn, mark) => {
+      const old = btn && typeof btn.querySelector === 'function' ? btn.querySelector(':scope > .codicon') : null;
+      if (!old || typeof old.replaceWith !== 'function') return;
+      const s = document.createElement('i');
+      s.className = 'cx-swap';
+      s.setAttribute('aria-hidden', 'true');
+      s.innerHTML = swapMark(mark, clearMark);
+      old.replaceWith(s);
+    };
+    swapIn(planBtn, PLAN_MARK);
+    swapIn(ideBtn, IDE_MARK);
+    /* The / button's hover the Claude Code panel's (SLASH_HOVER); the toolbar's markup is every page's. */
+    if ($('slashBtn')) $('slashBtn').title = SLASH_HOVER;
+    /* Goal mode's mark (chat.js setGoalMode) as Codex's Goal: one button, Clear goal, its icon the round × under the
+       pointer; its × (Clear goal) is stretched over the whole of it (codex-chrome.css) and has Codex's hover. */
+    const toolsRow = $('tools');
+    function paintGoal() {
+      const chip = toolsRow && typeof toolsRow.querySelector === 'function' ? toolsRow.querySelector(':scope > .goal-chip') : null;
+      if (!chip || chip.classList.contains('cx-goal')) return;
+      chip.classList.add('cx-goal');
+      swapIn(chip, GOAL_MARK);
+      const off = chip.querySelector('.goal-off');
+      if (off) tip(off, ['Clear goal'], { centre: true });
+    }
+    paintGoal();
+    if (toolsRow && typeof MutationObserver === 'function') new MutationObserver(paintGoal).observe(toolsRow, { childList: true });
+    /* The message box's placeholder on one line cut with an ellipsis, as Codex's: a layer the page draws over the empty
+       box, following the box's own placeholder, which stays for the screen reader (codex-chrome.css .cx-input-hint). It
+       goes right after the box, where chat.js has put the box by the time it draws the toolbar. */
+    const hintBox = $('input');
+    let hint = null;
+    const paintHint = () => {
+      if (!hintBox || typeof hintBox.after !== 'function') return;
+      if (!hint) {
+        hint = document.createElement('div');
+        hint.className = 'cx-input-hint';
+        hint.setAttribute('aria-hidden', 'true');
+        if (typeof MutationObserver === 'function') new MutationObserver(paintHint).observe(hintBox, { attributes: true, attributeFilter: ['placeholder'] });
+      }
+      if (hintBox.nextElementSibling !== hint) hintBox.after(hint);
+      if (hint.textContent !== hintBox.placeholder) hint.textContent = hintBox.placeholder;
+    };
     /* Called after chat.js has drawn its toolbar: the plan switch shows only while plan mode is on, as Codex's does. */
     function paint() {
+      paintHint();
       /* Hidden by its class, so that /plan, which lists the switch while it is not hidden, stays in the slash menu. */
       if (planBtn) planBtn.classList.toggle('cx-off', !planBtn.classList.contains('on'));
       /* IDE context too, the same way, so that /ide stays in the slash menu while it is off. */
@@ -2354,9 +2470,14 @@
     if (row && typeof getComputedStyle === 'function' && typeof row.getBoundingClientRect === 'function') {
       const shownEl = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
       const px = (v) => parseFloat(v) || 0;
+      /* Goal's words go with Plan's: the two are never on at once (chat.js setGoalMode turns plan mode off), and Codex's
+         footer gives up the words of either at the same width. */
       const wordsOf = {
         ide: () => ideBtn && ideBtn.querySelector(':scope > span:not(.codicon)'),
-        plan: () => planBtn && planBtn.querySelector(':scope > span:not(.codicon)'),
+        plan: () => {
+          const goal = row.querySelector(':scope > .goal-chip:not([hidden]) > .goal-chip-text');
+          return goal || (planBtn && planBtn.querySelector(':scope > span:not(.codicon)'));
+        },
         mode: () => row.querySelector('.cx-mode .cx-mode-words'),
       };
       const mark = (off) => {
@@ -2862,9 +2983,81 @@
         if (paths.length) api.postMessage({ type: 'dropFiles', paths });
         for (const img of Array.isArray(m.images) ? m.images : []) addImage(img);
       } else if (m.type === 'cxChromeMcp') showMcp(m);
+      else if (m.type === 'cxChromeFullAccess') askFullAccess(m);
       else if (m.type === 'cxChromeCompacted') compacted(m);
       else if (m.type === 'cxChromeWhere') whereFrom(m);
       else if (m.type === 'cxChromeRecent') showRecent(m);
+    }
+    /*
+     * Codex's dialog before Full access, drawn in the page as Codex's own page draws it, in the Share feedback dialog's
+     * box (codex-composer.css): its warning and title (a Cyber model's, `m.cyber`, with its red line), what Codex will
+     * be able to do and its three kinds with their coloured icons, the risk with Learn more, then Cancel and Confirm
+     * with its warning, over the page dimmed. The host's 'cxChromeFullAccess' ({ id, words, cyber }) asks; Confirm
+     * answers yes ('fullAccessAnswer'), Cancel, Esc and a click beside it no, the focus back on the approval mode. One
+     * at a time: a second ask answers the first no.
+     */
+    let fullAccess = null;
+    function askFullAccess(m) {
+      const W = fullAccessWords(m.words);
+      const id = typeof m.id === 'string' ? m.id.slice(0, 40) : '';
+      if (fullAccess) fullAccess.close(false);
+      if (!W || !id) { if (id) api.postMessage({ type: 'fullAccessAnswer', id, ok: false }); return; }
+      const cyber = m.cyber === true;
+      closePop(false);
+      hideTip();
+      const mark = (name, cls) => { const s = el('span', cls); s.innerHTML = FULL_ACCESS_MARKS[name] || ''; return s; };
+      const cover = el('div', 'cx-fb-cover cx-fa-cover');
+      const d = el('div', 'cx-fb cx-fa');
+      d.setAttribute('role', 'dialog');
+      d.setAttribute('aria-modal', 'true');
+      const title = el('h2', 'cx-fb-title cx-fa-title');
+      title.id = `cx-fa-title-${++tipSeq}`;
+      title.append(mark('warning', 'cx-fa-mark'), el('span', '', cyber && W.cyberTitle ? W.cyberTitle : W.title));
+      d.setAttribute('aria-labelledby', title.id);
+      d.append(title);
+      if (cyber && W.cyberRisk) d.append(el('p', 'cx-fa-danger', W.cyberRisk));
+      if (W.text) d.append(el('p', 'cx-fa-text', W.text));
+      const caps = el('div', 'cx-fa-caps');
+      for (const c of W.caps) {
+        const row = el('div', 'cx-fa-cap');
+        const words = el('div', 'cx-fa-cap-words');
+        words.append(el('div', 'cx-fa-cap-title', c.title), el('div', 'cx-fa-cap-desc', c.description));
+        row.append(mark(c.icon, 'cx-fa-cap-ico'), words);
+        caps.append(row);
+      }
+      if (W.caps.length) d.append(caps);
+      const risk = el('p', 'cx-fa-text cx-fa-risk', `${W.risk} ${cyber ? W.cyberAdvice : W.canTurnOff} `);
+      const learn = el('button', 'cx-fa-learn', W.learn || 'Learn more');
+      learn.type = 'button';
+      learn.addEventListener('click', () => api.postMessage({ type: 'codexOpenUrl', url: cyber ? FULL_ACCESS_LEARN.cyber : FULL_ACCESS_LEARN.plain }));
+      risk.append(learn);
+      d.append(risk);
+      const foot = el('div', 'cx-fb-foot cx-fa-foot');
+      const cancel = el('button', 'cx-fa-cancel', W.cancel);
+      cancel.type = 'button';
+      const ok = el('button', 'cx-fa-confirm');
+      ok.type = 'button';
+      ok.append(mark('warning', 'cx-fa-ok-mark'), el('span', '', W.confirm));
+      foot.append(cancel, ok);
+      d.append(foot);
+      cover.append(d);
+      const handle = {
+        close(yes) {
+          if (fullAccess !== handle) return;
+          fullAccess = null;
+          cover.remove();
+          api.postMessage({ type: 'fullAccessAnswer', id, ok: yes === true });
+          if (!yes && modeBtn && modeBtn.isConnected) modeBtn.focus();
+        },
+      };
+      fullAccess = handle;
+      cancel.addEventListener('click', () => handle.close(false));
+      ok.addEventListener('click', () => handle.close(true));
+      cover.addEventListener('mousedown', (e) => { if (e.target === cover) handle.close(false); });
+      d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); handle.close(false); } });
+      document.body.append(cover);
+      /* The first of its controls has the focus, as in Codex's: Learn more. */
+      learn.focus();
     }
     /* The page's content security policy lets it fetch nothing, so the data: URL is decoded here. */
     function addImage(img) {
@@ -3051,10 +3244,11 @@
   }
 
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
-    POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
+    POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, agentsShown, approvalRows, approvalWord, modeButtonMark, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
-    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
+    placeholderOf, agentsShown, approvalRows, approvalWord, modeButtonMark, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
+    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,
     ROW_KEEP, ringShareWords, heardAgents,

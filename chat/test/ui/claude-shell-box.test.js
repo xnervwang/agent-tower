@@ -9,8 +9,9 @@
  * of .32 seen only on a page darker than .2, in a light theme the page's hairline, in a high contrast one the contrast
  * border; between the command and its output a 1px line, the panel's text colour at 14%, the contrast border in a high
  * contrast theme. Outside a high contrast theme a command of one line and 40 characters at most has no line under it
- * and its output starts 6px higher. The rules reach no Codex page, and win over chat.css's for the same parts; chat.js
- * marks the command's row of such a command, but not of a call auto mode refused. The edges the formulas give are
+ * and its output starts 6px higher. The rules reach every agent's page, a Codex page having the edge's colours in a
+ * shell call's row, and win over chat.css's for the same parts; chat.js marks the command's row of such a command, but
+ * not of a call auto mode refused. The edges the formulas give are
  * worked out here in Oklab.
  */
 const test = require('node:test');
@@ -88,9 +89,11 @@ const LIGHT = `${BASE}.vscode-light`;
 const HC = `${BASE}.vscode-high-contrast`;
 /* claude-look.css names the kinds of theme first. */
 const LOOK_HC = `body.vscode-high-contrast${NOT_CODEX}`;
-const BOX = `${BASE} .tool.cc-shell > .tool-body`;
-const LINE = `${BASE} .tool.cc-shell .tool-row + .tool-row`;
-const ONE_ROW = `${BASE}:not(.vscode-high-contrast) .tool.cc-shell:not(.cn-noted) .tool-in.one-row + .tool-row`;
+/* The rules for the box itself are for every agent's page. */
+const EVERY = 'body[data-agent]';
+const BOX = `${EVERY} .tool.cc-shell > .tool-body`;
+const LINE = `${EVERY} .tool.cc-shell .tool-row + .tool-row`;
+const ONE_ROW = `${EVERY}:not(.vscode-high-contrast) .tool.cc-shell:not(.cn-noted) .tool-in.one-row + .tool-row`;
 
 /* ---------- Oklab, for the edge's colour ---------- */
 
@@ -143,7 +146,7 @@ test('the page loads claude-shell-box.js before chat.js, and chat.js marks a she
   const lines = CHAT_JS.split('\n').filter((l) => l.includes('ClaudeShellBox'));
   assert.equal(lines.length, 1, 'one line of chat.js reads it');
   const line = lines[0].trim();
-  assert.match(line, /^if \(AGENT !== 'Codex' && window\.ClaudeShellBox\) entry\.inBox\.classList\.toggle\('one-row', /, 'on a page but a Codex one, the input row\'s `one-row`');
+  assert.match(line, /^if \(window\.ClaudeShellBox\) entry\.inBox\.classList\.toggle\('one-row', /, 'on every agent\'s page, the input row\'s `one-row`');
   assert.match(line, /ccShell && !blocked && !\(AGENT === 'Claude Code' && window\.ClaudeShellBox\.refused\(item\)\) && window\.ClaudeShellBox\.oneRow\(shownInput\(entry, item\.input\)\)\);$/,
     'for a shell call\'s row, not one auto mode refused, nor on a Claude Code page one a hook, a rule or Don\'t ask mode refused, from the command it shows');
   const at = CHAT_JS.indexOf(lines[0]);
@@ -152,13 +155,23 @@ test('the page loads claude-shell-box.js before chat.js, and chat.js marks a she
 
 /* ---------- the rules ---------- */
 
-test('the box has a 1px edge of the panel\'s well, the line over its output is the box\'s divider, on any page but a Codex one', () => {
+test('the box has a 1px edge of the panel\'s well, the line over its output is the box\'s divider, on every agent\'s page', () => {
   const framed = rulesOf(ROW).filter((r) => r.selector === BOX && Object.keys(r.decl).some((k) => /^border/.test(k)));
   assert.deepEqual(framed.map((r) => r.decl), [{ border: '1px solid var(--cc-well-border)' }], 'one rule gives the box its edge, and nothing else');
   assert.deepEqual(of(ROW, LINE), { 'border-top-color': 'var(--cc-box-divider)' });
   assert.deepEqual(of(ROW, ONE_ROW), { 'margin-top': '-6px', 'border-top': 'none' }, 'under a command of one row, outside a high contrast theme and where no note says why the call failed');
   for (const r of rulesOf(ROW).filter((x) => /--cc-(?:well-border|box-divider)|cc-shell > \.tool-body|tool-in\.one-row/.test(x.selector + JSON.stringify(x.decl)))) {
-    assert.ok(r.selector.startsWith('body') && r.selector.includes(NOT_CODEX), `no Codex page: ${r.selector}`);
+    if (/cc-live/.test(r.selector)) continue;
+    /* The colours on every page but a Codex one's body, which has them in a shell call's row. */
+    const colours = Object.keys(r.decl).some((k) => k.startsWith('--'));
+    if (colours) assert.ok(r.selector.includes(NOT_CODEX) || /^body[.\w-]*\[data-agent="Codex"\] \.tool\.cc-shell$/.test(r.selector), `the colours: ${r.selector}`);
+    else if (/\.cc-shell/.test(r.selector)) assert.ok(r.selector.startsWith(EVERY) && !r.selector.includes('Codex'), `every page: ${r.selector}`);
+    /* Another call's box keeps a Codex page's own edge. */
+    else assert.ok(r.selector.includes(NOT_CODEX), `no Codex page: ${r.selector}`);
+  }
+  for (const [mine, codex] of [[BASE, 'body[data-agent="Codex"] .tool.cc-shell'], [LIGHT, 'body.vscode-light[data-agent="Codex"] .tool.cc-shell'], [HC, 'body.vscode-high-contrast[data-agent="Codex"] .tool.cc-shell']]) {
+    const pick = (d) => ['--cc-well-border', '--cc-box-divider'].filter((k) => k in d).map((k) => [k, d[k]]);
+    assert.deepEqual(pick(of(ROW, codex)), pick(of(ROW, mine)), `a Codex page's shell call's row has ${mine}'s colours`);
   }
 });
 
@@ -192,7 +205,7 @@ test('Dark 2026\'s editor (#121314) gives the panel\'s edge, 50,51,52; its side 
 test('the rules win over chat.css\'s for the same parts, which come before them', () => {
   assert.ok(pageAt('chat.css') >= 0 && pageAt('chat.css') < pageAt('claude-row-look.css'));
   const frameless = 'body:not(.vscode-high-contrast) .tool.cc-shell > .tool-body';
-  assert.equal(of(CHAT, frameless)['border-color'], 'transparent', 'chat.css leaves a shell call\'s box without an edge, as a Codex page has it');
+  assert.equal(of(CHAT, frameless)['border-color'], 'transparent', 'chat.css leaves a shell call\'s box without an edge under these');
   assert.ok(atLeast(specificity(BOX), specificity(frameless)), `${BOX} over ${frameless}`);
   assert.ok(atLeast(specificity(BOX), specificity('.tool-body')));
   const parted = 'body .tool.cc-shell .tool-row + .tool-row';
@@ -214,7 +227,7 @@ test('no sheet after it draws a shell call\'s box\'s edge, or the line over its 
 });
 
 test('outside a high contrast theme the line over a longer command\'s output is drawn: no rule that takes it away wins', () => {
-  const DRAW = `${BASE} .tool.cc-shell > .tool-body > .tool-row + .tool-row`;
+  const DRAW = `${EVERY} .tool.cc-shell > .tool-body > .tool-row + .tool-row`;
   assert.equal(of(ROW, DRAW)['border-top'], '1px solid var(--cc-box-divider)');
   assert.ok(!atLeast(specificity(DRAW), specificity(ONE_ROW)), `${ONE_ROW} over ${DRAW}, which comes after it`);
   const drawAt = [pageAt('claude-row-look.css'), rulesOf(ROW).findIndex((r) => r.selector === DRAW)];

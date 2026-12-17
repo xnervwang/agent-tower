@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Where a shell call's box starts under its row on a Claude Code or OpenCode page (media/claude-row-look.css), as the
+ * Where a shell call's box starts under its row on every agent's page (media/claude-row-look.css), as the
  * Claude Code panel's new look sets every call's box: 6px under what is over it, the call's name line or, for a
  * command the user changed on its card, the line "Claude's request, before it was changed" under that name line
- * (media/claude-command-edit.css), which has no margin of its own. A Codex page keeps chat.css's 4px.
+ * (media/claude-command-edit.css), which has no margin of its own, over chat.css's 4px.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,8 +18,8 @@ const { ORDER, at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const read = (f) => fs.readFileSync(path.join(MEDIA, f), 'utf8');
-const BOX = 'body:not([data-agent="Codex"]) .tool.cc-shell > .tool-body';
-const CODEX_BOX = 'body .tool.cc-shell > .tool-body';
+const BOX = 'body[data-agent] .tool.cc-shell > .tool-body';
+const CHAT_BOX = 'body .tool.cc-shell > .tool-body';
 const TOP = /^margin(-top|-block|-block-start)?$/;
 
 /* The top margin a declaration block gives, or null: margin-top or margin-block-start themselves, else the first
@@ -45,18 +45,18 @@ function boxMargins() {
   return out;
 }
 
-test('on a Claude Code or OpenCode page a shell call\'s box starts 6px under what is over it', () => {
+test('on every agent\'s page a shell call\'s box starts 6px under what is over it', () => {
   const rules = rulesOf(read('claude-row-look.css')).filter((r) => r.selector === BOX && Object.keys(r.decl).some((k) => TOP.test(k)));
   assert.equal(rules.length, 1, 'one rule gives a shell call\'s box its top margin in claude-row-look.css');
   assert.deepEqual(rules[0].decl, { 'margin-top': '6px' }, 'it sets the box\'s top margin to the panel\'s 6px and nothing else');
-  assert.ok(BOX.startsWith('body:not([data-agent="Codex"]) '), 'the rule is for every page but a Codex page, an OpenCode page among them');
+  assert.ok(BOX.startsWith('body[data-agent] '), 'the rule is for every agent\'s page, a Codex page among them');
 });
 
-test('it wins over chat.css\'s rule, which a Codex page keeps at 4px', () => {
-  assert.equal(of(rulesOf(read('chat.css')), CODEX_BOX)['margin-top'], '4px', 'chat.css still gives the box 4px');
+test('it wins over chat.css\'s rule of 4px', () => {
+  assert.equal(of(rulesOf(read('chat.css')), CHAT_BOX)['margin-top'], '4px', 'chat.css still gives the box 4px');
   assert.ok(at('chat.css') >= 0 && at('claude-row-look.css') > at('chat.css'), 'claude-row-look.css loads after chat.css');
-  assert.ok(compare(specificity(BOX), specificity(CODEX_BOX)) > 0, 'and its selector is the more specific');
-  assert.ok(!BOX.replace(/^body:not\(\[data-agent="Codex"\]\) /, '').includes('Codex'), 'on a Codex page only chat.css\'s rule matches');
+  assert.ok(compare(specificity(BOX), specificity(CHAT_BOX)) > 0, 'and its selector is the more specific');
+  assert.ok(!BOX.includes('Codex'), 'a Codex page among the pages it matches');
 });
 
 test('no other rule of the page gives a shell call\'s box another top margin on such a page', () => {

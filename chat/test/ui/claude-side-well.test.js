@@ -100,16 +100,21 @@ function shapeOf(selector) {
 }
 
 const SHEETS = pageFiles.STYLES.map((s) => s[1]).filter((f) => ['claude-look.css', 'claude-card-diff.css'].includes(f));
-const RULES = SHEETS.flatMap((f) => wellRules(f, fs.readFileSync(path.join(MEDIA, f), 'utf8')));
+const ALL = SHEETS.flatMap((f) => wellRules(f, fs.readFileSync(path.join(MEDIA, f), 'utf8')));
+/* A Codex page has the well in a shell call's row alone, which these rules give with the row after the body. */
+const SHELL = ' .tool.cc-shell';
+const inShell = (r) => r.selector.endsWith(SHELL) && r.selector.includes('[data-agent="Codex"]');
+const RULES = ALL.filter((r) => !inShell(r));
+const SHELL_RULES = ALL.filter(inShell).map((r) => ({ ...r, selector: r.selector.slice(0, -SHELL.length) }));
 
 /* What property `prop` is on the body of a page in place `place` ('tab' or 'sidebar') with body classes `classes`, of
    agent `agent`: the value the rule that wins sets, or null when none sets it. */
-function valueOn(prop, { place, classes, agent }) {
+function valueOn(prop, { place, classes, agent }, rules = RULES) {
   const root = { tag: 'html', classes: [], attrs: { 'data-place': place, lang: 'en' } };
   const body = { tag: 'body', classes, attrs: { 'data-agent': agent } };
   const order = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
   let best = null;
-  for (const r of RULES) {
+  for (const r of rules) {
     if (!(prop in r.decl)) continue;
     const s = shapeOf(r.selector);
     if (!s.root.every((x) => matches(root, x)) || !s.body.every((x) => matches(body, x))) continue;
@@ -128,6 +133,9 @@ test('the rules that set the well are on the page\'s body, under the root where 
   assert.ok(RULES.some((r) => '--cc-well' in r.decl) && RULES.some((r) => '--cc-code-well' in r.decl), 'they set both properties');
   assert.deepEqual(RULES.filter((r) => r.media || !shapeOf(r.selector)).map((r) => `${r.sheet}: ${r.selector}`), [],
     'each is a body, or a root and the body under it, so that the well is the page\'s and not one part\'s of it');
+  assert.deepEqual(SHELL_RULES.filter((r) => r.media || !shapeOf(r.selector)).map((r) => `${r.sheet}: ${r.selector}`), [],
+    'but for a Codex page\'s shell call\'s row, under the same body or root and body');
+  assert.ok(SHELL_RULES.length > 0);
 });
 
 test('in a light theme the well is the editor\'s background outside a tab and a faint dark tint in one, as on the panel', () => {
@@ -147,9 +155,13 @@ test('in a dark theme the well is a dark tint outside a tab and a faint light on
   }
 });
 
-test('a Codex page has no well of these sheets', () => {
+test('a Codex page has no well of these sheets but in a shell call\'s row, where it is a Claude Code page\'s', () => {
   for (const kind of Object.keys(KINDS)) {
-    for (const place of ['sidebar', 'tab']) assert.equal(valueOn('--cc-well', { place, classes: KINDS[kind], agent: 'Codex' }), null, `${kind}, ${place}`);
+    for (const place of ['sidebar', 'tab']) {
+      assert.equal(valueOn('--cc-well', { place, classes: KINDS[kind], agent: 'Codex' }), null, `${kind}, ${place}`);
+      assert.equal(valueOn('--cc-well', { place, classes: KINDS[kind], agent: 'Codex' }, SHELL_RULES),
+        valueOn('--cc-well', { place, classes: KINDS[kind], agent: 'Claude Code' }), `a shell call's row, ${kind}, ${place}`);
+    }
   }
 });
 

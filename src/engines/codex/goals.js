@@ -36,8 +36,9 @@
  * When the model marks the goal of an open conversation complete, the conversation's `goal` event carries `achieved`,
  * an Achievement, and the goal is then cleared, as Codex's panel does once it hears a goal is complete: it stays in
  * Codex's records as complete otherwise, and the next goal has to replace it. achievedGoal() gives the Achievement of the
- * goal achieved last while the conversation was open here, null before one; setting a new goal does not forget it,
- * since it labels a turn that is still there. Codex's panel shows "Goal achieved in <time used>" on the turn it names.
+ * goal achieved last while the conversation was open here, null before one, and null again once a goal that is not
+ * complete is known (a new one set, or one paused or resumed), as Codex's panel drops "Goal achieved in <time used>"
+ * from the turn it names once it hears of such a goal; a goal cleared leaves it.
  * Achievement: { objective, tokensUsed, tokenBudget, timeUsedSeconds, at (epoch ms, when it was marked), turnId (the
  * turn the model marked it in, '' when Codex did not name one) }.
  *
@@ -161,6 +162,7 @@ function create(api) {
      did. A goal first known to be none is no change. */
   function note(id, goal, updatedAt) {
     const was = known.get(id);
+    if (goal && goal.status !== 'complete') achieved.delete(id);
     known.delete(id);
     known.set(id, { goal, readAt: Date.now(), updatedAt: updatedAt !== undefined ? updatedAt : was && was.updatedAt, version: ++changes });
     while (known.size > KEPT) known.delete(known.keys().next().value);

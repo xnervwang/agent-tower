@@ -295,7 +295,7 @@ test("an MCP server's form is laid out as the Claude Code panel lays one out: MC
     [['answered', 'accept', 'Ledger Books'], ['dismissed', 'decline', 'Ledger Books'], ['dismissed', 'cancel', 'Ledger Books']],
     'the view model keeps how the form was answered, and the title the server gives itself');
   assert.equal(ask({ message: 'ledger: x', server: 'ledger', settled: 'decline' }).action, 'decline', 'one that comes already answered keeps how');
-  assert.match(SRC, /entry\.heading\.replaceChildren\(el\('span', 'perm-label perm-heading', `MCP server \\u201c\$\{form\.name\}\\u201d asks for your input`\)\);/, "headed as the Claude Code panel heads a server's form");
+  assert.match(SRC, /entry\.heading\.replaceChildren\(el\('span', 'perm-label perm-heading', `MCP server \\u201c\$\{form\.server\}\\u201d asks for your input`\)\);/, "headed by the server's name, as the Claude Code panel heads a server's form");
   assert.match(SRC, /put\(entry\.submit, 'Send'\);/, "Send is chat.js's own Submit, which sends the answers");
   assert.match(SRC, /entry\.actions\.replaceChildren\(entry\.submit, entry\.cxFormDecline, entry\.cancel\);/, 'Send, then Decline');
   assert.match(SRC, /if \(item\.decision\) entry\.el\.hidden = true;/, 'answered, it leaves no row: the call that asked for it shows what the server got');

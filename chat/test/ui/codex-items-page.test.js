@@ -115,7 +115,7 @@ test('a turn\'s changes are a card of its files, their counts and View changes',
   assert.deepEqual([...kept], ['i2']);
 });
 
-test('once its turn has ended, a turn\'s change card goes after the turn\'s last reply; while it runs it stays put', () => {
+test('once its turn has ended, a turn\'s change card goes in the turn\'s last reply, over its actions; while it runs it stays put', () => {
   const rows = [
     { id: 'i1', kind: 'user', turn: 't1' },
     { id: 'i2', kind: 'tool', turn: 't1' },
@@ -134,7 +134,9 @@ test('once its turn has ended, a turn\'s change card goes after the turn\'s last
   assert.equal(P.changesSpot([{ id: 'i3', kind: 'other', turn: 't1' }], card, new Set(['t1'])), null, 'nothing to go after');
   assert.match(PAGE, /placeFigures\(entry, item\);\n\s*endedTurns\.add\(item\.turn\);\n\s*placeChanges\(\);/, 'when the turn\'s figures come');
   assert.match(PAGE, /entry\.diffBox\.hidden = !\(change && entry\.diffShown\);\n\s*placeChanges\(\);/, 'and when the card is drawn after its turn ended, as on reopening');
-  assert.match(PAGE, /if \(host && host\.el && host\.el\.parentNode && host\.el\.nextElementSibling !== c\.el\) host\.el\.after\(c\.el\);/);
+  assert.match(PAGE, /if \(!host \|\| !host\.el \|\| !host\.el\.parentNode\) continue;\n\s*if \(AGENT === 'Codex' && host\.el\.classList\.contains\('reply'\)\) \{\n\s*const acts = host\.acts && host\.acts\.parentNode === host\.el \? host\.acts : null;\n\s*if \(c\.el\.parentNode !== host\.el \|\| c\.el\.nextElementSibling !== acts\) host\.el\.insertBefore\(c\.el, acts\);/,
+    'in the reply, before its actions');
+  assert.match(PAGE, /\} else if \(host\.el\.nextElementSibling !== c\.el\) host\.el\.after\(c\.el\);/, 'after the row when it is not a reply');
 });
 
 test('a turn\'s change card lists three files, each its folder then its name, 36px high, and a click opens the turn\'s diff', () => {

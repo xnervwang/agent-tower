@@ -464,6 +464,12 @@ const NEEDS = {
   'claude-exit-stderr': [],
   'claude-copy-nbsp': [],
   'claude-bars-flip': [],
+  'cx-cx101menu': [],
+  'cx-cx101goal2': [],
+  'cx-cx101shared2': [],
+  'cx-cx101misc': [],
+  'cx-cx101toolbar': [],
+  'cx-cx101shared3': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

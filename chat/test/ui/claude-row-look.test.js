@@ -61,8 +61,12 @@ test('the sheet is loaded after chat.css and tool-file-row.css, whose rules for 
   assert.ok(at('claude-row-look.css') > at('tool-file-row.css') && at('tool-file-row.css') > at('chat.css') && at('chat.css') >= 0);
 });
 
-test('every rule is for a Claude Code or OpenCode page only, so a Codex page keeps its own', () => {
-  for (const r of SHEET_RULES) for (const s of r.selectors) assert.ok(s.startsWith(PAGE), s);
+test('every rule is for a Claude Code or OpenCode page only, so a Codex page keeps its own, but a shell call\'s box, every page\'s', () => {
+  /* A shell call's box is drawn the same on every agent's page (body[data-agent]), a Codex page having its colours in the
+     shell call's row. */
+  const shell = (s) => /\.tool\.cc-shell/.test(s) && !/cc-live/.test(s) && (s.startsWith('body[data-agent] ') || s.startsWith('body[data-agent]:not(.vscode-high-contrast) ')
+    || /^body[.\w-]*\[data-agent="Codex"\] \.tool\.cc-shell$/.test(s));
+  for (const r of SHEET_RULES) for (const s of r.selectors) assert.ok(s.startsWith(PAGE) || shell(s), s);
 });
 
 test('the column\'s least margin is 16px, the panel\'s, at the log, the message box, the pinned message, the header and the quit box', () => {

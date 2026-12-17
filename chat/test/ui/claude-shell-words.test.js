@@ -117,11 +117,15 @@ test('paint() writes the command in its box once, its programs and odd character
   assert.deepEqual(pre.children, ['echo one'], 'a command of one part is its words alone');
 });
 
-test('chat.js writes a shell call\'s command with it on a Claude Code page only, a PowerShell\'s without programs', () => {
-  assert.match(PAGE, /const SW = AGENT === 'Claude Code' && window\.ClaudeShellWords \? window\.ClaudeShellWords : null;/);
+test('chat.js writes a shell call\'s command with it on a Claude Code or Codex page, a PowerShell\'s without programs', () => {
+  assert.match(PAGE, /const SW = \(AGENT === 'Claude Code' \|\| AGENT === 'Codex'\) && window\.ClaudeShellWords \? window\.ClaudeShellWords : null;/);
   assert.match(PAGE, /else showOutput\(entry, result\);\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(SW && shellBox\) SW\.paint\(entry\.inPre, monitorCmd \|\| shownInput\(entry, item\.input\), item\.name !== 'PowerShell'\);/,
     'after the row writes its input as it is');
   assert.match(PAGE, /const shellBox = ccShell \|\| !!monitorCmd;/);
+  /* A Codex page writes the command again without its shell's wrapper, the same way, so that the marks stay. */
+  const timeline = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
+  assert.match(timeline, /entry\.inShown = line;\n\s*const words = typeof window !== 'undefined' \? window\.ClaudeShellWords : null;\n\s*if \(words\) words\.paint\(entry\.inPre, line, true\);\n\s*else entry\.inPre\.textContent = line;/);
+  assert.doesNotMatch(timeline, /entry\.inShown = line; entry\.inPre\.textContent = line;/);
 });
 
 test('the page loads it after command-odd.js and before chat.js; its marks are the panel\'s', () => {
@@ -130,7 +134,8 @@ test('the page loads it after command-odd.js and before chat.js; its marks are t
   assert.ok(at('claude-call-parts.css') > at('claude-row-look.css') && at('claude-row-look.css') >= 0);
   const flat = SHEET.replace(/\/\*[\s\S]*?\*\//g, '');
   const rule = (sel) => { const i = flat.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return flat.slice(i, flat.indexOf('}', i)); };
-  const prog = rule('body[data-agent="Claude Code"] .tool .tool-in pre [data-part="program"]');
+  /* A program's name on a Codex page too, as heavy as on a Claude Code page (:is() weighs its heaviest). */
+  const prog = rule('body:is([data-agent="Claude Code"], [data-agent="Codex"]) .tool .tool-in pre [data-part="program"]');
   assert.match(prog, /font-weight: 600;/);
   assert.match(prog, /color: var\(--at-ink-strong\);/);
   const box = rule('body[data-agent="Claude Code"] .tool .tool-in pre [data-odd]');

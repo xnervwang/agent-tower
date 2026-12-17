@@ -225,9 +225,9 @@ async function run(t) {
   await pointerAway(chat);
   const hook = await chat.evaluate(hookLook);
   check(!!hook && hook.dot === 'none' && hook.rail === 'none', "a hook's feedback has no dot and no line of the turn's rows", hook);
-  check(!!hook && hook.fold.w <= hook.row.w * 0.62 + 1 && Math.abs(hook.fold.x + hook.fold.w - (hook.row.x + hook.row.w)) < 2
+  check(!!hook && hook.fold.w <= hook.row.w * 0.7 - 25 + 1 && Math.abs(hook.fold.x + hook.fold.w - (hook.row.x + hook.row.w - 6)) < 2
     && hook.foldWhite === 'nowrap' && hook.foldOverflow === 'ellipsis',
-    "its words keep to the right 62% of the log, on one line cut with an ellipsis", hook && { row: hook.row, fold: hook.fold, white: hook.foldWhite, overflow: hook.foldOverflow });
+    "its words keep to Codex's bubble, at most 70% of the log less 25px and 6px in from its right edge, on one line cut with an ellipsis", hook && { row: hook.row, fold: hook.fold, white: hook.foldWhite, overflow: hook.foldOverflow });
   check(!!hook && !!hook.time && !hook.time.hidden && /\d\d:\d\d/.test(hook.time.text) && hook.time.display === 'block'
     && hook.time.box.y + hook.time.box.h <= hook.fold.y + 0.5 && /mono/i.test(hook.time.font),
     'its time is on a line of its own over its words, in the type of the page\'s other times', hook && { time: hook.time, fold: hook.fold });

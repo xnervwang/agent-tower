@@ -68,7 +68,7 @@ test('on Codex\'s page the rail\'s buttons and its list\'s rows are described in
   assert.equal(C.RAIL_TIP_CHARS, 220);
   assert.deepEqual(C.railRowTip('10:02', 'short one'), [['cx-tip-sub', '10:02'], ['cx-tip-main', 'short one']]);
   const long = C.railRowTip('10:02', 'x'.repeat(300))[1][1];
-  assert.equal(long, `${'x'.repeat(220)}…`, 'the first 220 characters');
+  assert.equal(long, 'x'.repeat(220), 'the first 220 characters, with no ellipsis after them');
   const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   const part = PAGE.slice(PAGE.indexOf("if (AGENT === 'Codex') {\n    let tipBox = null"), PAGE.indexOf("outlineList.addEventListener('scroll', hideTip);"));
   assert.ok(part.length > 0, 'the page has that part');

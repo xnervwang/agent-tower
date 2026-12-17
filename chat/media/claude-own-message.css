@@ -2,47 +2,49 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* Your message on a Claude Code or OpenCode page, as the Claude Code panel's new look draws it: its box, a long one
-   folded and opened, the code in it, the button shown on pointing at it, and its pinned copy. Last among the sheets,
-   after chat.css and claude-row-look.css, whose rules for these parts it replaces there. A Codex page keeps its own. */
+/* Your message on every agent's page, as the Claude Code panel's new look draws it: its box, a long one folded and
+   opened, the code in it, the button shown on pointing at it, and its pinned copy. Last among the sheets, after
+   chat.css and claude-row-look.css, whose rules for these parts it replaces. Each rule is on body[data-agent], which
+   every page's body has, so that the rules weigh as much over the sheets before this one as they always have. On a
+   Codex page the bar keeps Codex's green, the focus colour its colours give, and the code in it Codex's colour. */
 
 /* The panel's fill for a message is the text colour a tenth of the way into the colour under it (7% in a light theme,
    none in a high contrast one), so it follows the side bar's colour as well as the editor's; the bar's blue lies over
    that as before. */
-body:not([data-agent="Codex"]) .msg.user,
-body:not([data-agent="Codex"]) #pinned {
+body[data-agent] .msg.user,
+body[data-agent] #pinned {
   --own-ink: 10%;
   --own-fill: color-mix(in srgb, var(--at-fg) var(--own-ink), var(--page-bg));
   --own-bg: color-mix(in srgb, var(--own) 18%, var(--own-fill));
 }
-body.vscode-light:not([data-agent="Codex"]) .msg.user,
-body.vscode-light:not([data-agent="Codex"]) #pinned {
+body.vscode-light[data-agent] .msg.user,
+body.vscode-light[data-agent] #pinned {
   --own-ink: 7%;
   --own-bg: color-mix(in srgb, var(--own) 12%, var(--own-fill));
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user,
-body.vscode-high-contrast:not([data-agent="Codex"]) #pinned {
+body.vscode-high-contrast[data-agent] .msg.user,
+body.vscode-high-contrast[data-agent] #pinned {
   --own-ink: 0%;
   --own-bg: var(--page-bg);
 }
 /* With agentTower.chat.userMessageEdge off, the fill alone, as the panel draws a message; a supervisor's message keeps
    its purple bar and the blue under it. */
-body[data-off~="userMessageEdge"]:not([data-agent="Codex"]) .msg.user:not(.supervisor),
-body[data-off~="userMessageEdge"]:not([data-agent="Codex"]) #pinned:not(.supervisor) {
+body[data-off~="userMessageEdge"][data-agent] .msg.user:not(.supervisor),
+body[data-off~="userMessageEdge"][data-agent] #pinned:not(.supervisor) {
   --own-bg: var(--own-fill);
 }
 /* 7px above and below the words and 11px after them, inside an edge of 1px, the bar 3px wide down its left side and
    the words starting 12px in, as the panel's start 1px and 11px in. */
-body:not([data-agent="Codex"]) .msg.user .user-box {
+body[data-agent] .msg.user .user-box {
   padding: 7px 11px 7px 9px;
 }
-body:not(.vscode-high-contrast):not([data-agent="Codex"]) .msg.user .user-box {
+body:not(.vscode-high-contrast)[data-agent] .msg.user .user-box {
   border-width: 1px 1px 1px 3px;
   border-top-color: transparent;
   border-right-color: transparent;
   border-bottom-color: transparent;
 }
-body:not(.vscode-high-contrast)[data-off~="userMessageEdge"]:not([data-agent="Codex"]) .msg.user:not(.supervisor) .user-box {
+body:not(.vscode-high-contrast)[data-off~="userMessageEdge"][data-agent] .msg.user:not(.supervisor) .user-box {
   border-left-width: 1px;
   border-left-color: transparent;
   padding-left: 11px;
@@ -53,11 +55,11 @@ body:not(.vscode-high-contrast)[data-off~="userMessageEdge"]:not([data-agent="Co
    where agentTower.chat.userMessageEdge draws one), rather than over the last of them, as the panel's button sits;
    opened, the box with its edge is at most two fifths of the window high (224px at the least) and its words scroll in
    it, Show less held 5px over its foot. */
-body:not([data-agent="Codex"]) .msg.user .fold {
+body[data-agent] .msg.user .fold {
   display: flow-root;
 }
-body:not([data-agent="Codex"]) .msg.user .fold-more,
-body:not([data-agent="Codex"]) .msg.user .fold-less {
+body[data-agent] .msg.user .fold-more,
+body[data-agent] .msg.user .fold-less {
   position: static;
   gap: 2px;
   min-height: max(24px, calc(var(--vscode-chat-font-size, 13px) * 1.5 + 3px));
@@ -72,27 +74,27 @@ body:not([data-agent="Codex"]) .msg.user .fold-less {
 }
 /* A high contrast theme draws them as links on the page's colour, their words underlined, and the pointer on one
    puts a 1px dashed ring of the focus colour just inside it. */
-body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .fold-more,
-body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .fold-less {
+body.vscode-high-contrast[data-agent] .msg.user .fold-more,
+body.vscode-high-contrast[data-agent] .msg.user .fold-less {
   box-shadow: none;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-body:not([data-agent="Codex"]) .msg.user .fold-more:hover,
-body:not([data-agent="Codex"]) .msg.user .fold-less:hover {
+body[data-agent] .msg.user .fold-more:hover,
+body[data-agent] .msg.user .fold-less:hover {
   background-image: linear-gradient(var(--at-fill-hover), var(--at-fill-hover));
   color: var(--at-ink-strong);
 }
-body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .fold-more:hover:not(:focus-visible),
-body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .fold-less:hover:not(:focus-visible) {
+body.vscode-high-contrast[data-agent] .msg.user .fold-more:hover:not(:focus-visible),
+body.vscode-high-contrast[data-agent] .msg.user .fold-less:hover:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
 /* The caret after their words is the new look's small one (chat.js foldButton): 1px less than the chat's text rounded
    down to an even size, 12px at its 13px, drawn in lines 1.67 units wide with round ends and joins in the words'
    colour, 1px clear of either side, turned to point down on Show more and up on Show less. */
-body:not([data-agent="Codex"]) .msg.user .fold-more > .fold-caret,
-body:not([data-agent="Codex"]) .msg.user .fold-less > .fold-caret {
+body[data-agent] .msg.user .fold-more > .fold-caret,
+body[data-agent] .msg.user .fold-less > .fold-caret {
   flex: none;
   width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
   height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
@@ -104,24 +106,26 @@ body:not([data-agent="Codex"]) .msg.user .fold-less > .fold-caret {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-body:not([data-agent="Codex"]) .msg.user .fold-less > .fold-caret {
+body[data-agent] .msg.user .fold-less > .fold-caret {
   rotate: -90deg;
 }
-body:not([data-agent="Codex"]) .msg.user .user-box:has(> .fold-less:not([hidden])) {
+}
+body[data-agent] .msg.user .user-box:has(> .fold-less:not([hidden])) {
   box-sizing: border-box;
   max-height: max(40vh, 224px);
   overflow-y: auto;
   padding-right: 3px;
   scrollbar-gutter: stable;
 }
-body:not([data-agent="Codex"]) .msg.user .user-box > .fold-less {
+body[data-agent] .msg.user .user-box > .fold-less {
   position: sticky;
   bottom: -3px;
 }
 
 /* Code in your message in the strong ink, at nine tenths of the words' size with 3px either side, on the text colour
    at 7% in a light theme; a high contrast theme gives it the theme's own colours for code in text, which a light one
-   draws white on dark blue. */
+   draws white on dark blue. A Codex page keeps the code in its words' colour, as Codex's own page draws it
+   (codex-messages.css). */
 body:not([data-agent="Codex"]) .msg.user .bubble code {
   font-size: 0.9em;
   padding: 1px 3px;
@@ -138,50 +142,50 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .msg.user .bubble code {
 /* Fork or rewind, shown on pointing at your message, is a 24px square inside the box at its right, 6px from its edge
    and three quarters of a line less 4px from its top, filled with the message's fill under a 16px arrow in the quiet
    ink three quarters of the way to the strong one (three fifths in a light theme). */
-body:not([data-agent="Codex"]) .msg.user > .user-actions {
+body[data-agent] .msg.user > .user-actions {
   top: calc(0.75em - 4px);
   right: 6px;
 }
-body.outline-open:not([data-agent="Codex"]) .msg.user > .user-actions {
+body.outline-open[data-agent] .msg.user > .user-actions {
   right: auto;
   left: 6px;
 }
-body:not([data-agent="Codex"]) button.fork.msg-actions {
+body[data-agent] button.fork.msg-actions {
   width: 24px;
   height: 24px;
   background: var(--own-fill);
   color: color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong));
 }
-body.vscode-light:not([data-agent="Codex"]) button.fork.msg-actions {
+body.vscode-light[data-agent] button.fork.msg-actions {
   color: color-mix(in oklab, var(--at-ink-quiet) 60%, var(--at-ink-strong));
 }
-body:not([data-agent="Codex"]) button.fork.msg-actions:hover,
-body:not([data-agent="Codex"]) button.fork.msg-actions.open {
+body[data-agent] button.fork.msg-actions:hover,
+body[data-agent] button.fork.msg-actions.open {
   background: linear-gradient(var(--at-fill-hover), var(--at-fill-hover)), var(--own-fill);
   color: var(--at-ink-strong);
 }
-body:not([data-agent="Codex"]) .msg-actions-icon {
+body[data-agent] .msg-actions-icon {
   width: 16px;
   height: 16px;
 }
 
 /* Your pinned message keeps two lines beside a 35px room at its right, where its 24px arrow sits in the text colour,
    5px from the right edge and its foot three quarters of a line less 5px over the bottom, whatever the width. */
-body:not([data-agent="Codex"]) #pinned {
+body[data-agent] #pinned {
   padding: 7px 35px 7px 9px;
 }
-body:not(.vscode-high-contrast):not([data-agent="Codex"]) #pinned {
+body:not(.vscode-high-contrast)[data-agent] #pinned {
   border-width: 1px 1px 1px 3px;
   border-top-color: transparent;
   border-right-color: transparent;
   border-bottom-color: transparent;
 }
-body:not(.vscode-high-contrast)[data-off~="userMessageEdge"]:not([data-agent="Codex"]) #pinned:not(.supervisor) {
+body:not(.vscode-high-contrast)[data-off~="userMessageEdge"][data-agent] #pinned:not(.supervisor) {
   border-left-width: 1px;
   border-left-color: transparent;
   padding-left: 11px;
 }
-body:not([data-agent="Codex"]) #pinned > .pin-more {
+body[data-agent] #pinned > .pin-more {
   position: absolute;
   right: 5px;
   bottom: calc(var(--vscode-chat-font-size, 13px) * 0.75 - 5px);
@@ -189,12 +193,12 @@ body:not([data-agent="Codex"]) #pinned > .pin-more {
   height: 24px;
   color: var(--at-fg);
 }
-body:not([data-agent="Codex"]) #pinned > .pin-more .codicon {
+body[data-agent] #pinned > .pin-more .codicon {
   font-size: 16px;
 }
 /* Closed, its words run on as one paragraph, the line breaks and runs of spaces in them closed up, so the second line
    is cut where the words reach the room's end and the ellipsis follows the last letter shown, as the panel pins a
    message; opened, they keep their lines, as the panel then shows the message itself. */
-body:not([data-agent="Codex"]) #pinned:not(.open) .pinned-text {
+body[data-agent] #pinned:not(.open) .pinned-text {
   white-space: normal;
 }

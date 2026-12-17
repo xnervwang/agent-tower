@@ -60,3 +60,13 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .tool-head > .tool-request >
 
 /* A row too narrow for its words wraps them rather than cutting them, as the panel does: a failed command's words and
    an MCP call's are one run of text (claude-call-heads.css). */
+/* A Codex page's failed command, its box being the shell call's box of every page (claude-row-look.css): its words wrap
+   under themselves, its exit code staying at the end of the first line. */
+body[data-agent="Codex"] .tool.cc-shell > .tool-head:has(> .exit-code) .tool-summary {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+}
+body[data-agent="Codex"] .tool.cc-shell > .tool-head:has(> .exit-code) > .exit-code {
+  align-self: baseline;
+}

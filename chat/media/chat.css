@@ -101,11 +101,13 @@ body[data-ground="both"]:not([data-agent="Codex"]) :is(.tool-body, .md pre) {
 /* In a dark theme's side bar, neither background on the other side of the theme's kind, a command's box, the box of a
    call's change (an edit's or a write's lines) and a code block are the page's well (--cc-well, media/claude-look.css),
    darker than the side bar's background, as the panel's new look draws them there. In a light theme's side bar a
-   command's box is that well too, the editor's background, inside the thin line the panel draws round it there. */
-:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) :is(.tool.cc-shell > .tool-body, .tool-body:has(> .tool-diff.cc-row:not([hidden])), .md pre) {
+   command's box is that well too, the editor's background, inside the thin line the panel draws round it there. On a
+   Codex page only the command's box is (its well is given in a shell call's row alone, claude-look.css). */
+:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) :is(.tool.cc-shell > .tool-body, .tool-body:has(> .tool-diff.cc-row:not([hidden])), .md pre),
+:root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast)[data-agent="Codex"] .tool.cc-shell > .tool-body {
   background: var(--cc-well);
 }
-:root:not([data-place="tab"]) body.vscode-light:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) .tool.cc-shell > .tool-body {
+:root:not([data-place="tab"]) body.vscode-light:not([data-ground]):not(.vscode-high-contrast)[data-agent] .tool.cc-shell > .tool-body {
   border-color: var(--at-hairline);
   background: var(--cc-well);
 }
@@ -661,19 +663,19 @@ body.vscode-light .msg.user, body.vscode-light #pinned {
 body.vscode-high-contrast .msg.user, body.vscode-high-contrast #pinned {
   --own-bg: var(--page-bg);
 }
-/* On a Claude Code or OpenCode page your messages lie on the fill the Claude Code panel's new look gives them, the
-   panel's text colour a tenth of the way into the page (7% in a light theme, none in a high contrast one), with Claude
-   Code Plus's blue 18% over it (12% in a light theme, none in a high contrast one). */
-body:where(:not([data-agent="Codex"])) .msg.user, body:where(:not([data-agent="Codex"])) #pinned {
+/* On any agent's page your messages lie on the fill the Claude Code panel's new look gives them, the panel's text
+   colour a tenth of the way into the page (7% in a light theme, none in a high contrast one), with the own message
+   colour 18% over it (12% in a light theme, none in a high contrast one). */
+body .msg.user, body #pinned {
   --own-fill: color-mix(in srgb, oklab(from var(--vscode-foreground) max(l, clamp(0, (l - 0.45) * 1000, 0.79)) a b) 10%, var(--page-bg));
   --own-bg: color-mix(in srgb, var(--own) 18%, var(--own-fill));
 }
-body.vscode-light:where(:not([data-agent="Codex"])) .msg.user, body.vscode-light:where(:not([data-agent="Codex"])) #pinned {
+body.vscode-light .msg.user, body.vscode-light #pinned {
   --own-fill: color-mix(in srgb, oklab(from var(--vscode-foreground) min(l, max(0.5, (l - 0.73) * 1000)) a b) 7%, var(--page-bg));
   --own-bg: color-mix(in srgb, var(--own) 12%, var(--own-fill));
 }
-body.vscode-high-contrast:where(:not([data-agent="Codex"])) .msg.user, body.vscode-high-contrast:where(:not([data-agent="Codex"])) #pinned,
-body.vscode-high-contrast-light:where(:not([data-agent="Codex"])) .msg.user, body.vscode-high-contrast-light:where(:not([data-agent="Codex"])) #pinned {
+body.vscode-high-contrast .msg.user, body.vscode-high-contrast #pinned,
+body.vscode-high-contrast-light .msg.user, body.vscode-high-contrast-light #pinned {
   --own-fill: var(--page-bg);
   --own-bg: var(--page-bg);
 }
@@ -696,9 +698,9 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
 .msg.user:not(.peer) .bubble, #pinned:not(.peer) .pinned-text {
   color: var(--own-text, var(--vscode-foreground));
 }
-/* On a Claude Code or OpenCode page, without that setting, in the strong ink the panel's new look writes a message in,
-   which their times are in too. */
-body:not([data-agent="Codex"]) .msg.user:not(.peer) .bubble, body:not([data-agent="Codex"]) #pinned:not(.peer) .pinned-text {
+/* On any agent's page, without that setting, in the strong ink the panel's new look writes a message in, which their
+   times are in too. */
+body .msg.user:not(.peer) .bubble, body #pinned:not(.peer) .pinned-text {
   color: var(--own-text, var(--at-ink-strong));
 }
 .msg.user .bubble {
@@ -758,11 +760,11 @@ body:not([data-agent="Codex"]) .msg.user:not(.peer) .bubble, body:not([data-agen
 .msg.user .meta .time {
   line-height: 1;
 }
-/* On a Claude Code or OpenCode page your message's first line is as tall as Claude Code Plus makes it, where the time is
+/* On any agent's page your message's first line is as tall as the panel's look makes it, where the time is
    a box of the time's type on the words' baseline, a little taller than the other lines: a box of no width in that
    type, at the start of the time and of the words, makes both of their lines so and keeps them on one baseline.
    Without the times there is none. */
-body:not([data-agent="Codex"]):not([data-off~="timestamps"]) #log .msg.user :is(.meta, .bubble)::before {
+body:not([data-off~="timestamps"]) #log .msg.user :is(.meta, .bubble)::before {
   content: "\200b";
   display: inline-block;
   width: 0;
@@ -771,14 +773,14 @@ body:not([data-agent="Codex"]):not([data-off~="timestamps"]) #log .msg.user :is(
   line-height: 1.5;
   vertical-align: baseline;
 }
-/* A folded message on a Claude Code or OpenCode page fades out over its last 1.2em, and Show more is under it at its
+/* A folded message on any agent's page fades out over its last 1.2em, and Show more is under it at its
    right, 24px high or the chat's line and 3px, a pixel over the words and 3px out at the right and the bottom, as the
    Claude Code panel's new look draws its fold. */
-body:not([data-agent="Codex"]) .msg.user .fold-clip.folded {
+body .msg.user .fold-clip.folded {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
 }
-body:not([data-agent="Codex"]) .msg.user .fold-more {
+body .msg.user .fold-more {
   position: static;
   box-sizing: border-box;
   min-height: max(24px, calc(var(--vscode-chat-font-size, 13px) * 1.5 + 3px));
@@ -3215,6 +3217,17 @@ body:not([data-agent="Codex"]) .compaction-summary .md {
   border-radius: 8px;
   background: var(--vscode-editor-background);
   overflow: hidden;
+}
+/* On a Codex page the card of a turn is in the turn's last reply (chat.js placeChanges): under the reply's words, its
+   box 16px down from them as Codex's page puts it, at their left and with no dot or line of a row of its own; the
+   reply's Copy and the buttons after it come under the card. */
+body[data-agent="Codex"] .msg.reply > .changes-card.tl {
+  margin: 12px 0 0;
+  padding: 0;
+}
+body[data-agent="Codex"] .msg.reply > .changes-card.tl::before,
+body[data-agent="Codex"] .msg.reply > .changes-card.tl::after {
+  display: none;
 }
 .changes-head {
   display: flex;
@@ -5669,6 +5682,25 @@ body.vscode-high-contrast[data-agent="OpenCode"] #stop {
   border-color: var(--oc-deep);
   color: #ffffff;
 }
+/* A Codex page's send button with nothing to send as the other pages' is, in the green of the extension's icon (its
+   accent at the end of this sheet): a faint green with a dimmed green mark, 18% and 64% of it, 16% under the mark in a
+   light theme. */
+body[data-agent="Codex"]:not(.vscode-high-contrast) #send.empty {
+  opacity: 1;
+  background: color-mix(in srgb, var(--cx-green) 18%, transparent);
+  color: color-mix(in srgb, var(--cx-green) 64%, transparent);
+}
+body.vscode-light[data-agent="Codex"] #send.empty {
+  background: color-mix(in srgb, var(--cx-green) 16%, transparent);
+}
+/* In a high contrast theme a Codex page's is the other pages' there too: no fill, a dashed edge, the arrow dimmed. */
+body.vscode-high-contrast[data-agent="Codex"] #send.empty {
+  opacity: 1;
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--vscode-contrastBorder, transparent);
+  color: color-mix(in srgb, var(--vscode-disabledForeground) 60%, var(--page-bg));
+}
 .stop-mark {
   width: 10px;
   height: 10px;
@@ -7542,16 +7574,13 @@ body.vscode-high-contrast .focus-line.tl.goes-on::before {
 /* ---------- narrow log ---------- */
 
 /* In a narrow log the time and figures would leave the first lines of a message only a sliver of room before they wrap
-   to the left edge. Your messages on a Claude Code or OpenCode page keep their time at the start of their first line,
-   as Claude Code Plus writes it in any width and as their pinned copy has it. */
+   to the left edge. Your messages on any agent's page keep their time at the start of their first line, as the panel's
+   look writes it in any width and as their pinned copy has it. */
 @container (max-width: 600px) {
-  .tl > .meta, body[data-agent="Codex"] .msg.user .meta {
+  .tl > .meta {
     float: none;
     display: block;
     margin-right: 0;
-  }
-  body[data-agent="Codex"] .msg.user .meta {
-    line-height: 16px;
   }
 }
 /* The pinned copy sits over the log, not inside it, so this rule measures #middle, the log's container: 600px of the
@@ -8789,9 +8818,9 @@ body .msg.user .user-box {
   border-radius: var(--at-radius);
   padding: 6px 12px 6px 10px;
 }
-/* On a Claude Code or OpenCode page, the room the panel's new look leaves around your message's words, 7px over and
-   under them and 11px after them, and the 8px Claude Code Plus leaves after its bar. */
-body:where(:not([data-agent="Codex"])) .msg.user .user-box {
+/* On any agent's page, the room the panel's new look leaves around your message's words, 7px over and under them and
+   11px after them, and the 8px the panel's look leaves after its bar. */
+body .msg.user .user-box:where(*) {
   padding: 7px 11px 7px 8px;
 }
 body[data-off~="userMessageEdge"] .msg.user,
@@ -9152,6 +9181,18 @@ body .interrupted-row::before {
   background: none;
   border: 1.5px solid var(--muted);
 }
+/* On a Codex page the row is the Claude Code panel's new look's too, as claude-interrupted.css draws it on a Claude
+   Code page: Interrupted at 12/13 of the chat's size, the row's line as high as that, the dot on the middle of that
+   line and the line down from the step above it ending half a line down the row. */
+body[data-agent="Codex"] .interrupted-row {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+}
+body[data-agent="Codex"] .interrupted-row::before {
+  top: calc(5px + 0.5lh - 3.5px);
+}
+body[data-agent="Codex"] .interrupted-row[data-steps="last"]::after {
+  height: 0.5lh;
+}
 body .tl::after {
   --dot-mid: 14.5px;
   display: none;
@@ -9424,8 +9465,8 @@ body .tool-head .chev {
 body .tool.cc-shell.open > .tool-head:not(:hover):not(:focus-visible) .chev::before {
   opacity: 0;
 }
-/* Its box is one well, "$ " and the command, then what it printed on the same fill (chat.js ccShell), without a frame on a
-   Codex page; a Claude Code or OpenCode page gives it the Claude Code panel's edge (claude-row-look.css). */
+/* Its box is one well, "$ " and the command, then what it printed on the same fill (chat.js ccShell), here without a
+   frame; every agent's page then gives it the Claude Code panel's edge, fill and room (claude-row-look.css). */
 body:not(.vscode-high-contrast) .tool.cc-shell > .tool-body {
   border-color: transparent;
   background: color-mix(in srgb, var(--at-fg) 5%, transparent);

@@ -60,10 +60,10 @@ function htmlOf(engine, { inSidebar = false } = {}) {
 const headOf = (engine, opts) => (/<header id="pageHead"[\s\S]*?<\/header>\n/.exec(htmlOf(engine, opts)) || [''])[0];
 const headButtons = (h) => [...h.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"/g)].map((m) => [m[1], m[2]]);
 
-test("a Codex page in a tab has the new look's header, its title a heading, its buttons Bookmarks, Session history and New session", () => {
+test("a Codex page in a tab has the new look's header, its title the title button, its buttons Bookmarks, Session history and New session", () => {
   const codex = headOf('codex');
-  assert.equal(codex, claudePageHead.heading(), "the header claude-page-head.js draws with a heading for its title");
-  assert.match(codex, /^<header id="pageHead" class="cc-head"><h1 class="page-title"><\/h1><div class="page-acts">/);
+  assert.equal(codex, claudePageHead.html(), "the Claude Code page's header, drawn by claude-page-head.js");
+  assert.match(codex, /^<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text"/);
   assert.deepEqual(headButtons(codex), [['headMarks', 'Bookmarks'], ['headHistory', 'Session history'], ['headNew', 'New session']]);
   assert.equal((codex.match(/<svg class="head-mark"/g) || []).length, 3, 'each mark drawn in lines, no codicon');
   assert.doesNotMatch(codex, /Open another conversation of this folder|New conversation|codicon/);

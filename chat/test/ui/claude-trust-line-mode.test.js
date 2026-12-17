@@ -21,6 +21,8 @@ const LINE = fs.readFileSync(path.join(MEDIA, 'claude-trust-line.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
 const LOOK = fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8');
 const INK = fs.readFileSync(path.join(MEDIA, 'claude-error-ink.css'), 'utf8');
+const { topLevel } = require('./css-rules');
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* \.tool\.cc-shell$/;
 
 /* Every rule of a sheet as [selector, declarations], comments left out. */
 function rules(css) {
@@ -28,7 +30,11 @@ function rules(css) {
   const plain = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const re = /([^{}]+)\{([^{}]*)\}/g;
   let m;
-  while ((m = re.exec(plain))) out.push([m[1].trim().replace(/\s+/g, ' '), m[2]]);
+  /* A Codex page's shell call's row takes the page's tokens in itself (claude-shell-frame.test.js holds those). */
+  while ((m = re.exec(plain))) {
+    const sel = topLevel(m[1].trim().replace(/\s+/g, ' ')).map((s) => s.trim()).filter((s) => !SHELL_ROW.test(s)).join(', ');
+    if (sel) out.push([sel, m[2]]);
+  }
   return out;
 }
 /* The declarations of a sheet's one rule whose selector is exactly `selector`. */

@@ -36,6 +36,12 @@
  * #tools's data-lowered lists the steps taken, which chat.css draws; they are worked out again from none whenever the
  * box's width or the row's parts change.
  *
+ * On a Codex page the agent map's pill ("goal paused") goes up to the model's line last, once the steps are taken, where
+ * that line has room left for it whole, as Codex's composer footer keeps the pill on a line with its other parts rather
+ * than on one of its own (#tools data-map-up, which codex-chrome.css draws; without it the pill has a line of its own
+ * under the buttons). It is read again from where it is without the mark, each time; and it stays up only where it lands
+ * on that line with the model's name cut short no more than before and its own words whole.
+ *
  * A wider box's row, on a Claude Code or OpenCode page, is fitted as the panel's new look picks its footer's fit stage:
  * as it is where its parts fit on its line; else squeezed (#tools data-fit="1", claude-composer-footer.css: no gaps,
  * the selection's pill without its mark and its last word, and cut short down to its least width), and where even
@@ -128,7 +134,16 @@
     }
   }
 
-  return { STEPS, SQUEEZES, next, lower, wide };
+  /*
+   * Whether a Codex page's agent map pill goes up to the model's line: `need` the room it takes there (its width, its
+   * margins and the gap before it, as the ring's is counted), `free` what that line has left past its last part once
+   * the steps are taken, none of the selection pill's own room counted.
+   */
+  function mapFits(need, free) {
+    return need > 0 && need <= free;
+  }
+
+  return { STEPS, SQUEEZES, next, lower, wide, mapFits };
 }));
 
 (function () {
@@ -247,7 +262,7 @@
     const label = document.getElementById('addSelection');
     const word = label && label.querySelector('.sel-word');
     const model = tools.querySelector('.model-pill');
-    let room = 0, roomNoWord = 0;
+    let room = 0, roomNoWord = 0, free = 0;
     if (shown(model)) {
       const mb = model.getBoundingClientRect();
       const t = tools.getBoundingClientRect();
@@ -265,6 +280,7 @@
       const edge = t.right - px(s.paddingRight) - px(s.borderRightWidth);
       room = edge - end + give;
       roomNoWord = edge - end + giveNoWord;
+      free = edge - end;
     }
     /* The agent map's pill of a Claude Code page, on the buttons' line until it goes up. */
     const bg = document.body.dataset.agent === 'Claude Code' ? document.getElementById('background') : null;
@@ -275,7 +291,26 @@
     const rest = !steps.includes('agents') && restWords.length > 0;
     /* What the words after the count take, as the panel counts its pill's: their width and margins and 2px. */
     const restWidth = rest ? restWords.reduce((n, e) => { const c = getComputedStyle(e); return n + e.getBoundingClientRect().width + px(c.marginLeft) + px(c.marginRight) + 2; }, 0) : 0;
-    return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, wordCut: shown(word) && overflow(label) > 0, agents, em8, rest, restWidth };
+    return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, free, wordCut: shown(word) && overflow(label) > 0, agents, em8, rest, restWidth };
+  }
+
+  /* A Codex page's agent map pill, which goes up to the model's line last (data-map-up); none on another page. */
+  const map = squeezes ? null : document.getElementById('background');
+  const mapUp = (on) => {
+    if (on) { if (tools.dataset.mapUp === undefined) tools.dataset.mapUp = ''; } else if (tools.dataset.mapUp !== undefined) delete tools.dataset.mapUp;
+  };
+  /* The pill up where the model's line, read again with the steps fit() took, has room left for it whole; back where it
+     lands off that line, with the model's name cut short more than before or its own words cut. */
+  function raiseMap() {
+    if (!shown(map) || map.classList.contains('solo')) return;
+    const m = look((tools.dataset.lowered || '').split(' ').filter(Boolean));
+    const c = getComputedStyle(map), b = map.getBoundingClientRect();
+    if (!F.mapFits(b.width + px(c.marginLeft) + px(c.marginRight) + px(getComputedStyle(tools).columnGap), m.free)) return;
+    const model = tools.querySelector('.model-pill');
+    const before = cutBy(model);
+    mapUp(true);
+    const mb = model.getBoundingClientRect(), pb = map.getBoundingClientRect();
+    if (!(pb.top < mb.bottom && pb.bottom > mb.top) || cutBy(model) > before || overflow(map.querySelector('summary')) > 0) mapUp(false);
   }
 
   let queued = false;
@@ -293,10 +328,17 @@
       set(F.lower(look));
     }
   }
+  /* The row fitted from a row with the pill off the model's line, then, on a Codex page in the narrow box, the pill up
+     where that line has room for it. */
+  function fitRow() {
+    if (map) mapUp(false);
+    fit();
+    if (map && narrow()) raiseMap();
+  }
   const later = () => {
     if (queued) return;
     queued = true;
-    (window.requestAnimationFrame || ((f) => setTimeout(f, 16)))(fit);
+    (window.requestAnimationFrame || ((f) => setTimeout(f, 16)))(fitRow);
   };
 
   let width = -1;

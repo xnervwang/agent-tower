@@ -114,15 +114,25 @@
   const ACHIEVED_MARK = maskUrl(ACHIEVED);
 
   /* The bar is the top row of the panel over the message box, as Codex's own panel draws it: a tab joined to the box,
-     with Work locally (codex-chrome.css .cx-where) as the row under it when that shows, the two one panel. Its room is
-     Codex's row's: 10px inside the edges, the target 8px before the words, which stand in a box 28px high that the
-     figure is cut short in too, 8px before the buttons, 24px each and 4px apart. */
+     with Work locally (codex-chrome.css .cx-where) as the row under it when that shows, the two one panel. The panel is
+     Codex's rail over its message box: 5px in from the box's sides, its top corners round at 16px, its rows' 1px edges
+     clear in every theme, so that only its fill shows it, and its last row running on under the box's 12px corners,
+     as Codex's rail runs on under its box, so no notch of the page shows between the two. Work locally has its sides,
+     clear edges and running on under the box of its own (codex-chrome.css .cx-where), as it has them alone; under the
+     bar it takes no top edge or corners and the room of Codex's row under another, 2px over it and 18px under it. The
+     bar's room is Codex's row's:
+     10px inside the edges, the target 8px before the words, which stand in a box 28px high that the figure is cut
+     short in too, 8px before the buttons, 24px each and 4px apart.
+     Goal achieved, at the end of a reply's row of buttons, is in the colour of descriptions after a rule of 8% of the
+     text's colour, as Codex's row of actions draws it. Where the row has no room for it after the buttons it takes a
+     line of its own under them, from the row's start, as Codex's row wraps: the room between the buttons and it is the
+     row's own last item (::after, ordered before it), which stays on the buttons' line, not a margin it takes along. */
   const CSS = `
-.goal-bar { display: flex; align-items: center; gap: 8px; margin: 0 12px -1px; padding: 2px 10px; border-radius: 10px 10px 0 0;
-  border: 1px solid var(--rule, var(--vscode-widget-border, transparent)); border-bottom: 0;
+.goal-bar { display: flex; align-items: center; gap: 8px; margin: 0 5px -1px; padding: 2px 10px; border-radius: 16px 16px 0 0;
+  border: 1px solid transparent; border-bottom: 0;
   background: var(--vscode-input-background); color: var(--vscode-foreground); font-size: 13px; line-height: 20px; min-width: 0; }
 .goal-bar[hidden] { display: none; }
-.goal-bar:not([hidden]) + .cx-where { border-top: 0; border-radius: 0; padding-top: 2px; }
+.goal-bar:not([hidden]) + .cx-where { border-top: 0; border-radius: 0; padding-top: 2px; padding-bottom: 18px; }
 .goal-bar:not([hidden]) + .cx-where > .cx-where-btn { margin-top: 7px; }
 .goal-bar .goal-icon { color: color-mix(in oklab, var(--vscode-descriptionForeground) 70%, transparent); flex: none; display: inline-flex; width: 14px; height: 14px; }
 .goal-bar .goal-icon svg, .goal-bar button svg { display: block; width: 14px; height: 14px; }
@@ -148,8 +158,11 @@
 body.vscode-reduce-motion .goal-bar button.codicon-loading::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { .goal-bar button.codicon-loading::before { animation: none; } }
 .goal-achieved { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; font-size: var(--small, 12px);
-  color: var(--faint, var(--vscode-descriptionForeground)); white-space: nowrap; }
-.goal-achieved-rule { width: 0; height: 12px; border-left: 1px solid var(--rule, var(--vscode-widget-border, currentColor)); }
+  color: var(--vscode-descriptionForeground); white-space: nowrap; }
+.goal-achieved-rule { width: 0; height: 12px; border-left: 1px solid color-mix(in oklab, var(--vscode-foreground) 8%, transparent); }
+.reply-acts:has(> .goal-achieved) { flex-wrap: wrap; }
+.reply-acts:has(> .goal-achieved)::after { content: ''; order: 1; width: 2px; }
+.reply-acts > .goal-achieved { order: 2; margin-left: 0; }
 .goal-achieved .codicon-pass { width: 16px; height: 16px; }
 .goal-achieved .codicon-pass::before { content: ''; display: block; width: 16px; height: 16px; background-color: currentColor;
   -webkit-mask: ${ACHIEVED_MARK} center / 16px 16px no-repeat; mask: ${ACHIEVED_MARK} center / 16px 16px no-repeat; }

@@ -1273,7 +1273,8 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   }
 }
 
-/* /approve's list: Codex's words above it, then each denied action over why it was denied. */
+/* /approve's list: Codex's words above it, then each denied action over why it was denied, two lines as Codex's menu
+   rows have a title and its second line: each one line cut short with an ellipsis, the action in the page's font. */
 .cx-menu-note {
   padding: 6px 10px 4px;
   color: var(--muted);
@@ -1284,16 +1285,12 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   align-items: flex-start;
   gap: 2px;
 }
-.menu-item.approve .menu-name {
+.menu-item.approve .menu-name,
+.menu-item.approve .menu-desc {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--mono);
-}
-.menu-item.approve .menu-desc {
-  max-width: 100%;
-  white-space: normal;
 }
 /* While one is being approved, every row waits. */
 .menu-item.approve.disabled {

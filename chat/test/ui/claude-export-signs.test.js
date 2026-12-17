@@ -19,6 +19,8 @@ const E = require('../../media/claude-export.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(ROOT, 'media', name), 'utf8');
+const { topLevel } = require('./css-rules');
+const SHELL_ROW = /^(:root\S* )?body\S*\[data-agent=\"Codex\"\]\S* \.tool\.cc-shell$/;
 
 /* The declarations of every rule in `css` by its exact selector (comments left out), later rules over earlier. */
 function rules(css) {
@@ -27,7 +29,10 @@ function rules(css) {
   const re = /([^{}]+)\{([^{}]*)\}/g;
   let m;
   while ((m = re.exec(text))) {
-    const sel = m[1].trim().replace(/\s+/g, ' ');
+    const head = m[1].trim().replace(/\s+/g, ' ');
+    /* A Codex page's shell call's row takes the page's tokens in itself (claude-shell-frame.test.js holds those). */
+    const sel = topLevel(head).map((s) => s.trim()).filter((s) => !SHELL_ROW.test(s)).join(', ');
+    if (!sel) continue;
     const decl = out.get(sel) || {};
     for (const part of m[2].split(';')) {
       const at = part.indexOf(':');

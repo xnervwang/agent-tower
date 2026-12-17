@@ -118,7 +118,7 @@ test('the foot is 3px under the lines, a row and a half of the row\'s font high,
   assert.deepEqual([parts['font-size'], parts['line-height']], ['inherit', 'inherit'], 'the count and Open in editor in the row\'s font');
   assert.equal(of(rules, `${BOX} .out-foot > .out-more`).margin, undefined, 'where the count stands is the shell box\'s');
   const ROW = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8');
-  const shell = of(rulesOf(ROW), 'body:not([data-agent="Codex"]) .tool.cc-shell .out-more');
+  const shell = of(rulesOf(ROW), 'body[data-agent] .tool.cc-shell .out-more');
   assert.equal(shell.padding, '3px 5px 3px 7px', 'the count\'s button 3px over and under its words, as the panel\'s');
 });
 

@@ -52,9 +52,9 @@ test("on a Codex page a wake-up's badge heads the message, and looks and hovers 
   assert.ok(!CSS.includes('[data-agent="Codex"] .msg.user .bubble > .wake-badge'), 'no colours of a Codex page\'s own');
 });
 
-test("Show more and Show less draw no codicon arrow on any agent's page; a page other than Codex's has the Claude Code panel's caret in its place", () => {
-  assert.match(PAGE, /const b = el\('button', cls\);\n\s*b\.append\(document\.createTextNode\(text\), AGENT === 'Codex' \? icon\('chevron-down'\) : thoughtCaret\('fold-caret'\)\);/,
-    'the words, then on a Codex page the arrow the stylesheet hides');
+test("Show more and Show less draw no codicon arrow on any agent's page; every page, a Codex one's too, has the Claude Code panel's caret in its place", () => {
+  assert.match(PAGE, /const b = el\('button', cls\);\n\s*b\.append\(document\.createTextNode\(text\), thoughtCaret\('fold-caret'\)\);/,
+    'the words, then the caret');
   assert.match(rule('.msg.user .fold-more .codicon, .msg.user .fold-less .codicon'), /display: none;/);
   assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user .fold-more .codicon'), 'a Codex page too');
 });

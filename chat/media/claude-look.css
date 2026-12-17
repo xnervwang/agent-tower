@@ -43,6 +43,7 @@
                   .16 in a dark and a dark high contrast theme, at a lightness of .55 in a light and a light high
                   contrast one
    --cc-icon      the size of a mark drawn in lines: the words' size and 3px, down to an even number, from 16 to 20px */
+body[data-agent="Codex"] .tool.cc-shell,
 body:not([data-agent="Codex"]) {
   --cc-icon: clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px);
   --cc-theme-accent: oklab(from var(--at-accent) l a b / 1);
@@ -74,12 +75,15 @@ body:not([data-agent="Codex"]) {
   --at-hairline-strong: color-mix(in srgb, var(--cc-primary) 19%, transparent);
   --at-quiet-button-border: var(--at-hairline-strong);
 }
+:root[data-place="tab"] body.vscode-dark[data-agent="Codex"] .tool.cc-shell,
 :root[data-place="tab"] body.vscode-dark:not([data-agent="Codex"]) {
   --cc-well: #ffffff0b;
 }
+body.vscode-dark[data-agent="Codex"] .tool.cc-shell,
 body.vscode-dark:not([data-agent="Codex"]) {
   --cc-error-mark: oklch(from var(--cc-error) clamp(.65, l, .68) max(c, .19) h / 1);
 }
+body.vscode-light[data-agent="Codex"] .tool.cc-shell,
 body.vscode-light:not([data-agent="Codex"]) {
   --cc-primary: oklab(from var(--vscode-foreground) min(l, max(.5, (l - .73) * 1000)) a b);
   --cc-quiet: oklab(from var(--cc-faded) clamp(.49, l, .51) a b / 1);
@@ -98,11 +102,13 @@ body.vscode-light:not([data-agent="Codex"]) {
   --cc-error-mark: oklab(from var(--cc-error) min(l, .55) a b / 1);
   --cc-waiting-mark: oklab(from var(--cc-status-pending) .55 a b);
 }
+:root[data-place="tab"] body.vscode-light[data-agent="Codex"] .tool.cc-shell,
 :root[data-place="tab"] body.vscode-light:not([data-agent="Codex"]) {
   --cc-well: #00000008;
 }
 /* On a page whose theme has its editor or side bar background on the other side of its kind (body[data-ground],
    media/page-ground.js), a light page's well is the faint one in the side bar too, as the panel's is there. */
+:root:not([data-place="tab"]) body.vscode-light[data-ground][data-agent="Codex"] .tool.cc-shell,
 :root:not([data-place="tab"]) body.vscode-light[data-ground]:not([data-agent="Codex"]) {
   --cc-well: #00000008;
 }
@@ -110,12 +116,14 @@ body.vscode-light:not([data-agent="Codex"]) {
    background, the side bar's standing in for it only on a page drawn on the side bar's (body[data-ground]), as the
    panel's new look works its raised surface out from its secondary background: in the side bar of a theme whose editor
    is white it is white, not lifted from the side bar's own background. */
+body.vscode-light:not(.vscode-high-contrast)[data-agent="Codex"] .tool.cc-shell,
 body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) {
   --at-raised: color-mix(in srgb, white 40%, var(--vscode-editor-background));
 }
 body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) #composer {
   --box-raised: var(--at-raised);
 }
+body.vscode-high-contrast[data-agent="Codex"] .tool.cc-shell,
 body.vscode-high-contrast:not([data-agent="Codex"]) {
   --cc-primary: var(--vscode-foreground);
   --cc-quiet: var(--vscode-descriptionForeground);
@@ -137,6 +145,7 @@ body.vscode-high-contrast:not([data-agent="Codex"]) {
   --at-hairline: var(--vscode-contrastBorder);
   --at-hairline-strong: var(--vscode-contrastBorder);
 }
+body.vscode-high-contrast-light[data-agent="Codex"] .tool.cc-shell,
 body.vscode-high-contrast-light:not([data-agent="Codex"]) {
   --cc-main-hover: color-mix(in srgb, var(--vscode-button-foreground) 12%, var(--vscode-button-background));
   --cc-success-mark: #1f7a47;

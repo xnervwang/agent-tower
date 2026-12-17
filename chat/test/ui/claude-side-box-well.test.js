@@ -14,10 +14,9 @@
  * media/chat.css; in a high contrast theme a command's box on the page's well, which is nothing there; elsewhere what
  * they had. A code block's copy button has no fill, no edge and the quiet ink at rest, the page's well over the page
  * while the block is pointed at (the block's own fill in a high contrast theme), a control's fill and the text colour
- * under the pointer, and stays so pressed. A Codex page keeps its own fills and copy button. On a Claude Code or
- * OpenCode page the box's divider parts a longer command from what it printed (media/claude-row-look.css, which also
- * takes it away under a command of one row outside a high contrast theme); on a Codex page no line does but in a high
- * contrast theme.
+ * under the pointer, and stays so pressed. A Codex page keeps its own fills and copy button but for a command's box,
+ * which is every page's. On every agent's page the box's divider parts a longer command from what it printed
+ * (media/claude-row-look.css, which also takes it away under a command of one row outside a high contrast theme).
  *
  * Worked out from the page's sheets alone, in the order the page loads them: which of their rules for each property of
  * these elements hold for the page's root and body, the more specific over the less and the later over the earlier.
@@ -169,8 +168,9 @@ test("in the side bar a page with a ground has them on the page's well", () => {
   }
 });
 
-test('a Codex page keeps its own', () => {
-  for (const kind of ['bash', 'code']) assert.equal(fillOf(kind, { place: 'sidebar', classes: KINDS.dark, agent: 'Codex' }), OWN[kind], kind);
+test('a Codex page keeps its own code block, and has the well in a command\'s box as the other pages do', () => {
+  assert.equal(fillOf('code', { place: 'sidebar', classes: KINDS.dark, agent: 'Codex' }), OWN.code, 'code');
+  assert.equal(fillOf('bash', { place: 'sidebar', classes: KINDS.dark, agent: 'Codex' }), WELL, 'bash');
 });
 
 test("in a dark side bar the box of a call's change is the page's well too; elsewhere it keeps the editor's background", () => {
@@ -198,19 +198,17 @@ test("in a light side bar a command's box is the page's well, the editor's backg
   const look = rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-look.css'), 'utf8'));
   assert.equal(of(look, 'body.vscode-light:not([data-agent="Codex"])')['--cc-well'], 'var(--vscode-editor-background)', "a light side bar's well");
   assert.equal(of(look, 'body:not([data-agent="Codex"])')['--at-hairline'], 'color-mix(in srgb, var(--cc-primary) 11%, transparent)', 'the thin line');
-  assert.equal(fillOf('bash', { place: 'sidebar', classes: KINDS.light, agent: 'Codex' }), OWN.bash, 'Codex');
+  assert.equal(fillOf('bash', { place: 'sidebar', classes: KINDS.light, agent: 'Codex' }), WELL, 'Codex, a command\'s fill');
+  assert.equal(valueOf('bash', 'border-color', { place: 'sidebar', classes: KINDS.light, agent: 'Codex' }), 'var(--at-hairline)', 'Codex, its edge');
 });
 
-test('on a Claude Code or OpenCode page the box\'s divider parts a longer command from what it printed; on a Codex page no line does, but in a high contrast theme', () => {
-  const LINE = '1px solid var(--at-box-border)';
+test('on every agent\'s page the box\'s divider parts a longer command from what it printed', () => {
   const DIVIDER = '1px solid var(--cc-box-divider)';
   for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
-    const drawn = agent !== 'Codex';
     for (const place of ['sidebar', 'tab']) {
-      for (const k of ['light', 'dark']) assert.equal(valueOf('line', 'border-top', { place, classes: KINDS[k], agent }), drawn ? DIVIDER : 'none', `${agent}, ${k}, ${place}`);
-      assert.equal(valueOf('line', 'border-top', { place, classes: KINDS.hc, agent }), drawn ? DIVIDER : LINE, `${agent}, hc, ${place}`);
+      for (const k of ['light', 'dark', 'hc']) assert.equal(valueOf('line', 'border-top', { place, classes: KINDS[k], agent }), DIVIDER, `${agent}, ${k}, ${place}`);
     }
-    assert.equal(valueOf('line', 'border-top', { place: 'sidebar', classes: KINDS.dark, agent, ground: 'editor' }), drawn ? DIVIDER : 'none', `${agent}, a ground`);
+    assert.equal(valueOf('line', 'border-top', { place: 'sidebar', classes: KINDS.dark, agent, ground: 'editor' }), DIVIDER, `${agent}, a ground`);
   }
 });
 

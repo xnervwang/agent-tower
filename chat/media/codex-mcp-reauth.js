@@ -43,6 +43,10 @@
     const t = String(text || '').trim();
     return RED.test(t) ? 'danger' : GREEN.test(t) ? 'success' : 'info';
   };
+  /* The notes Codex's page shows with no close button (its toast's hasCloseButton false), by their words; every other
+     note has its x. */
+  const BARE = Object.freeze(['Link copied!']);
+  const closable = (text) => !BARE.includes(String(text || '').trim());
 
   /* The prompts a page shows: the servers waiting, less those its x closed. */
   const shownOf = (servers, closed) => (Array.isArray(servers) ? servers : []).filter((s) => typeof s === 'string' && s && !closed.has(s));
@@ -120,7 +124,8 @@
       const mark = el('span', 'cx-toast-mark');
       mark.append(icon(lv === 'success' ? 'pass' : 'info'));
       const n = { t, left: NOTE_MS, turn: 0, paused: true, start: 0, held: lv === 'success' };
-      t.append(mark, el('span', 'cx-toast-text', text), closeBtn(() => { drop(t); notes.delete(n); }));
+      t.append(mark, el('span', 'cx-toast-text', text));
+      if (closable(text)) t.append(closeBtn(() => { drop(t); notes.delete(n); }));
       add(t);
       notes.add(n);
       if (!pointed || n.held) run(n);
@@ -198,5 +203,5 @@
     };
   }
 
-  return { create, notify, placeOf, levelOf, shownOf, WORDS, NOTE_MS, VISIBLE, REGION };
+  return { create, notify, placeOf, levelOf, closable, BARE, shownOf, WORDS, NOTE_MS, VISIBLE, REGION };
 }));
