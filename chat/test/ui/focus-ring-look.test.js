@@ -63,11 +63,11 @@ test("in a high contrast theme a quiet button takes no fill under the pointer, a
   assert.equal(value(ROOT, '--at-quiet-button-hover'), 'var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover))');
   assert.equal(value(declsOf('body.vscode-high-contrast:not([data-agent="Codex"])'), '--at-quiet-button-hover'), 'transparent',
     'the theme has no hover colour for a quiet button there, and the panel gives it none');
-  const over = only('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:hover:enabled', LOOK);
+  const over = only('body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]:hover:enabled', LOOK);
   assert.deepEqual([value(over, 'background'), value(over, 'box-shadow')], ['var(--at-fill-hover)', 'inset 0 0 0 1px var(--at-accent)']);
   const at = (s) => LOOK.findIndex(([x]) => x === s);
-  assert.ok(at('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:hover:enabled')
-    > at('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.primary[data-decision]'), 'after the answers\' frames there');
+  assert.ok(at('body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]:hover:enabled')
+    > at('body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.primary[data-decision]'), 'after the answers\' frames there');
 });
 
 test("in a light high contrast theme the hover fill is the list's hover fill, on a Claude Code or OpenCode page", () => {
@@ -92,9 +92,9 @@ test('a button, a list box, a summary and a field are ringed 1px outside them, a
 });
 
 test("a request card's answer with the focus on it is ringed 1px inside it, where the lit answer's ring is, 2px outside it in high contrast", () => {
-  const ring = only('body:not([data-agent="Codex"]):not(.vscode-high-contrast) .permission:not(.settled) .perm-actions > button[data-decision]:focus', LOOK);
+  const ring = only('body[data-agent]:not(.vscode-high-contrast) .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]:focus', LOOK);
   assert.deepEqual([value(ring, 'outline'), value(ring, 'outline-offset')], ['1px solid var(--at-accent)', '-1px'], 'as the panel rings the answer the focus is on, and no ring outside it');
-  const hc = only('body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:focus', LOOK);
+  const hc = only('body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]:focus', LOOK);
   assert.deepEqual([value(hc, 'outline'), value(hc, 'outline-offset')], ['2px solid var(--vscode-focusBorder)', '1px']);
 });
 

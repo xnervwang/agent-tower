@@ -9,8 +9,8 @@
  * 8px over the answers in every theme. The request for a tool's call, a plan's request (its answers put in the same row,
  * media/chat.js paintChoices) and a question that asks to approve a call (createApproval) all have it. Worked out the way
  * the page's style sheets cascade (media/*.css in the order chat/src/ui/page-files.js loads them, each rule's
- * specificity, then its place), for the answer row under the page's body in each theme; no rule of this reaches a Codex
- * page.
+ * specificity, then its place), for the answer row under the page's body in each theme; a Codex page's request card has
+ * it too, but not a Codex card that opens a link, whose answers stand side by side.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +20,7 @@ const pageFiles = require('../../src/ui/page-files');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
-const HC_RULE = 'body.vscode-high-contrast:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions';
+const HC_RULE = 'body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions';
 
 /* The parts of `text` between the commas (or, with `sep` ' ' or '>', the combinators) outside brackets and quotes. */
 function split(text, at) {
@@ -233,12 +233,14 @@ for (const agent of ['Claude Code', 'OpenCode']) {
   }
 }
 
-test('in a high contrast theme the gap of an answered card, and of a card on a Codex page, is what it was without the rule', () => {
+test('in a high contrast theme the gap of an answered card, and of a Codex link card, is what it was without the rule, and a Codex request card\'s answers are 8px apart', () => {
   const without = RULES.filter((r) => r.selector !== HC_RULE);
   for (const [, classes] of THEMES.filter((x) => x[2] === '8px')) {
+    const codex = answerRow([...classes, 'cx-tl'], 'Codex', ['permission']);
+    assert.ok(matches(complex(HC_RULE), codex, codex.length - 1), 'the rule reaches a Codex request card');
+    assert.equal(cascaded(codex, 'gap').value, '8px', 'a Codex request card');
     for (const [chain, what] of [
       [answerRow(classes, 'Claude Code', ['permission', 'settled']), 'an answered request card'],
-      [answerRow([...classes, 'cx-tl'], 'Codex', ['permission']), 'a Codex request card'],
       [answerRow([...classes, 'cx-tl'], 'Codex', ['permission', 'cx-link']), 'a Codex link card'],
     ]) {
       assert.deepEqual(cascaded(chain, 'gap'), cascaded(chain, 'gap', without), what);
