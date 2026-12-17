@@ -47,7 +47,7 @@ function readPage() {
     panel: vis(box),
     line: box ? t(box.querySelector('.cx-agents-title')) : '',
     open: !!box && !!box.querySelector('.cx-agents-toggle[aria-expanded="true"]'),
-    rows: box ? [...box.querySelectorAll('.cx-agents-row')].filter(vis).map(t) : [],
+    rows: box ? [...box.querySelectorAll('.cx-agents-row')].filter(vis).map((r) => [r.querySelector('.cx-agents-name'), r.querySelector('.cx-agents-state')].map(t).join(' ')) : [],
     stopAll: !!box && vis(box.querySelector('.cx-agents-stop')),
     working: [...document.querySelectorAll('#log .working')].some(vis),
     send: vis(document.getElementById('send')),
