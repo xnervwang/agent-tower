@@ -701,7 +701,8 @@
  * searches and `blockedDomains` those it leaves out; `host` the host SandboxNetworkAccess connects to. `outsideSandbox`
  * marks a command the model asks to run outside the sandbox. `input`, from Claude Code, is the call's input as the
  * program gave it, on an `other` request whose `detail` is that input's JSON: its panel's new look shows it as a box of
- * the input's fields. A Read's `other` request names the file it reads in `path`.
+ * the input's fields. A Read's `other` request names the file it reads in `path`. A Glob's or Grep's `read-outside`
+ * request carries its `input` too, which its card shows what it searches for from.
  * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
  * in the browser before it answers with the choice that opens it. Such a request names no tool (`tool` ''), and the
  * conversation waits for it with waitingKind 'choice'.

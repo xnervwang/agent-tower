@@ -120,6 +120,30 @@ body:not([data-agent="Codex"]) .perm-detail.cc-inputs .cc-input-word {
   }
 }
 
+/* Once its lines reach under it the box has the row of a held box under it (claude-box-cap.js): no corners at its foot,
+   its edge meeting the row's, the row in the box edge's colour at its sides and foot. The row puts its button and "End
+   of text" on one line at their last baselines and the end of the last value under both, as a command's row does
+   (claude-command-cap.css .cmd-end), in the box's own size and the text colour. Focused from the keyboard, the box has a 1px outline of the
+   focus ring inside its edge. */
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-detail.cc-inputs:has(+ .box-row:not([hidden])) {
+  margin-bottom: -1px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled):not(.folded) > .box-row.cc-inputs-row:not([hidden]) {
+  display: grid;
+  grid-template-columns: fit-content(100%) minmax(0, 1fr);
+  align-items: last baseline;
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .box-row.cc-inputs-row > .cmd-end {
+  color: var(--at-fg);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * .9);
+}
+body:not([data-agent="Codex"]) .permission:not(.settled) > .perm-detail.cc-inputs:focus-visible {
+  outline: 1px solid var(--at-accent);
+  outline-offset: -1px;
+}
+
 .cc-inputs-caution {
   display: none;
 }

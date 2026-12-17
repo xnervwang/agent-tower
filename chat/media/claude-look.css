@@ -479,6 +479,10 @@ body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button.
 body[data-agent="Claude Code"]:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision="allowSession"] {
   padding-right: 4px;
 }
+/* So does a plan card's second answer, "Yes, and manually approve edits", which the panel draws as the same answer. */
+body[data-agent="Claude Code"]:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision="acceptManual"] {
+  padding-right: 4px;
+}
 body:not([data-agent="Codex"]) .permission:not(.settled) .perm-actions > button[data-decision]:has(> .perm-more) {
   padding-right: 26px;
 }

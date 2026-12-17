@@ -926,7 +926,10 @@ function requestOf(req) {
     return out;
   }
   if ((tool === 'Read' || tool === 'Glob' || tool === 'Grep') && req.blocked_path) {
-    return { kind: 'read-outside', tool, summary, path: String(req.blocked_path), detail: req.decision_reason || undefined };
+    const out = { kind: 'read-outside', tool, summary, path: String(req.blocked_path), detail: req.decision_reason || undefined };
+    /* A search's card shows what it searches for, as for one inside the project. */
+    if (tool !== 'Read' && Object.keys(input).length) out.input = input;
+    return out;
   }
   const out = { kind: 'other', tool, summary };
   const asked = questionOf(tool, input);

@@ -20,6 +20,10 @@
  * - The box takes the focus once it has its row or the change is long, and Down and Up there scroll it by a line too.
  * - The card's other words (an address, a query, a host, its detail) are at most 40% of the view and 1.85 lines more,
  *   and once they are over that, held to the 40% (`data-full`) and scrolling.
+ * - A card with no change in a box but a box of its input's fields (claude-input-box.js) holds that box the same way,
+ *   its lines its one-row fields and each line of a field of rows of its own: the row under it once a line reaches under
+ *   it, and when its last field is a string of lines of its own, "End of text" at the row's right with the end of that
+ *   string under the button, as a command's row has its end (claude-command-cap.js endLines).
  *
  * The long lines of a file's change on Claude Code's card (lines; media/chat.js calls it for each file card it fills,
  * after the change is drawn): a removed line of more than CUT_OVER characters that has a line across from it is cut to
@@ -142,8 +146,12 @@
   const overflows = (e) => e.scrollHeight - e.clientHeight > 1;
   const winOf = (s) => s.doc.defaultView;
   const chatSize = (s) => parseFloat(winOf(s).getComputedStyle(s.doc.body).getPropertyValue('--vscode-chat-font-size')) || 13;
-  const lineOf = (s) => chatSize(s) * BOX_FONT * BOX_LINE;
-  const linesOf = (s) => Array.from(s.box.querySelectorAll(':scope > .diff-rows > [data-line]'));
+  /* The box of a request's fields (claude-input-box.js): its lines are its one-row fields and each line of a field of
+     rows of its own, in its own line height. */
+  const INPUT_LINES = ':scope > .cc-inputs-list > .cc-input-row, :scope > .cc-inputs-list > .cc-input-rows .cc-input-line';
+  const END_WORDS = 'End of text';
+  const lineOf = (s) => (s.inputs ? parseFloat(winOf(s).getComputedStyle(s.box).lineHeight) || chatSize(s) * 0.9 * BOX_LINE : chatSize(s) * BOX_FONT * BOX_LINE);
+  const linesOf = (s) => Array.from(s.box.querySelectorAll(s.inputs ? INPUT_LINES : ':scope > .diff-rows > [data-line]'));
   function areaOf(s) {
     const r = s.card.getBoundingClientRect();
     const top = r.top + s.card.clientTop;
@@ -154,7 +162,9 @@
     const area = areaOf(s);
     const lines = linesOf(s);
     const line = lineOf(s);
-    const st = C.rowState({ box, area, lines, line, edge: s.box.clientTop, pad: [0, 0],
+    const cs = s.inputs ? winOf(s).getComputedStyle(s.box) : null;
+    const pad = cs ? [parseFloat(cs.paddingTop) || 0, parseFloat(cs.paddingBottom) || 0] : [0, 0];
+    const st = C.rowState({ box, area, lines, line, edge: s.box.clientTop, pad,
       scroll: { top: s.box.scrollTop, height: s.box.scrollHeight, client: s.box.clientHeight } });
     /* A line cut at the top is reckoned in its own line height, from inside its padding. */
     const top = Math.max(box.top, area.top);
@@ -195,6 +205,38 @@
     s.fadeEl.hidden = !(st.left > 0 || st.fade > 0);
     s.fadeEl.style.setProperty('--left', `${st.left}px`);
     s.fadeEl.style.opacity = String(st.fade);
+    if (s.inputs) drawEnd(s);
+  }
+  /* A box of fields whose last is a value of lines of its own: "End of text" at the row's right and under it the end
+     of that value, cut as a command's end is (claude-command-cap.js endLines), in that row's look (claude-command-cap.css
+     .cmd-end). */
+  function drawEnd(s) {
+    const text = typeof s.endText === 'string' ? s.endText : null;
+    s.label.hidden = text === null;
+    const width = text === null ? 0 : C.endWidth(s.box.offsetWidth, parseFloat(winOf(s).getComputedStyle(s.box).fontSize) || 13);
+    const key = `${width}\n${text}`;
+    if (s.endKey === key) return;
+    s.endKey = key;
+    for (const e of s.ends) e.remove();
+    const pieces = text === null ? [] : C.endLines(text, width);
+    s.ends = pieces.map((p, i) => {
+      const line = s.doc.createElement('div');
+      line.className = 'cmd-end';
+      line.setAttribute('aria-hidden', 'true');
+      const words = s.doc.createElement('span');
+      if (pieces.length === 3 && i === 1) words.className = 'cmd-end-count';
+      const cut = p.startsWith(C.END_CUT);
+      words.append(...(cut ? [C.END_CUT] : []), ...C.endWords(cut ? p.slice(C.END_CUT.length) : p).map((r) => {
+        if (!r.word) return r.text;
+        const w = s.doc.createElement('span');
+        w.className = 'cmd-word';
+        w.textContent = r.text;
+        return w;
+      }));
+      line.append(words);
+      return line;
+    });
+    s.fadeEl.before(...s.ends);
   }
   /* Holds the box once its lines are over, and shows the row once a line reaches under the box. */
   function update(s) {
@@ -270,14 +312,15 @@
   }
   const arrowKey = (e) => !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) && (e.key === 'ArrowDown' || e.key === 'ArrowUp');
 
-  function holdBox(s, box) {
+  function holdBox(s, box, inputs) {
     const el = (tag, cls) => { const e = s.doc.createElement(tag); e.className = cls; return e; };
     s.box = box;
+    s.inputs = !!inputs;
     s.list = null;
     s.shown = false;
     s.state = null;
     s.shape = '';
-    s.row = el('div', 'box-row');
+    s.row = el('div', s.inputs ? 'box-row cc-inputs-row' : 'box-row');
     s.more = el('button', 'box-more');
     s.words = el('span', 'box-more-words');
     s.arrow = el('span', 'box-more-arrow');
@@ -288,6 +331,15 @@
     s.fadeEl.hidden = true;
     s.more.append(s.words, s.arrow);
     s.row.append(s.more, s.fadeEl);
+    s.ends = [];
+    s.endKey = '';
+    if (s.inputs) {
+      s.label = el('span', 'cmd-end-label');
+      s.label.setAttribute('aria-hidden', 'true');
+      s.label.textContent = END_WORDS;
+      s.label.hidden = true;
+      s.fadeEl.before(s.label);
+    }
     s.row.hidden = true;
     box.after(s.row);
     s.more.addEventListener('click', () => {
@@ -324,9 +376,13 @@
     s.row.remove();
     s.box = null;
     s.list = null;
+    s.inputs = false;
+    s.ends = [];
+    s.endKey = '';
   }
   function start(card, doc) {
-    const s = { card, doc, box: null, list: null, view: null, shape: '', wordsKey: '', shown: false, long: false, state: null, frame: 0, anew: false, watch: null, rows: null };
+    const s = { card, doc, box: null, list: null, view: null, shape: '', wordsKey: '', shown: false, long: false, state: null, frame: 0, anew: false, watch: null, rows: null,
+      inputs: false, ends: [], endKey: '', endText: null, label: null };
     const win = doc.defaultView;
     if (typeof win.ResizeObserver === 'function') {
       s.watch = new win.ResizeObserver(() => soon(s));
@@ -349,9 +405,19 @@
     C.clearUnder(s.card);
     held.delete(s.card);
   }
+  /* The last value of the box of request card `card`'s fields, when it is a string on rows of its own
+     (claude-input-box.js endOf), whose end the row under the box shows after "End of text"; undefined for none. Given
+     before the card is painted. */
+  const ends = new WeakMap();
+  function endOf(card, text) {
+    if (!card) return;
+    if (typeof text === 'string') ends.set(card, text);
+    else ends.delete(card);
+  }
   /*
    * Holds request card `card` (a page's document `doc`) while it waits for its answer: its view, and the change in its
-   * box when it shows one. An answered card lets go of both.
+   * box when it shows one, else the box of its fields (claude-input-box.js) with the same row under it once its lines
+   * are over, the end of its last value (endOf) after "End of text". An answered card lets go of both.
    */
   function paint(card, doc) {
     if (!card || !doc) return;
@@ -360,13 +426,17 @@
     if (!s) s = start(card, doc);
     const box = card.querySelector(':scope > .perm-diff');
     const list = box && !box.hidden ? box.querySelector(':scope > .diff-rows') : null;
-    const shown = list ? box : null;
-    if (shown !== s.box) { releaseBox(s); if (shown) holdBox(s, shown); }
+    const fields = list ? null : card.querySelector(':scope > .perm-detail.cc-inputs:not([hidden])');
+    const fieldList = fields ? fields.querySelector(':scope > .cc-inputs-list') : null;
+    const shown = list ? box : fieldList ? fields : null;
+    if (shown !== s.box) { releaseBox(s); if (shown) holdBox(s, shown, !list); }
+    s.endText = s.inputs && ends.has(card) ? ends.get(card) : null;
     const words = Array.from(card.querySelectorAll('.perm-box-text, :scope > .perm-detail'), (e) => e.textContent).join('\n');
     if (words !== s.wordsKey) { s.wordsKey = words; s.shape = ''; }
-    if (s.box && list !== s.list) {
-      s.list = list;
-      s.long = markLines(list) > LONG;
+    const lines = s.inputs ? fieldList : list;
+    if (s.box && lines !== s.list) {
+      s.list = lines;
+      s.long = !s.inputs && markLines(list) > LONG;
       s.box.toggleAttribute('data-long', s.long);
       s.box.scrollTop = 0;
       soon(s, true);
@@ -500,5 +570,5 @@
     paintNote(st);
   }
 
-  return { LONG, BOX_FONT, BOX_LINE, CUT_OVER, CUT_TO, FIT, OPEN_WORDS, PROPOSED, lineKind, markLines, offsetIn, cutRemoved, fits, cardLines, paint, lines, proposedText };
+  return { LONG, BOX_FONT, BOX_LINE, CUT_OVER, CUT_TO, FIT, OPEN_WORDS, PROPOSED, lineKind, markLines, offsetIn, cutRemoved, fits, cardLines, endOf, paint, lines, proposedText };
 }));

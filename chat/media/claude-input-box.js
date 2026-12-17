@@ -93,6 +93,13 @@
     const rows = list.filter((f) => f.one);
     return rows.some((f) => f.name[0].text.length > LONG_NAME) && rows.some((f) => f.value[0].text.length > LONG_VALUE);
   }
+  /* The value of the last field the box lists of input `input`, when it is a string on rows of its own: the text whose
+     end the row under the box shows once its lines are over (claude-box-cap.js paint); undefined for any other. */
+  function endOf(input) {
+    const list = fields(input);
+    const f = list[list.length - 1];
+    return f && !f.one && typeof f.shown === 'string' ? f.shown : undefined;
+  }
   /* Whether the card of request `req` (a PermissionRequest) shows this box: a call of a tool the panel has no card of its
      own for, with at least one field in its input. */
   function shows(req) {
@@ -183,5 +190,5 @@
     return list.length > 0;
   }
 
-  return { LABEL, CAUTION, OWN_CARDS, fields, written, linesOf, unusual, longNames, shows, paint };
+  return { LABEL, CAUTION, OWN_CARDS, fields, written, linesOf, unusual, longNames, endOf, shows, paint };
 }));
