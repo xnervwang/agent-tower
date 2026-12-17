@@ -203,6 +203,9 @@ const STYLES = Object.freeze([
   /* A Claude Code row's folder written whole from the root and the words at the row's right, after tool-file-row.css,
      claude-row-look.css, claude-ended-fold.css and claude-edit-failure.css, whose rules for these parts it replaces. */
   ['media', 'claude-whole-folder.css'],
+  /* A request card on a low view narrowed as the panel narrows its card there (claude-command-cap.js paintUnder), last,
+     after the sheets whose rules for the card and its blocks it replaces. */
+  ['media', 'claude-view-under.css'],
 ].map(Object.freeze));
 
 const SCRIPTS = Object.freeze([

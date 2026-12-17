@@ -4680,6 +4680,9 @@ async function main() {
        room its first line keeps for the row's words, else from the next line, those words at the end of its first
        line, in a dark and a light theme, on the stand-in claude program (lib/claude-whole-folder.js). */
     if (!real && step('claude-whole-folder')) await require('./lib/claude-whole-folder').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* Claude Code's command card on a low view narrowed under each step of its view as the Claude Code panel's new look
+       narrows it (data-view-under), in a dark and a light theme, on the stand-in claude program (lib/claude-view-under.js). */
+    if (!real && step('claude-view-under')) await require('./lib/claude-view-under').run({ page, call, check, shot, until, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
