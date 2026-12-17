@@ -141,8 +141,9 @@ function columnAs(check, v, tag) {
 }
 
 /* The pinned message drawn as the panel's sticky message is: no drop shadow, the page's background above and beside it
-   only, and under it a 12px fade of that background (none in a high contrast theme); in a high contrast theme its arrow
-   24px square in the text's colour, framed 1px inside in the contrast border. */
+   only, and under it 4px of that background and then a fade of it over 14px, as gap-page reads it too (none in a high
+   contrast theme); in a high contrast theme its arrow 24px square in the text's colour, framed 1px inside in the
+   contrast border. */
 function pinLookAs(check, v, tag) {
   const L = v.look;
   if (!check(!!L, `${tag}: the pinned message's look is read`, v.look)) return;
@@ -151,8 +152,8 @@ function pinLookAs(check, v, tag) {
   check(/^(rgba?|oklab|oklch|color)\([^)]*\) 0px -5px 0px 5px$/.test(L.shadow) && same(L.shadowInk, L.pageBg),
     `${tag}: the pinned message casts no shadow; the page's background is over the strip above it and beside it, not under it`, L);
   if (hc) check(L.band.image === 'none', `${tag}: nothing fades under the pinned message in a high contrast theme`, L.band);
-  else check(/^linear-gradient\(/.test(L.band.image) && /transparent|rgba\([^)]*, 0\)/.test(L.band.image) && near(parseFloat(L.band.height), 12),
-    `${tag}: the rows under the pinned message fade out over 12px`, L.band);
+  else check(/^linear-gradient\(/.test(L.band.image) && /transparent|rgba\([^)]*, 0\)/.test(L.band.image) && /\b4px\b/.test(L.band.image) && near(parseFloat(L.band.height), 18),
+    `${tag}: under the pinned message 4px of the page's background, then the rows fade out over 14px`, L.band);
   if (hc) check(!!L.more && near(parseFloat(L.more.width), 24) && near(parseFloat(L.more.height), 24) && same(L.more.ink, L.fg) && same(L.more.frameInk, L.contrast) && /0px 0px 0px 1px inset/.test(L.more.frame),
     `${tag}: the pinned message's arrow is 24px square in the text colour, framed 1px inside in the contrast border`, L.more);
 }
