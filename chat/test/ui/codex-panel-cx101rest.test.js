@@ -103,7 +103,7 @@ test("the × on every card (paste, selection, whole file) is Codex's 12px cross"
   assert.doesNotMatch(src, /x\.append\(icon\('close'\)\)/, 'no codicon close left on a card');
 });
 
-test("the × is a disc in the description colour over the drop-downs' background, with a 12px cross in the drop-downs' background colour", () => {
+test("the × is a disc in the description colour over the drop-downs' background colour, with a 12px cross in the drop-downs' background colour", () => {
   const disc = 'linear-gradient(var(--vscode-descriptionForeground, var(--muted)), var(--vscode-descriptionForeground, var(--muted))),\n    var(--vscode-dropdown-background, var(--vscode-editor-background, var(--page-bg)))';
   for (const sel of [`${B} .cx-res-remove`, `${B} .att-paste .att-remove`]) {
     const r = rule(MSG_CSS, sel);
