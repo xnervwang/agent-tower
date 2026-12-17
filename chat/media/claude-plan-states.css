@@ -40,26 +40,27 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .ask-plan-line > [role="link
    plan mode) then stands at the right of the last line it fits beside, or on a line of its own under the title. The
    row is laid out so while nothing ends it, and on a log narrower than 33 of its letters whatever it ended with; on a
    wider log a row that ended keeps its title in a column of its own between "Claude's plan" and the ending, as the
-   panel's does there. */
+   panel's does there. The name and the title are in the row's lead (tool-file-row.js), which takes no box of its own
+   (tool-file-row.css), so they are words of the row's line. */
 body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) {
   display: flow-root;
 }
-body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) > .tool-name {
+body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) > .tool-lead > .tool-name {
   display: inline;
   margin-inline-end: 6px;
 }
-body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) > .tool-summary {
+body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head:has(> .tool-state:empty) > .tool-lead > .tool-summary {
   display: inline;
 }
 @container (width < 33em) {
   body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head {
     display: flow-root;
   }
-  body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-name {
+  body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-lead > .tool-name {
     display: inline;
     margin-inline-end: 6px;
   }
-  body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-summary {
+  body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-lead > .tool-summary {
     display: inline;
   }
   body:not([data-agent="Codex"]) .tool[data-tool="ExitPlanMode"] > .tool-head > .tool-state:not(:empty) {

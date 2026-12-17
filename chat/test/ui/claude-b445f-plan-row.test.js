@@ -41,16 +41,21 @@ function container(cond) {
 test('a plan row with no ending runs its title on in the line of "Claude\'s plan" at every width', () => {
   const head = `${ROW}:has(> .tool-state:empty)`;
   assert.match(rule(css, head), /display:\s*flow-root;/);
-  assert.match(rule(css, `${head} > .tool-name`), /display:\s*inline;\s*margin-inline-end:\s*6px;/);
-  assert.match(rule(css, `${head} > .tool-summary`), /display:\s*inline;/);
+  assert.match(rule(css, `${head} > .tool-lead > .tool-name`), /display:\s*inline;\s*margin-inline-end:\s*6px;/);
+  assert.match(rule(css, `${head} > .tool-lead > .tool-summary`), /display:\s*inline;/);
 });
 
 test('on a log narrower than 33 of its letters every plan row runs on, its ending floated to the right end', () => {
   const narrow = container('(width < 33em)');
   assert.match(rule(narrow, ROW), /display:\s*flow-root;/);
-  assert.match(rule(narrow, `${ROW} > .tool-name`), /display:\s*inline;\s*margin-inline-end:\s*6px;/);
-  assert.match(rule(narrow, `${ROW} > .tool-summary`), /display:\s*inline;/);
+  assert.match(rule(narrow, `${ROW} > .tool-lead > .tool-name`), /display:\s*inline;\s*margin-inline-end:\s*6px;/);
+  assert.match(rule(narrow, `${ROW} > .tool-lead > .tool-summary`), /display:\s*inline;/);
   assert.match(rule(narrow, `${ROW} > .tool-state:not(:empty)`), /float:\s*right;\s*margin-inline-start:\s*6px;/);
+});
+
+test('the row\'s lead takes no box of its own, so the name and the title are words of the row\'s line', () => {
+  const lead = fs.readFileSync(path.join(MEDIA, 'tool-file-row.css'), 'utf8');
+  assert.match(rule(lead, 'body:not([data-agent="Codex"]) .tool-lead'), /display:\s*contents;/);
 });
 
 test('the title still wraps rather than being cut, as before', () => {

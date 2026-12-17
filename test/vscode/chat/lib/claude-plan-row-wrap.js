@@ -32,8 +32,8 @@ function layout(w) {
   const read = (row) => {
     if (!row) return null;
     const head = row.querySelector(':scope > .tool-head');
-    const name = head && head.querySelector(':scope > .tool-name');
-    const sum = head && head.querySelector(':scope > .tool-summary');
+    const name = head && head.querySelector(':scope > .tool-lead > .tool-name, :scope > .tool-name');
+    const sum = head && head.querySelector(':scope > .tool-lead > .tool-summary, :scope > .tool-summary');
     const state = head && head.querySelector(':scope > .tool-state');
     if (!name || !sum || !state) {
       return { missing: { row: row.className, parts: [...row.children].map((x) => `${x.tagName.toLowerCase()}.${x.className}`),
