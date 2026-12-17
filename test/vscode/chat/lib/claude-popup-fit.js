@@ -16,7 +16,7 @@
  *              Code names has the colour of its id, worked out from Claude's orange as the panel's are, the one it
  *              gives no known id the chart colour of its place, the buffer a dialog's quiet ink (in high contrast
  *              the text colour 55% into the page), free space the stronger hairline
- *   Status     262 pixels wide, Environment's labels take "Organization", wider than 40% of the rows, whole
+ *   Status     240 pixels wide, Environment's labels take "Organization", wider than 40% of the rows, whole
  *   MCP        262 pixels wide, Add server is its mark alone, 28px square, its words for a screen reader and its title,
  *              and the title stays on one line; 400 pixels wide its words show, 500 heavy; the link in the panel's link
  *              colour, underlined with the words of Add server in high contrast
@@ -34,6 +34,7 @@ const VIEW = 'agentTower.chat.sidebarSecondary';
 const MESSAGE = 'Reply with the single word ready.';
 const WIDE = 400;
 const NARROW = 265;
+const NARROWEST = 240;
 const FILES = Object.freeze(['pf-alpha.txt', 'pf-beta.txt', 'pf-gamma.txt', 'pf-delta.txt']);
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']]);
 /* The panel's lightness for each of its three steps, by the theme's kind. */
@@ -114,7 +115,15 @@ function readStatus() {
     if (!rows) return null;
     const labels = [...rows.querySelectorAll('.cl-label')];
     const first = labels.length ? labels[0].getBoundingClientRect().width : 0;
-    return { title: (s.querySelector('.cl-section-title') || {}).textContent || '', width: rows.clientWidth, first,
+    /* The widest word of its labels, in their font. */
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position: absolute; visibility: hidden; white-space: nowrap';
+    if (labels.length) probe.style.font = getComputedStyle(labels[0]).font;
+    document.body.append(probe);
+    let word = 0;
+    for (const w of labels.flatMap((l) => l.textContent.split(/\s+/))) { probe.textContent = w; word = Math.max(word, probe.getBoundingClientRect().width); }
+    probe.remove();
+    return { title: (s.querySelector('.cl-section-title') || {}).textContent || '', width: rows.clientWidth, first, word,
       over: labels.filter((l) => l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent), values: labels.map((l) => l.nextElementSibling.getBoundingClientRect().left) };
   }).filter(Boolean);
   return { open: true, sections };
@@ -265,7 +274,9 @@ async function run(t) {
       await f.evaluate(() => { document.getElementById('menu').style.maxHeight = '60px'; });
       const low = await until(async () => { const x = await f.evaluate(readAt); return x.scrolls ? x : null; }, 5000, 100);
       if (check(!!low && low.bar > 0, 'held lower than its rows, the list scrolls and shows its bar', low || await f.evaluate(readAt))) {
-        check(low.rows.every((r) => near(low.edge - r.right, 0)), 'while it scrolls, each row runs up to its bar', low);
+        /* The list's rows take its scrolling a frame after its layout, as a scroll-state query is answered. */
+        const ran = await until(async () => { const x = await f.evaluate(readAt); return x.rows.every((r) => near(x.edge - r.right, 0)) ? x : null; }, 3000, 100);
+        check(!!ran, 'while it scrolls, each row runs up to its bar', ran || await f.evaluate(readAt));
         await pointerAway(page, f, until);
         await shot('claude-popup-fit-02-at-scrolls', { features: ['claude-popup-fit'], part: SIDE,
           expect: 'The secondary side bar in Dark Modern with a Claude Code page, a short list of files over the message box, two rows or so high with a scroll bar at its right, the first row "pf-alpha.txt" (or another pf- file) lit inside a thin blue frame whose right side touches the scroll bar, with no gap between them.' });
@@ -308,16 +319,17 @@ async function run(t) {
     await theme('Default Dark Modern');
     await kindOf(f, 'vscode-dark');
 
-    // PF4. Status 262 pixels wide: Environment's labels take their widest word whole.
-    check(Math.abs((await widthTo(NARROW)) - NARROW) <= 1, `the secondary side bar is ${NARROW} pixels wide`, null);
+    // PF4. Status in a narrow side bar: Environment's labels take their widest word whole.
+    check(Math.abs((await widthTo(NARROWEST)) - NARROWEST) <= 1, `the secondary side bar is ${NARROWEST} pixels wide`, null);
     await command(f, '/status');
     const st = await until(async () => { const x = await f.evaluate(readStatus); return x.open && x.sections.length >= 2 ? x : null; }, 20000, 200);
     if (check(!!st, '/status opens the Status dialog with its two sections', await f.evaluate(readStatus))) {
       const env = st.sections.find((s) => s.title === 'Environment');
       const ses = st.sections.find((s) => s.title === 'Session');
       check(!!env && env.over.length === 0, 'no label of Environment runs out of its column', env);
-      check(!!env && !!ses && env.first > ses.first + 0.5 && near(ses.first, ses.width * 0.4),
-        "Environment's labels are wider than 40% of the rows, as wide as \"Organization\"; Session's keep 40%", { env, ses });
+      check(!!env && env.word > env.width * 0.4, '"Organization" is wider than 40% of the rows here', env);
+      check(!!env && !!ses && [env, ses].every((x) => near(x.first, Math.max(x.width * 0.4, x.word))) && env.first > ses.first + 0.5,
+        "each section's labels are as wide as their widest word, at least 40% of the rows: Environment's as wide as \"Organization\", wider than Session's", { env, ses });
       await pointerAway(page, f, until);
       await shot('claude-popup-fit-05-status-narrow', { features: ['claude-popup-fit'], part: SIDE,
         expect: 'The narrow secondary side bar in Dark Modern with the Status dialog: the section "Session" with its labels in a grey column on the left and the values beside them, and the section "Environment", whose labels "Setting sources" and "Organization policy" wrap between their words with "Organization" whole on its line; Environment\'s values start a few pixels further right than Session\'s.' });
