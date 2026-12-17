@@ -66,23 +66,6 @@ test('the pinned copy leaves 35px at its right for a 24px arrow in the text colo
   assert.strictEqual(rule(`${P} #pinned > .pin-more`), 'position: absolute; right: 5px; bottom: calc(var(--vscode-chat-font-size, 13px) * 0.75 - 5px); width: 24px; height: 24px; color: var(--at-fg);');
 });
 
-/* chat.js's userWords for the page of `agent`, with stand-ins for the page's element maker and the panel's chips. */
-function wordsOf(agent) {
-  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  const src = /\n  function userWords\(text\) \{[\s\S]*?\n  \}\n/.exec(page)[0];
-  const el = (tag, cls, text) => ({ tag, text });
-  const document = { createTextNode: (text) => ({ tag: '#text', text }) };
-  const P = { userMentions: () => [] };
-  return new Function('AGENT', 'el', 'document', 'P', 'mentionChip', `${src}\nreturn userWords;`)(agent, el, document, P, () => null);
-}
-
-test('a Claude Code or OpenCode page draws `code` in your words with its backquotes, as the panel does; a Codex page without', () => {
-  for (const agent of ['Claude Code', 'OpenCode']) {
-    assert.deepStrictEqual(wordsOf(agent)('run `npm test` now'), [{ tag: '#text', text: 'run ' }, { tag: 'code', text: '`npm test`' }, { tag: '#text', text: ' now' }], agent);
-  }
-  assert.deepStrictEqual(wordsOf('Codex')('run `npm test` now'), [{ tag: '#text', text: 'run ' }, { tag: 'code', text: 'npm test' }, { tag: '#text', text: ' now' }]);
-});
-
 test('the sheet comes after chat.css and claude-row-look.css, whose rules for your message it replaces', () => {
   for (const f of ['chat.css', 'claude-row-look.css']) assert.ok(at(f) >= 0 && at(f) < at('claude-own-message.css'), f);
 });

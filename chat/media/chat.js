@@ -7956,9 +7956,8 @@
       drawImage(img, src);
     }
   }
-  /* Your words as your message draws them: `code` in backquotes as code, which a page other than Codex's draws with
-     its backquotes as the Claude Code panel does, and on such a page each file they name with an @ as the panel's chip
-     (P.userMentions), which opens the file. */
+  /* Your words as your message draws them: `code` in backquotes as code, and on a page other than Codex's each file
+     they name with an @ as the Claude Code panel's chip (P.userMentions), which opens the file. */
   function userWords(text) {
     const s = String(text || '');
     const marks = [...s.matchAll(/`[^`\n]+`/g)].map((m) => ({ start: m.index, end: m.index + m[0].length, code: true }));
@@ -7970,7 +7969,7 @@
     let at = 0;
     for (const m of marks) {
       if (m.start > at) out.push(document.createTextNode(s.slice(at, m.start)));
-      out.push(m.code ? el('code', '', AGENT === 'Codex' ? s.slice(m.start + 1, m.end - 1) : s.slice(m.start, m.end)) : mentionChip(s.slice(m.start, m.end), m));
+      out.push(m.code ? el('code', '', s.slice(m.start + 1, m.end - 1)) : mentionChip(s.slice(m.start, m.end), m));
       at = m.end;
     }
     if (at < s.length) out.push(document.createTextNode(s.slice(at)));
