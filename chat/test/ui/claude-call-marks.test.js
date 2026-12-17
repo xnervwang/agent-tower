@@ -136,11 +136,12 @@ test("a shell command of one line marks the rows it wraps onto with an arrow und
   assert.match(read('chat.js'), /entry\.inBox\.classList\.toggle\('one-line', ccShell && !String\(shownInput\(entry, item\.input\) \|\| ''\)\.trimEnd\(\)\.includes\('\\n'\)\)/);
 });
 
-test("a shell call's name is followed by 3px and a space in the chat's font", () => {
+test("a shell call's name is followed by 3px and a space in the page's font", () => {
   assert.equal(decl('body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty)')['margin-left'], '-3px');
   const sp = decl('body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before');
   assert.equal(sp['content'], '" "');
   assert.equal(sp['white-space'], 'pre');
+  assert.equal(sp['font-family'], 'var(--at-page-font)', "the page's font: the chat's on a Claude Code or OpenCode page");
   /* The row's gap the 3px is taken from. */
   assert.match(read('chat.css'), /\.tool-head \{\s*display: flex;\s*align-items: baseline;\s*gap: 6px;/);
 });

@@ -104,15 +104,16 @@ body[data-agent] .tool.cc-shell .tool-in.one-line pre::after {
   pointer-events: none;
 }
 
-/* A shell call's name is followed by 3px and a space in the chat's font before what it does, as the panel's "Bash"
-   is, rather than the row's 6px gap: what it does starts 3px into that gap, after the space. */
+/* A shell call's name is followed by 3px and a space in the page's font (on a Claude Code or OpenCode page the chat's)
+   before what it does, as the panel's "Bash" is, rather than the row's 6px gap: what it does starts 3px into that
+   gap, after the space. */
 body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty) {
   margin-left: -3px;
 }
 body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before {
   content: " ";
   white-space: pre;
-  font-family: var(--vscode-chat-font-family, var(--vscode-font-family));
+  font-family: var(--at-page-font);
 }
 
 /* Under a long output in a narrow box the count of more lines and Open in editor each keep their words on one line,
