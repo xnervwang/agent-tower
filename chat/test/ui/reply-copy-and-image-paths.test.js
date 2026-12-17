@@ -5,12 +5,14 @@
 'use strict';
 /*
  * Tests for two things a reply's words do on every agent's page (chat.js codeCopyText, imageLink). A code block's copy
- * button puts its text on the clipboard without the line breaks and spaces at its end, as the Claude Code panel copies a
- * block, so a line pasted into a terminal is not run there and then; a diff or a patch, by its language or its first
- * lines, is copied whole. An image a reply names by a relative path, which the page does not read, is a link that opens
- * the file in the editor, as the Claude Code panel opens it: on a Claude Code page named "[Image: <alt or file name>]"
- * with no hover, as the panel's new look draws it, and on the other pages by its words with its path as the hover, as
- * OpenCode Agent Plus has it; only an image at a web address says web images are not loaded here.
+ * button puts its text on the clipboard so that a line pasted into a terminal is not run there and then: on a Claude
+ * Code or OpenCode page without the line breaks and spaces at its end, as the Claude Code panel copies a block, a diff or
+ * a patch, by its language or its first lines, whole; on Codex's page without the one line break that ends it, as
+ * Codex's own page takes a block's code. An image a reply names by a relative path, which the page does not read: on a
+ * Claude Code page, as the panel's new look draws one, an image file is a link that opens it, "[Image: <alt or file
+ * name>]" with no hover, and any other path is no link, "[Image: <alt>]" or "[Image]" with the hover "Image blocked:
+ * <path>"; on the other pages a link that opens the file, its words with its path as the hover, as OpenCode Agent Plus
+ * has it. Only an image at a web address says web images are not loaded here.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,6 +31,14 @@ test("a code block's copy leaves out the line break at its end, as the Claude Co
   assert.equal(P.codeCopyText(null, ''), '');
 });
 
+test("on Codex's page a code block's copy leaves out only the line break that ends it, as Codex takes a block's code", () => {
+  assert.equal(P.codeCopyText('x = 1\nprint(x)\n', 'language-python', 'Codex'), 'x = 1\nprint(x)');
+  assert.equal(P.codeCopyText('total 0\n\n', '', 'Codex'), 'total 0\n');
+  assert.equal(P.codeCopyText('a  \n', '', 'Codex'), 'a  ');
+  assert.equal(P.codeCopyText('-a\n+b\n', 'language-diff', 'Codex'), '-a\n+b');
+  for (const agent of ['Claude Code', 'OpenCode']) assert.equal(P.codeCopyText('total 0\n\n', '', agent), 'total 0', agent);
+});
+
 test('a diff or a patch is copied whole, by its language or its first lines', () => {
   assert.equal(P.codeCopyText('-a\n+b\n', 'language-diff'), '-a\n+b\n');
   assert.equal(P.codeCopyText('-a\n+b\n', 'hljs language-patch'), '-a\n+b\n');
@@ -42,38 +52,53 @@ test('a diff or a patch is copied whole, by its language or its first lines', ()
 });
 
 test("the copy button posts the block's text through codeCopyText, with its <code>'s class", () => {
-  assert.match(PAGE, /const pre = copy\.parentElement\.querySelector\('pre'\);\n\s*const code = pre && pre\.querySelector\('code'\);\n\s*api\.postMessage\(\{ type: 'copy', text: pre \? P\.codeCopyText\(pre\.textContent, code \? code\.className : ''\) : '' \}\);/);
+  assert.match(PAGE, /const pre = copy\.parentElement\.querySelector\('pre'\);\n\s*const code = pre && pre\.querySelector\('code'\);\n\s*api\.postMessage\(\{ type: 'copy', text: pre \? P\.codeCopyText\(pre\.textContent, code \? code\.className : '', AGENT\) : '' \}\);/);
 });
 
 test("an image at a web address is a link whose hover says it is not loaded here, on every page", () => {
   for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
-    assert.deepEqual(P.imageLink('https://example.com/a.png', 'chart', agent), { text: 'chart', title: P.WEB_IMAGE_TIP, file: false }, agent);
-    assert.deepEqual(P.imageLink('http://example.com/a.png', '', agent), { text: 'http://example.com/a.png', title: P.WEB_IMAGE_TIP, file: false }, agent);
+    assert.deepEqual(P.imageLink('https://example.com/a.png', 'chart', agent), { text: 'chart', title: P.WEB_IMAGE_TIP, file: false, link: true }, agent);
+    assert.deepEqual(P.imageLink('http://example.com/a.png', '', agent), { text: 'http://example.com/a.png', title: P.WEB_IMAGE_TIP, file: false, link: true }, agent);
   }
 });
 
-test('an image at a relative path on a Claude Code page is "[Image: <alt>]", no hover, opening the file', () => {
-  assert.deepEqual(P.imageLink('artifacts/october-2026-spending.png', 'rel', 'Claude Code'), { text: '[Image: rel]', title: '', file: true });
-  assert.deepEqual(P.imageLink('artifacts/october-2026-spending.png', '', 'Claude Code'), { text: '[Image: october-2026-spending.png]', title: '', file: true }, 'its file name without words');
-  assert.deepEqual(P.imageLink('my%20pics/a%20b.png', '', 'Claude Code'), { text: '[Image: a b.png]', title: '', file: true }, 'the name as decoded');
-  assert.deepEqual(P.imageLink('pics\\c.png', '', 'Claude Code'), { text: '[Image: c.png]', title: '', file: true });
+test('an image file at a relative path on a Claude Code page is "[Image: <alt>]", no hover, opening the file', () => {
+  assert.deepEqual(P.imageLink('artifacts/october-2026-spending.png', 'rel', 'Claude Code'), { text: '[Image: rel]', title: '', file: true, link: true });
+  assert.deepEqual(P.imageLink('artifacts/october-2026-spending.png', '', 'Claude Code'), { text: '[Image: october-2026-spending.png]', title: '', file: true, link: true }, 'its file name without words');
+  assert.deepEqual(P.imageLink('a.SVG', '', 'Claude Code'), { text: '[Image: a.SVG]', title: '', file: true, link: true });
+  for (const ext of ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'avif', 'svg']) assert.equal(P.claudeImageFile(`x.${ext}`), `x.${ext}`, ext);
+});
+
+test('any other image at a path on a Claude Code page is no link, its hover what was blocked, as the panel draws it', () => {
+  const blocked = (raw, alt, text) => assert.deepEqual(P.imageLink(raw, alt, 'Claude Code'), { text, title: `Image blocked: ${raw}`, file: false, link: false }, raw);
+  blocked('notes.txt', 'notes', '[Image: notes]');
+  blocked('notes.txt', '', '[Image]');
+  blocked('my%20pics/a%20b.png', '', '[Image]');
+  blocked('pics\\c.png', 'c', '[Image: c]');
+  blocked('chart.png?v=2', '', '[Image]');
+  blocked('chart.png#top', '', '[Image]');
+  blocked('report.png:12', '', '[Image]');
+  blocked('//host/share/a.png', '', '[Image]');
+  blocked('ftp://example.com/a.png', 'a', '[Image: a]');
+  assert.deepEqual(P.imageLink('', '', 'Claude Code'), { text: '[Image]', title: 'Image blocked: unknown', file: false, link: false });
 });
 
 test('an image at a relative path on an OpenCode or Codex page is its words with its path as the hover, opening the file', () => {
   for (const agent of ['OpenCode', 'Codex']) {
-    assert.deepEqual(P.imageLink('artifacts/october-2026-spending.png', 'rel', agent), { text: 'rel', title: 'artifacts/october-2026-spending.png', file: true }, agent);
-    assert.deepEqual(P.imageLink('chart.png', '', agent), { text: 'chart.png', title: 'chart.png', file: true }, agent);
+    assert.deepEqual(P.imageLink('artifacts/october-2026-spending.png', 'rel', agent), { text: 'rel', title: 'artifacts/october-2026-spending.png', file: true, link: true }, agent);
+    assert.deepEqual(P.imageLink('chart.png', '', agent), { text: 'chart.png', title: 'chart.png', file: true, link: true }, agent);
+    assert.deepEqual(P.imageLink('notes.txt', 'notes', agent), { text: 'notes', title: 'notes.txt', file: true, link: true }, agent);
   }
 });
 
-test('an image at another scheme is its words with its address as the hover, and opens nothing as a file', () => {
-  assert.deepEqual(P.imageLink('ftp://example.com/a.png', 'a', 'OpenCode'), { text: 'a', title: 'ftp://example.com/a.png', file: false });
-  assert.deepEqual(P.imageLink('ftp://example.com/a.png', 'a', 'Claude Code'), { text: 'a', title: 'ftp://example.com/a.png', file: false });
+test('an image at another scheme on an OpenCode or Codex page is its words with its address as the hover, and opens nothing as a file', () => {
+  for (const agent of ['OpenCode', 'Codex']) assert.deepEqual(P.imageLink('ftp://example.com/a.png', 'a', agent), { text: 'a', title: 'ftp://example.com/a.png', file: false, link: true }, agent);
 });
 
 test('the page draws such an image by imageLink, and a click on one at a path opens the file', () => {
-  assert.match(PAGE, /const shown = P\.imageLink\(raw, img\.alt, AGENT\);\n\s*const a = el\('a', shown\.file \? 'image-link image-file' : 'image-link', shown\.text\);\n\s*a\.setAttribute\('href', raw\);\n\s*if \(shown\.title\) a\.title = shown\.title;/);
+  assert.match(PAGE, /const shown = P\.imageLink\(raw, img\.alt, AGENT\);\n\s*if \(!shown\.link\) \{\n\s*const box = el\('span', 'image-blocked', shown\.text\);\n\s*box\.setAttribute\('role', 'img'\);\n\s*box\.title = shown\.title;\n\s*img\.replaceWith\(box\);\n\s*continue;\n\s*\}\n\s*const a = el\('a', shown\.file \? 'image-link image-file' : 'image-link', shown\.text\);\n\s*a\.setAttribute\('href', raw\);\n\s*if \(shown\.title\) a\.title = shown\.title;/);
   assert.doesNotMatch(PAGE, /a\.title = P\.WEB_IMAGE_TIP;/, 'no image link has the web hover whatever its address');
   assert.match(PAGE, /const to = link\.classList\.contains\('image-link'\) && !link\.classList\.contains\('image-file'\) \? null : P\.linkFile\(link\.getAttribute\('href'\)\);/, 'a click');
+  assert.match(PAGE, /closest\('a, pre, code, \.image-missing, \.image-blocked'\) \? NodeFilter\.FILTER_REJECT/, 'no path in the blocked words is made a link');
   assert.match(PAGE, /const to = a && \(!a\.classList\.contains\('image-link'\) \|\| a\.classList\.contains\('image-file'\)\) \? P\.linkFile\(href\) : null;/, 'and the right-click menu');
 });
