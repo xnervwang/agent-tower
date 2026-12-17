@@ -31,8 +31,10 @@ const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' &
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 
 /* In the page: the open request card's folder line, its words, whether it carries data-has-name, its hover, its ink and
-   the ink the page's quiet colour variable resolves to; the card's title, its line clamp, overflow, box and line height
-   and how its file's name is laid out; null while no card shows a folder. */
+   the ink the page's quiet colour variable resolves to; the card's title, its line clamp, overflow, height and how its
+   file's name is laid out, and its lines as they are drawn (the tops and bottoms of their letters, relative to the
+   title's top, a line on from where the one before it ends), those cut off by the title's bottom too; null while no
+   card shows a folder. */
 function readCard() {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
@@ -50,9 +52,24 @@ function readCard() {
   probe.remove();
   const hs = getComputedStyle(head);
   const name = head.querySelector('.tool-name');
+  const top = head.getBoundingClientRect().top;
+  const rects = [];
+  const range = document.createRange();
+  const walker = document.createTreeWalker(head, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    for (let i = 0; i < n.data.length; i++) { range.setStart(n, i); range.setEnd(n, i + 1); for (const r of range.getClientRects()) if (r.width > 0) rects.push([r.top - top, r.bottom - top]); }
+  }
+  rects.sort((a, b) => a[0] - b[0]);
+  const lines = [];
+  for (const [t, b] of rects) {
+    const last = lines[lines.length - 1];
+    if (last && t < last.bottom - 2) last.bottom = Math.max(last.bottom, b);
+    else lines.push({ top: t, bottom: b });
+  }
+  const height = head.getBoundingClientRect().height;
   return { page: innerWidth, folder: dir.textContent, title: dir.title, hasName: line.hasAttribute('data-has-name'), ink: rgba(getComputedStyle(dir).color), quiet,
-    head: { text: head.textContent, clamp: hs.webkitLineClamp, overflow: hs.overflow, height: head.getBoundingClientRect().height, client: head.clientHeight, scroll: head.scrollHeight,
-      lineHeight: parseFloat(hs.lineHeight), name: name ? getComputedStyle(name).display : '' },
+    head: { text: head.textContent, clamp: hs.webkitLineClamp, overflow: hs.overflow, height, client: head.clientHeight, scroll: head.scrollHeight,
+      name: name ? getComputedStyle(name).display : '', lines, shown: lines.filter((l) => l.top < height - 1).length },
     theme: ['vscode-high-contrast', 'vscode-light', 'vscode-dark'].find((k) => document.body.classList.contains(k)) || '' };
 }
 
@@ -100,12 +117,15 @@ async function run(t) {
       const h = x && x.head;
       if (namesFile(key)) {
         check(!!h && h.clamp === '4' && h.overflow === 'hidden' && h.name === 'inline', `${name}: the card's title is held to four lines, the file's name inline in them`, h);
-        check(!!h && h.height <= 4 * h.lineHeight + 0.5, `${name}: the title is at most four lines high`, h);
+        check(!!h && h.shown >= 1 && h.shown <= 4 && h.lines[h.shown - 1].bottom <= h.height + 0.5, `${name}: the title shows at most four lines, the last of them whole`, h);
       } else {
-        check(!!h && h.clamp === 'none' && h.overflow === 'visible' && h.scroll <= h.client + 1, `${name}: the card's title is not held, none of it cut`, h);
+        check(!!h && h.clamp === 'none' && h.overflow === 'visible' && h.scroll <= h.client + 1 && h.shown === h.lines.length, `${name}: the card's title is not held, none of it cut`, h);
       }
-      if (key === 'long') check(!!h && near(h.height, 4 * h.lineHeight) && h.scroll > h.client + 1, `${name}: the long title is four lines high, the rest of it cut`, h);
-      if (key === 'spaced') check(!!h && near(h.height, h.lineHeight) && h.scroll <= h.client + 1, `${name}: the short title stays on its one line, none of it cut`, h);
+      if (key === 'long') {
+        check(!!h && h.shown === 4 && h.lines.length > 4 && h.lines[4].top >= h.height - 0.5 && h.scroll > h.client + 1,
+          `${name}: the long title shows four lines and ends where its fifth would start, the rest of it cut`, h);
+      }
+      if (key === 'spaced') check(!!h && h.lines.length === 1 && h.shown === 1 && h.lines[0].bottom <= h.height + 0.5 && h.scroll <= h.client + 1, `${name}: the short title stays on its one line, none of it cut`, h);
     };
     const answerYes = async (next) => {
       await c.f.locator('#log .permission:not(.settled) .perm-actions > button[data-decision="allowOnce"]').first().click();
