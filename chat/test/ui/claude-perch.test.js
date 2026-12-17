@@ -178,11 +178,11 @@ test('paint puts the figure right before an open card, once, and takes it away o
   const card = make('div');
   card.className = 'permission';
   log.append(row, card);
-  card.rect = { left: 16, right: 1066, top: 437, bottom: 683 };
+  card.rect = { left: 16, right: 1066, top: 437.1875, bottom: 683, height: 245.8125 };
   card.offsetHeight = 246;
   const perch = P.paint(card, { on: true, tool: 'Bash', doc });
   assert.ok(perch, 'a figure');
-  perch.rect = { left: 16, right: 1037, top: 402, bottom: 437 };
+  perch.rect = { left: 16, right: 1037, top: 402.1875, bottom: 437.1875, height: 35 };
   assert.equal(card.previousElementSibling, perch, 'right before its card');
   assert.equal(perch.getAttribute('aria-hidden'), 'true');
   assert.equal(perch.dataset.perch, '');
@@ -192,7 +192,7 @@ test('paint puts the figure right before an open card, once, and takes it away o
   assert.equal(stage.children[0].getAttribute('shape-rendering'), 'crispEdges');
   assert.equal(P.paint(card, { on: true, tool: 'Bash', doc }), perch, 'painting again keeps the same figure');
   assert.equal(log.children.filter((e) => e.dataset.perch !== undefined).length, 1);
-  assert.equal(perch.style.getPropertyValue('--cc-perch-under'), '246px', 'held over the card by the card\'s height');
+  assert.equal(perch.style.getPropertyValue('--cc-perch-under'), '245.8125px', 'held over the card by the card\'s height, not rounded');
   assert.equal(perch.style.getPropertyValue('--cc-perch-start'), '0px');
   assert.equal(perch.style.getPropertyValue('--cc-perch-end'), '-29px', 'the card reaching past the strip\'s right edge');
   assert.equal(perch.style.getPropertyValue('--cc-cell'), '3px');

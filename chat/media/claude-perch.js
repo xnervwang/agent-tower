@@ -140,7 +140,7 @@
     const set = (k, v) => { if (s.el.style.getPropertyValue(k) !== v) s.el.style.setProperty(k, v); };
     set('--cc-perch-start', `${c.left - p.left}px`);
     set('--cc-perch-end', `${p.right - c.right}px`);
-    set('--cc-perch-under', `${card.offsetHeight}px`);
+    set('--cc-perch-under', `${c.height}px`);
     set('--cc-cell', `${cellOf(win.devicePixelRatio)}px`);
     const scale = (parseFloat(win.getComputedStyle(card).fontSize) || 13) / 13;
     const off = offOf({ view: viewOf(card, s, doc), scale, takesTop: card.matches('[data-command-takes~="top"]'), over: card.scrollHeight - card.clientHeight > 1 });
@@ -157,8 +157,7 @@
     const s = perches.get(card);
     if (!s) return;
     perches.delete(card);
-    if (s.sizes) s.sizes.disconnect();
-    if (s.sight) s.sight.disconnect();
+    for (const o of [s.sizes, s.takes, s.sight]) if (o) o.disconnect();
     s.el.remove();
   }
   /* Watches page `doc` once: a row the log or the box above the message box gains or loses can move a card or end it,
@@ -196,6 +195,12 @@
         s.sizes = new R(() => measure(card, s));
         s.sizes.observe(card);
         s.sizes.observe(s.el);
+      }
+      /* The room a command takes (claude-command-cap.js) decides whether the figure is drawn. */
+      const M = win && win.MutationObserver;
+      if (typeof M === 'function') {
+        s.takes = new M(() => measure(card, s));
+        s.takes.observe(card, { attributes: true, attributeFilter: ['data-command-takes'] });
       }
       const I = win && win.IntersectionObserver;
       if (typeof I === 'function') {

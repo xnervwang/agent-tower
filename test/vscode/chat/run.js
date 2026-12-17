@@ -4644,6 +4644,12 @@ async function main() {
        name, and on the row's first line where the settings leave that line nothing, the gaps of the line down the rows
        around it, in a dark and a light theme, on the stand-in claude program (lib/claude-dot-line.js). */
     if (!real && step('claude-dot-line')) await require('./lib/claude-dot-line').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The small orange figure on the top edge of an open Claude Code request card, as the Claude Code panel's new look
+       draws it: cell by cell in its colours, 20px in from the card's right edge with its foot on the card's top, the
+       card 35px under the row above; climbing after 4s for a command and .26s for a question, its hand waving; not drawn
+       in a high contrast theme, under a view of 600px or on a card that takes the room at the top; in a dark and a light
+       theme, on the stand-in claude program (lib/claude-perch.js). */
+    if (!real && step('claude-perch')) await require('./lib/claude-perch').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
